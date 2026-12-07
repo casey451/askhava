@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T906",
+ "current": "T568",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -150706,12 +150706,12 @@
     "T801",
     "T863"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "page-pick-done-text",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-07T12:20:41Z",
+   "attempt_started_at": "2026-12-07T15:55:31Z",
    "decision_ids": [
     6732,
     6733,
@@ -150719,38 +150719,7 @@
     6735,
     6736
    ],
-   "progress": [
-    {
-     "at": "2026-12-07T12:23:59Z",
-     "attempt": 2,
-     "note": "reading scope; done: ownership checked (all in owned/shared); next: picks queue fn, templates, intake routing; tests: not run; turns: 25"
-    },
-    {
-     "at": "2026-12-07T12:33:12Z",
-     "attempt": 2,
-     "note": "code+test written; done: picks queue fn, pick_flow call, intake routing, messaging email, templates; next: regression tests, docs; tests: page_pick_done_text 6/6 pass; turns: 60"
-    },
-    {
-     "at": "2026-12-07T12:43:54Z",
-     "attempt": 2,
-     "note": "prehandin; done: code, test, docs committed; next: prehandin and --ally; tests: page_pick_done_text 6/6, regression set all pass, clippy clean; turns: 90"
-    },
-    {
-     "at": "2026-12-07T13:05:52Z",
-     "attempt": 2,
-     "note": "handed in; done: code, test, docs, portals guide trim; next: none; tests: page_pick_done_text 6/6, regression set pass, prehandin green, ally skipped (Ci runs); turns: 110"
-    },
-    {
-     "at": "2026-12-07T13:07:02Z",
-     "attempt": 2,
-     "note": "worker done; done: T568 committed 3ba00c1537; next: suites then review; tests: prehandin green, ally skipped; turns: n/a"
-    },
-    {
-     "at": "2026-12-07T13:12:18Z",
-     "attempt": 2,
-     "note": "T568 review: diff read, task test and related unit tests green; checking docs and scanners"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rules failed: app/server/tests/page_pick_done_text.rs: SQL outside the query macros: `query`, `query_scalar` (tests/integration/tests/architecture_migrations.rs:791). Fix: use the query macros (or the allowed form) in the new test. Reviewer approved 3ba00c15376d47a57aa905ea3f96432a91f5f951 with no findings; worker budget was stop.; the last pre-hand-in gate before it: runner smoke red on 3ba00c15376d (bash scripts/smoke.sh, D-3530):\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.59s\n\n     Running tests/architecture_migrations.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/architecture_migrations-13295e4992e4a18d)\n\nrunning 7 tests\ntest td_sec_10_clean_plant_passes ... ok\ntest td_sec_10_missing_migrations_folder_fails ... ok\ntest td_sec_10_cross_schema_calls_are_exactly_the_listed_ones ... ok\ntest td_sec_36_dynamic_sql_is_a_finding_unless_allow_listed ... ok\ntest td_sec_10_planted_violations_fail ... ok\ntest td_sec_35_core_default_revoke_exception_is_narrow ... ok\ntest td_sec_10_migrations_and_sql_obey_the_rules ... FAILED\n\nfailures:\n\n---- td_sec_10_migrations_and_sql_obey_the_rules stdout ----\n\nthread 'td_sec_10_migrations_and_sql_obey_the_rules' (173484) panicked at tests/integration/tests/architecture_migrations.rs:791:5:\nassertion `left == right` failed\n  left: [\"app/server/tests/page_pick_done_text.rs: SQL outside the query macros: `query`\", \"app/server/tests/page_pick_done_text.rs: SQL outside the query macros: `query_scalar`\"]\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_sec_10_migrations_and_sql_obey_the_rules\n\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s\n\nerror: test failed, to rerun pass `-p askhava-integration --test architecture_migrations`\nre-queued after plan fix D-6825: D-6825 merged (#1912): attempt 3 from main with IMPL-BI; query macros only, fake streets, architecture_migrations and pii_scan before hand-in",
    "history": [
@@ -150830,7 +150799,8 @@
      "plan_then": "bd200e6a73572cd9d4502f89cfbf67661339c425e5d9bdfc550ac32fde0eaba2",
      "plan_now": "f88eb3377a09d226f92d2b5c317ed9e1347be1a6c00badebdda81d78788a159d"
     }
-   ]
+   ],
+   "lane": "2"
   },
   {
    "id": "T567",
@@ -161676,7 +161646,7 @@
    },
    "T568": {
     "estimated_bytes": 357715,
-    "estimated_tokens": 1000917,
+    "estimated_tokens": 1001200,
     "usage_counting": "message_id",
     "input_tokens": 327,
     "cache_creation_input_tokens": 361218,
@@ -161791,7 +161761,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T15:55:24Z",
+ "updated_at": "2026-12-07T15:56:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161892,13 +161862,6 @@
  "runner_sha": "0322fd843cf3e24ed84a3e59bf9213510a48d908",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "ca78aeb81142cba4ad7adffbbeb1e315e6a8f349",
-   "ok": true,
-   "at": "2026-12-06T23:36:38Z",
-   "why": "start routine (pre-session)",
-   "seconds": 1431
-  },
   {
    "sha": "97b67052d00cd65c439bd6fc64c56e50b0d1684c",
    "ok": true,
@@ -162046,24 +162009,32 @@
    "why": "start routine (ancestry reuse of 0322fd843cf3, 2026-12-07T14:14:48Z)",
    "reused": "2026-12-07T14:14:48Z",
    "base": "0322fd843cf3e24ed84a3e59bf9213510a48d908"
+  },
+  {
+   "sha": "26176813e18d1209d91679f18b5eee15030ebe6c",
+   "ok": true,
+   "at": "2026-12-07T15:55:31Z",
+   "why": "start routine (ancestry reuse of 0322fd843cf3, 2026-12-07T14:14:48Z)",
+   "reused": "2026-12-07T14:14:48Z",
+   "base": "0322fd843cf3e24ed84a3e59bf9213510a48d908"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T906 estimated 1.0M tokens (calibrated); week has 134.0M left (no five-hour budget, D-3056) (session_reading 2026-12-07T15:46:17Z (week)); claimed",
-  "at": "2026-12-07T15:54:29Z",
+  "last": "T568 estimated 1.0M tokens (calibrated); week has 133.0M left (no five-hour budget, D-3056) after 1.0M still running in another lane (session_reading 2026-12-07T15:46:17Z (week)); claimed",
+  "at": "2026-12-07T15:55:31Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 60000000,
+    "used": 61032096,
     "budget": 194000000,
-    "left": 134000000,
+    "left": 132967904,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
   "remaining_estimate": 423152423,
-  "projected_finish": "2026-12-22T22:20:57Z"
+  "projected_finish": "2026-12-22T22:21:59Z"
  },
  "main_red_history": [
   {

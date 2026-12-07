@@ -15653,3 +15653,4 @@
 - 2026-12-07T15:53:18Z runner 26176813e18d (manual): {"T568": "BLOCKED -> QUEUED"}
 - 2026-12-07T15:54:44Z runner 0322fd843cf3 (actions): {"T906": "QUEUED -> IN_PROGRESS"}; T906 estimated 1.0M tokens (calibrated); week has 134.0M left (no five-hour budget, D-3056) (session_reading 2026-12-07T15:46:17Z (week)); claimed
 - 2026-12-07T15:55:24Z runner 0322fd843cf3 (actions): {}
+- 2026-12-07T15:56:20Z runner 0322fd843cf3 (actions): {"T568": "QUEUED -> IN_PROGRESS"}; T568 estimated 1.0M tokens (calibrated); week has 133.0M left (no five-hour budget, D-3056) after 1.0M still running in another lane (session_reading 2026-12-07T15:46:17Z (week)); claimed
