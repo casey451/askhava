@@ -123797,8 +123797,8 @@
     "T545",
     "T901"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 3,
+   "status": "BLOCKED",
+   "attempts": 4,
    "slug": "intake-second-miss",
    "type": "harness",
    "stage": "5",
@@ -123914,11 +123914,36 @@
        "turns": 25
       }
      }
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 75,
+     "head_sha": "04dc53de7d61096c8c1d79bdc0cb94b73e56c241",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-07T07:21:09Z",
+     "ended_at": "2026-12-07T08:05:27Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 2123419,
+       "turns": 47
+      },
+      "reviewer": {
+       "tokens": 714635,
+       "turns": 24
+      }
+     },
+     "continued_from": "claude/wip/T823-a3",
+     "wip_skipped": "PII scan: tests/integration/tests/intake_second_miss.rs in a0ca340dc888"
     }
    ],
    "lane": "3",
    "wip_used": true,
-   "reason": null,
+   "reason": "Reviewer after the findings round (head 04dc53de7d61096c8c1d79bdc0cb94b73e56c241) still FINDINGS: app/intake/src/rules.rs NOT_STREET list and has_street (about lines 438 to 640): some time/note phrasings still pass as an address when a word is capitalised or a second word is added. \"sharp\", \"anytime\", \"asap\", \"works\", \"whenever\", \"urgente\", \"ya\" are not on NOT_STREET. Accepted: \"Zelda 5 anytime works\", \"Zelda 6 sharp works\", \"Zelda 5 Sharp\", \"Zelda 5 Anytime\", \"Zelda 5 ASAP\", \"Zelda 5 Whenever\", \"Zelda 5 Urgente\", \"Zelda 5 urgente ya\", \"Zelda 5 Cualquier Hora\", \"Zelda 2 Bathrooms\", \"Zelda 2 Ba\u00f1os\", \"Zelda 2 People\", \"Zelda 3 Toilets\". Fix: add those words (plus people, bathroom(s), banos, toilet(s), bedroom(s), cualquier, hora(s)) to NOT_STREET after checking none is a common local street name, and add the replies to the refused cases in tests/integration/tests/intake_second_miss.rs. Accepted leftover: \"Zelda 2 sinks leaking\", \"Zelda 2 story house\". Everything else verified: 17 earlier cases refused, real addresses accepted, intake_second_miss 14 passed.",
    "requeues": [
     {
      "at": "2026-12-07T06:31:11Z",
@@ -123933,13 +123958,7 @@
      "plan_then": "33784d825f6d30874dcdd862ce6aa6c4c8e087b42dad44d4753930f6c36e6c28",
      "plan_now": "be9223e4e5c148b633f545299510ead4c8e1c6d758b126a92a82064aa744f0fa"
     }
-   ],
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": "",
-    "continued_sha": "99bb32aadde14dd098375c0b3a60170159e4e865",
-    "continued_from": "claude/wip/T823-a3"
-   }
+   ]
   },
   {
    "id": "T824",
@@ -151079,12 +151098,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T119",
-   "at": "2026-12-07T07:54:41Z",
-   "cache_read_input_tokens": 5668446,
-   "input_tokens": 207,
-   "output_tokens": 41931,
-   "cache_creation_input_tokens": 254291
+   "task": "T823",
+   "at": "2026-12-07T08:05:27Z",
+   "output_tokens": 34390,
+   "cache_read_input_tokens": 2665070,
+   "input_tokens": 144,
+   "cache_creation_input_tokens": 138450
   },
   "source": "session_reading 2026-12-07T06:11:45Z (week)",
   "by_task": {
@@ -161158,14 +161177,14 @@
     "estimated_bytes": 509002,
     "estimated_tokens": 1423828,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 606737,
-    "output_tokens": 121108,
-    "input_tokens": 486,
-    "cache_read_input_tokens": 11037703,
-    "worker_tokens": 7244503,
-    "worker_turns": 149,
-    "reviewer_tokens": 4521531,
-    "reviewer_turns": 95,
+    "cache_creation_input_tokens": 745187,
+    "output_tokens": 155498,
+    "input_tokens": 630,
+    "cache_read_input_tokens": 13702773,
+    "worker_tokens": 9367922,
+    "worker_turns": 196,
+    "reviewer_tokens": 5236166,
+    "reviewer_turns": 119,
     "last_model": "claude-opus-5-5"
    },
    "T579": {
@@ -161186,11 +161205,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-07T07:54:41Z",
-    "tokens": 863273
+    "tokens": 1302764
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 65202869
+    "tokens": 65642360
    }
   },
   "session_reading": {
@@ -161201,7 +161220,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T08:05:16Z",
+ "updated_at": "2026-12-07T08:06:16Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161299,7 +161318,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "a2ceee955925df9b6e1010f144f4a41b363c8e73",
+ "runner_sha": "04dc53de7d61096c8c1d79bdc0cb94b73e56c241",
  "starter": "actions",
  "smoke_runs": [
   {
