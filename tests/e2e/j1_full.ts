@@ -59,11 +59,11 @@ export interface Locale {
   photoYes: string; nameAddress: RegExp; contact: (j: Journey) => string; card: RegExp; send: string;
   cardsOut: RegExp; free: RegExp; list: RegExp; done: string; checkIn: RegExp; feedback: RegExp;
   quoteHeadings: string[]; quoteOrder: string; pickButton: (n: number) => string; terms: RegExp;
-  back: string; finishHeading: RegExp; phone: RegExp; code: string; finish: string; pickResult: (business: string) => string;
+  back: string; finishHeading: RegExp; callInstead: string; called: string; phone: RegExp; code: string; finish: string; pickResult: string;
   license: (number: string) => string; forbiddenPick: RegExp;
 }
 export const ENGLISH: Locale = {
-  consent: /Got it\. Next, a few quick questions\./, noConfirmation: /(?:reply|text|send)\s+(?:OK|YES|AGREE|CONFIRM|ACCEPT)\b|(?:confirm|accept|agree)\s+(?:your|to the|the)\s+(?:consent|terms)/i, zipQuestion: /(?:5[- ]digit.*ZIP|ZIP.*5[- ]digit)/i,
+  consent: /Got it\. Next, a few quick questions\./, noConfirmation: /(?:reply|text|send)\s+(?:OK|YES|AGREE|CONFIRM|ACCEPT)\b|(?:confirm|accept|agree)\s+(?:your|to the|the)\s+(?:consent|terms)/i, zipQuestion: /\bZIP code\b/,
   zip: "86403", coverage: /send this to the 2 /, urgency: /How soon do you need this\?/,
   questions: [["2", /What kind of system/], ["1", /What's happening/], ["1", /About how old/],
     ["1", /error code or flashing light/], ["2", /Anything else/]], details: "Nothing else", photoAsk: /A photo or two/,
@@ -72,8 +72,9 @@ export const ENGLISH: Locale = {
   send: "SEND", cardsOut: /request/i, free: /Free for you\./, list: /Reply LIST/, done: "DONE", checkIn: /DONE/i, feedback: /private/i,
   quoteHeadings: ["Quote #1", "Quote #2"], quoteOrder: "Every eligible quote shown, in the order received.",
   pickButton: (n) => `Pick #${String(n)}`, terms: /^By picking, you agree to the Terms/, back: "Go back",
-  finishHeading: /^Finish your pick for request \d+$/, phone: /^A phone call/, code: "6-digit code", finish: "Finish my pick",
-  pickResult: (business) => `${business} has your pick`, license: (number) => `ROC #${number} showed Active on the ROC website`,
+  finishHeading: /^Finish your pick for request \d+$/, callInstead: "Call me with the code instead",
+  called: "We called your phone with a 6-digit code", phone: /^A phone call/, code: "6-digit code", finish: "Finish my pick",
+  pickResult: "Done. The business has your pick.", license: (number) => `ROC #${number} showed Active on the ROC website`,
   forbiddenPick: /who lets|call window/i,
 };
 
@@ -446,6 +447,9 @@ export async function pickQuote(j: Journey, n: number, drive: Driver = MOUSE, lo
   await drive.press(p.locator("#final-pick"));
   await expect(p.getByRole("heading", { level: 1 })).toHaveText(locale.finishHeading);
   await expect(p.getByText(locale.forbiddenPick)).toHaveCount(0);
+  // PICK-029, D-6816: texting is not live for her, so the page offers the call; her tap places it.
+  await drive.press(p.getByRole("button", { name: locale.callInstead }));
+  await expect(p.getByText(locale.called)).toBeVisible();
   await drive.choose(p.getByLabel(locale.phone));
   const codeReply = await fetch(`${STAND_IN}/_stand_in/twilio/code?to=${encodeURIComponent(j.from)}`);
   const code = (await codeReply.json() as { code: string }).code;
@@ -458,9 +462,7 @@ export async function pickQuote(j: Journey, n: number, drive: Driver = MOUSE, lo
   await drive.type(p.getByLabel(locale.code), code);
   await drive.press(p.getByRole("button", { name: locale.finish }));
   await expect(p.locator("#pick-result")).toBeFocused();
-  const businessName = psql(`SELECT business_name FROM businesses.business_name WHERE business_id='${j.businesses[n - 1]?.id ?? ""}'`);
-  expect(businessName).not.toBe("");
-  await expect(p.locator("#pick-result")).toContainText(locale.pickResult(businessName));
+  await expect(p.locator("#pick-result")).toHaveText(locale.pickResult);
   expect(psql(`SELECT channel FROM intake.terms_acceptance WHERE conversation_id='${j.conversation}'`)).toBe("quote_page");
   j.pick = psql(`SELECT id FROM picks.pick WHERE job_id='${j.job}'`);
   expect(j.pick).toMatch(/^[0-9a-f-]{36}$/);
@@ -505,8 +507,11 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   expect(psql(`SELECT count(*) FROM payments.card_authorization WHERE business_id='${b.id}'`)).toBe("1");
   expect(psql(`SELECT used_at IS NOT NULL FROM portals.login_link WHERE token_sha256=decode('${linkHash}','hex')`)).toBe("t");
   await p.goto(`${BASE}/b/picks/${j.pick}`);
-  await expect(p.locator("main")).toContainText(j.name);
+  // PICK-024, D-6827: the release page shows her first name and the address, never her surname.
+  const [first = "", ...rest] = j.name.split(" ");
+  await expect(p.locator("main")).toContainText(first);
   await expect(p.locator("main")).toContainText(j.address);
+  for (const part of rest) expect((await p.locator("main").innerText()).includes(part)).toBe(false);
   expect((await p.locator("main").innerText()).includes(j.from)).toBe(false);
   expect((await p.locator("main").innerText()).replace(/[^0-9]/g, "").includes(j.from.slice(2))).toBe(false);
 }
