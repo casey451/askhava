@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T06:10:37Z by runner 19fe64dcb6c6 (actions).
+Updated 2026-12-07T06:12:04Z by runner de32edceb727 (manual).
 
 **Idle since 05:43Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,11 +8,10 @@ Updated 2026-12-07T06:10:37Z by runner 19fe64dcb6c6 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 05:43Z (no task in progress)
 - **Week:** 28% used, 136.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:58Z, 12 min before this update
+- **Last run:** 06:11Z, 0 min before this update
 - **Keeper:** last ran 05:57Z, next wake 11:37Z
 
 ## Needs attention
-- BLOCKED T119: over budget: Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) findings, fixed in 2352aba4e3 but NOT run: (1) j4.ts noNewText has no carrier-level check after the switch (TD-TXT-15): added carrierSinceSwitch by message key; (2) step4Ai does not show the AI-off fixed question bank (INT-021): now asserts ZIP question then "How soon do you need this?"; (3) TODO-style comment on sealed email setup: reworded, reasoning added to D-5710. Minor: poll for expired rows, removed fixed wait, queuedFrom comment. Unverified: j4_outage and j4_keyboard specs, ; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T823: Reviewer after the findings round (head 99bb32aadde14dd098375c0b3a60170159e4e865) still FINDINGS in app/intake/src/rules.rs split_name_address/has_street: (1) dotted times accepted: "Zelda 5 P.M.", "Zelda 5 A.M.", "Zelda 5 P.m.", "Zelda 7 A.m. Tomorrow" because in has_street the capital branch `capital && street_word(&fold(first))` folds "P.M" to "p m", one 3-char token that passes; test each folded word of first instead. (2) texting short forms accepted: "Zelda 5 tmrw", "tonite", "Zelda 2 sem"; add tmrw, tmr, tomoz, tonite, sem, nite to NOT_STREET with td_int_11 cases. (3) lower severity: real "Zelda 2150 El Camino" and "Zelda 1234 La Paz" refused (el/la on NOT_STREET, camino excluded as street-type); count a STREET_TYPE word as the street when the word before it is an article (el, la, los, las, del) or log the trade-off in D-6801 with a pinning test. Accepted trade-off: "Zelda 2 puppies" (D-6801).
 - BLOCKED T863: Ci: failure; E2e: failure
 E2e failed at step: The journeys (npx playwright test tests/e2e)
@@ -26,7 +25,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
 Ci failed at step: All five jobs passed
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 12% but it measures 16%; regenerate
+- Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -68,7 +67,7 @@ Ci failed at step: All five jobs passed
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
+**Requirements verified:** 448 of 736 (60.9%) · partial 280 · unstarted 8
 **Tasks merged (throughput only):** 809 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -78,7 +77,7 @@ Ci failed at step: All five jobs passed
 | businesses | 35 | 22 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
 | consent | 27 | 8 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
+| fees | 20 | 32 | 0 | 52 |
 | intake | 18 | 26 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
@@ -89,7 +88,7 @@ Ci failed at step: All five jobs passed
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 28 | 3 | 55 |
+| security | 21 | 31 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
