@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T03:35:08Z by runner cca13d9a3193 (actions).
+Updated 2026-12-07T03:38:31Z by runner 69659b976715 (actions).
 
 **Building: T119 in progress since 03:34Z; 808 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 808 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T119 claimed 03:34Z, lease until 06:34Z; lane 2: T823 claimed 03:05Z, lease until 06:31Z; lane 3: T579 claimed 03:13Z, lease until 06:34Z
+- **Lane:** lane 1: T119 claimed 03:34Z, lease until 06:38Z; lane 2: T823 claimed 03:05Z, lease until 06:31Z; lane 3: T579 claimed 03:13Z, lease until 06:34Z
 - **Week:** 27% used, 137.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:34Z, 0 min before this update
+- **Last run:** 03:35Z, 3 min before this update
 - **Keeper:** last ran 03:25Z, next wake 06:19Z
 
 ## Needs attention
@@ -47,7 +47,7 @@ test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; 
 
 error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 8 problem(s) on tasks still to run (+38 on DONE tasks); first: T119: stored context_pct 12% but it measures 21%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -81,7 +81,6 @@ error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 | T546 | intake: remove the unused `service::receive_chat` after the  | done | 2 | 94 min | 05:34Z | review_missing on 77d936790f55 (D-3728): not proven reviewed or worker-made / (b) b34851e79f99 T546 review: keep the acc |
 | T547 | Stand-ins (harness): the fake Twilio accepts the fake busine | done | 1 | 45 min | 04:30Z |  |
 | T801 | site and server (harness): the chat page shows web dispatch' | BLOCKED | 2 | 119 min | 04:30Z |  |
-| T546 | intake: remove the unused `service::receive_chat` after the  | QUEUED | 1 | 27 min | 03:37Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -132,7 +131,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T119 (lease until 2026-12-07T06:34:47Z)
+- T119 (lease until 2026-12-07T06:38:31Z)
 - lane 2: T823 (lease until 2026-12-07T06:31:55Z)
 - lane 3: T579 (lease until 2026-12-07T06:34:04Z)
 
