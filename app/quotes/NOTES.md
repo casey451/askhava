@@ -275,3 +275,4 @@
 - [PICK-051 PICK-001 FEE-005] (task 927) `submit_quote` takes the job row lock (`lock_for_quote_change`) before reading the status and edit facts, for AI-read quotes too, so an edit waiting on a pick gets `EditClosed` and a first quote waiting on Confirm or a close gets `NotTaking` (M02, D-6227); guarded by `tests/integration/tests/quote_edit_lock_race.rs`.
 - [TXT-040] (task 876) D-6473: `cards_out_web_email` (the web-only cards-out email) is in `NOT_UPDATE_TEXTS`.
 - [TXT-040 CON-025] (task 801) D-6706: `web_existing_text_request` (the web chat's existing-text-request notice) is in `NOT_UPDATE_TEXTS`.
+- [INT-030 CARD-007] (task 823) D-5400: `Timing::NotSure` renders "How soon: Not sure" (`timing_text`); intake maps `not_sure` to it in `card_in`.

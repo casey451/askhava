@@ -42,6 +42,8 @@ pub enum Timing {
     Today,
     /// 2) In the next few days.
     NextFewDays,
+    /// INT-030, D-5400: the homeowner is not sure when.
+    NotSure,
     /// 3) No rush.
     NoRush,
     /// 4) By a certain day: the day as the homeowner gave it ("Wed").
@@ -249,6 +251,7 @@ fn timing_text(timing: &Timing) -> String {
     match timing {
         Timing::Today => "Today, it's urgent".to_owned(),
         Timing::NextFewDays => "In the next few days".to_owned(),
+        Timing::NotSure => "Not sure".to_owned(),
         Timing::NoRush => "No rush".to_owned(),
         Timing::NeededBy(day) => format!("Needed by {day}"),
     }
