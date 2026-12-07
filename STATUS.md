@@ -1,24 +1,24 @@
 # Ask Hava build status
 
-Updated 2026-12-07T00:58:27Z by runner d8bb00b5cb7d (actions).
+Updated 2026-12-07T01:22:05Z by runner 984c8b19317a (actions).
 
-**Building: T863 in progress since 00:19Z; 806 of 951 done; week 26% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T863 in progress since 00:19Z; 807 of 951 done; week 26% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 806 of 951 build tasks (owner gates not counted)
+- **Tasks done:** 807 of 951 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T863 claimed 00:19Z, lease until 03:50Z; lane 3: T630 claimed 00:29Z, lease until 03:53Z
 - **Week:** 26% used, 139.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:58Z, 0 min before this update
+- **Last run:** 00:59Z, 22 min before this update
 - **Keeper:** last ran 00:58Z, next wake 03:53Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 4 problem(s) on tasks still to run (+33 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 5 problem(s) on tasks still to run (+35 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T901 | intake (harness): a web chat session that states an age unde | MERGE_PENDING | 4 | 66 min | 00:43Z | Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a  |
+| T901 | intake (harness): a web chat session that states an age unde | done | 4 | 66 min | 00:43Z | Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a  |
 | T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 3 | 59 min | 22:50Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 3 | 36 min | 22:50Z | PLAN GAP: app/server/src/inbound_text.rs:675 (paused_emergency is called only from the inbound-text path at :622, :998,  |
 | T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 3 | 42 min | 22:04Z |  |
@@ -47,15 +47,14 @@ Updated 2026-12-07T00:58:27Z by runner d8bb00b5cb7d (actions).
 | T546 | intake: remove the unused `service::receive_chat` after the  | QUEUED | 1 | 27 min | 03:37Z |  |
 | T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 3 | 92 min | 02:55Z |  |
 | T876 | intake and messaging: a web-only homeowner with an email get | done | 2 | 57 min | 01:29Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e) / {"timestamp":"2026-12-05T |
-| T545 | intake (harness): the chat-run web request runs on web dispa | done | 2 | 110 min | 01:19Z | Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/ |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 450 of 736 (61.1%) · partial 278 · unstarted 8
-**Tasks merged (throughput only):** 806 of 951
+**Requirements verified:** 454 of 736 (61.7%) · partial 274 · unstarted 8
+**Tasks merged (throughput only):** 807 of 951
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -63,7 +62,7 @@ Updated 2026-12-07T00:58:27Z by runner d8bb00b5cb7d (actions).
 | ai | 11 | 15 | 3 | 29 |
 | businesses | 35 | 22 | 1 | 58 |
 | calls | 18 | 7 | 0 | 25 |
-| consent | 23 | 12 | 0 | 35 |
+| consent | 27 | 8 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 18 | 26 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
@@ -91,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 449 of 474 done
+- stage 5: 450 of 474 done
 - stage 6: 0 of 126 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
