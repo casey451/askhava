@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T02:29:48Z by runner 984c8b19317a (actions).
+Updated 2026-12-07T03:05:08Z by runner 4267231a990a (actions).
 
 **Idle since 02:25Z; 807 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-07T02:29:48Z by runner 984c8b19317a (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 02:25Z (no task in progress)
 - **Week:** 27% used, 139.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:29Z, 0 min before this update
+- **Last run:** 02:29Z, 35 min before this update
 - **Keeper:** last ran 02:29Z, next wake 02:49Z
 
 ## Needs attention
@@ -82,22 +82,21 @@ error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 | T547 | Stand-ins (harness): the fake Twilio accepts the fake busine | done | 1 | 45 min | 04:30Z |  |
 | T801 | site and server (harness): the chat page shows web dispatch' | BLOCKED | 2 | 119 min | 04:30Z |  |
 | T546 | intake: remove the unused `service::receive_chat` after the  | QUEUED | 1 | 27 min | 03:37Z |  |
-| T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 3 | 92 min | 02:55Z |  |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 454 of 736 (61.7%) · partial 274 · unstarted 8
-**Tasks merged (throughput only):** 807 of 951
+**Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
+**Tasks merged (throughput only):** 807 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 29 | 6 | 0 | 35 |
 | ai | 11 | 15 | 3 | 29 |
 | businesses | 35 | 22 | 1 | 58 |
-| calls | 18 | 7 | 0 | 25 |
+| calls | 17 | 8 | 0 | 25 |
 | consent | 27 | 8 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 18 | 26 | 0 | 44 |
@@ -105,7 +104,7 @@ error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
 | messaging | 27 | 18 | 0 | 45 |
-| ops-recovery | 30 | 23 | 1 | 54 |
+| ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 28 | 28 | 0 | 56 |
@@ -126,8 +125,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 450 of 474 done
-- stage 6: 0 of 126 done
+- stage 5: 450 of 475 done
+- stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
 - stage kit: 14 of 15 done
