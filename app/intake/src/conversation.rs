@@ -21,7 +21,7 @@
 use askhava_core::api::Guarded;
 use askhava_jobs::api::{JobStatus, LineCloseReason, create, current, move_to, queue_line_close};
 use askhava_messaging::api::{Language, render};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use askhava_ops::api::{Actor, AuditEntry, Change, Severity, audit, raise_alert_once};
 use askhava_privacy::api::{Vault, set_name_address};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
@@ -139,6 +139,10 @@ pub async fn begin_job(db: &mut PgConnection, start: &JobStart<'_>) -> Result<Op
     };
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     models::lock_homeowner(&mut tx, homeowner).await?;
+    // INT-038, D-6062: a stop may have closed the request while we waited.
+    if !models::lock_conversation(&mut tx, start.conversation).await? {
+        return Ok(Opened::Refused);
+    }
     let property = models::latest_property(&mut tx, homeowner).await?;
     let kind = job_kind(start.trade, property)?;
     let earlier = job_kind(start.trade, None)?;
@@ -456,13 +460,13 @@ async fn cancel_sender_jobs(
 ) -> Result<(), IntakeError> {
     let own = crate::age_purge::own_jobs(tx, conversation).await?;
     for &job in &own {
-        cancel_job(tx, job, at).await?;
+        cancel_job(tx, job, at, JobOf::Stopped).await?;
     }
     for job in crate::purge::jobs_of_contact(tx, contact).await? {
-        if own.contains(&job) || paid_stage(tx, job).await? {
+        if own.contains(&job) {
             continue;
         }
-        cancel_job(tx, job, at).await?;
+        cancel_job(tx, job, at, JobOf::Other).await?;
     }
     Ok(())
 }
@@ -471,13 +475,6 @@ async fn cancel_sender_jobs(
 /// her other request may be paid, so the age stop leaves that job as it is (SEC-031: compared by
 /// code, as `jobs::status` owns the enum).
 const PAID_STAGES: [&str; 2] = ["payment_pending", "connected"];
-
-/// INT-038, D-6062: a job of her other request that the age stop leaves as it is (Payment pending
-/// or Connected, read through `jobs::current`).
-async fn paid_stage(tx: &mut PgConnection, job: Uuid) -> Result<bool, IntakeError> {
-    let status = current(tx, job).await.map_err(|_| IntakeError::Job)?.status;
-    Ok(PAID_STAGES.contains(&status.code()))
-}
 
 /// INT-038, PRIV-007, D-6047: under 13 purge every request of the sender
 /// ([`crate::age_purge::purge_sender`]); then audit and commit the stop.
@@ -597,24 +594,62 @@ pub(crate) fn text_unless_refused(
     }
 }
 
-/// Cancels a job of a request that closed for INT-038, unless it already reached a final status;
-/// an applied cancel queues the masked line's close in the same transaction (CALL-009, CALL-010,
-/// D-4338).
-async fn cancel_job(db: &mut PgConnection, job: Uuid, at: Timestamp) -> Result<(), IntakeError> {
-    let status = current(db, job).await.map_err(|_| IntakeError::Job)?.status;
-    if !status.is_final() {
+/// INT-038, D-6087: alert when the age stop exhausts its cancellation retries.
+pub const AGE_STOP_JOB_OPEN: &str = "intake.age_stop_job_open";
+
+/// INT-038: only another request has the paid-stage exemption (D-6062).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum JobOf {
+    Stopped,
+    Other,
+}
+
+/// INT-038, D-6062: re-evaluate final and exempt paid-stage jobs on every read.
+fn left_as_is(status: JobStatus, of: JobOf) -> bool {
+    status.is_final() || (of == JobOf::Other && PAID_STAGES.contains(&status.code()))
+}
+
+/// INT-038, D-6087, D-6090: one initial move plus a bounded number of retries.
+/// An applied cancel queues the masked line's close (CALL-009, CALL-010); exhausted
+/// retries alert without undoing the stop unless the alert write itself fails.
+async fn cancel_job(
+    db: &mut PgConnection,
+    job: Uuid,
+    at: Timestamp,
+    of: JobOf,
+) -> Result<(), IntakeError> {
+    for _ in 0..=JobStatus::ALL.len() {
+        let status = current(db, job).await.map_err(|_| IntakeError::Job)?.status;
+        if left_as_is(status, of) {
+            return Ok(());
+        }
         let moved = move_to(db, job, (status, JobStatus::Cancelled), at, Actor::System)
             .await
             .map_err(|_| IntakeError::Job)?;
-        // A job that moved on first is that move's to settle; nothing more to do here.
-        if let Guarded::MovedOn = moved {
+        if let Guarded::Applied(()) = moved {
+            queue_line_close(db, job, LineCloseReason::Cancelled, at)
+                .await
+                .map_err(|_| IntakeError::Job)?;
             return Ok(());
         }
-        queue_line_close(db, job, LineCloseReason::Cancelled, at)
-            .await
-            .map_err(|_| IntakeError::Job)?;
     }
-    Ok(())
+    alert_if_still_open(db, job, of).await
+}
+
+/// INT-038, D-6087: one last read before raising a single open High alert.
+async fn alert_if_still_open(
+    db: &mut PgConnection,
+    job: Uuid,
+    of: JobOf,
+) -> Result<(), IntakeError> {
+    let status = current(db, job).await.map_err(|_| IntakeError::Job)?.status;
+    if left_as_is(status, of) {
+        return Ok(());
+    }
+    raise_alert_once(db, AGE_STOP_JOB_OPEN, Severity::High, ("jobs.job", job))
+        .await
+        .map(|_| ())
+        .map_err(|_| IntakeError::Alert)
 }
 
 /// Asks the name-and-address question (INT-027, D-238): the last intake question, only once the
