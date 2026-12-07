@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T17:23:51Z by runner de6fb214a839 (actions).
+Updated 2026-12-07T17:24:40Z by runner de6fb214a839 (actions).
 
-**Building: T906 in progress since 15:54Z; 811 of 954 done; week 31% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T568 in progress since 15:55Z; 811 of 954 done; week 31% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 811 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T906 claimed 15:54Z, lease until 19:40Z; lane 2: T568 claimed 15:55Z, lease until 19:50Z
+- **Lane:** lane 2: T568 claimed 15:55Z, lease until 19:50Z
 - **Week:** 31% used, 132.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:21Z, 1 min before this update
+- **Last run:** 17:21Z, 2 min before this update
 - **Keeper:** last ran 17:21Z, next wake 19:42Z
 
 ## Needs attention
@@ -19,8 +19,9 @@ Updated 2026-12-07T17:23:51Z by runner de6fb214a839 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T906 | intake: the age stop's job cancel retries after a lost race, | MERGE_PENDING | 2 | 89 min | 17:23Z | runner smoke red on 5883b55f9eb3 (bash scripts/smoke.sh, D-3530): / test ended_during_create_refunds_late_success_exactl |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 7 | 76 min | 17:19Z | Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5 |
-| T906 | intake: the age stop's job cancel retries after a lost race, | QUEUED | 1 | 90 min | 15:45Z | runner smoke red on 5883b55f9eb3 (bash scripts/smoke.sh, D-3530): / test ended_during_create_refunds_late_success_exactl |
+| T906 | intake: the age stop's job cancel retries after a lost race, | QUEUED | 1 | 90 min | 15:45Z |  |
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 2 | 79 min | 13:40Z | runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rule |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | done | 6 | 68 min | 12:33Z | PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md |
 | T863 | portals and site: the pick code goes by email when texting i | done | 7 | 63 min | 11:30Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
@@ -95,8 +96,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T906 (lease until 2026-12-07T19:40:00Z)
+- nothing
 - lane 2: T568 (lease until 2026-12-07T19:50:44Z)
 
 ## Last usage reading
-- {"task": "T119", "at": "2026-12-07T17:19:24Z", "cache_read_input_tokens": 8130162, "input_tokens": 283, "output_tokens": 54743, "cache_creation_input_tokens": 239167}
+- {"task": "T906", "at": "2026-12-07T17:23:47Z", "input_tokens": 205, "cache_read_input_tokens": 8114927, "cache_creation_input_tokens": 177788, "output_tokens": 37313}
