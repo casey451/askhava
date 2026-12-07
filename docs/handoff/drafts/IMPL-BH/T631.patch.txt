@@ -1,0 +1,49 @@
+diff --git a/tests/integration/tests/auto_confirm.rs b/tests/integration/tests/auto_confirm.rs
+index 21a2f25..544ce6d 100644
+--- a/tests/integration/tests/auto_confirm.rs
++++ b/tests/integration/tests/auto_confirm.rs
+@@ -15,8 +15,11 @@ use std::sync::Mutex;
+ use askhava_adapters::api::{
+     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
+ };
+-use askhava_businesses::api::{Acting, add_owner, create, record_session_step_up};
++use askhava_businesses::api::{
++    Acting, Checks, Event, add_owner, apply, create, record_session_step_up,
++};
+ use askhava_jobs::api::record_job_facts;
++use askhava_licensing::api::{arizona_day, check_license, import_roc_list};
+ use askhava_ops::api::Actor;
+ use askhava_payments::api::{
+     ATTEMPT_ACTION, BusinessId, CardFixWindow, ChargeOutcome, IntentStripe, OffSessionOutcome,
+@@ -167,11 +170,31 @@ struct World {
+     pick: Uuid,
+ }
+ 
++/// FEE-030, TD-FEE-30, D-6798: the signed-in business may Confirm the plumbing job.
++async fn eligible(db: &mut PgConnection, business: Uuid) {
++    let checks = Checks {
++        code_done: true,
++        match_passed: true,
++        flagged: false,
++    };
++    apply(db, business, Event::Checked(checks), Actor::System, at(0))
++        .await
++        .expect("active account");
++    let list = "license_number,class,status,issued_on\nROC900631,CR-37,Active,2016-01-01\n";
++    import_roc_list(db, arizona_day(Timestamp::now()), list)
++        .await
++        .expect("today's ROC list");
++    check_license(db, business, "ROC900631")
++        .await
++        .expect("fresh ROC check");
++}
++
+ async fn signed_in(db: &mut PgConnection) -> (Acting, BusinessPrincipal) {
+     let business = create(db, false, at(0)).await.expect("business");
+     let member = add_owner(db, business, Uuid::from_u128(0x2090_00d1), at(0))
+         .await
+         .expect("owner");
++    eligible(db, business).await;
+     let jar = start_session(
+         db,
+         CookieJar::new(),
