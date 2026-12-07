@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-07T04:11:37Z by runner 48fd2edf10fd (actions).
+Updated 2026-12-07T04:12:21Z by runner 48fd2edf10fd (actions).
 
 **Building: T119 in progress since 03:34Z; 808 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 808 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T119 claimed 03:34Z, lease until 07:03Z; lane 2: T863 claimed 03:55Z, lease until 07:00Z; lane 3: T579 claimed 03:13Z, lease until 06:34Z
+- **Lane:** lane 1: T119 claimed 03:34Z, lease until 07:03Z; lane 2: T863 claimed 03:55Z, lease until 07:00Z
 - **Week:** 28% used, 137.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 04:04Z, 7 min before this update
 - **Keeper:** last ran 03:46Z, next wake 04:06Z
@@ -18,6 +18,7 @@ Updated 2026-12-07T04:11:37Z by runner 48fd2edf10fd (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T579 | The pick notice carries the business's text recipients, as t | MERGE_PENDING | 1 | 58 min | 04:11Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 2 | 39 min | 03:44Z | Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.r |
 | T630 | A web-chat emergency while the homeowner line is paused rais | done | 1 | 116 min | 02:25Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 1 | 57 min | 02:25Z |  |
@@ -100,7 +101,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T119 (lease until 2026-12-07T07:03:52Z)
 - lane 2: T863 (lease until 2026-12-07T07:00:06Z)
-- lane 3: T579 (lease until 2026-12-07T06:34:04Z)
 
 ## Last usage reading
-- {"task": "T823", "at": "2026-12-07T03:44:42Z", "input_tokens": 128, "cache_read_input_tokens": 2500711, "cache_creation_input_tokens": 185541, "output_tokens": 27552}
+- {"task": "T579", "at": "2026-12-07T04:11:34Z", "output_tokens": 19056, "input_tokens": 71, "cache_read_input_tokens": 1531962, "cache_creation_input_tokens": 84621}
