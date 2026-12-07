@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T03:46:52Z by runner 4267231a990a (actions).
+Updated 2026-12-07T03:53:07Z by runner 7a5441753dca (manual).
 
 **Building: T119 in progress since 03:34Z; 808 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,46 +8,13 @@ Updated 2026-12-07T03:46:52Z by runner 4267231a990a (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T119 claimed 03:34Z, lease until 06:45Z; lane 3: T579 claimed 03:13Z, lease until 06:34Z
 - **Week:** 28% used, 137.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:46Z, 0 min before this update
+- **Last run:** 03:47Z, 5 min before this update
 - **Keeper:** last ran 03:46Z, next wake 04:06Z
 
 ## Needs attention
-- BLOCKED T863: Reviewer after findings round (head 5453afdffc61ec2cea1862d4e4e425ddc6584101) ended FINDINGS:
-- app/portals/templates/pick_code.html:47: the code-field hint's else branch says "from our text" when view.channel is None. In email mode that happens after a failed or capped email send followed by Finish (NoCode).
-- app/portals/src/pick_flow.rs:1594: latest_channel leaves view.channel = None when no attempt exists, so the email-mode page falls back to the text wording. Fix: keep the route's channel when there is no attempt, or make the fallback hint neutral; add a test for email send failed, then Finish.
-Earlier finding (paused job saying text after Gate C) is fixed in 5453afdffc; smoke red on td_pick_46 fixed in 118673e3a8.; the last pre-hand-in gate before it: runner smoke red on f5e95bc87096 (bash scripts/smoke.sh, D-3530):
-<p><a href="/es" lang="es" hreflang="es">Español</a></p>
-<details class="menu" lang="en">
-<summary>Menu</summary>
-<ul class="menu-list">
-<li><a href="/how-it-works">How it works</a></li>
-<li><a href="/coverage">What we cover</a></li>
-<li><a href="/business">For businesses</a></li>
-<li><a href="/help">Help</a></li>
-</ul>
-</details>
-</header>
-<main id="main" tabindex="-1">
-
-<h1>Finish your pick for request 1001</h1>
-<p>You picked quote #1.</p>
-<p id="pick-not-open" tabindex="-1" autofocus>We can&#39;t send your code here. You haven&#39;t picked a quote yet.</p>
-<p><a href="/q/97f20e1aafee68333567223d33807f242e1535fe98726ab842a5c0e91e3cb3a1?#quote-1">Back to your quotes</a></p>
-
-</main>
-</body>
-</html>
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-
-
-failures:
-    td_pick_46_a_paused_job_or_an_opted_out_number_gets_no_code
-
-test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
-
-error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
+- CLAIMS STOPPED: nightly success on 739961b06832, failures_since_green 0; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 5 problem(s) on tasks still to run (+35 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -88,31 +55,31 @@ error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
+**Requirements verified:** 0 of 736 (0.0%) · partial 728 · unstarted 8
 **Tasks merged (throughput only):** 808 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
-| ai | 11 | 15 | 3 | 29 |
-| businesses | 35 | 22 | 1 | 58 |
-| calls | 17 | 8 | 0 | 25 |
-| consent | 27 | 8 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 18 | 26 | 0 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
-| licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 27 | 18 | 0 | 45 |
-| ops-recovery | 29 | 24 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 28 | 28 | 0 | 56 |
-| recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 28 | 3 | 55 |
-| terms | 34 | 1 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| accessibility | 0 | 35 | 0 | 35 |
+| ai | 0 | 26 | 3 | 29 |
+| businesses | 0 | 57 | 1 | 58 |
+| calls | 0 | 25 | 0 | 25 |
+| consent | 0 | 35 | 0 | 35 |
+| fees | 0 | 52 | 0 | 52 |
+| intake | 0 | 44 | 0 | 44 |
+| job-cards | 0 | 24 | 0 | 24 |
+| licensing | 0 | 48 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 0 | 45 | 0 | 45 |
+| ops-recovery | 0 | 53 | 1 | 54 |
+| privacy | 0 | 31 | 0 | 31 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 0 | 56 | 0 | 56 |
+| recurring | 0 | 11 | 0 | 11 |
+| security | 0 | 52 | 3 | 55 |
+| terms | 0 | 35 | 0 | 35 |
+| website | 0 | 30 | 0 | 30 |
+| wording | 0 | 32 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
