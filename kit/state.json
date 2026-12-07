@@ -21607,7 +21607,7 @@
     "T567",
     "T568"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 7,
    "slug": "journeys-full-variants",
    "type": "harness",
@@ -21621,7 +21621,7 @@
     5644,
     5645
    ],
-   "last_failure": "T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge or authorization (head 959112f91d). Remaining: eslint on the three owned files, keyboard-driver run, check_code_docs, docs/decisions.md entry D-5641 (findings: no homeowner text delivered in harness so M03 delivery order narrows to T961; trailing comma in stored name at app/intake/src/rules.rs:420; two identical card_authorization rows after first paid Confirm; charge_receipt queued time follows real clock; day-3 unreachable_no_talked email despite 50s masked call, check against CALL-007), 800-line budget check, prehandin and Ally.",
+   "last_failure": "T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge or authorization (head 959112f91d). Remaining: eslint on the three owned files, keyboard-driver run, check_code_docs, docs/decisions.md entry D-5641 (findings: no homeowner text delivered in harness so M03 delivery order narrows to T961; trailing comma in stored name at app/intake/src/rules.rs:420; two identical card_authorization rows after first paid Confirm; charge_receipt queued time follows real clock; day-3 unreachable_no_talked email despite 50s masked call, check against CALL-007), 800-line budget check, prehandin and Ally.\nre-queued after plan fix D-6835: D-6835 merged (#1924): attempt 8 continues from claude/wip/T222-a7 (959112f, merge-tree clean on c0bdc68) for lint, keyboard driver, code docs, budget check, prehandin and --ally",
    "history": [
     {
      "attempt": 1,
@@ -21792,7 +21792,7 @@
      "continued_from": "claude/wip/T222-a6"
     }
    ],
-   "reason": "over budget: T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge or authorization (head 959112f91d). Remaining: eslint on the three owned files, keyboard-driver run, check_code_docs, docs/decisions.md entry D-5641 (findings: no homeowner text delivered in harness so M03 delivery order narrows to T961; trailing comma in stored name at app/intake/src/rules.rs:420; two identical card_authorization rows after first paid Confirm; charge_receipt queued time follows real clock; day-3 unreachable_no_talked email despite 50s masked call, check again; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-11-26T18:28:35Z",
@@ -21845,6 +21845,19 @@
      "plan_head": "af089b894b38f2c0ac9f27ebb718935fd28da5ac",
      "plan_then": "0589fb5fb68699a7271560c298d62608b3e93a563d8a7cd6c6601edad9823f77",
      "plan_now": "3211daac8e9d2365c882097fdf6841f0f987b52c76589459aaf39ae4009f3007"
+    },
+    {
+     "at": "2026-12-07T20:51:17Z",
+     "reason": "D-6835 merged (#1924): attempt 8 continues from claude/wip/T222-a7 (959112f, merge-tree clean on c0bdc68) for lint, keyboard driver, code docs, budget check, prehandin and --ally",
+     "by": "manual-0b41770c2047",
+     "was": "over budget: T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge or authorization (head 959112f91d). Remaining: eslint on the three owned files, keyboard-driver run, check_code_docs, docs/decisions.md entry D-5641 (findings: no homeowner text delivered in harness so M03 delivery order narrows to T961; trailing comma in stored name at app/intake/src/rules.rs:420; two identical card_authorization rows after first paid Confirm; charge_receipt queued time follows real clock; day-3 unreachable_no_talked email despite 50s masked call, check again; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 7,
+     "plan_fix": "D-6835",
+     "plan_since": "2026-12-07T18:52:07Z",
+     "plan_base": "4ad69a9573da052817c7f0d75c345962303594e7",
+     "plan_head": "c0bdc68160960a17be91f0bbfed01004e91fd715",
+     "plan_then": "598a688d8a3145305c0c655bb724136a9c6d71bb011c8301b8c02792d4a88ddd",
+     "plan_now": "08a39111b6c9d191d0ee7d3d057252abd529fd8e00484e851dca18d9a88ede12"
     }
    ],
    "progress": [
@@ -162216,7 +162229,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T20:24:45Z",
+ "updated_at": "2026-12-07T20:51:17Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -162314,8 +162327,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "4ad69a9573da052817c7f0d75c345962303594e7",
- "starter": "actions",
+ "runner_sha": "c0bdc68160960a17be91f0bbfed01004e91fd715",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "cca13d9a31938ce0e3b13bf79d3c1270f24d06cd",
