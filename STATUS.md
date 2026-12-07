@@ -1,25 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-07T18:43:19Z by runner e0e33de0d2f4 (actions).
+Updated 2026-12-07T18:47:54Z by runner 4ad69a9573da (actions).
 
-**Idle since 18:18Z; 812 of 954 done; week 31% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 18:42Z; 813 of 954 done; week 31% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 812 of 954 build tasks (owner gates not counted)
+- **Tasks done:** 813 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 18:18Z (no task in progress)
+- **Lane:** idle since 18:42Z (no task in progress)
 - **Week:** 31% used, 132.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:43Z, 0 min before this update
+- **Last run:** 18:44Z, 3 min before this update
 - **Keeper:** last ran 18:43Z, next wake 00:23Z
 
 ## Needs attention
 - BLOCKED T119: Reviewer 2 on head e460c422fdde8f0d9e59b0c3bf6c6d815cbbee51 still FINDINGS. tests/e2e/j4.ts:432-433 HOMEOWNER_TEXT_TASKS is incomplete: quotes.count_update is registered (app/server/src/lib.rs:1298, handler app/intake/src/quote_updates.rs:342-348, tests/task_kinds_deferred.json entry stale) so must be waited on; kinds that queue jobs.homeowner_text after the poll are also missing: jobs.timeout, jobs.check_in (app/jobs/src/followups.rs:188), payments.pick_ended (app/picks/src/pick_ended.rs:241), picks unreachable_steps/unreachable_refund; check picks.confirm_ends and intake.no_reply. Fix: step 5 waits until no due task of any registered kind that can lead to a homeowner text remains (not in deferred file, excluding self-rescheduling recurring jobs); correct the comment and D-5714 text about deferred kinds. picks.address_needed stays out (no registration). Other findings from round 1 (queuedFrom read before save) are fixed; no assertion weakened.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+43 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+47 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T568 | A quote-page pick sends the homeowner the PICK-045 Done text | MERGE_PENDING | 3 | 94 min | 17:30Z | runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rule |
+| T568 | A quote-page pick sends the homeowner the PICK-045 Done text | done | 3 | 94 min | 17:30Z | runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rule |
 | T906 | intake: the age stop's job cancel retries after a lost race, | done | 2 | 89 min | 17:23Z | runner smoke red on 5883b55f9eb3 (bash scripts/smoke.sh, D-3530): / test ended_during_create_refunds_late_success_exactl |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 7 | 76 min | 17:19Z | Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5 |
 | T906 | intake: the age stop's job cancel retries after a lost race, | QUEUED | 1 | 90 min | 15:45Z |  |
@@ -54,7 +54,7 @@ Updated 2026-12-07T18:43:19Z by runner e0e33de0d2f4 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 456 of 736 (62.0%) · partial 272 · unstarted 8
-**Tasks merged (throughput only):** 812 of 954
+**Tasks merged (throughput only):** 813 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 455 of 475 done
+- stage 5: 456 of 475 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
