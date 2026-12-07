@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T10:40:01Z by runner 56995d67cfeb (actions).
+Updated 2026-12-07T10:40:21Z by runner 56995d67cfeb (actions).
 
 **Building: T863 in progress since 10:26Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-07T10:40:01Z by runner 56995d67cfeb (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T863 claimed 10:26Z, lease until 13:28Z; lane 2: T119 claimed 10:29Z, lease until 13:39Z
 - **Week:** 29% used, 134.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:39Z, 0 min before this update
-- **Keeper:** last ran 09:32Z, next wake 15:12Z
+- **Last run:** 10:40Z, 0 min before this update
+- **Keeper:** last ran 10:40Z, next wake 13:30Z
 
 ## Needs attention
 - BLOCKED T823: plan gap reported: PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md:3540) refuses "Testa 21 smoke tree" (2-digit number, no street-type word), which the DONE test td_int_42_a_street_is_no_hazard_and_no_number_asks_again expects stored (asserts :469, :470). D-5670 allows only the `asked again once` assert_eq! and its doc comment to change in that file. Reviewer confirmed (D-6801 rule (c) existed to keep it accepted; D-6818 drops it). Smallest plan change: let T823 also change SMOKE_STREET at :80 to "Testa 21 smoke tree Ln" (or "Testa 210 smok; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T823 --plan-fix D-### --reason "..."` (D-2859)
