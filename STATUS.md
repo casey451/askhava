@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-07T07:54:43Z by runner 6126d8b9607c (actions).
+Updated 2026-12-07T07:55:29Z by runner 6126d8b9607c (actions).
 
-**Building: T119 in progress since 06:24Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T863 in progress since 07:16Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 809 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T119 claimed 06:24Z, lease until 10:48Z; lane 2: T863 claimed 07:16Z, lease until 10:23Z; lane 3: T823 claimed 07:21Z, lease until 10:43Z
+- **Lane:** lane 2: T863 claimed 07:16Z, lease until 10:23Z; lane 3: T823 claimed 07:21Z, lease until 10:43Z
 - **Week:** 28% used, 136.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 07:49Z, 5 min before this update
 - **Keeper:** last ran 06:13Z, next wake 11:53Z
@@ -18,9 +18,10 @@ Updated 2026-12-07T07:54:43Z by runner 6126d8b9607c (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T119 | Journey J4 (vendor outage), with closing checks | MERGE_PENDING | 5 | 90 min | 07:54Z | Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) finding |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 3 | 64 min | 05:43Z | Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.r |
 | T863 | portals and site: the pick code goes by email when texting i | check_failed | 5 | 83 min | 05:19Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
-| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 4 | 52 min | 04:27Z | Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) finding |
+| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 4 | 52 min | 04:27Z |  |
 | T579 | The pick notice carries the business's text recipients, as t | done | 1 | 58 min | 04:11Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 2 | 39 min | 03:44Z |  |
 | T630 | A web-chat emergency while the homeowner line is paused rais | done | 1 | 116 min | 02:25Z |  |
@@ -99,9 +100,9 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T119 (lease until 2026-12-07T10:48:43Z)
+- nothing
 - lane 2: T863 (lease until 2026-12-07T10:23:58Z)
 - lane 3: T823 (lease until 2026-12-07T10:43:42Z)
 
 ## Last usage reading
-- {"task": "T823", "at": "2026-12-07T05:43:43Z", "cache_read_input_tokens": 4083851, "cache_creation_input_tokens": 207384, "input_tokens": 167, "output_tokens": 50419}
+- {"task": "T119", "at": "2026-12-07T07:54:41Z", "cache_read_input_tokens": 5668446, "input_tokens": 207, "output_tokens": 41931, "cache_creation_input_tokens": 254291}
