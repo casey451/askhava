@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T08:06:43Z by runner a2ceee955925 (actions).
+Updated 2026-12-07T08:07:20Z by runner 04dc53de7d61 (actions).
 
 **Building: T863 in progress since 07:16Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-07T08:06:43Z by runner a2ceee955925 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T863 claimed 07:16Z, lease until 11:02Z
 - **Week:** 29% used, 136.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:06Z, 0 min before this update
+- **Last run:** 08:07Z, 0 min before this update
 - **Keeper:** last ran 08:06Z, next wake 11:05Z
 
 ## Needs attention
 - BLOCKED T823: Reviewer after the findings round (head 04dc53de7d61096c8c1d79bdc0cb94b73e56c241) still FINDINGS: app/intake/src/rules.rs NOT_STREET list and has_street (about lines 438 to 640): some time/note phrasings still pass as an address when a word is capitalised or a second word is added. "sharp", "anytime", "asap", "works", "whenever", "urgente", "ya" are not on NOT_STREET. Accepted: "Zelda 5 anytime works", "Zelda 6 sharp works", "Zelda 5 Sharp", "Zelda 5 Anytime", "Zelda 5 ASAP", "Zelda 5 Whenever", "Zelda 5 Urgente", "Zelda 5 urgente ya", "Zelda 5 Cualquier Hora", "Zelda 2 Bathrooms", "Zelda 2 Baños", "Zelda 2 People", "Zelda 3 Toilets". Fix: add those words (plus people, bathroom(s), banos, toilet(s), bedroom(s), cualquier, hora(s)) to NOT_STREET after checking none is a common local street name, and add the replies to the refused cases in tests/integration/tests/intake_second_miss.rs. Accepted leftover: "Zelda 2 sinks leaking", "Zelda 2 story house". Everything else verified: 17 earlier cases refused, real addresses accepted, intake_second_miss 14 passed.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
