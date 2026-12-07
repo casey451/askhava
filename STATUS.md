@@ -1,24 +1,27 @@
 # Ask Hava build status
 
-Updated 2026-12-07T21:44:21Z by runner 57fecff36250 (actions).
+Updated 2026-12-07T21:45:03Z by runner 57fecff36250 (actions).
 
 **Building: T222 in progress since 20:55Z; 813 of 955 done; week 32% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 813 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 20:55Z, lease until 00:40Z; lane 2: T851 claimed 21:12Z, lease until 00:41Z; lane 3: T119 claimed 21:06Z, lease until 00:36Z
+- **Lane:** lane 1: T222 claimed 20:55Z, lease until 00:40Z; lane 3: T119 claimed 21:06Z, lease until 00:36Z
 - **Week:** 32% used, 127.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 21:42Z, 2 min before this update
 - **Keeper:** last ran 20:24Z, next wake 20:44Z
 
 ## Needs attention
+- BLOCKED T851: plan gap reported: PLAN GAP: outside ownership: app/server/src/cant_take_route.rs, app/server/src/lib.rs. cant_take_route.rs:67-68 routes(pool) hard-codes SystemClock; after the e2e clock advance (needed for CARD-022) the Can't take press writes ended_at earlier than picked_at and picks.pick_check1 (migrations/0079_picks_code.sql:32) refuses it (route answers failed). Fix: cant_take_route::routes_at(pool, clock) like action_links::routes_at (app/server/src/action_links.rs:196), lib.rs:605 passes site.clock; log decision (lib.rs:816-818 says business portal stays real clock). Reviewer confirmed. Also business sig; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T851 (since 2026-12-07T21:43:47Z, no attempt used; a plan change fixes it): outside ownership: app/server/src/cant_take_route.rs, app/server/src/lib.rs. cant_take_route.rs:67-68 routes(pool) hard-codes SystemClock; after the e2e clock advance (needed for CARD-022) the Can't take press writes ended_at earlier than picked_at and picks.pick_check1 (migrations/0079_picks_code.sql:32) refuses it (route answers failed). Fix: cant_take_route::routes_at(pool, clock) like action_links::routes_at (app/server/src/action_links.rs:196), lib.rs:605 passes site.clock; log decision (lib.rs:816-818 says business portal stays real clock). Reviewer confirmed. Also business sign-in link cap (models.rs:97 links_since, real time) is plausibly hit by advanced-clock action links. Paid J2 passes; decline journey, no-charge closer, full run, prehandin and --ally not done. Worker's uncommitted j2_full.ts decline() edit (Confirm review step's Can't take it link) is not committed.
 - Strict plan check red: 11 problem(s) on tasks still to run (+47 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 4 | 88 min | 20:21Z | J2 paid journey passes end to end (sign-up through charge, statement CSV, paid closers). The separate "Can't take it" de |
+| T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 5 | 31 min | 21:43Z | PLAN GAP: outside ownership: app/server/src/cant_take_route.rs, app/server/src/lib.rs. cant_take_route.rs:67-68 routes(p |
+| T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 4 | 88 min | 20:21Z |  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 7 | 74 min | 20:06Z | T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge o |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 8 | 13 min | 19:59Z | Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D |
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | done | 3 | 94 min | 17:30Z | runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rule |
@@ -96,8 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T222 (lease until 2026-12-08T00:40:04Z)
-- lane 2: T851 (lease until 2026-12-08T00:41:32Z)
 - lane 3: T119 (lease until 2026-12-08T00:36:57Z)
 
 ## Last usage reading
-- {"task": "T851", "at": "2026-12-07T20:21:53Z", "cache_creation_input_tokens": 165487, "input_tokens": 233, "output_tokens": 46936, "cache_read_input_tokens": 14427411}
+- {"task": "T851", "at": "2026-12-07T21:43:47Z", "cache_read_input_tokens": 6650552, "input_tokens": 191, "cache_creation_input_tokens": 150587, "output_tokens": 30086}

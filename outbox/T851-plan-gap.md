@@ -2,12 +2,11 @@
 id: T851-plan-gap
 title: T851: plan gap reported, blocked for a plan fix
 kind: blocked
-dispatched: 2026-12-07
 ---
 T851's worker reported that only a plan change can unblock it; the task is BLOCKED and is not retried on its unchanged prompt.
 
-PLAN GAP: app/payments/src/service.rs:343-379 (may_confirm refuses with NewAuthorizationNeeded; app/portals/src/confirm_pay.rs:1823-1827). A brand-new business cannot Confirm its first paid pick through any served page: the FEE-015 authorization is stored only after a payment succeeds (confirm_pay.rs:~2196, via store_reported after ChargeOutcome::Succeeded), and payments::accept_authorization has no non-test caller or route. Reviewer confirmed (GAP CONFIRMED); T851 does not own confirm_pay.rs or service.rs. Needs a stage-5 predecessor owning app/portals/src/confirm_pay.rs (and app/payments/src/service.rs if needed) to store the shown authorization on the Confirm press before may_confirm. Also blocks T222, T853, T533.
-Reviewer findings at head 80541f664f8d4c7b21219fb488353d93abd6df9d: (1) tests/e2e/j2_full.ts pickFirm: PICK-045 assertion was weakened to "Done. The business has your pick." (spec requires text naming the business; page pick queues no such text, app/picks/src/service.rs:450) - restore it and report as a second PLAN GAP. (2) Stale PLAN GAP/BLOCKED comments in j2_full.ts pay/decline must be removed or made true. Untracked app/portals/static/{confirm_pay,passkey,quote_page}.js are build output, not to be committed.
-Progress: steps 1-4 and the Confirm review page pass; fails at Confirm press. Charge, statement CSV, Can't take it pick, HOLD/Away/BUSY and closers not run.
+PLAN GAP: outside ownership: app/server/src/cant_take_route.rs, app/server/src/lib.rs. cant_take_route.rs:67-68 routes(pool) hard-codes SystemClock; after the e2e clock advance (needed for CARD-022) the Can't take press writes ended_at earlier than picked_at and picks.pick_check1 (migrations/0079_picks_code.sql:32) refuses it (route answers failed). Fix: cant_take_route::routes_at(pool, clock) like action_links::routes_at (app/server/src/action_links.rs:196), lib.rs:605 passes site.clock; log decision (lib.rs:816-818 says business portal stays real clock). Reviewer confirmed. Also business sign-in link cap (models.rs:97 links_since, real time) is plausibly hit by advanced-clock action links. Paid J2 passes; decline journey, no-charge closer, full run, prehandin and --ally not done. Worker's uncommitted j2_full.ts decline() edit (Confirm review step's Can't take it link) is not committed.
+
+This attempt's work is kept on `claude/wip/T851-a5` at `57fecff36250204747dc83402ac0edb6a3f59a7a`; a `--plan-fix` requeue offers it to the next attempt (D-6020).
 
 Check the cited file, owner or contradiction. If the plan is wrong, change it (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."`. If the report is mistaken, `python3 -m runner --requeue T851 --reason "..."` brings it back with the attempts it has left (D-2859).

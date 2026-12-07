@@ -128529,8 +128529,8 @@
     "T567",
     "T568"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 4,
+   "status": "BLOCKED",
+   "attempts": 5,
    "slug": "journey-j2-full-core",
    "type": "build",
    "stage": "5",
@@ -128543,8 +128543,8 @@
     6487,
     6488
    ],
-   "reason": null,
-   "last_failure": "J2 paid journey passes end to end (sign-up through charge, statement CSV, paid closers). The separate \"Can't take it\" decline journey never passed: last commit 7429b5f5fa signs the business in via emailed link and code before pressing \"Can't take it\", untested. No-charge closer never ran. Left: run spec until decline journey and closer pass, full run without --no-deps, prehandin.sh and --ally. Run time about 15 min; timeout raised to 25 min. Note: one Confirm press with save-card writes two identical payments.card_authorization rows (not owned by T851). HOLD/Away/BUSY stay with T960.\nre-queued after plan fix D-6835: D-6835 merged (#1924): attempt 5 continues from claude/wip/T851-a4 (7429b5f, merge-tree clean on c0bdc68) for the decline journey, no-charge closer, full run, prehandin and --ally",
+   "reason": "plan gap reported: PLAN GAP: outside ownership: app/server/src/cant_take_route.rs, app/server/src/lib.rs. cant_take_route.rs:67-68 routes(pool) hard-codes SystemClock; after the e2e clock advance (needed for CARD-022) the Can't take press writes ended_at earlier than picked_at and picks.pick_check1 (migrations/0079_picks_code.sql:32) refuses it (route answers failed). Fix: cant_take_route::routes_at(pool, clock) like action_links::routes_at (app/server/src/action_links.rs:196), lib.rs:605 passes site.clock; log decision (lib.rs:816-818 says business portal stays real clock). Reviewer confirmed. Also business sig; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "last_failure": "PLAN GAP: outside ownership: app/server/src/cant_take_route.rs, app/server/src/lib.rs. cant_take_route.rs:67-68 routes(pool) hard-codes SystemClock; after the e2e clock advance (needed for CARD-022) the Can't take press writes ended_at earlier than picked_at and picks.pick_check1 (migrations/0079_picks_code.sql:32) refuses it (route answers failed). Fix: cant_take_route::routes_at(pool, clock) like action_links::routes_at (app/server/src/action_links.rs:196), lib.rs:605 passes site.clock; log decision (lib.rs:816-818 says business portal stays real clock). Reviewer confirmed. Also business sign-in link cap (models.rs:97 links_since, real time) is plausibly hit by advanced-clock action links. Paid J2 passes; decline journey, no-charge closer, full run, prehandin and --ally not done. Worker's uncommitted j2_full.ts decline() edit (Confirm review step's Can't take it link) is not committed.",
    "history": [
     {
      "attempt": 1,
@@ -128641,6 +128641,30 @@
       }
      },
      "over_budget": true
+    },
+    {
+     "attempt": 5,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 119,
+     "head_sha": "57fecff36250204747dc83402ac0edb6a3f59a7a",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-07T21:12:34Z",
+     "ended_at": "2026-12-07T21:43:47Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 5952381,
+       "turns": 76
+      },
+      "reviewer": {
+       "tokens": 879035,
+       "turns": 22
+      }
+     },
+     "continued_from": "claude/wip/T851-a4"
     }
    ],
    "requeues": [
@@ -128720,11 +128744,21 @@
     }
    ],
    "wip_used": true,
-   "wip_claim": {
-    "attempt": 5,
-    "remote_sha": "",
-    "continued_sha": "7429b5f5fa4485939056d682b515d45256ac77f2",
-    "continued_from": "claude/wip/T851-a4"
+   "plan_gap": {
+    "at": "2026-12-07T21:43:47Z",
+    "problems": [
+     "outside ownership: app/server/src/cant_take_route.rs, app/server/src/lib.rs. cant_take_route.rs:67-68 routes(pool) hard-codes SystemClock; after the e2e clock advance (needed for CARD-022) the Can't take press writes ended_at earlier than picked_at and picks.pick_check1 (migrations/0079_picks_code.sql:32) refuses it (route answers failed). Fix: cant_take_route::routes_at(pool, clock) like action_links::routes_at (app/server/src/action_links.rs:196), lib.rs:605 passes site.clock; log decision (lib.rs:816-818 says business portal stays real clock). Reviewer confirmed. Also business sign-in link cap (models.rs:97 links_since, real time) is plausibly hit by advanced-clock action links. Paid J2 passes; decline journey, no-charge closer, full run, prehandin and --ally not done. Worker's uncommitted j2_full.ts decline() edit (Confirm review step's Can't take it link) is not committed."
+    ],
+    "paths": [
+     "app/server/src/cant_take_route.rs",
+     "app/server/src/lib.rs. cant_take_route.rs:67-68 routes(pool) hard-codes SystemClock; after the e2e clock advance (needed for CARD-022) the Can't take press writes ended_at earlier than picked_at and picks.pick_check1 (migrations/0079_picks_code.sql:32) refuses it (route answers failed). Fix: cant_take_route::routes_at(pool",
+     "clock) like action_links::routes_at (app/server/src/action_links.rs:196)",
+     "lib.rs:605 passes site.clock; log decision (lib.rs:816-818 says business portal stays real clock). Reviewer confirmed. Also business sign-in link cap (models.rs:97 links_since",
+     "real time) is plausibly hit by advanced-clock action links. Paid J2 passes; decline journey",
+     "no-charge closer",
+     "full run",
+     "prehandin and --ally not done. Worker's uncommitted j2_full.ts decline() edit (Confirm review step's Can't take it link) is not committed."
+    ]
    },
    "wip": {
     "ref": "claude/wip/T851-a5",
@@ -152116,11 +152150,11 @@
  "usage": {
   "last_reading": {
    "task": "T851",
-   "at": "2026-12-07T20:21:53Z",
-   "cache_creation_input_tokens": 165487,
-   "input_tokens": 233,
-   "output_tokens": 46936,
-   "cache_read_input_tokens": 14427411
+   "at": "2026-12-07T21:43:47Z",
+   "cache_read_input_tokens": 6650552,
+   "input_tokens": 191,
+   "cache_creation_input_tokens": 150587,
+   "output_tokens": 30086
   },
   "source": "session_reading 2026-12-07T20:23:50Z (week)",
   "by_task": {
@@ -161620,14 +161654,14 @@
     "estimated_bytes": 856428,
     "estimated_tokens": 2413980,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 625940,
-    "cache_read_input_tokens": 42800277,
-    "input_tokens": 806,
-    "output_tokens": 144589,
-    "worker_tokens": 42122627,
-    "worker_turns": 383,
-    "reviewer_tokens": 1448985,
-    "reviewer_turns": 37,
+    "cache_creation_input_tokens": 776527,
+    "cache_read_input_tokens": 49450829,
+    "input_tokens": 997,
+    "output_tokens": 174675,
+    "worker_tokens": 48075008,
+    "worker_turns": 459,
+    "reviewer_tokens": 2328020,
+    "reviewer_turns": 59,
     "last_model": "claude-opus-5-5"
    },
    "T870": {
@@ -162236,11 +162270,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-07T19:59:17Z",
-    "tokens": 3850890
+    "tokens": 4696809
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 78300133
+    "tokens": 79146052
    }
   },
   "session_reading": {
@@ -162251,7 +162285,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T21:44:21Z",
+ "updated_at": "2026-12-07T21:45:03Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
