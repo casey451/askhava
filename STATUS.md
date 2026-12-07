@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T10:20:09Z by runner 56995d67cfeb (manual).
+Updated 2026-12-07T10:20:30Z by runner 56995d67cfeb (manual).
 
 **Idle since 08:39Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -12,17 +12,6 @@ Updated 2026-12-07T10:20:09Z by runner 56995d67cfeb (manual).
 - **Keeper:** last ran 09:32Z, next wake 15:12Z
 
 ## Needs attention
-- BLOCKED T119: Ci: failure; E2e: failure; Ally: failure
-E2e failed at step: The journeys (npx playwright test tests/e2e)
-{"timestamp":"2026-12-07T08:06:32.860621Z","level":"INFO","message":"task run","task":5264,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-{"timestamp":"2026-12-07T08:06:32.861266Z","level":"INFO","message":"task run","task":5263,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-{"timestamp":"2026-12-07T08:06:32.862168Z","level":"INFO","message":"task run","task":5265,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-{"timestamp":"2026-12-07T08:06:32.863257Z","level":"INFO","message":"task run","task":5266,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-{"timestamp":"2026-12-07T08:06:32.866973Z","level":"INFO","message":"task run","task":5259,"kind":"jobs.homeowner_text","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-{"timestamp":"2026-12-07T08:06:33.071694Z","level":"INFO","message":"task run","task":5267,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-  ✘  292 [late] › tests/e2e/j4_outage.spec.ts:10:1 › J4 TD-TXT-15: Twilio refusing and suspended, Stripe unreachable, the AI down, recovery and the closing checks (2.0m)
-##[error]  1) [late] › tests/e2e/j4_outage.spec.ts:10:1 › J4 TD-TXT-15: Twilio refusing and suspended, Stripe unreachable, the AI down, recovery and the closing checks 
-Ally failed at step: The accessi
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 

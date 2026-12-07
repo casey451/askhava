@@ -26369,7 +26369,7 @@
     "T964",
     "T630"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 5,
    "slug": "e2e-j4-outage",
    "type": "harness",
@@ -26383,8 +26383,8 @@
     5713,
     5714
    ],
-   "reason": "Ci: failure; E2e: failure; Ally: failure\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n{\"timestamp\":\"2026-12-07T08:06:32.860621Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":5264,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T08:06:32.861266Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":5263,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T08:06:32.862168Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":5265,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T08:06:32.863257Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":5266,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T08:06:32.866973Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":5259,\"kind\":\"jobs.homeowner_text\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T08:06:33.071694Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":5267,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n  \u2718  292 [late] \u203a tests/e2e/j4_outage.spec.ts:10:1 \u203a J4 TD-TXT-15: Twilio refusing and suspended, Stripe unreachable, the AI down, recovery and the closing checks (2.0m)\n##[error]  1) [late] \u203a tests/e2e/j4_outage.spec.ts:10:1 \u203a J4 TD-TXT-15: Twilio refusing and suspended, Stripe unreachable, the AI down, recovery and the closing checks \nAlly failed at step: The accessi",
-   "last_failure": "Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) findings, fixed in 2352aba4e3 but NOT run: (1) j4.ts noNewText has no carrier-level check after the switch (TD-TXT-15): added carrierSinceSwitch by message key; (2) step4Ai does not show the AI-off fixed question bank (INT-021): now asserts ZIP question then \"How soon do you need this?\"; (3) TODO-style comment on sealed email setup: reworded, reasoning added to D-5710. Minor: poll for expired rows, removed fixed wait, queuedFrom comment. Unverified: j4_outage and j4_keyboard specs, prehandin.sh and --ally on 2352aba4e3 (earlier head 35b5ba0351 passed j4_outage, j4_keyboard, intake_order_paths locally; needed npm run build and a fresh askhava_ci db). Assumptions to check: .said-ours shows ZIP question right after the code step; Verify code texts absent from /__test/messages. No fresh reviewer verdict on 2352aba4e3.\nre-queued after plan fix D-6815: D-6815 merged (#1900): attempt 5 continues from claude/wip/T119-a4 (merges cleanly with main de32edc); run the j4 specs and prehandin, one fresh review",
+   "reason": null,
+   "last_failure": "Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) findings, fixed in 2352aba4e3 but NOT run: (1) j4.ts noNewText has no carrier-level check after the switch (TD-TXT-15): added carrierSinceSwitch by message key; (2) step4Ai does not show the AI-off fixed question bank (INT-021): now asserts ZIP question then \"How soon do you need this?\"; (3) TODO-style comment on sealed email setup: reworded, reasoning added to D-5710. Minor: poll for expired rows, removed fixed wait, queuedFrom comment. Unverified: j4_outage and j4_keyboard specs, prehandin.sh and --ally on 2352aba4e3 (earlier head 35b5ba0351 passed j4_outage, j4_keyboard, intake_order_paths locally; needed npm run build and a fresh askhava_ci db). Assumptions to check: .said-ours shows ZIP question right after the code step; Verify code texts absent from /__test/messages. No fresh reviewer verdict on 2352aba4e3.\nre-queued after plan fix D-6815: D-6815 merged (#1900): attempt 5 continues from claude/wip/T119-a4 (merges cleanly with main de32edc); run the j4 specs and prehandin, one fresh review\nre-queued after plan fix D-6819: D-6819 merged (#1905): attempt 6 continues from the task branch (merges cleanly) and fixes the two CI journey failures",
    "history": [
     {
      "attempt": 1,
@@ -26604,6 +26604,19 @@
      "plan_head": "de32edceb727b9ae759820db3c8e0df5ed0876b2",
      "plan_then": "14bf5ae69968e98ecd0db603496fe67b334ba32a2ff355a17d871f013a2ec756",
      "plan_now": "5064c3b619024f6eca3ea116e6a61232286ea9817b46776bcf4a6d3991a3df6c"
+    },
+    {
+     "at": "2026-12-07T10:20:30Z",
+     "reason": "D-6819 merged (#1905): attempt 6 continues from the task branch (merges cleanly) and fixes the two CI journey failures",
+     "by": "manual-3b9e4f372415",
+     "was": "Ci: failure; E2e: failure; Ally: failure\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n{\"timestamp\":\"2026-12-07T08:06:32.860621Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":5264,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T08:06:32.861266Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":5263,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T08:06:32.862168Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":5265,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T08:06:32.863257Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":5266,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T08:06:32.866973Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":5259,\"kind\":\"jobs.homeowner_text\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T08:06:33.071694Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":5267,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n  \u2718  292 [late] \u203a tests/e2e/j4_outage.spec.ts:10:1 \u203a J4 TD-TXT-15: Twilio refusing and suspended, Stripe unreachable, the AI down, recovery and the closing checks (2.0m)\n##[error]  1) [late] \u203a tests/e2e/j4_outage.spec.ts:10:1 \u203a J4 TD-TXT-15: Twilio refusing and suspended, Stripe unreachable, the AI down, recovery and the closing checks \nAlly failed at step: The accessi",
+     "attempts": 5,
+     "plan_fix": "D-6819",
+     "plan_since": "2026-12-07T06:24:23Z",
+     "plan_base": "de32edceb727b9ae759820db3c8e0df5ed0876b2",
+     "plan_head": "56995d67cfebb5484ae7ff16f4fe8d58578d8f73",
+     "plan_then": "5064c3b619024f6eca3ea116e6a61232286ea9817b46776bcf4a6d3991a3df6c",
+     "plan_now": "24ff32e744b885f8b9d111f8126b54e15a8e35e2dc2edc5a1eeea2322f8ca882"
     }
    ],
    "progress": [
@@ -161349,7 +161362,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T10:20:09Z",
+ "updated_at": "2026-12-07T10:20:30Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
