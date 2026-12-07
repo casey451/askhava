@@ -1,28 +1,30 @@
 # Ask Hava build status
 
-Updated 2026-12-07T17:18:00Z by runner e460c422fdde (actions).
+Updated 2026-12-07T17:19:25Z by runner e460c422fdde (actions).
 
 **Building: T906 in progress since 15:54Z; 811 of 954 done; week 30% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 811 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T906 claimed 15:54Z, lease until 19:40Z; lane 2: T568 claimed 15:55Z, lease until 19:50Z; lane 3: T119 claimed 16:03Z, lease until 20:18Z
+- **Lane:** lane 1: T906 claimed 15:54Z, lease until 19:40Z; lane 2: T568 claimed 15:55Z, lease until 19:50Z
 - **Week:** 30% used, 132.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:17Z, 0 min before this update
+- **Last run:** 17:18Z, 0 min before this update
 - **Keeper:** last ran 15:47Z, next wake 16:07Z
 
 ## Needs attention
+- BLOCKED T119: Reviewer 2 on head e460c422fdde8f0d9e59b0c3bf6c6d815cbbee51 still FINDINGS. tests/e2e/j4.ts:432-433 HOMEOWNER_TEXT_TASKS is incomplete: quotes.count_update is registered (app/server/src/lib.rs:1298, handler app/intake/src/quote_updates.rs:342-348, tests/task_kinds_deferred.json entry stale) so must be waited on; kinds that queue jobs.homeowner_text after the poll are also missing: jobs.timeout, jobs.check_in (app/jobs/src/followups.rs:188), payments.pick_ended (app/picks/src/pick_ended.rs:241), picks unreachable_steps/unreachable_refund; check picks.confirm_ends and intake.no_reply. Fix: step 5 waits until no due task of any registered kind that can lead to a homeowner text remains (not in deferred file, excluding self-rescheduling recurring jobs); correct the comment and D-5714 text about deferred kinds. picks.address_needed stays out (no registration). Other findings from round 1 (queuedFrom read before save) are fixed; no assertion weakened.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 9 problem(s) on tasks still to run (+40 on DONE tasks); first: T119: stored context_pct 16% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 7 | 76 min | 17:19Z | Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5 |
 | T906 | intake: the age stop's job cancel retries after a lost race, | QUEUED | 1 | 90 min | 15:45Z | runner smoke red on 5883b55f9eb3 (bash scripts/smoke.sh, D-3530): / test ended_during_create_refunds_late_success_exactl |
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 2 | 79 min | 13:40Z | runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rule |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | done | 6 | 68 min | 12:33Z | PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md |
 | T863 | portals and site: the pick code goes by email when texting i | done | 7 | 63 min | 11:30Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
-| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 6 | 55 min | 11:25Z | Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5 |
+| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 6 | 55 min | 11:25Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 5 | 6 min | 10:38Z |  |
 | T863 | portals and site: the pick code goes by email when texting i | check_failed | 6 | 83 min | 08:39Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 4 | 44 min | 08:05Z |  |
@@ -96,7 +98,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T906 (lease until 2026-12-07T19:40:00Z)
 - lane 2: T568 (lease until 2026-12-07T19:50:44Z)
-- lane 3: T119 (lease until 2026-12-07T20:18:00Z)
 
 ## Last usage reading
-- {"task": "T906", "at": "2026-12-07T15:45:21Z", "output_tokens": 35165, "cache_read_input_tokens": 5357652, "cache_creation_input_tokens": 194723, "input_tokens": 180}
+- {"task": "T119", "at": "2026-12-07T17:19:24Z", "cache_read_input_tokens": 8130162, "input_tokens": 283, "output_tokens": 54743, "cache_creation_input_tokens": 239167}
