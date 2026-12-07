@@ -199,6 +199,7 @@ const ANSWERS: &str = "SELECT count(*) FROM intake.intake_answer WHERE conversat
 const KEPT: &str = "SELECT count(*) FROM quotes.job_description WHERE request_id = $1";
 const CONSENT: &str = "SELECT count(*) FROM intake.consent_record WHERE web_chat_session = $1 AND channel = 'web_chat'";
 const SESSION: &str = "SELECT count(*) FROM intake.web_chat_session WHERE id = $1";
+const MARKER: &str = "SELECT count(*) FROM intake.web_chat_session WHERE id = $1 AND contact_id IS NULL AND age_stopped";
 const PROPERTY: &str = "SELECT count(*) FROM intake.property WHERE contact_id = $1";
 use askhava_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
@@ -592,15 +593,16 @@ async fn a_stated_name_and_a_cued_address_in_a_911_replay_persist_nothing(mut db
 async fn a_forged_age_line_opens_no_request(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
     let base = outbox(&mut db).await;
-    for (k, words, remaining) in [
-        (12, "I'm 12 and my sink leaks", 0),
-        (13, "I am 16 years old", 1),
-        (14, "tengo 15 años", 1),
+    // D-6047, D-6683: the under-13 session stays as one detached, age-stopped marker.
+    for (k, words, kept) in [
+        (12, "I'm 12 and my sink leaks", Some(MARKER)),
+        (13, "I am 16 years old", None),
+        (14, "tengo 15 años", None),
     ] {
         let session = pending(&mut db, k, SINK, 0).await;
         let (checked, _) = verify(&mut db, k, Some(words), 0).await.expect("age stop");
         assert!(matches!(checked, Checked::Stopped(UNDER_18_TEMPLATE, _)));
-        assert_eq!(count(&mut db, SESSION, session).await, remaining);
+        assert_eq!(count(&mut db, kept.unwrap_or(SESSION), session).await, 1);
         assert_eq!(count(&mut db, CONSENT, session).await, 0);
         assert_eq!(
             count(

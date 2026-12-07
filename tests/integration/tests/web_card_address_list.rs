@@ -281,12 +281,12 @@ async fn raw_under_13_forgets_session(pool: PgPool) {
     assert!(stop.replies.iter().any(|r| r.template == UNDER_18_TEMPLATE));
     assert_eq!(stop.taken, None);
     let sessions: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM intake.web_chat_session WHERE id = $1")
+        sqlx::query_scalar("SELECT count(*) FROM intake.web_chat_session WHERE id = $1 AND contact_id IS NULL AND age_stopped")
             .bind(ids.1)
             .fetch_one(&mut *db)
             .await
             .expect("session");
-    assert_eq!(sessions, 0);
+    assert_eq!(sessions, 1);
     assert_eq!(rows(&mut db, "intake_answer", ids.0).await, 0);
     assert_eq!(rows(&mut db, "consent_record", ids.0).await, 1);
     assert_eq!(outbox(&mut db).await, before);
