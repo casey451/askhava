@@ -275,7 +275,8 @@ async function replayPayment(j: Journey): Promise<void> {
   expect(event !== undefined).toBe(true);
   const payload = JSON.stringify(event);
   const headers = stripeDelivery(payload, Math.floor(Date.now() / 1000));
-  for (let i = 0; i < 2; i += 1) expect((await j.page.request.post(BASE + "/webhooks/stripe", { headers, data: payload })).status()).toBe(200);
+  // Outside the page context: its sign-up client address header is not the stand-in's (SEC-049).
+  for (let i = 0; i < 2; i += 1) expect((await fetch(BASE + "/webhooks/stripe", { method: "POST", headers, body: payload })).status).toBe(200);
 }
 const GOOGLE = "https://g.page/laftly-fixture-open";
 const YELP = "https://www.yelp.com/biz/laftly-fixture-open";
@@ -572,7 +573,7 @@ async function noDuplicate(j: Journey): Promise<void> {
 /** Positive exact outcomes and audits for each distinct job. */
 async function closeOutcome(j: Journey, paid: boolean): Promise<void> {
   const b = selected(j), run = process.env.E2E_PROOF_RUN ?? "";
-  const expectedMoves = ["intake|open", "open|quotes_ready", "quotes_ready|awaiting_confirm", paid ? "awaiting_confirm|connected" : "awaiting_confirm|quotes_ready"];
+  const expectedMoves = ["intake|open", "open|quotes_ready", "quotes_ready|awaiting_confirm", ...(paid ? ["awaiting_confirm|payment_pending", "payment_pending|connected"] : ["awaiting_confirm|quotes_ready"])];
   const actualMoves = psql(`SELECT from_status || '|' || to_status FROM jobs.status_history WHERE job_id='${j.job}' ORDER BY id`).split("\n");
   expect(actualMoves).toEqual(expectedMoves);
   expect(psql(`SELECT id FROM picks.pick WHERE job_id='${j.job}'`)).toBe(j.pick);
