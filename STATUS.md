@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T03:42:48Z by runner 586cd9352c6d (actions).
+Updated 2026-12-07T03:44:55Z by runner 586cd9352c6d (actions).
 
 **Building: T119 in progress since 03:34Z; 808 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 808 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T119 claimed 03:34Z, lease until 06:38Z; lane 2: T823 claimed 03:05Z, lease until 06:42Z; lane 3: T579 claimed 03:13Z, lease until 06:34Z
+- **Lane:** lane 1: T119 claimed 03:34Z, lease until 06:38Z; lane 3: T579 claimed 03:13Z, lease until 06:34Z
 - **Week:** 27% used, 137.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:42Z, 0 min before this update
+- **Last run:** 03:43Z, 1 min before this update
 - **Keeper:** last ran 03:25Z, next wake 06:19Z
 
 ## Needs attention
@@ -52,8 +52,9 @@ error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 2 | 39 min | 03:44Z | Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.r |
 | T630 | A web-chat emergency while the homeowner line is paused rais | done | 1 | 116 min | 02:25Z |  |
-| T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 1 | 57 min | 02:25Z | Second reviewer (head b67873e4a53fa69ce548370edc71f1e6211059d5) still FINDINGS: app/intake/src/rules.rs:252-264 (split_n |
+| T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 1 | 57 min | 02:25Z |  |
 | T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 4 | 117 min | 02:16Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
 | T901 | intake (harness): a web chat session that states an age unde | done | 4 | 66 min | 00:43Z | Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a  |
 | T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 3 | 59 min | 22:50Z |  |
@@ -132,8 +133,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T119 (lease until 2026-12-07T06:38:31Z)
-- lane 2: T823 (lease until 2026-12-07T06:42:48Z)
 - lane 3: T579 (lease until 2026-12-07T06:34:04Z)
 
 ## Last usage reading
-- {"task": "T823", "at": "2026-12-07T02:25:30Z", "cache_creation_input_tokens": 213812, "output_tokens": 43137, "input_tokens": 191, "cache_read_input_tokens": 4453141}
+- {"task": "T823", "at": "2026-12-07T03:44:42Z", "input_tokens": 128, "cache_read_input_tokens": 2500711, "cache_creation_input_tokens": 185541, "output_tokens": 27552}
