@@ -26358,8 +26358,8 @@
     "T964",
     "T630"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 7,
+   "status": "BLOCKED",
+   "attempts": 8,
    "slug": "e2e-j4-outage",
    "type": "harness",
    "stage": "5",
@@ -26372,8 +26372,8 @@
     5713,
     5714
    ],
-   "reason": null,
-   "last_failure": "Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5714): noNewText allows rows only for homeowners whose vault contact predates the switch; seedCooling dates the ROC check by app clock; ownerHome steps up only for new session or after 3 of 5 minutes; afterAll restore timeout 180 s. Local: e2e late project 13 passed, Ally late j3_keyboard/j4_keyboard 2 passed, tsc and eslint clean. NOT run: prehandin.sh, prehandin.sh --ally, intake_order_paths spec, fresh reviewer.\nre-queued after plan fix D-6822: D-6822 merged (#1912): attempt 7 continues from claude/wip/T119-a6 (merge-tree clean on 2617681) for prehandin, --ally, intake_order_paths and one review\nre-queued after plan fix D-6830: D-6830 merged (#1917): attempt 8 starts from origin's task branch af37608 and applies docs/handoff/drafts/T119-a6/T119-a6.diff.txt (swept a6 WIP 3b9825b, merge-tree clean on 6000ae3) as its own commit, then fixes reviewer 2's HOMEOWNER_TEXT_TASKS finding",
+   "reason": "over budget: Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D-6830), 725c88661d (step 5 waits for every due homeowner-text task kind via HOMEOWNER_TEXT_TASKS; queuedFrom read before the switch; D-5714 part 4). Run: j4_outage spec 1 passed (--no-deps, fresh db), tsc and eslint clean on j4 files. NOT run: j4_keyboard a11y spec, intake_order_paths spec, prehandin.sh, prehandin.sh --ally, fresh reviewer. Note: 7 kinds in tests/task_kinds_deferred.json are actually registered by the worker (entries out of date), kept in the wait.; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "last_failure": "Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D-6830), 725c88661d (step 5 waits for every due homeowner-text task kind via HOMEOWNER_TEXT_TASKS; queuedFrom read before the switch; D-5714 part 4). Run: j4_outage spec 1 passed (--no-deps, fresh db), tsc and eslint clean on j4 files. NOT run: j4_keyboard a11y spec, intake_order_paths spec, prehandin.sh, prehandin.sh --ally, fresh reviewer. Note: 7 kinds in tests/task_kinds_deferred.json are actually registered by the worker (entries out of date), kept in the wait.",
    "history": [
     {
      "attempt": 1,
@@ -26588,6 +26588,30 @@
      },
      "continued_from": "claude/wip/T119-a6",
      "wip_skipped": "the failure log names test weakening or protected-path tampering"
+    },
+    {
+     "attempt": 8,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 105,
+     "head_sha": "725c88661d748bfeb86216ffcd9ac412f9cc9cde",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-07T19:46:08Z",
+     "ended_at": "2026-12-07T19:59:17Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 4403528,
+       "turns": 59
+      },
+      "reviewer": {
+       "tokens": 0,
+       "turns": 0
+      }
+     },
+     "over_budget": true
     }
    ],
    "requeues": [
@@ -26733,10 +26757,6 @@
    "runner_closed_prs": [
     1904
    ],
-   "wip_claim": {
-    "attempt": 8,
-    "remote_sha": "af37608ace5a5e259d86d8fae48337edf9586996"
-   },
    "wip": {
     "ref": "claude/wip/T119-a8",
     "sha": "725c88661d748bfeb86216ffcd9ac412f9cc9cde",
@@ -151974,12 +151994,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T568",
-   "at": "2026-12-07T17:30:13Z",
-   "output_tokens": 65827,
-   "cache_creation_input_tokens": 199980,
-   "input_tokens": 235,
-   "cache_read_input_tokens": 10333033
+   "task": "T119",
+   "at": "2026-12-07T19:59:17Z",
+   "input_tokens": 112,
+   "cache_creation_input_tokens": 96177,
+   "output_tokens": 23037,
+   "cache_read_input_tokens": 4284202
   },
   "source": "session_reading 2026-12-07T18:42:25Z (week)",
   "by_task": {
@@ -159813,12 +159833,12 @@
     "estimated_bytes": 252058,
     "estimated_tokens": 295725,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 76666799,
-    "cache_creation_input_tokens": 1722539,
-    "input_tokens": 1770,
-    "output_tokens": 405720,
-    "worker_tokens": 65428035,
-    "worker_turns": 685,
+    "cache_read_input_tokens": 80951001,
+    "cache_creation_input_tokens": 1818716,
+    "input_tokens": 1882,
+    "output_tokens": 428757,
+    "worker_tokens": 69831563,
+    "worker_turns": 744,
     "reviewer_tokens": 13368793,
     "reviewer_turns": 228,
     "last_model": "claude-opus-5-5"
@@ -162094,12 +162114,12 @@
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-07T13:40:36Z",
-    "tokens": 6173784
+    "start": "2026-12-07T19:59:17Z",
+    "tokens": 547746
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 74449243
+    "tokens": 74996989
    }
   },
   "session_reading": {
@@ -162110,7 +162130,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T20:00:10Z",
+ "updated_at": "2026-12-07T20:00:51Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

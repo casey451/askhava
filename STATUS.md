@@ -1,26 +1,28 @@
 # Ask Hava build status
 
-Updated 2026-12-07T20:00:10Z by runner 725c88661d74 (actions).
+Updated 2026-12-07T20:00:51Z by runner 725c88661d74 (actions).
 
 **Building: T222 in progress since 18:52Z; 813 of 955 done; week 31% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 813 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 18:52Z, lease until 22:20Z; lane 2: T851 claimed 18:53Z, lease until 22:52Z; lane 3: T119 claimed 19:46Z, lease until 22:58Z
+- **Lane:** lane 1: T222 claimed 18:52Z, lease until 22:20Z; lane 2: T851 claimed 18:53Z, lease until 22:52Z
 - **Week:** 31% used, 126.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 19:59Z, 1 min before this update
 - **Keeper:** last ran 18:43Z, next wake 00:23Z
 
 ## Needs attention
+- BLOCKED T119: over budget: Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D-6830), 725c88661d (step 5 waits for every due homeowner-text task kind via HOMEOWNER_TEXT_TASKS; queuedFrom read before the switch; D-5714 part 4). Run: j4_outage spec 1 passed (--no-deps, fresh db), tsc and eslint clean on j4 files. NOT run: j4_keyboard a11y spec, intake_order_paths spec, prehandin.sh, prehandin.sh --ally, fresh reviewer. Note: 7 kinds in tests/task_kinds_deferred.json are actually registered by the worker (entries out of date), kept in the wait.; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 8 problem(s) on tasks still to run (+47 on DONE tasks); first: T119: stored context_pct 16% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 8 | 13 min | 19:59Z | Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D |
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | done | 3 | 94 min | 17:30Z | runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rule |
 | T906 | intake: the age stop's job cancel retries after a lost race, | done | 2 | 89 min | 17:23Z | runner smoke red on 5883b55f9eb3 (bash scripts/smoke.sh, D-3530): / test ended_during_create_refunds_late_success_exactl |
-| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 7 | 76 min | 17:19Z | Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5 |
+| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 7 | 76 min | 17:19Z |  |
 | T906 | intake: the age stop's job cancel retries after a lost race, | QUEUED | 1 | 90 min | 15:45Z |  |
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 2 | 79 min | 13:40Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | done | 6 | 68 min | 12:33Z | PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md |
@@ -97,7 +99,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T222 (lease until 2026-12-07T22:20:31Z)
 - lane 2: T851 (lease until 2026-12-07T22:52:36Z)
-- lane 3: T119 (lease until 2026-12-07T22:58:30Z)
 
 ## Last usage reading
-- {"task": "T568", "at": "2026-12-07T17:30:13Z", "output_tokens": 65827, "cache_creation_input_tokens": 199980, "input_tokens": 235, "cache_read_input_tokens": 10333033}
+- {"task": "T119", "at": "2026-12-07T19:59:17Z", "input_tokens": 112, "cache_creation_input_tokens": 96177, "output_tokens": 23037, "cache_read_input_tokens": 4284202}
