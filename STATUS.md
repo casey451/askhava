@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T06:25:26Z by runner de32edceb727 (actions).
+Updated 2026-12-07T06:26:15Z by runner 0c7e0c91d36b (actions).
 
 **Building: T119 in progress since 06:24Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 809 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T119 claimed 06:24Z, lease until 09:24Z
+- **Lane:** lane 1: T119 claimed 06:24Z, lease until 09:26Z
 - **Week:** 28% used, 138.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:14Z, 10 min before this update
+- **Last run:** 06:25Z, 0 min before this update
 - **Keeper:** last ran 06:13Z, next wake 11:53Z
 
 ## Needs attention
@@ -25,7 +25,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
 Ci failed at step: All five jobs passed
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 8 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 16% but it measures 22%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -111,7 +111,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T119 (lease until 2026-12-07T09:24:23Z)
+- T119 (lease until 2026-12-07T09:26:15Z)
 
 ## Last usage reading
 - {"task": "T823", "at": "2026-12-07T05:43:43Z", "cache_read_input_tokens": 4083851, "cache_creation_input_tokens": 207384, "input_tokens": 167, "output_tokens": 50419}
