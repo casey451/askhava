@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T15:04:50Z by runner 5883b55f9eb3 (actions).
+Updated 2026-12-07T15:41:37Z by runner 5883b55f9eb3 (actions).
 
 **Building: T906 in progress since 14:14Z; 811 of 954 done; week 30% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 811 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T906 claimed 14:14Z, lease until 18:04Z
+- **Lane:** lane 2: T906 claimed 14:14Z, lease until 18:41Z
 - **Week:** 30% used, 134.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:02Z, 1 min before this update
+- **Last run:** 15:41Z, 0 min before this update
 - **Keeper:** last ran 14:38Z, next wake 17:21Z
 
 ## Needs attention
@@ -49,8 +49,6 @@ test result: ok. 3 passed; 0 failed; 0 ignored;; split the task or fix the plan,
 | T567 | Confirm press records the FEE-015 authorization for a busine | BLOCKED | 1 | 39 min | 17:14Z |  |
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 1 | 6 min | 16:06Z |  |
 | T539 | site (harness): mount `POST /request/photos` behind its guar | done | 1 | 88 min | 15:50Z |  |
-| T535 | intake (harness): the chat-only consent exemption goes (T801 | done | 1 | 72 min | 15:29Z |  |
-| T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 1 | 67 min | 15:21Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -102,7 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T906 (lease until 2026-12-07T18:04:50Z)
+- lane 2: T906 (lease until 2026-12-07T18:41:37Z)
 
 ## Last usage reading
 - {"task": "T568", "at": "2026-12-07T13:40:36Z", "cache_read_input_tokens": 16361683, "output_tokens": 72442, "input_tokens": 263, "cache_creation_input_tokens": 265726}
