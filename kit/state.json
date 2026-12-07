@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T863",
+ "current": "T823",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -123755,12 +123755,12 @@
     "T545",
     "T901"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 3,
    "slug": "intake-second-miss",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-07T04:39:04Z",
+   "attempt_started_at": "2026-12-07T07:21:09Z",
    "decision_ids": [
     6800,
     6801,
@@ -123768,38 +123768,7 @@
     6803,
     6804
    ],
-   "progress": [
-    {
-     "at": "2026-12-07T05:01:25Z",
-     "attempt": 3,
-     "note": "worker returned; done: fix committed; next: suites then review; tests: worker green; turns: 3"
-    },
-    {
-     "at": "2026-12-07T05:05:27Z",
-     "attempt": 3,
-     "note": "review; done: diff read, split probe (times leak); next: run tests; tests: not run; turns: 12"
-    },
-    {
-     "at": "2026-12-07T05:07:59Z",
-     "attempt": 3,
-     "note": "review round 1 FINDINGS; done: worker+reviewer1; next: fix-round worker; tests: worker green; turns: 6"
-    },
-    {
-     "at": "2026-12-07T05:23:25Z",
-     "attempt": 3,
-     "note": "fix round tests; done: has_street capital-or-type rule, NOT_STREET words, td_int_11 cases, D-6801, NOTES; next: tests, prehandin, commit; tests: clippy/fmt pass, suites running; turns: 14"
-    },
-    {
-     "at": "2026-12-07T05:39:46Z",
-     "attempt": 3,
-     "note": "fix round done; done: fix committed 99bb32aadd; next: suites then reviewer 2; tests: worker green; turns: 9"
-    },
-    {
-     "at": "2026-12-07T05:42:41Z",
-     "attempt": 3,
-     "note": "review; done: diff, tests, split probes; next: report; tests: 14+5 pass; turns: 9"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.rs:244-296 split_name_address accepts any later word with a letter unless it is on TIME_WORDS, so times and durations still pass as her address: \"Zelda a las 5 y media\", \"Zelda 5 y cuarto\", \"Zelda 5 en punto\", \"Zelda 5 de la madrugada\", \"Zelda 5 el viernes\", \"Zelda after 5 Friday\", \"Zelda around 5 or 6\", \"Zelda 5 ish\", \"Zelda 3 hrs\", \"Zelda 2 weeks\". Minor: \"Zelda 12 AZ 86403\" is stored with no street word. Suggested fix: require at least one word after the number that is not on a time, connector, number, duration, weekday or state/ZIP list (or refuse those phrases), add the strings to td_int_11 in tests/integration/tests/intake_second_miss.rs, and log the ruling in docs/decisions.md (next free id D-6804).\nre-queued after plan fix D-6817: D-6817 merged (#1903): attempt 4 continues from claude/wip/T823-a3 (merges cleanly) and fixes the three listed findings only",
    "history": [
     {
@@ -123874,7 +123843,7 @@
      }
     }
    ],
-   "lane": "1",
+   "lane": "3",
    "wip_used": true,
    "reason": null,
    "wip": {
@@ -161094,8 +161063,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T823": {
-    "estimated_bytes": 506949,
-    "estimated_tokens": 1418486,
+    "estimated_bytes": 509002,
+    "estimated_tokens": 1423828,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 606737,
     "output_tokens": 121108,
@@ -161140,7 +161109,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T07:17:23Z",
+ "updated_at": "2026-12-07T07:21:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161238,17 +161207,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "cd5da18ab39066bc8fc0877b792edf2b41bd48ee",
+ "runner_sha": "a2ceee955925df9b6e1010f144f4a41b363c8e73",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "739961b06832f2a3f425d9c24a073efefb818280",
-   "ok": false,
-   "at": "2026-12-06T19:07:33Z",
-   "why": "start routine (pre-session)",
-   "seconds": 2100,
-   "timed_out": true
-  },
   {
    "sha": "739961b06832f2a3f425d9c24a073efefb818280",
    "ok": true,
@@ -161395,24 +161356,31 @@
    "at": "2026-12-07T07:16:15Z",
    "why": "start routine (pre-session)",
    "seconds": 1449
+  },
+  {
+   "sha": "a2ceee955925df9b6e1010f144f4a41b363c8e73",
+   "ok": true,
+   "at": "2026-12-07T07:21:09Z",
+   "why": "start routine (pre-session)",
+   "seconds": 1683
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T863 estimated 1.4M tokens (calibrated); week has 137.7M left (no five-hour budget, D-3056) after 288k still running in another lane (session_reading 2026-12-07T06:11:45Z (week)); claimed",
-  "at": "2026-12-07T07:16:15Z",
+  "last": "T823 estimated 1.4M tokens (calibrated); week has 136.3M left (no five-hour budget, D-3056) after 1.7M still running in another lane (session_reading 2026-12-07T06:11:45Z (week)); claimed",
+  "at": "2026-12-07T07:21:09Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 56287762,
+    "used": 57673725,
     "budget": 194000000,
-    "left": 137712238,
+    "left": 136326275,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
   "remaining_estimate": 424283624,
-  "projected_finish": "2026-12-22T14:41:30Z"
+  "projected_finish": "2026-12-22T14:46:24Z"
  },
  "main_red_history": [
   {
