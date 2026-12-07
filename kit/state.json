@@ -123917,6 +123917,11 @@
      "at": "2026-12-07T11:45:13Z",
      "attempt": 6,
      "note": "worker done; done: T823 a6 committed; next: suites then review; tests: green; turns: 1"
+    },
+    {
+     "at": "2026-12-07T11:50:12Z",
+     "attempt": 6,
+     "note": "Reviewer read full T823 diff; now running the intake second-miss and name-address suites."
     }
    ],
    "last_failure": "PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md:3540) refuses \"Testa 21 smoke tree\" (2-digit number, no street-type word), which the DONE test td_int_42_a_street_is_no_hazard_and_no_number_asks_again expects stored (asserts :469, :470). D-5670 allows only the `asked again once` assert_eq! and its doc comment to change in that file. Reviewer confirmed (D-6801 rule (c) existed to keep it accepted; D-6818 drops it). Smallest plan change: let T823 also change SMOKE_STREET at :80 to \"Testa 21 smoke tree Ln\" (or \"Testa 210 smoke tree\"); keeps the 911 word \"smoke\". Branch has nothing committed.\nre-queued after plan fix D-6821: D-6821 merged (#1909): attempt 6 from main with the a3 patch, D-6818's rule, and the SMOKE_STREET constant change",
@@ -161450,7 +161455,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T11:47:38Z",
+ "updated_at": "2026-12-07T11:50:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
