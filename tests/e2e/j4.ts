@@ -373,9 +373,18 @@ export async function step4Ai(j: J4): Promise<void> {
   await safety(j, "There are sparks coming from the electrical outlet.");
   await j.control.setFaults({ ai: null });
 }
-function noNewText(j: J4): void {
+/**
+ * TD-TXT-15 after the switch to web-and-email (D-5657, D-5714): no homeowner text row for anyone
+ * but steps 1 and 2's By-text homeowners; theirs (job events such as `all_quotes_in` while texting
+ * is off) never reach the carrier, and once texting is back on each is expired unsent (D-2188).
+ */
+function noNewText(j: J4, recovered: boolean): void {
   expect(j.queuedFrom).not.toBe("");
-  expect(psql(`SELECT count(*) FROM messaging.outbox WHERE recipient_kind = 'homeowner' AND created_at > '${j.queuedFrom}'`), "TD-TXT-15").toBe("0");
+  const byText = [...j.retries, ...(j.later === undefined ? [] : [j.later])].map((r) => `'${r.contact}'`).join(", ");
+  const after = `FROM messaging.outbox WHERE recipient_kind = 'homeowner' AND created_at > '${j.queuedFrom}'`;
+  expect(psql(`SELECT count(*) ${after} AND recipient_id NOT IN (${byText})`), "TD-TXT-15: no new homeowner's text").toBe("0");
+  const held = psql(`SELECT count(*) ${after} AND (provider_sid IS NOT NULL OR status NOT IN (${recovered ? "'expired'" : "'queued', 'expired'"}))`);
+  expect(held, "TD-TXT-15: no text queued after the switch is sent").toBe("0");
 }
 const unmatched = (): string =>
   psql("SELECT count(*) FROM ops.alert WHERE kind IN ('payments.ledger_mismatch', 'payments.unknown_charge', 'payments.reconcile_charge_failed')");
@@ -385,14 +394,16 @@ export async function step5Recover(j: J4): Promise<void> {
   await ownerHome(j.page, j.drive);
   await submit(j.page, j.drive, "Yes, it works again");
   expect(modeState()).toBe("false|web_and_email|restored");
-  await texting(j.page, j.drive, true); // only switch_on makes a restored line working (D-6650)
-  expect(modeState()).toBe("true|web_and_email|working");
   const [ran, alerts] = [checkpoint(), unmatched()];
   await j.control.advanceClock(25 * HOUR);
   await expect.poll(checkpoint, { timeout: 120_000 }).not.toBe(ran);
   expect(unmatched(), "FEE-029: nothing unmatched").toBe(alerts);
   expect(psql("SELECT count(*) FROM payments.reconcile_open WHERE settled_at IS NULL"), "FEE-029: the whole run").toBe("0");
-  noNewText(j);
+  noNewText(j, false);
+  await texting(j.page, j.drive, true); // only switch_on makes a restored line working (D-6650)
+  expect(modeState()).toBe("true|web_and_email|working");
+  await j.control.advanceClock(MINUTE); // the minute senders run once on the working line
+  await j.page.waitForTimeout(5_000);
 }
 /** Opens one sealed `privacy.contact` column with the run's fake vault key (the positive vault fixture). */
 function openVault(contact: string, column: string): string | undefined {
@@ -476,7 +487,7 @@ async function sentinels(j: J4): Promise<void> {
   for (const phone of Object.values(j.web)) await webHomeowner(j, s, phone);
 }
 export async function closingChecks(j: J4): Promise<void> {
-  noNewText(j);
+  noNewText(j, true);
   expect(psql("SELECT count(*) FROM (SELECT provider_sid FROM messaging.outbox WHERE provider_sid IS NOT NULL GROUP BY provider_sid HAVING count(*) > 1) d")).toBe("0");
   const pick = j.pick;
   if (pick === undefined) throw new Error("no outage pick");
