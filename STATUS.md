@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T19:46:12Z by runner 6000ae336d06 (actions).
+Updated 2026-12-07T19:47:13Z by runner 6000ae336d06 (actions).
 
 **Building: T222 in progress since 18:52Z; 813 of 955 done; week 31% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 813 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 18:52Z, lease until 22:20Z; lane 2: T851 claimed 18:53Z, lease until 22:35Z
-- **Week:** 31% used, 129.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:36Z, 9 min before this update
+- **Lane:** lane 1: T222 claimed 18:52Z, lease until 22:20Z; lane 2: T851 claimed 18:53Z, lease until 22:35Z; lane 3: T119 claimed 19:46Z, lease until 22:46Z
+- **Week:** 31% used, 126.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 19:36Z, 10 min before this update
 - **Keeper:** last ran 18:43Z, next wake 00:23Z
 
 ## Needs attention
@@ -45,7 +45,6 @@ Updated 2026-12-07T19:46:12Z by runner 6000ae336d06 (actions).
 | T863 | portals and site: the pick code goes by email when texting i | QUEUED | 2 | 102 min | 21:41Z |  |
 | T567 | Confirm press records the FEE-015 authorization for a busine | done | 2 | 100 min | 21:23Z | PLAN GAP: outside ownership: tests/e2e/j3.ts / Reviewer-confirmed (head b46b46749d4f59ce95b210ddc8c2c339be112eb9): J3 st |
 | T901 | intake (harness): a web chat session that states an age unde | QUEUED | 2 | 89 min | 21:08Z |  |
-| T863 | portals and site: the pick code goes by email when texting i | QUEUED | 1 | 97 min | 19:46Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -81,7 +80,7 @@ Updated 2026-12-07T19:46:12Z by runner 6000ae336d06 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-07T18:42:25Z (week)): week: 64.7M used, 129.3M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-23T03:59:02Z.
+- Pacing (session_reading 2026-12-07T18:42:25Z (week)): week: 67.1M used, 126.9M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-23T06:58:12Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -98,6 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T222 (lease until 2026-12-07T22:20:31Z)
 - lane 2: T851 (lease until 2026-12-07T22:35:44Z)
+- lane 3: T119 (lease until 2026-12-07T22:46:08Z)
 
 ## Last usage reading
 - {"task": "T568", "at": "2026-12-07T17:30:13Z", "output_tokens": 65827, "cache_creation_input_tokens": 199980, "input_tokens": 235, "cache_read_input_tokens": 10333033}

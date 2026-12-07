@@ -15720,3 +15720,4 @@
 - 2026-12-07T19:20:31Z runner 40b85df9c443 (actions): {}
 - 2026-12-07T19:35:44Z runner 66004e858d9d (actions): {}
 - 2026-12-07T19:46:12Z runner 6000ae336d06 (actions): {"T970": "None -> QUEUED"}
+- 2026-12-07T19:47:13Z runner 6000ae336d06 (actions): {"T119": "QUEUED -> IN_PROGRESS"}; T119 estimated 296k tokens (calibrated); week has 126.9M left (no five-hour budget, D-3056) after 5.1M still running in another lane (session_reading 2026-12-07T18:42:25Z (week)); claimed
