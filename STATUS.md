@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T09:31:37Z by runner a2ceee955925 (actions).
+Updated 2026-12-07T09:32:39Z by runner a2ceee955925 (manual).
 
 **Idle since 08:39Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-07T09:31:37Z by runner a2ceee955925 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 08:39Z (no task in progress)
 - **Week:** 29% used, 136.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:31Z, 0 min before this update
+- **Last run:** 09:32Z, 0 min before this update
 - **Keeper:** last ran 09:06Z, next wake 09:26Z
 
 ## Needs attention
@@ -88,7 +88,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
+**Requirements verified:** 446 of 736 (60.6%) · partial 282 · unstarted 8
 **Tasks merged (throughput only):** 809 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -97,7 +97,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 | ai | 11 | 15 | 3 | 29 |
 | businesses | 35 | 22 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
-| consent | 27 | 8 | 0 | 35 |
+| consent | 24 | 11 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 18 | 26 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
@@ -107,9 +107,9 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 28 | 28 | 0 | 56 |
+| quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 28 | 3 | 55 |
+| security | 23 | 29 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
