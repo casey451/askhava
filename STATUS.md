@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-07T12:34:30Z by runner 7c625af47ace (actions).
+Updated 2026-12-07T12:34:42Z by runner 7c625af47ace (actions).
 
 **Building: T568 in progress since 12:20Z; 810 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 810 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T568 claimed 12:20Z, lease until 15:33Z; lane 3: T823 claimed 11:25Z, lease until 14:56Z
+- **Lane:** lane 1: T568 claimed 12:20Z, lease until 15:33Z
 - **Week:** 29% used, 134.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 12:34Z, 0 min before this update
 - **Keeper:** last ran 12:23Z, next wake 14:59Z
@@ -19,9 +19,10 @@ Updated 2026-12-07T12:34:30Z by runner 7c625af47ace (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T823 | intake: "How soon?", the emergency choice and the name-and-a | MERGE_PENDING | 6 | 68 min | 12:33Z | PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md |
 | T863 | portals and site: the pick code goes by email when texting i | done | 7 | 63 min | 11:30Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 6 | 55 min | 11:25Z | Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5 |
-| T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 5 | 6 min | 10:38Z | PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md |
+| T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 5 | 6 min | 10:38Z |  |
 | T863 | portals and site: the pick code goes by email when texting i | check_failed | 6 | 83 min | 08:39Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 4 | 44 min | 08:05Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | check_failed | 5 | 90 min | 07:54Z |  |
@@ -101,7 +102,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T568 (lease until 2026-12-07T15:33:12Z)
-- lane 3: T823 (lease until 2026-12-07T14:56:23Z)
 
 ## Last usage reading
-- {"task": "T863", "at": "2026-12-07T11:30:03Z", "cache_creation_input_tokens": 85938, "output_tokens": 6103, "cache_read_input_tokens": 757289, "input_tokens": 44}
+- {"task": "T823", "at": "2026-12-07T12:33:48Z", "cache_read_input_tokens": 2713661, "output_tokens": 29062, "cache_creation_input_tokens": 124505, "input_tokens": 105}
