@@ -1,0 +1,70 @@
+# T568 — starting-patch notes (PICK-045)
+
+**Status: starting patch only, not a build-certified implementation.** The supplied files are a partial snapshot, not a complete Cargo workspace. The patch applies to a pristine copy of that snapshot. Rust compilation, rustfmt, SQLx metadata generation, database-backed tests, Ci, Twin, Ally and the copy panel have not been run. In particular, several test-fixture APIs below are educated guesses; the builder should resolve them against the full repository before compiling.
+
+## Choices and reasons
+
+- Queue the ID-only event in the portal code-step transaction after the binding recheck and terms acceptance, only for `PagePick::Picked`; leave `Same`, `Taken`, text picks, system picks and backup moves untouched (D-6752).
+- Read the job's current version and emergency choice at enqueue time; emergency picks produce no `page_pick_done` event. The event is immediately due, leaving all timing policy to the existing worker.
+- Keep `store` short by moving the existing pick selection and `still_bound` recheck into `store_pick`; preserve the previous return branches and rollback behavior (D-6799).
+- Fence the event by the exact waiting pick, job and business using the existing `models::lock_waiting` helper; then acquire the job lock via `lock_for_quote_change` before `text_due`. Repeat inside the SMS and fallback-email insert transactions so a re-pick without a version bump cannot produce the old notice (D-6737).
+- Reuse the original `way`, `text_gate`, `send_window`, `hold`, `queue`, `public_names`, and `render` paths; add the pick ID to the existing per-pick hold and text keys without changing the emergency exemption for lapse/move notices.
+- Hard refusal alone triggers the fallback; quiet hours hold the SMS, and a paused sending line follows the existing outbox behavior (D-6790). Do not put `page_pick_done` in `UPDATE_TEMPLATES`.
+- Reuse messaging's `queue_update` and its `Notice::Update`, postal footer, `update_status`, address-row fencing, `/q/` stop control and confirmation-link behavior. Do not read the vault's general contact or shared pick address. Do not consult the channel preference when choosing the fallback.
+- Store the email as `update.page_pick_done_email` (registry key `page_pick_done_email`), matching the existing `update.cards_out_web_email` route and the `is_update_email` prefix used for address selection and bounce handling. Verify the actual send-time address and preference behavior in the omitted `email.rs` and `email_due.rs`; do not route it as an ordinary contact email.
+- Keep the existing address-row ID in the email subject IDs for stale-address/bounce fencing, and add an email-outbox lookup scoped to contact/job/pick/template to enforce dedupe even if the update-address row changes. The caller holds the waiting-pick lock when invoking this helper, serializing competing fallback attempts.
+- Issue the `/q/` token within the fallback transaction, committing only when a new email row is stored. Returning `None` or an existing row rolls the token back.
+- Add only the two requested English and Spanish registry entries; English is verbatim, Spanish is draft and follows the existing formal register. Segment estimates are 2 (English) and 3 (Spanish); verify against the registry's actual GSM/UCS-2 segment tests and realistic public names.
+- Six served-route regression cases use the actual persisted Done payloads and run `job_text_step` twice per payload; the test exercises the worker's real logic, not the full task claim/dispatch loop. The fake Verify adapter consumes a proof once. The no-update-address fixture also has an ordinary contact email to guard against improper fallback.
+- The new test uses the existing `query_to_xml` read-only test seam from `text_pick_route.rs`; no raw SQLx runtime query was added. Test setup uses only synthetic numbers, business names, street and example domains.
+- Retain the original `text_pick_done` wording and routing. All existing template entries are byte-for-byte unchanged in meaning and JSON values.
+- No changes to `docs/decisions.md` or other missing repository files; the builder must add the required crate NOTES entries and decision/copy-review notes on the full checkout.
+
+## CHECK guesses (all marked in patch)
+
+| Location | Builder action |
+|---|---|
+| `app/messaging/src/update_emails.rs`, `queue_page_pick_done_email` | Confirm `messaging.email_outbox.subject_ids` is `uuid[]`, `id` is non-null UUID, and the `@>` parameter is correctly inferred by SQLx. Existing `bounced` proves the column names but not their declared types. |
+| `app/server/tests/page_pick_done_text.rs`, intake imports | Confirm `JobTextKeys`, `job_text_step` and `parse_job_text` are publicly exported from `intake::api`; if the inner step is not exported, use the existing worker test entry point instead. |
+| Same test, portals imports | Confirm the exports of `PickCodeKeys` and `pick_flow_routes`; their signatures are visible in `pick_flow.rs`. Use the existing full router builder if the test needs additional middleware. |
+| Same test, `homeowner` | Confirm the current SMS consent answer route and exact wording; the two included test files don't show consent setup. Keep the real consent record rather than bypassing the gate. |
+| Same test, `business` | Resolve the guessed `businesses::api::set_public_name` name/signature or use the actual business-profile fixture to store distinct public names. |
+| Same test, `events` | Confirm `core.task.kind` and `payload` names/types against the real schema. |
+| Same test, `texts` | Confirm the text outbox body column/storage. Use the project's normal body-reading/decryption helper if required; keep the assertion on the full actual rendered body. |
+| Same test, `opt_out` | Confirm `MailboxKind::Street` and valid synthetic postal address format. |
+| Same test, `opt_out` | Resolve the guessed `privacy::api::store_update_address` signature, including any confirmation or salt inputs. Verify no channel-preference requirement. |
+| Same test, `opt_out` | Replace the guessed `suppress` signature and `RevokeChannel::Sms` with the exact helper used by `pick_lapsed_email.rs`, absent from this package. Suppress only after completing the page pick, and preserve its waiting state. |
+
+## SQLx macros
+
+1. **New production macro:** `app/messaging/src/update_emails.rs::queue_page_pick_done_email`: `sqlx::query_scalar!("SELECT id FROM messaging.email_outbox WHERE recipient_id = $1 AND template_id = $2 AND subject_ids @> $3 LIMIT 1", ...)`. This stays in messaging's own schema. Regenerate `.sqlx/` on the full checkout. The caller's waiting-pick lock is the serialization fence, not the lookup alone.
+2. **Test macro:** `app/server/tests/page_pick_done_text.rs::value`: `sqlx::query_scalar!` with `xpath` and `query_to_xml`. It is the exact macro copied from `text_pick_route.rs`, so its SQLx metadata should already exist. The test-only SELECT strings use controlled fake UUIDs and literals, following that file's read seam.
+
+## Acceptance expectations (not observed passing)
+
+| Case | Intended assertion | Status |
+|---|---|---|
+| New non-emergency page pick | One event, one full Done SMS naming business A, no email despite repeated worker execution | Expected after fixture/compile fixes |
+| Re-pick before worker runs | Two events, only business B's Done SMS | Expected after fixture/compile fixes |
+| Same quote again | No extra event or SMS | Expected after fixture/compile fixes |
+| Emergency | No Done event, SMS or fallback email | Expected after fixture/compile fixes |
+| Opted out with update address | One email, zero SMS even on replay | Fixture signatures unverified; verify actual email send address/wording/stop control in full suite |
+| Opted out without update address | Zero SMS and emails, even with ordinary contact email | Fixture signatures unverified |
+
+Existing guards expected unchanged: `update_email_sends`, `update_texts`, `job_texts`, `check_in_texts`, `voice_calls`, `text_pick_route`, `confirm_route`, `opted_out_pick_route`, `backup_choice`, `pick_lapsed_email`, `pick_moved_text`. Run them without editing the guards. Any failures need investigation; do not claim a plan gap merely because this draft fails to compile.
+
+Additional verification needed on full checkout: add/confirm quiet-hours hold/re-pick race tests, inspect send-time update-email recipient fence and address replacement, and check retry behavior if consent or suppression changes after a notification has already been queued (cross-channel dedupe is not explicitly implemented here; same-channel dedupe is). Confirm the existing template registry's rules for segment counts and Spanish. Run rustfmt and check the 600 changed-line cap; current unformatted diff is 583 added/deleted lines, so formatting the new test may exceed the cap. Refactor the test compactly if needed, not by removing assertions. The supplied files contain no matching PICK-044 emergency-pick homeowner message template; that message is out of scope for T568 and may need a separate task.
+
+## Actual checks performed
+
+- `git diff --check`: passed.
+- `git apply --check` against a clean worktree made from the supplied base: passed; actual application to that worktree also succeeded.
+- Python JSON checks: both registries parse; only `page_pick_done` and `page_pick_done_email` were added; all old entries are unchanged; both Spanish entries have `draft: true`; English copy is exactly as specified.
+- Python static array-count checks: `TEXT_ONLY_UPDATES=25`, `UPDATE_TEXTS=28`, `NOT_UPDATE_TEXTS=65`, `JOB_TEXT_TEMPLATES=16`; all declarations match.
+- `cargo test -p askhava-server --test page_pick_done_text` and all other Cargo/CI commands: **not run** (no root Cargo workspace or Rust toolchain in the supplied environment).
+
+## Suggested full-repository notes for the builder
+
+- Intake: `- [PICK-045] (task 568) The served page-pick Done worker fences the waiting pick and its job version, uses per-pick hold/outbox keys, and routes hard text refusals to the update-address email; quiet hours hold the text.`
+- Messaging: `- [PICK-045] (task 568) A Done fallback email goes to the unbounced update address without a channel preference, with the quote-page stop control and one row per job/pick.`
+- Casey review: English email third sentence: “You'll see on your page when they accept.” Spanish drafts: `page_pick_done` and `page_pick_done_email` in `es.json`.

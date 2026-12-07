@@ -60728,7 +60728,8 @@
     "D-6737",
     "D-6752",
     "D-6790",
-    "D-6799"
+    "D-6799",
+    "D-6823"
    ],
    "cites": [],
    "budget": {
@@ -60743,7 +60744,7 @@
    ],
    "branch": "claude/task/T568-page-pick-done-text",
    "prompt": "kit/prompts/T568.md",
-   "acceptance": "`cargo test -p askhava-server --test page_pick_done_text` passes; `update_email_sends`, `update_texts`, `job_texts`, `check_in_texts`, `voice_calls`, `text_pick_route`, `confirm_route`, `opted_out_pick_route`, `backup_choice`, `pick_lapsed_email` and `pick_moved_text` pass unchanged; full Ci, Twin and Ally pass."
+   "acceptance": "`cargo test -p askhava-server --test page_pick_done_text` passes; `update_email_sends`, `update_texts`, `job_texts`, `check_in_texts`, `voice_calls`, `text_pick_route`, `confirm_route`, `opted_out_pick_route`, `backup_choice`, `pick_lapsed_email` and `pick_moved_text` pass unchanged; full Ci, Twin and Ally pass. D-6823: start from ChatGPT's IMPL-BI patch (`docs/handoff/drafts/IMPL-BI/T568.patch.txt`; read `NOTES.md.txt` and `run-results.md` first). Apply it as your own first commit with `git apply --3way --exclude=docs/decisions.md`. On main ac185b7 it applies cleanly, its production code compiles, and clippy and the guard suites pass. Its new test `app/server/tests/page_pick_done_text.rs` does not compile yet: replace the four guessed fixtures (`set_public_name`, `MailboxKind::Street`, `store_update_address`'s `&UpdateAddress`, `RevokeChannel::Sms`) with the real helpers, resolve every remaining `// CHECK:` comment, run `cargo fmt` and `cargo sqlx prepare --workspace`, and keep the diff within the 600-line budget by tightening the test, never by dropping a case. The goal, acceptance and TD rows win over the patch."
   },
   {
    "id": "T867",
