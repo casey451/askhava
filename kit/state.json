@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T823",
+ "current": "T568",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -150538,12 +150538,12 @@
     "T801",
     "T863"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "page-pick-done-text",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-06T15:59:27Z",
+   "attempt_started_at": "2026-12-07T12:20:41Z",
    "decision_ids": [
     6732,
     6733,
@@ -150551,13 +150551,7 @@
     6735,
     6736
    ],
-   "progress": [
-    {
-     "at": "2026-12-06T16:04:14Z",
-     "attempt": 1,
-     "note": "scope check; done: read picks/messaging/intake paths; next: report PLAN GAP (template copy and email fallback outside owned paths); tests: not run; turns: 17"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_emails.rs, app/intake/src/job_texts.rs\nEvidence: DONE_TEMPLATE (text_pick_done, app/picks/src/service.rs:64) text at en.json:337 has no business placeholder, but PICK-045 needs \"<Business> has your pick\"; the prompt says T568 owns no customer copy. text_pick_done is in TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:56), so no email fallback exists for an opted-out homeowner, which the prompt requires; no pick-done email template exists. Reviewer confirmed (GAP-VERDICT: CONFIRMED). Smallest plan change: give T568 an owned page-pick Done key with a {business} placeholder in en/es plus a pick-done email notice and routing in app/messaging (or split the copy into its own task T568 depends on), or cut the opted-out email check from acceptance. Branch unchanged from main; nothing edited.\nre-queued after plan fix D-6737: D-6737 merged (#1876)",
    "history": [
@@ -151431,7 +151425,7 @@
    "cache_read_input_tokens": 757289,
    "input_tokens": 44
   },
-  "source": "session_reading 2026-12-07T10:48:25Z (week)",
+  "source": "session_reading 2026-12-07T11:42:13Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -161444,8 +161438,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T568": {
-    "estimated_bytes": 199655,
-    "estimated_tokens": 558809,
+    "estimated_bytes": 357715,
+    "estimated_tokens": 1000917,
     "usage_counting": "message_id",
     "input_tokens": 64,
     "cache_creation_input_tokens": 95492,
@@ -161546,7 +161540,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T12:18:16Z",
+ "updated_at": "2026-12-07T12:21:01Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161647,14 +161641,6 @@
  "runner_sha": "ac185b772294e54afacd9de9563c70eccc2bb5d8",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "a16e11775962f03c2f4732087bef40e4e7937a87",
-   "ok": true,
-   "at": "2026-12-06T21:51:34Z",
-   "why": "start routine (ancestry reuse of 739961b06832, 2026-12-06T19:43:25Z)",
-   "reused": "2026-12-06T19:43:25Z",
-   "base": "739961b06832f2a3f425d9c24a073efefb818280"
-  },
   {
    "sha": "07d8a568491c09ff4a97827ded28ceefc0f316a2",
    "ok": true,
@@ -161802,24 +161788,32 @@
    "why": "start routine (ancestry reuse of a2ceee955925, 2026-12-07T07:21:09Z)",
    "reused": "2026-12-07T07:21:09Z",
    "base": "a2ceee955925df9b6e1010f144f4a41b363c8e73"
+  },
+  {
+   "sha": "ac185b772294e54afacd9de9563c70eccc2bb5d8",
+   "ok": true,
+   "at": "2026-12-07T12:20:41Z",
+   "why": "start routine (ancestry reuse of a2ceee955925, 2026-12-07T07:21:09Z)",
+   "reused": "2026-12-07T07:21:09Z",
+   "base": "a2ceee955925df9b6e1010f144f4a41b363c8e73"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T823 estimated 1.4M tokens (calibrated); week has 134.3M left (no five-hour budget, D-3056) after 1.7M still running in another lane (session_reading 2026-12-07T10:48:25Z (week)); claimed",
-  "at": "2026-12-07T11:25:40Z",
+  "last": "T568 estimated 1.0M tokens (calibrated); week has 134.6M left (no five-hour budget, D-3056) after 1.4M still running in another lane (session_reading 2026-12-07T11:42:13Z (week)); claimed",
+  "at": "2026-12-07T12:20:41Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 59677647,
+    "used": 59433978,
     "budget": 194000000,
-    "left": 134322352,
+    "left": 134566021,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 424471046,
-  "projected_finish": "2026-12-22T19:00:40Z"
+  "remaining_estimate": 424038849,
+  "projected_finish": "2026-12-22T19:33:13Z"
  },
  "main_red_history": [
   {
