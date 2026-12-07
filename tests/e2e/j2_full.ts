@@ -93,6 +93,12 @@ export async function daytime(control: Control): Promise<void> {
   const minute = ((date.getUTCHours() + 17) % 24) * 60 + date.getUTCMinutes();
   if (minute < 480 || minute >= 1200) await control.advanceClock(((510 - minute + 1440) % 1440) * 60);
 }
+/** Forward to the next 8:30 a.m. Arizona, so a new card is still open at that day's 5 p.m. slot (CARD-022). */
+async function nextMorning(control: Control): Promise<void> {
+  const date = new Date(await control.now());
+  const minute = ((date.getUTCHours() + 17) % 24) * 60 + date.getUTCMinutes();
+  await control.advanceClock((((510 - minute + 1440) % 1440) || 1440) * 60);
+}
 /** Polls a specific queued template, with a positive existence assertion. */
 export async function notice(j: Journey, template: string): Promise<Message> {
   await expect.poll(async () => (await messages(j)).filter((m) => m.template === template).length, { timeout: 30_000 }).toBeGreaterThan(0);
@@ -108,8 +114,7 @@ export function pathFrom(body: string, pattern: RegExp): string {
   return path.replaceAll("&amp;", "&");
 }
 /** Resolve the actual conversation by the first signed inbound SID. */
-export async function start(j: Journey, body: string, drive: Driver = MOUSE): Promise<void> {
-  void drive;
+export async function start(j: Journey, body: string): Promise<void> {
   await daytime(j.control);
   const sid = await text(j, body);
   await text(j, body, sid);
@@ -185,7 +190,7 @@ export async function pickQuote(j: Journey, n: number, drive: Driver = MOUSE): P
   expect(j.pick).toMatch(/^[0-9a-f-]{36}$/);
   j.selected = (quoteOrder.get(j) ?? j.businesses)[n - 1];
   if (!j.selected) throw new Error("missing expected selected candidate");
-  expect(psql(`SELECT business_id FROM picks.pick WHERE id='${j.pick}'`)).toBe(j.selected?.id);
+  expect(psql(`SELECT business_id FROM picks.pick WHERE id='${j.pick}'`)).toBe(j.selected.id);
 }
 /** Use the delivered original notice for this job and selected recipient. */
 function jobNumber(j: Journey): string {
@@ -338,10 +343,9 @@ export async function activate(j: Journey, drive: Driver = MOUSE): Promise<void>
   await jobChoices(j, b, drive);
   expect(psql(`SELECT count(*) FROM businesses.job_type_choice WHERE business_id='${b.id}' AND category='plumbing_repair' AND job_type='faucet replacement'`)).toBe("1");
 }
-/** BIZ-049: the served emailed sign-in, then the capability step its done screen links to. */
-async function jobChoices(j: Journey, b: Candidate, drive: Driver): Promise<void> {
+/** SEC-004, SEC-026: the served emailed sign-in link and its new-device code (by email: no texting phone). */
+async function signInByEmail(j: Journey, b: Candidate, drive: Driver): Promise<void> {
   const p = j.page, seen = new Set((await j.control.sentEmails({ to: b.email })).map((m) => m.id));
-  await p.goto(BASE + "/b/sign-in");
   await drive.type(p.getByLabel("Email address"), b.email);
   await drive.press(p.getByRole("button", { name: "Email me a sign-in link" }));
   await expect(p.getByRole("heading", { level: 1 })).toHaveText("Check your email");
@@ -352,6 +356,12 @@ async function jobChoices(j: Journey, b: Candidate, drive: Driver): Promise<void
   await drive.type(p.getByLabel("Sign-in code"), await verifyPhone(j, b.email));
   await drive.press(p.getByRole("button", { name: "Sign in" }));
   await expect(p.getByRole("heading", { level: 1 })).toHaveText("You're signed in");
+}
+/** BIZ-049: the served emailed sign-in, then the capability step its done screen links to. */
+async function jobChoices(j: Journey, b: Candidate, drive: Driver): Promise<void> {
+  const p = j.page;
+  await p.goto(BASE + "/b/sign-in");
+  await signInByEmail(j, b, drive);
   await drive.press(p.getByRole("link", { name: "pick the jobs you want us to send you" }));
   await expect(p.getByRole("heading", { level: 1 })).toHaveText("Pick the jobs we send you");
   await expect(p.getByRole("checkbox", { name: "faucet replacement" })).toBeChecked();
@@ -364,8 +374,9 @@ async function jobChoices(j: Journey, b: Candidate, drive: Driver): Promise<void
   await expect(p).toHaveURL(/\/b\/signup\/inbox$/);
 }
 /** Real SMS faucet job and card, no SQL-seeded job or quote. */
-export async function faucet(j: Journey, drive: Driver = MOUSE): Promise<void> {
-  await start(j, "I bought a new kitchen faucet and need someone to put it in", drive);
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- a page-free step keeps the Driver so T532 calls every step alike (D-5979)
+export async function faucet(j: Journey, _drive: Driver = MOUSE): Promise<void> {
+  await start(j, "I bought a new kitchen faucet and need someone to put it in");
   const b = j.businesses[0];
   if (!b) throw new Error("missing signed-up business");
   const countTemplate = j.businesses.length === 1 ? "coverage_count_one" : "coverage_count_many";
@@ -444,8 +455,8 @@ export async function pickFirm(j: Journey, drive: Driver = MOUSE, n = 1): Promis
   expect(psql(`SELECT amount_cents FROM payments.pick_fee WHERE pick_id='${j.pick}'`)).toBe("7500");
 }
 /** BIZ-015/FEE-030: exact CSV row in real database month, not advanced app month. */
-export async function statement(j: Journey, drive: Driver = MOUSE): Promise<void> {
-  void drive;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- a page-free step keeps the Driver so T532 calls every step alike (D-5979)
+export async function statement(j: Journey, _drive: Driver = MOUSE): Promise<void> {
   const b = j.selected;
   if (!b) throw new Error("missing selected business");
   expect(j.fee).toBe(7500);
@@ -460,7 +471,8 @@ export async function decline(j: Journey, prior: Journey, drive: Driver = MOUSE)
   j.businesses = prior.businesses;
   const before = state(prior);
   proof.set(j, { ...before, logs: LOGS.map(logBoundary), captures: [] });
-  await faucet(j, drive);
+  await nextMorning(j.control);
+  await faucet(j);
   await firmQuote(j, drive);
   await pickFirm(j, drive);
   expect(j.job).not.toBe(prior.job);
@@ -469,6 +481,10 @@ export async function decline(j: Journey, prior: Journey, drive: Driver = MOUSE)
   const cant = pathFrom(m.text + " " + m.html, /\/b\/picks\/[0-9a-f-]+\/cant-take/);
   expect(cant.split("/")[3]).toBe(j.pick);
   await captureStage(j, "preRelease", PICKED);
+  await j.page.goto(BASE + cant);
+  await expect(j.page.getByRole("heading", { level: 1 })).toHaveText("Sign in to your business account");
+  await drive.press(j.page.getByRole("main").getByRole("link", { name: "Sign in" }));
+  await signInByEmail(j, selected(j), drive);
   await j.page.goto(BASE + cant);
   await drive.press(j.page.getByRole("button", { name: /Can't take it/ }));
   await expect.poll(() => psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`)).toBe("quotes_ready");
@@ -606,12 +622,12 @@ async function closeOutcome(j: Journey, paid: boolean): Promise<void> {
   }
 }
 /** Paid closer for mouse and keyboard callers. */
-export async function closingChecks(j: Journey, drive: Driver = MOUSE): Promise<void> {
-  void drive;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- a page-free step keeps the Driver so T532 calls every step alike (D-5979)
+export async function closingChecks(j: Journey, _drive: Driver = MOUSE): Promise<void> {
   await closeOutcome(j, true);
 }
 /** Independent M06 no-charge closer; never treats an empty money log as sufficient. */
-export async function closingNoCharge(j: Journey, drive: Driver = MOUSE): Promise<void> {
-  void drive;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- a page-free step keeps the Driver so T532 calls every step alike (D-5979)
+export async function closingNoCharge(j: Journey, _drive: Driver = MOUSE): Promise<void> {
   await closeOutcome(j, false);
 }

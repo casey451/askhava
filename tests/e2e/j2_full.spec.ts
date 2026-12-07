@@ -1,9 +1,9 @@
-// T851 J2, TD-BIZ-22/25, TD-PRIV-02; D-5836, D-5979, D-6165. Fake data only.
+// T851 J2, TD-BIZ-22/25, TD-PRIV-02; BIZ-052, PICK-053, PICK-045, PICK-050, FEE-015; D-5836, D-5979, D-6165. Fake data only.
 import { test } from "./fixtures";
 import { journey, signup, activate, faucet, firmQuote, pickFirm, pay, statement, decline, closingChecks, closingNoCharge } from "./j2_full";
 
 test("J2 full SMS journey signup through paid introduction and statement", async ({ page, control }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(1_500_000);
   const j = journey(page, control, "+19285550181", "Zelda Juniper", "181 Example Quince Lane");
   await test.step("CON-019 LIC-006/027 signup and identity", () => signup(j));
   await test.step("BIZ-016/052/040/036 activation and email only", () => activate(j));
