@@ -130678,6 +130678,11 @@
      "at": "2026-12-07T07:58:12Z",
      "attempt": 6,
      "note": "hand-in; done: J1 step 6 call offer + call-channel check, 2 commits, review done; next: report; tests: j1 11/11 pass; turns: 34"
+    },
+    {
+     "at": "2026-12-07T07:58:34Z",
+     "attempt": 6,
+     "note": "worker returned; done: J1 step 6 call offer; next: suites then review; tests: J1 11/11; turns: 1"
     }
    ],
    "last_failure": "Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; CAPPED keeps form in email mode; 2 new tests, pick_code_by_email 16/16, fmt and clippy clean). Not run: cargo test -p askhava-portals, -p askhava-picks, other integration files using askhava_portals, scripts/prehandin.sh (plain and --ally). New head not re-reviewed. Earlier note: first worker's prehandin green but coverage step timed out and Ally skipped. Possible runner smoke DB holds attempt 1's migration 0222 (checksum mismatch 'migration 222 previously applied but modified'); file now unchanged since the fresh-DB apply.\nre-queued after plan fix D-6775: D-6775 merged (#1889): attempt 4 continues from claude/wip/T863-a3; remaining checks and one fresh review only\nre-queued after plan fix D-6814: D-6814 merged (#1898): attempt 5 re-applies claude/wip/T863-a4 as its own commit, then the one hint fix\nre-queued after plan fix D-6816: D-6816 merged (#1903): attempt 6 continues from the task branch (merges cleanly) and updates J1 step 6 for the call offer only",
@@ -161190,7 +161195,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T07:58:12Z",
+ "updated_at": "2026-12-07T07:58:34Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
