@@ -123852,7 +123852,7 @@
     "T545",
     "T901"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 5,
    "slug": "intake-second-miss",
    "type": "harness",
@@ -123872,7 +123872,7 @@
      "note": "applied a3 patch, trying D-6818 rule; done: a3 apply; next: prove name_address_answer vs rule; tests: running; turns: 12"
     }
    ],
-   "last_failure": "PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md:3540) refuses \"Testa 21 smoke tree\" (2-digit number, no street-type word), which the DONE test td_int_42_a_street_is_no_hazard_and_no_number_asks_again expects stored (asserts :469, :470). D-5670 allows only the `asked again once` assert_eq! and its doc comment to change in that file. Reviewer confirmed (D-6801 rule (c) existed to keep it accepted; D-6818 drops it). Smallest plan change: let T823 also change SMOKE_STREET at :80 to \"Testa 21 smoke tree Ln\" (or \"Testa 210 smoke tree\"); keeps the 911 word \"smoke\". Branch has nothing committed.",
+   "last_failure": "PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md:3540) refuses \"Testa 21 smoke tree\" (2-digit number, no street-type word), which the DONE test td_int_42_a_street_is_no_hazard_and_no_number_asks_again expects stored (asserts :469, :470). D-5670 allows only the `asked again once` assert_eq! and its doc comment to change in that file. Reviewer confirmed (D-6801 rule (c) existed to keep it accepted; D-6818 drops it). Smallest plan change: let T823 also change SMOKE_STREET at :80 to \"Testa 21 smoke tree Ln\" (or \"Testa 210 smoke tree\"); keeps the 911 word \"smoke\". Branch has nothing committed.\nre-queued after plan fix D-6821: D-6821 merged (#1909): attempt 6 from main with the a3 patch, D-6818's rule, and the SMOKE_STREET constant change",
    "history": [
     {
      "attempt": 1,
@@ -123996,7 +123996,7 @@
    ],
    "lane": "3",
    "wip_used": true,
-   "reason": "plan gap reported: PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md:3540) refuses \"Testa 21 smoke tree\" (2-digit number, no street-type word), which the DONE test td_int_42_a_street_is_no_hazard_and_no_number_asks_again expects stored (asserts :469, :470). D-5670 allows only the `asked again once` assert_eq! and its doc comment to change in that file. Reviewer confirmed (D-6801 rule (c) existed to keep it accepted; D-6818 drops it). Smallest plan change: let T823 also change SMOKE_STREET at :80 to \"Testa 21 smoke tree Ln\" (or \"Testa 210 smok; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T823 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-12-07T06:31:11Z",
@@ -124023,6 +124023,19 @@
      "plan_head": "56995d67cfebb5484ae7ff16f4fe8d58578d8f73",
      "plan_then": "be9223e4e5c148b633f545299510ead4c8e1c6d758b126a92a82064aa744f0fa",
      "plan_now": "13d7561309309494e3d65ed1603cef2916ecaa1cffaa03f305da1146e4f22cb6"
+    },
+    {
+     "at": "2026-12-07T11:16:42Z",
+     "reason": "D-6821 merged (#1909): attempt 6 from main with the a3 patch, D-6818's rule, and the SMOKE_STREET constant change",
+     "by": "manual-bdc93de88935",
+     "was": "plan gap reported: PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md:3540) refuses \"Testa 21 smoke tree\" (2-digit number, no street-type word), which the DONE test td_int_42_a_street_is_no_hazard_and_no_number_asks_again expects stored (asserts :469, :470). D-5670 allows only the `asked again once` assert_eq! and its doc comment to change in that file. Reviewer confirmed (D-6801 rule (c) existed to keep it accepted; D-6818 drops it). Smallest plan change: let T823 also change SMOKE_STREET at :80 to \"Testa 21 smoke tree Ln\" (or \"Testa 210 smok; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T823 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 5,
+     "plan_fix": "D-6821",
+     "plan_since": "2026-12-07T10:32:05Z",
+     "plan_base": "56995d67cfebb5484ae7ff16f4fe8d58578d8f73",
+     "plan_head": "d5816d0ac93fa4b9630548a07a31ef6778ab7bfb",
+     "plan_then": "13d7561309309494e3d65ed1603cef2916ecaa1cffaa03f305da1146e4f22cb6",
+     "plan_now": "74a31f6bdb07cdbb56deaf9daa70877cc03d055b7e4b98fdc2494cd6422b4c2e"
     }
    ]
   },
@@ -161352,7 +161365,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T11:07:33Z",
+ "updated_at": "2026-12-07T11:16:42Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161450,8 +161463,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "3fbf286e608cedb0f9bbb14e5881bab498c6f230",
- "starter": "actions",
+ "runner_sha": "d5816d0ac93fa4b9630548a07a31ef6778ab7bfb",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "a16e11775962f03c2f4732087bef40e4e7937a87",
