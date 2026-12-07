@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-07T00:20:52Z by runner 97b67052d00c (actions).
+Updated 2026-12-07T00:23:51Z by runner c2df55ed2954 (actions).
 
-**Building: T901 in progress since 23:36Z; 806 of 950 done; week 26% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T901 in progress since 23:36Z; 806 of 951 done; week 26% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 806 of 950 build tasks (owner gates not counted)
+- **Tasks done:** 806 of 951 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T901 claimed 23:36Z, lease until 03:04Z; lane 2: T863 claimed 00:19Z, lease until 03:19Z
+- **Lane:** lane 1: T901 claimed 23:36Z, lease until 03:04Z; lane 2: T863 claimed 00:19Z, lease until 03:23Z
 - **Week:** 26% used, 140.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:09Z, 10 min before this update
+- **Last run:** 00:20Z, 2 min before this update
 - **Keeper:** last ran 23:56Z, next wake 02:40Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 4 problem(s) on tasks still to run (+33 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 6 problem(s) on tasks still to run (+35 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -99,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T901 (lease until 2026-12-07T03:04:05Z)
-- lane 2: T863 (lease until 2026-12-07T03:19:22Z)
+- lane 2: T863 (lease until 2026-12-07T03:23:50Z)
 
 ## Last usage reading
 - {"task": "T863", "at": "2026-12-06T22:50:46Z", "input_tokens": 265, "cache_creation_input_tokens": 270373, "output_tokens": 64706, "cache_read_input_tokens": 9595330}
