@@ -21607,7 +21607,7 @@
     "T567",
     "T568"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 8,
    "slug": "journeys-full-variants",
    "type": "harness",
@@ -21621,7 +21621,7 @@
     5644,
     5645
    ],
-   "last_failure": "T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge or authorization (head 959112f91d). Remaining: eslint on the three owned files, keyboard-driver run, check_code_docs, docs/decisions.md entry D-5641 (findings: no homeowner text delivered in harness so M03 delivery order narrows to T961; trailing comma in stored name at app/intake/src/rules.rs:420; two identical card_authorization rows after first paid Confirm; charge_receipt queued time follows real clock; day-3 unreachable_no_talked email despite 50s masked call, check against CALL-007), 800-line budget check, prehandin and Ally.\nre-queued after plan fix D-6835: D-6835 merged (#1924): attempt 8 continues from claude/wip/T222-a7 (959112f, merge-tree clean on c0bdc68) for lint, keyboard driver, code docs, budget check, prehandin and --ally",
+   "last_failure": "T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge or authorization (head 959112f91d). Remaining: eslint on the three owned files, keyboard-driver run, check_code_docs, docs/decisions.md entry D-5641 (findings: no homeowner text delivered in harness so M03 delivery order narrows to T961; trailing comma in stored name at app/intake/src/rules.rs:420; two identical card_authorization rows after first paid Confirm; charge_receipt queued time follows real clock; day-3 unreachable_no_talked email despite 50s masked call, check against CALL-007), 800-line budget check, prehandin and Ally.\nre-queued after plan fix D-6835: D-6835 merged (#1924): attempt 8 continues from claude/wip/T222-a7 (959112f, merge-tree clean on c0bdc68) for lint, keyboard driver, code docs, budget check, prehandin and --ally\nre-queued after plan fix D-6849: D-6849 merged (#1929): attempt 9 continues from origin's task branch (98a0a36, merge-tree clean on main); reproduce j4_outage then j1_full and fix the email wait in owned files",
    "history": [
     {
      "attempt": 1,
@@ -21861,7 +21861,7 @@
      "continued_from": "claude/wip/T222-a7"
     }
    ],
-   "reason": "Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n{\"timestamp\":\"2026-12-07T22:45:29.167435Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2963,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.167620Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2964,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.171429Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2965,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.172391Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2966,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.173602Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2968,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.174452Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2967,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n  \u2718  280 [late] \u203a tests/e2e/j1_full.spec.ts:9:1 \u203a J1 full SMS journey INT-043 through JOB-017 (1.6m)\n##[error]  1) [late] \u203a tests/e2e/j1_full.spec.ts:9:1 \u203a J1 full SMS journey INT-043 through JOB-017 \u203a PICK-053 TXT-016 WORD-005 real ordered quotes \nCi failed at step: All five jobs passed\n##[error]Process completed with exit code 1.",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-11-26T18:28:35Z",
@@ -21927,6 +21927,19 @@
      "plan_head": "c0bdc68160960a17be91f0bbfed01004e91fd715",
      "plan_then": "598a688d8a3145305c0c655bb724136a9c6d71bb011c8301b8c02792d4a88ddd",
      "plan_now": "08a39111b6c9d191d0ee7d3d057252abd529fd8e00484e851dca18d9a88ede12"
+    },
+    {
+     "at": "2026-12-07T23:47:20Z",
+     "reason": "D-6849 merged (#1929): attempt 9 continues from origin's task branch (98a0a36, merge-tree clean on main); reproduce j4_outage then j1_full and fix the email wait in owned files",
+     "by": "manual-fa139d5c1e76",
+     "was": "Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n{\"timestamp\":\"2026-12-07T22:45:29.167435Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2963,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.167620Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2964,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.171429Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2965,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.172391Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2966,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.173602Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2968,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.174452Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2967,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n  \u2718  280 [late] \u203a tests/e2e/j1_full.spec.ts:9:1 \u203a J1 full SMS journey INT-043 through JOB-017 (1.6m)\n##[error]  1) [late] \u203a tests/e2e/j1_full.spec.ts:9:1 \u203a J1 full SMS journey INT-043 through JOB-017 \u203a PICK-053 TXT-016 WORD-005 real ordered quotes \nCi failed at step: All five jobs passed\n##[error]Process completed with exit code 1.",
+     "attempts": 8,
+     "plan_fix": "D-6849",
+     "plan_since": "2026-12-07T20:55:51Z",
+     "plan_base": "c0bdc68160960a17be91f0bbfed01004e91fd715",
+     "plan_head": "4ea6337d7d86288ea26f13399d7652162d2d10ef",
+     "plan_then": "08a39111b6c9d191d0ee7d3d057252abd529fd8e00484e851dca18d9a88ede12",
+     "plan_now": "0a72170abfb7bdc9cbbacc8cdc1365682abb3f650612bfec6e6a36fa095dbeb5"
     }
    ],
    "progress": [
@@ -162538,7 +162551,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T23:44:32Z",
+ "updated_at": "2026-12-07T23:47:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -162636,8 +162649,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "a580a171bdffa2f2635fcdeb61013f71acaaac39",
- "starter": "actions",
+ "runner_sha": "4ea6337d7d86288ea26f13399d7652162d2d10ef",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "a2ceee955925df9b6e1010f144f4a41b363c8e73",

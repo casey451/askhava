@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T23:44:32Z by runner a580a171bdff (actions).
+Updated 2026-12-07T23:47:20Z by runner 4ea6337d7d86 (manual).
 
 **Building: T548 in progress since 22:41Z; 814 of 955 done; week 34% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,25 +8,14 @@ Updated 2026-12-07T23:44:32Z by runner a580a171bdff (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T548 claimed 22:41Z, lease until 02:44Z
 - **Week:** 34% used, 125.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:35Z, 9 min before this update
+- **Last run:** 23:45Z, 2 min before this update
 - **Keeper:** last ran 23:26Z, next wake 02:15Z
 
 ## Needs attention
-- BLOCKED T222: Ci: failure; E2e: failure
-E2e failed at step: The journeys (npx playwright test tests/e2e)
-{"timestamp":"2026-12-07T22:45:29.167435Z","level":"INFO","message":"task run","task":2963,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-{"timestamp":"2026-12-07T22:45:29.167620Z","level":"INFO","message":"task run","task":2964,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-{"timestamp":"2026-12-07T22:45:29.171429Z","level":"INFO","message":"task run","task":2965,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-{"timestamp":"2026-12-07T22:45:29.172391Z","level":"INFO","message":"task run","task":2966,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-{"timestamp":"2026-12-07T22:45:29.173602Z","level":"INFO","message":"task run","task":2968,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-{"timestamp":"2026-12-07T22:45:29.174452Z","level":"INFO","message":"task run","task":2967,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-  ✘  280 [late] › tests/e2e/j1_full.spec.ts:9:1 › J1 full SMS journey INT-043 through JOB-017 (1.6m)
-##[error]  1) [late] › tests/e2e/j1_full.spec.ts:9:1 › J1 full SMS journey INT-043 through JOB-017 › PICK-053 TXT-016 WORD-005 real ordered quotes 
-Ci failed at step: All five jobs passed
-##[error]Process completed with exit code 1.
+- CLAIMS STOPPED: nightly success on 29bfd3826ca2, failures_since_green 0; no stage passed its exit test
 - BLOCKED T851: plan gap reported: PLAN GAP: tests/a11y/page_states.ts:684-685 and app/picks/src/open_cards_run.rs:178 (owned by picks). The /owner/health page state inserts a quotes.job_card whose business_id does not exist (gen_random_uuid, no FK); site_speed.spec.ts (e2e main project) uses it before j2_full (late project). open_cards_run.rs:129 lists that business and :178 business() returns UnknownBusiness, failing the whole hourly open-cards run, so no 5 p.m. email is queued for the journey business (CARD-022); j2_full.ts:442 quoteFromDigest times out in a full run (279 passed, 1 failed). Intermittent: only if the bad id s; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 9 problem(s) on tasks still to run (+48 on DONE tasks); first: T548: stored context_pct 11% but it measures 18%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+48 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -65,31 +54,31 @@ Ci failed at step: All five jobs passed
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 461 of 736 (62.6%) · partial 267 · unstarted 8
+**Requirements verified:** 0 of 736 (0.0%) · partial 728 · unstarted 8
 **Tasks merged (throughput only):** 814 of 955
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
-| ai | 12 | 14 | 3 | 29 |
-| businesses | 36 | 21 | 1 | 58 |
-| calls | 17 | 8 | 0 | 25 |
-| consent | 27 | 8 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 23 | 21 | 0 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
-| licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 28 | 17 | 0 | 45 |
-| ops-recovery | 29 | 24 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 29 | 27 | 0 | 56 |
-| recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 28 | 3 | 55 |
-| terms | 34 | 1 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| accessibility | 0 | 35 | 0 | 35 |
+| ai | 0 | 26 | 3 | 29 |
+| businesses | 0 | 57 | 1 | 58 |
+| calls | 0 | 25 | 0 | 25 |
+| consent | 0 | 35 | 0 | 35 |
+| fees | 0 | 52 | 0 | 52 |
+| intake | 0 | 44 | 0 | 44 |
+| job-cards | 0 | 24 | 0 | 24 |
+| licensing | 0 | 48 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 0 | 45 | 0 | 45 |
+| ops-recovery | 0 | 53 | 1 | 54 |
+| privacy | 0 | 31 | 0 | 31 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 0 | 56 | 0 | 56 |
+| recurring | 0 | 11 | 0 | 11 |
+| security | 0 | 52 | 3 | 55 |
+| terms | 0 | 35 | 0 | 35 |
+| website | 0 | 30 | 0 | 30 |
+| wording | 0 | 32 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
