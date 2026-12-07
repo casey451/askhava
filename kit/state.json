@@ -150551,7 +150551,13 @@
     6735,
     6736
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-07T12:23:59Z",
+     "attempt": 2,
+     "note": "reading scope; done: ownership checked (all in owned/shared); next: picks queue fn, templates, intake routing; tests: not run; turns: 25"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_emails.rs, app/intake/src/job_texts.rs\nEvidence: DONE_TEMPLATE (text_pick_done, app/picks/src/service.rs:64) text at en.json:337 has no business placeholder, but PICK-045 needs \"<Business> has your pick\"; the prompt says T568 owns no customer copy. text_pick_done is in TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:56), so no email fallback exists for an opted-out homeowner, which the prompt requires; no pick-done email template exists. Reviewer confirmed (GAP-VERDICT: CONFIRMED). Smallest plan change: give T568 an owned page-pick Done key with a {business} placeholder in en/es plus a pick-done email notice and routing in app/messaging (or split the copy into its own task T568 depends on), or cut the opted-out email check from acceptance. Branch unchanged from main; nothing edited.\nre-queued after plan fix D-6737: D-6737 merged (#1876)",
    "history": [
@@ -161544,7 +161550,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T12:23:10Z",
+ "updated_at": "2026-12-07T12:23:59Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
