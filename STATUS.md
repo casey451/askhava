@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T03:42:27Z by runner 586cd9352c6d (actions).
+Updated 2026-12-07T03:42:48Z by runner 586cd9352c6d (actions).
 
 **Building: T119 in progress since 03:34Z; 808 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 808 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T119 claimed 03:34Z, lease until 06:38Z; lane 2: T823 claimed 03:05Z, lease until 06:41Z; lane 3: T579 claimed 03:13Z, lease until 06:34Z
+- **Lane:** lane 1: T119 claimed 03:34Z, lease until 06:38Z; lane 2: T823 claimed 03:05Z, lease until 06:42Z; lane 3: T579 claimed 03:13Z, lease until 06:34Z
 - **Week:** 27% used, 137.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:41Z, 0 min before this update
+- **Last run:** 03:42Z, 0 min before this update
 - **Keeper:** last ran 03:25Z, next wake 06:19Z
 
 ## Needs attention
@@ -132,7 +132,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T119 (lease until 2026-12-07T06:38:31Z)
-- lane 2: T823 (lease until 2026-12-07T06:41:49Z)
+- lane 2: T823 (lease until 2026-12-07T06:42:48Z)
 - lane 3: T579 (lease until 2026-12-07T06:34:04Z)
 
 ## Last usage reading
