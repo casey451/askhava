@@ -70,7 +70,7 @@ use crate::models::{self, IntakeError};
 use crate::order_dispatch::{first_text, reply_step, show_card_step};
 use crate::routing::{Sink, ToOutbox, ToPage};
 use crate::rules::{
-    AgeStop, CloseReading, Settings, age_stop, close_reading, language_from_code,
+    AgeStop, CloseReading, Settings, Then, age_stop, close_reading, language_from_code,
     split_address_for_screen,
 };
 use crate::service::{
@@ -179,50 +179,122 @@ async fn reply_in(
 ) -> Result<Reply, IntakeError> {
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let answered_elsewhere = msg.inbound.opt_out || msg.inbound.help;
-    // INT-002, INT-004, D-5081: a 911-list match is no check-in answer; it goes on to the screen.
-    let on_911_list = matches!(check(msg.inbound.words, false), Check::Match(_));
-    let check_in = !answered_elsewhere && !on_911_list;
     let open = models::open_conversation(&mut tx, msg.contact).await?;
-    let first = consent_first(&mut tx, secret, msg, (open, settings), check_in).await?;
+    let reply = if let Some(id) = open.filter(|_| !answered_elsewhere)
+        && !lock_reply_request(&mut tx, id).await?
+    {
+        closed_reply(&mut tx, secret, msg, (id, settings)).await?
+    } else {
+        dispatch_reply(&mut tx, secret, (msg, raw), (settings, names), open).await?
+    };
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(reply)
+}
+
+/// INT-038, D-6521: carrier dispatch follows the request recheck; chat already holds its row.
+async fn dispatch_reply(
+    tx: &mut PgConnection,
+    secret: &SecretString,
+    (msg, raw): (&TextIn<'_>, Option<RawReply<'_>>),
+    (settings, names): (Settings, &[(Uuid, String)]),
+    open: Option<Uuid>,
+) -> Result<Reply, IntakeError> {
+    let answered_elsewhere = msg.inbound.opt_out || msg.inbound.help;
+    // INT-002, INT-004, D-5081: a 911-list match goes to the screen, not check-in.
+    let check_in =
+        !answered_elsewhere && !matches!(check(msg.inbound.words, false), Check::Match(_));
+    let first = consent_first(tx, secret, msg, (open, settings), check_in).await?;
     if check_in
         && age_stop(msg.inbound.words).is_none()
-        && let Some(job) = check_in_reply(&mut tx, msg).await?
+        && let Some(job) = check_in_reply(tx, msg).await?
     {
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
         return Ok(Reply::CheckedIn(job));
     }
     if let Some(conversation) = open.filter(|_| !answered_elsewhere)
-        && let Some(reply) =
-            after_help(&mut tx, secret, (msg, raw), (conversation, settings)).await?
+        && let Some(reply) = after_help(tx, secret, (msg, raw), (conversation, settings)).await?
     {
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
         return Ok(with_first(reply, first));
     }
     let (mut step_11, mut mention) = (None, None);
     if let Some(conversation) = open.filter(|_| !answered_elsewhere) {
         let request = (conversation, settings, names);
-        let (ended, said) = in_request(&mut tx, secret, (msg, raw), request).await?;
+        let (ended, said) = in_request(tx, secret, (msg, raw), request).await?;
         if let Some(reply) = ended {
-            tx.commit().await.map_err(|_| IntakeError::Database)?;
             return Ok(with_first(reply, first));
         }
         mention = said;
         step_11 = (!closes(msg.inbound.words)).then_some(conversation);
     }
-    let mut handled = receive_answer(&mut tx, secret, msg, settings, Asked::Other).await?;
+    let mut handled = receive_answer(tx, secret, msg, settings, Asked::Other).await?;
     handled.texts.extend(mention);
     let spanish_on = settings.spanish_conversations_on;
     let stopped =
-        !answered_elsewhere && stop_after(&mut tx, secret, msg, &mut handled, spanish_on).await?;
+        !answered_elsewhere && stop_after(tx, secret, msg, &mut handled, spanish_on).await?;
     if let Some(conversation) = step_11.filter(|_| !stopped && moves_on(&handled)) {
         let at = (conversation, handled.screened);
-        let texts = reply_step(&mut tx, secret, msg, at, settings).await?;
+        let texts = reply_step(tx, secret, msg, at, settings).await?;
         handled.texts.extend(texts);
     } else if open.is_none() && !stopped && !answered_elsewhere {
-        first_text(&mut tx, secret, msg, &mut handled, settings).await?;
+        first_text(tx, secret, msg, &mut handled, settings).await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(with_first(Reply::Handled(handled), first))
+}
+
+/// INT-038, D-6062: serialize with the sender-wide stop before any reply writes. The
+/// carrier caller holds this transaction through all reply steps, including consent and HELP.
+async fn lock_reply_request(tx: &mut PgConnection, id: Uuid) -> Result<bool, IntakeError> {
+    let Some((homeowner, _)) = models::conversation_state(tx, id).await? else {
+        return Ok(false);
+    };
+    models::lock_homeowner(tx, homeowner).await?;
+    models::lock_conversation(tx, id).await
+}
+
+/// INT-038, D-6521: on a stale carrier request, safety-only starts as a first text;
+/// own-age still stops the original request after any needed screen. Other texts
+/// reach check-in before being dropped without any intake or consent writes.
+async fn closed_reply(
+    tx: &mut PgConnection,
+    secret: &SecretString,
+    msg: &TextIn<'_>,
+    (id, settings): (Uuid, Settings),
+) -> Result<Reply, IntakeError> {
+    if age_stop(msg.inbound.words).is_none() {
+        if matches!(check(msg.inbound.words, false), Check::Match(_)) {
+            let mut handled = receive_answer(tx, secret, msg, settings, Asked::Other).await?;
+            first_text(tx, secret, msg, &mut handled, settings).await?;
+            return Ok(Reply::Handled(handled));
+        }
+        if let Some(job) = check_in_reply(tx, msg).await? {
+            return Ok(Reply::CheckedIn(job));
+        }
+        return Ok(Reply::Handled(Handled {
+            conversation: None,
+            texts: Vec::new(),
+            then: Then::Nothing,
+            screened: Screened::Clear,
+        }));
+    }
+    let mut handled = Handled {
+        conversation: None,
+        texts: Vec::new(),
+        then: Then::Nothing,
+        screened: Screened::Clear,
+    };
+    if !clear(msg.inbound.words) {
+        handled = receive_answer(tx, secret, msg, settings, Asked::Other).await?;
+    }
+    if let Some((stop, queued)) =
+        stop_if_under_18(tx, secret, msg, id, settings.spanish_conversations_on).await?
+    {
+        if handled.screened == Screened::Clear {
+            return Ok(Reply::UnderAge(stop, queued));
+        }
+        handled.texts.extend(queued);
+    }
+    handled.conversation = None;
+    handled.then = Then::Nothing;
+    Ok(Reply::Handled(handled))
 }
 
 /// D-5893 (CON-001, CON-005, D-5848): a carrier text into an open request with no `sms` record of
