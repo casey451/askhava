@@ -123730,7 +123730,7 @@
     "T545",
     "T901"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "intake-second-miss",
    "type": "harness",
@@ -123775,7 +123775,7 @@
      "note": "review; done: diff, tests, split probes; next: report; tests: 14+5 pass; turns: 9"
     }
    ],
-   "last_failure": "Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.rs:244-296 split_name_address accepts any later word with a letter unless it is on TIME_WORDS, so times and durations still pass as her address: \"Zelda a las 5 y media\", \"Zelda 5 y cuarto\", \"Zelda 5 en punto\", \"Zelda 5 de la madrugada\", \"Zelda 5 el viernes\", \"Zelda after 5 Friday\", \"Zelda around 5 or 6\", \"Zelda 5 ish\", \"Zelda 3 hrs\", \"Zelda 2 weeks\". Minor: \"Zelda 12 AZ 86403\" is stored with no street word. Suggested fix: require at least one word after the number that is not on a time, connector, number, duration, weekday or state/ZIP list (or refuse those phrases), add the strings to td_int_11 in tests/integration/tests/intake_second_miss.rs, and log the ruling in docs/decisions.md (next free id D-6804).",
+   "last_failure": "Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.rs:244-296 split_name_address accepts any later word with a letter unless it is on TIME_WORDS, so times and durations still pass as her address: \"Zelda a las 5 y media\", \"Zelda 5 y cuarto\", \"Zelda 5 en punto\", \"Zelda 5 de la madrugada\", \"Zelda 5 el viernes\", \"Zelda after 5 Friday\", \"Zelda around 5 or 6\", \"Zelda 5 ish\", \"Zelda 3 hrs\", \"Zelda 2 weeks\". Minor: \"Zelda 12 AZ 86403\" is stored with no street word. Suggested fix: require at least one word after the number that is not on a time, connector, number, duration, weekday or state/ZIP list (or refuse those phrases), add the strings to td_int_11 in tests/integration/tests/intake_second_miss.rs, and log the ruling in docs/decisions.md (next free id D-6804).\nre-queued after plan fix D-6817: D-6817 merged (#1903): attempt 4 continues from claude/wip/T823-a3 (merges cleanly) and fixes the three listed findings only",
    "history": [
     {
      "attempt": 1,
@@ -123851,14 +123851,29 @@
    ],
    "lane": "1",
    "wip_used": true,
-   "reason": "Reviewer after the findings round (head 99bb32aadde14dd098375c0b3a60170159e4e865) still FINDINGS in app/intake/src/rules.rs split_name_address/has_street: (1) dotted times accepted: \"Zelda 5 P.M.\", \"Zelda 5 A.M.\", \"Zelda 5 P.m.\", \"Zelda 7 A.m. Tomorrow\" because in has_street the capital branch `capital && street_word(&fold(first))` folds \"P.M\" to \"p m\", one 3-char token that passes; test each folded word of first instead. (2) texting short forms accepted: \"Zelda 5 tmrw\", \"tonite\", \"Zelda 2 sem\"; add tmrw, tmr, tomoz, tonite, sem, nite to NOT_STREET with td_int_11 cases. (3) lower severity: real \"Zelda 2150 El Camino\" and \"Zelda 1234 La Paz\" refused (el/la on NOT_STREET, camino excluded as street-type); count a STREET_TYPE word as the street when the word before it is an article (el, la, los, las, del) or log the trade-off in D-6801 with a pinning test. Accepted trade-off: \"Zelda 2 puppies\" (D-6801).",
+   "reason": null,
    "wip": {
     "ref": "claude/wip/T823-a3",
     "sha": "99bb32aadde14dd098375c0b3a60170159e4e865",
     "attempt": 3,
     "kind": "review",
     "at": "2026-12-07T05:44:17Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-07T06:31:11Z",
+     "reason": "D-6817 merged (#1903): attempt 4 continues from claude/wip/T823-a3 (merges cleanly) and fixes the three listed findings only",
+     "by": "manual-cc03dbeba7e0",
+     "was": "Reviewer after the findings round (head 99bb32aadde14dd098375c0b3a60170159e4e865) still FINDINGS in app/intake/src/rules.rs split_name_address/has_street: (1) dotted times accepted: \"Zelda 5 P.M.\", \"Zelda 5 A.M.\", \"Zelda 5 P.m.\", \"Zelda 7 A.m. Tomorrow\" because in has_street the capital branch `capital && street_word(&fold(first))` folds \"P.M\" to \"p m\", one 3-char token that passes; test each folded word of first instead. (2) texting short forms accepted: \"Zelda 5 tmrw\", \"tonite\", \"Zelda 2 sem\"; add tmrw, tmr, tomoz, tonite, sem, nite to NOT_STREET with td_int_11 cases. (3) lower severity: real \"Zelda 2150 El Camino\" and \"Zelda 1234 La Paz\" refused (el/la on NOT_STREET, camino excluded as street-type); count a STREET_TYPE word as the street when the word before it is an article (el, la, los, las, del) or log the trade-off in D-6801 with a pinning test. Accepted trade-off: \"Zelda 2 puppies\" (D-6801).",
+     "attempts": 3,
+     "plan_fix": "D-6817",
+     "plan_since": "2026-12-07T04:39:04Z",
+     "plan_base": "7a5441753dca50add0cf6cb959e34e8a35ec4db4",
+     "plan_head": "a2ceee955925df9b6e1010f144f4a41b363c8e73",
+     "plan_then": "33784d825f6d30874dcdd862ce6aa6c4c8e087b42dad44d4753930f6c36e6c28",
+     "plan_now": "be9223e4e5c148b633f545299510ead4c8e1c6d758b126a92a82064aa744f0fa"
+    }
+   ]
   },
   {
    "id": "T824",
@@ -161113,7 +161128,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T06:30:44Z",
+ "updated_at": "2026-12-07T06:31:11Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
