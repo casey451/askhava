@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T11:32:41Z by runner 56995d67cfeb (actions).
+Updated 2026-12-07T11:36:44Z by runner d5816d0ac93f (actions).
 
 **Building: T823 in progress since 11:25Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-07T11:32:41Z by runner 56995d67cfeb (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T823 claimed 11:25Z, lease until 14:28Z
 - **Week:** 29% used, 134.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:32Z, 0 min before this update
+- **Last run:** 11:33Z, 3 min before this update
 - **Keeper:** last ran 11:32Z, next wake 14:31Z
 
 ## Needs attention
@@ -51,7 +51,6 @@ Updated 2026-12-07T11:32:41Z by runner 56995d67cfeb (actions).
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 3 | 43 min | 13:13Z | PLAN GAP: app/payments/src/service.rs:343-379 (may_confirm refuses with NewAuthorizationNeeded; app/portals/src/confirm_ |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 6 | 26 min | 12:53Z | PLAN GAP: outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs / No served path records a busi |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 2 | 31 min | 11:40Z |  |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 5 | 27 min | 11:35Z |  |
 
 ### Plan and harness merges on main
 - none
