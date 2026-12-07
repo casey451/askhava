@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "DELETE FROM intake.web_chat_session WHERE id = $1",
+  "query": "DELETE FROM intake.web_chat_session WHERE contact_id = $1",
   "describe": {
     "columns": [],
     "parameters": {
@@ -10,5 +10,5 @@
     },
     "nullable": []
   },
-  "hash": "c742847144b60fefd9d3c926e98a03000e0914f893ccbf31a55ce264b2bdeafe"
+  "hash": "dcfb003268f3b1d04ab7f09d7214b5940e4997994f3fa26b99fe3b25b3fa3005"
 }

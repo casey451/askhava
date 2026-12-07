@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM intake.web_chat_session WHERE id = $1 FOR UPDATE",
+  "query": "SELECT id FROM intake.web_chat_session WHERE key_digest = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -17,12 +17,12 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Bytea"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "02f08da03bdb1377e3296be8dd699aa2ec75b00ee84331cbef6d8857721daca0"
+  "hash": "19804f2899943cfeccaa91ac416533695a2de024c3db4fc83a1ec6afcf1f33ae"
 }
