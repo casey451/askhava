@@ -130569,7 +130569,7 @@
     "T854",
     "T880"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 5,
    "slug": "pick-code-by-email",
    "type": "harness",
@@ -130610,7 +130610,7 @@
      "note": "after; done: review approved d8235416a7; next: smoke verdict; tests: smoke pending; turns: n/a"
     }
    ],
-   "last_failure": "Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; CAPPED keeps form in email mode; 2 new tests, pick_code_by_email 16/16, fmt and clippy clean). Not run: cargo test -p askhava-portals, -p askhava-picks, other integration files using askhava_portals, scripts/prehandin.sh (plain and --ally). New head not re-reviewed. Earlier note: first worker's prehandin green but coverage step timed out and Ally skipped. Possible runner smoke DB holds attempt 1's migration 0222 (checksum mismatch 'migration 222 previously applied but modified'); file now unchanged since the fresh-DB apply.\nre-queued after plan fix D-6775: D-6775 merged (#1889): attempt 4 continues from claude/wip/T863-a3; remaining checks and one fresh review only\nre-queued after plan fix D-6814: D-6814 merged (#1898): attempt 5 re-applies claude/wip/T863-a4 as its own commit, then the one hint fix",
+   "last_failure": "Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; CAPPED keeps form in email mode; 2 new tests, pick_code_by_email 16/16, fmt and clippy clean). Not run: cargo test -p askhava-portals, -p askhava-picks, other integration files using askhava_portals, scripts/prehandin.sh (plain and --ally). New head not re-reviewed. Earlier note: first worker's prehandin green but coverage step timed out and Ally skipped. Possible runner smoke DB holds attempt 1's migration 0222 (checksum mismatch 'migration 222 previously applied but modified'); file now unchanged since the fresh-DB apply.\nre-queued after plan fix D-6775: D-6775 merged (#1889): attempt 4 continues from claude/wip/T863-a3; remaining checks and one fresh review only\nre-queued after plan fix D-6814: D-6814 merged (#1898): attempt 5 re-applies claude/wip/T863-a4 as its own commit, then the one hint fix\nre-queued after plan fix D-6816: D-6816 merged (#1903): attempt 6 continues from the task branch (merges cleanly) and updates J1 step 6 for the call offer only",
    "history": [
     {
      "attempt": 1,
@@ -130776,7 +130776,7 @@
      "continued_from": "claude/wip/T863-a4"
     }
    ],
-   "reason": "Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n{\"timestamp\":\"2026-12-07T05:26:57.807717Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2947,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T05:26:57.808934Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2948,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T05:27:34.046949Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":32,\"kind\":\"recovery.nightly_export\",\"outcome\":\"Ok(Retry(2026-12-07T15:34:39.046377432Z))\",\"target\":\"askhava_core::\n{\"timestamp\":\"2026-12-07T05:27:34.057881Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":47,\"kind\":\"picks.open_cards_email\",\"outcome\":\"Ok(Retry(2026-12-07T15:34:39.057409959Z))\",\"target\":\"askhava_core::t\n{\"timestamp\":\"2026-12-07T05:27:34.249082Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2951,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n  \u2718  285 [late] \u203a tests/e2e/j1_homeowner.spec.ts:302:1 \u203a J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again, a wrong code then the right one, masked call, focus on the result (\n##[error]  1) [late] \u203a tests/e2e/j1_homeowner.spec.ts:302:1 \u203a J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again, a wrong code then the right one, masked call, focus on the res\nCi failed at step: All five jobs passed\n##[error]Process completed with exit code 1.",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-12-07T00:09:21Z",
@@ -130803,6 +130803,19 @@
      "plan_head": "7a5441753dca50add0cf6cb959e34e8a35ec4db4",
      "plan_then": "8025e223a9389df1eb4d8da6548483574c948ff950e4b6a353e4d5b64509939b",
      "plan_now": "c73823c57b37d52329f5a86aba09973c7ba7991aadb6660a537508e34f1fa958"
+    },
+    {
+     "at": "2026-12-07T06:30:44Z",
+     "reason": "D-6816 merged (#1903): attempt 6 continues from the task branch (merges cleanly) and updates J1 step 6 for the call offer only",
+     "by": "manual-2a14140870f1",
+     "was": "Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n{\"timestamp\":\"2026-12-07T05:26:57.807717Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2947,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T05:26:57.808934Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2948,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T05:27:34.046949Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":32,\"kind\":\"recovery.nightly_export\",\"outcome\":\"Ok(Retry(2026-12-07T15:34:39.046377432Z))\",\"target\":\"askhava_core::\n{\"timestamp\":\"2026-12-07T05:27:34.057881Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":47,\"kind\":\"picks.open_cards_email\",\"outcome\":\"Ok(Retry(2026-12-07T15:34:39.057409959Z))\",\"target\":\"askhava_core::t\n{\"timestamp\":\"2026-12-07T05:27:34.249082Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2951,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n  \u2718  285 [late] \u203a tests/e2e/j1_homeowner.spec.ts:302:1 \u203a J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again, a wrong code then the right one, masked call, focus on the result (\n##[error]  1) [late] \u203a tests/e2e/j1_homeowner.spec.ts:302:1 \u203a J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again, a wrong code then the right one, masked call, focus on the res\nCi failed at step: All five jobs passed\n##[error]Process completed with exit code 1.",
+     "attempts": 5,
+     "plan_fix": "D-6816",
+     "plan_since": "2026-12-07T03:55:23Z",
+     "plan_base": "7a5441753dca50add0cf6cb959e34e8a35ec4db4",
+     "plan_head": "a2ceee955925df9b6e1010f144f4a41b363c8e73",
+     "plan_then": "c73823c57b37d52329f5a86aba09973c7ba7991aadb6660a537508e34f1fa958",
+     "plan_now": "75b0d55db5f4f74bd29d460db5747029be2a18ee6c2f28f8610e28d853367795"
     }
    ],
    "wip_used": true,
@@ -161100,7 +161113,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T06:26:15Z",
+ "updated_at": "2026-12-07T06:30:44Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161198,8 +161211,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "0c7e0c91d36b326d71bef758f78b747c73ff8015",
- "starter": "actions",
+ "runner_sha": "a2ceee955925df9b6e1010f144f4a41b363c8e73",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "739961b06832f2a3f425d9c24a073efefb818280",

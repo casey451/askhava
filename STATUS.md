@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T06:26:15Z by runner 0c7e0c91d36b (actions).
+Updated 2026-12-07T06:30:44Z by runner a2ceee955925 (manual).
 
 **Building: T119 in progress since 06:24Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,24 +8,13 @@ Updated 2026-12-07T06:26:15Z by runner 0c7e0c91d36b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T119 claimed 06:24Z, lease until 09:26Z
 - **Week:** 28% used, 138.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:25Z, 0 min before this update
+- **Last run:** 06:26Z, 3 min before this update
 - **Keeper:** last ran 06:13Z, next wake 11:53Z
 
 ## Needs attention
 - BLOCKED T823: Reviewer after the findings round (head 99bb32aadde14dd098375c0b3a60170159e4e865) still FINDINGS in app/intake/src/rules.rs split_name_address/has_street: (1) dotted times accepted: "Zelda 5 P.M.", "Zelda 5 A.M.", "Zelda 5 P.m.", "Zelda 7 A.m. Tomorrow" because in has_street the capital branch `capital && street_word(&fold(first))` folds "P.M" to "p m", one 3-char token that passes; test each folded word of first instead. (2) texting short forms accepted: "Zelda 5 tmrw", "tonite", "Zelda 2 sem"; add tmrw, tmr, tomoz, tonite, sem, nite to NOT_STREET with td_int_11 cases. (3) lower severity: real "Zelda 2150 El Camino" and "Zelda 1234 La Paz" refused (el/la on NOT_STREET, camino excluded as street-type); count a STREET_TYPE word as the street when the word before it is an article (el, la, los, las, del) or log the trade-off in D-6801 with a pinning test. Accepted trade-off: "Zelda 2 puppies" (D-6801).
-- BLOCKED T863: Ci: failure; E2e: failure
-E2e failed at step: The journeys (npx playwright test tests/e2e)
-{"timestamp":"2026-12-07T05:26:57.807717Z","level":"INFO","message":"task run","task":2947,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-{"timestamp":"2026-12-07T05:26:57.808934Z","level":"INFO","message":"task run","task":2948,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-{"timestamp":"2026-12-07T05:27:34.046949Z","level":"INFO","message":"task run","task":32,"kind":"recovery.nightly_export","outcome":"Ok(Retry(2026-12-07T15:34:39.046377432Z))","target":"askhava_core::
-{"timestamp":"2026-12-07T05:27:34.057881Z","level":"INFO","message":"task run","task":47,"kind":"picks.open_cards_email","outcome":"Ok(Retry(2026-12-07T15:34:39.057409959Z))","target":"askhava_core::t
-{"timestamp":"2026-12-07T05:27:34.249082Z","level":"INFO","message":"task run","task":2951,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
-  ✘  285 [late] › tests/e2e/j1_homeowner.spec.ts:302:1 › J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again, a wrong code then the right one, masked call, focus on the result (
-##[error]  1) [late] › tests/e2e/j1_homeowner.spec.ts:302:1 › J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again, a wrong code then the right one, masked call, focus on the res
-Ci failed at step: All five jobs passed
-##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 16% but it measures 22%; regenerate
+- Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -67,7 +56,7 @@ Ci failed at step: All five jobs passed
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
+**Requirements verified:** 445 of 736 (60.5%) · partial 283 · unstarted 8
 **Tasks merged (throughput only):** 809 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -76,8 +65,8 @@ Ci failed at step: All five jobs passed
 | ai | 11 | 15 | 3 | 29 |
 | businesses | 35 | 22 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
-| consent | 27 | 8 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
+| consent | 24 | 11 | 0 | 35 |
+| fees | 20 | 32 | 0 | 52 |
 | intake | 18 | 26 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
@@ -86,9 +75,9 @@ Ci failed at step: All five jobs passed
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 28 | 28 | 0 | 56 |
+| quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 28 | 3 | 55 |
+| security | 23 | 29 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
