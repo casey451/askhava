@@ -360,3 +360,4 @@
 - [-] (never 12) The released view: the refusal rule over every status, seat and pairing, and on the database (crate-private `viewable`: owner and billing member only, the bound contact and email choice, a removed or demoted member refused)
 - [PICK-022] (never 14) Never add `Field::Phone` to a release field list or a phone field to `ReleaseView`.
 - [-] (never 18) A lapse, refusal or payments end moves the pick to a still-available backup once, with its own notice and window (emergency too); no backup or an unavailable one is PICK-046
+- [TXT-035 BIZ-036 BIZ-037] (task 579) D-6764, D-6809: `run_pick_notice` adds `texts` (helper `pick_texts`): `notice_recipients` for PicksAndRelease with the stored business switch (`load_lines(tx, (None, None))`, no number check; the sender drops texts while the line has no number), one `{mailbox, phone}` per approved phone; `to`, templates, dedupe key, window unchanged. Test: `pick_notice_texts.rs`.
