@@ -1,0 +1,74 @@
+# IMPL-BN follow-up — T967 only (D-6829)
+
+## Scope / disposition
+
+Return the four complete T967 files under `tests/e2e/` (strip the final `.txt`). The other TypeScript file is a **T970 handoff draft**, not a fifth T967 owned file: keep it out of the T967 commit. No journey helper, sentinel spec, production source, migration, or unrelated test is returned or modified. Do not apply the previous IMPL-BN round-2 patch to the journey files as part of T967. Its J2 proof functions and independent SMS subset have been preserved here for T970. No T968/T970 completion is claimed.
+
+T967's primitive implementation is supplied. Full repository acceptance is **not verified**. The current sentinel specs cannot pass strict closure until T970 supplies independently constructed pre-release and closing checkpoints and a real verifier; this is intentional, not a reason to weaken a test or mark TD-PRIV-02 complete.
+
+## What moved / interface
+
+- `sentinel_helpers.ts`: detectors and their controls (34–93, 308–320), fake fixture pool and optional seed conversion (25–33, 146–153), full bounded DB dump (95–104), process identity and T955 capture (105–144, 323–351), checkpoint and record types (155–177), fixed read-only SQL helper (183–196), generic carrier capture/delta (198–220), and fail-closed lifecycle (222–305). The generic shape checks compare independently supplied expected IDs, recipients and marker evidence with observed records; they do not construct a journey's expectations. Mechanical exact-literal masking is not a disclosure authorization.
+- `sentinel_inventory.draft.ts`: moved J2 template subset (7), J2 contact/absent-email proof (10–15), expected delivery resolution (17–26), paid/no-fee release/ledger/contact proof and J2 paid-view scan (28–52), independent SMS count/provider match (54–65), persisted outbox subject matching (68–82), exact disclosure policy and record scan (84–112), preliminary carrier scan (115–123), strict contact/inventory scan including no-release SQL (125–148), and J2's required served card (151–154). No new journey builders are implemented. The previous broad owner exception remains disabled at line 90: the actual persisted owner/help/callback authorization path is not available as a completed reader in the previous work. The draft intentionally rejects it, rather than recreating the unsafe exception.
+- `keyed.ts`: optional sealed homeowner override and existing default (112–123, 157–182); readback only for opt-in fixture, including absent-email check (185–203). Existing fee, timestamp, business, and session defaults are retained.
+- `webserver.ts`: reuse the existing same-child T955 tee, add role/PID/run identity sidecar, retain bounded capture and cleanup. Raw captured child stdout/stderr is no longer echoed to the test reporter (245–269); this is a capture-only change, to avoid printing a detected canary or secret. The actual bytes still go into the restricted scratch file for scanning. This changes ordinary diagnostics for the three captured children; confirm CI is happy with that change.
+- `playwright.config.ts`: existing single `**/sentinel*.spec.ts` LATE entry (30), no other change to scheduling.
+
+### T970 integration contract (not implemented here)
+
+`runSentinel(name, page, browser, control, journey, verify?)` retains the old first five arguments so the existing callers still type-check against the API. The optional sixth argument is a trusted test-code `CheckpointVerifier`, not an authorization label or a callback from the app. It can throw synchronously or reject asynchronously; both failures latch. Without it, any attempted strict checkpoint fails. T970 must supply a real verifier (the draft's `scanCheckpoint`, or a journey-specific version with the appropriate requirements), after reviewing and completing the draft. Do not supply a no-op verifier: the helper cannot prove the implementation of a trusted caller-supplied verifier. Generic exact record shape, literal checks and leak scans still execute independently; the verifier is required for persisted state, independent expectations and authorization. A verifier must never approve an owner disclosure without actual persisted authorization. T970 is responsible for passing the verifier through its own seams/spec integration and for ensuring closing checkpoint follows the existing core closing assertions. If spec callers cannot be changed under T970 ownership, obtain the minimal ownership amendment rather than bypassing the gate.
+
+The existing `observe()` remains a preliminary forbidden-page/DB/log scan; it never advances closure. The old preliminary carrier-delta masking implementation has been preserved in the T970 draft, not invoked by T967; strict checkpoints capture the entire provider delta from journey start and pass it to the verifier. This avoids treating a recipient-only masking rule as independent inventory proof. Existing sentinel specs without real checkpoints still fail. No SQL-seeded transition or fabricated URL was added.
+
+## Size budget
+
+The exact main tree is **not** in the archive. `base/` is the prior IMPL-BM-applied claim stack, not main. Prior recorded counts: `base/docs/handoff/drafts/IMPL-BM/NOTES.md.txt` reports keyed +31/-9, webserver +4/-0, config +1/-0, helper new +426. Combining these with the measured changes against the archive yields a conservative estimate (triangle inequality, no draft waiver needed for this estimate):
+
+| T967 file | Final lines | Added/deleted vs supplied IMPL-BN base | Estimated upper bound vs prior claim base |
+|---|---:|---:|---:|
+| sentinel_helpers.ts | 351 | see measured numstat below | 351 (entire new file) |
+| keyed.ts | 284 | +4/-1 | 45 |
+| webserver.ts | 327 | +5/-6 | 15 |
+| playwright.config.ts | 51 | +0/-0 | 1 |
+| TOTAL | 1013 | — | 412 |
+
+T970 draft: 157 lines, not charged to T967. The helper is 84 lines below the 435-line target. The estimated four-file total is 188 changed lines below 600; the actual main-relative diff must be checked on your checkout. Do not apply the estimate to unrelated core differences or count T970's old journey seams against this split task.
+
+## Check / failure modes (final source line references)
+
+| Check | Source | What makes it fail |
+|---|---|---|
+| Forbidden field detector | helper 34–93 | Any clear, case-folded, normalized, URL/HTML numeric, hex, base64 or supported split field; empty/oversized capture or no fixtures. Every field gets literal/encoded/split positives and a harmless negative against that surface. Missing positive or false-positive negative throws with field/surface metadata. |
+| Fixture allocation | helper 25–33, 146–153 | Missing fixture index throws; no default fixture silently substitutes. Fake fixture assignments retained, not newly allocated. |
+| Sealed optional override | keyed 112–123, 157–203 | Wrong linked row count, absent field unexpectedly present, truncated ciphertext, wrong key/version/tag/AAD, or decrypted value mismatch fails. Omitted override preserves existing behavior. |
+| Full data dump | helper 95–104 | Missing DB URL, child timeout/signal/nonzero exit, bounded buffer failure, missing COPY sections, empty scan or forbidden field. No excluded table. |
+| Read-only query | helper 183–196 | Missing DB URL, bad/duplicate variable names, invalid value syntax, non-SELECT or multiple/meta statements, psql error/signal/timeout/buffer limit. Fixed SELECT runs inside BEGIN READ ONLY; no output or query printed. |
+| Log identity | helper 109–125; webserver 245–250 | Missing/unreadable/malformed identity, wrong role/run, invalid/dead PID, duplicate PID or invalid file. Identity comes from same spawned child. |
+| Bounded log window | helper 127–144, 323–351; webserver 251–269 | Missing expected active-web or worker activity, truncated/oversized/foreign capture, incomplete marker, replaced inode/PID/run, partial line, leak, or change during read. An idle unrelated web role can be skipped; nonempty bytes from all roles are scanned. Post-close bytes also scanned. |
+| Provider delta | helper 198–220, 295–303 | Missing/mutated prior record, duplicate/empty provider ID, wrong inventory, or newly delivered record after closing. Full SMS/Email serialized envelopes and bodies remain in memory; no recipient excluded. |
+| Generic checkpoint evidence | helper 232–257 | Empty contact/page/expected inventory, missing/extra/duplicate record ID, incorrect surface/recipient/marker or page actor/job, wrong fixture readback, bad exact exception literal/text, or any residual leak. |
+| Mandatory closure | helper 259–305 | Missing verifier, missing pre-release or closing checkpoint, closing before pre, empty/duplicate pending jobs, changed contact/fixture linkage, incomplete final fixture or job inventory, overlap, caught failure, post-closing call, verifier rejection, leak or missing capture. `observe()` alone cannot count. |
+| LATE | playwright.config.ts 23–30, 47–50 | Static pattern must appear once and be included in late/excluded from main. Actual Playwright run still required. |
+| T970 persisted policy (draft only) | draft 10–154 | Missing/multiple expected outbox rows, incorrect provider/subject/recipient/marker, mismatched linked contact, early release, wrong pick/ledger/choice, unexpected duplicate message, unauthorized disclosure or missing served card; owner exception currently always denied. This policy is not installed in T967. |
+
+Detector coverage is bounded to the supported representations. It is not a general decoder for arbitrary encryption, nested encodings, all Unicode confusables or base64 of an arbitrary surrounding document. PID/run/inode are evidence from the private scratch capture, not an OS process-start-time attestation. The `"level"` marker is transport activity, not proof of a particular request; T970 and the core journey proofs must establish actual journey activity. Provider API completeness depends on the real test-control/stand-in contract; no runtime pagination/retention validation was possible in this archive.
+
+## Validation actually run
+
+- TypeScript syntax transpilation (Node v22.16.0, TypeScript 5.8.3): PASS for all four returned files and draft.
+- Isolated strict TypeScript check (strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes, noImplicitOverride, noFallthroughCasesInSwitch, isolatedModules, verbatimModuleSyntax, ES2022, bundler): PASS for helper/draft with actual copied `Control`, `SentText`, `SentEmail`, `SeedContact` interface declarations and placeholder Browser/Page types; PASS for webserver and actual journey_proof using available Node types. These are not repository-wide checks and do not exercise Playwright API typing in keyed/config.
+- `detectorControls()` and `captureControls()`: PASS with actual provided T955 logBoundary/captureLog compiled to temporary CommonJS, using disposable files. Independently verified actual scan rejects clear, URL-encoded, base64 and split leaks for each J2 field. No canary values printed.
+- Closure negative controls with dummy local child identities and empty isolated provider stubs: PASS for missing checkpoints, missing verifier, closing before pre-release, and swallowed rejection. These are unit-level negative controls only; no fabricated journey step is accepted as production/test evidence. Successful real paired checkpoint closure not tested.
+- Full repo `tsc` using pinned TypeScript 6.0.3 / Playwright 1.64.1, typed-eslint, `scripts/pii_scan.py`, live psql/pg_dump, Playwright e2e/a11y main/late, and full main-relative patch budget: **can't tell**. The archive lacks the installed project dependencies, PII scanner, database binaries/service and runnable full app/stand-ins/main checkout. No network installation or app run attempted. Prior IMPL-BM tsc/PII results are not evidence that this revision passes.
+
+## Remaining risks / decisions
+
+1. The prior assigned fake fixture pool is retained, including J4's last three previously introduced numbers outside the explicitly reserved new-number pool. No new number is introduced by this split. The complete suite-wide reservation/collision check is not verifiable against actual main; T970/overseer must reconcile those assignments (prior IMPL-BM notes already flagged them). Do not claim a unique reserved pool beyond the supplied snapshot.
+2. Only the captured web/keyed-web/worker child raw echo is suppressed; stand-in output, existing Playwright failure diagnostics and other legacy paths are unchanged. Can't tell whether an actual red test can print a canary/secret in those paths. Do not assert blanket log redaction or full PII-scan compliance without CI evidence.
+3. Strict inventory construction, owner authorization reader, served surface capture and real checkpoint wiring belong to T970. The draft is not validated against a live DB; its expected J2 subset is not a complete delivery inventory, and it has no safe owner disclosure implementation yet. No claim that T970 or T968 is complete. T958 owns Sentry/AI-input evidence; do not add a stub.
+4. No new public dependencies. The only integration API change is the optional trusted verifier argument. The final closure now also checks no provider deliveries appear after closing, scans trailing log bytes, and latches any failed or overlapping observation/checkpoint. Verify real async timing and log activity requirements during T970 integration; fail closed if a capture is incomplete.
+
+Exact git diff --no-index --numstat against the archived base (added, deleted):
+sentinel_helpers.ts: +88/-163
+keyed.ts: +4/-1
+webserver.ts: +5/-6
