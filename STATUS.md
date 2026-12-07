@@ -1,23 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-07T04:27:56Z by runner 2352aba4e388 (actions).
+Updated 2026-12-07T04:28:39Z by runner 2352aba4e388 (actions).
 
-**Building: T119 in progress since 03:34Z; 808 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T863 in progress since 03:55Z; 808 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 808 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T119 claimed 03:34Z, lease until 07:26Z; lane 2: T863 claimed 03:55Z, lease until 07:00Z
+- **Lane:** lane 2: T863 claimed 03:55Z, lease until 07:00Z
 - **Week:** 28% used, 137.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 04:26Z, 1 min before this update
 - **Keeper:** last ran 04:23Z, next wake 07:02Z
 
 ## Needs attention
+- BLOCKED T119: over budget: Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) findings, fixed in 2352aba4e3 but NOT run: (1) j4.ts noNewText has no carrier-level check after the switch (TD-TXT-15): added carrierSinceSwitch by message key; (2) step4Ai does not show the AI-off fixed question bank (INT-021): now asserts ZIP question then "How soon do you need this?"; (3) TODO-style comment on sealed email setup: reworded, reasoning added to D-5710. Minor: poll for expired rows, removed fixed wait, queuedFrom comment. Unverified: j4_outage and j4_keyboard specs, ; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 8 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 12% but it measures 22%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 4 | 52 min | 04:27Z | Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) finding |
 | T579 | The pick notice carries the business's text recipients, as t | MERGE_PENDING | 1 | 58 min | 04:11Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 2 | 39 min | 03:44Z | Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.r |
 | T630 | A web-chat emergency while the homeowner line is paused rais | done | 1 | 116 min | 02:25Z |  |
@@ -25,7 +27,7 @@ Updated 2026-12-07T04:27:56Z by runner 2352aba4e388 (actions).
 | T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 4 | 117 min | 02:16Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
 | T901 | intake (harness): a web chat session that states an age unde | done | 4 | 66 min | 00:43Z | Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a  |
 | T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 3 | 59 min | 22:50Z |  |
-| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 3 | 36 min | 22:50Z | PLAN GAP: app/server/src/inbound_text.rs:675 (paused_emergency is called only from the inbound-text path at :622, :998,  |
+| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 3 | 36 min | 22:50Z |  |
 | T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 3 | 42 min | 22:04Z |  |
 | T863 | portals and site: the pick code goes by email when texting i | QUEUED | 2 | 102 min | 21:41Z |  |
 | T567 | Confirm press records the FEE-015 authorization for a busine | done | 2 | 100 min | 21:23Z | PLAN GAP: outside ownership: tests/e2e/j3.ts / Reviewer-confirmed (head b46b46749d4f59ce95b210ddc8c2c339be112eb9): J3 st |
@@ -99,8 +101,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T119 (lease until 2026-12-07T07:26:17Z)
+- nothing
 - lane 2: T863 (lease until 2026-12-07T07:00:06Z)
 
 ## Last usage reading
-- {"task": "T579", "at": "2026-12-07T04:11:34Z", "output_tokens": 19056, "input_tokens": 71, "cache_read_input_tokens": 1531962, "cache_creation_input_tokens": 84621}
+- {"task": "T119", "at": "2026-12-07T04:27:06Z", "cache_read_input_tokens": 15677709, "cache_creation_input_tokens": 297763, "output_tokens": 81491, "input_tokens": 344}

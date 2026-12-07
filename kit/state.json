@@ -26369,8 +26369,8 @@
     "T964",
     "T630"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 3,
+   "status": "BLOCKED",
+   "attempts": 4,
    "slug": "e2e-j4-outage",
    "type": "harness",
    "stage": "5",
@@ -26383,8 +26383,8 @@
     5713,
     5714
    ],
-   "reason": null,
-   "last_failure": "PLAN GAP: app/server/src/inbound_text.rs:675 (paused_emergency is called only from the inbound-text path at :622, :998, :1004; the web-chat path in app/intake/src/web_dispatch.rs never calls it or show_banner, and T119 owns neither file) contradicts docs/spec/messaging.md:28 (TXT-024: critical alert and site banner in the web chat while texting is off or suspended). Evidence: j4_outage.spec.ts --no-deps fails at j4.ts safety() critical-alert count (Expected >0, Received 0) and the WEB-007 banner check; step 4 sparks check hits the same gap. Reviewer (agent ae8be5906593a15e9) CONFIRMED. Smallest fix: a build task makes the web-chat emergency path raise messaging.paused_emergency (critical) and show_banner. Reviewer's other findings on head 501ecd176e: step 5 does not switch texting back on; reconcile check narrowed to this pick; privacy sentinels cover only step-1 homeowners; webserver.ts ASKHAVA_HOMEOWNER_NUMBER effect on other keyed specs unchecked. Not run: j4_keyboard, prehandin.\nre-queued after plan fix D-6774: D-6774 merged (#1889): waits for new T630; continues from claude/wip/T119-a3 with the reviewer's four fixes",
+   "reason": "over budget: Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) findings, fixed in 2352aba4e3 but NOT run: (1) j4.ts noNewText has no carrier-level check after the switch (TD-TXT-15): added carrierSinceSwitch by message key; (2) step4Ai does not show the AI-off fixed question bank (INT-021): now asserts ZIP question then \"How soon do you need this?\"; (3) TODO-style comment on sealed email setup: reworded, reasoning added to D-5710. Minor: poll for expired rows, removed fixed wait, queuedFrom comment. Unverified: j4_outage and j4_keyboard specs, ; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "last_failure": "Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) findings, fixed in 2352aba4e3 but NOT run: (1) j4.ts noNewText has no carrier-level check after the switch (TD-TXT-15): added carrierSinceSwitch by message key; (2) step4Ai does not show the AI-off fixed question bank (INT-021): now asserts ZIP question then \"How soon do you need this?\"; (3) TODO-style comment on sealed email setup: reworded, reasoning added to D-5710. Minor: poll for expired rows, removed fixed wait, queuedFrom comment. Unverified: j4_outage and j4_keyboard specs, prehandin.sh and --ally on 2352aba4e3 (earlier head 35b5ba0351 passed j4_outage, j4_keyboard, intake_order_paths locally; needed npm run build and a fresh askhava_ci db). Assumptions to check: .said-ours shows ZIP question right after the code step; Verify code texts absent from /__test/messages. No fresh reviewer verdict on 2352aba4e3.",
    "history": [
     {
      "attempt": 1,
@@ -26456,6 +26456,31 @@
       }
      },
      "continued_from": "claude/wip/T119-a2"
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 236,
+     "head_sha": "2352aba4e388bb72a90916c41027e339ac0fa2fc",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-07T03:34:47Z",
+     "ended_at": "2026-12-07T04:27:06Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 14000357,
+       "turns": 142
+      },
+      "reviewer": {
+       "tokens": 2056950,
+       "turns": 36
+      }
+     },
+     "over_budget": true,
+     "continued_from": "claude/wip/T119-a3"
     }
    ],
    "requeues": [
@@ -26532,12 +26557,6 @@
     }
    ],
    "wip_used": true,
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": "",
-    "continued_sha": "501ecd176e85fe6a378bf404d9be8c0c6237a14b",
-    "continued_from": "claude/wip/T119-a3"
-   },
    "wip": {
     "ref": "claude/wip/T119-a4",
     "sha": "2352aba4e388bb72a90916c41027e339ac0fa2fc",
@@ -150767,12 +150786,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T579",
-   "at": "2026-12-07T04:11:34Z",
-   "output_tokens": 19056,
-   "input_tokens": 71,
-   "cache_read_input_tokens": 1531962,
-   "cache_creation_input_tokens": 84621
+   "task": "T119",
+   "at": "2026-12-07T04:27:06Z",
+   "cache_read_input_tokens": 15677709,
+   "cache_creation_input_tokens": 297763,
+   "output_tokens": 81491,
+   "input_tokens": 344
   },
   "source": "session_reading 2026-12-07T03:45:50Z (week)",
   "by_task": {
@@ -158606,14 +158625,14 @@
     "estimated_bytes": 244015,
     "estimated_tokens": 286289,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 34790457,
-    "cache_creation_input_tokens": 761333,
-    "input_tokens": 740,
-    "output_tokens": 174165,
-    "worker_tokens": 28867730,
-    "worker_turns": 273,
-    "reviewer_tokens": 6858965,
-    "reviewer_turns": 109,
+    "cache_read_input_tokens": 50468166,
+    "cache_creation_input_tokens": 1059096,
+    "input_tokens": 1084,
+    "output_tokens": 255656,
+    "worker_tokens": 42868087,
+    "worker_turns": 415,
+    "reviewer_tokens": 8915915,
+    "reviewer_turns": 145,
     "last_model": "claude-opus-5-5"
    },
    "T676": {
@@ -160874,11 +160893,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-07T02:16:50Z",
-    "tokens": 3074360
+    "tokens": 5021728
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 61315610
+    "tokens": 63262978
    }
   },
   "session_reading": {
@@ -160889,7 +160908,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T04:27:56Z",
+ "updated_at": "2026-12-07T04:28:39Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
