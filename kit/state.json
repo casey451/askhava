@@ -123837,8 +123837,8 @@
     "T545",
     "T901"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 4,
+   "status": "BLOCKED",
+   "attempts": 5,
    "slug": "intake-second-miss",
    "type": "harness",
    "stage": "5",
@@ -123857,7 +123857,7 @@
      "note": "applied a3 patch, trying D-6818 rule; done: a3 apply; next: prove name_address_answer vs rule; tests: running; turns: 12"
     }
    ],
-   "last_failure": "Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.rs:244-296 split_name_address accepts any later word with a letter unless it is on TIME_WORDS, so times and durations still pass as her address: \"Zelda a las 5 y media\", \"Zelda 5 y cuarto\", \"Zelda 5 en punto\", \"Zelda 5 de la madrugada\", \"Zelda 5 el viernes\", \"Zelda after 5 Friday\", \"Zelda around 5 or 6\", \"Zelda 5 ish\", \"Zelda 3 hrs\", \"Zelda 2 weeks\". Minor: \"Zelda 12 AZ 86403\" is stored with no street word. Suggested fix: require at least one word after the number that is not on a time, connector, number, duration, weekday or state/ZIP list (or refuse those phrases), add the strings to td_int_11 in tests/integration/tests/intake_second_miss.rs, and log the ruling in docs/decisions.md (next free id D-6804).\nre-queued after plan fix D-6817: D-6817 merged (#1903): attempt 4 continues from claude/wip/T823-a3 (merges cleanly) and fixes the three listed findings only\nre-queued after plan fix D-6818: D-6818 merged (#1905): Fable's closed address rule; attempt 5 starts from main with the a3 patch as its own commit",
+   "last_failure": "PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md:3540) refuses \"Testa 21 smoke tree\" (2-digit number, no street-type word), which the DONE test td_int_42_a_street_is_no_hazard_and_no_number_asks_again expects stored (asserts :469, :470). D-5670 allows only the `asked again once` assert_eq! and its doc comment to change in that file. Reviewer confirmed (D-6801 rule (c) existed to keep it accepted; D-6818 drops it). Smallest plan change: let T823 also change SMOKE_STREET at :80 to \"Testa 21 smoke tree Ln\" (or \"Testa 210 smoke tree\"); keeps the 911 word \"smoke\". Branch has nothing committed.",
    "history": [
     {
      "attempt": 1,
@@ -123954,11 +123954,34 @@
      },
      "continued_from": "claude/wip/T823-a3",
      "wip_skipped": "PII scan: tests/integration/tests/intake_second_miss.rs in a0ca340dc888"
+    },
+    {
+     "attempt": 5,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 26,
+     "head_sha": "56995d67cfebb5484ae7ff16f4fe8d58578d8f73",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-07T10:32:05Z",
+     "ended_at": "2026-12-07T10:38:31Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 749033,
+       "turns": 16
+      },
+      "reviewer": {
+       "tokens": 160332,
+       "turns": 7
+      }
+     }
     }
    ],
    "lane": "3",
    "wip_used": true,
-   "reason": null,
+   "reason": "plan gap reported: PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md:3540) refuses \"Testa 21 smoke tree\" (2-digit number, no street-type word), which the DONE test td_int_42_a_street_is_no_hazard_and_no_number_asks_again expects stored (asserts :469, :470). D-5670 allows only the `asked again once` assert_eq! and its doc comment to change in that file. Reviewer confirmed (D-6801 rule (c) existed to keep it accepted; D-6818 drops it). Smallest plan change: let T823 also change SMOKE_STREET at :80 to \"Testa 21 smoke tree Ln\" (or \"Testa 210 smok; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T823 --plan-fix D-### --reason \"...\"` (D-2859)",
    "requeues": [
     {
      "at": "2026-12-07T06:31:11Z",
@@ -123986,11 +124009,7 @@
      "plan_then": "be9223e4e5c148b633f545299510ead4c8e1c6d758b126a92a82064aa744f0fa",
      "plan_now": "13d7561309309494e3d65ed1603cef2916ecaa1cffaa03f305da1146e4f22cb6"
     }
-   ],
-   "wip_claim": {
-    "attempt": 5,
-    "remote_sha": ""
-   }
+   ]
   },
   {
    "id": "T824",
@@ -151181,12 +151200,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T863",
-   "at": "2026-12-07T08:39:36Z",
-   "cache_read_input_tokens": 2788864,
-   "output_tokens": 18875,
-   "cache_creation_input_tokens": 116995,
-   "input_tokens": 110
+   "task": "T823",
+   "at": "2026-12-07T10:38:31Z",
+   "output_tokens": 9387,
+   "cache_creation_input_tokens": 69314,
+   "input_tokens": 47,
+   "cache_read_input_tokens": 830617
   },
   "source": "session_reading 2026-12-07T09:31:37Z (week)",
   "by_task": {
@@ -161260,14 +161279,14 @@
     "estimated_bytes": 511314,
     "estimated_tokens": 1430295,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 745187,
-    "output_tokens": 155498,
-    "input_tokens": 630,
-    "cache_read_input_tokens": 13702773,
-    "worker_tokens": 9367922,
-    "worker_turns": 196,
-    "reviewer_tokens": 5236166,
-    "reviewer_turns": 119,
+    "cache_creation_input_tokens": 814501,
+    "output_tokens": 164885,
+    "input_tokens": 677,
+    "cache_read_input_tokens": 14533390,
+    "worker_tokens": 10116955,
+    "worker_turns": 212,
+    "reviewer_tokens": 5396498,
+    "reviewer_turns": 126,
     "last_model": "claude-opus-5-5"
    },
    "T579": {
@@ -161288,11 +161307,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-07T07:54:41Z",
-    "tokens": 1717630
+    "tokens": 1879439
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 66057226
+    "tokens": 66219035
    }
   },
   "session_reading": {
@@ -161303,7 +161322,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T10:37:20Z",
+ "updated_at": "2026-12-07T10:38:32Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
