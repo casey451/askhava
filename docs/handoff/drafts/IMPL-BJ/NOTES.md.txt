@@ -1,0 +1,90 @@
+# IMPL-BJ — implementation handoff and static verification
+
+**Disposition:** two starting patches, not a merge approval. Both patches apply cleanly to their respective supplied bases and pass reverse-application and whitespace checks. T906 is a refreshed implementation draft. T633 is a partial test implementation, not closure of TD-SEC-14. The supplied ZIP contains selected files rather than a complete Cargo workspace, migrations, SQLx metadata or built assets. No Cargo build, PostgreSQL test, Clippy, rustfmt, smoke, Ci, Twin or Ally run was possible here. The historical results in the input are not results of these patches. Do not claim a passing runtime suite on this evidence.
+
+## T906 — refresh
+
+### Choices / reconciliation
+
+- Retain the old patch's begin-job recheck under homeowner and request locks.
+- Preserve the current `open_stop` / `stop_steps` / `finish_stop` and page authorization refactor; do not restore the old stop pipeline or change the routing sink.
+- Replace the current separate `paid_stage` read with the same-read eligibility check on every cancellation attempt. Keep current `PAID_STAGES` status codes rather than comparing foreign-owned enum variants.
+- Preserve the original bounded loop: initial guarded move plus `JobStatus::ALL.len()` retries, final eligibility read, one High `intake.age_stop_job_open` alert through `raise_alert_once`. Close the masked line only on the applied cancellation.
+- Keep carrier reply handling in one transaction; recheck the original open request under homeowner then request lock before dispatch. Do not add a lock to the separate page/chat path.
+- Adapt the old `Entry::Carrier` / `screen` implementation to the current carrier-only `reply_in` and its `receive_answer` function, keeping current `consent_first` and `in_request` signatures.
+- Retain the newer T823 check-in gate: an age statement takes precedence over check-in even when an ordinary check-in phrase is present.
+- Preserve existing stale-reply behavior: emergency-only messages take the safety path; own-age still stops the original request; ordinary stale replies try check-in then drop.
+- Preserve the existing `stop_if_under_18_for_page` and other API exports, and add only the alert constant export.
+- Append the original two intake NOTES entries to today's NOTES and the invariant to CLAUDE.md. Do not modify `docs/architecture.md` or any `docs/` path, per the job request.
+- Preserve original `age_stop_races.rs` byte-for-byte (873 lines). Original patch's new alert push registration is retained.
+
+### CHECK guesses / uncertainties
+
+- No new `// CHECK:` placeholders. The relevant carrier function signatures are visible in the supplied current `replies.rs`; lock implementation, database schema, and runtime interleavings are not supplied.
+- The newer sink implementation may change how `receive_answer` behaves on an emergency after the request has closed. Confirm using the existing stale safety/age and consent tests; do not revert the newer safety or page logic to make the old tests pass.
+- Historical T906 results were for a different base. Check that current `IntakeError::Alert` and `raise_alert_once` signatures and push handling remain compatible in the complete workspace.
+
+### Verification / expected tests
+
+- PASS: `git apply --check`, actual application, reverse check on a separate clean copy of the supplied T906 base; `git diff --check`; exact comparison of all 873 added race-test lines against the input patch.
+- Expected after a full build: `age_stop_races` (historically 20 cases), `under_13_purge_sender` (historically 23), `under_13_purge`, `under_13_purge_complete`, `under_13_purge_job_data`, `intake_second_miss` and the full intake unit suite. Also run the consent, page-timing safety and web-chat regressions because they exercise newer code near the refreshed patch.
+- Run cargo fmt and the intake, ops and integration all-target Clippy command from the historical run. No known runtime failure reproduced; no runtime pass established.
+
+## T633 — browser tamper starting tests
+
+### Choices
+
+- The actual supplied `browser_tamper.rs` has **three** `#[sqlx::test]` functions (including looped cases), not 44 distinct test functions. The three existing test blocks are byte-identical after the patch; their existing snapshot SQL and assertions are retained. The full current T548 landing must be checked against this snapshot before merging. Do not overwrite any later tests.
+- Refactor only shared fixture helpers to reuse the counted Stripe fake, owner, sign-in link, contact/request, request builder and response reader. The test file remains the only changed file.
+- Add full-row job and complaint snapshots alongside the original pick/quote/ledger/payment snapshots; all negative route cells using the common helper require unchanged snapshots, no additional counted Stripe creates/confirms, a protected no-store refusal, and no CSRF rejection masquerading as a successful authorization test.
+- Use the actual action-link mint/open APIs, the door matrix's owner/object bindings and a live GET control. Check wrong object, foreign token, foreign member bound to own object, expired token and unissued token. Assert unrelated live links stay open.
+- Complaint checks: another business, cards-only team member, unknown complaint and an expired reply window; the authorized owner POST is the positive control. Use the exact known authz event for foreign/role-denied cases, and expect 422 for the closed window.
+- Not-a-fit: test wrong and unknown job under the signed-in owner's session with an actual minted token; positive own card POST. The supplied business account test uses a literal `t0ken` successfully under a session, so do not pretend an arbitrary token is necessarily the authorization gate.
+- Quote page: real issued-token GET and well-formed unissued-token GET; capture the template and check the raw token does not appear in the log.
+- Sign-in POST: reuse the existing production handlers and recording mail double, issue via served POST, verify a fresh link actually produces a Business session; used and unknown links must not produce a session or alter the tracked tables or vendor counters. This tests session outcome, not an assumed exact dead-link status.
+- Photo: use T674's actual router configuration and a unique scratch directory, real homeowner sessions, a valid multipart upload, foreign and unknown job GET/POST and after-card POST refusal. Check no foreign photo was stored, preserve the original photo row after the state gate; exercise a live and unissued `/photos/{token}` link.
+- SEC-033 subset: obtain an emailed token through the real sign-in POST and recording mail, scan the specified public HTML pages and quote script plus captured logs. Require HTTP 200 and nonempty expected content, and a log-template positive control. Do not count a missing asset as a pass.
+- No doc changes and no TD-SEC-14 closure declaration; no invented route implementations, stubbed acceptance responses or weakened old test assertions.
+
+### CHECK guesses
+
+- `extended_snapshot`: verify `jobs.job` and especially `businesses.complaint` table names and primary-key columns against complete migrations; these are runtime `query_scalar` reads following the original T548 snapshot style. No new `sqlx::query(...)` raw string call.
+- Quote-page unissued GET: verify exact 404 contract against the missing quote-page handler. Do not silently change to accepting arbitrary status codes; a different documented refusal must be justified.
+- Not-a-fit unknown object: verify it emits the same `authz_denied` event as the foreign-card case. The latter is evidenced by `business_account_route.rs`; the precise unknown case is not.
+- SEC-033: confirm the built quote script exists under the default static root. If assets require a configured root/build step, arrange the real served asset rather than replacing the 200 assertion with a skip.
+- Confirm `image` workspace features provide PNG writing and the exact action/quote test setup works on the actual full checkout. The package provides reference test code but not the underlying modules or dependencies.
+
+### Expected tests / verification
+
+- PASS: clean apply and actual application, reverse check, whitespace check; all three original test blocks matched byte-for-byte. Changed paths: `tests/integration/tests/browser_tamper.rs` only. Changed line count: **439** (419 additions + 20 deletions), below 800, before rustfmt. No exemption claimed.
+- Seven new SQLx test functions: action-link binding, complaint authorization, quote link/log redaction, not-a-fit authorization, sign-in replay, homeowner photos, public page/script scan. Intended run: `cargo test -p askhava-integration --test browser_tamper`; also run server `door_matrix`, `photo_upload_route`, `business_account_route`, and the T548 tests on the full tree.
+- Most likely setup failures: unknown schema names in extended snapshot; optional configuration or static asset availability; action-link GET fixture state; exact refusal/log contract in missing handlers; sign-in response cookies and pre-session handling; current T548 source/dependency mismatch. These are not observed test failures. Run rustfmt and Clippy and fix actual setup errors while preserving substantive assertions.
+
+### PLAN GAP candidates
+
+The following are explicitly NOT covered by this draft. Some may be implementable in the full repo without a plan change; the supplied excerpts are insufficient to build or validate the necessary fixtures/contract. Claude should resolve those with the actual implementation before escalating. Do not close TD-SEC-14 with these gaps.
+
+| Route / requirement | Remaining cells and reason |
+|---|---|
+| `/q/{token}` | POST and used/expired/state-forbidden token cases: current quote token lifecycle, form parser and fixtures not supplied. A valid foreign bearer token is itself authority absent an independent object/session binding; clarify expected behavior instead of asserting all valid bearer tokens must fail. |
+| `/q/{token}/close`, `/code`, `/pick` | All POST tamper cells, including valid request body, used/expired token, state and side-specific binding; needs pick-code and quote-page handler and real verify double. |
+| `/q/{token}/updates`, `/updates/confirm` | Both additional served token POST routes: all tamper cells; missing update form/token lifecycle and real valid write control. |
+| `/c/{token}/{answer}`, `/f/{token}` | GET and POST: missing connected/done fixture, issued link APIs, valid form and used/expired behavior. Foreign bearer semantics also need clarification. |
+| `/b/sign-in/{token}` | GET, expired-token and any independently specified cross-actor restriction; production GET handler and expiry fixture absent. POST only has used/unknown and live control. |
+| `/b/a/{kind}/{object}/{token}` | Other action kinds, same-actor state-forbidden and consumed-token cases, route-specific authz event beyond supplied door judge; full action handler missing. POSTs use the door-matrix-style form and must be confirmed to reach the intended gate. |
+| `/b/not-a-fit/{object}/{token}` | Token-only wrong/expired/used vectors, same-actor forbidden state; supplied signed-in path authorizes by card/session and accepts literal `t0ken`, so do not assume token rejection without checking anonymous action-link path and intended policy. Also verify whether an answer's own table needs a snapshot in addition to required tables. |
+| `/photos/{token}` | Expired and foreign-token semantics; positive live link plus unissued covered. A valid independent photo bearer token is intentionally the key per door matrix. |
+| `/help/my-data/{object}/{token}` | Both GET/POST are additional served token routes; all cells missing; no data-link issuer or valid form provided. |
+| `/h/requests/{job}/photos` | Route-level job tamper cases drafted; verify exact authz events, stored bytes, all photo confirmations and no side effects beyond IDs and required row snapshots. Own GET remains available after card by design. |
+| `/b/complaints/{complaint}/reply` | Draft covers stated foreign, role/second-member, unknown and closed-window cases; verify whether “second team” means a distinct second business or a separate same-business role beyond the cards-only member. |
+| SEC-033 full scan | Every rendered page and all served scripts/maps/logged URLs, all planted keys/contact details/codes/other tokens via served writes, and explicit per-sentinel authorized readback and route coverage. Current subset only covers emailed token and quote-token log redaction. Missing full templates, assets, source maps, and several write endpoints. The thread-local log capture does not capture detached task/thread logs. |
+| Vendor and event completeness | Original fake counts create/confirm, not every possible Stripe method. Extend counters/recording as needed in the full tree. Door matrix does not provide exact security event names for every token refusal. Do not claim total vendor or logging coverage from this draft. |
+| `/b/quote/{job}/auto-confirm`, `auto_confirm` | Not served before T731 per prompt; deliberately excluded. |
+| T548 base discrepancy | Supplied base has three test functions, and its own header says partial inventory. The task describes a 44-test passing landing. Verify whether 44 refers to individual vectors or a different actual file; rebase on the full landing if necessary. |
+
+## Apply and finish (Claude)
+
+1. On each task's matching checkout, `git apply --check <patch>` then `git apply <patch>` and `git diff --check`. Do not stack these onto already-applied copies of their old drafts.
+2. Run cargo fmt; run the targeted suites against PostgreSQL 16; inspect compile and runtime failures. Preserve security assertions rather than changing expected results to match broken behavior.
+3. Resolve all T633 gaps against the full source and its explicit product semantics; log actual failures and escalate remaining genuine plan gaps. Do not mark TD-SEC-14 complete yet.
+4. Run the required full CI/Twin/Ally and record actual results. No runtime certification is included in this ZIP.
