@@ -67883,7 +67883,8 @@
     "D-6794",
     "D-6799",
     "D-6828",
-    "D-6829"
+    "D-6829",
+    "D-6831"
    ],
    "cites": [],
    "budget": {
@@ -67898,7 +67899,7 @@
    ],
    "branch": "claude/task/T967-sentinel-shared-fixtures",
    "prompt": "kit/prompts/T967.md",
-   "acceptance": "Optional overrides and captures proven non-vacuous with planted clear/encoded/split contact leaks per field and surface, harmless contrast, bounded buffer failures and actual process identity; old fixture defaults and full main/late E2E unchanged. No secret or raw canary in test output. Use approved helper only for owner sign-in. If a required existing helper/path differs on claim base, stop for exact ownership amendment. Ahead-written test (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_helpers.ts.txt` is ChatGPT's TESTS-23 draft of `tests/e2e/sentinel_helpers.ts` (detector and capture controls green standalone); the integration notes for the other owned paths are in `docs/handoff/drafts/TESTS-23/TESTS-23-HANDOFF.md` and are proposals, not implemented. On main `tsc` fails only on the missing T967 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). The goal, acceptance and TD rows win over the draft. D-6771: T967's acceptance runs the e2e and a11y `late` projects (including `tests/a11y/j_full_keyboard.spec.ts`) green for every journey spec present at claim. D-6828: start from ChatGPT's partial `docs/handoff/drafts/IMPL-BM/T967.patch.txt`, applied with `git apply --3way` on the landed cores; read `run-results.md` and `NOTES.md.txt` first. Wire the strict checkpoint inventory it leaves out, trim it to budget, and judge each NOTES point against the real code. Never keep a minted-token path as sentinel evidence. D-6829 (Fable): T967 is split. It now owns only `sentinel_helpers.ts`, `keyed.ts`, `webserver.ts` and `playwright.config.ts`: detectors with positive and negative controls, bounded capture with role and PID identity, canary numbers, optional overrides and the LATE line, all proven standalone, with closure still refused until an inventory is supplied. The journey seams (`j1_full.ts`, `j2_full.ts`, `j3.ts`, `j4.ts`) and the strict per-checkpoint inventory move to T970. From IMPL-BM's `T967.patch.txt` and IMPL-BN's `T967-round2.patch.txt` (`docs/handoff/drafts/IMPL-BN/`), take only the hunks for your four files."
+   "acceptance": "Optional overrides and captures proven non-vacuous with planted clear/encoded/split contact leaks per field and surface, harmless contrast, bounded buffer failures and actual process identity; old fixture defaults and full main/late E2E unchanged. No secret or raw canary in test output. Use approved helper only for owner sign-in. If a required existing helper/path differs on claim base, stop for exact ownership amendment. Ahead-written test (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_helpers.ts.txt` is ChatGPT's TESTS-23 draft of `tests/e2e/sentinel_helpers.ts` (detector and capture controls green standalone); the integration notes for the other owned paths are in `docs/handoff/drafts/TESTS-23/TESTS-23-HANDOFF.md` and are proposals, not implemented. On main `tsc` fails only on the missing T967 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). The goal, acceptance and TD rows win over the draft. D-6771: T967's acceptance runs the e2e and a11y `late` projects (including `tests/a11y/j_full_keyboard.spec.ts`) green for every journey spec present at claim. D-6828: start from ChatGPT's partial `docs/handoff/drafts/IMPL-BM/T967.patch.txt`, applied with `git apply --3way` on the landed cores; read `run-results.md` and `NOTES.md.txt` first. Wire the strict checkpoint inventory it leaves out, trim it to budget, and judge each NOTES point against the real code. Never keep a minted-token path as sentinel evidence. D-6829 (Fable): T967 is split. It now owns only `sentinel_helpers.ts`, `keyed.ts`, `webserver.ts` and `playwright.config.ts`: detectors with positive and negative controls, bounded capture with role and PID identity, canary numbers, optional overrides and the LATE line, all proven standalone, with closure still refused until an inventory is supplied. The journey seams (`j1_full.ts`, `j2_full.ts`, `j3.ts`, `j4.ts`) and the strict per-checkpoint inventory move to T970. From IMPL-BM's `T967.patch.txt` and IMPL-BN's `T967-round2.patch.txt` (`docs/handoff/drafts/IMPL-BN/`), take only the hunks for your four files. D-6831: start instead from ChatGPT's `docs/handoff/drafts/IMPL-BN2/` (`sentinel_helpers.ts.txt`, `keyed.ts.txt`, `webserver.ts.txt`, `playwright.config.ts.txt`): copy them over the landed files, reconcile any drift with T119's `webserver.ts`, and read `run-results.md` and `NOTES.md.txt` first. It is about 410 changed lines; fix its 5 mechanical eslint errors."
   },
   {
    "id": "T970",
@@ -67950,7 +67951,8 @@
     "D-6355",
     "D-6799",
     "D-6828",
-    "D-6829"
+    "D-6829",
+    "D-6831"
    ],
    "cites": [],
    "budget": {
@@ -67965,7 +67967,7 @@
    ],
    "branch": "claude/task/T970-sentinel-journey-inventory",
    "prompt": "kit/prompts/T970.md",
-   "acceptance": "D-6829: T968, T969 and T120 build on this task. Each core journey runs unchanged without the sentinel, and full main and late e2e plus a11y late pass unchanged. With the sentinel, each journey supplies a pre-release and a closing `Checkpoint` whose inventory matches the actual records one to one; a planted missing or extra record, a wrong recipient, or a release without persisted proof fails closure. If J3 has no served masked-call step on the claim base for T941's event deltas, stop with a PLAN GAP; never fabricate one. Start from the journey-file hunks of `docs/handoff/drafts/IMPL-BM/T967.patch.txt` and `docs/handoff/drafts/IMPL-BN/T967-round2.patch.txt`, and read both folders' `run-results.md` and `NOTES.md.txt` first. Fake numbers only in `+192855501xx`, unused by any other spec (D-6799)."
+   "acceptance": "D-6829: T968, T969 and T120 build on this task. Each core journey runs unchanged without the sentinel, and full main and late e2e plus a11y late pass unchanged. With the sentinel, each journey supplies a pre-release and a closing `Checkpoint` whose inventory matches the actual records one to one; a planted missing or extra record, a wrong recipient, or a release without persisted proof fails closure. If J3 has no served masked-call step on the claim base for T941's event deltas, stop with a PLAN GAP; never fabricate one. Start from the journey-file hunks of `docs/handoff/drafts/IMPL-BM/T967.patch.txt` and `docs/handoff/drafts/IMPL-BN/T967-round2.patch.txt`, and read both folders' `run-results.md` and `NOTES.md.txt` first. Fake numbers only in `+192855501xx`, unused by any other spec (D-6799). D-6831: also start from `docs/handoff/drafts/IMPL-BN2/sentinel_inventory.draft.ts.txt`, the journey-specific checkpoint code moved out of T967, for `sentinel_inventory.ts`."
   },
   {
    "id": "T968",

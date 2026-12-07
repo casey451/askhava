@@ -1,0 +1,157 @@
+// T970 HANDOFF ONLY — extracted from IMPL-BN round 2, not a completed inventory or a T967 file.
+// No journey changes here. Do not install this draft as an active spec or claim its checks are complete.
+import type { Control } from "./fixtures";
+import { dbRows, FIELDS, requireThat, sameInventory, scan, type Canary, type Checkpoint, type RecordSeen, type RecordWanted } from "./sentinel_helpers";
+
+/** The independently enumerated J2 subset from start/faucet/firmQuote; not full coverage. */
+export const J2_EXPECTED_TEXTS: readonly string[] = ["consent", "zip_question", "coverage_count_one", "how_soon", ...Array<string>(5).fill("trade_question"), "photo_ask", "name_address", "card_link", "request_out", "first_quote"];
+
+/** Verify linkage and missing fields using the existing journey's independently read vault values. */
+export function contactEvidence(job: string, contact: string, c: Canary, read: { name: string; phone: string; address: string }, released: boolean): void {
+  requireThat(read.name === `${c.first} ${c.last}` && read.phone === c.phone && read.address === c.address, "vault readback mismatch");
+  requireThat(dbRows(`SELECT count(*) FROM intake.conversation i JOIN intake.homeowner h ON h.id=i.homeowner_id
+    JOIN privacy.contact v ON v.id=h.contact_id WHERE i.job_id=:'job'::uuid AND h.contact_id=:'contact'::uuid AND v.email IS NULL;`, [["job", job], ["contact", contact]]) === "1", "contact linkage or expected absent email mismatch");
+  requireThat(dbRows("SELECT count(*) FROM picks.release WHERE job_id=:'job'::uuid;", [["job", job]]) === (released ? "1" : "0"), "release boundary mismatch");
+}
+/** Resolve a declared delivery, never infer its template, subject or recipient from the carrier. */
+export function expectedDelivery(want: Omit<RecordWanted, "id" | "outbox"> & { surface: "sms" | "email" }, template: string, recipientId: string, subjectIds: readonly string[]): RecordWanted {
+  requireThat(subjectIds.length > 0 && subjectIds.every((id) => /^[0-9a-f-]{36}$/i.test(id)), "invalid expected delivery subjects");
+  const sql = want.surface === "sms"
+    ? "SELECT provider_sid || '|' || idempotency_key FROM messaging.outbox WHERE template_id=:'template' AND recipient_id=:'recipient'::uuid AND status='sent' AND ARRAY(SELECT unnest(subject_ids) ORDER BY 1)=ARRAY(SELECT unnest(string_to_array(:'subjects', ',')::uuid[]) ORDER BY 1);"
+    : "SELECT provider_id || '|' || idempotency_key FROM messaging.email_outbox WHERE template_id=:'template' AND recipient_id=:'recipient'::uuid AND status='sent' AND ARRAY(SELECT unnest(subject_ids) ORDER BY 1)=ARRAY(SELECT unnest(string_to_array(:'subjects', ',')::uuid[]) ORDER BY 1);";
+  const result = dbRows(sql, [["template", template], ["recipient", recipientId], ["subjects", subjectIds.join(",")]]);
+  const [id, key] = result.split("|");
+  requireThat(!result.includes("\n") && id && key && /^[0-9a-f]{64}$/.test(key), "missing or ambiguous expected delivery");
+  return { ...want, id, outbox: { key, template, recipientId, subjectIds } };
+}
+/** Actual persisted release, matching pick, business, basis and explicit email choice. */
+function releaseProven(r: Checkpoint["releases"][number], contact: string): boolean {
+  const result = dbRows(`SELECT count(*) FROM picks.release r JOIN picks.pick p ON p.id=r.pick_id
+    WHERE r.pick_id=:'pick'::uuid AND r.job_id=:'job'::uuid AND p.job_id=r.job_id
+    AND r.business_id=:'business'::uuid AND p.business_id=r.business_id AND r.basis=:'basis'
+    AND r.contact_id=:'contact'::uuid AND r.mail_chosen=:'share'::boolean
+    AND p.status=CASE WHEN r.basis='paid' THEN 'paid' ELSE 'free' END
+    AND EXISTS (SELECT 1 FROM payments.ledger_entry l WHERE l.job_id=r.job_id AND l.business_id=r.business_id
+      AND ((r.basis='paid' AND l.kind='charge' AND l.amount_cents>0) OR (r.basis='no_fee' AND l.amount_cents=0
+        AND l.kind IN ('free-first-win','repeat-customer','fee-free-job-type'))))
+    AND (EXISTS (SELECT 1 FROM picks.contact_choice c WHERE c.pick_id=r.pick_id AND c.choice='email'))=:'share'::boolean;`,
+  [["pick", r.pick], ["job", r.job], ["business", r.business], ["basis", r.basis], ["share", String(r.sharedEmail)], ["contact", contact]]);
+  return r.confirmed && result === "1";
+}
+export function paidReleaseEvidence(job: string, contact: string, pick: string, business: string): void {
+  requireThat(releaseProven({ job, pick, business, basis: "paid", confirmed: true, sharedEmail: false }, contact), "paid release binding missing");
+}
+/** J2's exact signed-in paid view: never exempt the complete page or any phone/email/last name. */
+export function scanPaidView(text: string, fixtures: readonly Canary[], c: Canary, job: string, contact: string, pick: string, business: string): void {
+  paidReleaseEvidence(job, contact, pick, business);
+  for (const value of [c.first, c.address]) {
+    requireThat(text.includes(value), "missing permitted paid-view field");
+    text = text.replace(value, "[authorized field]");
+  }
+  scan(text, fixtures, "paid business view");
+}
+/** Verify the independently enumerated subset of SMS templates from actual J2 steps. */
+export async function expectedTexts(control: Control, contact: string, phone: string, templates: readonly string[]): Promise<boolean> {
+  requireThat(templates.length > 0, "empty expected SMS subset");
+  for (const template of new Set(templates)) {
+    const result = dbRows("SELECT status || '|' || coalesce(provider_sid, '') FROM messaging.outbox WHERE recipient_id=:'contact'::uuid AND recipient_kind='homeowner' AND template_id=:'template';", [["contact", contact], ["template", template]]);
+    const rows = result ? result.split("\n") : [];
+    if (!rows.every((row) => /^sent\|(?:SM|MM)[A-Za-z0-9]{32}$/.test(row))) return false;
+    const ids = rows.map((row) => row.slice(5));
+    if (ids.length !== templates.filter((t) => t === template).length || new Set(ids).size !== ids.length) return false;
+    const messages = await control.sentTexts({ to: phone });
+    if (!ids.every((id) => messages.filter((m) => m.sid === id && m.to === phone).length === 1)) return false;
+  }
+  return true;
+}
+/** An expected carrier row must match the actual sent provider ID and exact opaque subject inventory. */
+function checkOutbox(seen: RecordSeen, want: RecordWanted): void {
+  if (seen.surface !== "sms" && seen.surface !== "email") return;
+  const row = want.outbox;
+  if (row === undefined) {
+    throw new Error("TD-PRIV-02: direct provider delivery has no independent binding");
+  }
+  const sql = seen.surface === "sms"
+    ? "SELECT to_json(subject_ids) FROM messaging.outbox WHERE provider_sid=:'provider' AND idempotency_key=:'key' AND template_id=:'template' AND recipient_id=:'recipient'::uuid AND status='sent';"
+    : "SELECT to_json(subject_ids) FROM messaging.email_outbox WHERE provider_id=:'provider' AND idempotency_key=:'key' AND template_id=:'template' AND recipient_id=:'recipient'::uuid AND status='sent';";
+  const result = dbRows(sql, [["provider", seen.id], ["key", row.key], ["template", row.template], ["recipient", row.recipientId]]);
+  requireThat(result.length > 0, "expected sent outbox record missing");
+  let subjects: unknown;
+  try { subjects = JSON.parse(result) as unknown; } catch { throw new Error("TD-PRIV-02: malformed outbox subjects"); }
+  requireThat(Array.isArray(subjects) && subjects.every((id: unknown): id is string => typeof id === "string") && sameInventory(subjects, row.subjectIds), "outbox subject inventory mismatch");
+}
+/** Check an explicitly named, exact actor/state/field exception; no generic owner/business bypass. */
+function authorized(want: RecordWanted, item: NonNullable<RecordWanted["disclosure"]>[number], cp: Checkpoint, fixture: Canary): boolean {
+  if (!cp.contacts.some((c) => c.fixture === item.fixture && c.job === want.job && c.authorizedReadback[item.field] === item.literal)) return false;
+  if (item.literal !== fixture[item.field]) return false;
+  if (want.actor === "homeowner") return (item.proof === "own-record" && want.surface === "homeowner-view")
+    || (item.proof === "homeowner-delivery" && ((want.surface === "sms" && item.field === "phone" && sameInventory(want.recipients, [fixture.phone])) || (want.surface === "email" && item.field === "email" && sameInventory(want.recipients, [fixture.email]))));
+  // The producer and served owner authorization contract is not in this package. Deny rather than trust a caller label.
+  if (want.actor === "owner") return false;
+  if (want.actor !== "business" || want.surface !== "released-view" || item.proof !== "released-pick" || cp.phase !== "closing") return false;
+  return cp.releases.some((r) => r.job === want.job && r.business === want.actorId
+    && (item.field === "first" || item.field === "address" || (item.field === "email" && r.sharedEmail)) && releaseProven(r, cp.contacts.find((c) => c.fixture === item.fixture && c.job === r.job)?.contact ?? ""));
+}
+/** Match exact approved content before removing only an authorized literal from that one record. */
+function scanRecord(seen: RecordSeen, want: RecordWanted, cp: Checkpoint, fixtures: readonly Canary[]): void {
+  requireThat(seen.surface === want.surface && sameInventory(seen.recipients, want.recipients), "record recipient or surface mismatch");
+  requireThat(want.contentMarker.length > 0 && seen.text.includes(want.contentMarker), "expected content class absent");
+  if (seen.surface === "sms" || seen.surface === "email") checkOutbox(seen, want);
+  else requireThat(seen.job === want.job && seen.actorId === want.actorId, "rendered page actor/job mismatch");
+  let remainder = seen.text;
+  for (const item of want.disclosure ?? []) {
+    const fixture = fixtures[item.fixture];
+    requireThat(fixture !== undefined && authorized(want, item, cp, fixture), "unauthorized exception");
+    requireThat(item.exactText === seen.text && remainder.includes(item.literal), "authorized content differs");
+    // Remove one exact occurrence only. Extra clear or encoded copies still fail.
+    remainder = remainder.replace(item.literal, "[authorized field]");
+  }
+  scan(remainder, fixtures, seen.surface);
+}
+/** Preliminary carrier scan, not an independently expected delivery inventory.
+ * Remove only a sole exact self-destination in the envelope; no body or whole-recipient exception.
+ * Actual contact in a body needs the strict checkpoint's explicit authorization proof.
+ */
+export function scanCarrierDelta(records: readonly RecordSeen[], fixtures: readonly Canary[]): void {
+  for (const r of records) {
+    const body = JSON.parse(r.text) as Record<string, unknown>;
+    if (r.recipients.length === 1 && fixtures.some((c) => r.recipients[0] === (r.surface === "sms" ? c.phone : c.email))) {
+      body.to = "[self destination]";
+    }
+    scan(JSON.stringify(body), fixtures, r.surface);
+  }
+}
+/** Verify fixture readbacks and one-to-one exact record inventory for a checkpoint. */
+export function scanCheckpoint(cp: Checkpoint, actual: readonly RecordSeen[], fixtures: readonly Canary[]): void {
+  requireThat(cp.contacts.length > 0 && cp.expected.length > 0, "missing fixture or expected activity");
+  if (cp.phase === "pre-release") for (const job of cp.pendingJobs) {
+    requireThat(cp.contacts.some((c) => c.job === job), "pending job has no sentinel readback");
+    requireThat(dbRows("SELECT count(*) FROM picks.release WHERE job_id=:'job'::uuid;", [["job", job]]) === "0", "release already exists at pre-release checkpoint");
+  }
+  for (const c of cp.contacts) {
+    const fixture = fixtures[c.fixture];
+    requireThat(fixture !== undefined && c.contact.length > 0 && c.job.length > 0, "missing fixture identity");
+    requireThat(FIELDS.every((f) => (c.absent ?? []).includes(f) ? c.authorizedReadback[f] === undefined : c.authorizedReadback[f] === fixture[f]), "authorized readback mismatch");
+    const linked = dbRows("SELECT count(*) FROM intake.conversation c JOIN intake.homeowner h ON h.id=c.homeowner_id WHERE c.job_id=:'job'::uuid AND h.contact_id=:'contact'::uuid;", [["job", c.job], ["contact", c.contact]]);
+    requireThat(linked === "1", "fixture not linked to real journey job");
+  }
+  requireThat(cp.pages.length > 0, "no rendered surfaces captured");
+  if (cp.phase === "closing") requireThat(cp.contacts.some((c) => (c.absent ?? []).length === 0), "no complete four-detail fixture readback");
+  const records = [...cp.pages, ...actual];
+  requireThat(new Set(records.map((r) => r.id)).size === records.length, "duplicate observed record ID");
+  requireThat(new Set(cp.expected.map((r) => r.id)).size === cp.expected.length && sameInventory(records.map((r) => r.id), cp.expected.map((r) => r.id)), "expected record inventory mismatch");
+  for (const record of records) {
+    const expected = cp.expected.find((r) => r.id === record.id);
+    requireThat(expected !== undefined, "unexpected record");
+    scanRecord(record, expected, cp, fixtures);
+  }
+}
+
+/** Prior J2 card requirement, intentionally kept separate from the generic helper. */
+export function scanJ2Checkpoint(cp: Checkpoint, actual: readonly RecordSeen[], fixtures: readonly Canary[]): void {
+  if (cp.phase === "pre-release") requireThat(cp.pages.some((record) => record.surface === "card"), "missing actual served pre-release business card");
+  scanCheckpoint(cp, actual, fixtures);
+}
+// T970: construct expected records from journey steps and actual persisted authorizations,
+// supply both checkpoints and wire the appropriate verifier to runSentinel. The owner branch
+// remains deny-only until real owner/help/callback authorization is implemented and checked.
