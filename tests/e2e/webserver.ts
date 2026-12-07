@@ -139,13 +139,6 @@ function appEnv(scratch: string): NodeJS.ProcessEnv {
 }
 
 /**
- * T119 (D-5716, D-6763): the homeowner line, in the worker's environment only, so the worker builds
- * the homeowner sender and J4's steps 1 and 2 run By text (D-5657), while the keyed web binary has
- * no number and `/request` stays the web chat. The stand-in's only accepted From (`VALID_FROM`,
- * stand_ins/twilio.py); any other is refused with 21606. Fake, the same To J1 already uses.
- */
-const HOMEOWNER_NUMBER = "+15005550006";
-/**
  * The keyed binary's and the worker's environment, made once per run (T536): the suite's `env` plus
  * fake Verify, pool, vault keys, Twilio auth token, public base URL and Stripe stand-in settings
  * (D-3813). The Stripe values are made per run and never printed.
@@ -272,6 +265,13 @@ function tee(child: ChildProcess, scratch: string, source: LogSource): void {
   child.once("error", fail);
 }
 
+/**
+ * T119 (D-5716, D-6763): the homeowner line, in the worker's environment only, so the worker builds
+ * the homeowner sender and J4's steps 1 and 2 run By text (D-5657), while the keyed web binary has
+ * no number and `/request` stays the web chat. The stand-in's only accepted From (`VALID_FROM`,
+ * stand_ins/twilio.py); any other is refused with 21606. Fake, the same To J1 already uses.
+ */
+const HOMEOWNER_NUMBER = "+15005550006";
 /** Playwright `globalSetup`: starts everything and returns the teardown. */
 export default async function setup(): Promise<() => Promise<void>> {
   const scratch = mkdtempSync(join(tmpdir(), "askhava-e2e-"));
