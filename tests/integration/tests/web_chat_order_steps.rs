@@ -658,12 +658,16 @@ async fn page_hold_every_reply_starts_with_the_int_004_words(mut db: Db) {
 async fn page_under_13_stop_forgets_the_session_in_the_turn(mut db: Db) {
     let (x, n, base, _) = ready(&mut db, false).await;
     assert_eq!(send(&mut db, x, "I'm 12", n).await, [UNDER_18_TEMPLATE]);
-    assert_eq!(count(&mut db, SESSION, x.session).await, 0);
+    assert_eq!(count(&mut db, "SELECT count(*) FROM intake.web_chat_session WHERE id=$1 AND contact_id IS NULL AND age_stopped", x.session).await, 1);
     assert_eq!(count(&mut db, ANSWERS, x.request).await, 0);
     let session = start_chat(&mut db, &key(1), None, at(n + 1))
         .await
         .expect("new start");
-    assert_ne!(session, x.session);
+    assert_eq!(session, x.session);
+    let fresh = start_chat(&mut db, &key(99), None, at(n + 1))
+        .await
+        .expect("fresh key");
+    assert_ne!(fresh, x.session);
     assert_eq!(count(&mut db,"SELECT count(*) FROM intake.web_chat_session WHERE id=$1 AND contact_id IS NULL AND conversation_id IS NULL",session).await,1);
     assert_eq!(outbox(&mut db).await, base);
     // Match the site's start_chat + chat_message sequence with the exact old message ID.
@@ -674,7 +678,7 @@ async fn page_under_13_stop_forgets_the_session_in_the_turn(mut db: Db) {
     };
     let answer = chat_message(&mut db, &secret(), &key(1), &retry, Settings::default())
         .await
-        .expect("fresh screen");
+        .expect("stopped screen");
     assert!(matches!(
         answer,
         askhava_intake::api::ChatAnswer::Shown(UNDER_18_TEMPLATE, _)

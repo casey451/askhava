@@ -61,6 +61,14 @@ pub(crate) async fn purge_sender(
     askhava_messaging::api::queue_contact_body_deletes_now(tx, contact, at)
         .await
         .map_err(|_| IntakeError::Outbox)?;
+    // The web caller must detach its current marker before this sender-wide delete.
+    sqlx::query!(
+        "DELETE FROM intake.web_chat_session WHERE contact_id = $1",
+        contact
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
     purge_contact(tx, contact)
         .await
         .map_err(|_| IntakeError::Vault)?;

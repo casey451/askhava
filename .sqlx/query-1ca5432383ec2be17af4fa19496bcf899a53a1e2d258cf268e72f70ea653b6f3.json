@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE intake.web_chat_session SET wrong_tries = wrong_tries + 1 WHERE id = $1 AND NOT age_stopped",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1ca5432383ec2be17af4fa19496bcf899a53a1e2d258cf268e72f70ea653b6f3"
+}
