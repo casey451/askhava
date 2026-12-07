@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T10:39:17Z by runner 3fbf286e608c (actions).
+Updated 2026-12-07T10:40:01Z by runner 56995d67cfeb (actions).
 
 **Building: T863 in progress since 10:26Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -14,7 +14,7 @@ Updated 2026-12-07T10:39:17Z by runner 3fbf286e608c (actions).
 ## Needs attention
 - BLOCKED T823: plan gap reported: PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md:3540) refuses "Testa 21 smoke tree" (2-digit number, no street-type word), which the DONE test td_int_42_a_street_is_no_hazard_and_no_number_asks_again expects stored (asserts :469, :470). D-5670 allows only the `asked again once` assert_eq! and its doc comment to change in that file. Reviewer confirmed (D-6801 rule (c) existed to keep it accepted; D-6818 drops it). Smallest plan change: let T823 also change SMOKE_STREET at :80 to "Testa 21 smoke tree Ln" (or "Testa 210 smok; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T823 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 16% but it measures 22%; regenerate
+- Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
