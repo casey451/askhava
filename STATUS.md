@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T00:23:51Z by runner c2df55ed2954 (actions).
+Updated 2026-12-07T00:29:41Z by runner 97b67052d00c (actions).
 
 **Building: T901 in progress since 23:36Z; 806 of 951 done; week 26% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,12 @@ Updated 2026-12-07T00:23:51Z by runner c2df55ed2954 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T901 claimed 23:36Z, lease until 03:04Z; lane 2: T863 claimed 00:19Z, lease until 03:23Z
 - **Week:** 26% used, 140.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:20Z, 2 min before this update
+- **Last run:** 00:25Z, 4 min before this update
 - **Keeper:** last ran 23:56Z, next wake 02:40Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+35 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 4 problem(s) on tasks still to run (+33 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -92,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 449 of 474 done
-- stage 6: 0 of 124 done
+- stage 6: 0 of 126 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
 - stage kit: 14 of 15 done

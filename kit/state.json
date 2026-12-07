@@ -33203,7 +33203,6 @@
     "T991",
     "T992",
     "T546",
-    "T574",
     "T575",
     "T576",
     "T577",
@@ -144292,7 +144291,8 @@
     "T664",
     "T689",
     "T927",
-    "T568"
+    "T568",
+    "T631"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -144494,7 +144494,8 @@
     "T945",
     "T946",
     "T977",
-    "T993"
+    "T993",
+    "T632"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -149996,7 +149997,8 @@
     "T945",
     "T950",
     "T959",
-    "T994"
+    "T994",
+    "T578"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -150013,7 +150015,8 @@
     "T299",
     "T382",
     "T402",
-    "T683"
+    "T683",
+    "T632"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -150142,6 +150145,35 @@
    "slug": "pick-notice-texts",
    "type": "build",
    "stage": "5"
+  },
+  {
+   "id": "T632",
+   "deps": [
+    "T126",
+    "T862",
+    "T924",
+    "T816",
+    "T685",
+    "T537"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "conversation-email-send",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T631",
+   "deps": [
+    "T126",
+    "T127",
+    "T813"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "auto-confirm-fixture-eligible",
+   "type": "harness",
+   "stage": "6"
   }
  ],
  "owner_waits": [],
@@ -160249,7 +160281,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T00:23:51Z",
+ "updated_at": "2026-12-07T00:29:41Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -160347,7 +160379,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c2df55ed2954c5cf40d8a2b5a8ddf646935dc288",
+ "runner_sha": "97b67052d00cd65c439bd6fc64c56e50b0d1684c",
  "starter": "actions",
  "smoke_runs": [
   {
