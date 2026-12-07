@@ -178,6 +178,7 @@ pub use crate::service::{
     terms_line, terms_line_sent, text_pick, waiting_quote, withdraw_paused,
 };
 pub use crate::service::{ChosenTier, TierPick};
+pub use crate::service::{page_pick_done_waiting, queue_page_pick_done};
 pub use crate::settle::{
     ACCEPTED_QUOTE_KIND, AcceptedPick, LINE_RETRY_KIND, Settled, accepted_pick, retry_line, settle,
     settle_at,
