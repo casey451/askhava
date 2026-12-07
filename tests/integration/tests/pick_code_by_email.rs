@@ -678,3 +678,27 @@ async fn td_pick_76_call_offer_not_counted(pool: PgPool) {
     assert!(body.contains("can&#39;t place the call"));
     assert_eq!(page.sends(), 0);
 }
+
+/// TD-PICK-13, CON-029 (D-6749): after Gate C in web-and-email mode a homeowner-paused job
+/// gets no code, and its refusal never says "text".
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_pick_13_paused_job_after_gate_c_never_says_text(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, job, token) = ready(&mut db, 2).await;
+    capture(&mut db, her, EMAIL).await;
+    sqlx::query(
+        "INSERT INTO intake.homeowner_pause (conversation_id, job_id, inbox_id, paused_at) \
+         SELECT id, $1, gen_random_uuid(), now() FROM intake.conversation",
+    )
+    .bind(job)
+    .execute(&mut *db)
+    .await
+    .expect("pause");
+    let before = traffic(&mut db, her).await;
+    let page = Page::with_gate(&pool, token, Some(ts(DAY)));
+    let body = page.pick("2").await;
+    assert_eq!(page.sends(), 0);
+    assert!(!body.to_lowercase().contains("text"), "{body}");
+    assert!(!body.contains("Finish my pick"));
+    assert_eq!(traffic(&mut db, her).await, before);
+}

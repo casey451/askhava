@@ -845,10 +845,10 @@ where
     let owner = job_homeowner(&mut db, job)
         .await
         .map_err(|_| failed("homeowner"))?;
-    let Some(owner) = owner.filter(|_| !paused) else {
-        return Ok(Start::Line(CANT_TEXT, false));
-    };
     let now = flow.clock.now();
+    let Some(owner) = owner.filter(|_| !paused) else {
+        return Ok(Start::Line(refusal_line(keys, now), false));
+    };
     let window = send_window(&mut db, &keys.vault, owner.contact, now)
         .await
         .map_err(|_| failed("window"))?;
@@ -860,6 +860,17 @@ where
         (window, call_tapped),
     )
     .await
+}
+
+/// PICK-029, CON-029: the line for a pick that gets no code (paused job or opted out):
+/// `CANT_TEXT` before Gate C, as before T863; after it `CODE_UNAVAILABLE`, which never
+/// says "text", so email mode and suspended texting stay truthful (D-6749).
+fn refusal_line<V>(keys: &PickCodeKeys<V>, now: Timestamp) -> PageLine {
+    if keys.texting.1.is_none_or(|launch| launch > now) {
+        CANT_TEXT
+    } else {
+        CODE_UNAVAILABLE
+    }
 }
 
 /// PICK-029, TXT-034, CON-013: use the same Gate C and sender predicate as the home page.
@@ -892,11 +903,7 @@ async fn route_code<V: VerifyAdapter>(
     if !opted_out && before_gate {
         return Ok(Start::Line(CODE_UNAVAILABLE, false));
     }
-    let refused = if before_gate {
-        CANT_TEXT
-    } else {
-        CODE_UNAVAILABLE
-    };
+    let refused = refusal_line(keys, now);
     route_off_text(
         flow,
         db,
