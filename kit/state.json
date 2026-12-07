@@ -26353,7 +26353,7 @@
     "T964",
     "T630"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 7,
    "slug": "e2e-j4-outage",
    "type": "harness",
@@ -26367,8 +26367,8 @@
     5713,
     5714
    ],
-   "reason": "Reviewer 2 on head e460c422fdde8f0d9e59b0c3bf6c6d815cbbee51 still FINDINGS. tests/e2e/j4.ts:432-433 HOMEOWNER_TEXT_TASKS is incomplete: quotes.count_update is registered (app/server/src/lib.rs:1298, handler app/intake/src/quote_updates.rs:342-348, tests/task_kinds_deferred.json entry stale) so must be waited on; kinds that queue jobs.homeowner_text after the poll are also missing: jobs.timeout, jobs.check_in (app/jobs/src/followups.rs:188), payments.pick_ended (app/picks/src/pick_ended.rs:241), picks unreachable_steps/unreachable_refund; check picks.confirm_ends and intake.no_reply. Fix: step 5 waits until no due task of any registered kind that can lead to a homeowner text remains (not in deferred file, excluding self-rescheduling recurring jobs); correct the comment and D-5714 text about deferred kinds. picks.address_needed stays out (no registration). Other findings from round 1 (queuedFrom read before save) are fixed; no assertion weakened.",
-   "last_failure": "Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5714): noNewText allows rows only for homeowners whose vault contact predates the switch; seedCooling dates the ROC check by app clock; ownerHome steps up only for new session or after 3 of 5 minutes; afterAll restore timeout 180 s. Local: e2e late project 13 passed, Ally late j3_keyboard/j4_keyboard 2 passed, tsc and eslint clean. NOT run: prehandin.sh, prehandin.sh --ally, intake_order_paths spec, fresh reviewer.\nre-queued after plan fix D-6822: D-6822 merged (#1912): attempt 7 continues from claude/wip/T119-a6 (merge-tree clean on 2617681) for prehandin, --ally, intake_order_paths and one review",
+   "reason": null,
+   "last_failure": "Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5714): noNewText allows rows only for homeowners whose vault contact predates the switch; seedCooling dates the ROC check by app clock; ownerHome steps up only for new session or after 3 of 5 minutes; afterAll restore timeout 180 s. Local: e2e late project 13 passed, Ally late j3_keyboard/j4_keyboard 2 passed, tsc and eslint clean. NOT run: prehandin.sh, prehandin.sh --ally, intake_order_paths spec, fresh reviewer.\nre-queued after plan fix D-6822: D-6822 merged (#1912): attempt 7 continues from claude/wip/T119-a6 (merge-tree clean on 2617681) for prehandin, --ally, intake_order_paths and one review\nre-queued after plan fix D-6830: D-6830 merged (#1917): attempt 8 starts from origin's task branch af37608 and applies docs/handoff/drafts/T119-a6/T119-a6.diff.txt (swept a6 WIP 3b9825b, merge-tree clean on 6000ae3) as its own commit, then fixes reviewer 2's HOMEOWNER_TEXT_TASKS finding",
    "history": [
     {
      "attempt": 1,
@@ -26663,6 +26663,19 @@
      "plan_head": "26176813e18d1209d91679f18b5eee15030ebe6c",
      "plan_then": "24ff32e744b885f8b9d111f8126b54e15a8e35e2dc2edc5a1eeea2322f8ca882",
      "plan_now": "221f0c92b1dceb52148c0402267af8dc706f39b67b3eb74b45fe8d3e3006b695"
+    },
+    {
+     "at": "2026-12-07T19:19:59Z",
+     "reason": "D-6830 merged (#1917): attempt 8 starts from origin's task branch af37608 and applies docs/handoff/drafts/T119-a6/T119-a6.diff.txt (swept a6 WIP 3b9825b, merge-tree clean on 6000ae3) as its own commit, then fixes reviewer 2's HOMEOWNER_TEXT_TASKS finding",
+     "by": "manual-8c9898a5ab16",
+     "was": "Reviewer 2 on head e460c422fdde8f0d9e59b0c3bf6c6d815cbbee51 still FINDINGS. tests/e2e/j4.ts:432-433 HOMEOWNER_TEXT_TASKS is incomplete: quotes.count_update is registered (app/server/src/lib.rs:1298, handler app/intake/src/quote_updates.rs:342-348, tests/task_kinds_deferred.json entry stale) so must be waited on; kinds that queue jobs.homeowner_text after the poll are also missing: jobs.timeout, jobs.check_in (app/jobs/src/followups.rs:188), payments.pick_ended (app/picks/src/pick_ended.rs:241), picks unreachable_steps/unreachable_refund; check picks.confirm_ends and intake.no_reply. Fix: step 5 waits until no due task of any registered kind that can lead to a homeowner text remains (not in deferred file, excluding self-rescheduling recurring jobs); correct the comment and D-5714 text about deferred kinds. picks.address_needed stays out (no registration). Other findings from round 1 (queuedFrom read before save) are fixed; no assertion weakened.",
+     "attempts": 7,
+     "plan_fix": "D-6830",
+     "plan_since": "2026-12-07T16:03:03Z",
+     "plan_base": "26176813e18d1209d91679f18b5eee15030ebe6c",
+     "plan_head": "6000ae336d064844e5f706a83129d6b1b22f6987",
+     "plan_then": "221f0c92b1dceb52148c0402267af8dc706f39b67b3eb74b45fe8d3e3006b695",
+     "plan_now": "f3dc795cdedd308a2d099f66e1660c3df564b3de12d3cb561345fcea0b952aaa"
     }
    ],
    "progress": [
@@ -162063,7 +162076,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T19:11:14Z",
+ "updated_at": "2026-12-07T19:19:59Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -162161,8 +162174,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "559c6d78c85c8095c230d2e07f8e4d4863f006cc",
- "starter": "actions",
+ "runner_sha": "6000ae336d064844e5f706a83129d6b1b22f6987",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "4267231a990a9baf6410b03edb1e680c10d2169c",
