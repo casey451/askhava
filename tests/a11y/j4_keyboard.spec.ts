@@ -9,9 +9,12 @@ test.use({ controlSecret: controlSecret() });
 test.setTimeout(1_500_000);
 interface Focus { index: number; next: number; name: string; problems: string[] }
 function focusReport(targets: string): Focus {
-  // A radio group is one Tab stop: its checked button, so an unchecked one beside it is skipped.
-  const groupStop = (t: HTMLElement): boolean =>
-    !(t instanceof HTMLInputElement && t.type === "radio" && !t.checked && (t.form ?? document).querySelector(`input[type=radio][name="${t.name}"]:checked`) !== null);
+  // A radio group is one Tab stop: its checked button or, with none checked, its first one (forward Tab).
+  const groupStop = (t: HTMLElement): boolean => {
+    if (!(t instanceof HTMLInputElement) || t.type !== "radio" || t.checked) return true;
+    const scope = t.form ?? document;
+    return scope.querySelector(`input[type=radio][name="${t.name}"]:checked`) === null && scope.querySelector(`input[type=radio][name="${t.name}"]`) === t;
+  };
   const tabbable = [...document.querySelectorAll<HTMLElement>(targets)].filter(
     (t) => t.tabIndex >= 0 && !t.hasAttribute("disabled") && t.getClientRects().length > 0 && groupStop(t),
   );

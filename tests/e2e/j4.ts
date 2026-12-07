@@ -248,8 +248,13 @@ async function webRequest(j: J4, phone: string, words: string): Promise<void> {
   await chat(j, words);
   await j.drive.type(j.page.getByLabel("Your mobile number"), phone);
   await j.drive.press(j.page.getByRole("button", { name: "Text me a code" }));
-  const reply = await fetch(`${STAND_IN}/_stand_in/twilio/code?to=${encodeURIComponent(phone)}`);
-  await j.drive.type(j.page.getByLabel("The code we texted you"), ((await reply.json()) as { code: string }).code);
+  let code: string | undefined;
+  await expect.poll(async () => {
+    const reply = await fetch(`${STAND_IN}/_stand_in/twilio/code?to=${encodeURIComponent(phone)}`);
+    code = reply.ok ? ((await reply.json()) as { code?: string }).code : undefined;
+    return code;
+  }, { message: "the Verify stand-in's code (a keyboard press returns before the POST lands)" }).toMatch(/^\d+$/);
+  await j.drive.type(j.page.getByLabel("The code we texted you"), code ?? "");
   await j.drive.press(j.page.getByRole("button", { name: "Check the code" }));
   await expect(j.page.locator("#chat-notice")).toContainText("we've got your request");
 }
