@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T00:09:41Z by runner 97b67052d00c (manual).
+Updated 2026-12-07T00:19:26Z by runner 97b67052d00c (actions).
 
 **Building: T901 in progress since 23:36Z; 806 of 950 done; week 26% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-07T00:09:41Z by runner 97b67052d00c (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T901 claimed 23:36Z, lease until 03:04Z
 - **Week:** 26% used, 144.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:09Z, 0 min before this update
+- **Last run:** 00:09Z, 9 min before this update
 - **Keeper:** last ran 23:56Z, next wake 02:40Z
 
 ## Needs attention
@@ -91,8 +91,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 449 of 472 done
-- stage 6: 0 of 121 done
+- stage 5: 449 of 474 done
+- stage 6: 0 of 124 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
 - stage kit: 14 of 15 done
