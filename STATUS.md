@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T02:29:34Z by runner 97b67052d00c (actions).
+Updated 2026-12-07T02:29:48Z by runner 984c8b19317a (actions).
 
 **Idle since 02:25Z; 807 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-07T02:29:34Z by runner 97b67052d00c (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 02:25Z (no task in progress)
 - **Week:** 27% used, 139.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:28Z, 0 min before this update
-- **Keeper:** last ran 02:28Z, next wake 02:48Z
+- **Last run:** 02:29Z, 0 min before this update
+- **Keeper:** last ran 02:29Z, next wake 02:49Z
 
 ## Needs attention
 - BLOCKED T863: Reviewer after findings round (head 5453afdffc61ec2cea1862d4e4e425ddc6584101) ended FINDINGS:
@@ -47,7 +47,7 @@ test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; 
 
 error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 4 problem(s) on tasks still to run (+33 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 5 problem(s) on tasks still to run (+35 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -90,7 +90,7 @@ error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 ## Progress (requirements verified)
 
 **Requirements verified:** 454 of 736 (61.7%) · partial 274 · unstarted 8
-**Tasks merged (throughput only):** 807 of 950
+**Tasks merged (throughput only):** 807 of 951
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
