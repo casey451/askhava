@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T09:06:53Z by runner a2ceee955925 (actions).
+Updated 2026-12-07T09:30:41Z by runner a2ceee955925 (actions).
 
 **Idle since 08:39Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-07T09:06:53Z by runner a2ceee955925 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 08:39Z (no task in progress)
 - **Week:** 29% used, 136.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:06Z, 0 min before this update
+- **Last run:** 09:06Z, 23 min before this update
 - **Keeper:** last ran 09:06Z, next wake 09:26Z
 
 ## Needs attention
@@ -24,13 +24,33 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
 ##[error]  1) [late] › tests/e2e/j4_outage.spec.ts:10:1 › J4 TD-TXT-15: Twilio refusing and suspended, Stripe unreachable, the AI down, recovery and the closing checks 
 Ally failed at step: The accessi
 - BLOCKED T823: Reviewer after the findings round (head 04dc53de7d61096c8c1d79bdc0cb94b73e56c241) still FINDINGS: app/intake/src/rules.rs NOT_STREET list and has_street (about lines 438 to 640): some time/note phrasings still pass as an address when a word is capitalised or a second word is added. "sharp", "anytime", "asap", "works", "whenever", "urgente", "ya" are not on NOT_STREET. Accepted: "Zelda 5 anytime works", "Zelda 6 sharp works", "Zelda 5 Sharp", "Zelda 5 Anytime", "Zelda 5 ASAP", "Zelda 5 Whenever", "Zelda 5 Urgente", "Zelda 5 urgente ya", "Zelda 5 Cualquier Hora", "Zelda 2 Bathrooms", "Zelda 2 Baños", "Zelda 2 People", "Zelda 3 Toilets". Fix: add those words (plus people, bathroom(s), banos, toilet(s), bedroom(s), cualquier, hora(s)) to NOT_STREET after checking none is a common local street name, and add the replies to the refused cases in tests/integration/tests/intake_second_miss.rs. Accepted leftover: "Zelda 2 sinks leaking", "Zelda 2 story house". Everything else verified: 17 earlier cases refused, real addresses accepted, intake_second_miss 14 passed.
+- BLOCKED T863: Ci: failure; Checks: failure
+Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny)
+Warning:   unmaintained
+Title:     `basic-toml` is unmaintained
+Date:      2026-09-26
+ID:        RUSTSEC-2026-0374
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0374
+Crate:     proc-macro-error2
+Version:   2.0.1
+Warning:   unmaintained
+Title:     proc-macro-error2 is unmaintained
+Date:      2026-06-07
+ID:        RUSTSEC-2026-0173
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0173
+error: 1 vulnerability found!
+warning: 2 allowed warnings found
+##[error]Process completed with exit code 1.
+Ci failed at step: All five jobs passed
+Checks: failure, Lint and slow tests: success, Python: success, Coverage: success, E2e: success
+##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T863 | portals and site: the pick code goes by email when texting i | MERGE_PENDING | 6 | 83 min | 08:39Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
+| T863 | portals and site: the pick code goes by email when texting i | check_failed | 6 | 83 min | 08:39Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 4 | 44 min | 08:05Z | Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.r |
 | T119 | Journey J4 (vendor outage), with closing checks | check_failed | 5 | 90 min | 07:54Z | Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) finding |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 3 | 64 min | 05:43Z |  |
