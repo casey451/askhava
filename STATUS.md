@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-07T10:52:10Z by runner 6d82667a4217 (actions).
+Updated 2026-12-07T10:58:41Z by runner 3fbf286e608c (actions).
 
 **Building: T863 in progress since 10:26Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 809 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T863 claimed 10:26Z, lease until 13:52Z; lane 2: T119 claimed 10:29Z, lease until 13:39Z
+- **Lane:** lane 1: T863 claimed 10:26Z, lease until 13:52Z; lane 2: T119 claimed 10:29Z, lease until 13:58Z
 - **Week:** 29% used, 134.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:51Z, 0 min before this update
+- **Last run:** 10:52Z, 5 min before this update
 - **Keeper:** last ran 10:49Z, next wake 13:41Z
 
 ## Needs attention
 - BLOCKED T823: plan gap reported: PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md:3540) refuses "Testa 21 smoke tree" (2-digit number, no street-type word), which the DONE test td_int_42_a_street_is_no_hazard_and_no_number_asks_again expects stored (asserts :469, :470). D-5670 allows only the `asked again once` assert_eq! and its doc comment to change in that file. Reviewer confirmed (D-6801 rule (c) existed to keep it accepted; D-6818 drops it). Smallest plan change: let T823 also change SMOKE_STREET at :80 to "Testa 21 smoke tree Ln" (or "Testa 210 smok; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T823 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 7 problem(s) on tasks still to run (+38 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 16% but it measures 22%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -50,7 +50,6 @@ Updated 2026-12-07T10:52:10Z by runner 6d82667a4217 (actions).
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 6 | 26 min | 12:53Z | PLAN GAP: outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs / No served path records a busi |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 2 | 31 min | 11:40Z |  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 5 | 27 min | 11:35Z |  |
-| T801 | site and server (harness): the chat page shows web dispatch' | check_failed | 4 | 68 min | 10:56Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -102,7 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T863 (lease until 2026-12-07T13:52:10Z)
-- lane 2: T119 (lease until 2026-12-07T13:39:17Z)
+- lane 2: T119 (lease until 2026-12-07T13:58:41Z)
 
 ## Last usage reading
 - {"task": "T823", "at": "2026-12-07T10:38:31Z", "output_tokens": 9387, "cache_creation_input_tokens": 69314, "input_tokens": 47, "cache_read_input_tokens": 830617}
