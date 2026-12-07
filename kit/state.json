@@ -128912,6 +128912,11 @@
      "at": "2026-12-07T22:46:27Z",
      "attempt": 6,
      "note": "decline journey; done: clock fix committed, paid J2 passes; next: decline via Confirm review Can't take link; tests: j2_full 0/1 (decline sign-in link cap); turns: 30"
+    },
+    {
+     "at": "2026-12-07T23:00:36Z",
+     "attempt": 6,
+     "note": "full run; done: decline + no-charge closer pass with --no-deps (committed); next: full run with bystander covering set; tests: j2_full 1/1 no-deps, full run 279/280; turns: 60"
     }
    ],
    "wip_used": true,
@@ -162443,7 +162448,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T22:58:56Z",
+ "updated_at": "2026-12-07T23:00:36Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -162541,7 +162546,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b0bd0d189391f535a52a94d24ec47a4f1d10c5d9",
+ "runner_sha": "eabfdc23c284cf24681f2ce4c53798f4f0c298cc",
  "starter": "actions",
  "smoke_runs": [
   {
