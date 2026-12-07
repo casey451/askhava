@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T03:07:18Z by runner 4267231a990a (actions).
+Updated 2026-12-07T03:13:50Z by runner 4267231a990a (actions).
 
 **Building: T823 in progress since 03:05Z; 808 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 808 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T823 claimed 03:05Z, lease until 06:05Z
-- **Week:** 27% used, 140.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:29Z, 37 min before this update
+- **Lane:** lane 2: T823 claimed 03:05Z, lease until 06:05Z; lane 3: T579 claimed 03:13Z, lease until 06:13Z
+- **Week:** 27% used, 138.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 03:07Z, 6 min before this update
 - **Keeper:** last ran 02:29Z, next wake 02:49Z
 
 ## Needs attention
@@ -118,7 +118,7 @@ error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-07T02:28:12Z (week)): week: 54.0M used, 140.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-22T10:33:58Z.
+- Pacing (session_reading 2026-12-07T02:28:12Z (week)): week: 55.4M used, 138.6M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-22T10:42:26Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -135,6 +135,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T823 (lease until 2026-12-07T06:05:05Z)
+- lane 3: T579 (lease until 2026-12-07T06:13:33Z)
 
 ## Last usage reading
 - {"task": "T823", "at": "2026-12-07T02:25:30Z", "cache_creation_input_tokens": 213812, "output_tokens": 43137, "input_tokens": 191, "cache_read_input_tokens": 4453141}
