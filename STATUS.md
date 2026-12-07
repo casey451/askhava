@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T09:33:27Z by runner a2ceee955925 (actions).
+Updated 2026-12-07T10:19:46Z by runner 56995d67cfeb (manual).
 
 **Idle since 08:39Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-07T09:33:27Z by runner a2ceee955925 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 08:39Z (no task in progress)
 - **Week:** 29% used, 136.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:32Z, 0 min before this update
+- **Last run:** 09:33Z, 46 min before this update
 - **Keeper:** last ran 09:32Z, next wake 15:12Z
 
 ## Needs attention
@@ -24,26 +24,6 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
 ##[error]  1) [late] › tests/e2e/j4_outage.spec.ts:10:1 › J4 TD-TXT-15: Twilio refusing and suspended, Stripe unreachable, the AI down, recovery and the closing checks 
 Ally failed at step: The accessi
 - BLOCKED T823: Reviewer after the findings round (head 04dc53de7d61096c8c1d79bdc0cb94b73e56c241) still FINDINGS: app/intake/src/rules.rs NOT_STREET list and has_street (about lines 438 to 640): some time/note phrasings still pass as an address when a word is capitalised or a second word is added. "sharp", "anytime", "asap", "works", "whenever", "urgente", "ya" are not on NOT_STREET. Accepted: "Zelda 5 anytime works", "Zelda 6 sharp works", "Zelda 5 Sharp", "Zelda 5 Anytime", "Zelda 5 ASAP", "Zelda 5 Whenever", "Zelda 5 Urgente", "Zelda 5 urgente ya", "Zelda 5 Cualquier Hora", "Zelda 2 Bathrooms", "Zelda 2 Baños", "Zelda 2 People", "Zelda 3 Toilets". Fix: add those words (plus people, bathroom(s), banos, toilet(s), bedroom(s), cualquier, hora(s)) to NOT_STREET after checking none is a common local street name, and add the replies to the refused cases in tests/integration/tests/intake_second_miss.rs. Accepted leftover: "Zelda 2 sinks leaking", "Zelda 2 story house". Everything else verified: 17 earlier cases refused, real addresses accepted, intake_second_miss 14 passed.
-- BLOCKED T863: Ci: failure; Checks: failure
-Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny)
-Warning:   unmaintained
-Title:     `basic-toml` is unmaintained
-Date:      2026-09-26
-ID:        RUSTSEC-2026-0374
-URL:       https://rustsec.org/advisories/RUSTSEC-2026-0374
-Crate:     proc-macro-error2
-Version:   2.0.1
-Warning:   unmaintained
-Title:     proc-macro-error2 is unmaintained
-Date:      2026-06-07
-ID:        RUSTSEC-2026-0173
-URL:       https://rustsec.org/advisories/RUSTSEC-2026-0173
-error: 1 vulnerability found!
-warning: 2 allowed warnings found
-##[error]Process completed with exit code 1.
-Ci failed at step: All five jobs passed
-Checks: failure, Lint and slow tests: success, Python: success, Coverage: success, E2e: success
-##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
@@ -81,14 +61,13 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 2 | 31 min | 11:40Z |  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 5 | 27 min | 11:35Z |  |
 | T801 | site and server (harness): the chat page shows web dispatch' | check_failed | 4 | 68 min | 10:56Z |  |
-| T994 | messaging and server: every pick-notice email carries the re | done | 4 | 72 min | 10:11Z | PLAN GAP: outside ownership: tests/integration/tests/voice_calls.rs / Smoke red on 60edf62f41: td_call_06_no_route_lets_ |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
+**Requirements verified:** 446 of 736 (60.6%) · partial 282 · unstarted 8
 **Tasks merged (throughput only):** 809 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -97,7 +76,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 | ai | 11 | 15 | 3 | 29 |
 | businesses | 35 | 22 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
-| consent | 27 | 8 | 0 | 35 |
+| consent | 24 | 11 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 18 | 26 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
@@ -107,9 +86,9 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 28 | 28 | 0 | 56 |
+| quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 28 | 3 | 55 |
+| security | 23 | 29 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |

@@ -130714,7 +130714,7 @@
     "T854",
     "T880"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 6,
    "slug": "pick-code-by-email",
    "type": "harness",
@@ -130760,7 +130760,7 @@
      "note": "hand-in; done: worker+review approved; next: --after smoke pending; tests: J1 11/11; turns: 2"
     }
    ],
-   "last_failure": "Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; CAPPED keeps form in email mode; 2 new tests, pick_code_by_email 16/16, fmt and clippy clean). Not run: cargo test -p askhava-portals, -p askhava-picks, other integration files using askhava_portals, scripts/prehandin.sh (plain and --ally). New head not re-reviewed. Earlier note: first worker's prehandin green but coverage step timed out and Ally skipped. Possible runner smoke DB holds attempt 1's migration 0222 (checksum mismatch 'migration 222 previously applied but modified'); file now unchanged since the fresh-DB apply.\nre-queued after plan fix D-6775: D-6775 merged (#1889): attempt 4 continues from claude/wip/T863-a3; remaining checks and one fresh review only\nre-queued after plan fix D-6814: D-6814 merged (#1898): attempt 5 re-applies claude/wip/T863-a4 as its own commit, then the one hint fix\nre-queued after plan fix D-6816: D-6816 merged (#1903): attempt 6 continues from the task branch (merges cleanly) and updates J1 step 6 for the call offer only",
+   "last_failure": "Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; CAPPED keeps form in email mode; 2 new tests, pick_code_by_email 16/16, fmt and clippy clean). Not run: cargo test -p askhava-portals, -p askhava-picks, other integration files using askhava_portals, scripts/prehandin.sh (plain and --ally). New head not re-reviewed. Earlier note: first worker's prehandin green but coverage step timed out and Ally skipped. Possible runner smoke DB holds attempt 1's migration 0222 (checksum mismatch 'migration 222 previously applied but modified'); file now unchanged since the fresh-DB apply.\nre-queued after plan fix D-6775: D-6775 merged (#1889): attempt 4 continues from claude/wip/T863-a3; remaining checks and one fresh review only\nre-queued after plan fix D-6814: D-6814 merged (#1898): attempt 5 re-applies claude/wip/T863-a4 as its own commit, then the one hint fix\nre-queued after plan fix D-6816: D-6816 merged (#1903): attempt 6 continues from the task branch (merges cleanly) and updates J1 step 6 for the call offer only\nre-queued after plan fix D-6820: D-6820 merged (#1905): serde_json 1.0.157 clears the cargo audit failure; attempt 7 hands in the approved work with main merged in",
    "history": [
     {
      "attempt": 1,
@@ -130994,7 +130994,7 @@
      }
     }
    ],
-   "reason": "Ci: failure; Checks: failure\nChecks failed at step: Rust dependency audit (cargo-audit, cargo-deny)\nWarning:   unmaintained\nTitle:     `basic-toml` is unmaintained\nDate:      2026-09-26\nID:        RUSTSEC-2026-0374\nURL:       https://rustsec.org/advisories/RUSTSEC-2026-0374\nCrate:     proc-macro-error2\nVersion:   2.0.1\nWarning:   unmaintained\nTitle:     proc-macro-error2 is unmaintained\nDate:      2026-06-07\nID:        RUSTSEC-2026-0173\nURL:       https://rustsec.org/advisories/RUSTSEC-2026-0173\nerror: 1 vulnerability found!\nwarning: 2 allowed warnings found\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: failure, Lint and slow tests: success, Python: success, Coverage: success, E2e: success\n##[error]Process completed with exit code 1.",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-12-07T00:09:21Z",
@@ -131034,6 +131034,19 @@
      "plan_head": "a2ceee955925df9b6e1010f144f4a41b363c8e73",
      "plan_then": "c73823c57b37d52329f5a86aba09973c7ba7991aadb6660a537508e34f1fa958",
      "plan_now": "75b0d55db5f4f74bd29d460db5747029be2a18ee6c2f28f8610e28d853367795"
+    },
+    {
+     "at": "2026-12-07T10:19:45Z",
+     "reason": "D-6820 merged (#1905): serde_json 1.0.157 clears the cargo audit failure; attempt 7 hands in the approved work with main merged in",
+     "by": "manual-862130fc1463",
+     "was": "Ci: failure; Checks: failure\nChecks failed at step: Rust dependency audit (cargo-audit, cargo-deny)\nWarning:   unmaintained\nTitle:     `basic-toml` is unmaintained\nDate:      2026-09-26\nID:        RUSTSEC-2026-0374\nURL:       https://rustsec.org/advisories/RUSTSEC-2026-0374\nCrate:     proc-macro-error2\nVersion:   2.0.1\nWarning:   unmaintained\nTitle:     proc-macro-error2 is unmaintained\nDate:      2026-06-07\nID:        RUSTSEC-2026-0173\nURL:       https://rustsec.org/advisories/RUSTSEC-2026-0173\nerror: 1 vulnerability found!\nwarning: 2 allowed warnings found\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: failure, Lint and slow tests: success, Python: success, Coverage: success, E2e: success\n##[error]Process completed with exit code 1.",
+     "attempts": 6,
+     "plan_fix": "D-6820",
+     "plan_since": "2026-12-07T07:16:15Z",
+     "plan_base": "a2ceee955925df9b6e1010f144f4a41b363c8e73",
+     "plan_head": "56995d67cfebb5484ae7ff16f4fe8d58578d8f73",
+     "plan_then": "75b0d55db5f4f74bd29d460db5747029be2a18ee6c2f28f8610e28d853367795",
+     "plan_now": "1b94ef81e50c0f062bc72fd73f7748a64b03c9b6f4e873c15583e78a83d3948b"
     }
    ],
    "wip_used": true,
@@ -161323,7 +161336,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T09:33:27Z",
+ "updated_at": "2026-12-07T10:19:46Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161421,8 +161434,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "a2ceee955925df9b6e1010f144f4a41b363c8e73",
- "starter": "actions",
+ "runner_sha": "56995d67cfebb5484ae7ff16f4fe8d58578d8f73",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "739961b06832f2a3f425d9c24a073efefb818280",
