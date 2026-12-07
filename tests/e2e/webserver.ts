@@ -265,6 +265,13 @@ function tee(child: ChildProcess, scratch: string, source: LogSource): void {
   child.once("error", fail);
 }
 
+/**
+ * T119 (D-5716, D-6763): the homeowner line, in the worker's environment only, so the worker builds
+ * the homeowner sender and J4's steps 1 and 2 run By text (D-5657), while the keyed web binary has
+ * no number and `/request` stays the web chat. The stand-in's only accepted From (`VALID_FROM`,
+ * stand_ins/twilio.py); any other is refused with 21606. Fake, the same To J1 already uses.
+ */
+const HOMEOWNER_NUMBER = "+15005550006";
 /** Playwright `globalSetup`: starts everything and returns the teardown. */
 export default async function setup(): Promise<() => Promise<void>> {
   const scratch = mkdtempSync(join(tmpdir(), "askhava-e2e-"));
@@ -299,7 +306,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     };
     const crashes = [
       start("stand-ins", "python3", ["-m", "stand_ins.server", "--port", String(STAND_IN_PORT)]),
-      start("worker", join(REPO_ROOT, "target", "debug", "worker"), [], keyed, "worker"),
+      start("worker", join(REPO_ROOT, "target", "debug", "worker"), [], { ...keyed, ASKHAVA_HOMEOWNER_NUMBER: HOMEOWNER_NUMBER }, "worker"),
       start("web", join(REPO_ROOT, "target", "debug", "server"), [], env, "web"),
       start("keyed web", join(REPO_ROOT, "target", "debug", "server"), [], keyed, "keyed-web"),
     ];
