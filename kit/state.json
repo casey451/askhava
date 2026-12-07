@@ -130782,6 +130782,11 @@
      "at": "2026-12-07T10:52:10Z",
      "attempt": 7,
      "note": "review; done: merge check clean; next: read code diff; tests: not run; turns: 6"
+    },
+    {
+     "at": "2026-12-07T11:17:23Z",
+     "attempt": 7,
+     "note": "awaiting runner smoke; done: review approved; next: after verdict; tests: pass; turns: 2"
     }
    ],
    "last_failure": "Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; CAPPED keeps form in email mode; 2 new tests, pick_code_by_email 16/16, fmt and clippy clean). Not run: cargo test -p askhava-portals, -p askhava-picks, other integration files using askhava_portals, scripts/prehandin.sh (plain and --ally). New head not re-reviewed. Earlier note: first worker's prehandin green but coverage step timed out and Ally skipped. Possible runner smoke DB holds attempt 1's migration 0222 (checksum mismatch 'migration 222 previously applied but modified'); file now unchanged since the fresh-DB apply.\nre-queued after plan fix D-6775: D-6775 merged (#1889): attempt 4 continues from claude/wip/T863-a3; remaining checks and one fresh review only\nre-queued after plan fix D-6814: D-6814 merged (#1898): attempt 5 re-applies claude/wip/T863-a4 as its own commit, then the one hint fix\nre-queued after plan fix D-6816: D-6816 merged (#1903): attempt 6 continues from the task branch (merges cleanly) and updates J1 step 6 for the call offer only\nre-queued after plan fix D-6820: D-6820 merged (#1905): serde_json 1.0.157 clears the cargo audit failure; attempt 7 hands in the approved work with main merged in",
@@ -161365,7 +161370,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T11:16:42Z",
+ "updated_at": "2026-12-07T11:17:23Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161463,8 +161468,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "d5816d0ac93fa4b9630548a07a31ef6778ab7bfb",
- "starter": "manual",
+ "runner_sha": "6d82667a421798d6a644b3a89abbf4a27dae92d7",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "a16e11775962f03c2f4732087bef40e4e7937a87",
