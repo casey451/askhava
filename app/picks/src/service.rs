@@ -1463,3 +1463,40 @@ pub async fn check_page_code<V: VerifyAdapter>(
     )
     .await
 }
+
+/// PICK-045: queue the Done event for a new served page pick, in the caller's transaction.
+/// Emergency jobs get no Done event; the payload carries only IDs and the current version.
+///
+/// # Errors
+/// [`PicksError::Job`] or [`PicksError::Database`]; the caller rolls back the pick.
+pub async fn queue_page_pick_done(
+    tx: &mut PgConnection,
+    (job, pick, business): (Uuid, Uuid, Uuid),
+    at: Timestamp,
+) -> Result<(), PicksError> {
+    let row = current(tx, job).await.map_err(|_| PicksError::Job)?;
+    if row.emergency {
+        return Ok(());
+    }
+    let kind = askhava_jobs::api::TEXT_KIND;
+    let template = "page_pick_done";
+    let payload = serde_json::json!({"job": job, "version": row.version,
+        "template": template, "values": {"pick": pick, "business": business}});
+    let mut task = NewTask::new(kind, payload, at);
+    task.dedupe_key = Some(format!("{kind}.{pick}.{template}"));
+    enqueue_task(tx, &task)
+        .await
+        .map_err(|_| PicksError::Database)
+        .map(drop)
+}
+
+/// PICK-045, D-6737: lock the event's waiting pick before any job lock, and verify its binding.
+///
+/// # Errors
+/// [`PicksError::Database`] on a failed read.
+pub async fn page_pick_done_waiting(
+    tx: &mut PgConnection,
+    (job, pick, business): (Uuid, Uuid, Uuid),
+) -> Result<bool, PicksError> {
+    Ok(models::lock_waiting(tx, pick).await? == Some((job, business)))
+}

@@ -53,6 +53,10 @@
 //! business's and the backup's public names (the backup's business read through
 //! `picks::api::pick_business` from the `moved` pick); it carries no link and has no email. Like
 //! `pick_lapsed` it is exempt on an emergency job and keyed and held on the ended pick.
+//!
+//! PICK-045, D-6737: `page_pick_done` is a non-emergency served page-pick notice. The waiting
+//! pick is checked before the job version, including in the insert transaction. Hard text
+//! refusals fall back to an update-address email; quiet hours hold the text instead.
 
 use std::sync::Arc;
 
@@ -63,17 +67,17 @@ use askhava_core::api::{
 use askhava_jobs::api::quote_token::issue;
 use askhava_jobs::api::{
     CHECK_IN_DAY3, CHECK_IN_DAY14, FEEDBACK_REQUEST, PROBLEM_REPLY, TEXT_KIND, current, job_number,
-    text_due,
+    lock_for_quote_change, text_due,
 };
 use askhava_messaging::api::{
     Audience, EmailClass, Exemption, Language, NewEmail, NewText, Notice, OnDomain, PostalAddress,
     Recipient, Registry, Relation, SendWindow, UPDATE_TEMPLATES, UpdateChannel, enqueue_exempt,
-    homeowner_has_email, queue_email, queue_update_email, render, send_window, spanish_switch,
-    update_channel,
+    homeowner_has_email, queue_email, queue_page_pick_done_email, queue_update_email, render,
+    send_window, spanish_switch, update_channel,
 };
 use askhava_picks::api::{
     PICK_LAPSED_TEMPLATE, PICK_MOVED_TEMPLATE, backup_text, ended_businesses, lapse_plan,
-    lapse_text, pick_business,
+    lapse_text, page_pick_done_waiting, pick_business,
 };
 use askhava_privacy::api::Vault;
 use askhava_quotes::api::{list_lines, page_quotes, shown_numbers};
@@ -104,7 +108,7 @@ pub const CHECK_IN_MORE_TEMPLATE: &str = "check_in_more";
 /// TXT-029 PROBLEM reply (JOB-016), JOB-027's close text and 72-hour question (D-1842),
 /// PICK-046's text after a pick ended with no backup (`picks`' `pick_ended`, D-3579) and PICK-047's
 /// after it moved to her backup (D-3750).
-pub const JOB_TEXT_TEMPLATES: [&str; 15] = [
+pub const JOB_TEXT_TEMPLATES: [&str; 16] = [
     "no_quotes_yet",
     "closed_no_quotes",
     "closed_no_pick",
@@ -120,6 +124,7 @@ pub const JOB_TEXT_TEMPLATES: [&str; 15] = [
     EMAILED_QUESTION_TEMPLATE,
     PICK_LAPSED_TEMPLATE,
     PICK_MOVED_TEMPLATE,
+    "page_pick_done",
 ];
 /// The page a template's `{link}` opens, by path prefix on the brand's domain: her quote page
 /// `/q/` for TXT-016, TXT-042 and PICK-046 (PICK-010), the private feedback page `/f/` for JOB-017 (T230,
@@ -297,7 +302,11 @@ pub async fn job_text_step(
     let way = match way(db, keys, to, now).await? {
         Ok(way) => way,
         Err(skip) => {
-            lapsed_by_email(db, keys, text, (contact, &language), now).await?;
+            if text.template == "page_pick_done" {
+                done_by_email(db, keys, text, (contact, &language), now).await?;
+            } else {
+                lapsed_by_email(db, keys, text, (contact, &language), now).await?;
+            }
             return Ok(JobTextStep::Skipped(skip));
         }
     };
@@ -548,21 +557,41 @@ pub(crate) async fn quote_link(
 /// QH-004, D-3579, D-3750: PICK-046's and PICK-047's texts of a job the homeowner chose as an
 /// emergency may go outside the window; the choice is read from the job now, never from the event.
 async fn exempt(db: &mut PgConnection, text: &JobText) -> Result<bool, IntakeError> {
-    if !per_pick(text) {
+    if !matches!(text.template, PICK_LAPSED_TEMPLATE | PICK_MOVED_TEMPLATE) {
         return Ok(false);
     }
     let row = current(db, text.job).await.map_err(|_| IntakeError::Job)?;
     Ok(row.emergency)
 }
 
-/// PICK-046, PICK-047, D-3572, D-3750: a text sent once per ended pick (`pick_lapsed` and
-/// `pick_moved`): its outbox key and hold key carry the ended pick.
+/// PICK-045, PICK-046, PICK-047, D-3572, D-3750: the outbox and hold key carry the pick ID.
 fn per_pick(text: &JobText) -> bool {
-    text.template == PICK_LAPSED_TEMPLATE || text.template == PICK_MOVED_TEMPLATE
+    matches!(
+        text.template,
+        PICK_LAPSED_TEMPLATE | PICK_MOVED_TEMPLATE | "page_pick_done"
+    )
 }
 
-/// True while the job is still at the event's version (`jobs::api::text_due`).
+/// True while the job is still at the event's version (`jobs::api::text_due`). PICK-045 also
+/// requires the same waiting pick and takes the pick lock before the job lock.
 async fn due(db: &mut PgConnection, text: &JobText) -> Result<bool, IntakeError> {
+    if text.template == "page_pick_done" {
+        let (Some(pick), Some(business)) = (
+            id_value(&text.values, "pick"),
+            id_value(&text.values, "business"),
+        ) else {
+            return Err(IntakeError::Template);
+        };
+        if !page_pick_done_waiting(db, (text.job, pick, business))
+            .await
+            .map_err(|_| IntakeError::Database)?
+        {
+            return Ok(false);
+        }
+        lock_for_quote_change(db, text.job)
+            .await
+            .map_err(|_| IntakeError::Job)?;
+    }
     text_due(db, text.job, text.version)
         .await
         .map_err(|_| IntakeError::Job)
@@ -749,6 +778,9 @@ async fn body_of(
     language: Language,
     now: Timestamp,
 ) -> Result<String, IntakeError> {
+    if text.template == "page_pick_done" {
+        return done_body(tx, text, language, text.template).await;
+    }
     if text.template == PICK_MOVED_TEMPLATE {
         return moved_body(tx, text, language).await;
     }
@@ -890,4 +922,64 @@ pub fn job_text_body(
     render(text.template, language, language == Language::Es, &values)
         .map(|t| t.body)
         .map_err(|_| IntakeError::Template)
+}
+
+/// PICK-045: render the selected business's public name, never the event's UUID as text.
+async fn done_body(
+    tx: &mut PgConnection,
+    text: &JobText,
+    language: Language,
+    template: &str,
+) -> Result<String, IntakeError> {
+    let business = id_value(&text.values, "business").ok_or(IntakeError::Template)?;
+    let names = public_names(tx, &[business])
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    let (_, name) = names
+        .iter()
+        .find(|(id, _)| *id == business)
+        .ok_or(IntakeError::Template)?;
+    render(
+        template,
+        language,
+        language == Language::Es,
+        &[("business", name)],
+    )
+    .map(|t| t.body)
+    .map_err(|_| IntakeError::Template)
+}
+
+/// PICK-045: hard text refusal only; fence the waiting pick and roll back an unused link.
+async fn done_by_email(
+    db: &mut PgConnection,
+    keys: &JobTextKeys,
+    text: &JobText,
+    (contact, language): (Uuid, &str),
+    now: Timestamp,
+) -> Result<(), IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    if !due(&mut tx, text).await? {
+        return Ok(());
+    }
+    let pick = id_value(&text.values, "pick").ok_or(IntakeError::Template)?;
+    let body = done_body(
+        &mut tx,
+        text,
+        language_from_code(language),
+        "page_pick_done_email",
+    )
+    .await?;
+    let link = quote_link(&mut tx, keys, text.job, now).await?;
+    let queued = queue_page_pick_done_email(
+        &mut tx,
+        &keys.outbox,
+        (contact, text.job, pick),
+        (&body, &link),
+    )
+    .await
+    .map_err(|_| IntakeError::Outbox)?;
+    if matches!(queued, Some((_, true))) {
+        tx.commit().await.map_err(|_| IntakeError::Database)?;
+    }
+    Ok(())
 }
