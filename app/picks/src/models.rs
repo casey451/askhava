@@ -158,9 +158,9 @@ pub(crate) async fn lock_contact(tx: &mut PgConnection, contact: Uuid) -> Result
 pub(crate) async fn latest_code(
     tx: &mut PgConnection,
     (job, contact): (Uuid, Uuid),
-) -> Result<Option<(Uuid, CodeRow)>, PicksError> {
+) -> Result<Option<(Uuid, CodeRow, String, Option<Vec<u8>>)>, PicksError> {
     let row = db(sqlx::query!(
-        "SELECT id, sent_at, tries, last_try_at, verified_at IS NOT NULL AS \"verified!\" \
+        "SELECT id, sent_at, tries, last_try_at, channel, dest_digest, verified_at IS NOT NULL AS \"verified!\" \
          FROM picks.code_attempt WHERE job_id = $1 AND contact_id = $2 \
          ORDER BY sent_at DESC, id DESC LIMIT 1 FOR UPDATE",
         job,
@@ -175,7 +175,7 @@ pub(crate) async fn latest_code(
             last_try_at: r.last_try_at.map(|t| t.to_jiff()),
             verified: r.verified,
         };
-        (r.id, code)
+        (r.id, code, r.channel, r.dest_digest)
     }))
 }
 
@@ -204,19 +204,21 @@ pub(crate) async fn send_counts(
     })
 }
 
-/// Records one code sent for `job` to `contact` by `channel` (`sms` or `call`).
+/// Records one code attempt, binding an email destination by digest (PICK-029, D-6325).
 pub(crate) async fn insert_code(
     tx: &mut PgConnection,
     (job, contact): (Uuid, Uuid),
-    channel: &str,
+    (id, channel, digest): (Uuid, &str, Option<&[u8]>),
     at: Timestamp,
 ) -> Result<Uuid, PicksError> {
     db(sqlx::query_scalar!(
-        "INSERT INTO picks.code_attempt (job_id, contact_id, channel, sent_at) \
-         VALUES ($1, $2, $3, $4) RETURNING id",
+        "INSERT INTO picks.code_attempt (id, job_id, contact_id, channel, dest_digest, sent_at) \
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+        id,
         job,
         contact,
         channel,
+        digest,
         at.to_sqlx() as _,
     )
     .fetch_one(tx)

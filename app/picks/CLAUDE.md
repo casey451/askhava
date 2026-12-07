@@ -4,6 +4,7 @@
 The layer-6 crate that takes the homeowner's pick and carries it to the business's Confirm, the charge and the release (`docs/architecture.md` section 3).
 
 ## Never break
+- PICK-029, D-6325: the stored attempt channel and keyed destination must match before a try or Verify check; replacement requires a fresh email send: `tests/integration/tests/pick_code_by_email.rs::td_pick_13_replaced_address_does_not_retarget_check`.
 - Refused at exactly 10:00, cooldown after the fifth wrong try, paste reads: `src/tests/pick_code_rules.rs`, `tests/security/tests/pick_code.rs::td_pick_06_*`.
 - Voice only on the tap and never at night from another session; every cap holds; one alert a day; no number stored: `pick_code.rs::pick_055_*`.
 - No pick before the Terms line; one acceptance per text pick: `tests/integration/tests/text_pick.rs::td_pick_40_*`.
