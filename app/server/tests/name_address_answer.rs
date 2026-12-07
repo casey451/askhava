@@ -75,9 +75,9 @@ const HER: &str = "+19285550172";
 const LAFTLY: &str = "+19285550100";
 /// Her answer: a made-up first name and street.
 const ANSWER: &str = "Testa 12 Sample Ave";
-/// An answer whose street holds a 911-list word, in lower case with a short number and no
-/// suffix, so neither the scrubber nor the address strip removes it.
-const SMOKE_STREET: &str = "Testa 21 smoke tree";
+/// An answer whose street holds a 911-list word, in lower case with a 3-digit number and no
+/// suffix (a street under D-6818), so neither the scrubber nor the address strip removes it.
+const SMOKE_STREET: &str = "Testa 210 smoke tree";
 /// A hazard with a digit in it, sent while the question is open (D-3705).
 const OUTLET: &str = "smoke coming out of the outlet in 2 rooms";
 /// November 12, 2026, 11:00 Arizona time.

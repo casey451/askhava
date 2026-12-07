@@ -512,7 +512,8 @@ async fn td_int_20_child_problem_is_stopped_before_check_in(mut db: Db) {
     assert_eq!(count(&mut db, "SELECT count(*) FROM privacy.message_body WHERE job_id = $1 AND words LIKE '%sink leaks again%'", job).await, 0);
 }
 
-/// Phones, bare numbers, times and durations: never a name and address (D-6800, D-6801).
+/// Phones, bare numbers, times, durations and 1 to 2 digit suffix-less replies: never a name and
+/// address (D-6800, D-6818).
 const NOT_ADDRESS: &[&str] = &[
     "Zelda 928-555-0101",
     "Zelda 9285550101",
@@ -545,13 +546,26 @@ const NOT_ADDRESS: &[&str] = &[
     "Zelda 5 tonight thx",
     "Zelda 3 years old",
     "Zelda 2 kids",
-    "Zelda 5 by the way",
     "Zelda 3 Weeks ago",
     "Zelda 5 o'clock works",
     "Zelda 5 works for me later",
+    "Zelda 55 Example",
+    "Zelda 5 Sharp",
+    "Zelda 5 ASAP",
+    "Zelda 5 Urgente",
+    "Zelda 2 Bathrooms",
+    "Zelda 2 Baños",
+    "Zelda 3 Toilets",
+    "Zelda 5 Cualquier Hora",
+    "Zelda 5 P.M.",
+    "Zelda 1 Main",
+    "Zelda 21 smoke tree",
+    "zelda 12 w sample 86403",
+    "Zelda 210 5pm",
 ];
 
-/// Real-shaped fake addresses that must stay accepted (D-6800, D-6801).
+/// Real-shaped fake addresses that must stay accepted (D-6800, D-6818); "Zelda 100 Dollars" and
+/// "Zelda 5 by the way" are D-6818's accepted residuals (a 3+ digit number, a street-type word).
 const ADDRESS: &[&str] = &[
     "Zelda 12 Test St",
     "Zelda 1 Test St",
@@ -560,13 +574,21 @@ const ADDRESS: &[&str] = &[
     "Zelda 12 Test St AZ 86403",
     "Zelda 12 El Sample Dr",
     "Zelda 12 Sample St gas leak in the kitchen",
-    "Zelda 1 Main",
     "José 1450 Calle Sample",
     "zelda 12 sample st",
     "zelda 1450 calle sample",
     "Zelda 12 sample way",
-    "Zelda 21 smoke tree",
-    "zelda 12 w sample 86403",
+    "Zelda 2150 Example Ave",
+    "Zelda 2150 Example",
+    "zelda 3001 example",
+    "Zelda 1234 Test Ave N",
+    "Zelda 789 Test Blvd S",
+    "Zelda 55 Calle Ejemplo",
+    "Zelda 12 test st.",
+    "Zelda 2150 El Camino",
+    "Testa 210 smoke tree",
+    "Zelda 100 Dollars",
+    "Zelda 5 by the way",
 ];
 
 /// Direct split controls complement the real address reply test.

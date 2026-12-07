@@ -412,7 +412,7 @@ pub fn accepts_word_answer(words: &str) -> bool {
 
 pub use crate::age::{AgeStop, age_stop};
 
-/// Splits the raw name-and-address answer (INT-027, D-5400, D-6800, D-6801): the house number is the
+/// Splits the raw name-and-address answer (INT-027, D-5400, D-6800, D-6818): the house number is the
 /// first word of 1 to 6 ASCII digits (punctuation trimmed), the name the digit-free words before it,
 /// and a street must follow ([`has_street`]); otherwise, or for a phone-shaped run (PICK-023, PRIV-020,
 /// D-6194 V03), `None` and the question is asked again. The caller keeps both in the vault only (D-146).
@@ -422,20 +422,21 @@ pub fn split_name_address(raw: &str) -> Option<(String, String)> {
         return None;
     }
     let words: Vec<&str> = raw.split_whitespace().collect();
+    let number = |word: &str| word.trim_matches(|c: char| !c.is_alphanumeric()).to_owned();
     let at = words.iter().position(|word| {
-        let number = word.trim_matches(|c: char| !c.is_alphanumeric());
+        let number = number(word);
         (1..=6).contains(&number.len()) && number.bytes().all(|b| b.is_ascii_digit())
     })?;
     if at == 0
         || words[..at].iter().any(|w| w.chars().any(char::is_numeric))
-        || !has_street(&words[at + 1..])
+        || !has_street(&number(words[at]), &words[at + 1..])
     {
         return None;
     }
     Some((words[..at].join(" "), words[at..].join(" ")))
 }
 
-/// Folded words that never name a street (INT-027, D-6800, D-6801): times, durations, weekdays,
+/// Folded words that never name a street (INT-027, D-6800, D-6818 (frozen)): times, durations, weekdays,
 /// connectors, polite filler and state names, English and Spanish, so "Zelda 5 y media",
 /// "Zelda 3 hrs", "Zelda 5 In the afternoon" or "Zelda 12 AZ 86403" is no address.
 const NOT_STREET: &[&str] = &[
@@ -605,8 +606,9 @@ const NOT_STREET: &[&str] = &[
     "less",
 ];
 
-/// Folded street-type words, English and Spanish (INT-027, D-6801): "12 sample st" and
-/// "1450 calle sample" are streets even in lower case.
+/// Folded street-type words, English and Spanish (INT-027, D-6818, D-6802): D-6818's list (St, Ave,
+/// Blvd, Dr, Rd, Ln, Way, Ct, Pl, Cir, Pkwy, Hwy, Calle, Camino, Avenida) with their full forms and
+/// common Arizona types, so "12 sample st" and "12 Test Street" are streets in any case.
 const STREET_TYPE: &[&str] = &[
     "av",
     "ave",
@@ -644,35 +646,25 @@ const STREET_TYPE: &[&str] = &[
     "way",
 ];
 
-/// Whether the words after the house number make a street (INT-027, D-6800, D-6801): the first of
-/// them starts with a capital letter and is a street word ("12 Test St", "1 Main"); or they hold a
-/// street-type word and another street word ("12 sample st", "1450 Calle Sample"); or every one of
-/// them is a street word, a single letter or a number ("21 smoke tree"). So one time or duration
-/// word in a lower-case reply ("5 in the afternoon", "3 weeks ago", "6 y pico") refuses it.
-fn has_street(rest: &[&str]) -> bool {
-    let first = rest
+/// Whether the words after the house number make a street (INT-027, D-6818, D-6802), a closed rule:
+/// they hold a [`STREET_TYPE`] word in any case ("12 test st.", "55 Calle Ejemplo"), or the house
+/// number has 3 or more digits and the next word is alphabetic and not on [`NOT_STREET`]
+/// ("2150 Example"). Anything else ("55 Example", "5 Sharp", "2 Bathrooms") is asked again
+/// (INT-015); a 3-digit non-street word ("100 Dollars") is the accepted residual, shown on the card
+/// before SEND (INT-043).
+fn has_street(number: &str, rest: &[&str]) -> bool {
+    let folded = fold(&rest.join(" "));
+    if folded.split(' ').any(|w| STREET_TYPE.contains(&w)) {
+        return true;
+    }
+    let next = rest
         .first()
         .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
         .unwrap_or_default();
-    let capital = first.chars().next().is_some_and(char::is_uppercase);
-    if capital && street_word(&fold(first)) {
-        return true;
-    }
-    let folded = fold(&rest.join(" "));
-    let words: Vec<&str> = folded.split(' ').collect();
-    let named = words
-        .iter()
-        .any(|w| street_word(w) && !STREET_TYPE.contains(w));
-    let plain = words
-        .iter()
-        .all(|w| street_word(w) || w.chars().count() == 1 || w.chars().all(|c| c.is_ascii_digit()));
-    named && (plain || words.iter().any(|w| STREET_TYPE.contains(w)))
-}
-
-/// A folded word that can name a street (INT-027, D-6800): two or more letters, no digit, and not
-/// on [`NOT_STREET`].
-fn street_word(word: &str) -> bool {
-    word.chars().count() >= 2 && !word.chars().any(char::is_numeric) && !NOT_STREET.contains(&word)
+    number.len() >= 3
+        && !next.is_empty()
+        && next.chars().all(char::is_alphabetic)
+        && !NOT_STREET.contains(&fold(next).as_str())
 }
 
 /// The name-and-address split without the phone check (INT-002, INT-027): only for deciding that a
