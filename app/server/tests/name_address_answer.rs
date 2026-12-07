@@ -426,8 +426,8 @@ async fn td_int_42_a_regular_answer_lands_on_her_own_contact(pool: PgPool) {
     }
 }
 
-/// TD-INT-42, D-165: an answer with no street number writes nothing and is asked again once; an
-/// answer whose street reads like a 911-list word opens no 911 text and is stored.
+/// TD-INT-42, D-165, D-5400: the second answer with no street number writes and sends nothing;
+/// a later answer whose street reads like a 911-list word opens no 911 text and is stored.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_int_42_a_street_is_no_hazard_and_no_number_asks_again(pool: PgPool) {
     let logs = Logs::default();
@@ -455,7 +455,7 @@ async fn td_int_42_a_street_is_no_hazard_and_no_number_asks_again(pool: PgPool) 
         panic!("not asked again");
     };
     let asked: Vec<&str> = handled.texts.iter().map(|q| q.template).collect();
-    assert_eq!(asked, vec![NAME_ADDRESS_TEMPLATE], "asked again once");
+    assert!(asked.is_empty(), "no third ask");
     assert!(
         matches!(check(SMOKE_STREET, false), Check::Match(_)),
         "the same words in any other reply would be a 911-list match"
