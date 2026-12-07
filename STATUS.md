@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T10:20:30Z by runner 56995d67cfeb (manual).
+Updated 2026-12-07T10:26:54Z by runner 56995d67cfeb (actions).
 
-**Idle since 08:39Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T863 in progress since 10:26Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 809 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 08:39Z (no task in progress)
-- **Week:** 29% used, 136.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:20Z, 0 min before this update
+- **Lane:** lane 1: T863 claimed 10:26Z, lease until 13:26Z
+- **Week:** 29% used, 136.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 10:20Z, 6 min before this update
 - **Keeper:** last ran 09:32Z, next wake 15:12Z
 
 ## Needs attention
@@ -55,7 +55,7 @@ Updated 2026-12-07T10:20:30Z by runner 56995d67cfeb (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 446 of 736 (60.6%) · partial 282 · unstarted 8
+**Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
 **Tasks merged (throughput only):** 809 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -64,7 +64,7 @@ Updated 2026-12-07T10:20:30Z by runner 56995d67cfeb (manual).
 | ai | 11 | 15 | 3 | 29 |
 | businesses | 35 | 22 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
-| consent | 24 | 11 | 0 | 35 |
+| consent | 27 | 8 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 18 | 26 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
@@ -74,9 +74,9 @@ Updated 2026-12-07T10:20:30Z by runner 56995d67cfeb (manual).
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 26 | 30 | 0 | 56 |
+| quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 23 | 29 | 3 | 55 |
+| security | 24 | 28 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
@@ -84,7 +84,7 @@ Updated 2026-12-07T10:20:30Z by runner 56995d67cfeb (manual).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-07T06:11:45Z (week)): week: 57.7M used, 136.3M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-22T14:46:24Z.
+- Pacing (session_reading 2026-12-07T09:31:37Z (week)): week: 58.0M used, 136.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-22T18:00:46Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -99,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T863 (lease until 2026-12-07T13:26:39Z)
 
 ## Last usage reading
 - {"task": "T863", "at": "2026-12-07T08:39:36Z", "cache_read_input_tokens": 2788864, "output_tokens": 18875, "cache_creation_input_tokens": 116995, "input_tokens": 110}
