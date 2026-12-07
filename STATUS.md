@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T05:35:31Z by runner 19fe64dcb6c6 (actions).
+Updated 2026-12-07T05:36:36Z by runner 19fe64dcb6c6 (actions).
 
 **Building: T823 in progress since 04:39Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-07T05:35:31Z by runner 19fe64dcb6c6 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T823 claimed 04:39Z, lease until 08:23Z
 - **Week:** 28% used, 136.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:35Z, 0 min before this update
-- **Keeper:** last ran 05:23Z, next wake 08:10Z
+- **Last run:** 05:36Z, 0 min before this update
+- **Keeper:** last ran 05:36Z, next wake 08:26Z
 
 ## Needs attention
 - BLOCKED T119: over budget: Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) findings, fixed in 2352aba4e3 but NOT run: (1) j4.ts noNewText has no carrier-level check after the switch (TD-TXT-15): added carrierSinceSwitch by message key; (2) step4Ai does not show the AI-off fixed question bank (INT-021): now asserts ZIP question then "How soon do you need this?"; (3) TODO-style comment on sealed email setup: reworded, reasoning added to D-5710. Minor: poll for expired rows, removed fixed wait, queuedFrom comment. Unverified: j4_outage and j4_keyboard specs, ; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
