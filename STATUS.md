@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T21:55:27Z by runner c0bdc6816096 (actions).
+Updated 2026-12-07T22:13:13Z by runner 580dd4507bef (manual).
 
 **Building: T222 in progress since 20:55Z; 813 of 955 done; week 33% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,11 @@ Updated 2026-12-07T21:55:27Z by runner c0bdc6816096 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T222 claimed 20:55Z, lease until 00:54Z; lane 3: T119 claimed 21:06Z, lease until 00:36Z
 - **Week:** 33% used, 127.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:55Z, 0 min before this update
+- **Last run:** 21:56Z, 17 min before this update
 - **Keeper:** last ran 21:55Z, next wake 00:39Z
 
 ## Needs attention
-- BLOCKED T851: plan gap reported: PLAN GAP: outside ownership: app/server/src/cant_take_route.rs, app/server/src/lib.rs. cant_take_route.rs:67-68 routes(pool) hard-codes SystemClock; after the e2e clock advance (needed for CARD-022) the Can't take press writes ended_at earlier than picked_at and picks.pick_check1 (migrations/0079_picks_code.sql:32) refuses it (route answers failed). Fix: cant_take_route::routes_at(pool, clock) like action_links::routes_at (app/server/src/action_links.rs:196), lib.rs:605 passes site.clock; log decision (lib.rs:816-818 says business portal stays real clock). Reviewer confirmed. Also business sig; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T851 (since 2026-12-07T21:43:47Z, no attempt used; a plan change fixes it): outside ownership: app/server/src/cant_take_route.rs, app/server/src/lib.rs. cant_take_route.rs:67-68 routes(pool) hard-codes SystemClock; after the e2e clock advance (needed for CARD-022) the Can't take press writes ended_at earlier than picked_at and picks.pick_check1 (migrations/0079_picks_code.sql:32) refuses it (route answers failed). Fix: cant_take_route::routes_at(pool, clock) like action_links::routes_at (app/server/src/action_links.rs:196), lib.rs:605 passes site.clock; log decision (lib.rs:816-818 says business portal stays real clock). Reviewer confirmed. Also business sign-in link cap (models.rs:97 links_since, real time) is plausibly hit by advanced-clock action links. Paid J2 passes; decline journey, no-charge closer, full run, prehandin and --ally not done. Worker's uncommitted j2_full.ts decline() edit (Confirm review step's Can't take it link) is not committed.
 - Strict plan check red: 6 problem(s) on tasks still to run (+47 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
@@ -47,14 +45,13 @@ Updated 2026-12-07T21:55:27Z by runner c0bdc6816096 (actions).
 | T901 | intake (harness): a web chat session that states an age unde | done | 4 | 66 min | 00:43Z | Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a  |
 | T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 3 | 59 min | 22:50Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 3 | 36 min | 22:50Z |  |
-| T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 3 | 42 min | 22:04Z |  |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 456 of 736 (62.0%) · partial 272 · unstarted 8
+**Requirements verified:** 439 of 736 (59.6%) · partial 289 · unstarted 8
 **Tasks merged (throughput only):** 813 of 955
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -63,19 +60,19 @@ Updated 2026-12-07T21:55:27Z by runner c0bdc6816096 (actions).
 | ai | 12 | 14 | 3 | 29 |
 | businesses | 35 | 22 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
-| consent | 27 | 8 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 20 | 24 | 0 | 44 |
+| consent | 22 | 13 | 0 | 35 |
+| fees | 20 | 32 | 0 | 52 |
+| intake | 19 | 25 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
+| lifecycle | 25 | 3 | 0 | 28 |
 | messaging | 28 | 17 | 0 | 45 |
-| ops-recovery | 29 | 24 | 1 | 54 |
+| ops-recovery | 28 | 25 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 28 | 28 | 0 | 56 |
+| quiet-hours | 4 | 5 | 0 | 9 |
+| quotes-pick | 25 | 31 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 28 | 3 | 55 |
+| security | 21 | 31 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
