@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T21:36:50Z by runner ee33b7963ff1 (actions).
+Updated 2026-12-07T21:37:33Z by runner 17aac8a6b5f4 (actions).
 
 **Building: T222 in progress since 20:55Z; 813 of 955 done; week 32% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -13,7 +13,7 @@ Updated 2026-12-07T21:36:50Z by runner ee33b7963ff1 (actions).
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 13 problem(s) on tasks still to run (+47 on DONE tasks); first: T222: stored context_pct 17% but it measures 26%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+47 on DONE tasks); first: T119: stored context_pct 16% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -98,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T222 (lease until 2026-12-08T00:36:11Z)
 - lane 2: T851 (lease until 2026-12-08T00:32:41Z)
-- lane 3: T119 (lease until 2026-12-08T00:36:05Z)
+- lane 3: T119 (lease until 2026-12-08T00:36:57Z)
 
 ## Last usage reading
 - {"task": "T851", "at": "2026-12-07T20:21:53Z", "cache_creation_input_tokens": 165487, "input_tokens": 233, "output_tokens": 46936, "cache_read_input_tokens": 14427411}
