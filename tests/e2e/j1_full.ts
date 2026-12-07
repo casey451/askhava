@@ -67,7 +67,7 @@ export const ENGLISH: Locale = {
   zip: "86403", coverage: /send this to the 2 /, urgency: /How soon do you need this\?/,
   questions: [["2", /What kind of system/], ["1", /What's happening/], ["1", /About how old/],
     ["1", /error code or flashing light/], ["2", /Anything else/]], details: "Nothing else", photoAsk: /A photo or two/,
-  photoCheck: /Reply YES/, photoYes: "YES", nameAddress: /first name.*address/is, contact: (j) => `${j.name}, ${j.address}`,
+  photoCheck: /Reply YES/, photoYes: "YES", nameAddress: /first name.*address/is, contact: (j) => `${j.name} ${j.address}`,
   card: /Here's request \d+ as businesses will see it: .+ It goes out in 30 minutes\. Reply EDIT to change it, or SEND to send it now\.$/s,
   send: "SEND", cardsOut: /request/i, free: /Free for you\./, list: /Reply LIST/, done: "DONE", checkIn: /DONE/i, feedback: /private/i,
   quoteHeadings: ["Quote #1", "Quote #2"], quoteOrder: "Every eligible quote shown, in the order received.",
@@ -88,7 +88,7 @@ export interface Journey {
   businesses: Candidate[]; selected: Candidate | undefined; fee: number; seen: Set<string>;
 }
 type Boundary = ReturnType<typeof logBoundary>;
-interface ProofState { web: Boundary; worker: Boundary; captures: Capture[] }
+interface ProofState { web: Boundary; worker: Boundary; captures: Capture[]; trace: string }
 const proofStates = new WeakMap<Journey, ProofState>();
 function proofState(j: Journey): ProofState {
   const state = proofStates.get(j);
@@ -96,7 +96,7 @@ function proofState(j: Journey): ProofState {
   return state;
 }
 function beginProof(j: Journey): void {
-  if (!proofStates.has(j)) proofStates.set(j, { web: logBoundary("keyed-web"), worker: logBoundary("worker"), captures: [] });
+  if (!proofStates.has(j)) proofStates.set(j, { web: logBoundary("keyed-web"), worker: logBoundary("worker"), captures: [], trace: randomUUID() });
 }
 interface Message { id: string; template: string; body: string | null; key: string }
 /** New journey state, without manufacturing any lifecycle rows. */
@@ -105,13 +105,20 @@ export function journey(page: Page, control: Control, from: string, name: string
   beginProof(j);
   return j;
 }
-/** Signed Twilio form delivery, optionally using a pre-signed stand-in response unchanged. */
-export async function postForm(path: string, form: Record<string, string>, signature = twilioSignature(path, form)): Promise<Response> {
-  return fetch(BASE + path, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "x-twilio-signature": signature }, body: new URLSearchParams(form) });
+/**
+ * Signed Twilio form delivery. `requestId` is the journey's own correlation UUID: the server logs a
+ * canonical UUID `x-request-id` as the request span's ID (PRIV-016), the non-PII marker that ties a
+ * keyed-web log range to this journey (T955, D-6795).
+ */
+export async function postForm(path: string, form: Record<string, string>, signature = twilioSignature(path, form), requestId?: string): Promise<Response> {
+  const headers: Record<string, string> = { "content-type": "application/x-www-form-urlencoded", "x-twilio-signature": signature };
+  if (requestId !== undefined) headers["x-request-id"] = requestId;
+  return fetch(BASE + path, { method: "POST", headers, body: new URLSearchParams(form) });
 }
 /** Sends a fake homeowner text with a unique inbound SID, returning that SID. */
 export async function text(j: Journey, body: string, sid = `SM${randomBytes(16).toString("hex")}`): Promise<string> {
-  const reply = await postForm(TWILIO_SMS_PATH, { AccountSid: ACCOUNT, Body: body, From: j.from, MessageSid: sid, NumMedia: "0", To: TO });
+  const form = { AccountSid: ACCOUNT, Body: body, From: j.from, MessageSid: sid, NumMedia: "0", To: TO };
+  const reply = await postForm(TWILIO_SMS_PATH, form, undefined, proofState(j).trace);
   expect(reply.status).toBe(200);
   return sid;
 }
@@ -497,6 +504,9 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   await expect(p.getByRole("link", { name: "Go back" })).toBeVisible();
   await expect.poll(() => stripeCalls(p)).toEqual(["init test key", "mount #card-element"]);
   await drive.choose(p.locator("#save-card"));
+  const shown = (await p.locator("#save-card-text").textContent() ?? "").trim();
+  expect(shown).toMatch(/^I authorize /);
+  expect(psql(`SELECT count(*) FROM payments.card_authorization WHERE business_id='${b.id}'`)).toBe("0");
   await capturePreRelease(j);
   await drive.press(p.getByRole("button", { name: `Confirm and pay $${String(j.fee / 100)}` }));
   await expect(p.locator("#confirm-status")).toHaveText(WAITING);
@@ -504,7 +514,11 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   await replayPayment(j);
   await expect.poll(() => closing(b.id, j.pick, j.job).releases, { timeout: 30_000 }).toBe(1);
   expect(closing(b.id, j.pick, j.job).basis).toBe("paid");
-  expect(psql(`SELECT count(*) FROM payments.card_authorization WHERE business_id='${b.id}'`)).toBe("1");
+  // FEE-015 (T567, D-6725): the press stored the shown text with one version; saving the card writes
+  // its own row for the payment method (`payments::insert_card`), so the row count is not fixed.
+  const stored = psql(`SELECT count(DISTINCT version) || '|' || bool_and(text = '${shown.replaceAll("'", "''")}')
+    FROM payments.card_authorization WHERE business_id='${b.id}'`);
+  expect(stored).toBe("1|true");
   expect(psql(`SELECT used_at IS NOT NULL FROM portals.login_link WHERE token_sha256=decode('${linkHash}','hex')`)).toBe("t");
   await p.goto(`${BASE}/b/picks/${j.pick}`);
   // PICK-024, D-6827: the release page shows her first name and the address, never her surname.
@@ -596,6 +610,15 @@ function vaultValue(j: Journey, column: "name" | "address" | "phone"): string {
   cipher.setAuthTag(bytes.subarray(-16));
   return Buffer.concat([cipher.update(bytes.subarray(14, -16)), cipher.final()]).toString("utf8");
 }
+/** The keyed-web log's journey marker: the request span carrying this journey's own request ID. */
+function webMarker(j: Journey): string { return `"request_id":"${proofState(j).trace}"`; }
+/** The worker log's journey marker: the run line of this job's one task matching `where`. */
+function taskMarker(j: Journey, where: string): string {
+  const row = psql(`SELECT id || '|' || kind FROM core.task WHERE payload->>'job'='${j.job}' AND ${where} AND done_at IS NOT NULL`);
+  const [id = "", kind = ""] = row.split("|");
+  expect(id, "the journey's task ran").toMatch(/^\d+$/);
+  return `"task":${id},"kind":"${kind}"`;
+}
 function readVault(j: Journey): Sentinel {
   return { name: vaultValue(j, "name"), phone: vaultValue(j, "phone"), address: vaultValue(j, "address") };
 }
@@ -603,7 +626,7 @@ function readVault(j: Journey): Sentinel {
 async function capturePreRelease(j: Journey): Promise<void> {
   const state = proofState(j);
   const vault = readVault(j);
-  expect(vault.name === j.name && vault.phone === j.from && vault.address === j.address, "positive vault sentinel").toBe(true);
+  expect(vault, "positive vault sentinel").toEqual({ name: j.name, phone: j.from, address: j.address });
   state.captures.push(databaseEvidence(j, "preRelease"));
   const cards = psql(`SELECT coalesce(json_agg(c), '[]') FROM quotes.job_card c WHERE job_id='${j.job}'`);
   expect((JSON.parse(cards) as unknown[]).length).toBe(2);
@@ -616,8 +639,8 @@ async function capturePreRelease(j: Journey): Promise<void> {
     if (texts.length > 0) state.captures.push(evidence(j, "businessMessage", "preRelease", JSON.stringify(texts), b.phone));
   }
   // Fail closed if the actual Rust logs do not expose a journey-specific non-PII marker.
-  const web = captureLog("keyed-web", state.web, "preRelease", j.job);
-  const worker = captureLog("worker", state.worker, "preRelease", j.job);
+  const web = captureLog("keyed-web", state.web, "preRelease", webMarker(j));
+  const worker = captureLog("worker", state.worker, "preRelease", taskMarker(j, "kind='intake.cards_approved'"));
   state.captures.push(web, worker);
   state.web = { ...state.web, end: web.end }; state.worker = { ...state.worker, end: worker.end };
 }
@@ -676,8 +699,8 @@ async function paidProof(j: Journey, m: Message[]): Promise<void> {
   const want: Expected = { outcome: "paid", notices: expectedNotices, provider: expectedMoney,
     ledger: [{ kind: "charge", cents: j.fee, reference: j.job }], releases: [selected.id], audits: audits.expected };
   state.captures.push(databaseEvidence(j, "postRelease"));
-  state.captures.push(captureLog("keyed-web", state.web, "postRelease", j.job));
-  state.captures.push(captureLog("worker", state.worker, "postRelease", j.job));
+  state.captures.push(captureLog("keyed-web", state.web, "postRelease", webMarker(j)));
+  state.captures.push(captureLog("worker", state.worker, "postRelease", taskMarker(j, "payload->>'template'='check_in_day3'")));
   const got: Observed = { outcome: closing(selected.id, j.pick, j.job).basis === "paid" ? "paid" : "notReached",
     notices: actualNotices, provider: await providerMoney(j), ledger, releases, audits: audits.observed,
     run: state.web.run, vault: readVault(j), captures: state.captures };
