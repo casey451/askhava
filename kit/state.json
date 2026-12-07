@@ -26369,7 +26369,7 @@
     "T964",
     "T630"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 6,
    "slug": "e2e-j4-outage",
    "type": "harness",
@@ -26383,8 +26383,8 @@
     5713,
     5714
    ],
-   "reason": "over budget: Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5714): noNewText allows rows only for homeowners whose vault contact predates the switch; seedCooling dates the ROC check by app clock; ownerHome steps up only for new session or after 3 of 5 minutes; afterAll restore timeout 180 s. Local: e2e late project 13 passed, Ally late j3_keyboard/j4_keyboard 2 passed, tsc and eslint clean. NOT run: prehandin.sh, prehandin.sh --ally, intake_order_paths spec, fresh reviewer.; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5714): noNewText allows rows only for homeowners whose vault contact predates the switch; seedCooling dates the ROC check by app clock; ownerHome steps up only for new session or after 3 of 5 minutes; afterAll restore timeout 180 s. Local: e2e late project 13 passed, Ally late j3_keyboard/j4_keyboard 2 passed, tsc and eslint clean. NOT run: prehandin.sh, prehandin.sh --ally, intake_order_paths spec, fresh reviewer.",
+   "reason": null,
+   "last_failure": "Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5714): noNewText allows rows only for homeowners whose vault contact predates the switch; seedCooling dates the ROC check by app clock; ownerHome steps up only for new session or after 3 of 5 minutes; afterAll restore timeout 180 s. Local: e2e late project 13 passed, Ally late j3_keyboard/j4_keyboard 2 passed, tsc and eslint clean. NOT run: prehandin.sh, prehandin.sh --ally, intake_order_paths spec, fresh reviewer.\nre-queued after plan fix D-6822: D-6822 merged (#1912): attempt 7 continues from claude/wip/T119-a6 (merge-tree clean on 2617681) for prehandin, --ally, intake_order_paths and one review",
    "history": [
     {
      "attempt": 1,
@@ -26641,6 +26641,19 @@
      "plan_head": "56995d67cfebb5484ae7ff16f4fe8d58578d8f73",
      "plan_then": "5064c3b619024f6eca3ea116e6a61232286ea9817b46776bcf4a6d3991a3df6c",
      "plan_now": "24ff32e744b885f8b9d111f8126b54e15a8e35e2dc2edc5a1eeea2322f8ca882"
+    },
+    {
+     "at": "2026-12-07T15:52:57Z",
+     "reason": "D-6822 merged (#1912): attempt 7 continues from claude/wip/T119-a6 (merge-tree clean on 2617681) for prehandin, --ally, intake_order_paths and one review",
+     "by": "manual-5433b8c29f3b",
+     "was": "over budget: Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5714): noNewText allows rows only for homeowners whose vault contact predates the switch; seedCooling dates the ROC check by app clock; ownerHome steps up only for new session or after 3 of 5 minutes; afterAll restore timeout 180 s. Local: e2e late project 13 passed, Ally late j3_keyboard/j4_keyboard 2 passed, tsc and eslint clean. NOT run: prehandin.sh, prehandin.sh --ally, intake_order_paths spec, fresh reviewer.; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 6,
+     "plan_fix": "D-6822",
+     "plan_since": "2026-12-07T10:29:57Z",
+     "plan_base": "56995d67cfebb5484ae7ff16f4fe8d58578d8f73",
+     "plan_head": "26176813e18d1209d91679f18b5eee15030ebe6c",
+     "plan_then": "24ff32e744b885f8b9d111f8126b54e15a8e35e2dc2edc5a1eeea2322f8ca882",
+     "plan_now": "221f0c92b1dceb52148c0402267af8dc706f39b67b3eb74b45fe8d3e3006b695"
     }
    ],
    "progress": [
@@ -161792,7 +161805,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T15:47:11Z",
+ "updated_at": "2026-12-07T15:52:57Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161890,8 +161903,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "0322fd843cf3e24ed84a3e59bf9213510a48d908",
- "starter": "actions",
+ "runner_sha": "26176813e18d1209d91679f18b5eee15030ebe6c",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "ca78aeb81142cba4ad7adffbbeb1e315e6a8f349",
