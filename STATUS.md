@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T12:33:12Z by runner ac185b772294 (actions).
+Updated 2026-12-07T12:33:58Z by runner ac185b772294 (manual).
 
 **Building: T568 in progress since 12:20Z; 810 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-07T12:33:12Z by runner ac185b772294 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T568 claimed 12:20Z, lease until 15:33Z; lane 3: T823 claimed 11:25Z, lease until 14:56Z
 - **Week:** 29% used, 134.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:24Z, 8 min before this update
+- **Last run:** 12:33Z, 0 min before this update
 - **Keeper:** last ran 12:23Z, next wake 14:59Z
 
 ## Needs attention
 - BLOCKED T119: over budget: Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5714): noNewText allows rows only for homeowners whose vault contact predates the switch; seedCooling dates the ROC check by app clock; ownerHome steps up only for new session or after 3 of 5 minutes; afterAll restore timeout 180 s. Local: e2e late project 13 passed, Ally late j3_keyboard/j4_keyboard 2 passed, tsc and eslint clean. NOT run: prehandin.sh, prehandin.sh --ally, intake_order_paths spec, fresh reviewer.; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 7 problem(s) on tasks still to run (+41 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+39 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -56,7 +56,7 @@ Updated 2026-12-07T12:33:12Z by runner ac185b772294 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
+**Requirements verified:** 442 of 736 (60.1%) · partial 286 · unstarted 8
 **Tasks merged (throughput only):** 810 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -65,8 +65,8 @@ Updated 2026-12-07T12:33:12Z by runner ac185b772294 (actions).
 | ai | 11 | 15 | 3 | 29 |
 | businesses | 35 | 22 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
-| consent | 27 | 8 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
+| consent | 24 | 11 | 0 | 35 |
+| fees | 20 | 32 | 0 | 52 |
 | intake | 18 | 26 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
@@ -75,9 +75,9 @@ Updated 2026-12-07T12:33:12Z by runner ac185b772294 (actions).
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 28 | 28 | 0 | 56 |
+| quotes-pick | 25 | 31 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 28 | 3 | 55 |
+| security | 21 | 31 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
