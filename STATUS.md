@@ -1,25 +1,60 @@
 # Ask Hava build status
 
-Updated 2026-12-07T02:17:30Z by runner 5453afdffc61 (actions).
+Updated 2026-12-07T02:18:12Z by runner 5453afdffc61 (actions).
 
 **Building: T823 in progress since 01:27Z; 807 of 954 done; week 26% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 807 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T823 claimed 01:27Z, lease until 05:02Z; lane 2: T863 claimed 00:19Z, lease until 05:15Z; lane 3: T630 claimed 00:29Z, lease until 04:45Z
+- **Lane:** lane 1: T823 claimed 01:27Z, lease until 05:02Z; lane 3: T630 claimed 00:29Z, lease until 04:45Z
 - **Week:** 26% used, 139.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 02:16Z, 1 min before this update
 - **Keeper:** last ran 00:58Z, next wake 03:53Z
 
 ## Needs attention
+- BLOCKED T863: Reviewer after findings round (head 5453afdffc61ec2cea1862d4e4e425ddc6584101) ended FINDINGS:
+- app/portals/templates/pick_code.html:47: the code-field hint's else branch says "from our text" when view.channel is None. In email mode that happens after a failed or capped email send followed by Finish (NoCode).
+- app/portals/src/pick_flow.rs:1594: latest_channel leaves view.channel = None when no attempt exists, so the email-mode page falls back to the text wording. Fix: keep the route's channel when there is no attempt, or make the fallback hint neutral; add a test for email send failed, then Finish.
+Earlier finding (paused job saying text after Gate C) is fixed in 5453afdffc; smoke red on td_pick_46 fixed in 118673e3a8.; the last pre-hand-in gate before it: runner smoke red on f5e95bc87096 (bash scripts/smoke.sh, D-3530):
+<p><a href="/es" lang="es" hreflang="es">Español</a></p>
+<details class="menu" lang="en">
+<summary>Menu</summary>
+<ul class="menu-list">
+<li><a href="/how-it-works">How it works</a></li>
+<li><a href="/coverage">What we cover</a></li>
+<li><a href="/business">For businesses</a></li>
+<li><a href="/help">Help</a></li>
+</ul>
+</details>
+</header>
+<main id="main" tabindex="-1">
+
+<h1>Finish your pick for request 1001</h1>
+<p>You picked quote #1.</p>
+<p id="pick-not-open" tabindex="-1" autofocus>We can&#39;t send your code here. You haven&#39;t picked a quote yet.</p>
+<p><a href="/q/97f20e1aafee68333567223d33807f242e1535fe98726ab842a5c0e91e3cb3a1?#quote-1">Back to your quotes</a></p>
+
+</main>
+</body>
+</html>
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    td_pick_46_a_paused_job_or_an_opted_out_number_gets_no_code
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+
+error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 6 problem(s) on tasks still to run (+35 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 4 | 117 min | 02:16Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
 | T901 | intake (harness): a web chat session that states an age unde | done | 4 | 66 min | 00:43Z | Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a  |
-| T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 3 | 59 min | 22:50Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
+| T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 3 | 59 min | 22:50Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 3 | 36 min | 22:50Z | PLAN GAP: app/server/src/inbound_text.rs:675 (paused_emergency is called only from the inbound-text path at :622, :998,  |
 | T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 3 | 42 min | 22:04Z |  |
 | T863 | portals and site: the pick code goes by email when texting i | QUEUED | 2 | 102 min | 21:41Z |  |
@@ -97,8 +132,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T823 (lease until 2026-12-07T05:02:58Z)
-- lane 2: T863 (lease until 2026-12-07T05:15:51Z)
 - lane 3: T630 (lease until 2026-12-07T04:45:58Z)
 
 ## Last usage reading
-- {"task": "T901", "at": "2026-12-07T00:43:23Z", "cache_creation_input_tokens": 126654, "input_tokens": 81, "cache_read_input_tokens": 2269193, "output_tokens": 18296}
+- {"task": "T863", "at": "2026-12-07T02:16:50Z", "cache_creation_input_tokens": 275557, "output_tokens": 46140, "input_tokens": 219, "cache_read_input_tokens": 4155793}

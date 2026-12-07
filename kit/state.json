@@ -130464,8 +130464,8 @@
     "T854",
     "T880"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 3,
+   "status": "BLOCKED",
+   "attempts": 4,
    "slug": "pick-code-by-email",
    "type": "harness",
    "stage": "5",
@@ -130581,9 +130581,33 @@
       }
      },
      "over_budget": true
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 96,
+     "head_sha": "5453afdffc61ec2cea1862d4e4e425ddc6584101",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-07T00:19:22Z",
+     "ended_at": "2026-12-07T02:16:50Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 2104941,
+       "turns": 56
+      },
+      "reviewer": {
+       "tokens": 2372768,
+       "turns": 54
+      }
+     },
+     "continued_from": "claude/wip/T863-a3"
     }
    ],
-   "reason": null,
+   "reason": "Reviewer after findings round (head 5453afdffc61ec2cea1862d4e4e425ddc6584101) ended FINDINGS:\n- app/portals/templates/pick_code.html:47: the code-field hint's else branch says \"from our text\" when view.channel is None. In email mode that happens after a failed or capped email send followed by Finish (NoCode).\n- app/portals/src/pick_flow.rs:1594: latest_channel leaves view.channel = None when no attempt exists, so the email-mode page falls back to the text wording. Fix: keep the route's channel when there is no attempt, or make the fallback hint neutral; add a test for email send failed, then Finish.\nEarlier finding (paused job saying text after Gate C) is fixed in 5453afdffc; smoke red on td_pick_46 fixed in 118673e3a8.; the last pre-hand-in gate before it: runner smoke red on f5e95bc87096 (bash scripts/smoke.sh, D-3530):\n<p><a href=\"/es\" lang=\"es\" hreflang=\"es\">Espa\u00f1ol</a></p>\n<details class=\"menu\" lang=\"en\">\n<summary>Menu</summary>\n<ul class=\"menu-list\">\n<li><a href=\"/how-it-works\">How it works</a></li>\n<li><a href=\"/coverage\">What we cover</a></li>\n<li><a href=\"/business\">For businesses</a></li>\n<li><a href=\"/help\">Help</a></li>\n</ul>\n</details>\n</header>\n<main id=\"main\" tabindex=\"-1\">\n\n<h1>Finish your pick for request 1001</h1>\n<p>You picked quote #1.</p>\n<p id=\"pick-not-open\" tabindex=\"-1\" autofocus>We can&#39;t send your code here. You haven&#39;t picked a quote yet.</p>\n<p><a href=\"/q/97f20e1aafee68333567223d33807f242e1535fe98726ab842a5c0e91e3cb3a1?#quote-1\">Back to your quotes</a></p>\n\n</main>\n</body>\n</html>\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_pick_46_a_paused_job_or_an_opted_out_number_gets_no_code\n\ntest result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s\n\nerror: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`",
    "requeues": [
     {
      "at": "2026-12-07T00:09:21Z",
@@ -130599,12 +130623,6 @@
      "plan_now": "8025e223a9389df1eb4d8da6548483574c948ff950e4b6a353e4d5b64509939b"
     }
    ],
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": "",
-    "continued_sha": "68400b6afc395ba4aaf33c681bf0ee1c5535f58c",
-    "continued_from": "claude/wip/T863-a3"
-   },
    "wip_used": true,
    "wip": {
     "ref": "claude/wip/T863-a4",
@@ -150451,12 +150469,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T901",
-   "at": "2026-12-07T00:43:23Z",
-   "cache_creation_input_tokens": 126654,
-   "input_tokens": 81,
-   "cache_read_input_tokens": 2269193,
-   "output_tokens": 18296
+   "task": "T863",
+   "at": "2026-12-07T02:16:50Z",
+   "cache_creation_input_tokens": 275557,
+   "output_tokens": 46140,
+   "input_tokens": 219,
+   "cache_read_input_tokens": 4155793
   },
   "source": "session_reading 2026-12-07T00:57:26Z (week)",
   "by_task": {
@@ -160502,14 +160520,14 @@
     "estimated_bytes": 462004,
     "estimated_tokens": 1292726,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 770502,
-    "cache_read_input_tokens": 27016860,
-    "input_tokens": 729,
-    "output_tokens": 171837,
-    "worker_tokens": 23674770,
-    "worker_turns": 287,
-    "reviewer_tokens": 4285158,
-    "reviewer_turns": 88,
+    "cache_creation_input_tokens": 1046059,
+    "cache_read_input_tokens": 31172653,
+    "input_tokens": 948,
+    "output_tokens": 217977,
+    "worker_tokens": 25779711,
+    "worker_turns": 343,
+    "reviewer_tokens": 6657926,
+    "reviewer_turns": 142,
     "last_model": "claude-opus-5-5"
    },
    "T630": {
@@ -160523,12 +160541,12 @@
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-06T21:08:28Z",
-    "tokens": 6077793
+    "start": "2026-12-07T02:16:50Z",
+    "tokens": 737495
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 58241250
+    "tokens": 58978745
    }
   },
   "session_reading": {
@@ -160539,7 +160557,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T02:17:30Z",
+ "updated_at": "2026-12-07T02:18:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
