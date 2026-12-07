@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T823",
+ "current": "T119",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -26369,12 +26369,12 @@
     "T964",
     "T630"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 4,
    "slug": "e2e-j4-outage",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-07T03:34:47Z",
+   "attempt_started_at": "2026-12-07T06:24:23Z",
    "lane": "1",
    "decision_ids": [
     5710,
@@ -26537,38 +26537,7 @@
      "plan_now": "5064c3b619024f6eca3ea116e6a61232286ea9817b46776bcf4a6d3991a3df6c"
     }
    ],
-   "progress": [
-    {
-     "at": "2026-12-07T04:03:52Z",
-     "attempt": 4,
-     "note": "prehandin; done: j4_outage, j4_keyboard, intake_order_paths green locally; prompt staleness fixed; next: prehandin, ally; tests: 3 specs pass; turns: 100"
-    },
-    {
-     "at": "2026-12-07T04:14:52Z",
-     "attempt": 4,
-     "note": "worker returned; done: worker commits; next: suites then reviewer; tests: j4 specs pass; turns: n/a"
-    },
-    {
-     "at": "2026-12-07T04:20:14Z",
-     "attempt": 4,
-     "note": "T119 review: diff read; checking D-5714 narrowing, step 4 assertions, tsc/eslint"
-    },
-    {
-     "at": "2026-12-07T04:21:32Z",
-     "attempt": 4,
-     "note": "review findings round; done: worker+reviewer1 (3 findings); next: fix worker, reviewer2; tests: j4 specs pass locally; turns: n/a"
-    },
-    {
-     "at": "2026-12-07T04:25:12Z",
-     "attempt": 4,
-     "note": "fix round; done: 3 findings + minors edited in j4.ts/decisions.md; next: run j4 specs, prehandin; tests: tsc/eslint pending; turns: 30"
-    },
-    {
-     "at": "2026-12-07T04:26:17Z",
-     "attempt": 4,
-     "note": "fix round returned; done: fixes committed 2352aba4e3 unrun; next: hand in; tests: tsc/eslint only; turns: n/a"
-    }
-   ],
+   "progress": [],
    "wip_used": true,
    "wip": {
     "ref": "claude/wip/T119-a4",
@@ -151011,7 +150980,7 @@
    "input_tokens": 167,
    "output_tokens": 50419
   },
-  "source": "session_reading 2026-12-07T04:29:28Z (week)",
+  "source": "session_reading 2026-12-07T06:11:45Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -158840,8 +158809,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T119": {
-    "estimated_bytes": 244015,
-    "estimated_tokens": 286289,
+    "estimated_bytes": 245271,
+    "estimated_tokens": 287762,
     "usage_counting": "message_id",
     "cache_read_input_tokens": 50468166,
     "cache_creation_input_tokens": 1059096,
@@ -161126,7 +161095,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T06:14:45Z",
+ "updated_at": "2026-12-07T06:24:46Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161225,16 +161194,8 @@
   ]
  },
  "runner_sha": "de32edceb727b9ae759820db3c8e0df5ed0876b2",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "739961b06832f2a3f425d9c24a073efefb818280",
-   "ok": false,
-   "at": "2026-12-06T18:18:09Z",
-   "why": "start routine (pre-session)",
-   "seconds": 2100,
-   "timed_out": true
-  },
   {
    "sha": "739961b06832f2a3f425d9c24a073efefb818280",
    "ok": false,
@@ -161382,24 +161343,32 @@
    "why": "start routine (ancestry reuse of 4267231a990a, 2026-12-07T03:04:38Z)",
    "reused": "2026-12-07T03:04:38Z",
    "base": "4267231a990a9baf6410b03edb1e680c10d2169c"
+  },
+  {
+   "sha": "de32edceb727b9ae759820db3c8e0df5ed0876b2",
+   "ok": true,
+   "at": "2026-12-07T06:24:23Z",
+   "why": "start routine (ancestry reuse of 4267231a990a, 2026-12-07T03:04:38Z)",
+   "reused": "2026-12-07T03:04:38Z",
+   "base": "4267231a990a9baf6410b03edb1e680c10d2169c"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T823 estimated 1.4M tokens (calibrated); week has 136.7M left (no five-hour budget, D-3056) after 1.3M still running in another lane (session_reading 2026-12-07T04:29:28Z (week)); claimed",
-  "at": "2026-12-07T04:39:04Z",
+  "last": "T119 estimated 288k tokens (calibrated); week has 138.0M left (no five-hour budget, D-3056) (session_reading 2026-12-07T06:11:45Z (week)); claimed",
+  "at": "2026-12-07T06:24:23Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 57301904,
+    "used": 56000000,
     "budget": 194000000,
-    "left": 136698096,
+    "left": 138000000,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 424867884,
-  "projected_finish": "2026-12-22T12:34:40Z"
+  "remaining_estimate": 424195582,
+  "projected_finish": "2026-12-22T13:45:04Z"
  },
  "main_red_history": [
   {
