@@ -227,7 +227,6 @@ export async function seedHvac(j: Journey, _drive: Driver = MOUSE): Promise<void
   const day = await importRoc(j.control);
   const at = await j.control.now();
   const choices = ["AC not cooling", "AC not cooling", "furnace repair", "AC not cooling", "AC not cooling"];
-  psql(`UPDATE businesses.business SET status='removed', pause_reason=NULL, status_changed_at=now() WHERE status <> 'removed' AND id IN (SELECT business_id FROM businesses.business_name WHERE business_name LIKE 'Sample E2E Cooling %')`);
   for (const [i, choice] of choices.entries()) seedCandidate(j, i, choice, { at, day });
 }
 /** Removes exactly this journey's fixture businesses (by their IDs), so a repeat run starts clean. */
@@ -235,6 +234,8 @@ export function dropHvac(j: Journey): void {
   if (j.businesses.length === 0) return;
   const ids = j.businesses.map((b) => `'${b.id}'`).join(",");
   psql(`UPDATE businesses.business SET status='removed', pause_reason=NULL, status_changed_at=now() WHERE id IN (${ids})`);
+  // The fixture phones' directory digests are unique, so a repeat run could not file them again.
+  psql(`DELETE FROM messaging.sender_directory WHERE business_id IN (${ids})`);
 }
 /** Initial business fixtures only; no quote, pick, release, or authorization seeded. */
 function seedCandidate(j: Journey, i: number, choice: string, when: { at: string; day: string }): void {
@@ -255,9 +256,11 @@ function seedCandidate(j: Journey, i: number, choice: string, when: { at: string
     rl AS (INSERT INTO businesses.review_link (business_id,google_url,yelp_url,changed_at) SELECT id,'https://g.page/laftly-fixture-open','https://www.yelp.com/biz/laftly-fixture-open','${at}' FROM b),
     lc AS (INSERT INTO licensing.license_check (business_id,source,license_number,list_date,status,checked_at) SELECT id,'roc','${license}','${day}','active','${at}' FROM b)
     SELECT id FROM b`);
-  // Separate writes keep FK order explicit; these are initial contact fixtures only.
+  // Separate writes keep FK order explicit; these are initial contact fixtures only. The sender
+  // directory row is the one signup files for the owner's phone (CALL-012), so her calls are hers.
   psql(`WITH p AS (INSERT INTO businesses.staff_phone (id,business_id,linked_by,linked_at) VALUES ('${line}','${id}','${member}',now()) RETURNING id),
-    v AS (INSERT INTO privacy.staff_phone (line_id,number) SELECT id,${bytes("privacy.staff_phone","number",line,phone)} FROM p)
+    v AS (INSERT INTO privacy.staff_phone (line_id,number) SELECT id,${bytes("privacy.staff_phone","number",line,phone)} FROM p),
+    d AS (INSERT INTO messaging.sender_directory (line_id,index_version,digest,business_id) SELECT id,1,decode('${blindIndex("sender-dir", phone).toString("hex")}','hex'),'${id}' FROM p)
     INSERT INTO businesses.esign_consent (business_id,member_id,channel,wording_version,consented_at,line_id) SELECT '${id}','${member}','text','con019-v1',now(),id FROM p`);
 
   psql(`INSERT INTO businesses.mailbox_check (business_id,mailbox_id,open,sent_at,window_at,verified_at) VALUES ('${id}','${mailbox}',false,'${at}','${at}','${at}')`);
