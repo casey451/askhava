@@ -8,7 +8,7 @@ import { closingChecks, dayThree, dropHvac, journey, maskedCall, pay, seedHvac, 
 
 test("J1 full SMS journey INT-043 through JOB-017", async ({ page, control }) => {
   test.setTimeout(300_000);
-  const j = journey(page, control, "+19285550176", "Zelda", "12 Test St");
+  const j = journey(page, control, "+19285550171", "Quillwyn Ashgrove", "861 Example Lane");
   try {
     await test.step("CON-005 first consent, no safety or heat", () => start(j, "AC blowing warm air"));
     await test.step("INT-016/017 ZIP and eligible coverage", async () => { await seedHvac(j); await step2Zip(j); });
