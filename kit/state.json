@@ -123758,11 +123758,6 @@
    ],
    "progress": [
     {
-     "at": "2026-12-07T04:40:47Z",
-     "attempt": 3,
-     "note": "apply IMPL-BD patch; done: patch applied; next: tighten split_name_address street word; tests: not run; turns: 12"
-    },
-    {
      "at": "2026-12-07T04:51:20Z",
      "attempt": 3,
      "note": "prehandin; done: committed 6735695d11, tests green; next: prehandin both; tests: intake_second_miss 14/14, name_address_answer 5/5; turns: 22"
@@ -123786,6 +123781,11 @@
      "at": "2026-12-07T05:23:25Z",
      "attempt": 3,
      "note": "fix round tests; done: has_street capital-or-type rule, NOT_STREET words, td_int_11 cases, D-6801, NOTES; next: tests, prehandin, commit; tests: clippy/fmt pass, suites running; turns: 14"
+    },
+    {
+     "at": "2026-12-07T05:39:46Z",
+     "attempt": 3,
+     "note": "fix round done; done: fix committed 99bb32aadd; next: suites then reviewer 2; tests: worker green; turns: 9"
     }
    ],
    "last_failure": "Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.rs:244-296 split_name_address accepts any later word with a letter unless it is on TIME_WORDS, so times and durations still pass as her address: \"Zelda a las 5 y media\", \"Zelda 5 y cuarto\", \"Zelda 5 en punto\", \"Zelda 5 de la madrugada\", \"Zelda 5 el viernes\", \"Zelda after 5 Friday\", \"Zelda around 5 or 6\", \"Zelda 5 ish\", \"Zelda 3 hrs\", \"Zelda 2 weeks\". Minor: \"Zelda 12 AZ 86403\" is stored with no street word. Suggested fix: require at least one word after the number that is not on a time, connector, number, duration, weekday or state/ZIP list (or refuse those phrases), add the strings to td_int_11 in tests/integration/tests/intake_second_miss.rs, and log the ruling in docs/decisions.md (next free id D-6804).",
@@ -161041,7 +161041,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T05:36:36Z",
+ "updated_at": "2026-12-07T05:39:46Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161139,7 +161139,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "19fe64dcb6c640da5ff2b2d32e08abee556968ec",
+ "runner_sha": "99bb32aadde14dd098375c0b3a60170159e4e865",
  "starter": "actions",
  "smoke_runs": [
   {
