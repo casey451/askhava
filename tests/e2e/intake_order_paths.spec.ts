@@ -3,8 +3,9 @@
 // "Intake order" table, run through the served Twilio route of the keyed web binary
 // (`keyedUrl()`), with the stand-ins and fake data only. Each text is posted signed as Twilio
 // signs it (SEC-016); the reply texts are read from the `messaging.outbox` rows in the order the
-// suite's worker queued them (it shares the keyed binary's ID secret and vault keys), because
-// no homeowner line is set there, so nothing reaches the stand-in carrier (D-5717). Two fake active HVAC businesses are fixture rows in her town, so the
+// suite's worker queued them (it shares the keyed binary's ID secret and vault keys); once the
+// worker sends a row it clears its body, so a sent text is read from the stand-in carrier by its
+// message key, as `j1_homeowner.spec.ts` does (T119, D-5716, D-6693). Two fake active HVAC businesses are fixture rows in her town, so the
 // coverage line counts them and the job's cards go to them. Each path runs to its cards recorded
 // (`quotes.job_card`): on the urgent Emergency path the cards go at once on her choice (INT-029),
 // before the trade questions; the 911 path asks the ZIP only after SAFE (INT-025, INT-004).
@@ -59,17 +60,23 @@ function seedHvacBusinesses(day: string): void {
   }
 }
 
-/** One text the app queued for her: its template ID and body (the outbox keeps the body of a queued text; this harness has no homeowner number, so none is sent). */
+/** One text the app queued for her: its template ID and body (the outbox keeps the body of a queued text; a sent one's comes from the carrier). */
 interface Queued { id: string; template: string; body: string }
 
 /** A request's texts, read per reply from the outbox: `seen` holds the rows an earlier reply already showed. */
-interface Chat { from: string; seen: Set<string>; contact: string }
+interface Chat { from: string; seen: Set<string>; contact: string; control: Control }
 
-/** Every text queued for the contact of the request `from` opened, as the outbox holds it. */
-function queuedFor(contact: string): Queued[] {
-  const json = rows(`SELECT coalesce(json_agg(json_build_object('id', id, 'template', template_id, 'body', body) ORDER BY created_at), '[]')
+/** Every text queued for the contact of the request `from` opened; a sent row's cleared body is read from the carrier by its message key (D-6693). */
+async function queuedFor(control: Control, contact: string): Promise<Queued[]> {
+  const json = rows(`SELECT coalesce(json_agg(json_build_object('id', id, 'template', template_id, 'body', body, 'key', idempotency_key) ORDER BY created_at), '[]')
     FROM messaging.outbox WHERE recipient_id = '${contact}'`)[0]?.[0] ?? "[]";
-  return JSON.parse(json) as Queued[];
+  const found = JSON.parse(json) as (Omit<Queued, "body"> & { body: string | null; key: string })[];
+  return Promise.all(found.map(async ({ id, template, body, key }) => {
+    if (body !== null) return { id, template, body };
+    const sent = await control.sentTexts({ key });
+    if (sent.length !== 1) throw new Error(`the carrier holds ${String(sent.length)} texts for the sent "${template}" row, not 1`);
+    return { id, template, body: sent[0]?.body ?? "" };
+  }));
 }
 
 /** The texts one inbound text of hers made the app queue, in no order (one reply queues its texts in one transaction). */
@@ -80,7 +87,7 @@ async function say(chat: Chat, body: string): Promise<Queued[]> {
     chat.contact = rows(`SELECT h.contact_id FROM intake.conversation c JOIN intake.homeowner h ON h.id = c.homeowner_id
       WHERE c.opened_at >= '${since}' ORDER BY c.opened_at DESC LIMIT 1`)[0]?.[0] ?? "";
   }
-  const fresh = queuedFor(chat.contact).filter((t) => !chat.seen.has(t.id));
+  const fresh = (await queuedFor(chat.control, chat.contact)).filter((t) => !chat.seen.has(t.id));
   fresh.forEach((t) => chat.seen.add(t.id));
   return fresh;
 }
@@ -138,7 +145,7 @@ async function chooseEmergency(chat: Chat): Promise<string> {
 
 test("TD-INT-50 INT-043 INT-029 INT-006: the urgent path sends the emergency cards on her choice, before the trade questions are answered, with no card shown to her", async ({ control }) => {
   seedHvacBusinesses(await arizonaDay(control));
-  const chat: Chat = { from: "+19285550151", seen: new Set(), contact: "" };
+  const chat: Chat = { from: "+19285550151", seen: new Set(), contact: "", control };
   expect(templates(await say(chat, "AC blowing warm air")), "steps 3 and 4 (CON-031)").toEqual(["consent", "zip_question"]);
   await fromZip(chat);
   await finishEmergency(chat, await chooseEmergency(chat));
@@ -146,7 +153,7 @@ test("TD-INT-50 INT-043 INT-029 INT-006: the urgent path sends the emergency car
 
 test("TD-INT-50 INT-043 INT-004 INT-005 INT-025 INT-029: the 911 path sends the 911 text, waits for SAFE, then the ZIP, and reaches its emergency cards", async ({ control }) => {
   seedHvacBusinesses(await arizonaDay(control));
-  const chat: Chat = { from: "+19285550152", seen: new Set(), contact: "" };
+  const chat: Chat = { from: "+19285550152", seen: new Set(), contact: "", control };
   const first = await say(chat, "AC blowing warm air and I smell gas");
   expect(templates(first), "steps 2 and 3: the 911 text and the consent text, no ZIP question yet").toEqual(["consent", "emergency_911"]);
   expect(first.find((t) => t.template === "emergency_911")?.body).toMatch(/isn't an emergency service.*Reply SAFE when you're safe\.$/);
