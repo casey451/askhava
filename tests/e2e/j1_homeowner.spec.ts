@@ -237,6 +237,13 @@ async function verifyCode(phone: string): Promise<string> {
   return ((await reply.json()) as { code: string }).code;
 }
 
+/** The channels of the Verify stand-in's start rows for `phone`, oldest first (code-free log, D-6341). */
+async function verifyStarts(phone: string): Promise<string[]> {
+  const reply = await fetch(`http://127.0.0.1:4010/_stand_in/twilio/verify/attempts?to=${encodeURIComponent(phone)}`);
+  const { attempts } = (await reply.json()) as { attempts: { channel: string; operation: string }[] };
+  return attempts.filter((a) => a.operation === "start").map((a) => a.channel);
+}
+
 const state = { since: "", conversation: "", contact: "", path: "", job: "", chat: { from: HOMEOWNER, contact: "", seen: new Set<string>() } satisfies Chat };
 
 test("J1 step 1 CON-005 CON-031 INT-002 D-419: the first text is the consent; the consent text is queued once, no 911 text, no reply asked", async ({ control }) => {
@@ -319,8 +326,10 @@ test("J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Finish your pick for request \d+$/);
   // PICK-029 (D-5997, D-6816): homeowner texting is not live here and her text-only conversation
   // gave no address, so the page offers the call; her tap gets the code by a Verify call.
+  const before = (await verifyStarts(HOMEOWNER)).length;
   await page.getByRole("button", { name: "Call me with the code instead" }).click();
-  await expect(page.getByText("We called your phone with a 6-digit code", { exact: false })).toBeVisible();
+  await expect(page.getByText("We called your phone with a 6-digit code")).toBeVisible();
+  expect((await verifyStarts(HOMEOWNER)).slice(before), "her tap starts one Verify call, no SMS").toEqual(["call"]);
   await page.getByLabel(/^A phone call/).check();
   const right = await verifyCode(HOMEOWNER);
   await page.getByLabel("6-digit code").fill(right === "000000" ? "111111" : "000000");
