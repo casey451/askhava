@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T00:42:00Z by runner dcb3efd160a8 (actions).
+Updated 2026-12-07T00:43:26Z by runner 994923589290 (actions).
 
 **Building: T901 in progress since 23:36Z; 806 of 951 done; week 26% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,12 @@ Updated 2026-12-07T00:42:00Z by runner dcb3efd160a8 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T901 claimed 23:36Z, lease until 03:04Z; lane 2: T863 claimed 00:19Z, lease until 03:23Z; lane 3: T630 claimed 00:29Z, lease until 03:42Z
 - **Week:** 26% used, 139.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:37Z, 4 min before this update
+- **Last run:** 00:42Z, 0 min before this update
 - **Keeper:** last ran 23:56Z, next wake 02:40Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 5 problem(s) on tasks still to run (+34 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 13 problem(s) on tasks still to run (+410 on DONE tasks); first: T508: measures 53% of the window, over its 45% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -53,14 +53,14 @@ Updated 2026-12-07T00:42:00Z by runner dcb3efd160a8 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 450 of 736 (61.1%) · partial 278 · unstarted 8
-**Tasks merged (throughput only):** 806 of 951
+**Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
+**Tasks merged (throughput only):** 806 of 945
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 29 | 6 | 0 | 35 |
 | ai | 11 | 15 | 3 | 29 |
-| businesses | 35 | 22 | 1 | 58 |
+| businesses | 36 | 21 | 1 | 58 |
 | calls | 18 | 7 | 0 | 25 |
 | consent | 23 | 12 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
@@ -68,7 +68,7 @@ Updated 2026-12-07T00:42:00Z by runner dcb3efd160a8 (actions).
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 27 | 18 | 0 | 45 |
+| messaging | 28 | 17 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
