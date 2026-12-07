@@ -130460,11 +130460,6 @@
    ],
    "progress": [
     {
-     "at": "2026-12-07T00:23:50Z",
-     "attempt": 4,
-     "note": "remaining checks; done: portals 160, picks 51, pick_code_by_email 16, email_pick_code 4, security pick_code 6 green; next: other portals integration files, prehandin, review; tests: 237 pass 0 fail; t"
-    },
-    {
      "at": "2026-12-07T00:45:54Z",
      "attempt": 4,
      "note": "hand-in; done: all tests green, NOTES tag fix committed f5e95bc870, prehandin green, ally skipped (timeout), fresh review no findings; next: hand in; tests: 314 pass 0 fail; turns: 16"
@@ -130488,6 +130483,11 @@
      "at": "2026-12-07T01:32:31Z",
      "attempt": 4,
      "note": "fix TD-PICK-46 paused/opt-out line; done: CANT_TEXT restored for pause and pre-Gate-C opt-out; next: commit, prehandin; tests: portals+picks ok, pick_code_by_email 16/16, security pick files 16 ok; tu"
+    },
+    {
+     "at": "2026-12-07T01:49:09Z",
+     "attempt": 4,
+     "note": "fix round done 118673e3a8; done: td_pick_46 fixed; next: suites+new reviewer; tests: scoped green; turns: 3"
     }
    ],
    "last_failure": "Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; CAPPED keeps form in email mode; 2 new tests, pick_code_by_email 16/16, fmt and clippy clean). Not run: cargo test -p askhava-portals, -p askhava-picks, other integration files using askhava_portals, scripts/prehandin.sh (plain and --ally). New head not re-reviewed. Earlier note: first worker's prehandin green but coverage step timed out and Ally skipped. Possible runner smoke DB holds attempt 1's migration 0222 (checksum mismatch 'migration 222 previously applied but modified'); file now unchanged since the fresh-DB apply.\nre-queued after plan fix D-6775: D-6775 merged (#1889): attempt 4 continues from claude/wip/T863-a3; remaining checks and one fresh review only",
@@ -160512,7 +160512,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T01:45:58Z",
+ "updated_at": "2026-12-07T01:49:09Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -160610,7 +160610,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "80f5e4719824ddecb0e32b8f88fe42ee792a7583",
+ "runner_sha": "118673e3a86a999279ab43bd93b503c8ebbb2da0",
  "starter": "actions",
  "smoke_runs": [
   {
