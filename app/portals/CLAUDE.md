@@ -4,6 +4,7 @@
 The layer-8 crate for the homeowner, business and owner portals (`docs/architecture.md` section 3).
 
 ## Never break
+- PICK-029, TD-PICK-76: a no-address call is offered only when texting is unavailable and she has not opted out; Verify calls only on a tap: `tests/integration/tests/pick_code_by_email.rs`.
 - No cookie without the `__Host-` attributes, and no cookie survives a login: `tests/security/tests/cookies_csrf.rs`. More: `(never 1)` in NOTES.md.
 - Every response carries the SEC-012 headers, HSTS has no `preload`: `tests/security/tests/headers.rs`. More: `(never 2)` in NOTES.md.
 - Security events carry no phone, name or path, 50 of one kind in an hour raise one alert, and a steady 50 an hour raises one per hour, not one per event: `cookies_csrf.rs`. More: `(never 3)` in NOTES.md.
