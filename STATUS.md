@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-07T22:14:36Z by runner 17aac8a6b5f4 (actions).
+Updated 2026-12-07T22:15:21Z by runner 17aac8a6b5f4 (actions).
 
 **Building: T222 in progress since 20:55Z; 813 of 955 done; week 33% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 813 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 20:55Z, lease until 00:54Z; lane 3: T119 claimed 21:06Z, lease until 00:36Z
+- **Lane:** lane 1: T222 claimed 20:55Z, lease until 00:54Z
 - **Week:** 33% used, 127.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 22:13Z, 1 min before this update
 - **Keeper:** last ran 21:55Z, next wake 00:39Z
@@ -18,10 +18,11 @@ Updated 2026-12-07T22:14:36Z by runner 17aac8a6b5f4 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T119 | Journey J4 (vendor outage), with closing checks | MERGE_PENDING | 9 | 67 min | 22:14Z | Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 5 | 31 min | 21:43Z | PLAN GAP: outside ownership: app/server/src/cant_take_route.rs, app/server/src/lib.rs. cant_take_route.rs:67-68 routes(p |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 4 | 88 min | 20:21Z |  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 7 | 74 min | 20:06Z | T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge o |
-| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 8 | 13 min | 19:59Z | Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D |
+| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 8 | 13 min | 19:59Z |  |
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | done | 3 | 94 min | 17:30Z | runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rule |
 | T906 | intake: the age stop's job cancel retries after a lost race, | done | 2 | 89 min | 17:23Z | runner smoke red on 5883b55f9eb3 (bash scripts/smoke.sh, D-3530): / test ended_during_create_refunds_late_success_exactl |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 7 | 76 min | 17:19Z |  |
@@ -96,7 +97,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T222 (lease until 2026-12-08T00:54:28Z)
-- lane 3: T119 (lease until 2026-12-08T00:36:57Z)
 
 ## Last usage reading
-- {"task": "T851", "at": "2026-12-07T21:43:47Z", "cache_read_input_tokens": 6650552, "input_tokens": 191, "cache_creation_input_tokens": 150587, "output_tokens": 30086}
+- {"task": "T119", "at": "2026-12-07T22:14:33Z", "input_tokens": 87, "cache_read_input_tokens": 2192735, "output_tokens": 17884, "cache_creation_input_tokens": 125152}
