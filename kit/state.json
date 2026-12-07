@@ -123753,7 +123753,14 @@
      "attempt": 1,
      "note": "T823 review: owned test passes; probing time-word counterexamples"
     }
-   ]
+   ],
+   "wip": {
+    "ref": "claude/wip/T823-a1",
+    "sha": "b67873e4a53fa69ce548370edc71f1e6211059d5",
+    "attempt": 1,
+    "kind": "review",
+    "at": "2026-12-07T02:26:04Z"
+   }
   },
   {
    "id": "T824",
@@ -160577,7 +160584,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T02:25:55Z",
+ "updated_at": "2026-12-07T02:26:43Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -160675,7 +160682,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "80f5e4719824ddecb0e32b8f88fe42ee792a7583",
+ "runner_sha": "b67873e4a53fa69ce548370edc71f1e6211059d5",
  "starter": "actions",
  "smoke_runs": [
   {
