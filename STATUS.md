@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-07T19:19:59Z by runner 6000ae336d06 (manual).
+Updated 2026-12-07T19:20:31Z by runner 40b85df9c443 (actions).
 
 **Building: T222 in progress since 18:52Z; 813 of 955 done; week 31% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 813 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 18:52Z, lease until 21:55Z; lane 2: T851 claimed 18:53Z, lease until 22:11Z
+- **Lane:** lane 1: T222 claimed 18:52Z, lease until 22:20Z; lane 2: T851 claimed 18:53Z, lease until 22:11Z
 - **Week:** 31% used, 129.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:11Z, 8 min before this update
+- **Last run:** 19:20Z, 0 min before this update
 - **Keeper:** last ran 18:43Z, next wake 00:23Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+47 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+47 on DONE tasks); first: T222: stored context_pct 17% but it measures 26%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -52,8 +52,8 @@ Updated 2026-12-07T19:19:59Z by runner 6000ae336d06 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 453 of 736 (61.5%) · partial 275 · unstarted 8
-**Tasks merged (throughput only):** 813 of 955
+**Requirements verified:** 456 of 736 (62.0%) · partial 272 · unstarted 8
+**Tasks merged (throughput only):** 813 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -62,7 +62,7 @@ Updated 2026-12-07T19:19:59Z by runner 6000ae336d06 (manual).
 | businesses | 35 | 22 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
 | consent | 27 | 8 | 0 | 35 |
-| fees | 20 | 32 | 0 | 52 |
+| fees | 21 | 31 | 0 | 52 |
 | intake | 20 | 24 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
@@ -73,7 +73,7 @@ Updated 2026-12-07T19:19:59Z by runner 6000ae336d06 (manual).
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 22 | 30 | 3 | 55 |
+| security | 24 | 28 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
@@ -96,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T222 (lease until 2026-12-07T21:55:27Z)
+- T222 (lease until 2026-12-07T22:20:31Z)
 - lane 2: T851 (lease until 2026-12-07T22:11:14Z)
 
 ## Last usage reading
