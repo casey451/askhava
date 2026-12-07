@@ -26634,6 +26634,11 @@
      "at": "2026-12-07T10:58:41Z",
      "attempt": 6,
      "note": "debug; done: app-clock license seed, named rows, afterAll timeout; full e2e locally fails J4 step 2 owner step-up (2/2 runs); next: late-only run with trace; tests: e2e 291 pass 1 fail; turns: 75"
+    },
+    {
+     "at": "2026-12-07T11:07:33Z",
+     "attempt": 6,
+     "note": "fix round; done: found CI causes (whos_calling row of earlier journey; owner step-up limiter 5/session 10/IP per hour; app-clock license seed); next: late e2e + a11y j4 runs; tests: late e2e 12 pass 1"
     }
    ],
    "wip_used": true,
@@ -161347,7 +161352,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T11:02:15Z",
+ "updated_at": "2026-12-07T11:07:33Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161445,8 +161450,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "56995d67cfebb5484ae7ff16f4fe8d58578d8f73",
- "starter": "manual",
+ "runner_sha": "3fbf286e608cedb0f9bbb14e5881bab498c6f230",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "a16e11775962f03c2f4732087bef40e4e7937a87",
