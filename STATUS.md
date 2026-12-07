@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T23:14:34Z by runner eabfdc23c284 (actions).
+Updated 2026-12-07T23:15:43Z by runner 29bfd3826ca2 (manual).
 
 **Building: T851 in progress since 22:24Z; 814 of 955 done; week 33% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-07T23:14:34Z by runner eabfdc23c284 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T851 claimed 22:24Z, lease until 02:11Z; lane 3: T548 claimed 22:41Z, lease until 02:13Z
 - **Week:** 33% used, 125.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:13Z, 1 min before this update
+- **Last run:** 23:13Z, 2 min before this update
 - **Keeper:** last ran 23:11Z, next wake 02:12Z
 
 ## Needs attention
@@ -25,7 +25,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
 Ci failed at step: All five jobs passed
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+47 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+48 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -63,7 +63,7 @@ Ci failed at step: All five jobs passed
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 456 of 736 (62.0%) · partial 272 · unstarted 8
+**Requirements verified:** 451 of 736 (61.3%) · partial 277 · unstarted 8
 **Tasks merged (throughput only):** 814 of 955
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -72,7 +72,7 @@ Ci failed at step: All five jobs passed
 | ai | 12 | 14 | 3 | 29 |
 | businesses | 35 | 22 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
-| consent | 27 | 8 | 0 | 35 |
+| consent | 24 | 11 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 20 | 24 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
@@ -82,7 +82,7 @@ Ci failed at step: All five jobs passed
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 28 | 28 | 0 | 56 |
+| quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 28 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
