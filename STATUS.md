@@ -1,24 +1,27 @@
 # Ask Hava build status
 
-Updated 2026-12-07T13:35:59Z by runner 0322fd843cf3 (actions).
+Updated 2026-12-07T13:40:41Z by runner 3ba00c15376d (actions).
 
-**Building: T568 in progress since 12:20Z; 811 of 954 done; week 30% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 13:40Z; 811 of 954 done; week 30% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 811 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T568 claimed 12:20Z, lease until 16:12Z
+- **Lane:** idle since 13:40Z (no task in progress)
 - **Week:** 30% used, 134.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:22Z, 13 min before this update
+- **Last run:** 13:40Z, 0 min before this update
 - **Keeper:** last ran 12:45Z, next wake 15:46Z
 
 ## Needs attention
 - BLOCKED T119: over budget: Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5714): noNewText allows rows only for homeowners whose vault contact predates the switch; seedCooling dates the ROC check by app clock; ownerHome steps up only for new session or after 3 of 5 minutes; afterAll restore timeout 180 s. Local: e2e late project 13 passed, Ally late j3_keyboard/j4_keyboard 2 passed, tsc and eslint clean. NOT run: prehandin.sh, prehandin.sh --ally, intake_order_paths spec, fresh reviewer.; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
+- BLOCKED T568: over budget: runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rules failed: app/server/tests/page_pick_done_text.rs: SQL outside the query macros: `query`, `query_scalar` (tests/integration/tests/architecture_migrations.rs:791). Fix: use the query macros (or the allowed form) in the new test. Reviewer approved 3ba00c15376d47a57aa905ea3f96432a91f5f951 with no findings; worker budget was stop.; the last pre-hand-in gate before it: runner smoke red on 3ba00c15376d (bash scripts/smoke.sh, D-3530):
+test result: ok. 3 passed; 0 failed; 0 ignored;; split the task or fix the plan, then run `python3 -m runner --requeue T568 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+40 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+42 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 2 | 79 min | 13:40Z | runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rule |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | done | 6 | 68 min | 12:33Z | PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md |
 | T863 | portals and site: the pick code goes by email when texting i | done | 7 | 63 min | 11:30Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 6 | 55 min | 11:25Z | Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5 |
@@ -44,7 +47,7 @@ Updated 2026-12-07T13:35:59Z by runner 0322fd843cf3 (actions).
 | T863 | portals and site: the pick code goes by email when texting i | QUEUED | 1 | 97 min | 19:46Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 2 | 41 min | 17:23Z |  |
 | T567 | Confirm press records the FEE-015 authorization for a busine | BLOCKED | 1 | 39 min | 17:14Z |  |
-| T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 1 | 6 min | 16:06Z | PLAN GAP: outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_ |
+| T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 1 | 6 min | 16:06Z |  |
 | T539 | site (harness): mount `POST /request/photos` behind its guar | done | 1 | 88 min | 15:50Z |  |
 | T535 | intake (harness): the chat-only consent exemption goes (T801 | done | 1 | 72 min | 15:29Z |  |
 | T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 1 | 67 min | 15:21Z |  |
@@ -98,7 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T568 (lease until 2026-12-07T16:12:18Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T823", "at": "2026-12-07T12:33:48Z", "cache_read_input_tokens": 2713661, "output_tokens": 29062, "cache_creation_input_tokens": 124505, "input_tokens": 105}
+- {"task": "T568", "at": "2026-12-07T13:40:36Z", "cache_read_input_tokens": 16361683, "output_tokens": 72442, "input_tokens": 263, "cache_creation_input_tokens": 265726}
