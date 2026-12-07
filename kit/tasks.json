@@ -40026,7 +40026,7 @@
    "id": "T577",
    "slug": "notice-hold-away-busy-links",
    "title": "server and messaging: Hold, Away, Busy and Pause links in the business-notice emails",
-   "goal": "Plan change D-6754 (Fable's GROK-PF5 ruling 4, BIZ-038): the Hold, Away, Busy and Pause action-link handlers exist (`app/server/src/action_links.rs:585`, `:589` to `:591`), but production mints only Quote, Confirm and Approve links (`app/server/src/lib.rs:2732`), so no delivered email carries the others. Add \"Hold for 2 more hours\" (PICK-043, `ActionKind::Hold`, the pick as object) to the pick-notice and Confirm-reminder emails, and \"Away\" (BIZ-034), \"Busy\" and \"Pause\" (BIZ-028) to the job-card email: each link minted in `NoticeChecks` (`app/server/src/lib.rs:2647`, the mint lines owned here) by `mint_action_link` for the recipient member, beside the existing Confirm mint (`:2738`), with the existing expiry, one-use and scope rules; `messaging` renders the links it is handed and never mints. The words are new keys in `app/messaging/templates/en.json` and `es.json` (Spanish `\"draft\": true`); its customer copy goes through the copy panel. A new method on `SendChecks`, `IntentStripe` or `PaymentsAdapter` gets a provided default body (as `read_refund`, `app/adapters/src/payments.rs:418`, and `pick_email`, `app/messaging/src/business_notices.rs:139`); never a required method. Tests in the new `tests/integration/tests/notice_action_links.rs`: each email carries its links for its recipient only; following each through the served route holds, sets Away or Busy, or pauses, with no release or charge; a wrong member's link is refused. Fake data only. Update `app/messaging/CLAUDE.md` and `docs/decisions.md`.",
+   "goal": "Plan change D-6754 (Fable's GROK-PF5 ruling 4, BIZ-038): the Hold, Away, Busy and Pause action-link handlers exist (`app/server/src/action_links.rs:585`, `:589` to `:591`), but production mints only Quote, Confirm and Approve links (`app/server/src/lib.rs` lines 2057, 2738 and 3164), so no delivered email carries the others. Add \"Hold for 2 more hours\" (PICK-043, `ActionKind::Hold`, the pick as object) to the pick-notice and Confirm-reminder emails, and \"Away\" (BIZ-034), \"Busy\" and \"Pause\" (BIZ-028) to the job-card email: each link minted in `NoticeChecks` (`app/server/src/lib.rs:2647`, the mint lines owned here) by `mint_action_link` for the recipient member, beside the existing Confirm mint (`:2738`), with the existing one-use and scope rules; Away, Busy and Pause links end with the card's quote window, Hold with the Accept-by time; `messaging` renders the links it is handed and never mints. The words are new keys in `app/messaging/templates/en.json` and `es.json` (Spanish `\"draft\": true`): each link's words are their own `{brand_short}:` key using only `{link}`, so the unowned `app/messaging/src/tests/template_registry.rs` needs no new placeholder; its customer copy goes through the copy panel. A new method on `SendChecks`, `IntentStripe` or `PaymentsAdapter` gets a provided default body (as `read_refund`, `app/adapters/src/payments.rs:418`, and `pick_email`, `app/messaging/src/business_notices.rs:139`); never a required method. Pass the links through new default-bodied `SendChecks` methods; add no `PickEmail` field and keep `server::pick_email`'s signature. Tests in the new `tests/integration/tests/notice_action_links.rs`: each email carries its links for its recipient only; following each through the served route holds, sets Away or Busy, or pauses, with no release or charge; a wrong member's link is refused. Fake data only. Update `app/messaging/CLAUDE.md` and `docs/decisions.md`.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -40043,7 +40043,8 @@
     "T945",
     "T950",
     "T959",
-    "T994"
+    "T994",
+    "T578"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -40071,7 +40072,8 @@
    "tests": [],
    "decisions": [
     "D-6754",
-    "D-6758"
+    "D-6758",
+    "D-6783"
    ],
    "cites": [],
    "budget": {
@@ -40879,10 +40881,68 @@
    "acceptance": "All 36 original vectors plus positive registered source and new assembled tests pass; each barrier race at least 3 runs. Preserve B02 and live ROC proofs. Record positive evidence and exact zero forbidden effects; no provider/network outside fake stand-ins. Assert owner provisioning and signup positives and zero unregistered source rows; missing source registration or signed HTTP/guard proof blocks T237/Gate C. No existing test edited. Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded)."
   },
   {
+   "id": "T632",
+   "slug": "conversation-email-send",
+   "title": "privacy and messaging: a send-time reader of her conversation address and an email route to it",
+   "goal": "Plan change D-6778 (Fable's GROK-PF8 ruling 3; PICK-030, D-050): PICK-030 (`docs/spec/quotes-pick.md`) sends T578's opted-out emails \"to an address from her own conversation\" (`privacy.conversation_email`, T862), but that table's only readers are the `(Picks, PickCode)` gate and her own-record read (`app/privacy/src/conversation_email.rs`), and the email outbox sends a homeowner email only to `privacy.contact.email` (`EmailTo::Homeowner`, `app/messaging/src/email.rs`), which holds the page-pick address (D-050). Add a send-time reader of `privacy.conversation_email` under a new `(Messaging, Send)` grant (the grant in `app/privacy/src/models.rs`), and an `EmailTo` arm routing to it; no address drops the email with an IDs-only audit row; never `privacy.contact.email`. The read runs at send time on a connection outside any transaction, as the vault's other reads do; the audit purpose is the new grant's, never `(Picks, PickCode)`. The existing `EmailTo` arms and every existing reader keep their behaviour and signatures. T578 routes its two opted-out pick emails through this arm. Tests in the new `tests/integration/tests/conversation_email_send.rs` (PostgreSQL, fake example.com addresses only): an email queued to the new arm goes to the conversation address, never the contact email when both exist; no conversation address sends nothing and writes one IDs-only audit row; the read is audited under the new grant; an `EmailTo::Homeowner` email still goes to the contact email. Never weaken or edit a test you do not own. Fake data only. Update `app/privacy/CLAUDE.md`, `app/messaging/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "privacy",
+   "deps": [
+    "T126",
+    "T862",
+    "T924",
+    "T816",
+    "T685",
+    "T537"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/privacy/src/conversation_email.rs",
+    "app/privacy/src/models.rs",
+    "app/messaging/src/email.rs",
+    "tests/integration/tests/conversation_email_send.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/code-docs.md",
+    "docs/spec/quotes-pick.md"
+   ],
+   "requirements": [
+    "PICK-030"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6778",
+    "D-050"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 300,
+    "context_pct": 18
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T632-conversation-email-send",
+   "prompt": "kit/prompts/T632.md",
+   "acceptance": "`cargo test -p askhava-integration --test conversation_email_send` passes against PostgreSQL; every privacy, vault and email-outbox suite passes unchanged; full Ci, Twin and Ally pass. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. T578 and T947 depend on this task."
+  },
+  {
    "id": "T578",
    "slug": "opted-out-pick-emails",
    "title": "messaging and server: an opted-out homeowner's \"<n> YES\" gets PICK-030's Terms-line and pick-confirmation emails",
-   "goal": "Plan change D-6759 (Fable's GROK-PF5 addendum; PICK-030, CON-013, D-1612 (2), D-5670): messaging and server: an opted-out homeowner's '<n> YES' sends, to her conversation address only, the Terms-line email with a one-time Pick button (before the Terms line) or the pick-confirmation email (after a pick), in English and Spanish, replacing the wrote-again follow-up on those branches; never a text. Today `opted_out_yes` (`app/picks/src/email_code.rs:207`) and `answer_opted_out_pick` (`app/intake/src/text_pick_reply.rs:82`) store the pick and send nothing, and `wrote_again` (`app/server/src/inbound_text.rs:1024`) queues the wrote-again email for every such text (`docs/for-casey-review.md:3795`). In `inbound_text.rs`, `OptedOutYes::TermsFirst` queues the Terms-line email and `Picked` or `Same` the pick-confirmation email, through a new `messaging::api` function in the new `app/messaging/src/opted_out_pick_email.rs` (her conversation address read through the vault as `optout_email.rs` does, the homeowner footer, deduped per job and pick, an IDs-only audit row), in place of the wrote-again email; `Nothing` and every other listed text keep the wrote-again follow-up. The Pick button opens a served one-time page in the new `app/portals/src/email_pick_button.rs` whose POST picks through `picks::api` (`app/picks/src/email_code.rs`, owned) with PICK-016's Terms line accepted; the token is single-use and expires with the quote; no plaintext address or phone is stored. With no conversation address nothing is sent and the quote page shows the Terms line as today. Before claim the overseer's pre-claim scout names the single-use store for the button (an existing table, such as T863's email code attempts, preferred); a new migration or a file outside `owns` is a `PLAN GAP:`. Words are new keys in `app/messaging/templates/en.json` and `es.json` (Spanish `\"draft\": true`); the copy goes through the copy panel. Tests in the new `app/server/tests/opted_out_pick_emails.rs` through the served SMS route: before the Terms line one Terms email and no wrote-again email; tapping its button picks once and a second tap does nothing; after a pick one confirmation email; Spanish for a Spanish conversation; no address sends nothing; no text on any branch. Fake data only. Opus worker and review. Update `app/messaging/CLAUDE.md`, `docs/decisions.md` and `docs/for-casey-review.md` (the D-1612/D-5670 item closes; the Spanish drafts).",
+   "goal": "Plan change D-6759 (Fable's GROK-PF5 addendum; PICK-030, CON-013, D-1612 (2), D-5670): messaging and server: an opted-out homeowner's '<n> YES' sends, to her conversation address only, the Terms-line email with a one-time Pick button (before the Terms line) or the pick-confirmation email (after a pick), in English and Spanish, in place of the wrote-again follow-up on those branches when she has that address; never a text. Today `opted_out_yes` (`app/picks/src/email_code.rs:207`) and `answer_opted_out_pick` (`app/intake/src/text_pick_reply.rs:82`) store the pick and send nothing, and `wrote_again` (`app/server/src/inbound_text.rs:1024`) queues the wrote-again email for every such text (`docs/for-casey-review.md:3795`). In `inbound_text.rs`, `OptedOutYes::TermsFirst` queues the Terms-line email and `Picked` or `Same` the pick-confirmation email, through a new `messaging::api` function in the new `app/messaging/src/opted_out_pick_email.rs` (her conversation address read through T632's reader (`privacy.conversation_email`), never `privacy.contact.email`; the homeowner footer, deduped per job and pick, an IDs-only audit row). The wrote-again task is queued exactly as today. Its handler (`app/messaging/src/optout_email.rs`) skips, with an IDs-only audit row, when a pick-email task exists for the same inbox row and she has a conversation address; with no address it runs as today and the pick-email task sends nothing. `Nothing` and every other listed text keep the wrote-again follow-up unchanged. The Pick button opens a served one-time page under her quote token (for example `/q/{token}/pick-button/{button}`) in the new `app/portals/src/email_pick_button.rs` whose POST picks through `picks::api` (`app/picks/src/email_code.rs`, owned) with PICK-016's Terms line accepted; the token is single-use and expires with the quote; no plaintext address or phone is stored. A missing, used or expired button answers 200 on her own job or 303 to her quote page (`tests/security/tests/auth_matrix.rs`'s link probe), and its route gets a row in `docs/architecture.md` section 13. The button token is table-free: signed over job, quote number and issue time, it expires with the quote, and single use is enforced by refusing a POST once that job has a pick at or after the issue time; never a `picks.code_attempt` row (it would spend her PICK-013 and PICK-055 code sends). With no conversation address the pick-email task sends nothing, the wrote-again email goes as today, and the quote page shows the Terms line as today. A new migration or a file outside `owns` is a `PLAN GAP:`. Words are new keys in `app/messaging/templates/en.json` and `es.json` (Spanish `\"draft\": true`); the copy goes through the copy panel. Tests in the new `app/server/tests/opted_out_pick_emails.rs` through the served SMS route: before the Terms line one Terms email and no wrote-again email; tapping its button picks once and a second tap does nothing; after a pick one confirmation email; Spanish for a Spanish conversation; with no address no pick email and the wrote-again email as today; no text on any branch. Fake data only. Opus worker and review. Update `app/messaging/CLAUDE.md`, `docs/decisions.md` and `docs/for-casey-review.md` (the D-1612/D-5670 item closes; the Spanish drafts).",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -40894,7 +40954,8 @@
     "T299",
     "T382",
     "T402",
-    "T683"
+    "T683",
+    "T632"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -40911,7 +40972,8 @@
     "app/picks/src/email_code.rs",
     "app/messaging/templates/en.json",
     "app/messaging/templates/es.json",
-    "app/server/tests/opted_out_pick_emails.rs"
+    "app/server/tests/opted_out_pick_emails.rs",
+    "app/messaging/src/optout_email.rs"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -40926,13 +40988,16 @@
    "decisions": [
     "D-6759",
     "D-1612",
-    "D-5670"
+    "D-5670",
+    "D-6778",
+    "D-6781",
+    "D-6783"
    ],
    "cites": [],
    "budget": {
-    "files": 7,
+    "files": 8,
     "lines": 600,
-    "context_pct": 20
+    "context_pct": 24
    },
    "checks": [
     "Ci",
@@ -40944,71 +41009,10 @@
    "acceptance": "`cargo test -p askhava-server --test opted_out_pick_emails` passes; `opted_out_pick_route`, `email_pick_code`, `pick_code_by_email` and every wrote-again and opt-out suite pass unchanged; full Ci, Twin and Ally pass. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
   },
   {
-   "id": "T574",
-   "slug": "page-pick-fixtures-eligible",
-   "title": "tests (harness): served page-pick fixtures on ROC trades get an Active account and a fresh Active check, before T943's live lookup",
-   "goal": "Plan change D-6753 (Fable's GROK-PF5 ruling 3, on the T767 pattern, D-4897): T943 makes the served quote-page pick (`pick_flow`) look a ROC business up live, and with no source composed or an Unknown answer it admits only on a fresh daily Active check. The served page-pick suites listed in `owns` pick ROC trades (plumbing and the like) with bare business IDs and no `licensing.license_check` row, so after T943 their picks would be refused. This task changes only those fixtures: every business whose page pick is expected to go through gets an Active account and one fresh Active `licensing.license_check` row (`source` `roc`, `status` `active`, a fake license number, `list_date` today in Arizona, `checked_at` now), written through a public `businesses` or `licensing` call where one exists and otherwise by fixture SQL. No assertion, test name or expected value changes, and no test is added or removed; a case that needs the business Pending or unchecked keeps it so and is named in the report. No file under `app/*/src/` changes. The owns list was built by grep on main a16e117 (suites that drive `pick_flow_routes` or the `/code` step on a ROC trade), not a scratch run: before claim the worker runs those suites on main with T943's draft check stubbed in, or reads each, and a listed file that needs no change stays untouched; a served page-pick suite outside `owns` that needs the same fixture is a `PLAN GAP:` (split it into a follow-on if the list passes 12 files). Fake data only.",
-   "type": "harness",
-   "phase": 2,
-   "stage": "6",
-   "module": null,
-   "deps": [
-    "T126",
-    "T942"
-   ],
-   "model": "claude-opus-5-5",
-   "effort": "medium",
-   "reviewer_model": "claude-opus-5-5",
-   "review_areas": [
-    "harness"
-   ],
-   "owns": [
-    "app/server/tests/confirm_code_pick_binding.rs",
-    "tests/integration/tests/backup_choice.rs",
-    "tests/integration/tests/confirm_press_code.rs",
-    "tests/integration/tests/page_pick.rs",
-    "tests/integration/tests/pick_bound_forms.rs",
-    "tests/integration/tests/pick_code_limits.rs",
-    "tests/integration/tests/pick_contact_choice.rs",
-    "tests/integration/tests/pick_review_language.rs",
-    "tests/integration/tests/share_and_cant_take.rs",
-    "tests/integration/tests/tier_pick_pages.rs",
-    "tests/security/tests/page_pick_privacy.rs"
-   ],
-   "reads": [
-    "docs/code-docs.md",
-    "docs/spec/quotes-pick.md",
-    "app/picks/src/confirm.rs",
-    "app/licensing/src/own_record.rs"
-   ],
-   "requirements": [
-    "PICK-020"
-   ],
-   "tests": [],
-   "decisions": [
-    "D-6753",
-    "D-4897"
-   ],
-   "cites": [],
-   "budget": {
-    "files": 11,
-    "lines": 400,
-    "context_pct": 35
-   },
-   "checks": [
-    "Ci",
-    "Twin",
-    "Ally"
-   ],
-   "branch": "claude/task/T574-page-pick-fixtures-eligible",
-   "prompt": "kit/prompts/T574.md",
-   "acceptance": "Every listed suite passes on `main` with no assertion changed (the diff shows fixture lines only); each business whose page pick goes through has an Active account and a fresh Active `licensing.license_check` row; full Ci, Twin and Ally pass."
-  },
-  {
    "id": "T575",
    "slug": "text-pick-live-lookup",
    "title": "intake and picks: the text pick's live ROC lookup runs before the delivery's transaction",
-   "goal": "Plan change D-6753 (Fable's GROK-PF5 ruling 3; a Gate C blocker, Q01, D-6304): T943 wires the live ROC lookup to the quote-page pick only. This task wires it to the text pick: a \"<n> YES\" text reaches `text_pick_reply` inside the transaction `reply_in` opens (`app/intake/src/replies.rs:180`, `:292`), and also `app/intake/src/service.rs` and `picks::api::opted_out_yes` (`app/picks/src/email_code.rs:229`). The one throttled lookup moves before that transaction (before `replies.rs:180`), through T943's `LicenseSource` threaded through `replies.rs` and `service.rs`; no row lock is held over external HTTP; under the commit lock the pick revalidates the current account, quote binding and eligibility as T943's page path does. Active admits, Inactive refuses, Unknown uses the fresh daily Active fallback or refuses; no fee, waiting pick, notice or charge on refusal; a lawful handyman pick is not made ROC-dependent; idempotent replays and the opted-out YES behaviour (T578's emails) are kept. Tests in the new `tests/integration/tests/qjcl_q01_text_live_lookup.rs` through the assembled SMS route: the text vectors of `docs/handoff/drafts/TESTS-QJCL/qjcl_q01_live_lookup.rs.txt` (one lookup; fresh Active daily plus live Inactive refuses; Active permits; Unknown with and without a fresh daily Active; no side effects on refusal), for a plain and an opted-out YES. A text-pick suite that newly needs an Active check fixture is a `PLAN GAP:` before claim. Fake data only. Opus worker and review. Update `app/intake/CLAUDE.md` and `docs/decisions.md`.",
+   "goal": "Plan change D-6753 (Fable's GROK-PF5 ruling 3; a Gate C blocker, Q01, D-6304): T943 wires the live ROC lookup to the quote-page pick only. This task wires it to the text pick: a \"<n> YES\" text reaches `text_pick_reply` inside the delivery transaction `inbound` opens (`in_transaction`, `app/server/src/inbound_text.rs`; `reply_in`'s `app/intake/src/replies.rs:180` and `:292` are savepoints in it), and also `app/intake/src/service.rs` and `picks::api::opted_out_yes` (`app/picks/src/email_code.rs:229`). D-6780: `inbound` reads the candidate pick on its own connection, makes the one lookup before `in_transaction`, and passes the outcome value into intake. The source arrives as an optional request extension layered in `lib.rs`: no new `Webhooks` field, no process-wide static. Intake never names `LicenseSource`. No row lock is held over external HTTP; under the commit lock the pick revalidates the current account, quote binding and eligibility as T943's page path does. Active admits, Inactive refuses, Unknown without a fresh daily Active waits; D-6779: No source composed means no lookup; the stored-only rules apply. Unknown comes only from a failed lookup; without a fresh daily Active the pick waits: no pick, fee, notice or charge stored. A refused text pick gets no reply (the existing `None`, `app/intake/src/text_pick_reply.rs`); no fee, waiting pick, notice or charge on refusal; a lawful handyman pick is not made ROC-dependent; idempotent replays and the opted-out YES behaviour (T578's emails) are kept. Tests in the new `tests/integration/tests/qjcl_q01_text_live_lookup.rs` through the assembled SMS route: the text vectors of `docs/handoff/drafts/TESTS-QJCL/qjcl_q01_live_lookup.rs.txt` (one lookup; fresh Active daily plus live Inactive refuses; Active permits; Unknown with and without a fresh daily Active; no side effects on refusal), for a plain and an opted-out YES. Use the draft's vectors and fixture shape, but send each text through the route; the goal wins. Fake data only. Opus worker and review. Update `app/intake/CLAUDE.md` and `docs/decisions.md`.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -41028,6 +41032,7 @@
     "security"
    ],
    "owns": [
+    "app/server/src/inbound_text.rs",
     "app/intake/src/replies.rs",
     "app/intake/src/service.rs",
     "app/intake/src/text_pick_reply.rs",
@@ -41050,13 +41055,16 @@
    "decisions": [
     "D-6753",
     "D-6304",
-    "D-4897"
+    "D-4897",
+    "D-6779",
+    "D-6780",
+    "D-6783"
    ],
    "cites": [],
    "budget": {
-    "files": 5,
-    "lines": 500,
-    "context_pct": 20
+    "files": 6,
+    "lines": 600,
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -41071,7 +41079,7 @@
    "id": "T576",
    "slug": "backup-promotion-live-check",
    "title": "picks: backup promotion's live ROC check runs as a queued step outside any lock",
-   "goal": "Plan change D-6753 (Fable's GROK-PF5 ruling 3; a Gate C blocker, Q01, D-6304): `backup_choice` (`app/picks/src/backup_choice.rs:265`) runs on its callers' transactions (`confirm_reminders.rs:318`, `pick_ended.rs:109`, `cant_take.rs:151`, `business_left.rs:73`, `handlers.rs:529`), so a live lookup there would hold row locks over HTTP. Promotion commits with stored-only revalidation (T942's stored-evidence check) and queues one worker step; that step, in the new `app/picks/src/backup_live_check.rs`, makes the one throttled lookup through T943's `LicenseSource` outside any lock, then under the commit lock ends the promoted pick as ineligible (PICK-020) on Inactive, with no fee, charge or notice beyond PICK-020's; Active and Unknown with a fresh daily Active keep it; the step is idempotent on replay and skips a pick that moved on. The callers do not change; the step's registration is a composition line in the shared `app/server/src/lib.rs` and `picks::api`. Before claim the overseer runs a pre-claim scout on `main` (the queue kind and its registration, every caller's transaction, the PICK-020 end path) and records it as a plan change; the worker does not start before that. Tests in the new `tests/integration/tests/qjcl_q01_backup_live_check.rs`: the draft's backup vectors (`docs/handoff/drafts/TESTS-QJCL/qjcl_q01_live_lookup.rs.txt`), the lookup made with no lock held, Inactive ends the pick, Active keeps it, a replay does nothing twice. Fake data only. Opus worker and review. Update `app/picks/CLAUDE.md` and `docs/decisions.md`.",
+   "goal": "Plan change D-6753 (Fable's GROK-PF5 ruling 3; a Gate C blocker, Q01, D-6304): `backup_choice` (`app/picks/src/backup_choice.rs:265`) runs on its callers' transactions (`confirm_reminders.rs:318`, `pick_ended.rs:109`, `cant_take.rs:151`, `business_left.rs:73`, `handlers.rs:529`, and directly `confirm.rs:250` in `refused_at_confirm`), so a live lookup there would hold row locks over HTTP. Promotion commits with stored-only revalidation (T942's stored-evidence check) and queues one worker step; that step, in the new `app/picks/src/backup_live_check.rs`, makes the one throttled lookup through T943's `LicenseSource` outside any lock, then under the commit lock ends the promoted pick as ineligible (PICK-020) on Inactive; Active and Unknown with a fresh daily Active keep it; D-6779: No source composed means no lookup; the stored-only rules apply. Unknown comes only from a failed lookup; without a fresh daily Active the pick waits: no pick, fee, notice or charge stored. D-6782, for a promotion that has already committed: Unknown without a fresh daily Active, no source, a mode needing no ROC, or no bound ROC number keeps the pick (it still can't Confirm under the stored-only check). Inactive: the promoted pick ends ineligible (PICK-020), with no charge and no pick email after the end. The committed fee row and `pick_made` task are expected; the goal wins over the draft; the step is idempotent on replay and skips a pick that moved on. The callers do not change; the step's registration is a composition line in the shared `app/server/src/lib.rs` and `picks::api`. Before claim the overseer runs a pre-claim scout on `main` (the queue kind and its registration, every caller's transaction, the PICK-020 end path) and records it as a plan change; the worker does not start before that. Tests in the new `tests/integration/tests/qjcl_q01_backup_live_check.rs`: the draft's backup vectors (`docs/handoff/drafts/TESTS-QJCL/qjcl_q01_live_lookup.rs.txt`), the lookup made with no lock held, Inactive ends the pick, Active keeps it, a replay does nothing twice. Fake data only. Opus worker and review. Update `app/picks/CLAUDE.md` and `docs/decisions.md`.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -41110,7 +41118,10 @@
    "decisions": [
     "D-6753",
     "D-6304",
-    "D-4897"
+    "D-4897",
+    "D-6779",
+    "D-6782",
+    "D-6783"
    ],
    "cites": [],
    "budget": {
@@ -41125,7 +41136,7 @@
    ],
    "branch": "claude/task/T576-backup-promotion-live-check",
    "prompt": "kit/prompts/T576.md",
-   "acceptance": "`cargo test -p askhava-integration --test qjcl_q01_backup_live_check` passes; `backup_choice` and every reminder, pick-ended, can't-take and business-left suite pass unchanged; no lookup runs under a lock; full Ci, Twin and Ally pass. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "`cargo test -p askhava-integration --test qjcl_q01_backup_live_check` passes; `backup_choice`, the confirm-refused suite (`app/picks/src/tests/confirm_refused.rs`) and every reminder, pick-ended, can't-take and business-left suite pass unchanged; no lookup runs under a lock; full Ci, Twin and Ally pass. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
   },
   {
    "id": "T237",
@@ -41238,7 +41249,6 @@
     "T991",
     "T992",
     "T546",
-    "T574",
     "T575",
     "T576",
     "T577",
@@ -41306,7 +41316,8 @@
     "D-6760",
     "D-6753",
     "D-6754",
-    "D-6759"
+    "D-6759",
+    "D-6779"
    ],
    "cites": [
     "BUILD_BRIEF.md:196",
@@ -65837,10 +65848,62 @@
    "acceptance": "`tests/integration/tests/line_close_generation.rs` (TD-CALL-05, TD-CALL-27) passes against PostgreSQL: a close queued for line A, run after A closed another way and line B opened for the same job, leaves B open and sends B's business no notice; the close queued for B closes B exactly once; a line assigned at `queued_at` or at `queued_at + 5 s` closes and one at `+ 6 s` stays open; a payload with no `queued_at` still closes the job's open line once and a malformed one closes nothing; `tests/integration/tests/line_close_paths.rs` passes unchanged; C08 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6304: ChatGPT wrote this test file ahead (`docs/handoff/drafts/TESTS-CALLS/line_close_generation.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-CALLS/run-results-on-main.txt`: it compiles unchanged, every red fails on its assertion). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T933.md`; read it first; this goal, acceptance and the TD rows win over it. D-6343 (PF-NEXT8N): N10 \u2014 Clarify the existing stale-close assertion, not a new tolerance: B assigned strictly after `queued_at + 5 s` must remain open with no B notice when A's queued close runs; a replacement at or inside the inclusive five-second grace may close under the expressly accepted D-6295 residual (pin a replacement within grace, equality, +5 s and +6 s), with notice only for the row actually closed and dedupe on replay. A genuine B close closes B once; no closed row means no notice. Absent `queued_at` alone retains legacy behavior; explicit null, wrong type, unparseable timestamp and cutoff overflow fail closed as BAD_PAYLOAD with no close/notice. Preserve the existing queue timestamp, dedupe key, public close_line signature and other caller behavior; only the queued handler uses the bounded private-within-crate helper. Keep existing line_close_paths unchanged, no jobs\u2194calls dependency, no direct outbound notice. Evidence: `docs/decisions.md:3188`; `docs/handoff/drafts/TESTS-CALLS/line_close_generation.rs.txt:353\u2013416,421\u2013499`; `tests/integration/tests/line_close_paths.rs:210\u2013220,340\u2013373,400\u2013418,520\u2013546`. Keep all existing assertions and gates; this amendment adds proof and removes none; D-6239 applies to unchanged ahead-test copies. Implementation draft (D-6370, D-6209, D-6239): `docs/handoff/drafts/IMPL-D/T933.patch.txt` is ChatGPT's IMPL-D patch for this task (notes `docs/handoff/drafts/IMPL-D/NOTES-part1.md.txt`), written against main plus T862's branch and the IMPL drafts of its dependencies, so rebase it onto the real dependency code; write your own decision number. Overseer run: line_close_generation 12 passed; clippy clean; run cargo fmt (`docs/handoff/drafts/IMPL-D/run-results-part1.txt`). Check it against the goal, spec and TD rows; the goal and acceptance win over the draft, and correct a test only toward the spec."
   },
   {
+   "id": "T631",
+   "slug": "auto-confirm-fixture-eligible",
+   "title": "tests (harness): auto-confirm's signed-in business gets an Active account and a fresh Active ROC check, before T942's full Confirm check",
+   "goal": "Plan change D-6777 (Fable's GROK-PF8 ruling 2, on the T767 pattern, D-4897): T942 makes auto-confirm run the full Confirm check (`account_confirms`, D-4897's stored ROC check) before `charge_off_session`, and `tests/integration/tests/auto_confirm.rs` makes its `signed_in` business through `create(db, false, ..)` (Pending) with no `licensing.license_check` row on a `plumbing_repair` (ROC) job, so after T942 no charge would be tried and the TD-FEE-30 charge, decline and rerun assertions would fail. This task changes only that fixture: the `signed_in` business gets an Active account and one fresh Active `roc` `licensing.license_check` row (`status` `active`, a fake license number, `list_date` today in Arizona, `checked_at` at the test clock), written through a public `businesses` or `licensing` call where one exists and otherwise by fixture SQL; no assertion changes; passes on main. No test name or expected value changes, no test is added or removed, and no file under `app/*/src/` changes. Fake data only.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": null,
+   "deps": [
+    "T126",
+    "T127",
+    "T813"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "tests/integration/tests/auto_confirm.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/quotes-pick.md",
+    "app/picks/src/confirm.rs",
+    "app/licensing/src/own_record.rs"
+   ],
+   "requirements": [
+    "PICK-020"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6777",
+    "D-4897"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 1,
+    "lines": 80,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T631-auto-confirm-fixture-eligible",
+   "prompt": "kit/prompts/T631.md",
+   "acceptance": "`cargo test -p askhava-integration --test auto_confirm` passes on `main` with no assertion changed (the diff shows fixture lines only); the `signed_in` business has an Active account and one fresh Active `roc` `licensing.license_check` row; full Ci, Twin and Ally pass. T942 depends on this task."
+  },
+  {
    "id": "T942",
    "slug": "current-quote-eligibility",
    "title": "quotes and picks: current trade eligibility and lawful handyman Confirm",
-   "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, Q02+Q03, a Gate C blocker). Centralize current per-job eligibility at quote submit/read-back, selection and Confirm (including retry, backup promotion and auto-confirm): use current Active account, holder, category and every candidate job type, current ROC class/freshness and agency attestation, not the historic card alone. Under D-6304 the quote mode controls: only a city-list-matched, current-standing handyman card for a catalog-allowed job, certified, total/top under $1,000, no permit, gas, smoke-alarm or fire-sprinkler work needs no ROC. All other ROC-category quotes retain D-4897 freshness. Recheck inside the transaction that admits the action, before charge, fee or notice. Use quote_rules/intake, picks place/backup and Confirm moves; keep refusals and positive controls. Fix the removed-ROC fixtures on unchanged main and observe the intended red assertions before changing product code. Files: `app/quotes/src/quote_rules.rs`, `app/quotes/src/intake.rs`, `app/quotes/src/api.rs`, `app/picks/src/service.rs`, `app/picks/src/backup_choice.rs`, `app/portals/src/confirm_moves.rs`, `app/server/tests/qjcl_q02_current_eligibility.rs`, `app/server/tests/qjcl_q03_handyman_confirm.rs`, `app/quotes/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP. D-6753: at quote submit and selection, refuse only on stored contrary evidence (account row not Active, paused attestation, removed class or holder, latest stored check not Active). A missing row is not refused there; ROC freshness stays at Confirm (D-4897) and the live lookup is T943's. T942 edits no fixture. Auto-confirm runs the full Confirm check before `charge_off_session` (`app/picks/src/auto_confirm.rs`, owned).",
+   "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, Q02+Q03, a Gate C blocker). Centralize current per-job eligibility at quote submit/read-back, selection and Confirm (including retry, backup promotion and auto-confirm): use current Active account, holder, category and every candidate job type, current ROC class/freshness and agency attestation, not the historic card alone. Under D-6304 the quote mode controls: only a city-list-matched, current-standing handyman card for a catalog-allowed job, certified, total/top under $1,000, no permit, gas, smoke-alarm or fire-sprinkler work needs no ROC. All other ROC-category quotes retain D-4897 freshness. Recheck inside the transaction that admits the action, before charge, fee or notice. Use quote_rules/intake, picks place/backup and Confirm moves; keep refusals and positive controls. Files: `app/quotes/src/quote_rules.rs`, `app/quotes/src/intake.rs`, `app/quotes/src/api.rs`, `app/picks/src/service.rs`, `app/picks/src/backup_choice.rs`, `app/portals/src/confirm_moves.rs`, `app/server/tests/qjcl_q02_current_eligibility.rs`, `app/server/tests/qjcl_q03_handyman_confirm.rs`, `app/quotes/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP. D-6776 (replaces D-6753's account clause): at quote submit and selection, refuse only on stored contrary evidence: account row Paused, Removed, Needs review or Waitlist; paused attestation; removed class or holder. A Pending or missing row and the latest stored check are not refused at submit or selection; Confirm keeps `account_confirms` and D-4897, and the live lookup is T943's. T942 edits no fixture; `tests/integration/tests/auto_confirm.rs`'s `signed_in` business is made Active with a fresh Active check by T631 first (D-6777). Auto-confirm runs the full Confirm check before `charge_off_session` (`app/picks/src/auto_confirm.rs`, owned).",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -65875,7 +65938,8 @@
     "T664",
     "T689",
     "T927",
-    "T568"
+    "T568",
+    "T631"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -65936,7 +66000,10 @@
     "D-5017",
     "D-6239",
     "D-6440",
-    "D-6753"
+    "D-6753",
+    "D-6776",
+    "D-6777",
+    "D-6783"
    ],
    "cites": [],
    "budget": {
@@ -65951,13 +66018,13 @@
    ],
    "branch": "claude/task/T942-current-quote-eligibility",
    "prompt": "kit/prompts/T942.md",
-   "acceptance": "Paused pest and removed-class submit/Confirm refuse without a new quote, charge, release or notice; unaffected eligible trade and valid handyman Confirm succeed; all $1,000, missing certification, city mismatch, gas and permit controls refuse. The removed-ROC fixture is fixed: use ChatGPT's corrected `docs/handoff/drafts/TESTS-GATEC2/qjcl_q02_current_eligibility.rs.txt` (run on main, `TESTS-GATEC2/run-results-on-main.txt`: the paused-pest and removed-class vectors fail on their assertions, both controls pass) in place of the TESTS-QJCL copy. Exercise page/text/backup/auto-confirm through common admission, not just the helper. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `app/server/tests/qjcl_q02_current_eligibility.rs`, `app/server/tests/qjcl_q03_handyman_confirm.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-QJCL/qjcl_q02_current_eligibility.rs.txt`, `docs/handoff/drafts/TESTS-QJCL/qjcl_q03_handyman_confirm.rs.txt`), and the overseer ran them on main (`docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6753: `docs/handoff/drafts/TESTS-GATEC2/qjcl_q02_current_eligibility.rs.txt` is the only q02 source (its covered control passes on 739961b; the TESTS-QJCL q02 copy and its d808b92 result are history); q03 stays the TESTS-QJCL copy. \"The removed-ROC fixture is fixed\" means that draft's own fixture only; no other test file changes. Auto-confirm with stored contrary evidence charges nothing."
+   "acceptance": "Paused pest and removed-class submit/Confirm refuse without a new quote, charge, release or notice; unaffected eligible trade and valid handyman Confirm succeed; all $1,000, missing certification, city mismatch, gas and permit controls refuse. q02's only source is ChatGPT's corrected `docs/handoff/drafts/TESTS-GATEC2/qjcl_q02_current_eligibility.rs.txt` (run on main, `TESTS-GATEC2/run-results-on-main.txt`: the paused-pest and removed-class vectors fail on their assertions, both controls pass). Exercise page/text/backup/auto-confirm through common admission, not just the helper. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `app/server/tests/qjcl_q02_current_eligibility.rs`, `app/server/tests/qjcl_q03_handyman_confirm.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-GATEC2/qjcl_q02_current_eligibility.rs.txt`, `docs/handoff/drafts/TESTS-QJCL/qjcl_q03_handyman_confirm.rs.txt`), and the overseer ran them on main (`docs/handoff/drafts/TESTS-GATEC2/run-results-on-main.txt`, `docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6753: `docs/handoff/drafts/TESTS-GATEC2/qjcl_q02_current_eligibility.rs.txt` is the only q02 source (its covered control passes on 739961b; the TESTS-QJCL q02 copy and its d808b92 result are history); q03 stays the TESTS-QJCL copy. No test file outside `owns` changes. Auto-confirm with stored contrary evidence charges nothing."
   },
   {
    "id": "T943",
    "slug": "live-license-at-pick",
    "title": "picks: wire one live ROC lookup into actual pick paths",
-   "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, Q01, a Gate C blocker). After T942, wire check_at_pick to the common production page, text and backup-promotion paths for actual ROC quote modes, using an injectable real LicenseSource at composition. One throttled live lookup before the pick commits, no row lock over external HTTP; revalidate current account, quote binding and eligibility under the commit lock. Active admits, Inactive refuses, Unknown uses the specified fresh daily Active fallback or wait/refusal. No fee, waiting pick, notice or charge on refusal; lawful handyman is not made ROC-dependent. Use service, backup and orchestration callers; preserve idempotent replays and the stored-only Confirm check. Any required stand-in edit is a separate harness plan gap. Files: `app/picks/src/service.rs`, `app/picks/src/backup_choice.rs`, `app/picks/src/confirm.rs`, `app/portals/src/pick_flow.rs`, `app/intake/src/text_pick_reply.rs`, `app/server/src/lib.rs`, `app/picks/src/api.rs`, `tests/integration/tests/qjcl_q01_live_lookup.rs`, `app/picks/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP. D-6753: narrowed to the page path (`pick_flow`): the one lookup runs in the caller before the transaction; the picks entry-point signatures don't change; the composed source is optional, so existing app builders still compile. The text-pick lookup is T575's and backup promotion's is T576's (the draft's text and backup vectors move to their tests); served page-pick fixtures on ROC trades are T574's.",
+   "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, Q01, a Gate C blocker). After T942, wire check_at_pick to the common production page, text and backup-promotion paths for actual ROC quote modes, using an injectable real LicenseSource at composition. One throttled live lookup before the pick commits, no row lock over external HTTP; revalidate current account, quote binding and eligibility under the commit lock. Active admits, Inactive refuses, Unknown uses the specified fresh daily Active fallback or wait/refusal. No fee, waiting pick, notice or charge on refusal; lawful handyman is not made ROC-dependent. Use service, backup and orchestration callers; preserve idempotent replays and the stored-only Confirm check. Any required stand-in edit is a separate harness plan gap. Files: `app/picks/src/service.rs`, `app/picks/src/backup_choice.rs`, `app/picks/src/confirm.rs`, `app/portals/src/pick_flow.rs`, `app/server/src/lib.rs`, `app/picks/src/api.rs`, `tests/integration/tests/qjcl_q01_live_lookup.rs`, `app/picks/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP. D-6753: narrowed to the page path (`pick_flow`): the one lookup runs in the caller before the transaction; the picks entry-point signatures don't change; the composed source is optional, so existing app builders still compile: `pick_flow_routes<V>`, `PickCodeKeys<V>`, `server::pick_code_keys` and the `RouterParts` 4-tuple keep their signatures; the source is held type-erased inside `PickCodeKeys` and set by a builder method. D-6779: No source composed means no lookup; the stored-only rules apply. Unknown comes only from a failed lookup; without a fresh daily Active the pick waits: no pick, fee, notice or charge stored. The text-pick lookup is T575's and backup promotion's is T576's (the draft's text and backup vectors move to their tests); served page-pick suites compose no source, so they need no fixture (T574 is retired, D-6779).",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -66050,7 +66117,9 @@
     "D-6342",
     "D-6440",
     "D-6753",
-    "D-6758"
+    "D-6758",
+    "D-6779",
+    "D-6783"
    ],
    "cites": [],
    "budget": {
@@ -66065,7 +66134,7 @@
    ],
    "branch": "claude/task/T943-live-license-at-pick",
    "prompt": "kit/prompts/T943.md",
-   "acceptance": "Keep passing pure pins. The page, text and backup production vectors are BLOCKED on main: add an injectable live-source seam, convert them into executable real-path tests (one lookup, fresh Active daily + live Inactive refuses; Active permits; Unknown with and without fresh daily Active; no side effects on refusal). Do not count pins as production proof. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/qjcl_q01_live_lookup.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-QJCL/qjcl_q01_live_lookup.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6323: to keep the prompt under its context limit, read on demand (not preloaded): `docs/handoff/drafts/CR-QJCL/CR-QJCL-findings.md` (Q01) and `docs/handoff/drafts/TESTS-QJCL/TESTS-QJCL-HANDOFF.md`. `app/server/src/lib.rs` is a shared path and is not preloaded: read and change only the composition function you need. D-6342: W08 carrier-only provenance is mandatory before live ROC lookup/pick; preserve browser collision denial and genuine carrier control; rerun webchat_w08_carrier_provenance and original Q01 suite unchanged."
+   "acceptance": "Keep passing pure pins. The page and tier-page production vectors are BLOCKED on main (the text and backup vectors are T575's and T576's): add an injectable live-source seam, convert them into executable real-path tests (one lookup, fresh Active daily + live Inactive refuses; Active permits; Unknown with and without fresh daily Active; no side effects on refusal). Do not count pins as production proof. D-6779: the production builder always composes the source from `settings.license_base_url()`; one test drives the production-composed app and sees the lookup. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/qjcl_q01_live_lookup.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-QJCL/qjcl_q01_live_lookup.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6323: to keep the prompt under its context limit, read on demand (not preloaded): `docs/handoff/drafts/CR-QJCL/CR-QJCL-findings.md` (Q01) and `docs/handoff/drafts/TESTS-QJCL/TESTS-QJCL-HANDOFF.md`. `app/server/src/lib.rs` is a shared path and is not preloaded: read and change only the composition function you need. D-6342: W08 carrier-only provenance is mandatory before live ROC lookup/pick; preserve browser collision denial and genuine carrier control; rerun webchat_w08_carrier_provenance and original Q01 suite unchanged."
   },
   {
    "id": "T944",
@@ -66415,7 +66484,8 @@
     "T945",
     "T946",
     "T977",
-    "T993"
+    "T993",
+    "T632"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -66489,7 +66559,8 @@
     "D-6404",
     "D-6440",
     "D-6574",
-    "D-6756"
+    "D-6756",
+    "D-6778"
    ],
    "cites": [],
    "budget": {
