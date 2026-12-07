@@ -846,7 +846,7 @@ where
         .await
         .map_err(|_| failed("homeowner"))?;
     let Some(owner) = owner.filter(|_| !paused) else {
-        return Ok(Start::Line(CODE_UNAVAILABLE, false));
+        return Ok(Start::Line(CANT_TEXT, false));
     };
     let now = flow.clock.now();
     let window = send_window(&mut db, &keys.vault, owner.contact, now)
@@ -892,19 +892,32 @@ async fn route_code<V: VerifyAdapter>(
     if !opted_out && before_gate {
         return Ok(Start::Line(CODE_UNAVAILABLE, false));
     }
-    route_off_text(flow, db, (keys, ip), ids, (opted_out, tapped)).await
+    let refused = if before_gate {
+        CANT_TEXT
+    } else {
+        CODE_UNAVAILABLE
+    };
+    route_off_text(
+        flow,
+        db,
+        (keys, ip),
+        ids,
+        (opted_out.then_some(refused), tapped),
+    )
+    .await
 }
 
 /// PICK-029, PICK-013, SEC-014, TD-PICK-76, D-6749: with texting off, her conversation address
 /// first, behind the same per-IP send limit and `CAPPED` line (with the form) as the SMS path; with
-/// none, the call offer (no send, so not counted) or, on her tap, the counted call. Opted out with
-/// no address: nothing to send.
+/// none, the call offer (no send, so not counted) or, on her tap, the counted call. Opted out
+/// (`opted_out` holds the refusal line: `CANT_TEXT` before Gate C, as before T863, else
+/// `CODE_UNAVAILABLE`) with no address: that line, nothing sent.
 async fn route_off_text<V: VerifyAdapter>(
     flow: &PickFlow<V>,
     db: &mut sqlx::PgConnection,
     (keys, ip): (&PickCodeKeys<V>, IpAddr),
     ids: (Uuid, Uuid),
-    (opted_out, tapped): (bool, bool),
+    (opted_out, tapped): (Option<PageLine>, bool),
 ) -> Result<Start, StatusCode> {
     let when = (flow.clock.now(), keys.threshold);
     let code_keys = keys.code_keys();
@@ -918,8 +931,8 @@ async fn route_off_text<V: VerifyAdapter>(
         let sent = send_email_code(db, (code_keys.verify, code_keys.secret), ids, &to, when).await;
         return Ok(delivery(sent, CodeChannel::Email));
     }
-    if opted_out {
-        return Ok(Start::Line(CODE_UNAVAILABLE, false));
+    if let Some(line) = opted_out {
+        return Ok(Start::Line(line, false));
     }
     if !tapped {
         return Ok(Start::Delivery(CALL_OFFER, false, Some(CodeChannel::Call)));
@@ -1229,7 +1242,7 @@ const CODE_SENT: PageLine = (
     "code-sent",
     "We texted a 6-digit code to your phone. Type it below to finish your pick.",
 );
-/// A paused job or a number that can't be texted (CON-029, QH-003).
+/// The code went by email (PICK-029).
 const EMAIL_SENT: PageLine = (
     "code-sent",
     "We emailed you a 6-digit code. Enter it below to finish your pick.",
@@ -1250,6 +1263,7 @@ const CALL_UNAVAILABLE: PageLine = (
     "pick-not-open",
     "We can't place the call right now. Calls stop at night and after a daily limit.",
 );
+/// A paused job, or before Gate C a number that can't be texted (CON-029, QH-003, TD-PICK-46).
 const CANT_TEXT: PageLine = (
     "pick-not-open",
     "We can't text your phone right now, so no code was sent and nothing was picked.",

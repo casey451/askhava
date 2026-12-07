@@ -394,7 +394,12 @@ async fn td_pick_76_opted_out_no_address_still_accepts_yes(pool: PgPool) {
     let (her, job, token) = ready(&mut db, 2).await;
     opted_out(&mut db).await;
     let before = traffic(&mut db, her).await;
-    let page = Page::new(&pool, token);
+    let early = Page::new(&pool, token.clone()).pick("2").await;
+    assert!(
+        early.contains("can&#39;t text your phone right now"),
+        "{early}"
+    );
+    let page = Page::with_gate(&pool, token, Some(ts(DAY)));
     let body = page.pick("2").await;
     assert_eq!(page.sends(), 0);
     assert!(!body.contains("Call me with the code instead"));
