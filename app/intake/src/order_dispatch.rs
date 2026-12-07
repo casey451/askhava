@@ -109,7 +109,7 @@ use askhava_quotes::api::Coverage;
 
 use crate::consent_guard::{TextKind, may_queue};
 use crate::conversation::{ADDRESS_CONTACT, name_address_open, queue_text};
-use crate::emergency::{Hazard, Urgency};
+use crate::emergency::{self, Hazard, Urgency};
 use crate::handlers::{PageReply, page_reply, queue_body, schedule_no_reply};
 use crate::matching::{
     Candidates, FitStep, KeywordReading, Reading, candidates, job_types_of, keyword_reading,
@@ -2965,6 +2965,74 @@ async fn ask_step<S: TimingSink>(
     })
 }
 
+/// INT-015, D-5400: the result of counting a screened, unusable reply.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Miss {
+    /// The one permitted re-ask.
+    First,
+    /// The second distinct miss; apply the step's fallback.
+    Second,
+    /// A replay or an address miss after the second; do not re-ask.
+    Later,
+}
+
+/// INT-015, PRIV-008: lock the homeowner and store at most two misses per question.
+/// The only values are fixed codes and opaque inbox IDs in the marker keys, never reply words.
+pub(crate) async fn count_miss(
+    tx: &mut PgConnection,
+    (msg, id): (&TextIn<'_>, Uuid),
+    question: &str,
+) -> Result<Miss, IntakeError> {
+    let (homeowner, _) = models::conversation_state(tx, id)
+        .await?
+        .ok_or(IntakeError::UnknownRequest)?;
+    models::lock_homeowner(tx, homeowner).await?;
+    let first = format!("{question}_miss_first");
+    let second = format!("{question}_miss_second");
+    let seen = format!("{question}_miss.{}", msg.inbox_id.simple());
+    if models::latest_answer(tx, id, &seen).await?.is_some()
+        || models::latest_answer(tx, id, &second).await?.is_some()
+    {
+        return Ok(Miss::Later);
+    }
+    let (key, result) = if models::latest_answer(tx, id, &first).await?.is_some() {
+        (&second, Miss::Second)
+    } else {
+        (&first, Miss::First)
+    };
+    models::insert_plain(tx, id, (key, "miss"), msg.received_at).await?;
+    models::insert_plain(tx, id, (&seen, "miss"), msg.received_at).await?;
+    Ok(result)
+}
+
+/// INT-030, INT-006, D-5400: feed the existing answer handlers their canonical fallback on
+/// the second miss. Preserve the original inbox ID and time; no synthetic text is retained.
+async fn bounded_answer<'a>(
+    tx: &mut PgConnection,
+    request: (&TextIn<'a>, Uuid),
+    open: Open,
+) -> Result<Option<TextIn<'a>>, IntakeError> {
+    let (msg, _) = request;
+    let (question, fallback, usable) = match open {
+        Open::HowSoon => (
+            HOW_SOON,
+            "not sure",
+            emergency::urgency(msg.inbound.words).is_some(),
+        ),
+        Open::Choice => (CHOICE, "2", emergency::choice(msg.inbound.words).is_some()),
+        _ => return Ok(Some(*msg)),
+    };
+    let mut answer = *msg;
+    if !usable {
+        match count_miss(tx, request, question).await? {
+            Miss::First => {}
+            Miss::Second => answer.inbound.words = fallback,
+            Miss::Later => return Ok(None),
+        }
+    }
+    Ok(Some(answer))
+}
+
 /// INT-043, INT-030, INT-006, INT-029, INT-039: her reply read as the open step's answer after
 /// step 5, through the step's own function. An unreadable answer gets the question again; an
 /// answer that leaves no question open (2 or 3, the day, the choice, a night count of 0) goes on
@@ -2976,7 +3044,7 @@ async fn timing_answer<S: TimingSink>(
     place: &Place,
     settings: Settings,
 ) -> Result<Vec<S::Out>, IntakeError> {
-    let (msg, conversation) = request;
+    let (_, conversation) = request;
     let (Some(trade), Some(town)) = (place.trades.first(), place.town.as_deref()) else {
         return Ok(Vec::new());
     };
@@ -2987,7 +3055,13 @@ async fn timing_answer<S: TimingSink>(
         label: &label,
     };
     let (mut texts, read) = match open_step(tx, conversation).await? {
-        (Open::HowSoon, _) => sink.answer_soon(tx, request, &within, settings).await?,
+        (Open::HowSoon, _) => {
+            let Some(answer) = bounded_answer(tx, request, Open::HowSoon).await? else {
+                return Ok(Vec::new());
+            };
+            sink.answer_soon(tx, (&answer, conversation), &within, settings)
+                .await?
+        }
         (Open::Day, _) => (Vec::new(), answer_day(tx, request).await?),
         (Open::Choice, soon) => {
             if let Some(told) = refuse_card(tx, sink, request, place).await? {
@@ -2996,7 +3070,10 @@ async fn timing_answer<S: TimingSink>(
             let Some(card) = card_in(tx, conversation, place, soon.as_deref()).await? else {
                 return Ok(Vec::new());
             };
-            let answered = choose_with_card(tx, msg, &card).await?;
+            let Some(answer) = bounded_answer(tx, request, Open::Choice).await? else {
+                return Ok(Vec::new());
+            };
+            let answered = choose_with_card(tx, &answer, &card).await?;
             (Vec::new(), answered.read.is_some())
         }
         (Open::Questions, _) => {
@@ -3078,6 +3155,7 @@ async fn card_in(
     let timing = match soon {
         Some(s) if s == Urgency::Today.code() => Timing::Today,
         Some(s) if s == Urgency::NoRush.code() => Timing::NoRush,
+        Some(s) if s == Urgency::NotSure.code() => Timing::NotSure,
         _ => Timing::NextFewDays,
     };
     let parts = CardParts {

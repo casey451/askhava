@@ -587,6 +587,8 @@ pub enum Urgency {
     Today,
     /// 2) In the next few days.
     FewDays,
+    /// INT-030, D-5400: timing is uncertain; handled like answer 2.
+    NotSure,
     /// 3) No rush.
     NoRush,
     /// 4) By a certain day: the day is asked next; otherwise handled as answer 2.
@@ -600,6 +602,7 @@ impl Urgency {
         match self {
             Self::Today => "today",
             Self::FewDays => "few_days",
+            Self::NotSure => "not_sure",
             Self::NoRush => "no_rush",
             Self::ByDay => "by_day",
         }
@@ -692,6 +695,12 @@ pub fn urgency(words: &str) -> Option<Urgency> {
         Some(Urgency::FewDays)
     } else if pick("3", &["no rush", "sin prisa"]) {
         Some(Urgency::NoRush)
+    } else if text
+        .words()
+        .zip(text.words().skip(1))
+        .any(|pair| matches!(pair, ("not", "sure") | ("no", "se")))
+    {
+        Some(Urgency::NotSure)
     } else {
         None
     }
