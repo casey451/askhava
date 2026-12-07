@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T12:44:55Z by runner ac185b772294 (actions).
+Updated 2026-12-07T12:45:49Z by runner ac185b772294 (actions).
 
 **Building: T568 in progress since 12:20Z; 810 of 954 done; week 30% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-07T12:44:55Z by runner ac185b772294 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T568 claimed 12:20Z, lease until 15:43Z
 - **Week:** 30% used, 134.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:44Z, 0 min before this update
-- **Keeper:** last ran 12:36Z, next wake 15:35Z
+- **Last run:** 12:45Z, 0 min before this update
+- **Keeper:** last ran 12:45Z, next wake 15:46Z
 
 ## Needs attention
 - BLOCKED T119: over budget: Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5714): noNewText allows rows only for homeowners whose vault contact predates the switch; seedCooling dates the ROC check by app clock; ownerHome steps up only for new session or after 3 of 5 minutes; afterAll restore timeout 180 s. Local: e2e late project 13 passed, Ally late j3_keyboard/j4_keyboard 2 passed, tsc and eslint clean. NOT run: prehandin.sh, prehandin.sh --ally, intake_order_paths spec, fresh reviewer.; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
