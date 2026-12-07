@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-07T03:05:08Z by runner 4267231a990a (actions).
+Updated 2026-12-07T03:05:48Z by runner 4267231a990a (actions).
 
-**Idle since 02:25Z; 807 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 02:54Z; 808 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 807 of 954 build tasks (owner gates not counted)
+- **Tasks done:** 808 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 02:25Z (no task in progress)
+- **Lane:** idle since 02:54Z (no task in progress)
 - **Week:** 27% used, 139.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 02:29Z, 35 min before this update
 - **Keeper:** last ran 02:29Z, next wake 02:49Z
@@ -52,7 +52,7 @@ error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T630 | A web-chat emergency while the homeowner line is paused rais | MERGE_PENDING | 1 | 116 min | 02:25Z |  |
+| T630 | A web-chat emergency while the homeowner line is paused rais | done | 1 | 116 min | 02:25Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 1 | 57 min | 02:25Z | Second reviewer (head b67873e4a53fa69ce548370edc71f1e6211059d5) still FINDINGS: app/intake/src/rules.rs:252-264 (split_n |
 | T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 4 | 117 min | 02:16Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
 | T901 | intake (harness): a web chat session that states an age unde | done | 4 | 66 min | 00:43Z | Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a  |
@@ -89,7 +89,7 @@ error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 ## Progress (requirements verified)
 
 **Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
-**Tasks merged (throughput only):** 807 of 954
+**Tasks merged (throughput only):** 808 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -125,7 +125,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 450 of 475 done
+- stage 5: 451 of 475 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
