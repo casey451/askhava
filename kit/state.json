@@ -21607,8 +21607,8 @@
     "T567",
     "T568"
    ],
-   "status": "MERGE_PENDING",
-   "attempts": 7,
+   "status": "BLOCKED",
+   "attempts": 8,
    "slug": "journeys-full-variants",
    "type": "harness",
    "stage": "5",
@@ -21796,13 +21796,58 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 155,
      "head_sha": "4fc6d2a28eb42df0bbffccca2fe5b0022ab95bf2",
-     "pr": null,
-     "checks": null,
+     "pr": 1927,
+     "checks": [
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "failure"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "failure"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-07T20:55:51Z",
      "ended_at": "2026-12-07T22:20:58Z",
-     "result": "MERGE_PENDING",
+     "result": "check_failed",
      "usage": {
       "worker": {
        "tokens": 6074798,
@@ -21816,7 +21861,7 @@
      "continued_from": "claude/wip/T222-a7"
     }
    ],
-   "reason": null,
+   "reason": "Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n{\"timestamp\":\"2026-12-07T22:45:29.167435Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2963,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.167620Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2964,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.171429Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2965,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.172391Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2966,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.173602Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2968,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T22:45:29.174452Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2967,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n  \u2718  280 [late] \u203a tests/e2e/j1_full.spec.ts:9:1 \u203a J1 full SMS journey INT-043 through JOB-017 (1.6m)\n##[error]  1) [late] \u203a tests/e2e/j1_full.spec.ts:9:1 \u203a J1 full SMS journey INT-043 through JOB-017 \u203a PICK-053 TXT-016 WORD-005 real ordered quotes \nCi failed at step: All five jobs passed\n##[error]Process completed with exit code 1.",
    "requeues": [
     {
      "at": "2026-11-26T18:28:35Z",
@@ -162468,7 +162513,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T23:10:13Z",
+ "updated_at": "2026-12-07T23:10:32Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -162566,7 +162611,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "eabfdc23c284cf24681f2ce4c53798f4f0c298cc",
+ "runner_sha": "29bfd3826ca259e26338372e58bbf67b55ae7ef4",
  "starter": "actions",
  "smoke_runs": [
   {

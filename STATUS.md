@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T23:10:13Z by runner eabfdc23c284 (actions).
+Updated 2026-12-07T23:10:32Z by runner 29bfd3826ca2 (actions).
 
 **Building: T851 in progress since 22:24Z; 814 of 955 done; week 33% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,17 +8,29 @@ Updated 2026-12-07T23:10:13Z by runner eabfdc23c284 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T851 claimed 22:24Z, lease until 02:10Z; lane 3: T548 claimed 22:41Z, lease until 02:09Z
 - **Week:** 33% used, 125.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:09Z, 0 min before this update
+- **Last run:** 23:10Z, 0 min before this update
 - **Keeper:** last ran 22:32Z, next wake 01:31Z
 
 ## Needs attention
+- BLOCKED T222: Ci: failure; E2e: failure
+E2e failed at step: The journeys (npx playwright test tests/e2e)
+{"timestamp":"2026-12-07T22:45:29.167435Z","level":"INFO","message":"task run","task":2963,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
+{"timestamp":"2026-12-07T22:45:29.167620Z","level":"INFO","message":"task run","task":2964,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
+{"timestamp":"2026-12-07T22:45:29.171429Z","level":"INFO","message":"task run","task":2965,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
+{"timestamp":"2026-12-07T22:45:29.172391Z","level":"INFO","message":"task run","task":2966,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
+{"timestamp":"2026-12-07T22:45:29.173602Z","level":"INFO","message":"task run","task":2968,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
+{"timestamp":"2026-12-07T22:45:29.174452Z","level":"INFO","message":"task run","task":2967,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
+  ✘  280 [late] › tests/e2e/j1_full.spec.ts:9:1 › J1 full SMS journey INT-043 through JOB-017 (1.6m)
+##[error]  1) [late] › tests/e2e/j1_full.spec.ts:9:1 › J1 full SMS journey INT-043 through JOB-017 › PICK-053 TXT-016 WORD-005 real ordered quotes 
+Ci failed at step: All five jobs passed
+##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+47 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+48 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | MERGE_PENDING | 8 | 85 min | 22:20Z | T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge o |
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | check_failed | 8 | 85 min | 22:20Z | T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge o |
 | T119 | Journey J4 (vendor outage), with closing checks | done | 9 | 67 min | 22:14Z | Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 5 | 31 min | 21:43Z | PLAN GAP: outside ownership: app/server/src/cant_take_route.rs, app/server/src/lib.rs. cant_take_route.rs:67-68 routes(p |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 4 | 88 min | 20:21Z |  |
