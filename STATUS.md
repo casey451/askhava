@@ -1,13 +1,13 @@
 # Ask Hava build status
 
-Updated 2026-12-07T23:17:13Z by runner 29bfd3826ca2 (manual).
+Updated 2026-12-07T23:17:32Z by runner eabfdc23c284 (actions).
 
-**Building: T548 in progress since 22:41Z; 814 of 955 done; week 33% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T548 in progress since 22:41Z; 814 of 955 done; week 34% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 814 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T548 claimed 22:41Z, lease until 02:13Z
-- **Week:** 33% used, 125.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Week:** 34% used, 125.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 23:17Z, 0 min before this update
 - **Keeper:** last ran 23:11Z, next wake 02:12Z
 
@@ -26,7 +26,7 @@ Ci failed at step: All five jobs passed
 ##[error]Process completed with exit code 1.
 - BLOCKED T851: plan gap reported: PLAN GAP: tests/a11y/page_states.ts:684-685 and app/picks/src/open_cards_run.rs:178 (owned by picks). The /owner/health page state inserts a quotes.job_card whose business_id does not exist (gen_random_uuid, no FK); site_speed.spec.ts (e2e main project) uses it before j2_full (late project). open_cards_run.rs:129 lists that business and :178 business() returns UnknownBusiness, failing the whole hourly open-cards run, so no 5 p.m. email is queued for the journey business (CARD-022); j2_full.ts:442 quoteFromDigest times out in a full run (279 passed, 1 failed). Intermittent: only if the bad id s; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 7 problem(s) on tasks still to run (+48 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+47 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -65,7 +65,7 @@ Ci failed at step: All five jobs passed
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 451 of 736 (61.3%) · partial 277 · unstarted 8
+**Requirements verified:** 456 of 736 (62.0%) · partial 272 · unstarted 8
 **Tasks merged (throughput only):** 814 of 955
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -74,7 +74,7 @@ Ci failed at step: All five jobs passed
 | ai | 12 | 14 | 3 | 29 |
 | businesses | 35 | 22 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
-| consent | 24 | 11 | 0 | 35 |
+| consent | 27 | 8 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 20 | 24 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
@@ -84,7 +84,7 @@ Ci failed at step: All five jobs passed
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 26 | 30 | 0 | 56 |
+| quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 28 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
