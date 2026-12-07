@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T14:19:00Z by runner 0322fd843cf3 (actions).
+Updated 2026-12-07T14:29:25Z by runner 0322fd843cf3 (actions).
 
 **Building: T906 in progress since 14:14Z; 811 of 954 done; week 30% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-07T14:19:00Z by runner 0322fd843cf3 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T906 claimed 14:14Z, lease until 17:19Z
 - **Week:** 30% used, 134.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:16Z, 2 min before this update
+- **Last run:** 14:29Z, 0 min before this update
 - **Keeper:** last ran 13:44Z, next wake 14:04Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-07T14:19:00Z by runner 0322fd843cf3 (actions).
 - BLOCKED T568: over budget: runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rules failed: app/server/tests/page_pick_done_text.rs: SQL outside the query macros: `query`, `query_scalar` (tests/integration/tests/architecture_migrations.rs:791). Fix: use the query macros (or the allowed form) in the new test. Reviewer approved 3ba00c15376d47a57aa905ea3f96432a91f5f951 with no findings; worker budget was stop.; the last pre-hand-in gate before it: runner smoke red on 3ba00c15376d (bash scripts/smoke.sh, D-3530):
 test result: ok. 3 passed; 0 failed; 0 ignored;; split the task or fix the plan, then run `python3 -m runner --requeue T568 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 7 problem(s) on tasks still to run (+42 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+40 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
