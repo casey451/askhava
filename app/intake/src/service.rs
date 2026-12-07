@@ -62,8 +62,8 @@ pub const BEEP_TEMPLATE: &str = "beep_question";
 const BEEP_QUESTION: &str = "emergency_beep";
 /// The `intake.emergency_event.matched` code of an INT-037 question asked.
 const BEEP_EVENT: &str = "beep_question";
-/// The banner cause kind of a web chat page message (TXT-024, WEB-007, D-6784).
-const PAGE_MESSAGE_KIND: &str = "intake.web_chat_message";
+/// The banner cause subject of a web chat page message, not a task kind (TXT-024, WEB-007, D-6784).
+const PAGE_MESSAGE_SUBJECT: &str = "intake.web_chat_message";
 
 /// One inbound text from a homeowner's number, as `messaging` passes it on (IDs and flags only).
 #[derive(Debug, Clone, Copy)]
@@ -855,7 +855,7 @@ async fn paused_page_emergency(
         return Ok(());
     };
     if plan.banner_on {
-        let cause = BannerBy::System(PAGE_MESSAGE_KIND, msg.inbox_id);
+        let cause = BannerBy::System(PAGE_MESSAGE_SUBJECT, msg.inbox_id);
         show_banner(tx, cause, msg.received_at)
             .await
             .map_err(alert)?;
