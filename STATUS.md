@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-07T21:21:59Z by runner 17aac8a6b5f4 (actions).
+Updated 2026-12-07T21:24:40Z by runner fb05e9127084 (actions).
 
 **Building: T222 in progress since 20:55Z; 813 of 955 done; week 32% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 813 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 20:55Z, lease until 00:14Z; lane 2: T851 claimed 21:12Z, lease until 00:20Z; lane 3: T119 claimed 21:06Z, lease until 00:21Z
+- **Lane:** lane 1: T222 claimed 20:55Z, lease until 00:24Z; lane 2: T851 claimed 21:12Z, lease until 00:20Z; lane 3: T119 claimed 21:06Z, lease until 00:21Z
 - **Week:** 32% used, 127.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:21Z, 0 min before this update
+- **Last run:** 21:22Z, 2 min before this update
 - **Keeper:** last ran 20:24Z, next wake 20:44Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+47 on DONE tasks); first: T119: stored context_pct 16% but it measures 23%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+47 on DONE tasks); first: T222: stored context_pct 17% but it measures 26%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -46,7 +46,6 @@ Updated 2026-12-07T21:21:59Z by runner 17aac8a6b5f4 (actions).
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 3 | 36 min | 22:50Z |  |
 | T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 3 | 42 min | 22:04Z |  |
 | T863 | portals and site: the pick code goes by email when texting i | QUEUED | 2 | 102 min | 21:41Z |  |
-| T567 | Confirm press records the FEE-015 authorization for a busine | done | 2 | 100 min | 21:23Z | PLAN GAP: outside ownership: tests/e2e/j3.ts / Reviewer-confirmed (head b46b46749d4f59ce95b210ddc8c2c339be112eb9): J3 st |
 
 ### Plan and harness merges on main
 - none
@@ -97,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T222 (lease until 2026-12-08T00:14:05Z)
+- T222 (lease until 2026-12-08T00:24:40Z)
 - lane 2: T851 (lease until 2026-12-08T00:20:47Z)
 - lane 3: T119 (lease until 2026-12-08T00:21:59Z)
 
