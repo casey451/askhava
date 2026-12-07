@@ -293,11 +293,11 @@ export async function step2Suspension(j: J4): Promise<void> {
   await expect(j.page.locator("#digest-lines")).toContainText(`Call-backs due: ${String(open)}`);
   expect((await j.control.sentTexts()).filter((m) => m.body === later.body)).toEqual([]);
   await j.page.goto(`${BASE}/owner/home`);
+  await expect.poll(() => psql("SELECT count(*) FROM messaging.outbox WHERE status = 'sending'"), { timeout: 30_000 }).toBe("0");
+  j.queuedFrom = psql("SELECT coalesce(max(created_at), 'epoch')::text FROM messaging.outbox"); // read before the save, so no row queued at the switch counts as earlier
+  j.textsAtSwitch = (await j.control.sentTexts()).length;
   await channel(j.page, j.drive, true);
   await expect(j.page.locator("#homeowner-texting")).toContainText("Texting to homeowners is off.");
-  await expect.poll(() => psql("SELECT count(*) FROM messaging.outbox WHERE status = 'sending'"), { timeout: 30_000 }).toBe("0");
-  j.queuedFrom = psql("SELECT coalesce(max(created_at), 'epoch')::text FROM messaging.outbox");
-  j.textsAtSwitch = (await j.control.sentTexts()).length;
   await noTextWhileSuspended(j);
 }
 /** TXT-022: while the line is suspended no number texts a homeowner: every carrier text since the suspension went to a business from a business number (Verify codes are the stand-in's separate log, D-5710). */
@@ -428,6 +428,24 @@ async function carrierSinceSwitch(j: J4): Promise<void> {
     expect((await j.control.sentTexts({ key })).map((m) => m.sid)).toContain(sid);
   }
 }
+/**
+ * Every worker-registered `core.task` kind whose handler can queue a homeowner text, directly or one or two tasks on (D-6830):
+ * `tests/task_kinds_deferred.json` still lists `quotes.count_update`, `payments.pick_ended`, `payments.pay_timer`,
+ * `picks.address_needed`, `picks.fraud_warning`, `intake.cards_approved` and `intake.emergency_released`, but the worker
+ * registers them (stale entries), so they are here; the daily `jobs.timer_backstop`, which re-queues itself, is not.
+ */
+const HOMEOWNER_TEXT_TASKS = ["jobs.homeowner_text", "quotes.count_update", "jobs.timeout", "jobs.check_in", "quotes.windows_end",
+  "payments.pick_ended", "payments.pay_timer", "picks.confirm_ends", "picks.payment_returned", "intake.no_reply", "intake.request_no_reply",
+  "intake.card_timer", "intake.page_card_timer", "intake.cards_approved", "intake.emergency_released", "picks.address_needed",
+  "intake.picture_text", "picks.unreachable_step", "picks.fraud_warning", "calls.whos_calling", "picks.held_success",
+  "payments.held_release", "intake.address_in", "messaging.inbound_retry"];
+/** Step 5 waits until no task of those kinds is due by the app clock, so none queues a text after texting is back on (D-5714). */
+async function textTasksSettled(j: J4): Promise<void> {
+  const [now, kinds] = [await j.control.now(), HOMEOWNER_TEXT_TASKS.map((k) => `'${k}'`).join(", ")];
+  const due = (): string => psql(`SELECT coalesce(string_agg(kind || ' ' || id, ', ' ORDER BY id), '') FROM core.task
+    WHERE kind IN (${kinds}) AND done_at IS NULL AND dead_at IS NULL AND run_at <= '${now}'`);
+  await expect.poll(due, { message: "no due task that can text a homeowner (kind and id named)", timeout: 120_000 }).toBe("");
+}
 const unmatched = (): string => psql("SELECT count(*) FROM ops.alert WHERE kind IN ('payments.ledger_mismatch', 'payments.unknown_charge', 'payments.reconcile_charge_failed')");
 const checkpoint = (): string => psql("SELECT coalesce(max(run_started_at)::text, '') FROM payments.reconcile_checkpoint");
 export async function step5Recover(j: J4): Promise<void> {
@@ -441,6 +459,7 @@ export async function step5Recover(j: J4): Promise<void> {
   await expect.poll(checkpoint, { timeout: 120_000 }).not.toBe(ran);
   expect(unmatched(), "FEE-029: nothing unmatched").toBe(alerts);
   expect(psql("SELECT count(*) FROM payments.reconcile_open WHERE settled_at IS NULL"), "FEE-029: the whole run").toBe("0");
+  await textTasksSettled(j);
   noNewText(j, false);
   await texting(j.page, j.drive, true); // only switch_on makes a restored line working (D-6650)
   expect(modeState()).toBe("true|web_and_email|working");
