@@ -123743,8 +123743,8 @@
     "T545",
     "T901"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 2,
+   "status": "BLOCKED",
+   "attempts": 3,
    "slug": "intake-second-miss",
    "type": "harness",
    "stage": "5",
@@ -123837,14 +123837,34 @@
      },
      "continued_from": "claude/wip/T823-a1",
      "wip_skipped": "PII scan: docs/decisions.md in 1e7bba363782"
+    },
+    {
+     "attempt": 3,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 107,
+     "head_sha": "99bb32aadde14dd098375c0b3a60170159e4e865",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-07T04:39:04Z",
+     "ended_at": "2026-12-07T05:43:43Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 3187757,
+       "turns": 61
+      },
+      "reviewer": {
+       "tokens": 1154064,
+       "turns": 25
+      }
+     }
     }
    ],
    "lane": "1",
    "wip_used": true,
-   "wip_claim": {
-    "attempt": 3,
-    "remote_sha": ""
-   },
+   "reason": "Reviewer after the findings round (head 99bb32aadde14dd098375c0b3a60170159e4e865) still FINDINGS in app/intake/src/rules.rs split_name_address/has_street: (1) dotted times accepted: \"Zelda 5 P.M.\", \"Zelda 5 A.M.\", \"Zelda 5 P.m.\", \"Zelda 7 A.m. Tomorrow\" because in has_street the capital branch `capital && street_word(&fold(first))` folds \"P.M\" to \"p m\", one 3-char token that passes; test each folded word of first instead. (2) texting short forms accepted: \"Zelda 5 tmrw\", \"tonite\", \"Zelda 2 sem\"; add tmrw, tmr, tomoz, tonite, sem, nite to NOT_STREET with td_int_11 cases. (3) lower severity: real \"Zelda 2150 El Camino\" and \"Zelda 1234 La Paz\" refused (el/la on NOT_STREET, camino excluded as street-type); count a STREET_TYPE word as the street when the word before it is an article (el, la, los, las, del) or log the trade-off in D-6801 with a pinning test. Accepted trade-off: \"Zelda 2 puppies\" (D-6801).",
    "wip": {
     "ref": "claude/wip/T823-a3",
     "sha": "99bb32aadde14dd098375c0b3a60170159e4e865",
@@ -150926,12 +150946,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T863",
-   "at": "2026-12-07T05:19:12Z",
-   "output_tokens": 21105,
-   "cache_creation_input_tokens": 112151,
-   "cache_read_input_tokens": 2769008,
-   "input_tokens": 107
+   "task": "T823",
+   "at": "2026-12-07T05:43:43Z",
+   "cache_read_input_tokens": 4083851,
+   "cache_creation_input_tokens": 207384,
+   "input_tokens": 167,
+   "output_tokens": 50419
   },
   "source": "session_reading 2026-12-07T04:29:28Z (week)",
   "by_task": {
@@ -161005,14 +161025,14 @@
     "estimated_bytes": 506949,
     "estimated_tokens": 1418486,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 399353,
-    "output_tokens": 70689,
-    "input_tokens": 319,
-    "cache_read_input_tokens": 6953852,
-    "worker_tokens": 4056746,
-    "worker_turns": 88,
-    "reviewer_tokens": 3367467,
-    "reviewer_turns": 70,
+    "cache_creation_input_tokens": 606737,
+    "output_tokens": 121108,
+    "input_tokens": 486,
+    "cache_read_input_tokens": 11037703,
+    "worker_tokens": 7244503,
+    "worker_turns": 149,
+    "reviewer_tokens": 4521531,
+    "reviewer_turns": 95,
     "last_model": "claude-opus-5-5"
    },
    "T579": {
@@ -161033,11 +161053,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-07T02:16:50Z",
-    "tokens": 5431991
+    "tokens": 6098346
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 63673241
+    "tokens": 64339596
    }
   },
   "session_reading": {
@@ -161048,7 +161068,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T05:44:18Z",
+ "updated_at": "2026-12-07T05:44:58Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

@@ -1,28 +1,30 @@
 # Ask Hava build status
 
-Updated 2026-12-07T05:44:18Z by runner 99bb32aadde1 (actions).
+Updated 2026-12-07T05:44:58Z by runner 99bb32aadde1 (actions).
 
-**Building: T823 in progress since 04:39Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 05:43Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 809 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T823 claimed 04:39Z, lease until 08:42Z
+- **Lane:** idle since 05:43Z (no task in progress)
 - **Week:** 28% used, 136.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 05:43Z, 1 min before this update
 - **Keeper:** last ran 05:36Z, next wake 08:26Z
 
 ## Needs attention
 - BLOCKED T119: over budget: Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) findings, fixed in 2352aba4e3 but NOT run: (1) j4.ts noNewText has no carrier-level check after the switch (TD-TXT-15): added carrierSinceSwitch by message key; (2) step4Ai does not show the AI-off fixed question bank (INT-021): now asserts ZIP question then "How soon do you need this?"; (3) TODO-style comment on sealed email setup: reworded, reasoning added to D-5710. Minor: poll for expired rows, removed fixed wait, queuedFrom comment. Unverified: j4_outage and j4_keyboard specs, ; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
+- BLOCKED T823: Reviewer after the findings round (head 99bb32aadde14dd098375c0b3a60170159e4e865) still FINDINGS in app/intake/src/rules.rs split_name_address/has_street: (1) dotted times accepted: "Zelda 5 P.M.", "Zelda 5 A.M.", "Zelda 5 P.m.", "Zelda 7 A.m. Tomorrow" because in has_street the capital branch `capital && street_word(&fold(first))` folds "P.M" to "p m", one 3-char token that passes; test each folded word of first instead. (2) texting short forms accepted: "Zelda 5 tmrw", "tonite", "Zelda 2 sem"; add tmrw, tmr, tomoz, tonite, sem, nite to NOT_STREET with td_int_11 cases. (3) lower severity: real "Zelda 2150 El Camino" and "Zelda 1234 La Paz" refused (el/la on NOT_STREET, camino excluded as street-type); count a STREET_TYPE word as the street when the word before it is an article (el, la, los, las, del) or log the trade-off in D-6801 with a pinning test. Accepted trade-off: "Zelda 2 puppies" (D-6801).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 3 | 64 min | 05:43Z | Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.r |
 | T863 | portals and site: the pick code goes by email when texting i | MERGE_PENDING | 5 | 83 min | 05:19Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 4 | 52 min | 04:27Z | Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) finding |
 | T579 | The pick notice carries the business's text recipients, as t | done | 1 | 58 min | 04:11Z |  |
-| T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 2 | 39 min | 03:44Z | Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.r |
+| T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 2 | 39 min | 03:44Z |  |
 | T630 | A web-chat emergency while the homeowner line is paused rais | done | 1 | 116 min | 02:25Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 1 | 57 min | 02:25Z |  |
 | T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 4 | 117 min | 02:16Z |  |
@@ -99,7 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T823 (lease until 2026-12-07T08:42:41Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T863", "at": "2026-12-07T05:19:12Z", "output_tokens": 21105, "cache_creation_input_tokens": 112151, "cache_read_input_tokens": 2769008, "input_tokens": 107}
+- {"task": "T823", "at": "2026-12-07T05:43:43Z", "cache_read_input_tokens": 4083851, "cache_creation_input_tokens": 207384, "input_tokens": 167, "output_tokens": 50419}
