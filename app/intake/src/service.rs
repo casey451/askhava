@@ -21,10 +21,14 @@
 use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue as enqueue_task};
 use askhava_jobs::api::{current, mark_emergency};
 use askhava_messaging::api::{
-    CALL_BACK_ALERT, Detected, Exemption, Language, NewText, Relation, detect_opt_out, enqueue,
-    enqueue_exempt, render,
+    CALL_BACK_ALERT, Detected, EmergencyFacts, Exemption, Language, Line, NewText, Relation,
+    detect_opt_out, emergency_plan, enqueue, enqueue_exempt, load_lines, queue_paused_safety,
+    raise_emergency, render,
 };
-use askhava_ops::api::{Actor, AuditEntry, Change, Severity, audit, raise_alert_once};
+use askhava_ops::api::{
+    Actor, AuditEntry, BannerBy, Change, Severity, Switch, audit, is_paused, raise_alert_once,
+    show_banner,
+};
 use askhava_picks::api::{
     PicksError, TextPickDone, TextPickIn, terms_line, text_pick, withdraw_paused,
 };
@@ -36,7 +40,10 @@ use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::consent_guard::{Delivery, TextKind, request_text};
 use crate::conversation::{BUSINESS_SIGNUP_TEMPLATE, shows_business_intent};
-use crate::emergency::{self, Check, Choice, Hazard, Urgency, beep_is_alarm, is_safe_reply};
+use crate::emergency::{
+    self, Check, Choice, Hazard, SafetyCallAsk, Urgency, beep_is_alarm, enqueue_safety_call,
+    is_safe_reply, safety_call_trigger,
+};
 use crate::emergency_count;
 use crate::handlers::{PageReply, page_reply};
 use crate::models::{
@@ -55,6 +62,8 @@ pub const BEEP_TEMPLATE: &str = "beep_question";
 const BEEP_QUESTION: &str = "emergency_beep";
 /// The `intake.emergency_event.matched` code of an INT-037 question asked.
 const BEEP_EVENT: &str = "beep_question";
+/// The banner cause subject of a web chat page message, not a task kind (TXT-024, WEB-007, D-6784).
+const PAGE_MESSAGE_SUBJECT: &str = "intake.web_chat_message";
 
 /// One inbound text from a homeowner's number, as `messaging` passes it on (IDs and flags only).
 #[derive(Debug, Clone, Copy)]
@@ -775,11 +784,14 @@ pub struct PageScreened {
 /// hold stamped `warned_by` 'page' with the INT-004 words, in this transaction, and no outbox or
 /// email row (a match while a hold waits records an unstamped event and shows nothing more); a
 /// beeping alarm gets the INT-037 question, whose answer 2 holds as a match does and 1 or any
-/// other answer goes on; SAFE ends the hold. `asked` as for [`receive_answer`].
+/// other answer goes on; SAFE ends the hold. `asked` as for [`receive_answer`]. A 911-list match
+/// while the homeowner line is paused also gets, in this transaction, what a text gets
+/// ([`paused_page_emergency`], TXT-024, WEB-007, D-6774).
 ///
 /// # Errors
 ///
-/// As [`ask_how_soon_for_page`]; nothing is kept on an error.
+/// As [`ask_how_soon_for_page`], or [`IntakeError::Alert`] when `ops` cannot record the paused
+/// emergency; nothing is kept on an error.
 pub async fn screen_for_page(
     db: &mut PgConnection,
     (session, conversation): (Uuid, Uuid),
@@ -794,11 +806,92 @@ pub async fn screen_for_page(
         ..page_step(&none, msg, settings, session)
     };
     let (screened, said) = screen(&mut tx, &step, conversation).await?;
+    if matches!(step.check, Check::Match(_)) {
+        paused_page_emergency(&mut tx, msg, settings).await?;
+    }
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(PageScreened {
         screened,
         replies: shown(said),
     })
+}
+
+/// TXT-024, WEB-007, INT-004, CALL-019, CALL-022, D-6774, D-6784: a web chat page message `msg`
+/// that matched the 911 list while the homeowner line is paused ([`paused_line`]) gets, in the
+/// caller's transaction, what `server`'s `paused_emergency` gives a text: `messaging`'s
+/// `emergency_plan`, `raise_emergency` (one critical `messaging.paused_emergency` alert, claimed
+/// once per page message, so a replayed turn raises nothing more), the banner on by
+/// `BannerBy::System`, the INT-004 email or call-list follow-up (`queue_paused_safety`) and the
+/// safety call only when the plan keeps it. The page cannot read her number's listing inside this
+/// transaction (`send_window` reads the vault outside one), so `opted_out` is false here and the
+/// call's own `automated_call_gate` refuses a listed number before dialing (CON-035, D-6785). An
+/// open line changes nothing.
+async fn paused_page_emergency(
+    tx: &mut PgConnection,
+    msg: &TextIn<'_>,
+    settings: Settings,
+) -> Result<(), IntakeError> {
+    let Some(line) = paused_line(tx).await? else {
+        return Ok(());
+    };
+    let words = msg.inbound.words;
+    let facts = EmergencyFacts {
+        matched: true,
+        call_trigger: safety_call_trigger(words),
+        arrived_at: msg.received_at,
+        has_email: false,
+        opted_out: false,
+        safety_switch_on: settings.safety_call_on,
+    };
+    let Some(plan) = emergency_plan(&line, &facts) else {
+        return Ok(());
+    };
+    let pair = (msg.contact, msg.inbox_id);
+    let alert = |_| IntakeError::Alert;
+    let Some(raised) = raise_emergency(tx, (&plan, &line), pair)
+        .await
+        .map_err(alert)?
+    else {
+        return Ok(());
+    };
+    if plan.banner_on {
+        let cause = BannerBy::System(PAGE_MESSAGE_SUBJECT, msg.inbox_id);
+        show_banner(tx, cause, msg.received_at)
+            .await
+            .map_err(alert)?;
+    }
+    let language = wanted_language(words, None);
+    queue_paused_safety(tx, pair, language, msg.received_at)
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    let Some(alert) = raised.alert else {
+        return Ok(());
+    };
+    let ask = SafetyCallAsk {
+        contact: msg.contact,
+        message: msg.inbox_id,
+        arrived_at: msg.received_at,
+        alert,
+    };
+    enqueue_safety_call(tx, words, ask, raised.voice_call)
+        .await
+        .map(|_| ())
+}
+
+/// TXT-021, TXT-024, OPS-003: the homeowner line when it is paused (switched off, suspended,
+/// restored and waiting for Casey, or the `ops` `texting` or `all` pause on), else `None`. A page
+/// message has no `To` number, so only the switch, the number's state and the pause decide.
+async fn paused_line(tx: &mut PgConnection) -> Result<Option<Line>, IntakeError> {
+    let mut line = load_lines(tx, (None, None))
+        .await
+        .map_err(|_| IntakeError::Database)?
+        .homeowner;
+    for switch in [Switch::Texting, Switch::All] {
+        line.texting_on &= !is_paused(tx, switch)
+            .await
+            .map_err(|_| IntakeError::Alert)?;
+    }
+    Ok((!line.texting_on || line.state.paused()).then_some(line))
 }
 
 /// Whether web request `conversation` has a SAFE hold whose INT-004 warning was shown on the page
