@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T23:11:46Z by runner eabfdc23c284 (actions).
+Updated 2026-12-07T23:11:58Z by runner 29bfd3826ca2 (actions).
 
 **Building: T851 in progress since 22:24Z; 814 of 955 done; week 33% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-07T23:11:46Z by runner eabfdc23c284 (actions).
 - **Lane:** lane 2: T851 claimed 22:24Z, lease until 02:11Z; lane 3: T548 claimed 22:41Z, lease until 02:10Z
 - **Week:** 33% used, 125.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 23:11Z, 0 min before this update
-- **Keeper:** last ran 22:32Z, next wake 01:31Z
+- **Keeper:** last ran 23:11Z, next wake 02:12Z
 
 ## Needs attention
 - BLOCKED T222: Ci: failure; E2e: failure
@@ -25,7 +25,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
 Ci failed at step: All five jobs passed
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+47 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+48 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
