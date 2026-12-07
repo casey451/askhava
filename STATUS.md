@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T15:41:37Z by runner 5883b55f9eb3 (actions).
+Updated 2026-12-07T15:45:22Z by runner 5883b55f9eb3 (actions).
 
-**Building: T906 in progress since 14:14Z; 811 of 954 done; week 30% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 15:45Z; 811 of 954 done; week 30% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 811 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T906 claimed 14:14Z, lease until 18:41Z
+- **Lane:** idle since 15:45Z (no task in progress)
 - **Week:** 30% used, 134.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:41Z, 0 min before this update
+- **Last run:** 15:42Z, 3 min before this update
 - **Keeper:** last ran 14:38Z, next wake 17:21Z
 
 ## Needs attention
@@ -21,6 +21,7 @@ test result: ok. 3 passed; 0 failed; 0 ignored;; split the task or fix the plan,
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T906 | intake: the age stop's job cancel retries after a lost race, | QUEUED | 1 | 90 min | 15:45Z | runner smoke red on 5883b55f9eb3 (bash scripts/smoke.sh, D-3530): / test ended_during_create_refunds_late_success_exactl |
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 2 | 79 min | 13:40Z | runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rule |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | done | 6 | 68 min | 12:33Z | PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md |
 | T863 | portals and site: the pick code goes by email when texting i | done | 7 | 63 min | 11:30Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
@@ -100,7 +101,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T906 (lease until 2026-12-07T18:41:37Z)
 
 ## Last usage reading
-- {"task": "T568", "at": "2026-12-07T13:40:36Z", "cache_read_input_tokens": 16361683, "output_tokens": 72442, "input_tokens": 263, "cache_creation_input_tokens": 265726}
+- {"task": "T906", "at": "2026-12-07T15:45:21Z", "output_tokens": 35165, "cache_read_input_tokens": 5357652, "cache_creation_input_tokens": 194723, "input_tokens": 180}
