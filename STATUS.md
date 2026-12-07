@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T03:34:04Z by runner 48fd2edf10fd (actions).
+Updated 2026-12-07T03:35:01Z by runner cca13d9a3193 (actions).
 
-**Building: T823 in progress since 03:05Z; 808 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T119 in progress since 03:34Z; 808 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 808 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T823 claimed 03:05Z, lease until 06:31Z; lane 3: T579 claimed 03:13Z, lease until 06:34Z
-- **Week:** 27% used, 138.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:33Z, 0 min before this update
+- **Lane:** lane 1: T119 claimed 03:34Z, lease until 06:34Z; lane 2: T823 claimed 03:05Z, lease until 06:31Z; lane 3: T579 claimed 03:13Z, lease until 06:34Z
+- **Week:** 27% used, 137.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 03:34Z, 0 min before this update
 - **Keeper:** last ran 03:25Z, next wake 06:19Z
 
 ## Needs attention
@@ -46,9 +46,8 @@ failures:
 test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
 
 error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
-- PLAN GAP T119 (since 2026-12-07T03:05:05Z, no attempt used; a plan change fixes it): T119: dependency T630 is DONE but its owned file tests/integration/tests/web_chat_paused_emergency.rs is not on main
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 12% but it measures 16%; regenerate
+- Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -118,7 +117,7 @@ error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-07T02:28:12Z (week)): week: 55.4M used, 138.6M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-22T10:42:26Z.
+- Pacing (session_reading 2026-12-07T03:24:57Z (week)): week: 56.2M used, 137.8M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-22T11:25:20Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -133,7 +132,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T119 (lease until 2026-12-07T06:34:47Z)
 - lane 2: T823 (lease until 2026-12-07T06:31:55Z)
 - lane 3: T579 (lease until 2026-12-07T06:34:04Z)
 
