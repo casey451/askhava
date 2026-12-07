@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-07T03:26:26Z by runner 4267231a990a (actions).
+Updated 2026-12-07T03:27:25Z by runner 1ed96e97d7b2 (actions).
 
 **Building: T823 in progress since 03:05Z; 808 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 808 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T823 claimed 03:05Z, lease until 06:26Z; lane 3: T579 claimed 03:13Z, lease until 06:17Z
+- **Lane:** lane 2: T823 claimed 03:05Z, lease until 06:27Z; lane 3: T579 claimed 03:13Z, lease until 06:17Z
 - **Week:** 27% used, 138.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 03:26Z, 0 min before this update
 - **Keeper:** last ran 03:25Z, next wake 06:19Z
@@ -48,7 +48,7 @@ test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; 
 error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 - PLAN GAP T119 (since 2026-12-07T03:05:05Z, no attempt used; a plan change fixes it): T119: dependency T630 is DONE but its owned file tests/integration/tests/web_chat_paused_emergency.rs is not on main
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 5 problem(s) on tasks still to run (+35 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -134,7 +134,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T823 (lease until 2026-12-07T06:26:04Z)
+- lane 2: T823 (lease until 2026-12-07T06:27:25Z)
 - lane 3: T579 (lease until 2026-12-07T06:17:06Z)
 
 ## Last usage reading
