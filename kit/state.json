@@ -26394,7 +26394,7 @@
     "T964",
     "T630"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 8,
    "slug": "e2e-j4-outage",
    "type": "harness",
@@ -26408,8 +26408,8 @@
     5713,
     5714
    ],
-   "reason": "over budget: Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D-6830), 725c88661d (step 5 waits for every due homeowner-text task kind via HOMEOWNER_TEXT_TASKS; queuedFrom read before the switch; D-5714 part 4). Run: j4_outage spec 1 passed (--no-deps, fresh db), tsc and eslint clean on j4 files. NOT run: j4_keyboard a11y spec, intake_order_paths spec, prehandin.sh, prehandin.sh --ally, fresh reviewer. Note: 7 kinds in tests/task_kinds_deferred.json are actually registered by the worker (entries out of date), kept in the wait.; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D-6830), 725c88661d (step 5 waits for every due homeowner-text task kind via HOMEOWNER_TEXT_TASKS; queuedFrom read before the switch; D-5714 part 4). Run: j4_outage spec 1 passed (--no-deps, fresh db), tsc and eslint clean on j4 files. NOT run: j4_keyboard a11y spec, intake_order_paths spec, prehandin.sh, prehandin.sh --ally, fresh reviewer. Note: 7 kinds in tests/task_kinds_deferred.json are actually registered by the worker (entries out of date), kept in the wait.",
+   "reason": null,
+   "last_failure": "Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D-6830), 725c88661d (step 5 waits for every due homeowner-text task kind via HOMEOWNER_TEXT_TASKS; queuedFrom read before the switch; D-5714 part 4). Run: j4_outage spec 1 passed (--no-deps, fresh db), tsc and eslint clean on j4 files. NOT run: j4_keyboard a11y spec, intake_order_paths spec, prehandin.sh, prehandin.sh --ally, fresh reviewer. Note: 7 kinds in tests/task_kinds_deferred.json are actually registered by the worker (entries out of date), kept in the wait.\nre-queued after plan fix D-6834: D-6834 merged (#1920): attempt 9 continues from claude/wip/T119-a8 (725c886, merge-tree clean on aada9f7) for j4_keyboard, intake_order_paths, prehandin, --ally and one review",
    "history": [
     {
      "attempt": 1,
@@ -26741,6 +26741,19 @@
      "plan_head": "6000ae336d064844e5f706a83129d6b1b22f6987",
      "plan_then": "221f0c92b1dceb52148c0402267af8dc706f39b67b3eb74b45fe8d3e3006b695",
      "plan_now": "f3dc795cdedd308a2d099f66e1660c3df564b3de12d3cb561345fcea0b952aaa"
+    },
+    {
+     "at": "2026-12-07T20:17:43Z",
+     "reason": "D-6834 merged (#1920): attempt 9 continues from claude/wip/T119-a8 (725c886, merge-tree clean on aada9f7) for j4_keyboard, intake_order_paths, prehandin, --ally and one review",
+     "by": "manual-c37e1cc4b9e8",
+     "was": "over budget: Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D-6830), 725c88661d (step 5 waits for every due homeowner-text task kind via HOMEOWNER_TEXT_TASKS; queuedFrom read before the switch; D-5714 part 4). Run: j4_outage spec 1 passed (--no-deps, fresh db), tsc and eslint clean on j4 files. NOT run: j4_keyboard a11y spec, intake_order_paths spec, prehandin.sh, prehandin.sh --ally, fresh reviewer. Note: 7 kinds in tests/task_kinds_deferred.json are actually registered by the worker (entries out of date), kept in the wait.; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 8,
+     "plan_fix": "D-6834",
+     "plan_since": "2026-12-07T19:46:08Z",
+     "plan_base": "6000ae336d064844e5f706a83129d6b1b22f6987",
+     "plan_head": "aada9f7cf64cbed1827c14a2372d76c6a48abbce",
+     "plan_then": "f3dc795cdedd308a2d099f66e1660c3df564b3de12d3cb561345fcea0b952aaa",
+     "plan_now": "2370d84b07d3758b656b20215cfe87f3aa1e5df8014ca328a895f9c67a696d6a"
     }
    ],
    "progress": [
@@ -162166,7 +162179,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T20:15:49Z",
+ "updated_at": "2026-12-07T20:17:43Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -162264,8 +162277,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "6000ae336d064844e5f706a83129d6b1b22f6987",
- "starter": "actions",
+ "runner_sha": "aada9f7cf64cbed1827c14a2372d76c6a48abbce",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "cca13d9a31938ce0e3b13bf79d3c1270f24d06cd",
