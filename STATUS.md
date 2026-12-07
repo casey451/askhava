@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-07T06:31:11Z by runner a2ceee955925 (manual).
+Updated 2026-12-07T06:32:46Z by runner 0c7e0c91d36b (actions).
 
 **Building: T119 in progress since 06:24Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 809 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T119 claimed 06:24Z, lease until 09:26Z
+- **Lane:** lane 1: T119 claimed 06:24Z, lease until 09:32Z
 - **Week:** 28% used, 138.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:31Z, 0 min before this update
+- **Last run:** 06:31Z, 1 min before this update
 - **Keeper:** last ran 06:13Z, next wake 11:53Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 8 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 16% but it measures 22%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -55,7 +55,7 @@ Updated 2026-12-07T06:31:11Z by runner a2ceee955925 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 445 of 736 (60.5%) · partial 283 · unstarted 8
+**Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
 **Tasks merged (throughput only):** 809 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -64,8 +64,8 @@ Updated 2026-12-07T06:31:11Z by runner a2ceee955925 (manual).
 | ai | 11 | 15 | 3 | 29 |
 | businesses | 35 | 22 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
-| consent | 24 | 11 | 0 | 35 |
-| fees | 20 | 32 | 0 | 52 |
+| consent | 27 | 8 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
 | intake | 18 | 26 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
@@ -74,9 +74,9 @@ Updated 2026-12-07T06:31:11Z by runner a2ceee955925 (manual).
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 26 | 30 | 0 | 56 |
+| quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 23 | 29 | 3 | 55 |
+| security | 24 | 28 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
@@ -99,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T119 (lease until 2026-12-07T09:26:15Z)
+- T119 (lease until 2026-12-07T09:32:46Z)
 
 ## Last usage reading
 - {"task": "T823", "at": "2026-12-07T05:43:43Z", "cache_read_input_tokens": 4083851, "cache_creation_input_tokens": 207384, "input_tokens": 167, "output_tokens": 50419}
