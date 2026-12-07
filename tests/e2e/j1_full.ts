@@ -34,7 +34,8 @@ async function keyboardFocus(target: Locator, radio = false): Promise<void> {
   throw new Error("keyboard target not reached");
 }
 export const KEYBOARD: Driver = {
-  async press(target) { await keyboardFocus(target); await expect(target).toBeFocused(); await target.page().keyboard.press("Enter"); },
+  // Enter on the Tab-reached, asserted-focused target; `locator.press` waits for a navigation it starts, as a click does.
+  async press(target) { await keyboardFocus(target); await expect(target).toBeFocused(); await target.press("Enter"); },
   async choose(target) {
     await keyboardFocus(target, true); await expect(target).toBeFocused();
     if (!(await target.isChecked())) await target.page().keyboard.press("Space");
@@ -406,6 +407,18 @@ export async function fillQuote(j: Journey, diagnostic: boolean, note: string, d
   await drive.type(p.getByLabel("Date", { exact: true }), new Date(Date.parse(await j.control.now()) + 86_400_000).toISOString().slice(0, 10));
   await drive.press(p.getByRole("button", { name: /^Send quote for job \d+$/ }));
 }
+/** TXT-017, TXT-025: the count update waits out the 3-hour gap and quiet hours as re-queued (Held) runs; the clock moves forward only to each. */
+async function heldUpdate(j: Journey): Promise<Message> {
+  const open = `FROM core.task WHERE kind='quotes.count_update' AND payload->>'job'='${j.job}' AND done_at IS NULL AND dead_at IS NULL`;
+  for (let n = 0; n < 3 && !(await messages(j)).some((m) => m.template === "quote_update"); n += 1) {
+    const runAt = psql(`SELECT max(run_at) ${open}`);
+    expect(runAt, "a held count update").not.toBe("");
+    const wait = Math.ceil((Date.parse(runAt) - Date.parse(await j.control.now())) / 1000);
+    if (wait > 0) await j.control.advanceClock(wait + 1);
+    await expect.poll(() => psql(`SELECT count(*) ${open} AND run_at <= '${runAt}'`), { timeout: 60_000 }).toBe("0");
+  }
+  return notice(j, "quote_update");
+}
 /** Both diagnostic quotes through real card emails, no minted tokens. */
 export async function step5Quotes(j: Journey, drive: Driver = MOUSE, locale: Locale = ENGLISH): Promise<void> {
   const quoters = j.businesses.slice(0, 2);
@@ -430,7 +443,7 @@ export async function step5Quotes(j: Journey, drive: Driver = MOUSE, locale: Loc
       j.path = pathFrom(first.body ?? "", /\/q\/[0-9a-f]+/);
     }
   }
-  const all = await notice(j, "quote_update");
+  const all = await heldUpdate(j);
   j.path = pathFrom(all.body ?? "", /\/q\/[0-9a-f]+/);
   await j.page.context().clearCookies();
   await j.page.goto(BASE + j.path);
