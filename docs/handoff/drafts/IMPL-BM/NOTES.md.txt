@@ -1,0 +1,79 @@
+# IMPL-BM — T967 / T969 implementation handoff
+
+**Status: PARTIAL / NOT READY TO MERGE.** Do not mark T967 or T969 complete. The adapters now run the landed step functions and add fail-fast privacy observations, but none supplies the independent strict `Checkpoint` inventory. `sentinel_helpers.ts:376` deliberately refuses closure without both checkpoints. A clean preliminary observation does not pass TD-PRIV-02. No successful served test run is claimed.
+
+## Blockers and integration decisions
+
+- The supplied archive is a source subset, not an executable repository: no Cargo.toml, app/core/data/brand.json, scripts/smoke.sh, scripts/prehandin.sh, DB migrations, stand-ins, package-lock or node_modules. In particular the Rust schema and delivery-key contracts needed to confirm the ahead-written checkpoint SQL and independently derive the complete expected message inventory are not supplied. Do not infer them from actual observed messages. The strict gate remains red until the exact contracts and expected records are supplied and wired.
+- **PLAN GAP candidate — D-6799 fixture allocation:** the available distinct numbers after excluding literals across all supplied tests, pending ranges, J1 staff range, dynamic web_chat.spec.ts:40 (101–141), web_chat_errors.spec.ts:21 (190–199), and j4.ts baseline dynamic pool (170–199) are 148,149,150,153,154,155,156,158,159,160,161,162. J3 has four textual seedPick sites, but paidPick executes twice (original j3.ts:216,225,397). All five now have distinct override contacts. J4 needs six contacts if the three SMS, two web and seeded Stripe pick are all sentinel numbers. Only four slots remain for J4. The web numbers retain their original fresh allocation and old phone-only closing proof; they are not claimed as newly reserved canaries. A narrowly scoped reservation/reallocation in the complete repo's docs/decisions.md or fixture plan is required. This file is absent from the archive. Do not silently choose from another test's dynamic pool. No reuse of the 12 newly allocated numbers is knowingly introduced.
+- J3's supplied helper has no masked-call step (search `masked|call` in original j3.ts); the acceptance explicitly requires it and T941 event deltas. The adapter faithfully runs the supplied J3, not a fabricated masking step. Need the actual T941 claim-base helper or approved implementation of missing behavior; cannot tell exact ownership amendment without the full base. Note J3 paidPick only waits at WAITING; step3Refund immediately opens refund review. Whether the stand-in actually makes a paid pick by then requires runtime verification.
+- The original J4 quoteFrom creates a login token row and URL. That violates the sentinel rule. The sentinel-only branch collects the actual per-job digest link at the real single-recipient business email, preserving the old branch for existing specs. It advances only forward using the existing J1 digestSlot helper. Check whether link expiry, digest scheduling, service hours, and retry timing still satisfy J4 under the real app. The old baseline minted-token path is untouched for non-sentinel callers, not endorsed as sentinel evidence.
+- Ahead-written strict owner-disclosure proof is insufficient: `authorized` currently relies on a caller-provided callback/help label and contact linkage rather than persisted authorization for that exact owner action. Its exact release and outbox query column names need claim-base validation. Do not use these draft exception paths to declare a pass until corrected. No strict checkpoint is currently wired. Preliminary carrier scans exempt only the sole exact self-destination envelope, never any message body; authorized self-content in a body may fail pending explicit authorization evidence. No generic post-release exception.
+- T955 tee still forwards raw stdout/stderr by design. A real disclosure could be printed by the existing tee or original Playwright value-bearing assertions; T967 instructions limit tee changes to identity and preserving original assertions. New scanner errors carry only surface/field or generic reason. Complete output-redaction requirement cannot be certified; obtain a specific approved redaction/diagnostic policy before a full live sentinel run.
+- Clock is forward-only; no rollback introduced. J3/J4 existing restore helpers reused. J4 clearFaults is safe only with the isolated test environment's known baseline; prior arbitrary sticky faults and fixture rows are not snapshotted/restored. Existing journey setup may mutate test business fixtures; full suite isolation/restoration cannot be certified. Sentry and AI input envelope capture are T958 residual, as specified; no fake stub.
+
+## T967 acceptance matrix
+
+References use line numbers in the patched tree, not original zip. All paths below are tests/e2e/ unless otherwise shown.
+
+| Item | Evidence and failure mode | Status |
+|---|---|---|
+| Optional sealed fixture overrides; exact actual readback | keyed.ts:157–182 and :185–203; default contact fields unchanged when no override; opt-in contact ID joined to actual job, AES-GCM opened with existing version and AAD, missing/wrong field or linkage throws without value | Implemented, runtime can't tell |
+| Distinct fake contacts, five J3 seed invocations | sentinel_helpers.ts:28–36; j3.ts:217–226; j3.ts:231,327–343,415–425. Missing index throws instead of default fallback | Partial: new canaries unique in supplied suite; J4 two web phones not reserved |
+| J1 real journey/default preserved | j1_full.ts:501,706–727; uses start, seedHvac, ZIP, questions, card, quotes, pick, pay, maskedCall, dayThree, original closingChecks, cleanup. Old assertions remain; failure aborts | Adapter and preliminary pre/close scans implemented; strict checkpoint absent |
+| J2 real signup on passed page (D-6794), no shared rate mutation | j2_full.ts:278,582–602; distinct test header only, signup on passed page, paid and decline paths and original closing checks; pre scans :245,:439. Missing step or wrong original assertion fails | Adapter implemented; IP choice and actual rate-limit behavior can't tell |
+| J3 full shared sequence | j3.ts:497–519; optional pre-confirm observations :223–226; same steps and original closing, restore in finally. Already released pick fails precondition | Partial: missing actual masking/T941 evidence, strict inventory |
+| J4 full shared sequence | j4.ts:149–182,222–254,371,412–434,600–616. Existing served steps and closing, actual digest path for sentinel; missing real email/link fails, no fabricated sentinel token | Partial; cannot validate timing/real app, strict inventory absent |
+| Shared T955 capture same child + PID/role/run | webserver.ts:245–269, :309–324; sentinel_helpers.ts:121–151. Missing role/identity, dead PID, duplicate PID, inode replacement, foreign run, truncation or missing expected log activity fail. No new capture process. Scratch teardown remains existing webserver setup | Implemented; live process integration can't tell |
+| Bounded capture and non-vacuity | sentinel_helpers.ts:79–102,105–115,381–426. Clear, uppercase, URL-encoded, hex/base64, split delimiter and split JSON positive controls per field; harmless contrast; missing/empty/oversized/foreign/incorrect marker checks fail. captureControls uses real T955 read APIs on disposable file and tests oversize marker plus file size | Standalone controls passed; actual app surfaces can't tell |
+| All DB data, actual pre/closing rendered surfaces and carrier data | sentinel_helpers.ts:105–115,298–307,339–377; actual data-only dump with bounded timeout/buffer including encrypted vault, all carrier delta records, preliminary forbidden-page scans. Missing dump, missing baseline history, repeated IDs, forbidden field, missing active web/worker evidence fail | Partial: preliminary scans only, not exact complete inventory |
+| Exact independent message/job/recipient inventory, authorized field exceptions | sentinel_helpers.ts:166–194,225–269,309–333; ahead-written strict contract checks provider identity, recipient/subject inventory and expected content, and requires release proof; never accept broad exception. Missing records or checkpoints fail. Actual SQL schema and independent expected inventory unavailable and not wired | NOT MET; can't tell exact SQL; owner exception needs real proof |
+| No secret or raw canary in output | sentinel_helpers.ts:23–25,87–102; field/surface-only errors; keyed.ts:185–203 generic readback checks | Partial; old tee and old assertions can expose fake values if red |
+| LATE added once | playwright.config.ts:30. Pattern appears once in shared LATE; sentinel specs are included in late and excluded from main by existing config | Static change verified; late/a11y runs can't tell |
+| Main and late E2E / a11y unchanged and green | Existing default paths/step assertions retained in patch. No full repo or installed Playwright | Can't tell, not run |
+
+## T969 acceptance matrix
+
+| Item | Evidence / wrong behavior that fails | Status |
+|---|---|---|
+| J3 and J4 specs call shared helper | sentinel_j3.spec.ts:1–14; sentinel_j4.spec.ts:1–14. Both independently run detector and bounded capture controls, and call runSentinel with actual page/browser/control. Missing adapter or missing checkpoints is red | Implemented specs; intentionally not acceptance-green |
+| J3 actual operator, pause, refund, fee switch, safe mode, STOP, recover and audit | j3.ts:152–170,241–261,327–343,415–442,448–484,497–519. Landed original assertions fail on incorrect session, refund, mode, safe-mode, STOP or audit outcomes; pre-confirm scans refuse existing release; final owner audit scan and closing checks | Partial; actual masking and T941 delta assertions absent from supplied base; can't tell live behavior |
+| J4 actual retry and fallback, suspension, outage, late refund, recovery | j4.ts:238–280,312–341,412–434,436–450,475–491,584–616. Existing checks reject retry count error, missing fallback email/call-back, unexpected text, nonzero late release, duplicate/refund mismatch or bad recovery. Sentinel branch refuses minted link. | Partial; no full runtime; extra digest clock advance needs verification |
+| Positive and negative controls per actual surface and strict pre/closing evidence | sentinel_helpers.ts:87–102,339–377,381–426; preliminary scans can fail on field leak and incomplete capture. Mandatory checkpoint assertion rejects absent independently expected inventory | Unit controls passed; full exact per-surface/record coverage NOT MET |
+| Exact privacy rules; no broad bypass | preliminary scan removes only sole exact self-destination envelope, scans complete remaining record. Actual owner/homeowner/released-view exceptions and independent carrier inventory not completed | NOT MET; do not claim PRIV-005/006/016/028 closure |
+| All original closing checks and cleanup | adapters call original closingChecks; J3 restores and closes added contexts; J4 clears stand-in faults and restores prior mode via original owner flow | Partial; full fixture restoration/clock and end-to-end outcome can't tell |
+| Relevant server/worker logs, Sentry/AI residual | T955 file identity and bounded ranges; T958 later, no fake Sentry or AI input fixture | Log implementation present, real runs can't tell; T958 residual |
+| No aggregate TD-PRIV-02 claim | Strict gate at sentinel_helpers.ts:376 remains mandatory. T120 aggregate not in scope | Not claimed |
+
+## Verification actually performed
+
+- `git diff --check`: PASS.
+- TypeScript global compiler `transpileModule` syntax check on 11 files (8 T967 owned, 2 T969 owned, existing journey_proof): no diagnostics. Syntax transpilation does not typecheck.
+- Transpiled existing journey_proof.ts and new sentinel_helpers.ts to temporary CommonJS; directly invoked `detectorControls()` and `captureControls()` with Node 22.16.0: PASS. These are isolated unit controls only, not served tests or app logs.
+- `tsc --noEmit`: EXIT 2; missing dependencies/types (`TS2688` Node; `TS2307` @playwright/test and node modules; cascaded implicit any). Corrected an introduced duplicate block-scoped `at` found on the first pass. Final run still fails on absent dependencies; no strict-green or eslint-green claim.
+- Node packages, Rust source and scripts absent. Playwright J3/J4, full main/late, a11y, smoke, prehandin, Ally, eslint, cargo checks: NOT RUN. No live service or real data used.
+- No production code changed. Existing T955 `logBoundary`, `captureLog`, `LOG_LIMIT`, `LOG_SOURCES`, keyed `seal`, `keyBytes`, `seedPick`, J1 `digestSlot`, J3/J4 owner-session and restore paths reused.
+
+## Change accounting
+
+T967 exactly 8 owned files. Raw unified-diff added/deleted counts (including entire new helper):
+
+| File | + | - |
+|---|---:|---:|
+| j1_full.ts |27|0|
+| j2_full.ts |28|1|
+| j3.ts |47|4|
+| j4.ts |74|13|
+| keyed.ts |31|9|
+| playwright.config.ts |1|0|
+| sentinel_helpers.ts |426|0|
+| webserver.ts |4|0|
+| TOTAL |638|27|
+
+Raw 665 changed lines; D-6239/D-6433 draft waiver applies. SequenceMatcher identifies 318 byte-identical (line text) retained helper draft lines; even counting 114 removals from the draft as corrections conservatively gives 665 - 318 + 114 = 461 charged lines, below 600. This is a local estimate, not the runner's official budget check. T969 two 14-line files = 28 added; each 12 lines retained from the draft, under 600 either way. No shared paths changed.
+
+## Next integration requirements
+
+1. Recover full claim-base and T941 J3 helper; confirm actual masks/event deltas and owner authorization paths. Resolve two missing reserved J4 numbers without colliding with other tests.
+2. Wire independently expected per-job message identities/destinations/subject inventories from real templates and delivery keys to strict checkpoints for each pre-release job and the closing inventory; include actual authorized actor/view readback and exact release state. Do not copy observed rows into expected arrays, loosen assertions, or treat preliminary observe() as closure.
+3. Fix and verify the draft's actual schema/owner exception proofs; confirm log/error redaction policy and J4 digest timing; then run the two specs and all required main/late/a11y/smoke/prehandin checks. If a leak is confirmed, report Critical; do not narrow scanning to get green.

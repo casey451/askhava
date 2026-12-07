@@ -4,6 +4,7 @@
 The layer-6 crate that takes the homeowner's pick and carries it to the business's Confirm, the charge and the release (`docs/architecture.md` section 3).
 
 ## Never break
+- PICK-029, D-6325: the stored attempt channel and keyed destination must match before a try or Verify check; replacement requires a fresh email send: `tests/integration/tests/pick_code_by_email.rs::td_pick_13_replaced_address_does_not_retarget_check`.
 - Refused at exactly 10:00, cooldown after the fifth wrong try, paste reads: `src/tests/pick_code_rules.rs`, `tests/security/tests/pick_code.rs::td_pick_06_*`.
 - Voice only on the tap and never at night from another session; every cap holds; one alert a day; no number stored: `pick_code.rs::pick_055_*`.
 - No pick before the Terms line; one acceptance per text pick: `tests/integration/tests/text_pick.rs::td_pick_40_*`.
@@ -34,6 +35,7 @@ The layer-6 crate that takes the homeowner's pick and carries it to the business
 - JOB-014, D-4349: `settle` connects before the release's claim; a held pick never ends: `tests/integration/tests/connect_moves.rs` (TD-JOB-18). More: `(never 28)` in NOTES.md.
 - FEE-052, D-5888: an unreleased fraud refund ends a waiting or `paid` pick once: `tests/integration/tests/fraud_end_real_states.rs`. More: `(never 29)` in NOTES.md.
 - PICK-022, CALL-009, D-6335: one lock order (pick first): `tests/integration/tests/vault_release_races.rs`. More: `(never 20)` in NOTES.md.
+- PICK-045, D-6737: one Done notice per new served non-emergency page pick, only while still waiting: `app/server/tests/page_pick_done_text.rs`.
 
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/picks/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/picks/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).

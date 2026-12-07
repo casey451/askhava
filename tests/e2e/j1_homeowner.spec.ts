@@ -17,9 +17,11 @@
 // and SEND; the job's cards are then recorded. The two quotes come in through each business's
 // served Quote link (a `portals.login_link` row for the real job and business, as
 // tests/e2e/action_links_served.spec.ts seeds one) and the quote form, so the job reaches Quotes
-// ready by the real path. Step 6 runs the real page pick with the Verify stand-in's code. The
-// closing checks read the database; the keyed binary's log is not readable from here, so the
-// sentinel is checked in the database only (D-5657). Fake data only: the 555-01xx numbers are
+// ready by the real path. Step 6 runs the real page pick: with homeowner texting not live (no
+// homeowner number, launch date past) and no conversation address, the page offers "Call me with
+// the code instead" (PICK-029, D-5997, D-6816); her tap places a Verify call and the stand-in's code
+// finishes the pick. The closing checks read the database; the keyed binary's log is not readable
+// from here, so the sentinel is checked in the database only (D-5657). Fake data only: the 555-01xx numbers are
 // fictional and every key is random per run.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -235,6 +237,13 @@ async function verifyCode(phone: string): Promise<string> {
   return ((await reply.json()) as { code: string }).code;
 }
 
+/** The channels of the Verify stand-in's start rows for `phone`, oldest first (code-free log, D-6341). */
+async function verifyStarts(phone: string): Promise<string[]> {
+  const reply = await fetch(`http://127.0.0.1:4010/_stand_in/twilio/verify/attempts?to=${encodeURIComponent(phone)}`);
+  const { attempts } = (await reply.json()) as { attempts: { channel: string; operation: string }[] };
+  return attempts.filter((a) => a.operation === "start").map((a) => a.channel);
+}
+
 const state = { since: "", conversation: "", contact: "", path: "", job: "", chat: { from: HOMEOWNER, contact: "", seen: new Set<string>() } satisfies Chat };
 
 test("J1 step 1 CON-005 CON-031 INT-002 D-419: the first text is the consent; the consent text is queued once, no 911 text, no reply asked", async ({ control }) => {
@@ -315,6 +324,12 @@ test("J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again
   await page.locator("#share").check();
   await page.locator("#final-pick").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Finish your pick for request \d+$/);
+  // PICK-029 (D-5997, D-6816): homeowner texting is not live here and her text-only conversation
+  // gave no address, so the page offers the call; her tap gets the code by a Verify call.
+  const before = (await verifyStarts(HOMEOWNER)).length;
+  await page.getByRole("button", { name: "Call me with the code instead" }).click();
+  await expect(page.getByText("We called your phone with a 6-digit code")).toBeVisible();
+  expect((await verifyStarts(HOMEOWNER)).slice(before), "her tap starts one Verify call, no SMS").toEqual(["call"]);
   await page.getByLabel(/^A phone call/).check();
   const right = await verifyCode(HOMEOWNER);
   await page.getByLabel("6-digit code").fill(right === "000000" ? "111111" : "000000");

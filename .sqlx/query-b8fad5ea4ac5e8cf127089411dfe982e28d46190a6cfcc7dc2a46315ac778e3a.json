@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO picks.code_attempt (job_id, contact_id, channel, sent_at) VALUES ($1, $2, $3, $4) RETURNING id",
+  "query": "SELECT id FROM messaging.email_outbox WHERE recipient_id = $1 AND template_id = $2 AND subject_ids @> $3 LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "picks.code_attempt",
+            "table": "messaging.email_outbox",
             "name": "id"
           }
         }
@@ -18,14 +18,13 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid",
         "Text",
-        "Timestamptz"
+        "UuidArray"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "ab0e0330bb4f29b42b39cbc12115fdcc06b9a7a30debdc388783d842f1ac0f08"
+  "hash": "b8fad5ea4ac5e8cf127089411dfe982e28d46190a6cfcc7dc2a46315ac778e3a"
 }

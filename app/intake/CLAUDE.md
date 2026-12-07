@@ -4,6 +4,7 @@
 The layer-7 crate that turns a homeowner's inbound text into a request (`docs/architecture.md` section 3).
 
 ## Never break
+- INT-038: no job opens after a stop; lost cancel races retry with paid-stage exemption and bounded alert: `age_stop_races.rs`.
 - Second job only after the first card's approval: `intake_order_second_job.rs`. More: `(never 76)` in NOTES.md.
 - Photo replies need their request's SMS consent: `web_chat_photos.rs`. More: `(never 77)` in NOTES.md.
 - Page card timer starts at render, never reset: `web_card_on_page.rs`. More: `(never 78)` in NOTES.md.

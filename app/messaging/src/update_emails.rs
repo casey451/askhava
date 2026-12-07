@@ -47,13 +47,14 @@ pub const UPDATE_TEMPLATES: [&str; 3] = ["first_quote", "quote_update", "all_quo
 /// request-out texts, whose words promise a text (TXT-032), and the closed-job texts, which name
 /// no quote page and so no way to stop update emails (SEC-028, CON-035, D-5562), and the
 /// web-only cards-out replies shown on the chat page (TXT-034, D-6637; T876 sends its own email).
-pub const TEXT_ONLY_UPDATES: [&str; 24] = [
+pub const TEXT_ONLY_UPDATES: [&str; 25] = [
     "quote_list",
     "quote_list_end",
     "text_pick_package",
     "text_pick_terms",
     "text_pick_which",
     "text_pick_done",
+    "page_pick_done",
     "check_in_more",
     "feedback_request",
     "whos_calling",
@@ -219,6 +220,55 @@ pub async fn queue_cards_out_email(
     let text = NewText {
         template_id: CARDS_OUT_WEB_EMAIL,
         subject: &[job],
+        recipient: contact,
+        relation: Relation::OpenRequest,
+        body,
+    };
+    queue_update(db, (secret, postal), (&text, link), &status)
+        .await
+        .map(Some)
+}
+
+/// PICK-045: queue a Done email to the unbounced update address, regardless of preference.
+/// Caller holds the waiting pick lock. The address row stays in the subject for send/bounce
+/// fencing; the additional lookup dedupes even across an address replacement.
+///
+/// # Errors
+/// [`OutboxError::Database`] on a failed read or write.
+pub async fn queue_page_pick_done_email(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    (contact, job, pick): (Uuid, Uuid, Uuid),
+    (body, link): (&str, &str),
+) -> Result<Option<(Uuid, bool)>, OutboxError> {
+    let Some(postal) = FOOTER.get() else {
+        return Ok(None);
+    };
+    let status = update_status(db, contact)
+        .await
+        .map_err(|_| OutboxError::Database)?;
+    let Some(status) = status.filter(|s| !s.bounced) else {
+        return Ok(None);
+    };
+    let template = "page_pick_done_email";
+    let stored_template = format!("{UPDATE_EMAIL_PREFIX}{template}");
+    let subject = [job, pick];
+    let prior = sqlx::query_scalar!(
+        "SELECT id FROM messaging.email_outbox WHERE recipient_id = $1 AND template_id = $2 \
+         AND subject_ids @> $3 LIMIT 1",
+        contact,
+        stored_template,
+        &subject[..],
+    )
+    .fetch_optional(&mut *db)
+    .await
+    .map_err(|_| OutboxError::Database)?;
+    if let Some(id) = prior {
+        return Ok(Some((id, false)));
+    }
+    let text = NewText {
+        template_id: template,
+        subject: &subject,
         recipient: contact,
         relation: Relation::OpenRequest,
         body,
