@@ -481,11 +481,11 @@ export async function decline(j: Journey, prior: Journey, drive: Driver = MOUSE)
   const cant = pathFrom(m.text + " " + m.html, /\/b\/picks\/[0-9a-f-]+\/cant-take/);
   expect(cant.split("/")[3]).toBe(j.pick);
   await captureStage(j, "preRelease", PICKED);
-  await j.page.goto(BASE + cant);
-  await expect(j.page.getByRole("heading", { level: 1 })).toHaveText("Sign in to your business account");
-  await drive.press(j.page.getByRole("main").getByRole("link", { name: "Sign in" }));
-  await signInByEmail(j, selected(j), drive);
-  await j.page.goto(BASE + cant);
+  // PICK-050: the Confirm review step's link; the emailed sign-in link's cap counts real time (D-6485).
+  await confirmReview(j, drive);
+  const link = j.page.getByRole("main").getByRole("link", { name: "Can't take it" });
+  expect(await link.getAttribute("href")).toBe(cant);
+  await drive.press(link);
   await drive.press(j.page.getByRole("button", { name: /Can't take it/ }));
   await expect.poll(() => psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`)).toBe("quotes_ready");
   await expect.poll(async () => (await homeownerTexts(j)).filter((body) => body.includes(`${BUSINESS} couldn't take it this time`)).length, { timeout: 90_000 }).toBe(1);
