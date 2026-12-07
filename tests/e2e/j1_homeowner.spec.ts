@@ -17,9 +17,11 @@
 // and SEND; the job's cards are then recorded. The two quotes come in through each business's
 // served Quote link (a `portals.login_link` row for the real job and business, as
 // tests/e2e/action_links_served.spec.ts seeds one) and the quote form, so the job reaches Quotes
-// ready by the real path. Step 6 runs the real page pick with the Verify stand-in's code. The
-// closing checks read the database; the keyed binary's log is not readable from here, so the
-// sentinel is checked in the database only (D-5657). Fake data only: the 555-01xx numbers are
+// ready by the real path. Step 6 runs the real page pick: with homeowner texting not live (no
+// homeowner number, launch date past) and no conversation address, the page offers "Call me with
+// the code instead" (PICK-029, D-5997, D-6816); her tap places a Verify call and the stand-in's code
+// finishes the pick. The closing checks read the database; the keyed binary's log is not readable
+// from here, so the sentinel is checked in the database only (D-5657). Fake data only: the 555-01xx numbers are
 // fictional and every key is random per run.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -315,6 +317,10 @@ test("J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again
   await page.locator("#share").check();
   await page.locator("#final-pick").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Finish your pick for request \d+$/);
+  // PICK-029 (D-5997, D-6816): homeowner texting is not live here and her text-only conversation
+  // gave no address, so the page offers the call; her tap gets the code by a Verify call.
+  await page.getByRole("button", { name: "Call me with the code instead" }).click();
+  await expect(page.getByText("We called your phone with a 6-digit code", { exact: false })).toBeVisible();
   await page.getByLabel(/^A phone call/).check();
   const right = await verifyCode(HOMEOWNER);
   await page.getByLabel("6-digit code").fill(right === "000000" ? "111111" : "000000");
