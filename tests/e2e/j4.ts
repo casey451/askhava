@@ -31,6 +31,8 @@ export interface J4 {
   page: Page; control: Control; drive: Driver;
   auditFrom: number;
   retries: Retry[];
+  textsAtSuspension: number; // the carrier's sent-log length when the owner records the suspension (TXT-022)
+  modeFrom: number; // the newest `messaging.mode_state` seq before the run
   queuedFrom: string; textsAtSwitch: number; // the outbox's newest `created_at` and the carrier's sent-log length at the switch to web-and-email (D-5657, TD-TXT-15)
   callBacks: number; // open call-back alerts before the run
   pick?: Seeded;
@@ -43,10 +45,11 @@ export interface J4 {
 export async function begin(page: Page, control: Control, drive: Driver = MOUSE): Promise<J4> {
   page.setDefaultTimeout(30_000);
   return {
-    page, control, drive, retries: [], queuedFrom: "", textsAtSwitch: 0, web: { gas: "", chat: "" }, businessMail: "", cards: [], businessPages: [],
+    page, control, drive, retries: [], textsAtSuspension: 0, queuedFrom: "", textsAtSwitch: 0, web: { gas: "", chat: "" }, businessMail: "", cards: [], businessPages: [],
     logs: { web: logBoundary("keyed-web"), worker: logBoundary("worker") },
     emailsFrom: (await control.sentEmails()).length, textsFrom: (await control.sentTexts()).length,
     auditFrom: Number(psql("SELECT coalesce(max(id), 0) + 1 FROM ops.audit_log")),
+    modeFrom: Number(psql("SELECT coalesce(max(seq), 0) FROM messaging.mode_state")),
     callBacks: Number(psql(`SELECT count(*) FROM ops.alert WHERE kind IN ${CALL_BACK_KINDS} AND resolved_at IS NULL`)),
   };
 }
@@ -253,6 +256,7 @@ async function webRequest(j: J4, phone: string, words: string): Promise<void> {
 }
 export async function step2Suspension(j: J4): Promise<void> {
   await ownerHome(j.page, j.drive);
+  j.textsAtSuspension = (await j.control.sentTexts()).length;
   await submit(j.page, j.drive, "Yes, record the suspension");
   expect(modeState()).toMatch(/\|suspended$/);
   if (j.later === undefined) throw new Error("missing later homeowner");
@@ -278,6 +282,15 @@ export async function step2Suspension(j: J4): Promise<void> {
   await expect.poll(() => psql("SELECT count(*) FROM messaging.outbox WHERE status = 'sending'"), { timeout: 30_000 }).toBe("0");
   j.queuedFrom = psql("SELECT coalesce(max(created_at), 'epoch')::text FROM messaging.outbox");
   j.textsAtSwitch = (await j.control.sentTexts()).length;
+  await noTextWhileSuspended(j);
+}
+/** TXT-022: while the line is suspended no number texts a homeowner: every carrier text since the suspension went to a business from a business number (Verify codes are the stand-in's separate log, D-5710). */
+async function noTextWhileSuspended(j: J4): Promise<void> {
+  const homeowners = new Set([...j.retries, ...(j.later === undefined ? [] : [j.later])].map((r) => r.fake.phone).concat(Object.values(j.web)));
+  for (const t of (await j.control.sentTexts()).slice(j.textsAtSuspension)) {
+    expect(t.from, `TXT-022: carrier text ${t.sid} from the suspended homeowner line`).not.toBe(HOMEOWNER_LINE);
+    expect(homeowners.has(t.to) || contactOf(t.to) !== "", `TXT-022: carrier text ${t.sid} to a homeowner`).toBe(false);
+  }
 }
 function attemptKey(pick: string, n: number): string {
   const mac = createHmac("sha256", keyedIdSecret());
@@ -399,6 +412,7 @@ const unmatched = (): string => psql("SELECT count(*) FROM ops.alert WHERE kind 
 const checkpoint = (): string => psql("SELECT coalesce(max(run_started_at)::text, '') FROM payments.reconcile_checkpoint");
 export async function step5Recover(j: J4): Promise<void> {
   await j.control.clearFaults();
+  await noTextWhileSuspended(j);
   await ownerHome(j.page, j.drive);
   await submit(j.page, j.drive, "Yes, it works again");
   expect(modeState()).toBe("false|web_and_email|restored");
@@ -493,6 +507,18 @@ async function sentinels(j: J4): Promise<void> {
   await textHomeowner(j, s, j.later, `recipient_id = '${j.later.contact}' AND template_id = 'first_quote' AND '${j.later.job}'::uuid = ANY(subject_ids)`);
   for (const phone of Object.values(j.web)) await webHomeowner(j, s, phone);
 }
+/** OPS-017, as J1's closing check: every status change of the run has its audit row, compared one to one. */
+function auditedMoves(j: J4, pick: Seeded): void {
+  const moves = (table: string, where: string): string => psql(`SELECT coalesce(string_agg(from_status || '|' || to_status, ',' ORDER BY id), '') FROM ${table} WHERE ${where}`);
+  const jobMoves = moves("jobs.status_history", `job_id = '${pick.job}'`);
+  expect(jobMoves, "the stripe-down pick's payment wait and release (FEE-030)").toBe("awaiting_confirm|payment_pending,payment_pending|quotes_ready");
+  expect(moves("ops.audit_log", `subject_kind = 'jobs.job' AND subject_id = '${pick.job}' AND action = 'status_changed'`), "one audit row per job status change").toBe(jobMoves);
+  expect(psql(`SELECT status FROM picks.pick WHERE id = '${pick.pick}'`)).toBe("payment_failed");
+  expect(psql(`SELECT count(*) FROM ops.audit_log WHERE id >= ${String(j.auditFrom)} AND subject_id = '${pick.pick}' AND action = 'payments.pick_ended'`), "the pick's end to payment_failed is audited once").toBe("1");
+  const modes = psql(`SELECT count(*) FROM messaging.mode_state WHERE seq > ${String(j.modeFrom)}`);
+  expect(Number(modes), "suspension, channel, restore, texting on").toBeGreaterThanOrEqual(4);
+  expect(psql(`SELECT count(*) FROM ops.audit_log WHERE id >= ${String(j.auditFrom)} AND action = 'messaging.mode_changed'`), "one audit row per mode change").toBe(modes);
+}
 export async function closingChecks(j: J4): Promise<void> {
   await expect.poll(() => psql(`SELECT count(*) FROM messaging.outbox WHERE recipient_kind = 'homeowner' AND created_at > '${j.queuedFrom}' AND status <> 'expired'`), { message: "the held rows expire unsent (D-5714)", timeout: 90_000 }).toBe("0");
   noNewText(j, true);
@@ -504,8 +530,6 @@ export async function closingChecks(j: J4): Promise<void> {
   const ledger = psql(`SELECT coalesce(sum(CASE kind WHEN 'charge' THEN amount_cents WHEN 'refund' THEN -abs(amount_cents) ELSE 0 END), 0)
     FROM payments.ledger_entry WHERE job_id = '${pick.job}'`);
   expect(Number(ledger)).toBe(charges.reduce((sum, c) => sum + c.amount - c.refunded, 0));
-  const from = String(j.auditFrom);
-  expect(Number(psql(`SELECT count(*) FROM ops.audit_log WHERE id >= ${from} AND action = 'messaging.mode_changed'`)), "suspension, channel, restore").toBeGreaterThanOrEqual(3);
-  expect(psql(`SELECT count(*) FROM ops.audit_log WHERE id >= ${from} AND subject_id = '${pick.pick}'`)).not.toBe("0");
+  auditedMoves(j, pick);
   await sentinels(j);
 }
