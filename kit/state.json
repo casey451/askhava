@@ -138855,7 +138855,7 @@
     "T875",
     "T545"
    ],
-   "status": "MERGE_PENDING",
+   "status": "DONE",
    "attempts": 1,
    "slug": "age-stop-races",
    "type": "build",
@@ -138926,13 +138926,70 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 124,
      "head_sha": "de6fb214a8397968f878571094373b428215ddf7",
-     "pr": null,
-     "checks": null,
+     "pr": 1916,
+     "checks": [
+      {
+       "name": "backup lane ${{ needs.gate.outputs.lane }}",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "keeper",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "gate",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-07T15:54:29Z",
      "ended_at": "2026-12-07T17:23:47Z",
-     "result": "MERGE_PENDING",
+     "result": "done",
      "usage": {
       "worker": {
        "tokens": 6526828,
@@ -138968,7 +139025,21 @@
    ],
    "update_waiting_since": null,
    "update_push_failures": null,
-   "merge_turn_since": "2026-12-07T17:32:48Z"
+   "merge_turn_since": "2026-12-07T17:32:48Z",
+   "merged_sha": "e0e33de0d2f4266913217ce28a5472f245ae14fc",
+   "merged_at": "2026-12-07T18:18:35Z",
+   "files": [
+    "app/intake/CLAUDE.md",
+    "app/intake/NOTES.md",
+    "app/intake/src/api.rs",
+    "app/intake/src/conversation.rs",
+    "app/intake/src/replies.rs",
+    "app/ops/src/alerts.rs",
+    "docs/architecture.md",
+    "docs/decisions.md",
+    "kit/prompts/T645.md",
+    "tests/integration/tests/age_stop_races.rs"
+   ]
   },
   {
    "id": "T907",
@@ -150932,7 +151003,7 @@
     }
    ],
    "lane": "2",
-   "reviewed_sha": "4c43d0b84181025cef19d733bb23837256688a13",
+   "reviewed_sha": "181ff35daf2f776ad099cbc6a4c441eb5359aeea",
    "review_lease": {
     "task": "T568",
     "session": "actions-47833112059",
@@ -150952,10 +151023,23 @@
      "main": "6626304932da01fbb52d17e63cc5739c371d5339",
      "how": "hand-in",
      "at": "2026-12-07T17:30:17Z"
+    },
+    {
+     "from": "4c43d0b84181025cef19d733bb23837256688a13",
+     "to": "181ff35daf2f776ad099cbc6a4c441eb5359aeea",
+     "main": "e0e33de0d2f4266913217ce28a5472f245ae14fc",
+     "how": "runner",
+     "checks": {
+      "Ci": "success",
+      "Twin": "success",
+      "Ally": "success"
+     },
+     "at": "2026-12-07T18:23:22Z"
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "merge_turn_since": "2026-12-07T18:23:22Z"
   },
   {
    "id": "T567",
@@ -161916,7 +162000,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T17:59:11Z",
+ "updated_at": "2026-12-07T18:23:31Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -162014,7 +162098,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "6626304932da01fbb52d17e63cc5739c371d5339",
+ "runner_sha": "e0e33de0d2f4266913217ce28a5472f245ae14fc",
  "starter": "actions",
  "smoke_runs": [
   {
