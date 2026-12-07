@@ -1065,7 +1065,7 @@ async fn dispatch_screened(
     ),
 ) -> Result<Vec<PageReply>, IntakeError> {
     let (msg, id) = request;
-    if age_stop(msg.inbound.words).is_some() {
+    if let Some(stop) = age_stop(msg.inbound.words) {
         Choice {
             ids: (session, id),
             msg,
@@ -1076,7 +1076,8 @@ async fn dispatch_screened(
         .close(db)
         .await?;
         replies = finish(db, (id, session), replies, settings).await?;
-        if let Some((stop, page)) = crate::conversation::stop_if_under_18_for_page(
+        crate::web_chat::bar_for_stop(db, session, stop).await?;
+        if let Some((_, page)) = crate::conversation::stop_if_under_18_for_page(
             db,
             session,
             msg,
@@ -1085,9 +1086,6 @@ async fn dispatch_screened(
         )
         .await?
         {
-            if stop == AgeStop::Under13 {
-                crate::web_chat::forget_session(db, session).await?;
-            }
             replies.extend(page);
             return Ok(replies);
         }
@@ -1131,10 +1129,7 @@ async fn raw_address_turn(
         crate::replies::answer_name_address_for_page(db, (session, id), (msg, raw), settings)
             .await?;
     let mut replies = outcome.replies;
-    if let Some(stop) = outcome.age {
-        if stop == AgeStop::Under13 {
-            crate::web_chat::forget_session(db, session).await?;
-        }
+    if outcome.age.is_some() {
         return Ok(replies);
     }
     if matches!(outcome.taken, Some(crate::conversation::Taken::Stored(_))) {
