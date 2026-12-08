@@ -116,8 +116,9 @@ OVER_BUDGET_REASON = "over budget"
 # A second red hand-in suite (T888, D-6028): counted exactly as `tests_failed`; its head is kept as kind `review`.
 SUITES_FAILED = "suites_failed"
 # A failure log naming test weakening or protected-path tampering: such a head is never kept on a WIP ref (D-4720).
+# `tamper` counts only as a whole word, never inside a name such as `browser_tamper.rs` (D-6869).
 WIP_TAMPER = re.compile(r"weaken|assertions? removed|tests? removed|removed (?:an? |the )?(?:assertion|test)|protected[ -]path"
-                        r"|tamper", re.IGNORECASE)
+                        r"|(?<![\w-])tamper(?:s|ed|ing)?(?![\w-])", re.IGNORECASE)
 WIP_KINDS = ("review", "plan_gap", "stopped", "blocked")  # a `wip` record's kinds (D-4720, D-6020)
 WIP_PLAN_FIXED = ("plan_gap", "blocked")  # kinds a claim offers only after a later `--plan-fix` requeue (D-677)
 # The log of the safety hand-in a session that stopped without handing in gets (backup-runner.yml, D-503); `after`
