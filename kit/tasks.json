@@ -16682,6 +16682,56 @@
    "acceptance": "Ci's E2e job runs `main` once and every late spec file through `scripts/e2e_late.sh`, each on its own new database; on this PR's head every late spec passes (`j1_homeowner`, `j3_operator`, `j4_outage` on main) and the E2e job stays inside its timeout (record the job's minutes in `docs/decisions.md`). `scripts/e2e_late.sh j3_operator.spec.ts` run locally passes. No spec, test assertion or product file changes. Full Ci, Twin and Ally pass. Opus review (protected path `.github/`). D-6872: attempt 1's E2e failed in Ci: `npx playwright test --config tests/e2e/playwright.config.ts --project main tests/e2e` exits with 'Project(s) \"tests/e2e\" not found' because `--project` takes several values and swallowed the path, so `main` never ran (the three late journeys passed). Write `--project=main tests/e2e`; the overseer checked that this form lists 279 `main` tests and the space form fails. Check every other `--project` use in the script the same way."
   },
   {
+   "id": "T413",
+   "slug": "j4-race-and-proof-boundary",
+   "title": "J4 waits for its own call-back before checking the digest, and the journey proof matches 7-digit phone forms on digit boundaries (D-6873)",
+   "goal": "Plan change D-6873. Two causes, both reproduced locally by the overseer, of `j4_outage.spec.ts` failing when run alone (T973's `scripts/e2e_late.sh`). (1) A race in `step2Suspension` (`tests/e2e/j4.ts`): `safety()` queues the worker's `messaging.paused_safety` task, which raises TXT-023's High `messaging.call_back_due` alert on the gas web-chat homeowner's `privacy.contact` (`app/messaging/src/mode_state.rs`), but the step reads `/owner/digest` without waiting for it. The idle worker polls every 200 ms to 5 s, so the page counts 1 or 2 call-backs by chance (3 of 8 local runs failed with \"Call-backs due: 1\" against a database count of 2; pausing the worker with SIGSTOP across the page load fails every time). Fix: right after `await safety(...)`, `expect.poll` (30 s) that exactly one open `messaging.call_back_due` alert exists for that contact (`subject_kind='privacy.contact'`, `resolved_at IS NULL`), then check the digest. This adds a check; it removes none. (2) A chance match in `journey_proof.ts`'s `scan`: `joined` is the whole compacted database dump, where digits of neighbouring columns run together, so a 7-digit phone form (`5550195` style) appears by chance in about 0.85% of runs (about 28,500 distinct 7-digit strings per 358 KB dump); Ci failed once with `sentinel leak on database`. Fix: in the `joined` check only, match the 7-digit phone forms with digit boundaries (`(?<![0-9])5550195(?![0-9])`); keep every other form and check (plain text, the 10- and 11-digit forms, hex, base64) exactly as it is, and put the form kind and table name (never the value) in the failure message. `journey_proof.spec.ts`'s planted-leak tests must still fail for each surface.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T119",
+    "T955"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy"
+   ],
+   "owns": [
+    "tests/e2e/j4.ts",
+    "tests/e2e/journey_proof.ts"
+   ],
+   "reads": [
+    "docs/handoff/drafts/E2E-ISOLATE/NOTES.md",
+    "app/portals/src/digest_flags.rs",
+    "app/messaging/src/mode_state.rs"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-453",
+    "D-6860",
+    "D-6873"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 80,
+    "context_pct": 16
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T413-j4-race-and-proof-boundary",
+   "prompt": "kit/prompts/T413.md",
+   "acceptance": "`j4_outage.spec.ts` run alone on a new database (`--project=late --no-deps`, as T973's `scripts/e2e_late.sh` does) passes 5 runs in a row locally; a run with the worker paused across the digest load (SIGSTOP/SIGCONT, as the overseer did) now passes because the poll waits; `journey_proof.spec.ts` passes unchanged (every planted leak still caught). Full Ci, Twin and Ally pass. Opus review (privacy check). Record the run counts in `docs/decisions.md`."
+  },
+  {
    "id": "T560",
    "slug": "pick-code-not-kept",
    "title": "The pick code step never puts the typed code back in the page (D-6870)",
@@ -35107,7 +35157,8 @@
     "T538",
     "T598",
     "T560",
-    "T974"
+    "T974",
+    "T413"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -40513,7 +40564,8 @@
     "T133",
     "T134",
     "T380",
-    "T381"
+    "T381",
+    "T413"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -40763,7 +40815,8 @@
    "deps": [
     "T960",
     "T958",
-    "T222"
+    "T222",
+    "T413"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -40814,7 +40867,8 @@
    "deps": [
     "T119",
     "T939",
-    "T958"
+    "T958",
+    "T413"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -41851,7 +41905,8 @@
     "T576",
     "T577",
     "T578",
-    "T635"
+    "T635",
+    "T413"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -41998,7 +42053,8 @@
     "T989",
     "T991",
     "T992",
-    "T546"
+    "T546",
+    "T413"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -42132,7 +42188,8 @@
     "T989",
     "T991",
     "T992",
-    "T546"
+    "T546",
+    "T413"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -68299,7 +68356,8 @@
     "T850",
     "T851",
     "T941",
-    "T973"
+    "T973",
+    "T413"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
