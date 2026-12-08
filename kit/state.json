@@ -83058,7 +83058,7 @@
     "T956",
     "T973"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "journeys-web-email",
    "type": "build",
@@ -83093,7 +83093,7 @@
      "note": "reviewing T533 plan gap claim on j1_full/j2_full private proof markers"
     }
    ],
-   "last_failure": "PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /request, and request sent before SEND after email-updates answer (unconfirmed whether app or spec is wrong).",
+   "last_failure": "PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /request, and request sent before SEND after email-updates answer (unconfirmed whether app or spec is wrong).\nre-queued after plan fix D-6927: D-6922..D-6931 merged (#1968): T533 attempt 3 after T970, T637, T692, T693; resumes a2 WIP",
    "history": [
     {
      "attempt": 1,
@@ -83144,27 +83144,29 @@
     }
    ],
    "wip_used": true,
-   "reason": "plan gap reported: PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /reque; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "plan_gap": {
-    "at": "2026-12-08T19:37:38Z",
-    "problems": [
-     "outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /request, and request sent before SEND after email-updates answer (unconfirmed whether app or spec is wrong)."
-    ],
-    "paths": [
-     "tests/e2e/j1_full.ts",
-     "tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265)",
-     "which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends",
-     "so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /request",
-     "and request sent before SEND after email-updates answer (unconfirmed whether app or spec is wrong)."
-    ]
-   },
+   "reason": null,
    "wip": {
     "ref": "claude/wip/T533-a2",
     "sha": "d13e1899ac7364da56046cb84d875c929aabbddf",
     "attempt": 2,
     "kind": "plan_gap",
     "at": "2026-12-08T19:38:34Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-08T22:14:31Z",
+     "reason": "D-6922..D-6931 merged (#1968): T533 attempt 3 after T970, T637, T692, T693; resumes a2 WIP",
+     "by": "manual-e8ecb6fdd36f",
+     "was": "plan gap reported: PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /reque; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 2,
+     "plan_fix": "D-6927",
+     "plan_since": "2026-12-08T19:04:45Z",
+     "plan_base": "ff5accab7f50ab2755fa16e5feef97ff34c991c5",
+     "plan_head": "1994c48bfeac5e3fa0c364bbf7a553055c55d8b1",
+     "plan_then": "c050f0383e46f77476ce9a7951349185de17f740ae817e63a59604e999d954cd",
+     "plan_now": "3c743abfbac3d759233f8d89e83bb88ba58fcc1084cfb84c20d5c0f92e991fb9"
+    }
+   ]
   },
   {
    "id": "T532",
@@ -165372,7 +165374,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T22:14:24Z",
+ "updated_at": "2026-12-08T22:14:41Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -165470,8 +165472,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "944de3d6c5a91398cfa1c385bf4948f870f6d87f",
- "starter": "actions",
+ "runner_sha": "1994c48bfeac5e3fa0c364bbf7a553055c55d8b1",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "934cb593d6a5ea653cc1bbeb66ccd0cb03063fea",
