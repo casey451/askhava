@@ -72,12 +72,34 @@ function sentinelFields(fake: Sentinel): { never: string[]; releasable: string[]
   return { never, releasable: [given, fake.address, street] };
 }
 
-/** Common 11-, 10- and 7-digit renderings of a fake E.164 phone (the folded match covers other separators). */
+/** Common 11- and 10-digit renderings of a fake E.164 phone (the folded match covers other separators). */
 function phoneForms(phone: string): string[] {
   const local = phone.slice(2);
   const area = local.slice(0, 3), prefix = local.slice(3, 6), end = local.slice(6);
   return [local, `1${local}`, `${area}-${prefix}-${end}`, `(${area}) ${prefix}-${end}`, `+1 ${area} ${prefix} ${end}`,
-    `${area} ${prefix} ${end}`, `${area}.${prefix}.${end}`, `1-${area}-${prefix}-${end}`, `${prefix}-${end}`, `${prefix}${end}`];
+    `${area} ${prefix} ${end}`, `${area}.${prefix}.${end}`, `1-${area}-${prefix}-${end}`];
+}
+/** The 7-digit renderings of a fake E.164 phone (no area code), folded only on digit boundaries (D-6873). */
+function sevenForms(phone: string): string[] {
+  return [`${phone.slice(5, 8)}-${phone.slice(8)}`, phone.slice(5)];
+}
+
+/** A backslash escape (pg_dump's or JSON's line break, tab or return) folds as a separator, not a letter. */
+function unescaped(value: string): string { return value.replace(/\\[ntr]/g, " "); }
+
+/**
+ * D-6873: the table (database) or "a line" (other surfaces) where the folded 7-digit phone
+ * stands on digit boundaries inside one tab-separated value, else undefined; never the value.
+ * Folding per value keeps neighbouring columns' digits from running together by chance.
+ */
+function sevenDigitsAt(text: string, digits: string): string | undefined {
+  const bounded = new RegExp(`(?<![0-9])${digits}(?![0-9])`);
+  let where = "a line";
+  for (const line of text.split("\n")) {
+    where = /^copy ([^ (]+)/.exec(line)?.[1] ?? where;
+    if (line.split("\t").some((cell) => bounded.test(compact(unescaped(cell))))) return where;
+  }
+  return undefined;
 }
 
 /** Verify fixture identity before examining any negative capture. */
@@ -117,10 +139,14 @@ function scan(fake: Sentinel, run: string, capture: Capture, releasedRecipients:
   const text = capture.text.replace(/\\u([0-9a-f]{4})|%([0-9a-f]{2})/gi,
     (_match: string, unicode: string | undefined, percent: string | undefined) => String.fromCharCode(Number.parseInt(unicode ?? percent ?? "0", 16)))
     .normalize("NFKC").toLowerCase();
-  const joined = compact(text);
+  const joined = compact(unescaped(text));
   const forms = [...raw, ...phoneForms(fake.phone)].map((value) => value.toLowerCase());
-  requireProof(!forms.some((value) => text.includes(value) || joined.includes(compact(value))
-    || text.includes(Buffer.from(value).toString("hex"))), `sentinel leak on ${capture.surface}`);
+  const sevens = sevenForms(fake.phone);
+  const plain = (value: string): boolean => text.includes(value) || text.includes(Buffer.from(value).toString("hex"));
+  requireProof(!forms.some((value) => plain(value) || joined.includes(compact(value))) && !sevens.some(plain),
+    `sentinel leak on ${capture.surface}`);
+  const table = sevenDigitsAt(text, fake.phone.slice(5));
+  requireProof(table === undefined, `sentinel leak on ${capture.surface} (7-digit phone form in ${table ?? ""})`);
   for (const field of raw) {
     requireProof(!capture.text.includes(Buffer.from(field).toString("base64"))
       && !text.includes(Buffer.from(field).toString("hex")), `sentinel leak on ${capture.surface}`);
