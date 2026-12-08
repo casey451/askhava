@@ -16624,6 +16624,63 @@
    "acceptance": "`tests/security/tests/auth_matrix.rs` passes with D-4120's three changes and no other; `app/server/tests/door_matrix.rs` passes unchanged with the `GET /request` and `POST /request` rows of `docs/architecture.md` section 13 probed over HTTP for all six actors, a cross-site and a wrong-token `POST /request` each a 403 with one `csrf_rejected` event; `app/server/tests/route_wiring.rs` and `tests/security/tests/security_event_cap.rs` pass unchanged; `Ally` reports 0 violations with the `/request` `PAGE_STATES` entries; `scripts/check_copy.py` reports 0 problems; the owned Rust files' own unit tests cover the code step without the `with_chat_codes` part (nothing sent or stored, an answer below 500), the refused new request (SEC-014) and AI-026's line shown with the AI mode `Ai` and absent with it `KeywordOnly` (TD-CON-10's off case, which no end-to-end app reaches outside Live, D-4120)."
   },
   {
+   "id": "T973",
+   "slug": "e2e-late-isolation",
+   "title": "Each late e2e journey runs on its own database and clock in Ci, with one local command that does the same (D-6860)",
+   "goal": "Plan change D-6860. In Ci, the `late` journeys (`tests/e2e/playwright.config.ts` LATE) run after all of `main` in one invocation, on one database and one forward-only clock, so state left by earlier specs breaks them: the real-time per-IP pick code limit (`CODE_SENDS_PER_IP`, 10 an hour on 127.0.0.1) is full when `j1_full` taps for a call, and `j3_operator` sees a pick it can no longer confirm. Each journey passes alone. Make Ci run each late spec file in its own invocation on its own new database: the E2e job's journeys step runs `--project main` only; a new step that runs unless the job was cancelled calls new `scripts/e2e_late.sh`, which lists the late project's files from Playwright itself (`--list --reporter=json`, so the list stays in `playwright.config.ts`), and for each file creates `<db>_late_<n>`, runs `npx playwright test --project late --no-deps --output test-results/late-<n> <file>` with `DATABASE_URL` pointing at it (globalSetup migrates it and makes a new clock and secrets), drops it, and fails after all have run if any failed. `scripts/e2e_late.sh <spec>` reproduces Ci locally for one journey. Start from `docs/handoff/drafts/E2E-ISOLATE/isolate.patch.txt` (overseer draft, applies cleanly to main 603cabd) and read its `NOTES.md` (local runs: in Ci order 291 passed, 2 failed; with the script every late spec passed). `playwright.config.ts` changes only its comment. Change no spec, no assertion and no product code.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T119",
+    "T536",
+    "T832",
+    "T834",
+    "T836",
+    "T954"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security"
+   ],
+   "owns": [
+    ".github/workflows/ci.yml",
+    "scripts/e2e_late.sh",
+    "tests/e2e/playwright.config.ts"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "tests/e2e/webserver.ts",
+    "docs/handoff/drafts/E2E-ISOLATE/NOTES.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-453",
+    "D-3889",
+    "D-3892",
+    "D-5998",
+    "D-6860"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 200,
+    "context_pct": 16
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T973-e2e-late-isolation",
+   "prompt": "kit/prompts/T973.md",
+   "acceptance": "Ci's E2e job runs `main` once and every late spec file through `scripts/e2e_late.sh`, each on its own new database; on this PR's head every late spec passes (`j1_homeowner`, `j3_operator`, `j4_outage` on main) and the E2e job stays inside its timeout (record the job's minutes in `docs/decisions.md`). `scripts/e2e_late.sh j3_operator.spec.ts` run locally passes. No spec, test assertion or product file changes. Full Ci, Twin and Ally pass. Opus review (protected path `.github/`)."
+  },
+  {
    "id": "T222",
    "slug": "journeys-full-variants",
    "title": "Journey J1 full core: homeowner text through day-3 DONE (SMS mode)",
@@ -16667,7 +16724,8 @@
     "T957",
     "T994",
     "T567",
-    "T568"
+    "T568",
+    "T973"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -16739,7 +16797,8 @@
     "D-6827",
     "D-6835",
     "D-6849",
-    "D-6856"
+    "D-6856",
+    "D-6861"
    ],
    "cites": [],
    "budget": {
@@ -16754,7 +16813,7 @@
    ],
    "branch": "claude/task/T222-journeys-full-variants",
    "prompt": "kit/prompts/T222.md",
-   "acceptance": "Each step in `tests/e2e/j1_full.ts` takes a `Driver`, default `MOUSE`. `docs/handoff/drafts/T222.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6165: the picture-text step uses T915's opt-in fixture mode of the Twilio stand-in's inbound control and sends its returned signed fields unchanged; no seeded photo rows or mocked media. D-6221: step 1 is done ahead. ChatGPT drafted this task's journey (`docs/handoff/drafts/TESTS-13/j1_full.spec.ts.txt`, `docs/handoff/drafts/TESTS-13/j1_full.ts.txt`; typechecks on main; eslint errors to fix mechanically are listed in `docs/handoff/drafts/TESTS-13/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M01: T957 widens the class to 128; use the real importer and prove the full state-record subclass is storable and readable. Seed the exact eligible R-39 and full R-39R cooling subclass, prove the exact two recipients and excluded bare/unmapped or ineligible classes; no truncation or replacement by R-39. M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M03: observe the real first-turn deterministic enqueue/send sequence, including equal-timestamp cases; prove consent first then the exact required next question without any extra consent-confirmation demand. Preserve duplicate inbound SID replay; distinguish enqueue from delivery evidence, never sort UUIDs/IDs to infer chronology or sleep. If T119 has merged, prove M03's order from the fake carrier's sent texts; otherwise narrow it to T961 (D-6795). If ordering is unobservable, narrow only the ordering vector, log residual in docs/decisions.md and name T961; retain consent content/no-extra-confirmation and SID replay proof. Missing consent itself is a hard PLAN GAP. M07: export locale-neutral shared steps with explicit answer/expected-rendered-message vectors (English default, Driver independent) and no English literals embedded in locale-neutral mechanics; preserve the English full run. For T532/T533, own and export one shared keyboard implementation in its already owned `tests/e2e/j1_full.ts` (Q4 permits real text/native editing keys only to enter/correct values); focus and final value are asserted, never fill, direct focus, JS assignment or mouse fallback. Fix HVAC cleanup by exact fixture IDs in finally (the draft deletes Sample E2E Cooling but inserts Example Cooling); prove repeat isolation. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6575 (AUDIT-1): the TESTS-13 `j1_full.ts` draft still rejects a license class longer than 16 characters and seeds license rows directly; replace that obsolete guard and seed with the real importer path (D-6333 M01: full R-39R class, 128-character bound, no truncation). D-6693 (Fable; GROK-PF2): T222 also owns `tests/fixtures/license_source/roc`, append-only, to add the fake R-39, full-class R-39R and any other licence rows the journey needs, so the real importer (`tests/e2e/webserver.ts:136`) proves them (D-6333 M01). `ROC100001,R-37,Active,2015-06-01` stays byte-identical, and the fixture's other readers (`tests/e2e/j2.ts`, `keyed.ts`, `business_signup_served.spec.ts`, `tests/a11y/j2_keyboard.spec.ts`) stay green. If no e2e path from owned or read files can trigger the importer, report `PLAN GAP:`; never fall back to seeding. D-6713 (attempt 6, Opus worker, continuing from `claude/wip/T222-a6` at b5a31353ba, the latest WIP ref on origin; D-6795). Remaining: re-run step 5, steps 6 and 7 (pick, code, Confirm, charge, the double webhook, day-3 DONE), the closing checks, the D-6333 items, eslint, `check_code_docs`, prehandin and Ally; check the first reminder email's Confirm link. Signing the picture text with the run's Twilio token is allowed by D-6713 (the stand-in's fixed `fake-auth-token` can never verify against the keyed binary's per-run token); cite D-6713 at that line. D-6795: the `// BLOCKED:` comments near WIP lines 433 and 480 are not real blocks: prove logs with T955's `logBoundary`, `captureLog` and `proveJourney`; the masked call connects without a PIN; renumber the WIP's decisions entry away from D-5641. Also left: M07's locale-neutral vectors, the exported keyboard `Driver` for T532, M04's T955 log proof and the `j1_homeowner` clock fix. Commit after each passing step; iterate one step at a time with `--no-deps` and never re-run passing steps until one final full run; work in this order: the journey steps, the closers, the D-6333 evidence, then eslint, `check_code_docs`, the decisions entry, prehandin and Ally. With about 2M tokens left, commit and report what remains. D-6806: attempt 7 continues from `claude/wip/T222-a6` and applies ChatGPT's IMPL-BG patch first (`docs/handoff/drafts/IMPL-BG/T222.patch.txt`; it applies cleanly to that WIP merged with main 34cba3c, typechecks, has one mechanical eslint error, and brings the owned files to 741 changed lines against main: `docs/handoff/drafts/IMPL-BG/run-results.md`). It covers GROK-PF9 T222-1 to T222-5 and D-6799. Read its `NOTES.md.txt` and verify each listed item against the code before running the journey. Replace its source-text check of `webserver.ts` for the homeowner number with an observed fact (the fake carrier's sent texts, or the worker's own setting) if one is available. The goal, acceptance and TD rows win over the patch. D-6816 (T863, PICK-029): with the e2e harness's past launch date and no homeowner number, homeowner texting is not live, so a text-only homeowner's pick-code page shows the call offer with no form: press \"Call me with the code instead\" first, expect \"We called your phone with a 6-digit code\", then the reach radio and code as before; the draft's direct `A phone call` step predates this. D-6827 (PICK-024): the released job page (`app/portals/templates/job_release.html:8`) shows only the homeowner's first name and the address. IMPL-BG's `j1_full.ts:508` expects her full name; assert the first name and the address instead, and that her surname is absent. D-6835: attempt 8 continues from `claude/wip/T222-a7` (959112f: `j1_full` and its closing checks pass on served paths with no seeded pick, charge or authorization). Make no product or journey change unless a run fails. Finish: eslint on the owned files, the keyboard-driver run, `check_code_docs`, the 800-line budget check, prehandin and `prehandin --ally`, then hand in. In this task's `docs/decisions.md` entry, record attempt 7's five findings as findings, not fixes (unowned code; the overseer routes them to T549 and T550): delivery order narrows to T961; a trailing comma in the stored name (`app/intake/src/rules.rs`); two identical `payments.card_authorization` rows after one first paid Confirm with save-card; `charge_receipt`'s queued time follows the real clock; a day-3 `unreachable_no_talked` email after a 50-second answered masked call (CALL-007). D-6849: attempt 8 passed review, then CI's full e2e run failed on the PR head merged with main (98a0a36, after T119's J4 landed): `j1_full.ts:357` `mail()` waited 90 s for the step-5 quote email and got none. In the late project `j4_outage` now runs before `j1_full`. Attempt 9 continues from origin's task branch. Reproduce with the late project in its CI order (`j4_outage` then `j1_full`, not `--no-deps` alone) and find the cause before changing anything. The likely one is that the queued-email drain (`messaging.email_due`) runs once a minute on the app clock, J4 moves that clock, and `mail()` never advances it; J4's own wait advances it a minute first (`tests/e2e/j4.ts:223`). Fix it in T222's owned files (for example, advance the app clock a minute while polling, as J4 does). If J4 leaves shared state that no owned file can reset, that is a `PLAN GAP` naming the state. Then run the full late project, prehandin and `--ally`, and hand in. D-6856: attempt 9 fixed the step-5 email wait (j4_outage was not the cause) and then failed at step 6: the tapped masked call showed \"We can't place the call right now\". The likely cause is the real-time per-IP code budgets: `send_admitted` (`app/portals/src/pick_flow.rs:984-993`) counts every pick code send from the loopback IP against `CODE_SENDS_PER_IP` (10 an hour, `app/portals/src/limits.rs:34`), and in the late project every `main` spec's sends from 127.0.0.1 come first. `tests/e2e/j1_homeowner.spec.ts:312-316` already meets this (D-5998) by deleting only the `portals.code_sends_per_ip:ip:127.0.0.1` and `portals.code_tries_per_ip:ip:127.0.0.1` rows of `core.rate_limit` before its pick step. Attempt 10 continues from `claude/wip/T222-a9` (134cd2c): confirm the cause with the late project in CI order, then clear those same two buckets in owned `tests/e2e/j1_full.ts` right before each step that sends or tries a pick code, with a comment citing D-5998 and D-6856. Clear nothing else. If the refusal comes from another cap (`CODE_SENDS_PER_NUMBER` on the test clock, the global Verify threshold, or quiet hours), report a `PLAN GAP` naming it. Then finish steps 6 and 7, run eslint on the owned files, the keyboard driver, `check_code_docs`, the full late project, prehandin and `--ally`, check the line budget, and hand in."
+   "acceptance": "Each step in `tests/e2e/j1_full.ts` takes a `Driver`, default `MOUSE`. `docs/handoff/drafts/T222.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6165: the picture-text step uses T915's opt-in fixture mode of the Twilio stand-in's inbound control and sends its returned signed fields unchanged; no seeded photo rows or mocked media. D-6221: step 1 is done ahead. ChatGPT drafted this task's journey (`docs/handoff/drafts/TESTS-13/j1_full.spec.ts.txt`, `docs/handoff/drafts/TESTS-13/j1_full.ts.txt`; typechecks on main; eslint errors to fix mechanically are listed in `docs/handoff/drafts/TESTS-13/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M01: T957 widens the class to 128; use the real importer and prove the full state-record subclass is storable and readable. Seed the exact eligible R-39 and full R-39R cooling subclass, prove the exact two recipients and excluded bare/unmapped or ineligible classes; no truncation or replacement by R-39. M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M03: observe the real first-turn deterministic enqueue/send sequence, including equal-timestamp cases; prove consent first then the exact required next question without any extra consent-confirmation demand. Preserve duplicate inbound SID replay; distinguish enqueue from delivery evidence, never sort UUIDs/IDs to infer chronology or sleep. If T119 has merged, prove M03's order from the fake carrier's sent texts; otherwise narrow it to T961 (D-6795). If ordering is unobservable, narrow only the ordering vector, log residual in docs/decisions.md and name T961; retain consent content/no-extra-confirmation and SID replay proof. Missing consent itself is a hard PLAN GAP. M07: export locale-neutral shared steps with explicit answer/expected-rendered-message vectors (English default, Driver independent) and no English literals embedded in locale-neutral mechanics; preserve the English full run. For T532/T533, own and export one shared keyboard implementation in its already owned `tests/e2e/j1_full.ts` (Q4 permits real text/native editing keys only to enter/correct values); focus and final value are asserted, never fill, direct focus, JS assignment or mouse fallback. Fix HVAC cleanup by exact fixture IDs in finally (the draft deletes Sample E2E Cooling but inserts Example Cooling); prove repeat isolation. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6575 (AUDIT-1): the TESTS-13 `j1_full.ts` draft still rejects a license class longer than 16 characters and seeds license rows directly; replace that obsolete guard and seed with the real importer path (D-6333 M01: full R-39R class, 128-character bound, no truncation). D-6693 (Fable; GROK-PF2): T222 also owns `tests/fixtures/license_source/roc`, append-only, to add the fake R-39, full-class R-39R and any other licence rows the journey needs, so the real importer (`tests/e2e/webserver.ts:136`) proves them (D-6333 M01). `ROC100001,R-37,Active,2015-06-01` stays byte-identical, and the fixture's other readers (`tests/e2e/j2.ts`, `keyed.ts`, `business_signup_served.spec.ts`, `tests/a11y/j2_keyboard.spec.ts`) stay green. If no e2e path from owned or read files can trigger the importer, report `PLAN GAP:`; never fall back to seeding. D-6713 (attempt 6, Opus worker, continuing from `claude/wip/T222-a6` at b5a31353ba, the latest WIP ref on origin; D-6795). Remaining: re-run step 5, steps 6 and 7 (pick, code, Confirm, charge, the double webhook, day-3 DONE), the closing checks, the D-6333 items, eslint, `check_code_docs`, prehandin and Ally; check the first reminder email's Confirm link. Signing the picture text with the run's Twilio token is allowed by D-6713 (the stand-in's fixed `fake-auth-token` can never verify against the keyed binary's per-run token); cite D-6713 at that line. D-6795: the `// BLOCKED:` comments near WIP lines 433 and 480 are not real blocks: prove logs with T955's `logBoundary`, `captureLog` and `proveJourney`; the masked call connects without a PIN; renumber the WIP's decisions entry away from D-5641. Also left: M07's locale-neutral vectors, the exported keyboard `Driver` for T532, M04's T955 log proof and the `j1_homeowner` clock fix. Commit after each passing step; iterate one step at a time with `--no-deps` and never re-run passing steps until one final full run; work in this order: the journey steps, the closers, the D-6333 evidence, then eslint, `check_code_docs`, the decisions entry, prehandin and Ally. With about 2M tokens left, commit and report what remains. D-6806: attempt 7 continues from `claude/wip/T222-a6` and applies ChatGPT's IMPL-BG patch first (`docs/handoff/drafts/IMPL-BG/T222.patch.txt`; it applies cleanly to that WIP merged with main 34cba3c, typechecks, has one mechanical eslint error, and brings the owned files to 741 changed lines against main: `docs/handoff/drafts/IMPL-BG/run-results.md`). It covers GROK-PF9 T222-1 to T222-5 and D-6799. Read its `NOTES.md.txt` and verify each listed item against the code before running the journey. Replace its source-text check of `webserver.ts` for the homeowner number with an observed fact (the fake carrier's sent texts, or the worker's own setting) if one is available. The goal, acceptance and TD rows win over the patch. D-6816 (T863, PICK-029): with the e2e harness's past launch date and no homeowner number, homeowner texting is not live, so a text-only homeowner's pick-code page shows the call offer with no form: press \"Call me with the code instead\" first, expect \"We called your phone with a 6-digit code\", then the reach radio and code as before; the draft's direct `A phone call` step predates this. D-6827 (PICK-024): the released job page (`app/portals/templates/job_release.html:8`) shows only the homeowner's first name and the address. IMPL-BG's `j1_full.ts:508` expects her full name; assert the first name and the address instead, and that her surname is absent. D-6835: attempt 8 continues from `claude/wip/T222-a7` (959112f: `j1_full` and its closing checks pass on served paths with no seeded pick, charge or authorization). Make no product or journey change unless a run fails. Finish: eslint on the owned files, the keyboard-driver run, `check_code_docs`, the 800-line budget check, prehandin and `prehandin --ally`, then hand in. In this task's `docs/decisions.md` entry, record attempt 7's five findings as findings, not fixes (unowned code; the overseer routes them to T549 and T550): delivery order narrows to T961; a trailing comma in the stored name (`app/intake/src/rules.rs`); two identical `payments.card_authorization` rows after one first paid Confirm with save-card; `charge_receipt`'s queued time follows the real clock; a day-3 `unreachable_no_talked` email after a 50-second answered masked call (CALL-007). D-6849: attempt 8 passed review, then CI's full e2e run failed on the PR head merged with main (98a0a36, after T119's J4 landed): `j1_full.ts:357` `mail()` waited 90 s for the step-5 quote email and got none. In the late project `j4_outage` now runs before `j1_full`. Attempt 9 continues from origin's task branch. Reproduce with the late project in its CI order (`j4_outage` then `j1_full`, not `--no-deps` alone) and find the cause before changing anything. The likely one is that the queued-email drain (`messaging.email_due`) runs once a minute on the app clock, J4 moves that clock, and `mail()` never advances it; J4's own wait advances it a minute first (`tests/e2e/j4.ts:223`). Fix it in T222's owned files (for example, advance the app clock a minute while polling, as J4 does). If J4 leaves shared state that no owned file can reset, that is a `PLAN GAP` naming the state. Then run the full late project, prehandin and `--ally`, and hand in. D-6856: attempt 9 fixed the step-5 email wait (j4_outage was not the cause) and then failed at step 6: the tapped masked call showed \"We can't place the call right now\". The likely cause is the real-time per-IP code budgets: `send_admitted` (`app/portals/src/pick_flow.rs:984-993`) counts every pick code send from the loopback IP against `CODE_SENDS_PER_IP` (10 an hour, `app/portals/src/limits.rs:34`), and in the late project every `main` spec's sends from 127.0.0.1 come first. `tests/e2e/j1_homeowner.spec.ts:312-316` already meets this (D-5998) by deleting only the `portals.code_sends_per_ip:ip:127.0.0.1` and `portals.code_tries_per_ip:ip:127.0.0.1` rows of `core.rate_limit` before its pick step. Attempt 10 continues from `claude/wip/T222-a9` (134cd2c): confirm the cause with the late project in CI order, then clear those same two buckets in owned `tests/e2e/j1_full.ts` right before each step that sends or tries a pick code, with a comment citing D-5998 and D-6856. Clear nothing else. If the refusal comes from another cap (`CODE_SENDS_PER_NUMBER` on the test clock, the global Verify threshold, or quiet hours), report a `PLAN GAP` naming it. Then finish steps 6 and 7, run eslint on the owned files, the keyboard driver, `check_code_docs`, the full late project, prehandin and `--ally`, check the line budget, and hand in. D-6861: attempt 10 was stopped at Casey's word. The overseer ran it locally: on attempt 9's work merged with main, `j1_full` passes alone on a new database (96 s); in Ci order it fails at step 6 because `main` fills the per-IP pick code limit, and it passes again once T973 runs each late journey on its own database. So, superseding D-6856: do not delete `core.rate_limit` rows in `j1_full.ts`. The next attempt continues from `claude/wip/T222-a9` (134cd2c) after T973 lands, runs `scripts/e2e_late.sh` for its late specs, and finishes eslint on the owned files, the keyboard driver, `check_code_docs`, the line budget, prehandin and `--ally`."
   },
   {
    "id": "T533",
@@ -16772,7 +16831,8 @@
     "T535",
     "T840",
     "T863",
-    "T956"
+    "T956",
+    "T973"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -16821,7 +16881,8 @@
     "D-6440",
     "D-6772",
     "D-6794",
-    "D-6827"
+    "D-6827",
+    "D-6861"
    ],
    "cites": [],
    "budget": {
@@ -16850,7 +16911,8 @@
    "deps": [
     "T222",
     "T536",
-    "T851"
+    "T851",
+    "T973"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -16889,7 +16951,8 @@
     "D-6433",
     "D-6440",
     "D-6771",
-    "D-6827"
+    "D-6827",
+    "D-6861"
    ],
    "cites": [],
    "budget": {
@@ -32072,7 +32135,8 @@
     "T967",
     "T968",
     "T969",
-    "T970"
+    "T970",
+    "T973"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -32128,7 +32192,8 @@
     "D-6693",
     "D-6792",
     "D-6799",
-    "D-6829"
+    "D-6829",
+    "D-6861"
    ],
    "cites": [],
    "budget": {
@@ -59416,7 +59481,8 @@
     "T955",
     "T994",
     "T567",
-    "T568"
+    "T568",
+    "T973"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -59478,7 +59544,8 @@
     "D-6835",
     "D-6837",
     "D-6850",
-    "D-6859"
+    "D-6859",
+    "D-6861"
    ],
    "cites": [],
    "budget": {
@@ -59493,7 +59560,7 @@
    ],
    "branch": "claude/task/T851-journey-j2-full-core",
    "prompt": "kit/prompts/T851.md",
-   "acceptance": "Each step in `tests/e2e/j2_full.ts` takes a `Driver`, default `MOUSE`. `docs/handoff/drafts/T851.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6165: step 2 types T916's declared fake Google and Yelp fixture links into the served sign-up and asserts both are saved after activation; no seeded rows and no outside network. D-6221: step 1 is done ahead. ChatGPT drafted this task's journey (`docs/handoff/drafts/TESTS-13/j2_full.spec.ts.txt`, `docs/handoff/drafts/TESTS-13/j2_full.ts.txt`; typechecks on main; eslint errors to fix mechanically are listed in `docs/handoff/drafts/TESTS-13/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M06: export a separate no-charge or outcome-typed closer alongside the unchanged paid closer; drive and close the distinct decline/HOLD job/pick independently, exact terminal state, zero charge/charge-ledger/release, positive expected notice/audit and privacy proof. Use it in the mouse and keyboard runs. M08: before merge extend the owned shared helper to take exact candidate sets, separate real quote submissions, expected pick histories and outcome-specific closing; keep one-business defaults and the first firm pick intact. No manufactured backup rows. Check real-time sign-up caps and exact fixture isolation; app-clock advance does not reset them. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. Implementation draft (D-6376, D-6209, D-6239): `docs/handoff/drafts/IMPL-D/T851.patch.txt` is ChatGPT's IMPL-D patch (notes `docs/handoff/drafts/IMPL-D/NOTES-part2.md.txt`), written against main plus T862's branch and its dependencies' drafts; rebase it onto the real code and write your own decision number. Overseer run: test-first only: the j2_full tests are drafted, the code is not; Playwright not run (`docs/handoff/drafts/IMPL-D/run-results-parts2-3.txt`). The goal and acceptance win over the draft; correct a test only toward the spec. D-6797: no `claude/wip/T851*` ref exists on origin, so start from the TESTS-13 drafts; every step remains (Opus worker, D-6713). First recreate the local `askhava_ci` database. Work: every step (sign-up to the SMS request, the bounce, the $650 quote, the pick, Confirm from the pick email, the charge, the statement CSV, the closers), clearing the loopback IP hourly buckets and `portals.signups_per_ip:ip:127.0.0.1` per the J1 precedent (D-5998, D-6794), the M06 and M04 evidence, the 10 eslint errors in `j2_full.ts`, the decisions entry, and prehandin. Commit after each passing step; iterate one step at a time with `--no-deps` and never re-run passing steps until one final full run; work in this order: the journey steps, the closers, the D-6333 evidence, then eslint, `check_code_docs`, the decisions entry, prehandin and Ally. With about 2M tokens left, commit and report what remains. D-6805: start from ChatGPT's IMPL-BF draft (`docs/handoff/drafts/IMPL-BF/j2_full.ts.txt` and `j2_full.spec.ts.txt`), written on main 984c8b1 under D-6794, D-6797 and D-6799, not from the TESTS-13 drafts. Its `tsc --noEmit` passes on main 34cba3c and eslint lists 5 mechanical errors (`docs/handoff/drafts/IMPL-BF/run-results.md`). Read its `NOTES.md.txt` first and verify each listed item against the code before running the journey; the goal, acceptance and TD rows win over the draft. D-6816 (T863, PICK-029): with the e2e harness's past launch date and no homeowner number, homeowner texting is not live, so a text-only homeowner's pick-code page shows the call offer with no form: press \"Call me with the code instead\" first, expect \"We called your phone with a 6-digit code\", then the reach radio and code as before; the draft's direct `A phone call` step predates this. D-6826: also export the proof `baseline` function from `tests/e2e/j2_full.ts`, unchanged, so that T853's seed-only variants can start a proof without signup. D-6835: attempt 5 continues from `claude/wip/T851-a4` (7429b5f: the paid J2 journey, statement CSV and paid closers pass; the last commit signs the business in by emailed link and code before \"Can't take it\", not yet run). Run the spec until the decline journey and the no-charge closer pass (it takes about 15 minutes; the timeout is 25), then the full run without `--no-deps`, prehandin and `prehandin --ally`, then hand in. The two identical `payments.card_authorization` rows after one save-card Confirm are a finding for T549, not T851's to fix. HOLD, Away and BUSY stay with T960. D-6837: attempt 6 continues from `claude/wip/T851-a5` (57fecff: attempt 4's commits with main merged; attempt 5's uncommitted `decline()` edit was not saved). T851 now also owns `app/server/src/cant_take_route.rs` and `app/server/src/lib.rs`, solely so the Can't-take page reads the pages' clock: add `cant_take_route::routes_at(pool, clock)` as `action_links::routes_at` does (`app/server/src/action_links.rs:196`), keep `routes(pool)` as `routes_at` on the system clock, pass the router's clock through `business_pages` (keep it under 50 lines), and add the Can't-take page to the clock-reading pages in `build_router_with_clock`'s doc comment. The release build stays on the system clock (SEC-035). Then drive the decline journey: use the business sign-in link if the link cap (`links_since` reads real time) allows it, else the Confirm review step's \"Can't take it\" link. Then the no-charge closer, the full run without `--no-deps`, prehandin and `prehandin --ally`. D-6850 (Fable; attempt 6's PLAN GAP): attempt 7 continues from `claude/wip/T851-a6` (eabfdc2) and re-applies the lost `faucet()` bystanders edit in `j2_full.ts`. In `app/picks/src/open_cards_run.rs`, `email_business` skips a business ID that `business()` reports as `BusinessesError::UnknownBusiness`: return `Ok(())` after one log line carrying only the fixed event name and the business UUID, with no contact data, as `app/server/src/email_due.rs:228` does. Every other error still fails the run. Raise no alert. New `tests/integration/tests/open_cards_unknown_business.rs` (PostgreSQL): with one `quotes.job_card` inside the window whose `business_id` has no business row, sorted before a real business with an open card, the 5 p.m. run returns `Ok`, queues the real business's email once, and queues nothing for the unknown ID; the case fails on `main` without the change. Do not edit `tests/integration/tests/open_cards_email_run.rs` or `tests/a11y/page_states.ts`; every existing open-cards test passes unchanged. `j2_full` then passes in a full e2e run after `site_speed.spec.ts`; then prehandin and `--ally`. D-6859: attempt 7 (over budget) landed the open-cards skip for an unknown business with its test (D-6850) and five `j2_full` fixes, and stopped before a green full e2e run. Attempt 8 continues from `claude/wip/T851-a7` (321b283): run the late project in CI order until `j2_full` passes (its last failure was the save-card step), then prehandin and `--ally` (Cargo.lock changed), and hand in. Local setup: `npm ci`, `npx playwright install chromium`, `npm run build` (never commit `app/portals/static/*.js`)."
+   "acceptance": "Each step in `tests/e2e/j2_full.ts` takes a `Driver`, default `MOUSE`. `docs/handoff/drafts/T851.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6165: step 2 types T916's declared fake Google and Yelp fixture links into the served sign-up and asserts both are saved after activation; no seeded rows and no outside network. D-6221: step 1 is done ahead. ChatGPT drafted this task's journey (`docs/handoff/drafts/TESTS-13/j2_full.spec.ts.txt`, `docs/handoff/drafts/TESTS-13/j2_full.ts.txt`; typechecks on main; eslint errors to fix mechanically are listed in `docs/handoff/drafts/TESTS-13/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M06: export a separate no-charge or outcome-typed closer alongside the unchanged paid closer; drive and close the distinct decline/HOLD job/pick independently, exact terminal state, zero charge/charge-ledger/release, positive expected notice/audit and privacy proof. Use it in the mouse and keyboard runs. M08: before merge extend the owned shared helper to take exact candidate sets, separate real quote submissions, expected pick histories and outcome-specific closing; keep one-business defaults and the first firm pick intact. No manufactured backup rows. Check real-time sign-up caps and exact fixture isolation; app-clock advance does not reset them. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. Implementation draft (D-6376, D-6209, D-6239): `docs/handoff/drafts/IMPL-D/T851.patch.txt` is ChatGPT's IMPL-D patch (notes `docs/handoff/drafts/IMPL-D/NOTES-part2.md.txt`), written against main plus T862's branch and its dependencies' drafts; rebase it onto the real code and write your own decision number. Overseer run: test-first only: the j2_full tests are drafted, the code is not; Playwright not run (`docs/handoff/drafts/IMPL-D/run-results-parts2-3.txt`). The goal and acceptance win over the draft; correct a test only toward the spec. D-6797: no `claude/wip/T851*` ref exists on origin, so start from the TESTS-13 drafts; every step remains (Opus worker, D-6713). First recreate the local `askhava_ci` database. Work: every step (sign-up to the SMS request, the bounce, the $650 quote, the pick, Confirm from the pick email, the charge, the statement CSV, the closers), clearing the loopback IP hourly buckets and `portals.signups_per_ip:ip:127.0.0.1` per the J1 precedent (D-5998, D-6794), the M06 and M04 evidence, the 10 eslint errors in `j2_full.ts`, the decisions entry, and prehandin. Commit after each passing step; iterate one step at a time with `--no-deps` and never re-run passing steps until one final full run; work in this order: the journey steps, the closers, the D-6333 evidence, then eslint, `check_code_docs`, the decisions entry, prehandin and Ally. With about 2M tokens left, commit and report what remains. D-6805: start from ChatGPT's IMPL-BF draft (`docs/handoff/drafts/IMPL-BF/j2_full.ts.txt` and `j2_full.spec.ts.txt`), written on main 984c8b1 under D-6794, D-6797 and D-6799, not from the TESTS-13 drafts. Its `tsc --noEmit` passes on main 34cba3c and eslint lists 5 mechanical errors (`docs/handoff/drafts/IMPL-BF/run-results.md`). Read its `NOTES.md.txt` first and verify each listed item against the code before running the journey; the goal, acceptance and TD rows win over the draft. D-6816 (T863, PICK-029): with the e2e harness's past launch date and no homeowner number, homeowner texting is not live, so a text-only homeowner's pick-code page shows the call offer with no form: press \"Call me with the code instead\" first, expect \"We called your phone with a 6-digit code\", then the reach radio and code as before; the draft's direct `A phone call` step predates this. D-6826: also export the proof `baseline` function from `tests/e2e/j2_full.ts`, unchanged, so that T853's seed-only variants can start a proof without signup. D-6835: attempt 5 continues from `claude/wip/T851-a4` (7429b5f: the paid J2 journey, statement CSV and paid closers pass; the last commit signs the business in by emailed link and code before \"Can't take it\", not yet run). Run the spec until the decline journey and the no-charge closer pass (it takes about 15 minutes; the timeout is 25), then the full run without `--no-deps`, prehandin and `prehandin --ally`, then hand in. The two identical `payments.card_authorization` rows after one save-card Confirm are a finding for T549, not T851's to fix. HOLD, Away and BUSY stay with T960. D-6837: attempt 6 continues from `claude/wip/T851-a5` (57fecff: attempt 4's commits with main merged; attempt 5's uncommitted `decline()` edit was not saved). T851 now also owns `app/server/src/cant_take_route.rs` and `app/server/src/lib.rs`, solely so the Can't-take page reads the pages' clock: add `cant_take_route::routes_at(pool, clock)` as `action_links::routes_at` does (`app/server/src/action_links.rs:196`), keep `routes(pool)` as `routes_at` on the system clock, pass the router's clock through `business_pages` (keep it under 50 lines), and add the Can't-take page to the clock-reading pages in `build_router_with_clock`'s doc comment. The release build stays on the system clock (SEC-035). Then drive the decline journey: use the business sign-in link if the link cap (`links_since` reads real time) allows it, else the Confirm review step's \"Can't take it\" link. Then the no-charge closer, the full run without `--no-deps`, prehandin and `prehandin --ally`. D-6850 (Fable; attempt 6's PLAN GAP): attempt 7 continues from `claude/wip/T851-a6` (eabfdc2) and re-applies the lost `faucet()` bystanders edit in `j2_full.ts`. In `app/picks/src/open_cards_run.rs`, `email_business` skips a business ID that `business()` reports as `BusinessesError::UnknownBusiness`: return `Ok(())` after one log line carrying only the fixed event name and the business UUID, with no contact data, as `app/server/src/email_due.rs:228` does. Every other error still fails the run. Raise no alert. New `tests/integration/tests/open_cards_unknown_business.rs` (PostgreSQL): with one `quotes.job_card` inside the window whose `business_id` has no business row, sorted before a real business with an open card, the 5 p.m. run returns `Ok`, queues the real business's email once, and queues nothing for the unknown ID; the case fails on `main` without the change. Do not edit `tests/integration/tests/open_cards_email_run.rs` or `tests/a11y/page_states.ts`; every existing open-cards test passes unchanged. `j2_full` then passes in a full e2e run after `site_speed.spec.ts`; then prehandin and `--ally`. D-6859: attempt 7 (over budget) landed the open-cards skip for an unknown business with its test (D-6850) and five `j2_full` fixes, and stopped before a green full e2e run. Attempt 8 continues from `claude/wip/T851-a7` (321b283): run the late project in CI order until `j2_full` passes (its last failure was the save-card step), then prehandin and `--ally` (Cargo.lock changed), and hand in. Local setup: `npm ci`, `npx playwright install chromium`, `npm run build` (never commit `app/portals/static/*.js`). D-6861: attempt 8 was stopped at Casey's word. The overseer ran attempt 7's work merged with main locally: `j2_full` passes alone on a new database (7.4 min). The next attempt continues from `claude/wip/T851-a7` (321b283) after T973 lands, checks `j2_full` with `scripts/e2e_late.sh`, and finishes prehandin and `--ally`."
   },
   {
    "id": "T852",
@@ -59505,7 +59572,8 @@
    "stage": "5",
    "module": null,
    "deps": [
-    "T222"
+    "T222",
+    "T973"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -59545,7 +59613,8 @@
     "D-6440",
     "D-6575",
     "D-6763",
-    "D-6826"
+    "D-6826",
+    "D-6861"
    ],
    "cites": [],
    "budget": {
@@ -59684,7 +59753,8 @@
     "T920",
     "T547",
     "T567",
-    "T579"
+    "T579",
+    "T973"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -59736,7 +59806,8 @@
     "D-6725",
     "D-6764",
     "D-6772",
-    "D-6826"
+    "D-6826",
+    "D-6861"
    ],
    "cites": [],
    "budget": {
@@ -67953,7 +68024,8 @@
     "T222",
     "T850",
     "T851",
-    "T941"
+    "T941",
+    "T973"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -67992,7 +68064,8 @@
     "D-6799",
     "D-6828",
     "D-6829",
-    "D-6831"
+    "D-6831",
+    "D-6861"
    ],
    "cites": [],
    "budget": {
@@ -68025,7 +68098,8 @@
     "T222",
     "T850",
     "T851",
-    "T941"
+    "T941",
+    "T973"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -68060,13 +68134,14 @@
     "D-6799",
     "D-6828",
     "D-6829",
-    "D-6831"
+    "D-6831",
+    "D-6861"
    ],
    "cites": [],
    "budget": {
     "files": 5,
     "lines": 600,
-    "context_pct": 14
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -68088,7 +68163,8 @@
    "module": null,
    "deps": [
     "T853",
-    "T970"
+    "T970",
+    "T973"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -68123,7 +68199,8 @@
     "D-6440",
     "D-6693",
     "D-6794",
-    "D-6829"
+    "D-6829",
+    "D-6861"
    ],
    "cites": [],
    "budget": {
@@ -68152,7 +68229,8 @@
    "deps": [
     "T118",
     "T119",
-    "T970"
+    "T970",
+    "T973"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -68188,7 +68266,8 @@
     "D-6440",
     "D-6693",
     "D-6828",
-    "D-6829"
+    "D-6829",
+    "D-6861"
    ],
    "cites": [],
    "budget": {
