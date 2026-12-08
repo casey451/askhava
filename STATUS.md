@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T04:19:08Z by runner b05ff704c0ab (actions).
+Updated 2026-12-08T04:22:38Z by runner df943913cdb5 (actions).
 
 **Building: T973 in progress since 03:59Z; 815 of 957 done; week 37% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 815 of 957 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T973 claimed 03:59Z, lease until 07:19Z
-- **Week:** 37% used, 120.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:18Z, 0 min before this update
+- **Lane:** lane 1: T973 claimed 03:59Z, lease until 07:19Z; lane 2: T633 claimed 04:22Z, lease until 07:22Z
+- **Week:** 37% used, 119.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 04:19Z, 2 min before this update
 - **Keeper:** last ran 03:50Z, next wake 09:30Z
 
 ## Needs attention
@@ -85,7 +85,7 @@ Updated 2026-12-08T04:19:08Z by runner b05ff704c0ab (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-08T03:49:18Z (week)): week: 74.0M used, 120.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-23T20:11:54Z.
+- Pacing (session_reading 2026-12-08T03:49:18Z (week)): week: 74.6M used, 119.4M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-23T20:34:20Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -101,6 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T973 (lease until 2026-12-08T07:19:08Z)
+- lane 2: T633 (lease until 2026-12-08T07:22:15Z)
 
 ## Last usage reading
 - {"task": "T633", "at": "2026-12-08T03:29:18Z", "cache_creation_input_tokens": 331032, "output_tokens": 80560, "cache_read_input_tokens": 12886113, "input_tokens": 269}
