@@ -155171,7 +155171,8 @@
    "plan_gap": {
     "at": "2026-12-08T22:33:54Z",
     "problems": [
-     "T694: not in kit/tasks.json"
+     "T694: prompt kit/prompts/T694.md is missing; run scripts/gen_prompts.py",
+     "T694: branch claude/task/T694-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
     ]
    }
   }
@@ -165491,7 +165492,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T22:35:21Z",
+ "updated_at": "2026-12-08T22:38:57Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

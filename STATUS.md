@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T22:35:21Z by runner 944de3d6c5a9 (actions).
+Updated 2026-12-08T22:38:57Z by runner 944de3d6c5a9 (actions).
 
 **Idle since 21:17Z; 824 of 966 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-08T22:35:21Z by runner 944de3d6c5a9 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 21:17Z (no task in progress)
 - **Week:** 51% used, 94.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:35Z, 0 min before this update
+- **Last run:** 22:35Z, 3 min before this update
 - **Keeper:** last ran 22:13Z, next wake 22:33Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-08T22:35:21Z by runner 944de3d6c5a9 (actions).
 - PLAN GAP T637 (since 2026-12-08T22:30:07Z, no attempt used; a plan change fixes it): T637: prompt kit/prompts/T637.md is missing; run scripts/gen_prompts.py; T637: branch claude/task/T637-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - PLAN GAP T692 (since 2026-12-08T22:30:07Z, no attempt used; a plan change fixes it): T692: prompt kit/prompts/T692.md is missing; run scripts/gen_prompts.py; T692: branch claude/task/T692-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - PLAN GAP T693 (since 2026-12-08T22:30:07Z, no attempt used; a plan change fixes it): T693: prompt kit/prompts/T693.md is missing; run scripts/gen_prompts.py; T693: branch claude/task/T693-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- PLAN GAP T694 (since 2026-12-08T22:33:54Z, no attempt used; a plan change fixes it): T694: not in kit/tasks.json
+- PLAN GAP T694 (since 2026-12-08T22:33:54Z, no attempt used; a plan change fixes it): T694: prompt kit/prompts/T694.md is missing; run scripts/gen_prompts.py; T694: branch claude/task/T694-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - Strict plan check red: 14 problem(s) on tasks still to run (+54 on DONE tasks); first: T533: stored context_pct 8% but it measures 23%; regenerate
 
 ## Last 24 hours
