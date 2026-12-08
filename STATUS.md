@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T10:11:07Z by runner 0507bdd9f57d (actions).
+Updated 2026-12-08T10:11:54Z by runner 0507bdd9f57d (actions).
 
 **Building: T222 in progress since 10:08Z; 817 of 961 done; week 41% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 817 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 10:08Z, lease until 13:10Z; lane 3: T560 claimed 09:06Z, lease until 13:05Z
+- **Lane:** lane 1: T222 claimed 10:08Z, lease until 13:10Z
 - **Week:** 41% used, 111.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:10Z, 0 min before this update
+- **Last run:** 10:10Z, 1 min before this update
 - **Keeper:** last ran 10:01Z, next wake 10:21Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-08T10:11:07Z by runner 0507bdd9f57d (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T560 | The pick code step never puts the typed code back in the pag | MERGE_PENDING | 1 | 64 min | 10:11Z |  |
 | T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 2 | 38 min | 09:58Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
 | T974 | The runner's WIP guard matches tamper only as a whole word,  | done | 1 | 45 min | 09:53Z |  |
 | T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 1 | 52 min | 09:10Z |  |
@@ -100,7 +101,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T222 (lease until 2026-12-08T13:10:14Z)
-- lane 3: T560 (lease until 2026-12-08T13:05:05Z)
 
 ## Last usage reading
-- {"task": "T413", "at": "2026-12-08T09:58:56Z", "input_tokens": 174, "cache_read_input_tokens": 3947375, "output_tokens": 48502, "cache_creation_input_tokens": 177792}
+- {"task": "T560", "at": "2026-12-08T10:11:03Z", "cache_read_input_tokens": 1548929, "cache_creation_input_tokens": 79576, "output_tokens": 15624, "input_tokens": 79}
