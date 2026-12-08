@@ -49,6 +49,7 @@ use askhava_core::api::{ClientIpPolicy, Guarded, IdSecret, ManualClock, Settings
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
 use askhava_integration::log_capture;
+use askhava_jobs::api::quote_token::issue;
 use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
 use askhava_licensing::api::{
     ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
@@ -1302,4 +1303,144 @@ async fn td_sec_14_action_link_used_and_state_forbidden(pool: PgPool) {
     let path = action_path(y.job, &live);
     let at = (&Method::POST, path.as_str());
     link_refuses(&c, &pool, at, (&y.jar, tampered), (404, None)).await;
+}
+
+/// A quote-page link for `job`, issued as the job's texts carry it; its raw token.
+async fn quote_token(pool: &PgPool, job: Uuid) -> String {
+    let mut db = pool.acquire().await.expect("db");
+    let token = issue(&mut db, &id_secret(), job, now()).await;
+    token.expect("issued").as_str().to_owned()
+}
+
+/// TD-SEC-14, SEC-033: the issued quote page opens and its log holds the route template, never
+/// the token; an unknown and a malformed token are refused on the page and on its `/close`,
+/// `/code` and `/pick` steps, changing nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_quote_link_unknown_and_log_redaction(pool: PgPool) {
+    let x = link_side(&pool, "+19285550189").await;
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let token = quote_token(&pool, x.job).await;
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let capture = log_capture::start();
+    let good = send(&c.app, (&Method::GET, &format!("/q/{token}")), &jar, "").await;
+    assert_eq!(good.status, 200, "issued quote link opens");
+    let log = capture.all();
+    drop(capture);
+    assert!(
+        log.contains("/q/{token}"),
+        "positive control: route template logged"
+    );
+    assert!(!log.contains(&token), "raw token in a logged URL");
+    for bad in [UNKNOWN_LINK, "not-a-token"] {
+        let page = format!("/q/{bad}");
+        link_refuses(&c, &pool, (&Method::GET, &page), (&jar, ""), (404, None)).await;
+        for (step, body) in [("close", ""), ("code", "&quote=1"), ("pick", "&quote=1")] {
+            let path = format!("{page}/{step}");
+            let at = (&Method::POST, path.as_str());
+            link_refuses(&c, &pool, at, (&jar, body), (404, None)).await;
+        }
+    }
+}
+
+/// TD-SEC-14: on the homeowner's own live page, the pick form's `quote`, `business` and `tier`
+/// tampered (a quote number that exists nowhere, another business's ID, a tier never offered)
+/// and the code step's `quote` tampered make no pick and change nothing; on a cancelled job the
+/// lawful pick of quote 1 is refused too.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_quote_pick_fields_and_state_forbidden(pool: PgPool) {
+    let x = link_side(&pool, "+19285550177").await;
+    let y = link_side(&pool, "+19285550178").await;
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let token = quote_token(&pool, x.job).await;
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let other = y.by.business;
+    let cells = [
+        ("pick", "&quote=99".to_owned(), 303),
+        ("pick", format!("&quote=1&business={other}"), 303),
+        ("pick", "&quote=1&tier=tier9".to_owned(), 200),
+        ("code", "&quote=99&code=123456".to_owned(), 303),
+    ];
+    for (step, body, status) in &cells {
+        let path = format!("/q/{token}/{step}");
+        let at = (&Method::POST, path.as_str());
+        link_refuses(&c, &pool, at, (&jar, body), (*status, None)).await;
+    }
+    let closed = quote_token(&pool, y.job).await;
+    let mut db = pool.acquire().await.expect("db");
+    let gone = (JobStatus::QuotesReady, JobStatus::Cancelled);
+    let moved = move_to(&mut db, y.job, gone, now(), Actor::System).await;
+    assert_eq!(moved.expect("cancelled"), Guarded::Applied(()));
+    drop(db);
+    let path = format!("/q/{closed}/pick");
+    let at = (&Method::POST, path.as_str());
+    link_refuses(&c, &pool, at, (&jar, "&quote=1"), (303, None)).await;
+    let path = format!("/q/{token}/pick");
+    let good = send(&c.app, (&Method::POST, &path), &jar, "&quote=1").await;
+    assert_eq!(good.status, 200, "own pick reaches the code step");
+}
+
+/// TD-SEC-14: `/b/not-a-fit/{object}/{token}` with the actor's live link on another business's
+/// job and on an unknown job, under her session and with no session, is refused and changes
+/// nothing; the own card's reply is the positive control.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_not_a_fit_foreign_unknown_and_anonymous(pool: PgPool) {
+    let x = link_side(&pool, "+19285550190").await;
+    let y = link_side(&pool, "+19285550191").await;
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let ahead = now() + SignedDuration::from_hours(1);
+    let token = action_token(&pool, &x, x.job, ahead).await;
+    let reason = format!("&reason={}", askhava_portals::api::reasons()[0].0);
+    let path = |job: Uuid| format!("/b/not-a-fit/{job}/{token}");
+    let nobody = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let cells = [
+        (&x.jar, y.job, DOOR),
+        (&x.jar, Uuid::new_v4(), DOOR),
+        (&nobody, y.job, (401, None)),
+    ];
+    for (jar, job, door) in cells {
+        let at = (&Method::POST, path(job));
+        link_refuses(&c, &pool, (at.0, &at.1), (jar, &reason), door).await;
+    }
+    let good = send(&c.app, (&Method::POST, &path(x.job)), &x.jar, &reason).await;
+    assert_eq!(good.status, 200, "own card reached");
+}
+
+/// The session `jar` holds, by realm, if any.
+async fn session_realm(pool: &PgPool, jar: &CookieJar) -> Option<Realm> {
+    let mut db = pool.acquire().await.expect("db");
+    let session = current_session(&mut db, jar, now())
+        .await
+        .expect("session read");
+    session.map(|s| s.realm())
+}
+
+/// TD-SEC-14, SEC-033: a fresh emailed sign-in link signs its owner in and logs only the route
+/// template; the same link again and an unknown one sign no one in and change nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_signin_used_and_unknown_token(pool: PgPool) {
+    let x = link_side(&pool, "+19285550192").await;
+    let to = SignInAddress {
+        business: x.by.business,
+        mailbox: x.mailbox,
+    };
+    let (app, jar, path) = sign_in_link(&pool, to).await;
+    let c = counted_with(&pool, None, link_parts(), app);
+    let capture = log_capture::start();
+    let good = send(&c.app, (&Method::POST, &path), &jar, "").await;
+    assert!(good.status < 400, "fresh sign-in control");
+    assert_eq!(session_realm(&pool, &good.jar).await, Some(Realm::Business));
+    let log = capture.all();
+    drop(capture);
+    let token = path.rsplit('/').next().expect("emailed token");
+    assert!(log.contains("/b/sign-in/{token}"), "logged route control");
+    assert!(!log.contains(token), "emailed token logged");
+    for dead in [path.clone(), format!("/b/sign-in/{UNKNOWN_LINK}")] {
+        let at = (&Method::POST, dead.as_str());
+        let reply = link_refuses(&c, &pool, at, (&jar, ""), (200, Some("auth_failed"))).await;
+        assert_eq!(
+            session_realm(&pool, &reply.jar).await,
+            None,
+            "dead link signed in"
+        );
+    }
 }
