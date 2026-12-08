@@ -153306,6 +153306,11 @@
      "at": "2026-12-08T09:23:53Z",
      "attempt": 2,
      "note": "edits; done: j4 poll and journey_proof boundary edits, tsc+eslint clean; next: build, run journey_proof spec and j4_outage x5; tests: not run; turns: 14"
+    },
+    {
+     "at": "2026-12-08T09:44:18Z",
+     "attempt": 2,
+     "note": "prehandin; done: fixes committed, j4_outage 5/5 alone, pause control failed then passed with poll, journey_proof spec 23/23; next: prehandin and ally; tests: 23 pass, 5 pass; turns: 33"
     }
    ],
    "last_failure": "Reviewer 2 on head e4efceab48c8b0e1591e4544dc2a2df5a8f555f4: FINDINGS. tests/e2e/journey_proof.ts:107 runs(): a phone split by an escaped line break or tab inside one pg_dump value (555\\n0199 written as backslash-n) leaves the letter n stuck to the digits (555 n0199), so the 7-digit folded check misses it; same for JSON log {\"m\":\"555\\n0199\"}. Pre-existing in compact() but inside the new cell logic. Suggested fix: in runs() (and ideally compact()) turn backslash escapes into a space before folding, e.g. foldDigits(value.replace(/\\\\[ntr]/g, \" \")). Non-blocking notes: no committed test covers the new boundary rule (T413 owns no spec); plain check has no digit boundary (kept as before); timestamp chance matches ~1e-8.",
@@ -163566,7 +163571,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T09:39:49Z",
+ "updated_at": "2026-12-08T09:44:18Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -163664,7 +163669,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "9961eda39c80616f83e649d53aeb0c9bc45eddd8",
+ "runner_sha": "45b15ddf1da15ca8536ea6c723fd1c96bce53f33",
  "starter": "actions",
  "smoke_runs": [
   {
