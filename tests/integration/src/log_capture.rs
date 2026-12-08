@@ -9,9 +9,13 @@
 //! It appends each event's fields, each new span's fields and each value later recorded on a span
 //! (` name=value`, the value's `Debug`) to the buffer of the capture [`start`]ed on the current
 //! thread, if any; a capture never sees another thread's events.
+//!
+//! T965 (SEC-033, D-6858): [`start_all_threads`] is the opt-in capture of every thread's lines,
+//! detached tasks and spawned threads included, for a scan that matches only its own unique
+//! sentinels (another test's lines land in it too). [`start`] and [`start_skipping`] are unchanged.
 
 use std::cell::RefCell;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
@@ -30,10 +34,15 @@ thread_local! {
     static CURRENT: RefCell<Option<Sink>> = const { RefCell::new(None) };
 }
 
-/// A running capture of the current thread's log lines; dropping it ends the capture.
+/// The running all-threads captures (T965), each fed every thread's lines.
+static EVERYWHERE: Mutex<Vec<Sink>> = Mutex::new(Vec::new());
+
+/// A running capture of the current thread's log lines, or of every thread's for
+/// [`start_all_threads`]; dropping it ends the capture.
 pub struct Capture {
     sink: Sink,
     previous: Option<Sink>,
+    everywhere: bool,
 }
 
 impl Capture {
@@ -56,6 +65,11 @@ impl Capture {
 
 impl Drop for Capture {
     fn drop(&mut self) {
+        if self.everywhere {
+            let mut all = EVERYWHERE.lock().unwrap_or_else(PoisonError::into_inner);
+            all.retain(|sink| !Arc::ptr_eq(&sink.lines, &self.sink.lines));
+            return;
+        }
         let previous = self.previous.take();
         CURRENT.with(|current| *current.borrow_mut() = previous);
     }
@@ -77,6 +91,30 @@ pub fn start_skipping(prefix: &'static str) -> Capture {
     begin(Some(prefix))
 }
 
+/// T965 (SEC-033, D-6858): starts capturing the log lines of every thread, detached tasks and
+/// spawned threads included, until the guard drops, beside any per-thread capture. Lines from
+/// other tests running at the same time land here too, so a scan matches only its own unique
+/// sentinels.
+///
+/// # Panics
+///
+/// As [`start`].
+#[must_use]
+pub fn start_all_threads() -> Capture {
+    install();
+    let sink = Sink {
+        lines: Arc::default(),
+        skip: None,
+    };
+    let mut all = EVERYWHERE.lock().unwrap_or_else(PoisonError::into_inner);
+    all.push(sink.clone());
+    Capture {
+        sink,
+        previous: None,
+        everywhere: true,
+    }
+}
+
 /// Installs the global subscriber once, then makes a new capture this thread's current one.
 fn begin(skip: Option<&'static str>) -> Capture {
     install();
@@ -85,7 +123,11 @@ fn begin(skip: Option<&'static str>) -> Capture {
         skip,
     };
     let previous = CURRENT.with(|current| current.borrow_mut().replace(sink.clone()));
-    Capture { sink, previous }
+    Capture {
+        sink,
+        previous,
+        everywhere: false,
+    }
 }
 
 /// Sets [`Global`] as the process's subscriber once and rebuilds every callsite's interest.
@@ -98,19 +140,27 @@ fn install() {
     });
 }
 
-/// Appends `fields` (written by `record`) to this thread's capture, unless it skips `meta`'s target.
+/// Appends `fields` (written by `record`) to this thread's capture, unless it skips `meta`'s
+/// target, and to every all-threads capture.
 fn append(meta: &Metadata<'_>, record: impl FnOnce(&mut dyn Visit)) {
-    let sink = CURRENT.with(|current| current.borrow().clone());
-    let Some(sink) = sink else { return };
-    if sink
-        .skip
-        .is_some_and(|prefix| meta.target().starts_with(prefix))
-    {
+    let own = CURRENT.with(|current| current.borrow().clone());
+    let mut sinks: Vec<Sink> = EVERYWHERE
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    sinks.extend(own);
+    sinks.retain(|sink| !sink.skip.is_some_and(|p| meta.target().starts_with(p)));
+    if sinks.is_empty() {
         return;
     }
     let mut line = String::new();
     record(&mut Line(&mut line));
-    sink.lines.lock().expect("captured lines").push(line);
+    for sink in sinks {
+        sink.lines
+            .lock()
+            .expect("captured lines")
+            .push(line.clone());
+    }
 }
 
 /// Writes each field as ` name=value`, the value's `Debug`.
@@ -171,7 +221,7 @@ impl Subscriber for Global {
 
 #[cfg(test)]
 mod tests {
-    use super::{start, start_skipping};
+    use super::{start, start_all_threads, start_skipping};
 
     /// The callsite only the other-thread-first case reaches, first on another thread.
     fn first_elsewhere(n: u32) {
@@ -192,6 +242,7 @@ mod tests {
         a_callsite_reached_first_on_another_thread_is_still_captured();
         a_dropped_capture_sees_nothing_more_and_skipping_drops_the_target();
         a_value_recorded_on_a_span_later_is_captured();
+        an_all_threads_capture_sees_other_threads_and_leaves_per_thread_ones_alone();
     }
 
     fn a_callsite_reached_first_on_another_thread_is_still_captured() {
@@ -236,5 +287,35 @@ mod tests {
             skipping.lines()
         };
         assert!(skipped.is_empty(), "{skipped:?}");
+    }
+
+    /// T965: an all-threads capture sees a spawned thread's line and its own thread's, a
+    /// per-thread capture beside it still sees only its own thread, and once dropped it sees
+    /// nothing more.
+    fn an_all_threads_capture_sees_other_threads_and_leaves_per_thread_ones_alone() {
+        let everywhere = start_all_threads();
+        let own = start();
+        std::thread::spawn(|| probe(7))
+            .join()
+            .expect("other thread");
+        probe(8);
+        let (all, mine) = (everywhere.lines(), own.lines());
+        let kept = std::sync::Arc::clone(&everywhere.sink.lines);
+        drop(everywhere);
+        std::thread::spawn(|| probe(9))
+            .join()
+            .expect("other thread");
+        assert_eq!(
+            *kept.lock().expect("lines"),
+            all,
+            "a dropped capture saw more"
+        );
+        assert_eq!(all.len(), 2, "{all:?}");
+        assert!(
+            all[0].contains("probe=7") && all[1].contains("probe=8"),
+            "{all:?}"
+        );
+        assert_eq!(own.lines(), mine, "a per-thread capture saw another thread");
+        assert!(mine.len() == 1 && mine[0].contains("probe=8"), "{mine:?}");
     }
 }
