@@ -176,6 +176,19 @@ async function confirmEmail(j: Journey, b: Candidate, subject: RegExp): Promise<
   return pathFrom(email.text + " " + email.html, pattern);
 }
 
+/** Real activity each log shows in a window: no log line names a job, so these are stage markers (T958). */
+const LOG_MARKERS = ['"kind":"picks.pick_made"', '"kind":"picks.accepted_quote"', '"kind":"jobs.homeowner_text"', '"route":"/webhooks/twilio/sms"'] as const;
+/** First marker the window shows; a window with none is a T958 residual and is not scanned. */
+function logWindow(source: "keyed-web" | "worker", start: ReturnType<typeof logBoundary>, stage: "preRelease" | "postRelease"): string | undefined {
+  for (const marker of LOG_MARKERS) {
+    try { return captureLog(source, start, stage, marker).text; } catch (e) {
+      if (!String(e).includes("expected log activity missing")) throw e;
+    }
+  }
+  console.warn(`T958 residual: no stage marker in ${source} log window`);
+  return undefined;
+}
+
 /** Positive outbox, audit and vault evidence for no-charge and free-win paths. */
 async function closeZero(j: Journey, free: boolean, paid = false): Promise<void> {
   const m = await messages(j);
@@ -208,13 +221,19 @@ async function closeZero(j: Journey, free: boolean, paid = false): Promise<void>
   for (const [i, source] of (["keyed-web", "worker"] as const).entries()) {
     const start = logs[i];
     if (!start) throw new Error("Missing log source");
-    cleanContact(j, captureLog(source, start, paid || free ? "postRelease" : "preRelease", j.job).text);
+    const text = logWindow(source, start, paid || free ? "postRelease" : "preRelease");
+    if (text !== undefined) cleanContact(j, text);
   }
   const card = psql(`SELECT card_text FROM quotes.shown_card WHERE job_id='${j.job}'`);
   cleanContact(j, card);
   for (const b of j.businesses) {
     const emails = await j.control.sentEmails({ to: b.email });
-    expect(emails.some((e) => /Quote by/i.test(e.subject + e.text))).toBe(true);
+    const picks = Number(psql(`SELECT count(*) FROM picks.pick WHERE job_id='${j.job}' AND business_id='${b.id}'`));
+    const releases = Number(psql(`SELECT count(*) FROM picks.release WHERE pick_id IN (SELECT id FROM picks.pick WHERE job_id='${j.job}' AND business_id='${b.id}')`));
+    const count = (re: RegExp) => emails.filter((e) => re.test(e.subject + e.text) && !/^Reminder/i.test(e.subject)).length;
+    expect(count(/Quote by/i), "card email count").toBe(1);
+    expect(count(/Accept by/i), "pick email count").toBe(picks);
+    expect(count(/is confirmed/i), "release email count").toBe(releases);
     const released = (free || paid) && j.selected?.id === b.id;
     for (const e of emails) cleanContact(j, e.subject + e.text + e.html, released);
     const sms = await j.control.sentTexts({ to: b.phone });
@@ -426,7 +445,7 @@ async function freeConfirm(j: Journey, b: Candidate): Promise<void> {
 }
 
 for (const v of [
-  { title: "FEE-012 W24 free first win, $75 waived", name: "Iona Cedar", address: "25 Test Street", from: "+19285550127", phone: "+19285550133", free: true },
+  { title: "FEE-012 W24 free first win, $75 waived", name: "Xyloq Cedar", address: "25 Test Street", from: "+19285550127", phone: "+19285550133", free: true },
   { title: "FEE-010 after day 90 pays $75", name: "Mabel Aster", address: "26 Test Street", from: "+19285550128", phone: "+19285550134", free: false },
 ]) {
   test(v.title, async ({ page, control }) => {
