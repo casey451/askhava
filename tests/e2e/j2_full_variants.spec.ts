@@ -176,17 +176,11 @@ async function confirmEmail(j: Journey, b: Candidate, subject: RegExp): Promise<
   return pathFrom(email.text + " " + email.html, pattern);
 }
 
-/** Real activity each log shows in a window: no log line names a job, so these are stage markers (T958). */
-const LOG_MARKERS = ['"kind":"picks.pick_made"', '"kind":"picks.accepted_quote"', '"kind":"jobs.homeowner_text"', '"route":"/webhooks/twilio/sms"'] as const;
-/** First marker the window shows; a window with none is a T958 residual and is not scanned. */
-function logWindow(source: "keyed-web" | "worker", start: ReturnType<typeof logBoundary>, stage: "preRelease" | "postRelease"): string | undefined {
-  for (const marker of LOG_MARKERS) {
-    try { return captureLog(source, start, stage, marker).text; } catch (e) {
-      if (!String(e).includes("expected log activity missing")) throw e;
-    }
-  }
-  console.warn(`T958 residual: no stage marker in ${source} log window`);
-  return undefined;
+/** Fixed activity marker each log must show (T851 j2_full.ts PICKED); no log line names a job (T958). */
+const WEB_MARKER = '"route":"/webhooks/twilio/sms"', PICK_MARKER = '"kind":"picks.pick_made"';
+/** The window's text; captureLog throws when the marker is missing, so an empty log never passes. */
+function logWindow(source: "keyed-web" | "worker", start: ReturnType<typeof logBoundary>, stage: "preRelease" | "postRelease", marker: string): string {
+  return captureLog(source, start, stage, marker).text;
 }
 
 /** Positive outbox, audit and vault evidence for no-charge and free-win paths. */
@@ -221,19 +215,22 @@ async function closeZero(j: Journey, free: boolean, paid = false): Promise<void>
   for (const [i, source] of (["keyed-web", "worker"] as const).entries()) {
     const start = logs[i];
     if (!start) throw new Error("Missing log source");
-    const text = logWindow(source, start, paid || free ? "postRelease" : "preRelease");
-    if (text !== undefined) cleanContact(j, text);
+    // D-6893: a journey with no pick (LIC-019) has no fixed worker marker, so its worker log is not scanned (T958).
+    const marker = source === "keyed-web" ? WEB_MARKER : ids.length > 0 ? PICK_MARKER : undefined;
+    if (marker !== undefined) cleanContact(j, logWindow(source, start, paid || free ? "postRelease" : "preRelease", marker));
   }
   const card = psql(`SELECT card_text FROM quotes.shown_card WHERE job_id='${j.job}'`);
   cleanContact(j, card);
+  const number = psql(`SELECT number FROM jobs.job_number WHERE job_id='${j.job}'`);
+  expect(number).toMatch(/^\d+$/);
   for (const b of j.businesses) {
     const emails = await j.control.sentEmails({ to: b.email });
     const picks = Number(psql(`SELECT count(*) FROM picks.pick WHERE job_id='${j.job}' AND business_id='${b.id}'`));
     const releases = Number(psql(`SELECT count(*) FROM picks.release WHERE pick_id IN (SELECT id FROM picks.pick WHERE job_id='${j.job}' AND business_id='${b.id}')`));
-    const count = (re: RegExp) => emails.filter((e) => re.test(e.subject + e.text) && !/^Reminder/i.test(e.subject)).length;
-    expect(count(/Quote by/i), "card email count").toBe(1);
-    expect(count(/Accept by/i), "pick email count").toBe(picks);
-    expect(count(/is confirmed/i), "release email count").toBe(releases);
+    const count = (re: RegExp, marker: RegExp) => emails.filter((e) => re.test(e.subject + e.text) && marker.test(e.subject + e.text) && !/Reminder:/i.test(e.subject)).length;
+    expect(count(new RegExp(`job ${number}\\b`, "i"), /Quote by/i), "card email count").toBe(1);
+    expect(count(new RegExp(`picked your quote for job ${number}\\b`, "i"), /Accept by/i), "pick email count").toBe(picks);
+    expect(count(new RegExp(`job ${number} is confirmed`, "i"), /confirmed/i), "release email count").toBe(releases);
     const released = (free || paid) && j.selected?.id === b.id;
     for (const e of emails) cleanContact(j, e.subject + e.text + e.html, released);
     const sms = await j.control.sentTexts({ to: b.phone });
