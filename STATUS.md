@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T06:19:53Z by runner df943913cdb5 (actions).
+Updated 2026-12-08T07:11:01Z by runner 1a56050b0e61 (actions).
 
 **Idle since 06:17Z; 815 of 960 done; week 39% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-08T06:19:53Z by runner df943913cdb5 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 06:17Z (no task in progress)
 - **Week:** 39% used, 118.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:19Z, 0 min before this update
+- **Last run:** 06:20Z, 50 min before this update
 - **Keeper:** last ran 06:19Z, next wake 06:39Z
 
 ## Needs attention
@@ -20,7 +20,7 @@ Updated 2026-12-08T06:19:53Z by runner df943913cdb5 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T973 | Each late e2e journey runs on its own database and clock in  | MERGE_PENDING | 2 | 49 min | 06:17Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test --project main tests/e2e) / Error: Pro |
+| T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 2 | 49 min | 06:17Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 4 | 35 min | 04:57Z | Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; bro |
 | T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 1 | 46 min | 04:46Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 8 | 42 min | 03:35Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
@@ -56,12 +56,12 @@ Updated 2026-12-08T06:19:53Z by runner df943913cdb5 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 461 of 736 (62.6%) · partial 268 · unstarted 7
-**Tasks merged (throughput only):** 815 of 957
+**Requirements verified:** 460 of 736 (62.5%) · partial 269 · unstarted 7
+**Tasks merged (throughput only):** 815 of 960
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
+| accessibility | 28 | 7 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
 | businesses | 36 | 21 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
