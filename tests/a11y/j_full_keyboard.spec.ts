@@ -199,15 +199,24 @@ function keyboard(phone: string, ip: string, diagnostic?: j1.Journey): Driver {
 }
 
 /**
- * J2's fixture licence on the latest ROC list. In one database an earlier journey's newer list (J1's real
- * import, J4's seed) leaves ROC100001 unlisted, and j2.ts `storeRocList` adds a list only when none exists,
- * so the signup's licence check would find nothing and no card would reach the business. Fake data only.
+ * J2's business checked Active on the latest ROC list at the app clock, as the daily ROC run would record it
+ * (CARD-015, LIC-008). After J1 in one database the forward-only test clock is days past the database's
+ * `now()`, which `check_license` stamps, and no daily run falls between J2's signup and its card, so the
+ * business would have no check within 72 hours and no card. J1's newer list also lacks ROC100001, which
+ * j2.ts `storeRocList` adds only when no list exists. As j4.ts `seedCooling` (D-3889). Fake data only.
  */
-function rocOnLatestList(): void {
-  psql(`WITH li AS (SELECT id, list_date FROM licensing.list_import WHERE source='roc' ORDER BY list_date DESC LIMIT 1)
+async function rocCheckedNow(j: j2.Journey): Promise<void> {
+  const b = j.businesses[0];
+  if (!b) throw new Error("missing signed-up business");
+  const at = await j.control.now();
+  const latest = "SELECT id, list_date FROM licensing.list_import WHERE source='roc' ORDER BY list_date DESC LIMIT 1";
+  psql(`WITH li AS (${latest})
     INSERT INTO licensing.agency_record (import_id, source, list_date, license_number, class_code, status, issued_on)
     SELECT li.id, 'roc', li.list_date, 'ROC100001', 'R-37', 'active', '2015-06-01' FROM li
     WHERE NOT EXISTS (SELECT 1 FROM licensing.agency_record a WHERE a.import_id=li.id AND a.license_number='ROC100001')`);
+  psql(`WITH li AS (${latest})
+    INSERT INTO licensing.license_check (business_id, source, license_number, list_date, status, checked_at)
+    SELECT '${b.id}', 'roc', 'ROC100001', li.list_date, 'active', '${at}'::timestamptz FROM li`);
 }
 
 /** CON-025: one served web-chat start, without an SMS consent substitute. */
@@ -270,9 +279,9 @@ test("A11Y-005 A11Y-021 J2 full keyboard-only, paid and separate no-charge closi
   const j = j2.journey(page, control, "+19285550161", "Nerissa Thornbrook", "17 Test Street");
   const drive = keyboard(j.from, "192.0.2.234");
   await page.context().setExtraHTTPHeaders({ "x-real-ip": "192.0.2.234" });
-  rocOnLatestList();
   await j2.signup(j, drive);
   await j2.activate(j, drive);
+  await rocCheckedNow(j);
   await j2.faucet(j, drive);
   await j2.firmQuote(j, drive);
   await j2.pickFirm(j, drive);
