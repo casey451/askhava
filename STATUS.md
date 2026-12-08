@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T07:59:59Z by runner 31ebbea55718 (actions).
+Updated 2026-12-08T08:00:46Z by runner 31ebbea55718 (actions).
 
-**Building: T973 in progress since 07:10Z; 815 of 960 done; week 39% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 07:59Z; 815 of 960 done; week 39% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 815 of 960 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T973 claimed 07:10Z, lease until 10:34Z
+- **Lane:** idle since 07:59Z (no task in progress)
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:48Z, 11 min before this update
+- **Last run:** 07:48Z, 12 min before this update
 - **Keeper:** last ran 06:19Z, next wake 06:39Z
 
 ## Needs attention
@@ -20,7 +20,8 @@ Updated 2026-12-08T07:59:59Z by runner 31ebbea55718 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 2 | 49 min | 06:17Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
+| T973 | Each late e2e journey runs on its own database and clock in  | MERGE_PENDING | 3 | 49 min | 07:59Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
+| T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 2 | 49 min | 06:17Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 4 | 35 min | 04:57Z | Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; bro |
 | T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 1 | 46 min | 04:46Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 8 | 42 min | 03:35Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
@@ -99,7 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T973 (lease until 2026-12-08T10:34:12Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T973", "at": "2026-12-08T06:17:19Z", "cache_creation_input_tokens": 69310, "input_tokens": 72, "cache_read_input_tokens": 1332840, "output_tokens": 14236}
+- {"task": "T973", "at": "2026-12-08T07:59:58Z", "cache_read_input_tokens": 2751294, "input_tokens": 90, "output_tokens": 26179, "cache_creation_input_tokens": 117660}
