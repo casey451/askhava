@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T17:38:23Z by runner 2521cbd4765e (actions).
+Updated 2026-12-08T17:39:18Z by runner 2521cbd4765e (actions).
 
 **Building: T965 in progress since 17:06Z; 821 of 961 done; week 46% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-08T17:38:23Z by runner 2521cbd4765e (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T965 claimed 17:06Z, lease until 20:29Z
 - **Week:** 46% used, 98.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:38Z, 0 min before this update
-- **Keeper:** last ran 17:25Z, next wake 20:16Z
+- **Last run:** 17:39Z, 0 min before this update
+- **Keeper:** last ran 17:39Z, next wake 20:32Z
 
 ## Needs attention
 - BLOCKED T853: over budget: Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-037, PICK-046 failed before the fixes; FEE-012 and FEE-010 not seen; fixes never re-run. Port 4010 held by leftover stand-ins; free it, then run bash scripts/e2e_late.sh tests/e2e/j2_full_variants.spec.ts, then both prehandin scripts.; split the task or fix the plan, then run `python3 -m runner --requeue T853 --plan-fix D-### --reason "..."` (D-6028)
