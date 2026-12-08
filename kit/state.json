@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T532",
+ "current": "T970",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -154065,11 +154065,19 @@
     "T973",
     "T413"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 0,
    "slug": "sentinel-journey-inventory",
    "type": "harness",
-   "stage": "5"
+   "stage": "5",
+   "attempt_started_at": "2026-12-08T23:31:38Z",
+   "decision_ids": [
+    6933,
+    6934,
+    6935,
+    6936,
+    6937
+   ]
   },
   {
    "id": "T965",
@@ -155105,7 +155113,14 @@
    "attempts": 0,
    "slug": "request-transcript-reflow",
    "type": "build",
-   "stage": "5"
+   "stage": "5",
+   "plan_gap": {
+    "at": "2026-12-08T23:31:38Z",
+    "problems": [
+     "T637: prompt kit/prompts/T637.md is missing; run scripts/gen_prompts.py",
+     "T637: branch claude/task/T637-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
+    ]
+   }
   },
   {
    "id": "T692",
@@ -155120,7 +155135,14 @@
    "attempts": 0,
    "slug": "chat-clock-composition",
    "type": "build",
-   "stage": "5"
+   "stage": "5",
+   "plan_gap": {
+    "at": "2026-12-08T23:31:38Z",
+    "problems": [
+     "T692: prompt kit/prompts/T692.md is missing; run scripts/gen_prompts.py",
+     "T692: branch claude/task/T692-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
+    ]
+   }
   },
   {
    "id": "T693",
@@ -155135,7 +155157,14 @@
    "attempts": 0,
    "slug": "call-texts-need-sms-consent",
    "type": "build",
-   "stage": "5"
+   "stage": "5",
+   "plan_gap": {
+    "at": "2026-12-08T23:31:38Z",
+    "problems": [
+     "T693: prompt kit/prompts/T693.md is missing; run scripts/gen_prompts.py",
+     "T693: branch claude/task/T693-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
+    ]
+   }
   },
   {
    "id": "T694",
@@ -155188,7 +155217,7 @@
    "input_tokens": 306,
    "output_tokens": 69446
   },
-  "source": "session_reading 2026-12-08T19:40:26Z (week)",
+  "source": "session_reading 2026-12-08T23:01:45Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -165451,6 +165480,10 @@
     "reviewer_tokens": 3295149,
     "reviewer_turns": 72,
     "last_model": "claude-opus-5-5"
+   },
+   "T970": {
+    "estimated_bytes": 887085,
+    "estimated_tokens": 2538032
    }
   },
   "windows": {
@@ -165471,7 +165504,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T23:25:57Z",
+ "updated_at": "2026-12-08T23:31:48Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -165569,16 +165602,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1994c48bfeac5e3fa0c364bbf7a553055c55d8b1",
+ "runner_sha": "944de3d6c5a91398cfa1c385bf4948f870f6d87f",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "1143c04d3ede22ae78b781a84a9425a0e21d7515",
-   "ok": true,
-   "at": "2026-12-08T12:37:38Z",
-   "why": "start routine (pre-session, ancestor of 37414da5fa0d)",
-   "seconds": 1456
-  },
   {
    "sha": "37414da5fa0dcd3429b3aaa8158a7e0432df68f0",
    "ok": true,
@@ -165728,24 +165754,31 @@
    "why": "start routine (background, ancestor of 8b854cf94058)",
    "seconds": 2100,
    "timed_out": true
+  },
+  {
+   "sha": "8b854cf94058e2686505ff08813cad98bca8e8b0",
+   "ok": true,
+   "at": "2026-12-08T23:31:38Z",
+   "why": "start routine (background)",
+   "seconds": 2044
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T532 estimated 955k tokens (calibrated); week has 94.9M left (no five-hour budget, D-3056) after 3.1M still running in another lane (session_reading 2026-12-08T19:40:26Z (week)); claimed",
-  "at": "2026-12-08T19:53:00Z",
+  "last": "T970 estimated 2.5M tokens (calibrated); week has 92.0M left (no five-hour budget, D-3056) (session_reading 2026-12-08T23:01:45Z (week)); claimed",
+  "at": "2026-12-08T23:31:38Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 99068373,
+    "used": 102000000,
     "budget": 194000000,
-    "left": 94931627,
+    "left": 92000000,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 435339932,
-  "projected_finish": "2026-12-24T12:52:44Z"
+  "remaining_estimate": 434139716,
+  "projected_finish": "2026-12-24T15:29:00Z"
  },
  "main_red_history": [
   {
@@ -165863,7 +165896,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 6933,
+ "next_decision": 6938,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
