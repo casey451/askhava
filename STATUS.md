@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T19:45:03Z by runner eb0442b97cbc (actions).
+Updated 2026-12-08T19:46:11Z by runner 97be7aadeb1f (actions).
 
 **Building: T967 in progress since 19:24Z; 823 of 962 done; week 48% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-12-08T19:45:03Z by runner eb0442b97cbc (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T967 claimed 19:24Z, lease until 22:45Z
 - **Week:** 48% used, 96.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:43Z, 1 min before this update
+- **Last run:** 19:45Z, 0 min before this update
 - **Keeper:** last ran 19:41Z, next wake 20:01Z
 
 ## Needs attention
 - BLOCKED T533: plan gap reported: PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /reque; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T533 (since 2026-12-08T19:37:38Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /request, and request sent before SEND after email-updates answer (unconfirmed whether app or spec is wrong).
-- Strict plan check red: 15 problem(s) on tasks still to run (+54 on DONE tasks); first: T533: stored context_pct 8% but it measures 23%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+53 on DONE tasks); first: T533: stored context_pct 8% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -66,8 +66,8 @@ Updated 2026-12-08T19:45:03Z by runner eb0442b97cbc (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 466 of 736 (63.3%) · partial 263 · unstarted 7
-**Tasks merged (throughput only):** 823 of 961
+**Requirements verified:** 462 of 736 (62.8%) · partial 267 · unstarted 7
+**Tasks merged (throughput only):** 823 of 962
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -80,12 +80,12 @@ Updated 2026-12-08T19:45:03Z by runner eb0442b97cbc (actions).
 | intake | 23 | 21 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
+| lifecycle | 26 | 2 | 0 | 28 |
 | messaging | 28 | 17 | 0 | 45 |
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 29 | 27 | 0 | 56 |
+| quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
@@ -103,7 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 466 of 482 done
+- stage 5: 466 of 483 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done

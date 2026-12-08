@@ -28311,7 +28311,8 @@
     "T598",
     "T560",
     "T974",
-    "T413"
+    "T413",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -58161,7 +58162,8 @@
     "T564",
     "T812",
     "T931",
-    "T568"
+    "T568",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -61453,7 +61455,8 @@
     "T704",
     "T741",
     "T922",
-    "T568"
+    "T568",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -79693,7 +79696,8 @@
   {
    "id": "T508",
    "deps": [
-    "T499"
+    "T499",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -105609,7 +105613,8 @@
     "T906",
     "T922",
     "T923",
-    "T546"
+    "T546",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -107150,7 +107155,8 @@
     "T583",
     "T470",
     "T661",
-    "T923"
+    "T923",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -110355,7 +110361,8 @@
     "T600",
     "T151",
     "T923",
-    "T977"
+    "T977",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -146935,7 +146942,8 @@
     "T689",
     "T927",
     "T568",
-    "T631"
+    "T631",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -146986,7 +146994,8 @@
     "T863",
     "T942",
     "T978",
-    "T568"
+    "T568",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -147622,7 +147631,8 @@
     "T687",
     "T731",
     "T532",
-    "T533"
+    "T533",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -147643,7 +147653,8 @@
     "T793",
     "T900",
     "T994",
-    "T577"
+    "T577",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -149136,7 +149147,8 @@
     "T993",
     "T539",
     "T546",
-    "T560"
+    "T560",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -152963,7 +152975,8 @@
   {
    "id": "T625",
    "deps": [
-    "T239"
+    "T239",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -153158,7 +153171,8 @@
    "id": "T627",
    "deps": [
     "T499",
-    "T659"
+    "T659",
+    "T636"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -154801,6 +154815,21 @@
     "tests/e2e/j4.ts",
     "tests/e2e/journey_proof.ts"
    ]
+  },
+  {
+   "id": "T636",
+   "deps": [
+    "T853",
+    "T894",
+    "T895",
+    "T568",
+    "T863"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "terms-line-recorded",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -165118,7 +165147,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T19:45:03Z",
+ "updated_at": "2026-12-08T19:46:11Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -165216,7 +165245,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "eb0442b97cbcb020bf4867ed075ce9f7ee6cfb9a",
+ "runner_sha": "97be7aadeb1f3e8ce6b7a41533f7431df0748bc2",
  "starter": "actions",
  "smoke_runs": [
   {
