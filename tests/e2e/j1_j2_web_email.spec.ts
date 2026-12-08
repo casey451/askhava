@@ -2,7 +2,7 @@
 // D-3889/3892/4258/5551/5664/5836/5848/5918/5997. Fake data only.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { blindIndex, keyedUrl, psql } from "./keyed";
 import { ownerCode, signInOwner } from "./owner_session";
@@ -64,16 +64,23 @@ async function axePage(page: Page): Promise<void> {
     await page.setViewportSize({ width, height: 900 });
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     expect(result.violations.map((v) => v.id)).toEqual([]);
-    expect(result.incomplete.map((v) => v.id)).toEqual([]);
+    expect(result.incomplete.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(" ")} (${n.any.map((c) => c.message).join("; ")})`).join(", ")}`), `${page.url()} at ${String(width)}px`).toEqual([]);
   }
   if (viewport) await page.setViewportSize(viewport);
   seen.add(state); axeStates.set(page, seen);
+}
+/** Extra headers per context: `setExtraHTTPHeaders` replaces the whole set, so every change merges here and keeps the trace ID. */
+const contextHeaders = new WeakMap<BrowserContext, Record<string, string>>();
+async function addHeaders(page: Page, add: Record<string, string>): Promise<void> {
+  const all = { ...contextHeaders.get(page.context()), ...add };
+  contextHeaders.set(page.context(), all);
+  await page.context().setExtraHTTPHeaders(all);
 }
 const DRIVE: Driver = {
   async press(target) {
     const p = target.page();
     await axePage(p);
-    if ((await target.textContent())?.trim() === "Next: get your code") await p.context().setExtraHTTPHeaders({ "x-real-ip": "192.0.2.235" });
+    if ((await target.textContent())?.trim() === "Next: get your code") await addHeaders(p, { "x-real-ip": "192.0.2.235" });
     await j1.MOUSE.press(target);
     await axePage(p);
   },
@@ -112,12 +119,25 @@ async function verifyCode(to: string): Promise<string> {
   return code;
 }
 
+/** The chat's replies after the homeowner's last line in the transcript. */
+async function replies(page: Page): Promise<string> {
+  return page.locator("main ol").last().evaluate((ol) => {
+    const after: string[] = [];
+    for (const li of ol.querySelectorAll(":scope > li")) {
+      if (li.classList.contains("said-hers")) after.length = 0;
+      else if (li.classList.contains("said-ours")) after.push(li.textContent);
+    }
+    return after.join("\n");
+  });
+}
 /** A homeowner turn via the served form; assert the transcript, not just an HTTP status. */
-async function turn(j: Journey, words: string, shown?: RegExp): Promise<void> {
+async function turn(j: Journey, words: string, shown?: RegExp, echoed = words): Promise<void> {
   await DRIVE.type(j.page.locator("main textarea[name=words]"), words);
   await DRIVE.press(j.page.getByRole("button", { name: "Send", exact: true }));
-  await expect(j.page.locator(".said-hers").last()).toContainText(words);
-  if (shown !== undefined) await expect(j.page.locator(".said-ours").last()).toContainText(shown);
+  await expect(j.page.locator(".said-hers").last()).toContainText(echoed);
+  // One turn may get more than one reply (the email ask, then the request-sent line) and the transcript is a
+  // sliding window: match every reply after her last line.
+  if (shown !== undefined) await expect.poll(() => replies(j.page)).toMatch(shown);
   expect(violations(await j.page.locator("main").innerText())).toEqual([]);
 }
 
@@ -154,12 +174,15 @@ async function webIntake(j: Journey, hvac: boolean, email: string): Promise<void
   for (const a of answers) await turn(j, a);
   await turn(j, "Nothing else", /photo/i);
   await turn(j, "No photo", /name|address/i);
-  await turn(j, `${j.name}, ${j.address}`);
+  // AI-003, INT-027 (D-3705, D-4294): her name-and-address answer shows only as the scrubber's mark.
+  await turn(j, `${j.name}, ${j.address}`, undefined, "[removed]");
+  for (const part of [j.name, j.address]) await expect(j.page.locator(".said-hers").last()).not.toContainText(part);
   await expect(j.page.locator("main ol")).toContainText(/SEND/);
   // Use the existing web-update choice, not an extra pick-code email prompt (D-5997).
-  await expect(j.page.locator(".said-ours").last()).toContainText(/type 1 for email/i);
+  await expect(j.page.locator(".said-ours").last()).toContainText(/How should we send your quote updates\?.*1\. Email/i);
   await turn(j, "1", /What email should we use/i);
-  await turn(j, email, /updates.*email|getting updates by email/i);
+  await turn(j, email, /updates.*email|getting updates by email/i, "[removed]");
+  await expect(j.page.locator(".said-hers").last()).not.toContainText(email);
   expect(psql(`SELECT channel FROM messaging.update_channel WHERE recipient_id='${j.contact}'`)).toBe("email");
   expect(psql(`SELECT count(*) FROM quotes.job_card WHERE job_id='${j.job}'`)).toBe("0");
   await expect(j.page.locator("main ol")).toContainText(/SEND/);
@@ -259,14 +282,14 @@ function proofOf(j: Journey): Proof {
 async function startProof(j: Journey, email: string, ip: string): Promise<void> {
   const trace = randomUUID();
   proofs.set(j, { web: logBoundary("keyed-web"), worker: logBoundary("worker"), trace, email, captures: [] });
-  await j.page.context().setExtraHTTPHeaders({ "x-real-ip": ip, "x-request-id": trace });
+  await addHeaders(j.page, { "x-real-ip": ip, "x-request-id": trace });
 }
 function bytes(p: Proof, surface: Surface, stage: Stage, text: string, activity: string, extra: Partial<Capture> = {}): Capture {
   expect(activity.length > 0 && text.includes(activity), `${surface} positive activity`).toBe(true);
   return { surface, stage, run: p.web.run, start: 0, end: Buffer.byteLength(text), text, complete: true, observedActivity: true, authorizedRelease: false, ...extra };
 }
 /** Decrypt a vault column with the version, nonce and AAD format of keyed.ts. */
-function vaultValue(j: Journey, column: "name" | "address"): string {
+function vaultValue(j: Journey, column: "name" | "phone" | "address"): string {
   const raw = Buffer.from(psql(`SELECT encode(${column},'hex') FROM privacy.contact WHERE id='${j.contact}'`), "hex");
   expect(raw.length).toBeGreaterThan(30);
   const key = Buffer.from(keyedSecrets().vaultKey.split(":")[1] ?? "", "base64");
@@ -339,7 +362,7 @@ async function webProof(j: Journey, selected: Candidate, stage: Stage): Promise<
   const mine = (await j.control.sentEmails({ to: p.email })).length;
   expect(mine, "positive: the homeowner's email address received mail").toBeGreaterThan(0);
   const fake: Sentinel = { name: j.name, phone: j.from, address: j.address, email: p.email };
-  const vault: Sentinel = { name: vaultValue(j, "name"), phone: j.from, address: vaultValue(j, "address"), email: p.email };
+  const vault: Sentinel = { name: vaultValue(j, "name"), phone: vaultValue(j, "phone"), address: vaultValue(j, "address"), email: p.email };
   const got: Observed = { outcome: psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`) === "connected" ? "paid" : "notReached",
     notices, provider, ledger, releases, audits: audits(audited), run: p.web.run, vault, captures: p.captures };
   proveJourney(fake, p.web.run, want, got);
@@ -484,6 +507,8 @@ test("TD-TXT-15 J2 Verify identity, email signup and portal quote, email pick an
   const callsBefore = await callsTo(page.request, [RECORD_PHONE]);
   const identityBefore = await attempts(RECORD_PHONE);
   await j2.signup(j, DRIVE);
+  // j2.signup replaced the context's extra headers with its own x-real-ip: send the trace ID again.
+  await addHeaders(page, {});
   expect((await attempts(RECORD_PHONE)).slice(identityBefore.length).filter((a) => a.operation === "start").map((a) => a.channel)).toEqual(["sms"]);
   await j2.activate(j, DRIVE);
   await page.context().clearCookies();
