@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-08T02:10:23Z by runner 603cabd258dc (manual).
+Updated 2026-12-08T02:11:17Z by runner ba1dce11e6e5 (actions).
 
 **Building: T222 in progress since 01:54Z; 815 of 956 done; week 36% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 815 of 956 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 01:54Z, lease until 04:55Z
+- **Lane:** lane 1: T222 claimed 01:54Z, lease until 05:11Z
 - **Week:** 36% used, 122.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 02:10Z, 0 min before this update
 - **Keeper:** last ran 01:56Z, next wake 04:57Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+49 on DONE tasks); first: T222: stored context_pct 17% but it measures 27%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -56,7 +56,7 @@ Updated 2026-12-08T02:10:23Z by runner 603cabd258dc (manual).
 ## Progress (requirements verified)
 
 **Requirements verified:** 461 of 736 (62.6%) · partial 268 · unstarted 7
-**Tasks merged (throughput only):** 815 of 956
+**Tasks merged (throughput only):** 815 of 955
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -99,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T222 (lease until 2026-12-08T04:55:46Z)
+- T222 (lease until 2026-12-08T05:11:17Z)
 
 ## Last usage reading
 - {"task": "T633", "at": "2026-12-08T01:41:58Z", "output_tokens": 77633, "input_tokens": 276, "cache_creation_input_tokens": 240147, "cache_read_input_tokens": 15454531}
