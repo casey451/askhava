@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T18:11:21Z by runner 6925ad674a38 (actions).
+Updated 2026-12-08T18:13:05Z by runner 6925ad674a38 (actions).
 
-**Building: T965 in progress since 17:06Z; 821 of 961 done; week 46% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 18:11Z; 821 of 961 done; week 46% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 821 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T965 claimed 17:06Z, lease until 20:29Z
+- **Lane:** idle since 18:11Z (no task in progress)
 - **Week:** 46% used, 98.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:39Z, 31 min before this update
+- **Last run:** 18:12Z, 0 min before this update
 - **Keeper:** last ran 17:39Z, next wake 20:32Z
 
 ## Needs attention
@@ -19,9 +19,10 @@ Updated 2026-12-08T18:11:21Z by runner 6925ad674a38 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | MERGE_PENDING | 2 | 65 min | 18:11Z | Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab. / 1. tests/integration/tests/browse |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | MERGE_PENDING | 14 | 47 min | 17:22Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | BLOCKED | 3 | 27 min | 17:07Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
-| T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | BLOCKED | 1 | 33 min | 15:38Z | Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab. / 1. tests/integration/tests/browse |
+| T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | BLOCKED | 1 | 33 min | 15:38Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 2 | 57 min | 15:26Z |  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 13 | 40 min | 15:05Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | QUEUED | 1 | 22 min | 14:13Z |  |
@@ -105,7 +106,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T965 (lease until 2026-12-08T20:29:20Z)
 
 ## Last usage reading
-- {"task": "T222", "at": "2026-12-08T17:22:23Z", "cache_creation_input_tokens": 121048, "input_tokens": 86, "output_tokens": 14291, "cache_read_input_tokens": 2255139}
+- {"task": "T965", "at": "2026-12-08T18:11:17Z", "cache_creation_input_tokens": 74550, "output_tokens": 13037, "input_tokens": 82, "cache_read_input_tokens": 1426902}
