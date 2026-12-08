@@ -16223,3 +16223,4 @@
 - 2026-12-08T15:02:42Z runner 197bfbf2197a (actions): {}
 - 2026-12-08T15:04:14Z runner 197bfbf2197a (actions): {}
 - 2026-12-08T15:05:31Z runner ca14651344ba (actions): {"T633": "MERGE_PENDING -> DONE"}
+- 2026-12-08T15:06:32Z runner ca14651344ba (actions): {"T965": "QUEUED -> IN_PROGRESS"}; T965 estimated 928k tokens (calibrated); week has 102.3M left (no five-hour budget, D-3056) after 3.7M still running in another lane (session_reading 2026-12-08T14:15:35Z (week)); claimed
