@@ -79,10 +79,14 @@ function phoneForms(phone: string): string[] {
   return [local, `1${local}`, `${area}-${prefix}-${end}`, `(${area}) ${prefix}-${end}`, `+1 ${area} ${prefix} ${end}`,
     `${area} ${prefix} ${end}`, `${area}.${prefix}.${end}`, `1-${area}-${prefix}-${end}`];
 }
-/** The 7-digit renderings of a fake E.164 phone (no area code), folded only on digit boundaries (D-6873). */
+/** The 7-digit renderings of a fake E.164 phone (no area code); plain matches keep the literal separator (D-6875). */
 function sevenForms(phone: string): string[] {
-  return [`${phone.slice(5, 8)}-${phone.slice(8)}`, phone.slice(5)];
+  const [prefix, end] = [phone.slice(5, 8), phone.slice(8)];
+  return [`${prefix}-${end}`, `${prefix} ${end}`, `${prefix}.${end}`, phone.slice(5)];
 }
+
+/** A decoded escape; an escaped tab, line feed or return is a space, never a value separator (D-6875). */
+function decoded(code: number): string { return [9, 10, 13].includes(code) ? " " : String.fromCharCode(code); }
 
 /** A backslash escape (pg_dump's or JSON's line break, tab or return) folds as a separator, not a letter. */
 function unescaped(value: string): string { return value.replace(/\\[ntr]/g, " "); }
@@ -137,7 +141,7 @@ function scan(fake: Sentinel, run: string, capture: Capture, releasedRecipients:
   const fields = sentinelFields(fake);
   const raw = allowed ? fields.never : [...fields.never, ...fields.releasable];
   const text = capture.text.replace(/\\u([0-9a-f]{4})|%([0-9a-f]{2})/gi,
-    (_match: string, unicode: string | undefined, percent: string | undefined) => String.fromCharCode(Number.parseInt(unicode ?? percent ?? "0", 16)))
+    (_match: string, unicode: string | undefined, percent: string | undefined) => decoded(Number.parseInt(unicode ?? percent ?? "0", 16)))
     .normalize("NFKC").toLowerCase();
   const joined = compact(unescaped(text));
   const forms = [...raw, ...phoneForms(fake.phone)].map((value) => value.toLowerCase());
