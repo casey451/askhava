@@ -21607,8 +21607,8 @@
     "T567",
     "T568"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 8,
+   "status": "BLOCKED",
+   "attempts": 9,
    "slug": "journeys-full-variants",
    "type": "harness",
    "stage": "5",
@@ -21621,7 +21621,7 @@
     5644,
     5645
    ],
-   "last_failure": "T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge or authorization (head 959112f91d). Remaining: eslint on the three owned files, keyboard-driver run, check_code_docs, docs/decisions.md entry D-5641 (findings: no homeowner text delivered in harness so M03 delivery order narrows to T961; trailing comma in stored name at app/intake/src/rules.rs:420; two identical card_authorization rows after first paid Confirm; charge_receipt queued time follows real clock; day-3 unreachable_no_talked email despite 50s masked call, check against CALL-007), 800-line budget check, prehandin and Ally.\nre-queued after plan fix D-6835: D-6835 merged (#1924): attempt 8 continues from claude/wip/T222-a7 (959112f, merge-tree clean on c0bdc68) for lint, keyboard driver, code docs, budget check, prehandin and --ally\nre-queued after plan fix D-6849: D-6849 merged (#1929): attempt 9 continues from origin's task branch (98a0a36, merge-tree clean on main); reproduce j4_outage then j1_full and fix the email wait in owned files",
+   "last_failure": "STUCK: j1_full still fails at step 6 (\"We can't place the call right now. Calls stop at night and after a daily limit.\"), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now waits for its text. Commits f65a1b0f08, 134cd2cc4f. Not run: prehandin, --ally, keyboard driver, check_code_docs, 800-line budget check (about 830 changed lines). j3_operator failed locally at j3.ts:220 after j1_full failed; unknown if local-only.",
    "history": [
     {
      "attempt": 1,
@@ -21859,9 +21859,33 @@
       }
      },
      "continued_from": "claude/wip/T222-a7"
+    },
+    {
+     "attempt": 9,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 209,
+     "head_sha": "134cd2cc4f40d33702846edf36cf287f07379a5a",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-07T23:55:20Z",
+     "ended_at": "2026-12-08T00:43:45Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 12687438,
+       "turns": 110
+      },
+      "reviewer": {
+       "tokens": 0,
+       "turns": 0
+      }
+     },
+     "over_budget": true
     }
    ],
-   "reason": null,
+   "reason": "over budget: STUCK: j1_full still fails at step 6 (\"We can't place the call right now. Calls stop at night and after a daily limit.\"), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now wa; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason \"...\"` (D-6028)",
    "requeues": [
     {
      "at": "2026-11-26T18:28:35Z",
@@ -22009,10 +22033,6 @@
    "update_waiting_since": null,
    "update_push_failures": null,
    "merge_turn_since": "2026-12-07T22:37:30Z",
-   "wip_claim": {
-    "attempt": 9,
-    "remote_sha": "98a0a36c187f0629262befbd41f848e3f52fde61"
-   },
    "runner_closed_prs": [
     1927
    ],
@@ -152536,12 +152556,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T548",
-   "at": "2026-12-07T23:50:30Z",
-   "input_tokens": 212,
-   "output_tokens": 59066,
-   "cache_read_input_tokens": 7278774,
-   "cache_creation_input_tokens": 274505
+   "task": "T222",
+   "at": "2026-12-08T00:43:45Z",
+   "cache_creation_input_tokens": 162560,
+   "cache_read_input_tokens": 12479571,
+   "output_tokens": 45095,
+   "input_tokens": 212
   },
   "source": "session_reading 2026-12-07T23:53:28Z (week)",
   "by_task": {
@@ -160207,12 +160227,12 @@
     "estimated_bytes": 965970,
     "estimated_tokens": 2733729,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 2248151,
-    "cache_read_input_tokens": 184043221,
-    "input_tokens": 2753,
-    "output_tokens": 666047,
-    "worker_tokens": 177752272,
-    "worker_turns": 1251,
+    "cache_creation_input_tokens": 2410711,
+    "cache_read_input_tokens": 196522792,
+    "input_tokens": 2965,
+    "output_tokens": 711142,
+    "worker_tokens": 190439710,
+    "worker_turns": 1361,
     "reviewer_tokens": 9207900,
     "reviewer_turns": 186,
     "last_model": "claude-opus-5-5"
@@ -162671,11 +162691,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-07T19:59:17Z",
-    "tokens": 8243562
+    "tokens": 9699386
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 82692805
+    "tokens": 84148629
    }
   },
   "session_reading": {
@@ -162686,7 +162706,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T00:44:26Z",
+ "updated_at": "2026-12-08T00:45:08Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

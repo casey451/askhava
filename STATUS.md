@@ -1,26 +1,28 @@
 # Ask Hava build status
 
-Updated 2026-12-08T00:44:26Z by runner 134cd2cc4f40 (actions).
+Updated 2026-12-08T00:45:08Z by runner 134cd2cc4f40 (actions).
 
-**Building: T222 in progress since 23:55Z; 815 of 955 done; week 34% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T851 in progress since 00:02Z; 815 of 955 done; week 34% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 815 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 23:55Z, lease until 03:42Z; lane 2: T851 claimed 00:02Z, lease until 03:33Z
+- **Lane:** lane 2: T851 claimed 00:02Z, lease until 03:33Z
 - **Week:** 34% used, 123.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:43Z, 0 min before this update
+- **Last run:** 00:43Z, 1 min before this update
 - **Keeper:** last ran 00:06Z, next wake 02:59Z
 
 ## Needs attention
+- BLOCKED T222: over budget: STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit."), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now wa; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 14 problem(s) on tasks still to run (+48 on DONE tasks); first: T222: stored context_pct 17% but it measures 27%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 9 | 48 min | 00:43Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T548 | Browser-tamper test: a changed fee, amount or ID in a form o | done | 1 | 69 min | 23:50Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 6 | 49 min | 23:13Z | PLAN GAP: tests/a11y/page_states.ts:684-685 and app/picks/src/open_cards_run.rs:178 (owned by picks). The /owner/health  |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | check_failed | 8 | 85 min | 22:20Z | T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge o |
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | check_failed | 8 | 85 min | 22:20Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | done | 9 | 67 min | 22:14Z | Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 5 | 31 min | 21:43Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 4 | 88 min | 20:21Z |  |
@@ -96,8 +98,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T222 (lease until 2026-12-08T03:42:59Z)
+- nothing
 - lane 2: T851 (lease until 2026-12-08T03:33:08Z)
 
 ## Last usage reading
-- {"task": "T548", "at": "2026-12-07T23:50:30Z", "input_tokens": 212, "output_tokens": 59066, "cache_read_input_tokens": 7278774, "cache_creation_input_tokens": 274505}
+- {"task": "T222", "at": "2026-12-08T00:43:45Z", "cache_creation_input_tokens": 162560, "cache_read_input_tokens": 12479571, "output_tokens": 45095, "input_tokens": 212}
