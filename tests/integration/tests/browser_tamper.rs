@@ -21,16 +21,31 @@
 //! different valid card on the actor's own payable pick charges exactly the stored fee and saves
 //! no card (SEC-038).
 //!
+//! T633 (D-6791, D-6857) adds the link-token, homeowner and complaint cells, each asserting the
+//! refusal's status, no-store, no change to the pick, quote, money, job, complaint and photo rows,
+//! no Stripe call, the door's one security event (none for a 422, D-5670) and no raw path logged:
+//! `/b/a/quote/{object}/{token}` (another business's token, the own token on another job, an
+//! expired, unknown and malformed token, an unknown job; a used link and a cancelled job),
+//! `/q/{token}` with `/close`, `/code` and `/pick` (unknown and malformed tokens; the pick form's
+//! `quote`, `business` and `tier` and the code step's `quote` tampered; a cancelled job),
+//! `/b/not-a-fit/{object}/{token}` (another business's and an unknown job, no session),
+//! `/b/sign-in/{token}` (used and unknown), `/b/complaints/{complaint}/reply` (another
+//! business's, a cards-only second team member, unknown, malformed), `/h/requests/{job}/photos`
+//! (another homeowner's and an unknown job; after her card is shown), `/photos/{token}` (unknown)
+//! and `/help/my-data/{object}/{token}` over a real seeded link (unknown, forged, malformed). Each
+//! cell set has its positive control (the own link, page or upload answers).
+//!
 //! Left out here, with why: a card attached to another Stripe customer is refused by Stripe and
-//! cannot be modelled by the stand-in, so it is unproved here (D-6341); the link-token, homeowner
-//! and complaint routes (`/q/{token}` with its `/pick` form's `quote`, `business` and `tier`,
-//! `/close` and `/code`, `/c/{token}/{answer}`, `/f/{token}`, `/b/sign-in/{token}`,
-//! `/b/a/{kind}/{object}/{token}` with the quote form's `auto_confirm` and `over_largest`,
-//! `/b/not-a-fit/{object}/{token}`, `/h/requests/{job}/photos`,
-//! `/b/complaints/{complaint}/reply`) and the page scan are T633's (D-6791);
-//! `/b/quote/{job}/auto-confirm` is not served before T731; the owner's `/owner/refunds/{pick}`
-//! routes sit behind the Owner door, whose refusal of a business is `door_matrix.rs`'s. Fake data
-//! only.
+//! cannot be modelled by the stand-in, so it is unproved here (D-6341); T965 (D-6858) builds a
+//! real pick through `/q/{token}/code` with the Verify double, the non-Quote kinds on
+//! `/b/a/{kind}/{object}/{token}`, an expired and another person's `/photos/{token}`, the logs
+//! of detached tasks, and closes TD-SEC-14; T598 (D-6891) builds the SEC-033 planted-sentinel
+//! scan of rendered pages, served scripts, source maps and logged URLs, with each token's link
+//! path paired to its one page and the code-plant POST's status asserted (here SEC-033 is held
+//! only by the issued quote and sign-in links' log controls and each cell's path check); T598
+//! also holds `/c/{token}/{answer}`, `/f/{token}` and `/q/{token}/updates` (D-6871); `/b/quote/{job}/auto-confirm` and `auto_confirm` are not served before T731; the
+//! owner's `/owner/refunds/{pick}` routes sit behind the Owner door, whose refusal of a business
+//! is `door_matrix.rs`'s. Fake data only.
 
 use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -41,11 +56,18 @@ use askhava_adapters::api::{
     AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
     PaymentsAdapter, TwilioConfig,
 };
-use askhava_businesses::api::{AccountStatus, Checks, Event, add_owner, apply};
-use askhava_core::api::{ClientIpPolicy, Guarded, ManualClock, Settings, SystemClock};
+use askhava_businesses::api::{
+    AccountStatus, Acting, Checks, Event, NewComplaint, Roles, add_member, add_owner, apply,
+    record_complaint,
+};
+use askhava_core::api::{
+    ClientIpPolicy, Guarded, IdSecret, LinkKind, LinkSalt, ManualClock, Settings, SystemClock,
+    link_token,
+};
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
 use askhava_integration::log_capture;
+use askhava_jobs::api::quote_token::issue;
 use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
 use askhava_licensing::api::{
     ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
@@ -57,9 +79,10 @@ use askhava_payments::api::{
 };
 use askhava_picks::api::{PagePick, page_pick};
 use askhava_portals::api::{
-    ApprovalSecret, ConfirmRoute, ConfirmSettings, CookieJar, PortalsError, SIGNIN_LINK_ROUTE,
-    SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail, confirm_routes, csrf_token,
-    ensure_pre_session, signin_post, signin_request,
+    ActionKind, ActionTarget, ApprovalSecret, ConfirmRoute, ConfirmSettings, CookieJar,
+    PortalsError, Realm, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress,
+    SignInMail, confirm_routes, csrf_token, current_session, ensure_pre_session, mint_action_link,
+    open_action_link, signin_post, signin_request, start_session, use_action_link,
 };
 use askhava_privacy::api::{NewContact, Vault, store_contact};
 use askhava_quotes::api::{
@@ -262,6 +285,17 @@ struct Counted {
 
 /// Counted for this fixture.
 fn counted(pool: &PgPool, launch: Option<Timestamp>) -> Counted {
+    let parts = RouterParts::from((None, None, None, None));
+    counted_with(pool, launch, parts, Router::new())
+}
+
+/// The counted Stripe router with only the production parts and routes a T633 cell adds.
+fn counted_with(
+    pool: &PgPool,
+    launch: Option<Timestamp>,
+    parts: RouterParts,
+    extra: Router,
+) -> Counted {
     let hooks = hooks(pool, FakeStripe::default());
     let settings = launch.map(|launch| ConfirmSettings {
         publishable_key: "pk_test_fake261".to_owned(),
@@ -273,11 +307,7 @@ fn counted(pool: &PgPool, launch: Option<Timestamp>) -> Counted {
         settings,
         approval: Arc::new(FakeApproval(Arc::clone(&hooks))),
     };
-    let app = build_router(
-        pool.clone(),
-        confirm_routes(route),
-        RouterParts::from((None, None, None, None)),
-    );
+    let app = build_router(pool.clone(), confirm_routes(route).merge(extra), parts);
     Counted { app, hooks }
 }
 
@@ -296,6 +326,9 @@ impl Counted {
 struct Reply {
     status: u16,
     text: String,
+    location: Option<String>,
+    jar: CookieJar,
+    no_store: bool,
 }
 
 /// Each request's own client address, so the per-client security-event cap never trims one.
@@ -339,14 +372,23 @@ fn request((method, path): (&Method, &str), jar: &CookieJar, body: &str) -> Requ
 
 /// Send for this fixture.
 async fn send(app: &Router, (method, path): (&Method, &str), jar: &CookieJar, body: &str) -> Reply {
-    let request = request((method, path), jar, body);
+    send_request(app, request((method, path), jar, body)).await
+}
+
+/// Sends a built request; the reply keeps its status, body, set cookies and no-store mark.
+async fn send_request(app: &Router, request: Request<Body>) -> Reply {
     let response = app.clone().oneshot(request).await.expect("answer");
     let (parts, body) = response.into_parts();
     let bytes = to_bytes(body, 1 << 22).await.expect("body");
     let text = String::from_utf8_lossy(&bytes).into_owned();
+    let cache = parts.headers.get(header::CACHE_CONTROL);
+    let location = parts.headers.get(header::LOCATION);
     Reply {
         status: parts.status.as_u16(),
         text,
+        location: location.and_then(|v| v.to_str().ok()).map(str::to_owned),
+        jar: response_jar(&parts.headers),
+        no_store: cache.is_some_and(|v| v.to_str().is_ok_and(|s| s.contains("no-store"))),
     }
 }
 
@@ -381,6 +423,27 @@ impl SignInMail for OneMail {
 
 /// `to`'s person signed in through `portals`' emailed link (D-1724).
 async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
+    let (app, jar, path) = sign_in_link(pool, to).await;
+    let pressed = request((&Method::POST, &path), &jar, "");
+    let response = app.oneshot(pressed).await.expect("signed in");
+    response_jar(response.headers())
+}
+
+/// The cookies a response sets, as the jar the next request sends.
+fn response_jar(source: &HeaderMap) -> CookieJar {
+    let cookies: Vec<&str> = (source.get_all(header::SET_COOKIE).iter())
+        .filter_map(|v| v.to_str().ok()?.split(';').next())
+        .filter(|pair| !pair.ends_with('='))
+        .collect();
+    let mut headers = HeaderMap::new();
+    let joined = cookies.join("; ").parse().expect("cookies");
+    headers.insert(header::COOKIE, joined);
+    CookieJar::from_headers(&headers)
+}
+
+/// A real emailed sign-in link through the recording mail and the production POST handlers:
+/// the sign-in router, the pre-session jar that asked and the link's path.
+async fn sign_in_link(pool: &PgPool, to: SignInAddress) -> (Router, CookieJar, String) {
     let mail = Arc::new(OneMail {
         to,
         sent: Mutex::default(),
@@ -403,20 +466,16 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
         .unwrap_or_else(PoisonError::into_inner)
         .clone();
     let path = format!("/b/sign-in/{}", token.expect("a link emailed"));
-    let pressed = request((&Method::POST, &path), &jar, "");
-    let response = app.oneshot(pressed).await.expect("signed in");
-    let cookies: Vec<&str> = (response.headers().get_all(header::SET_COOKIE).iter())
-        .filter_map(|v| v.to_str().ok()?.split(';').next())
-        .filter(|pair| !pair.ends_with('='))
-        .collect();
-    let mut headers = HeaderMap::new();
-    let joined = cookies.join("; ").parse().expect("cookies");
-    headers.insert(header::COOKIE, joined);
-    CookieJar::from_headers(&headers)
+    (app, jar, path)
 }
 
 /// Her contact and request naming `job` (fake data); returns her contact.
 async fn her_request(pool: &PgPool, job: Uuid, phone: &str) -> Uuid {
+    her_request_ids(pool, job, phone).await.0
+}
+
+/// Her contact and request naming `job` (fake data); returns her contact and conversation.
+async fn her_request_ids(pool: &PgPool, job: Uuid, phone: &str) -> (Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
     let new = NewContact {
         name: Some(SecretString::from("Dana Testperson")),
@@ -453,7 +512,7 @@ async fn her_request(pool: &PgPool, job: Uuid, phone: &str) -> Uuid {
         reply: (Uuid::new_v4(), now()),
     };
     record_answer(&mut db, &answer).await.expect("job named");
-    contact
+    (contact, conversation)
 }
 
 /// Card for this fixture.
@@ -567,6 +626,19 @@ async fn eligible(db: &mut PgConnection, business: Uuid, now: Timestamp) {
     assert_eq!(check.expect("license check"), DailyCheck::Active);
 }
 
+/// A real business that may Confirm, with its owner: business, owner member and mailbox IDs.
+async fn business_owner(pool: &PgPool) -> (Uuid, Uuid, Uuid) {
+    let mut db = pool.acquire().await.expect("db");
+    let business = askhava_businesses::api::create(&mut db, false, now())
+        .await
+        .expect("business");
+    let mailbox = Uuid::new_v4();
+    let owner = add_owner(&mut db, business, mailbox, now()).await;
+    let member = owner.expect("owner");
+    eligible(&mut db, business, now()).await;
+    (business, member, mailbox)
+}
+
 /// Builds a real business, owner, $325 quote ($25 fee) and pick awaiting Confirm.
 async fn picked(pool: &PgPool, phone: &str) -> Picked {
     picked_at(pool, phone, 32_500).await
@@ -574,15 +646,8 @@ async fn picked(pool: &PgPool, phone: &str) -> Picked {
 
 /// Builds a real business, owner, quote of `cents` and pick awaiting Confirm.
 async fn picked_at(pool: &PgPool, phone: &str, cents: u64) -> Picked {
-    let (secret, mailbox) = (SecretString::from(ID_SECRET), Uuid::new_v4());
-    let mut db = pool.acquire().await.expect("db");
-    let business = askhava_businesses::api::create(&mut db, false, now())
-        .await
-        .expect("business");
-    let owner = add_owner(&mut db, business, mailbox, now()).await;
-    owner.expect("owner");
-    eligible(&mut db, business, now()).await;
-    drop(db);
+    let secret = SecretString::from(ID_SECRET);
+    let (business, _, mailbox) = business_owner(pool).await;
     let job = quoted(pool, business, cents).await;
     her_request(pool, job, phone).await;
     let mut tx = pool.begin().await.expect("tx");
@@ -962,4 +1027,768 @@ async fn td_sec_14_own_pick_state_forbids_the_step(pool: PgPool) {
         (200, 0),
     )
     .await;
+}
+
+/// T633's link-token stand-in: well formed (64 lower-case hex) and issued nowhere.
+const UNKNOWN_LINK: &str = "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f";
+
+/// The job, complaint, photo and not-a-fit rows, beside [`snapshot`]'s pick, quote and money rows.
+async fn extended_snapshot(pool: &PgPool) -> (String, String) {
+    let extra = sqlx::query_scalar(
+        r#"SELECT jsonb_build_array(
+        (SELECT jsonb_agg(to_jsonb(j) ORDER BY j.id) FROM jobs.job j),
+        (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM businesses.complaint c),
+        (SELECT jsonb_agg(to_jsonb(f) ORDER BY f.id) FROM privacy.photo f),
+        (SELECT jsonb_agg(to_jsonb(n) ORDER BY n.business_id, n.job_id)
+         FROM ops.not_a_fit_answer n)
+    )::text"#,
+    )
+    .fetch_one(pool)
+    .await
+    .expect("job, complaint, photo and not-a-fit snapshot");
+    (snapshot(pool).await, extra)
+}
+
+/// The security events so far by kind: `auth_failed`, `authz_denied`, `csrf_rejected` (SEC-048).
+async fn events(pool: &PgPool) -> [i64; 3] {
+    let mut counts = [0; 3];
+    for (slot, kind) in ["auth_failed", "authz_denied", "csrf_rejected"]
+        .iter()
+        .enumerate()
+    {
+        let sql = "SELECT count(*) FROM portals.security_event WHERE kind = $1";
+        let count = sqlx::query_scalar(sql).bind(kind).fetch_one(pool).await;
+        counts[slot] = count.expect("events");
+    }
+    counts
+}
+
+/// A refused link or realm tamper: its status and the one security event its door names, if any.
+type Door = (u16, Option<&'static str>);
+
+/// SEC-033: `sent` answers `status` with no-store, records exactly `event`, changes no tracked
+/// row, calls no Stripe and logs neither its raw path nor its body.
+async fn refuses_request(c: &Counted, pool: &PgPool, sent: Request<Body>, door: Door) -> Reply {
+    let path = sent.uri().path().to_owned();
+    let (before, calls) = (extended_snapshot(pool).await, (c.creates(), c.confirms()));
+    let logged = events(pool).await;
+    let capture = log_capture::start();
+    let reply = send_request(&c.app, sent).await;
+    let log = capture.all();
+    assert_eq!(reply.status, door.0, "tampered route refused: {path}");
+    assert!(reply.no_store, "refusal is no-store: {path}");
+    assert!(
+        extended_snapshot(pool).await == before,
+        "rows changed: {path}"
+    );
+    assert_eq!((c.creates(), c.confirms()), calls, "Stripe called: {path}");
+    let mut want = logged;
+    let kinds = ["auth_failed", "authz_denied", "csrf_rejected"];
+    if let Some(slot) = door.1.and_then(|k| kinds.iter().position(|x| *x == k)) {
+        want[slot] += 1;
+    }
+    assert_eq!(events(pool).await, want, "security events: {path}");
+    assert!(!log.contains(&path), "raw path logged: {path}");
+    reply
+}
+
+/// [`refuses_request`] for a form request by `jar`'s person.
+async fn link_refuses(
+    c: &Counted,
+    pool: &PgPool,
+    (method, path): (&Method, &str),
+    (jar, body): (&CookieJar, &str),
+    door: Door,
+) -> Reply {
+    refuses_request(c, pool, request((method, path), jar, body), door).await
+}
+
+/// One side for the link cells: a signed-in owner with a firm quote on a job she asked about.
+struct LinkSide {
+    by: Acting,
+    mailbox: Uuid,
+    job: Uuid,
+    jar: CookieJar,
+}
+
+/// A [`LinkSide`] whose homeowner texts from `phone` (fake).
+async fn link_side(pool: &PgPool, phone: &str) -> LinkSide {
+    let (business, member, mailbox) = business_owner(pool).await;
+    let job = quoted(pool, business, 32_500).await;
+    her_request(pool, job, phone).await;
+    card_sent(pool, job).await;
+    let jar = signed_in(pool, SignInAddress { business, mailbox }).await;
+    let by = Acting { business, member };
+    LinkSide {
+        by,
+        mailbox,
+        job,
+        jar,
+    }
+}
+
+/// `job`'s sent card under its own digest, as the quote form's link page reads it (CARD-023).
+async fn card_sent(pool: &PgPool, job: Uuid) {
+    let text = "Fake card: AC not cooling.";
+    let sql = "INSERT INTO quotes.shown_card (request_id, job_id, digest, card_text, town, place, \
+               photo_ids, category, candidates, emergency, recorded_at, sent_at) VALUES \
+               (gen_random_uuid(), $1, $2, $3, 'Fake Town', 'house', '{}', 'hvac_repair', \
+               '{AC not cooling}', false, now(), now())";
+    let digest = askhava_quotes::api::card_digest(text);
+    let q = sqlx::query(sql).bind(job).bind(digest).bind(text);
+    q.execute(pool).await.expect("card sent");
+}
+
+/// The ID secret the quote page's links are keyed by.
+fn id_secret() -> IdSecret {
+    IdSecret::new(1, SecretString::from(ID_SECRET)).expect("ID secret")
+}
+
+/// The router parts the link pages need: the vault and the quote page's keys.
+fn link_parts() -> RouterParts {
+    RouterParts::from((None, None, None, None))
+        .with_vault(Some(vault()))
+        .with_quote_page_keys(Some((vault(), id_secret())))
+}
+
+/// A Quote action link for `side`'s owner on `object`, working until `ends`; its raw token.
+async fn action_token(pool: &PgPool, side: &LinkSide, object: Uuid, ends: Timestamp) -> String {
+    let mut db = pool.acquire().await.expect("db");
+    let target = ActionTarget {
+        kind: ActionKind::Quote,
+        object,
+        member: side.by.member,
+        business: side.by.business,
+    };
+    let start = ends - SignedDuration::from_hours(2);
+    let link = mint_action_link(&mut db, target, None, (start, ends)).await;
+    let link = link.expect("minted");
+    link.expose_secret()
+        .rsplit('/')
+        .next()
+        .expect("token")
+        .to_owned()
+}
+
+/// Whether the Quote link `token` still opens on `job`.
+async fn action_open(pool: &PgPool, job: Uuid, token: &str) -> bool {
+    let mut db = pool.acquire().await.expect("db");
+    let opened = open_action_link(&mut db, (ActionKind::Quote, job), token, now()).await;
+    opened.is_ok()
+}
+
+/// A Quote action link's path.
+fn action_path(job: Uuid, token: &str) -> String {
+    format!("/b/a/quote/{job}/{token}")
+}
+
+/// TD-SEC-14: `/b/a/quote/{object}/{token}` with another business's token, the actor's token on
+/// another job, an expired, an unknown and a malformed token, and an unknown job, is refused on
+/// GET and POST and changes nothing; every live link, including another member's link bound to
+/// the actor's job, still opens afterwards (a refusal uses no link).
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_action_link_wrong_binding_expired_and_unknown(pool: PgPool) {
+    let x = link_side(&pool, "+19285550185").await;
+    let y = link_side(&pool, "+19285550186").await;
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let ahead = now() + SignedDuration::from_hours(1);
+    let mine = action_token(&pool, &x, x.job, ahead).await;
+    let theirs = action_token(&pool, &y, y.job, ahead).await;
+    let bound = action_token(&pool, &y, x.job, ahead).await;
+    let ago = now() - SignedDuration::from_hours(1);
+    let expired = action_token(&pool, &x, x.job, ago).await;
+    let good = send(
+        &c.app,
+        (&Method::GET, &action_path(x.job, &mine)),
+        &x.jar,
+        "",
+    )
+    .await;
+    assert_eq!(good.status, 200, "real quote door opens");
+    let cells = [
+        (x.job, theirs.as_str()),
+        (y.job, mine.as_str()),
+        (x.job, expired.as_str()),
+        (x.job, UNKNOWN_LINK),
+        (x.job, "not-a-token"),
+        (Uuid::new_v4(), mine.as_str()),
+    ];
+    for method in [Method::GET, Method::POST] {
+        for (job, token) in cells {
+            let path = action_path(job, token);
+            link_refuses(&c, &pool, (&method, &path), (&x.jar, ""), (404, None)).await;
+        }
+    }
+    assert!(action_open(&pool, x.job, &mine).await, "own link kept");
+    assert!(action_open(&pool, y.job, &theirs).await, "their link kept");
+    assert!(action_open(&pool, x.job, &bound).await, "bound link kept");
+}
+
+/// A complaint about `side`'s business on its job, recorded at `at`.
+async fn complaint_id(pool: &PgPool, side: &LinkSide, at: Timestamp) -> Uuid {
+    let mut db = pool.acquire().await.expect("db");
+    let new = NewComplaint {
+        business: side.by.business,
+        job: side.job,
+        kind: "no_show",
+        words: "Fake complaint words",
+    };
+    record_complaint(&mut db, &new, at)
+        .await
+        .expect("complaint")
+        .id
+}
+
+/// A second team member of `side`'s business with only the cards-and-quotes role, signed in.
+async fn cards_only(pool: &PgPool, side: &LinkSide) -> CookieJar {
+    let mailbox = Uuid::new_v4();
+    let mut db = pool.acquire().await.expect("db");
+    let roles = Roles::new(true, false).expect("roles");
+    let added = add_member(&mut db, side.by, mailbox, roles, now()).await;
+    added.expect("second team member");
+    drop(db);
+    let business = side.by.business;
+    signed_in(pool, SignInAddress { business, mailbox }).await
+}
+
+/// TD-SEC-14: `/b/complaints/{complaint}/reply` with another business's complaint, the own
+/// complaint from a cards-only second team member and an unknown or malformed complaint is the
+/// Business door's logged 404; the owner's own reply is the positive control.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_complaint_wrong_business_team_and_unknown(pool: PgPool) {
+    let x = link_side(&pool, "+19285550187").await;
+    let y = link_side(&pool, "+19285550188").await;
+    let team = cards_only(&pool, &x).await;
+    let mine = complaint_id(&pool, &x, now()).await.to_string();
+    let theirs = complaint_id(&pool, &y, now()).await.to_string();
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let path = |id: &str| format!("/b/complaints/{id}/reply");
+    let unknown = Uuid::new_v4().to_string();
+    let cells = [
+        (&x.jar, theirs.as_str()),
+        (&team, mine.as_str()),
+        (&x.jar, unknown.as_str()),
+        (&x.jar, "not-a-complaint"),
+    ];
+    let body = "&reply=Sorry%20about%20that";
+    for (jar, id) in cells {
+        let at = (&Method::POST, path(id));
+        link_refuses(&c, &pool, (at.0, &at.1), (jar, body), DOOR).await;
+    }
+    let good = send(&c.app, (&Method::POST, &path(&mine)), &x.jar, body).await;
+    assert!(matches!(good.status, 200 | 303), "own reply control");
+}
+
+/// The Business door's refusal: one not-found with one `authz_denied` event (SEC-019, SEC-048).
+const DOOR: Door = (404, Some("authz_denied"));
+
+/// A complete firm quote of `dollars` with every quote fact, visiting ten days ahead (PICK-040).
+fn quote_body(dollars: u32) -> String {
+    let day = now() + SignedDuration::from_hours(240);
+    let date = day.to_zoned(jiff::tz::TimeZone::UTC).date();
+    format!(
+        "&amount={dollars}&notes=Parts+and+labor+included.&trip_fee=none&parts=included\
+&permit=not_needed&may_change=no&visit_date={date}&visit_part=morning&spanish=no"
+    )
+}
+
+/// Marks the Quote link `token` on `job` used, as its served `POST` does (SEC-026).
+async fn use_link(pool: &PgPool, job: Uuid, token: &str) {
+    let mut tx = pool.begin().await.expect("tx");
+    let used = use_action_link(&mut tx, (ActionKind::Quote, job), token, None, now()).await;
+    used.expect("link used");
+    tx.commit().await.expect("commit");
+}
+
+/// TD-SEC-14: a used Quote link no longer opens (GET), and a re-sent `POST` with a tampered
+/// amount only replays its page, changing no quote; on a job whose state forbids quoting (her
+/// request cancelled) the actor's own live link is refused on GET and POST.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_action_link_used_and_state_forbidden(pool: PgPool) {
+    let x = link_side(&pool, "+19285550175").await;
+    let y = link_side(&pool, "+19285550176").await;
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let ahead = now() + SignedDuration::from_hours(1);
+    let used = action_token(&pool, &x, x.job, ahead).await;
+    use_link(&pool, x.job, &used).await;
+    let path = action_path(x.job, &used);
+    link_refuses(&c, &pool, (&Method::GET, &path), (&x.jar, ""), (404, None)).await;
+    let tampered = &quote_body(990);
+    let at = (&Method::POST, path.as_str());
+    let replayed = link_refuses(&c, &pool, at, (&x.jar, tampered), (200, None)).await;
+    let kept = ["value=\"990", "$990"].map(|t| replayed.text.contains(t));
+    assert_eq!(kept, [false; 2], "tampered amount not kept");
+    let live = action_token(&pool, &y, y.job, ahead).await;
+    let mut db = pool.acquire().await.expect("db");
+    let gone = (JobStatus::QuotesReady, JobStatus::Cancelled);
+    let moved = move_to(&mut db, y.job, gone, now(), Actor::System).await;
+    assert_eq!(moved.expect("cancelled"), Guarded::Applied(()));
+    drop(db);
+    let path = action_path(y.job, &live);
+    let at = (&Method::POST, path.as_str());
+    link_refuses(&c, &pool, at, (&y.jar, tampered), (404, None)).await;
+}
+
+/// A quote-page link for `job`, issued as the job's texts carry it; its raw token.
+async fn quote_token(pool: &PgPool, job: Uuid) -> String {
+    let mut db = pool.acquire().await.expect("db");
+    let token = issue(&mut db, &id_secret(), job, now()).await;
+    token.expect("issued").as_str().to_owned()
+}
+
+/// TD-SEC-14, SEC-033: the issued quote page opens and its log holds the route template, never
+/// the token; an unknown and a malformed token are refused on the page and on its `/close`,
+/// `/code` and `/pick` steps, changing nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_quote_link_unknown_and_log_redaction(pool: PgPool) {
+    let x = link_side(&pool, "+19285550189").await;
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let token = quote_token(&pool, x.job).await;
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let capture = log_capture::start();
+    let good = send(&c.app, (&Method::GET, &format!("/q/{token}")), &jar, "").await;
+    assert_eq!(good.status, 200, "issued quote link opens");
+    let log = capture.all();
+    drop(capture);
+    assert!(
+        log.contains("/q/{token}"),
+        "positive control: route template logged"
+    );
+    assert!(!log.contains(&token), "raw token in a logged URL");
+    for bad in [UNKNOWN_LINK, "not-a-token"] {
+        let page = format!("/q/{bad}");
+        link_refuses(&c, &pool, (&Method::GET, &page), (&jar, ""), (404, None)).await;
+        for (step, body) in [("close", ""), ("code", "&quote=1"), ("pick", "&quote=1")] {
+            let path = format!("{page}/{step}");
+            let at = (&Method::POST, path.as_str());
+            link_refuses(&c, &pool, at, (&jar, body), (404, None)).await;
+        }
+    }
+}
+
+/// TD-SEC-14: on the homeowner's own live page, the pick form's `quote` and `business` tampered
+/// (a quote number that exists nowhere, another business's ID) and the code step's `quote`
+/// tampered make no pick and change nothing; on a cancelled job the
+/// lawful pick of quote 1 is refused too.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_quote_pick_fields_and_state_forbidden(pool: PgPool) {
+    let x = link_side(&pool, "+19285550177").await;
+    let y = link_side(&pool, "+19285550178").await;
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let token = quote_token(&pool, x.job).await;
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let other = y.by.business;
+    let cells = [
+        ("pick", "&quote=99".to_owned(), 303),
+        ("pick", format!("&quote=1&business={other}"), 303),
+        ("code", "&quote=99&code=123456".to_owned(), 303),
+    ];
+    for (step, body, status) in &cells {
+        let path = format!("/q/{token}/{step}");
+        let at = (&Method::POST, path.as_str());
+        link_refuses(&c, &pool, at, (&jar, body), (*status, None)).await;
+    }
+    let closed = quote_token(&pool, y.job).await;
+    let mut db = pool.acquire().await.expect("db");
+    let gone = (JobStatus::QuotesReady, JobStatus::Cancelled);
+    let moved = move_to(&mut db, y.job, gone, now(), Actor::System).await;
+    assert_eq!(moved.expect("cancelled"), Guarded::Applied(()));
+    drop(db);
+    let path = format!("/q/{closed}/pick");
+    let at = (&Method::POST, path.as_str());
+    link_refuses(&c, &pool, at, (&jar, "&quote=1"), (303, None)).await;
+    let path = format!("/q/{token}/pick");
+    let good = send(&c.app, (&Method::POST, &path), &jar, "&quote=1").await;
+    assert_eq!(good.status, 200, "own pick reaches the code step");
+}
+
+/// The radio value of package `place` (from 0) named `name` at `cents`, as the card writes it.
+fn package(place: usize, name: &str, cents: u64) -> String {
+    let hex: String = name.bytes().map(|b| format!("{b:02x}")).collect();
+    format!("&quote=1&tier={place}.{cents}.{hex}")
+}
+
+/// TD-SEC-14, PICK-053: on a packages quote (Basic $100, Plus $800), the pick form's `tier`
+/// forged to a price never offered or a place never offered goes back to the card's choices
+/// (a 303), sets no package cookie and changes nothing; the final Pick then, with no package
+/// cookie to use, makes no pick and changes nothing either (without Verify keys it shows the
+/// review under "Nothing was picked"; the keyed code path is T965's, D-6858). The real Basic
+/// package reaching the review with its cookie is the positive control.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_quote_pick_forged_package(pool: PgPool) {
+    let x = link_side(&pool, "+19285550179").await;
+    let sql = "UPDATE quotes.quote SET format = 'tiers', amount_cents = NULL, confirmed = true, \
+               tier_names = ARRAY['Basic', 'Plus'], tier_cents = ARRAY[10000, 80000]::bigint[] \
+               WHERE job_id = $1";
+    sqlx::query(sql)
+        .bind(x.job)
+        .execute(&pool)
+        .await
+        .expect("packages");
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let token = quote_token(&pool, x.job).await;
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let (path, card) = (
+        format!("/q/{token}"),
+        format!("/q/{token}?choose=1#quote-1"),
+    );
+    for forged in [package(0, "Basic", 8_000), package(5, "Basic", 10_000)] {
+        let at = (&Method::POST, path.as_str());
+        let reply = link_refuses(&c, &pool, at, (&jar, &forged), (303, None)).await;
+        assert_eq!(reply.location.as_deref(), Some(card.as_str()), "{forged}");
+        assert!(reply.jar.get("__Host-askhava-tier").is_none(), "{forged}");
+        let fin = format!("/q/{token}/pick");
+        let at = (&Method::POST, fin.as_str());
+        let body = "&quote=1&share=yes";
+        link_refuses(&c, &pool, at, (&jar, body), (200, None)).await;
+    }
+    let good = send(
+        &c.app,
+        (&Method::POST, &path),
+        &jar,
+        &package(0, "Basic", 10_000),
+    )
+    .await;
+    assert_eq!(good.status, 200, "real package reaches the review");
+    assert!(
+        good.jar.get("__Host-askhava-tier").is_some(),
+        "package kept"
+    );
+}
+
+/// TD-SEC-14: `/b/not-a-fit/{object}/{token}` with the actor's live link on another business's
+/// job and on an unknown job, under her session and with no session, is refused and changes
+/// nothing; the own card's reply is the positive control.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_not_a_fit_foreign_unknown_and_anonymous(pool: PgPool) {
+    let x = link_side(&pool, "+19285550190").await;
+    let y = link_side(&pool, "+19285550191").await;
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let ahead = now() + SignedDuration::from_hours(1);
+    let token = action_token(&pool, &x, x.job, ahead).await;
+    let reason = format!("&reason={}", askhava_portals::api::reasons()[0].0);
+    let path = |job: Uuid| format!("/b/not-a-fit/{job}/{token}");
+    let nobody = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let cells = [
+        (&x.jar, y.job, DOOR),
+        (&x.jar, Uuid::new_v4(), DOOR),
+        (&nobody, y.job, (401, None)),
+    ];
+    for (jar, job, door) in cells {
+        let at = (&Method::POST, path(job));
+        link_refuses(&c, &pool, (at.0, &at.1), (jar, &reason), door).await;
+    }
+    let good = send(&c.app, (&Method::POST, &path(x.job)), &x.jar, &reason).await;
+    assert_eq!(good.status, 200, "own card reached");
+    let sql = "SELECT count(*) FROM ops.not_a_fit_answer WHERE business_id = $1 AND job_id = $2";
+    let q = sqlx::query_scalar::<_, i64>(sql)
+        .bind(x.by.business)
+        .bind(x.job);
+    assert_eq!(
+        q.fetch_one(&pool).await.expect("answers"),
+        1,
+        "own answer stored"
+    );
+}
+
+/// The session `jar` holds, by realm, if any.
+async fn session_realm(pool: &PgPool, jar: &CookieJar) -> Option<Realm> {
+    let mut db = pool.acquire().await.expect("db");
+    let session = current_session(&mut db, jar, now())
+        .await
+        .expect("session read");
+    session.map(|s| s.realm())
+}
+
+/// TD-SEC-14, SEC-033: a fresh emailed sign-in link signs its owner in and logs only the route
+/// template; the same link again and an unknown one sign no one in and change nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_signin_used_and_unknown_token(pool: PgPool) {
+    let x = link_side(&pool, "+19285550192").await;
+    let to = SignInAddress {
+        business: x.by.business,
+        mailbox: x.mailbox,
+    };
+    let (app, jar, path) = sign_in_link(&pool, to).await;
+    let c = counted_with(&pool, None, link_parts(), app);
+    let capture = log_capture::start();
+    let good = send(&c.app, (&Method::POST, &path), &jar, "").await;
+    assert!(good.status < 400, "fresh sign-in control");
+    assert_eq!(session_realm(&pool, &good.jar).await, Some(Realm::Business));
+    let log = capture.all();
+    drop(capture);
+    let token = path.rsplit('/').next().expect("emailed token");
+    assert!(log.contains("/b/sign-in/{token}"), "logged route control");
+    assert!(!log.contains(token), "emailed token logged");
+    for dead in [path.clone(), format!("/b/sign-in/{UNKNOWN_LINK}")] {
+        let at = (&Method::POST, dead.as_str());
+        let reply = link_refuses(&c, &pool, at, (&jar, ""), (200, Some("auth_failed"))).await;
+        assert_eq!(
+            session_realm(&pool, &reply.jar).await,
+            None,
+            "dead link signed in"
+        );
+    }
+}
+
+/// The photo route's production parts (T674) over `folder`, with unreachable fake vendors.
+fn photo_parts(pool: &PgPool, folder: &std::path::Path) -> RouterParts {
+    let mut pairs: Vec<(String, String)> = [
+        ("ASKHAVA_APP_ENV", "dev"),
+        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.test"),
+        ("ASKHAVA_ID_SECRET", ID_SECRET),
+        (
+            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "AC00000000000000000000000000000000",
+        ),
+        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        (
+            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "VA00000000000000000000000000000001",
+        ),
+        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
+        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+    .collect();
+    let key = |b: u8| format!("1:{}", STANDARD.encode([b; 32]));
+    pairs.push(("VAULT_KEY".to_owned(), key(0x61)));
+    pairs.push(("VAULT_INDEX_KEY".to_owned(), key(0x62)));
+    let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
+    let hooks = webhooks(&settings, pool.clone(), pairs).expect("hooks");
+    assert!(hooks.is_some(), "photo route needs real hooks");
+    let base = format!("file://{}", folder.display());
+    let storage = askhava_adapters::api::LocalStorage::new(&base).expect("storage");
+    let secret = SecretString::from(ID_SECRET);
+    let photos =
+        server::homeowner_portal::PhotoParts::new(&SecretString::from(key(0x61)), storage, secret);
+    RouterParts::from((hooks, None, None, None)).with_photos(Some(photos.expect("photo parts")))
+}
+
+/// A scratch photo folder, removed when dropped.
+struct PhotoFolder(std::path::PathBuf);
+
+impl PhotoFolder {
+    /// A new empty folder under the system's temporary directory.
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("t633-{}", Uuid::new_v4()));
+        std::fs::create_dir(&path).expect("scratch directory");
+        Self(path)
+    }
+}
+
+impl Drop for PhotoFolder {
+    /// Removes the folder and the fake photos in it.
+    fn drop(&mut self) {
+        if let Err(error) = std::fs::remove_dir_all(&self.0) {
+            eprintln!("could not remove fake photo fixture: {error}");
+        }
+    }
+}
+
+/// A homeowner signed in to her own request: her jar, job, job number and conversation.
+async fn photo_homeowner(pool: &PgPool, phone: &str) -> (CookieJar, Uuid, i64, Uuid) {
+    let mut db = pool.acquire().await.expect("db");
+    let job = create(&mut db, now(), false, Actor::System)
+        .await
+        .expect("job");
+    drop(db);
+    let (contact, conversation) = her_request_ids(pool, job, phone).await;
+    let number = job_number(pool, job).await;
+    let mut db = pool.acquire().await.expect("db");
+    let who = (Realm::Homeowner, contact);
+    let life = SignedDuration::from_hours(24);
+    let jar = start_session(&mut db, CookieJar::new(), who, life, now()).await;
+    (jar.expect("session"), job, number, conversation)
+}
+
+/// A real multipart photo `POST` to `path` by `jar`'s homeowner, with T674's field names.
+fn photo_post(path: &str, jar: &CookieJar) -> Request<Body> {
+    const BOUNDARY: &str = "fakeboundary633";
+    let image = image::GrayImage::new(400, 320);
+    let mut png = std::io::Cursor::new(Vec::new());
+    let written =
+        image::DynamicImage::ImageLuma8(image).write_to(&mut png, image::ImageFormat::Png);
+    written.expect("fake photo");
+    let csrf = csrf_token(jar).expect("session CSRF");
+    let part =
+        |name: &str| format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"");
+    let head = format!(
+        "{}\r\n\r\n{csrf}\r\n{}; filename=\"fake.png\"\r\n\r\n",
+        part("csrf"),
+        part("photo")
+    );
+    let mut body = head.into_bytes();
+    body.extend(png.into_inner());
+    body.extend(format!("\r\n--{BOUNDARY}--\r\n").into_bytes());
+    let mut sent = request((&Method::POST, path), jar, "");
+    let kind = format!("multipart/form-data; boundary={BOUNDARY}");
+    sent.headers_mut()
+        .insert(header::CONTENT_TYPE, kind.parse().expect("type"));
+    *sent.body_mut() = Body::from(body);
+    sent
+}
+
+/// Records her card for `job` as shown, which ends her photo changes (the state gate).
+async fn show_card(pool: &PgPool, job: Uuid, conversation: Uuid) {
+    let mut db = pool.acquire().await.expect("db");
+    let question = format!("card.{}", job.simple());
+    let shown = Answer {
+        conversation,
+        question: &question,
+        options: Some(&[("shown.fake.1", "shown")]),
+        words: "shown",
+        reply: (Uuid::new_v4(), now()),
+    };
+    record_answer(&mut db, &shown).await.expect("card shown");
+}
+
+/// The photo IDs stored for `job`.
+async fn photo_ids(pool: &PgPool, job: Uuid) -> Vec<Uuid> {
+    let mut db = pool.acquire().await.expect("db");
+    askhava_privacy::api::job_photos(&mut db, job)
+        .await
+        .expect("photos")
+}
+
+/// TD-SEC-14: `/h/requests/{job}/photos` under her session with another homeowner's and an
+/// unknown job is refused on GET and POST, storing no photo; once her card is shown her own
+/// upload is refused by state; an unknown `/photos/{token}` is refused; her own upload and its
+/// live preview link are the positive controls.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_homeowner_photo_other_unknown_and_after_card(pool: PgPool) {
+    let folder = PhotoFolder::new();
+    let c = counted_with(&pool, None, photo_parts(&pool, &folder.0), Router::new());
+    let (jar, job, number, conversation) = photo_homeowner(&pool, "+19285550193").await;
+    let (_, other, other_number, _) = photo_homeowner(&pool, "+19285550194").await;
+    let path = |n| format!("/h/requests/{n}/photos");
+    let own = path(number);
+    for bad in [path(other_number), path(9_999_999)] {
+        link_refuses(&c, &pool, (&Method::GET, &bad), (&jar, ""), (404, None)).await;
+        refuses_request(&c, &pool, photo_post(&bad, &jar), (404, None)).await;
+    }
+    assert!(
+        photo_ids(&pool, other).await.is_empty(),
+        "no photo on her job"
+    );
+    let good = send_request(&c.app, photo_post(&own, &jar)).await;
+    assert_eq!(good.status, 200, "own upload control");
+    let before = photo_ids(&pool, job).await;
+    assert_eq!(before.len(), 1, "own photo stored");
+    let from = good.text.find("/photos/").expect("preview link");
+    let live = &good.text[from..from + "/photos/".len() + 64];
+    let anonymous = CookieJar::new();
+    let preview = send(&c.app, (&Method::GET, live), &anonymous, "").await;
+    assert_eq!(preview.status, 200, "live photo link control");
+    let unknown = format!("/photos/{UNKNOWN_LINK}");
+    link_refuses(
+        &c,
+        &pool,
+        (&Method::GET, &unknown),
+        (&anonymous, ""),
+        (404, None),
+    )
+    .await;
+    show_card(&pool, job, conversation).await;
+    refuses_request(&c, &pool, photo_post(&own, &jar), (409, None)).await;
+    assert_eq!(
+        photo_ids(&pool, job).await,
+        before,
+        "no photo after the card"
+    );
+}
+
+/// A real delete request by `contact` (its received audit row) and its stored link (PRIV-031);
+/// the link's path, its token computed from the stored salt as the email carries it.
+async fn data_link(pool: &PgPool, contact: Uuid) -> String {
+    let mut db = pool.acquire().await.expect("db");
+    let entry = askhava_ops::api::AuditEntry {
+        actor: Actor::Homeowner(contact),
+        action: "portals.data_delete_requested",
+        subject_kind: "privacy.contact",
+        subject_id: contact,
+        change: askhava_ops::api::Change::Action,
+    };
+    let id = askhava_ops::api::audit(&mut db, &entry)
+        .await
+        .expect("request");
+    let salt = LinkSalt::generate().expect("salt");
+    let sql = "INSERT INTO portals.data_request_link (request_id, salt, sent_at) \
+               VALUES ($1, $2, now())";
+    let q = sqlx::query(sql).bind(id).bind(salt.as_bytes().as_slice());
+    q.execute(&mut *db).await.expect("link row");
+    let object = Uuid::from_u128(u128::from(id.unsigned_abs()));
+    let token = link_token(&id_secret(), LinkKind::Action, object, &salt);
+    format!("/help/my-data/{object}/{}", token.as_str())
+}
+
+/// The data links used and the requests confirmed so far.
+async fn data_acted(pool: &PgPool) -> (i64, i64) {
+    let used = "SELECT count(*) FROM portals.data_request_link WHERE used_at IS NOT NULL";
+    let confirmed =
+        "SELECT count(*) FROM ops.audit_log WHERE action LIKE 'portals.data_%_confirmed'";
+    let used = sqlx::query_scalar(used)
+        .fetch_one(pool)
+        .await
+        .expect("used");
+    (
+        used,
+        sqlx::query_scalar(confirmed)
+            .fetch_one(pool)
+            .await
+            .expect("confirmed"),
+    )
+}
+
+/// TD-SEC-14: `/help/my-data/{object}/{token}` with the live link's token on an unknown request,
+/// an unknown token on the live request, a forged last character and a malformed path shows only
+/// the generic ended page, and its `POST` uses no link and confirms nothing; the live link's own
+/// confirm page is the positive control.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_data_link_unknown_forged_and_malformed(pool: PgPool) {
+    let folder = PhotoFolder::new();
+    let c = counted_with(&pool, None, photo_parts(&pool, &folder.0), Router::new());
+    let mut db = pool.acquire().await.expect("db");
+    let job = create(&mut db, now(), false, Actor::System)
+        .await
+        .expect("job");
+    drop(db);
+    let (contact, _) = her_request_ids(&pool, job, "+19285550179").await;
+    let live = data_link(&pool, contact).await;
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let good = send(&c.app, (&Method::GET, &live), &jar, "").await;
+    assert_eq!(good.status, 200, "live data link control");
+    assert!(
+        good.text.contains("method=\"post\""),
+        "live link offers its confirm"
+    );
+    let (object, token) = live
+        .trim_start_matches("/help/my-data/")
+        .split_once('/')
+        .expect("path");
+    let last = if live.ends_with('0') { "1" } else { "0" };
+    let cells = [
+        format!("/help/my-data/{}/{token}", Uuid::from_u128(0x0633)),
+        format!("/help/my-data/{object}/{UNKNOWN_LINK}"),
+        format!("{}{last}", &live[..live.len() - 1]),
+        "/help/my-data/not-a-request/NOT-A-TOKEN".to_owned(),
+    ];
+    for path in &cells {
+        let page = link_refuses(&c, &pool, (&Method::GET, path), (&jar, ""), (200, None)).await;
+        assert!(page.text.contains("<html"), "generic page control");
+        assert!(
+            !page.text.contains("method=\"post\""),
+            "dead link offers no confirm"
+        );
+        link_refuses(&c, &pool, (&Method::POST, path), (&jar, ""), (404, None)).await;
+    }
+    assert_eq!(
+        data_acted(&pool).await,
+        (0, 0),
+        "no link used, nothing confirmed"
+    );
 }
