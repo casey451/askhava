@@ -13,6 +13,10 @@
 // and runs after every other spec, whose seeded sessions and links would otherwise have expired.
 // Playwright runs a dependency project unfiltered, so a single-file run of a late spec runs all of
 // `main` first: add `--no-deps` while iterating on one late spec.
+// D-6860 (T973): Ci runs `--project main`, then scripts/e2e_late.sh, which runs each late spec file in
+// its own `--project late --no-deps` invocation on its own new database, so each journey gets a fresh
+// clock and no rows, rate-limit counts or queued mail from any other spec; run
+// `scripts/e2e_late.sh <spec>` locally to reproduce Ci for one journey.
 import { defineConfig } from "@playwright/test";
 import type { ControlOptions } from "./fixtures";
 import { controlSecret, webPort } from "./webserver";
