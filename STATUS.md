@@ -1,25 +1,29 @@
 # Ask Hava build status
 
-Updated 2026-12-08T01:39:37Z by runner d5f9e1dabde0 (actions).
+Updated 2026-12-08T01:41:59Z by runner d5f9e1dabde0 (actions).
 
-**Building: T633 in progress since 01:08Z; 815 of 955 done; week 36% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 01:41Z; 815 of 955 done; week 36% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 815 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T633 claimed 01:08Z, lease until 04:39Z
+- **Lane:** idle since 01:41Z (no task in progress)
 - **Week:** 36% used, 121.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:39Z, 0 min before this update
+- **Last run:** 01:40Z, 1 min before this update
 - **Keeper:** last ran 01:38Z, next wake 04:39Z
 
 ## Needs attention
 - BLOCKED T222: over budget: STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit."), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now wa; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T851: over budget: T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486). Not done: green full e2e run with j2_full passing, bash scripts/prehandin.sh and --ally rerun (Cargo.lock changed). Local setup: npm ci, npx playwright install chromium, npm run build (do not commit app/portals/static/*.js), recreate askhava_ci via DATABASE_URL.; split the task or fix the plan, then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-6028)
+- BLOCKED T633: over budget: Reviewer findings at head d5f9e1dabde060704ae3ea1fe1573ec794982ae4 (REVIEW-VERDICT: FINDINGS):
+1. browser_tamper.rs:1792-1796 (used ~1880): SEC-033 leak() deletes each token's own link path from every page and script, not only from that token's own page; a bearer link on the wrong page passes. Pair each token's allowed path with the one page where it may appear; any copy elsewhere is a leak. D-6851 sentence must match.
+2. sec_033_planted_sentinels_absent_from_pages_scripts_and_logs (line 1824) has 77 code lines and td_sec_14_action_link_used_and_state_forbidden (line 1284) has 53: split into h; split the task or fix the plan, then run `python3 -m runner --requeue T633 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 8 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 11% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 1 | 33 min | 01:41Z | Reviewer findings at head d5f9e1dabde060704ae3ea1fe1573ec794982ae4 (REVIEW-VERDICT: FINDINGS): / 1. browser_tamper.rs:17 |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 7 | 80 min | 01:22Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 9 | 48 min | 00:43Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T548 | Browser-tamper test: a changed fee, amount or ID in a form o | done | 1 | 69 min | 23:50Z |  |
@@ -101,7 +105,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T633 (lease until 2026-12-08T04:39:37Z)
 
 ## Last usage reading
-- {"task": "T851", "at": "2026-12-08T01:22:52Z", "cache_creation_input_tokens": 138361, "cache_read_input_tokens": 10686426, "input_tokens": 215, "output_tokens": 51119}
+- {"task": "T633", "at": "2026-12-08T01:41:58Z", "output_tokens": 77633, "input_tokens": 276, "cache_creation_input_tokens": 240147, "cache_read_input_tokens": 15454531}
