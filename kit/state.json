@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T532",
+ "current": "T967",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -148870,12 +148870,12 @@
     "T941",
     "T973"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "sentinel-shared-fixtures",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-08T18:14:25Z",
+   "attempt_started_at": "2026-12-08T19:24:40Z",
    "lane": "2",
    "decision_ids": [
     6905,
@@ -148884,38 +148884,7 @@
     6908,
     6909
    ],
-   "progress": [
-    {
-     "at": "2026-12-08T18:46:53Z",
-     "attempt": 1,
-     "note": "reviewer: diff read, tsc/eslint clean, evaluating detector false positives"
-    },
-    {
-     "at": "2026-12-08T18:49:01Z",
-     "attempt": 1,
-     "note": "reviewer 1 gave 2 findings; done: worker+suites; next: fix round worker; tests: prehandin green; turns: 2"
-    },
-    {
-     "at": "2026-12-08T18:51:50Z",
-     "attempt": 1,
-     "note": "prehandin; done: 7-digit and base64 fixes committed 57689585fb; next: prehandin, ally; tests: throwaway pw 4/4 pass, tsc/eslint ok; turns: 14"
-    },
-    {
-     "at": "2026-12-08T19:02:47Z",
-     "attempt": 1,
-     "note": "fix round returned; done: 2 findings fixed (57689585fb); next: reviewer 2 then --after; tests: prehandin green; turns: 3"
-    },
-    {
-     "at": "2026-12-08T19:05:41Z",
-     "attempt": 1,
-     "note": "reviewing T967 sentinel detector diff"
-    },
-    {
-     "at": "2026-12-08T19:09:40Z",
-     "attempt": 1,
-     "note": "T967 review wrapping up; detector false-positive finding confirmed"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer 2 (head 57689585fb77b04f3c03449144c2ce4336804bd6) still FINDINGS after the fix round. Both round-1 findings fixed, but:\n1. tests/e2e/sentinel_helpers.ts:29,31,36-38,79: the scanner strips spaces and punctuation, then searches for surnames in the joined text, so short common-word surnames match across word boundaries. J3 \"Dove\" matches \"Paused over 2 weeks?\" (app/portals/templates/business_home.html:74), so scan(that html, canaries(\"J3\"), \"dashboard\") throws \"dashboard: forbidden last\" and J3's dashboard check can never pass. J4 \"Heron\" matches \"whether one\". Also flags \"wrench\", \"dovetail\", \"Clark street\". Harmless controls are only \"kitchen faucet leaks\" and two timestamps. Fix: longer surnames that cannot form from English words across word boundaries; add real page copy as harmless controls.\n2. tests/e2e/sentinel_helpers.ts:60-66: base64 at offset 1 shrinks a 4-letter surname to a 4-char search string (64x likelier by chance): J3 falsely flagged 2/50 at 32 KB, 15/50 at 128 KB random base64; 14/20 in 400 KB of random alphanumerics. Fix: require at least 6 base64 chars per search string (longer canary values) or decode base64 runs and search decoded text.\nMinor: 7-digit regex no longer catches \"(555) 0148\", \"555 - 0148\", en dash, nbsp; low risk since app formats (928) 555-0148, caught by the 10-digit form.",
    "history": [
     {
@@ -154747,7 +154716,7 @@
    "input_tokens": 240,
    "output_tokens": 72783
   },
-  "source": "session_reading 2026-12-08T18:49:35Z (week)",
+  "source": "session_reading 2026-12-08T19:13:06Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -164971,7 +164940,7 @@
    },
    "T967": {
     "estimated_bytes": 745719,
-    "estimated_tokens": 2133571,
+    "estimated_tokens": 2138570,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 235922,
     "cache_read_input_tokens": 6913441,
@@ -165020,7 +164989,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T19:23:51Z",
+ "updated_at": "2026-12-08T19:24:57Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -165118,17 +165087,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "8d4d8b3d21c4560ca9c4bfa0b6ce570b3bde1bc6",
+ "runner_sha": "ff5accab7f50ab2755fa16e5feef97ff34c991c5",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "439c620089e9c3c4515cce963830de84e0d19d99",
-   "ok": true,
-   "at": "2026-12-08T09:20:53Z",
-   "why": "start routine (ancestry reuse of 1a56050b0e61, 2026-12-08T07:10:53Z)",
-   "reused": "2026-12-08T07:10:53Z",
-   "base": "1a56050b0e619d48c38bce52737a1c2ffdd259be"
-  },
   {
    "sha": "49f8534961c117526fb5be93320a9fbdd8aa42e0",
    "ok": true,
@@ -165277,24 +165238,32 @@
    "why": "start routine (ancestry reuse of 276ce79e5ff3, 2026-12-08T16:35:20Z)",
    "reused": "2026-12-08T16:35:20Z",
    "base": "276ce79e5ff34d594d3db867b1b8a0a620bf6c8b"
+  },
+  {
+   "sha": "ff5accab7f50ab2755fa16e5feef97ff34c991c5",
+   "ok": true,
+   "at": "2026-12-08T19:24:40Z",
+   "why": "start routine (ancestry reuse of 276ce79e5ff3, 2026-12-08T16:35:20Z)",
+   "reused": "2026-12-08T16:35:20Z",
+   "base": "276ce79e5ff34d594d3db867b1b8a0a620bf6c8b"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T532 estimated 955k tokens (calibrated); week has 94.8M left (no five-hour budget, D-3056) after 3.2M still running in another lane (session_reading 2026-12-08T18:49:35Z (week)); claimed",
-  "at": "2026-12-08T19:06:27Z",
+  "last": "T967 estimated 2.1M tokens (calibrated); week has 96.0M left (no five-hour budget, D-3056) after 2.0M still running in another lane (session_reading 2026-12-08T19:13:06Z (week)); claimed",
+  "at": "2026-12-08T19:24:40Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 99216848,
+    "used": 98037793,
     "budget": 194000000,
-    "left": 94783152,
+    "left": 95962207,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
   "remaining_estimate": 434301485,
-  "projected_finish": "2026-12-24T11:12:13Z"
+  "projected_finish": "2026-12-24T11:30:26Z"
  },
  "main_red_history": [
   {
