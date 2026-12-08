@@ -1302,8 +1302,8 @@ const TAKEN: PageLine = (
     "This quote can't be picked right now, so your pick didn't go through. Go back to your quotes to see where things stand.",
 );
 
-/// The code-and-contact step (`templates/pick_code.html`): what she entered, kept, and the
-/// message for each field that failed (A11Y-011, A11Y-012).
+/// The code-and-contact step (`templates/pick_code.html`): what she entered, kept but for the
+/// code, and the message for each field that failed (A11Y-011, A11Y-012, SEC-033).
 #[derive(Template)]
 #[template(path = "pick_code.html")]
 struct CodeView {
@@ -1315,7 +1315,8 @@ struct CodeView {
     token: String,
     /// The form's CSRF token (SEC-042).
     csrf: String,
-    /// The code as typed or pasted, kept after an error.
+    /// The code as typed or pasted, for the server's checks only: not kept, the template never
+    /// renders it, so the code field is always empty (SEC-033, D-6870).
     code: String,
     /// `call` or `email` when chosen (PICK-018).
     reach: String,
@@ -1877,7 +1878,41 @@ async fn bind(
 mod code_tests {
     //! The code step's checks (PICK-014, PICK-018, A11Y-011, A11Y-012). Fake values only.
 
-    use super::{code_problem, email_problem, reach_problem};
+    use askama::Template;
+
+    use super::{CodeForm, CodeView, code_problem, email_problem, reach_problem};
+
+    /// A Finish with `code` and `email` by email (fake values).
+    fn finish(code: &str, email: &str) -> String {
+        let form = CodeForm {
+            csrf: String::new(),
+            quote: 2,
+            code: code.to_owned(),
+            reach: "email".to_owned(),
+            email: email.to_owned(),
+            send: "pick".to_owned(),
+            _backup: String::new(),
+            _share: String::new(),
+            business: String::new(),
+        };
+        let view = CodeView::checked(1042, "t".to_owned(), "c".to_owned(), form);
+        view.render().expect("code step renders")
+    }
+
+    #[test]
+    fn sec_033_a11y_012_typed_code_never_rendered_other_fields_kept() {
+        for code in ["97531", "975310"] {
+            let html = finish(code, "sample-at-example");
+            assert!(html.contains("id=\"email-error\""), "the email failed");
+            assert!(!html.contains(code), "no typed code in the body");
+            assert!(
+                html.contains("name=\"code\" value=\"\" "),
+                "code field empty"
+            );
+            assert!(html.contains("value=\"sample-at-example\""), "email kept");
+        }
+        assert!(finish("97531", "sample@example.com").contains("id=\"code-error\""));
+    }
 
     #[test]
     fn pick_014_pasted_code_with_spaces_or_dashes_passes() {

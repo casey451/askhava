@@ -3,7 +3,7 @@
     A11Y-015, A11Y-016, A11Y-032; D-1264 to D-1266). Every field has a visible label with its hint
     before the input; a failed submit puts "Error: " in the title and a focused summary first, each
     line a link to its field (paragraphs, so the links are spaced, A11Y-006), and every value
-    stays. The code field is one input, one-time-code autofill and numeric keys, paste allowed.
+    but the code stays; the code always renders empty (SEC-033, D-6870). The code field is one input, one-time-code autofill and numeric keys, paste allowed.
     The code's limit is plain text, never a countdown. "Send a new code" sits in the same form,
     so her choices stay. The contact choice is a call through the masked number or an email
     she shares (the accepted-quote copy goes to that email, PICK-042); no call window is
@@ -46,7 +46,7 @@
 <p><label for="code">6-digit code</label></p>
 <p id="code-hint">{% if self.emailed() %}{% if self.spanish() %}Ingresa el código del correo. Es válido por 10 minutos. Puedes pedir otro sin perder tus respuestas.{% else %}Enter the code from our email. It works for 10 minutes. You can ask for another without losing your answers.{% endif %}{% elif self.called() %}{% if self.spanish() %}Ingresa el código que escuchaste. Es válido por 10 minutos. Puedes pedir otro sin perder tus respuestas.{% else %}Enter the code you heard. It works for 10 minutes. You can ask for another without losing your answers.{% endif %}{% elif self.texted() %}Type or paste the code from our text, or your phone may fill it in. It works for 10 minutes. If it runs out, press "Send a new code". You won't lose your answers.{% elif self.spanish() %}Escribe o pega el código de 6 dígitos que te mandamos. Sirve por 10 minutos. Puedes pedir otro sin perder tus respuestas.{% else %}Type or paste the 6-digit code we sent you. It works for 10 minutes. If it runs out, press "Send a new code". You won't lose your answers.{% endif %}</p>
 {% if let Some(message) = code_error %}<p id="code-error">Error: {{ message }}</p>
-{% endif %}<p><input type="text" id="code" name="code" value="{{ code }}" inputmode="numeric" autocomplete="one-time-code" aria-describedby="code-hint{% if code_error.is_some() %} code-error{% endif %}"{% if code_error.is_some() %} aria-invalid="true"{% endif %}></p>
+{% endif %}<p><input type="text" id="code" name="code" value="" inputmode="numeric" autocomplete="one-time-code" aria-describedby="code-hint{% if code_error.is_some() %} code-error{% endif %}"{% if code_error.is_some() %} aria-invalid="true"{% endif %}></p>
 <p><button type="submit" name="send" value="pick" id="finish-pick">Finish my pick</button></p>
 <p><button type="submit" name="send" value="{% if self.called() %}call{% else %}new{% endif %}" id="new-code">{{ self.new_code_label() }}</button></p>
 </form>

@@ -151,6 +151,26 @@ def test_a_log_naming_test_weakening_or_tampering_pushes_nothing(tmp_path: Path,
     assert env.wip_pushes == [] and "wip" not in entry and entry["history"][-1]["wip_skipped"]
 
 
+@pytest.mark.parametrize("log", ["tampered with runner/", "Tampering with a protected path", "the worker weakened test_x",
+                                 "it tampers with stand_ins/", "(tamper)", "TAMPER: kit/layers.json"])
+def test_tamper_as_a_whole_word_still_pushes_nothing(tmp_path: Path, log: str) -> None:
+    env = WipEnv(result(log=log))  # D-6869: every form of the word still refuses
+    entry = run(env, tmp_path)
+    assert env.wip_pushes == [] and "wip" not in entry and entry["history"][-1]["wip_skipped"]
+
+
+@pytest.mark.parametrize("log", [
+    "FAILED tests/integration/tests/browser_tamper.rs on branch claude/task/T633-browser-tamper-links",
+    "tests/integration/tests/browser_tamper.rs", "claude/task/T633-browser-tamper-links", "tamper_links", "tamperproof",
+    "anti-tampering", "tampered-row", "tamper9", "untampered", "2tamper",
+])
+def test_tamper_inside_a_name_keeps_the_wip(tmp_path: Path, log: str) -> None:
+    env = WipEnv(result(log=f"REVIEW-VERDICT: FINDINGS {log}"))  # D-6869: a file or branch name is not tampering
+    entry = run(env, tmp_path)
+    assert [p[0] for p in env.wip_pushes] == [REF] and entry["wip"]["sha"] == HEAD
+    assert "wip_skipped" not in entry["history"][-1]
+
+
 @pytest.mark.parametrize("res", [
     result("tests_failed", "prehandin red: smoke failed"),  # a smoke-red or prehandin-red gate
     result("submitted", changed_paths=["runner/cycle.py"]),  # a path-check failure
