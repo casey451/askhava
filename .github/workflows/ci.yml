@@ -893,10 +893,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ steps.browsers.outputs.cache-primary-key }}
 
-      - name: The journeys (npx playwright test --project main tests/e2e)
+      # The path goes before `--project`: Playwright's `--project` is variadic and would take it as a project name.
+      - name: The journeys (npx playwright test tests/e2e --project main)
         if: steps.changes.outputs.run == 'true'
         run: |
-          npx playwright test --config tests/e2e/playwright.config.ts --project main tests/e2e
+          npx playwright test --config tests/e2e/playwright.config.ts tests/e2e --project main
 
       # D-6860 (T973): each late journey alone, on its own new database and so its own clock and
       # rate-limit counts; it runs even when the main journeys failed, and fails if any late spec did.
