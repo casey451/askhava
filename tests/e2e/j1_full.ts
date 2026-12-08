@@ -496,11 +496,6 @@ export async function pickQuote(j: Journey, n: number, drive: Driver = MOUSE, lo
   await drive.press(p.locator("#final-pick"));
   await expect(p.getByRole("heading", { level: 1 })).toHaveText(locale.finishHeading);
   await expect(p.getByText(locale.forbiddenPick)).toHaveCount(0);
-  // D-5998, D-6856: in `late`, every `main` spec's pick code sends and tries from this loopback IP
-  // fill the real-time hourly per-IP budgets (CODE_SENDS_PER_IP, CODE_TRIES_PER_IP) before hers;
-  // clear just those two buckets, as `j1_homeowner.spec.ts` does, so her sends and tries count from zero.
-  psql(`DELETE FROM core.rate_limit WHERE bucket IN
-    ('portals.code_sends_per_ip:ip:127.0.0.1', 'portals.code_tries_per_ip:ip:127.0.0.1')`);
   // PICK-029, D-6816: texting is not live for her, so the page offers the call; her tap places it.
   await drive.press(p.getByRole("button", { name: locale.callInstead }));
   await expect(p.getByText(locale.called)).toBeVisible();
@@ -533,9 +528,7 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   const m = await mail(j, b.email, (e) => /Accept by/i.test(e.text + e.subject));
   expect(m.text + m.html).toContain("Can't take it");
   await p.context().clearCookies();
-  // D-5641: a payment method no `main` spec saves, so FEE-014's save is hers alone (pm_card_visa is
-  // already saved to `confirm_served`'s business, and `payments::save_card` refuses another business's card).
-  await serve(p, "pm_card_us");
+  await serve(p, "pm_card_visa");
   // D-6333 M02: the Confirm link the pick email delivered (T994, server::pick_email), never a minted one.
   const link = pathFrom(m.text + " " + m.html, /\/b\/a\/confirm\/[a-z0-9/-]+/);
   const linkHash = confirmLinkHash(j, b, link);
@@ -563,13 +556,11 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   await replayPayment(j);
   await expect.poll(() => closing(b.id, j.pick, j.job).releases, { timeout: 30_000 }).toBe(1);
   expect(closing(b.id, j.pick, j.job).basis).toBe("paid");
-  // FEE-015 (T567, D-6725, D-5641): the press stored the shown text at the version the terms need
-  // (`payments::required_version`: the fee terms' version, at least AUTHORIZATION_VERSION 2); saving
-  // the card writes its own row at AUTHORIZATION_VERSION (`payments::insert_card`), so after an earlier
-  // fee-mode switch the two versions differ and neither the row count nor the version count is fixed.
-  const stored = psql(`SELECT (max(version) = (SELECT greatest(authorization_version, 2) FROM payments.fee_terms))
-    || '|' || bool_and(text = '${shown.replaceAll("'", "''")}') FROM payments.card_authorization WHERE business_id='${b.id}'`);
-  expect(stored).toBe("true|true");
+  // FEE-015 (T567, D-6725): the press stored the shown text with one version; saving the card writes
+  // its own row for the payment method (`payments::insert_card`), so the row count is not fixed.
+  const stored = psql(`SELECT count(DISTINCT version) || '|' || bool_and(text = '${shown.replaceAll("'", "''")}')
+    FROM payments.card_authorization WHERE business_id='${b.id}'`);
+  expect(stored).toBe("1|true");
   expect(psql(`SELECT used_at IS NOT NULL FROM portals.login_link WHERE token_sha256=decode('${linkHash}','hex')`)).toBe("t");
   await p.goto(`${BASE}/b/picks/${j.pick}`);
   // PICK-024, D-6827: the release page shows her first name and the address, never her surname.
