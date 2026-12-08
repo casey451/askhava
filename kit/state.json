@@ -152868,7 +152868,13 @@
     6866,
     6867
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-08T07:14:25Z",
+     "attempt": 3,
+     "note": "investigate; done: found Ci cause (j4_outage sentinel leak on database, script ok); next: reproduce locally; tests: not run; turns: 15"
+    }
+   ],
    "history": [
     {
      "attempt": 1,
@@ -163282,7 +163288,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T07:12:26Z",
+ "updated_at": "2026-12-08T07:14:25Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -163380,7 +163386,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1a56050b0e619d48c38bce52737a1c2ffdd259be",
+ "runner_sha": "98e8562b9139137f60a0ca6ae1155f517f00baa4",
  "starter": "actions",
  "smoke_runs": [
   {
