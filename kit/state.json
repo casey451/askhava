@@ -83190,11 +83190,6 @@
    ],
    "progress": [
     {
-     "at": "2026-12-08T20:10:10Z",
-     "attempt": 2,
-     "note": "fix tests; done: call-press check, tree-order Tab from focused error summary; next: green spec run, commit, prehandin; tests: chat 1 pass, J1/J2 fail at pay before browser build (rerunning); turns: 30"
-    },
-    {
      "at": "2026-12-08T20:21:21Z",
      "attempt": 2,
      "note": "fix tests; done: call-press check, Tab order, webhook source header; next: J2 card step, commit, prehandin; tests: chat pass, J1 pass, J2 fail at faucet cards; turns: 50"
@@ -83218,6 +83213,11 @@
      "at": "2026-12-08T20:49:38Z",
      "attempt": 2,
      "note": "reviewer 1 FINDINGS (J2 after J1 order); done: review; next: fix round worker; tests: not run; turns: n/a"
+    },
+    {
+     "at": "2026-12-08T20:52:10Z",
+     "attempt": 2,
+     "note": "fix round; done: found J1-then-J2 cause (ROC100001 not on latest ROC list), seeded in spec; next: late-project run, D-6921, checks; tests: running; turns: 20"
     }
    ],
    "last_failure": "Reviewer 2 on head 93b0614b32be5006bf753fc3b10e5b8f568d4dcb: REVIEW-VERDICT: FINDINGS.\ntests/a11y/j_full_keyboard.spec.ts:155 (with :146-152): the check that one Verify call started (starts(...) == [\"call\"]) runs via settle() at the start of the driver's next press/choose/type, which is before the shared step's own call-offer press (j1_full.ts:506, j2_full.ts:184), so it sees [] and fails J1 and J2 every time. Fix: in press, take owed before pressing, run j1.KEYBOARD.press(target), then assert slice(before.length) == [\"call\"] (ideally also check the target is the call-offer button); choose/type may keep the check as a backstop. Round-1 findings: double press fixed, radio-group Tab stop (finding 2) fixed.",
@@ -165224,7 +165224,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T20:49:38Z",
+ "updated_at": "2026-12-08T20:52:10Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
