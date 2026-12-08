@@ -1,28 +1,30 @@
 # Ask Hava build status
 
-Updated 2026-12-08T04:56:38Z by runner 68378e4aa11f (actions).
+Updated 2026-12-08T04:57:27Z by runner 68378e4aa11f (actions).
 
-**Building: T633 in progress since 04:22Z; 815 of 957 done; week 38% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 04:57Z; 815 of 957 done; week 38% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 815 of 957 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T633 claimed 04:22Z, lease until 07:56Z
+- **Lane:** idle since 04:57Z (no task in progress)
 - **Week:** 38% used, 119.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:56Z, 0 min before this update
+- **Last run:** 04:57Z, 0 min before this update
 - **Keeper:** last ran 04:49Z, next wake 07:48Z
 
 ## Needs attention
 - BLOCKED T222: session ended without handing in
 - BLOCKED T851: session ended without handing in
+- BLOCKED T633: over budget: Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; browser_tamper 62/62 and askhava-portals 160/160 pass. Not run on this head: cargo clippy --workspace, bash scripts/prehandin.sh, bash scripts/prehandin.sh --ally, and a new reviewer over the fix. Worker's report opens: PLAN GAP: remaining cells: /c/{token}/{answer}, /f/{token}, /q/{token}/updates (no task holds them). Out-of-ownership edit: app/portals/templates/pick_code.html (value="{{ code }}" -> value="", a real SEC-033 leak the scan found; logged D-6852); the doc comment a; split the task or fix the plan, then run `python3 -m runner --requeue T633 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 9 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 17% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 4 | 35 min | 04:57Z | Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; bro |
 | T973 | Each late e2e journey runs on its own database and clock in  | MERGE_PENDING | 1 | 46 min | 04:46Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 8 | 42 min | 03:35Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
-| T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 3 | 37 min | 03:29Z | session ended without handing in / re-queued after plan fix D-6862: D-6862 merged (#1937): D-6857's attempt (IMPL-BJ dra |
+| T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 3 | 37 min | 03:29Z |  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 10 | 44 min | 02:38Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | QUEUED | 2 | 15 min | 02:38Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 1 | 33 min | 01:41Z |  |
@@ -101,7 +103,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T633 (lease until 2026-12-08T07:56:38Z)
 
 ## Last usage reading
-- {"task": "T973", "at": "2026-12-08T04:46:47Z", "cache_read_input_tokens": 2843702, "cache_creation_input_tokens": 95347, "input_tokens": 114, "output_tokens": 24281}
+- {"task": "T633", "at": "2026-12-08T04:57:26Z", "cache_creation_input_tokens": 294109, "output_tokens": 90279, "cache_read_input_tokens": 15452212, "input_tokens": 340}

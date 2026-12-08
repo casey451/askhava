@@ -152612,8 +152612,8 @@
    "deps": [
     "T548"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 3,
+   "status": "BLOCKED",
+   "attempts": 4,
    "slug": "browser-tamper-links",
    "type": "harness",
    "stage": "5",
@@ -152658,8 +152658,8 @@
      "note": "fix round returned; done: fixes committed 68378e4aa1; next: hand in over_budget; tests: browser_tamper 62 pass, prehandin not run; turns: 2"
     }
    ],
-   "reason": null,
-   "last_failure": "session ended without handing in\nre-queued after plan fix D-6862: D-6862 merged (#1937): D-6857's attempt (IMPL-BJ draft plus the four review fixes), after the cancelled run",
+   "reason": "over budget: Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; browser_tamper 62/62 and askhava-portals 160/160 pass. Not run on this head: cargo clippy --workspace, bash scripts/prehandin.sh, bash scripts/prehandin.sh --ally, and a new reviewer over the fix. Worker's report opens: PLAN GAP: remaining cells: /c/{token}/{answer}, /f/{token}, /q/{token}/updates (no task holds them). Out-of-ownership edit: app/portals/templates/pick_code.html (value=\"{{ code }}\" -> value=\"\", a real SEC-033 leak the scan found; logged D-6852); the doc comment a; split the task or fix the plan, then run `python3 -m runner --requeue T633 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "last_failure": "Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; browser_tamper 62/62 and askhava-portals 160/160 pass. Not run on this head: cargo clippy --workspace, bash scripts/prehandin.sh, bash scripts/prehandin.sh --ally, and a new reviewer over the fix. Worker's report opens: PLAN GAP: remaining cells: /c/{token}/{answer}, /f/{token}, /q/{token}/updates (no task holds them). Out-of-ownership edit: app/portals/templates/pick_code.html (value=\"{{ code }}\" -> value=\"\", a real SEC-033 leak the scan found; logged D-6852); the doc comment at app/portals/src/pick_flow.rs:1305 no longer holds for the code field. Lines over 100 chars at browser_tamper.rs 25, 1512, 1908 may trip prehandin.",
    "history": [
     {
      "attempt": 1,
@@ -152733,6 +152733,31 @@
       }
      },
      "wip_skipped": "the failure log names test weakening or protected-path tampering"
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 249,
+     "head_sha": "68378e4aa11f85253406cf92f682ce23e96e22db",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-08T04:22:15Z",
+     "ended_at": "2026-12-08T04:57:26Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 14096172,
+       "turns": 144
+      },
+      "reviewer": {
+       "tokens": 1740768,
+       "turns": 34
+      }
+     },
+     "over_budget": true,
+     "wip_skipped": "the failure log names test weakening or protected-path tampering"
     }
    ],
    "requeues": [
@@ -152762,11 +152787,7 @@
      "plan_then": "08a2e7ac7b9c6f830427f46bef89d40862179d08ed36521a754e9cfe608c4872",
      "plan_now": "5d856b579ed0ac1d6199470849cf10c5be9afc6bfdffd76061b725ecf0501523"
     }
-   ],
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": ""
-   }
+   ]
   },
   {
    "id": "T970",
@@ -152918,12 +152939,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T973",
-   "at": "2026-12-08T04:46:47Z",
-   "cache_read_input_tokens": 2843702,
-   "cache_creation_input_tokens": 95347,
-   "input_tokens": 114,
-   "output_tokens": 24281
+   "task": "T633",
+   "at": "2026-12-08T04:57:26Z",
+   "cache_creation_input_tokens": 294109,
+   "output_tokens": 90279,
+   "cache_read_input_tokens": 15452212,
+   "input_tokens": 340
   },
   "source": "session_reading 2026-12-08T03:49:18Z (week)",
   "by_task": {
@@ -163053,14 +163074,14 @@
     "estimated_bytes": 282233,
     "estimated_tokens": 801939,
     "usage_counting": "message_id",
-    "output_tokens": 158193,
-    "input_tokens": 545,
-    "cache_creation_input_tokens": 571179,
-    "cache_read_input_tokens": 28340644,
-    "worker_tokens": 25976901,
-    "worker_turns": 226,
-    "reviewer_tokens": 3093660,
-    "reviewer_turns": 57,
+    "output_tokens": 248472,
+    "input_tokens": 885,
+    "cache_creation_input_tokens": 865288,
+    "cache_read_input_tokens": 43792856,
+    "worker_tokens": 40073073,
+    "worker_turns": 370,
+    "reviewer_tokens": 4834428,
+    "reviewer_turns": 91,
     "last_model": "claude-opus-5-5"
    },
    "T973": {
@@ -163081,11 +163102,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-08T01:22:52Z",
-    "tokens": 5226430
+    "tokens": 7156379
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 89375059
+    "tokens": 91305008
    }
   },
   "session_reading": {
@@ -163096,7 +163117,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T04:56:38Z",
+ "updated_at": "2026-12-08T04:57:27Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
