@@ -152938,7 +152938,14 @@
    "update_push_failures": null,
    "merge_turn_since": "2026-12-08T05:05:27Z",
    "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test --project main tests/e2e)\nError: Project(s) \"tests/e2e\" not found. Available projects: \"main\", \"late\"\n    at Object.filterProjects (/home/runner/work/askhava/askhava/node_modules/playwright/lib/runner/index.js:2164:11)\n    at runTests (/home/runner/work/askhava/askhava/node_modules/playwright/lib/cli/testActions.js:59:30)\n    at _Command.<anonymous> (/home/runner/work/askhava/askhava/node_modules/playwright/lib/program.js:55:7)\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
-   "lane": "2"
+   "lane": "2",
+   "wip_claim": {
+    "attempt": 2,
+    "remote_sha": "acb3c91fb13a195181aba088b230849443199753"
+   },
+   "runner_closed_prs": [
+    1938
+   ]
   }
  ],
  "owner_waits": [],
@@ -163144,7 +163151,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T05:27:49Z",
+ "updated_at": "2026-12-08T05:28:28Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
