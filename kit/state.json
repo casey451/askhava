@@ -148997,6 +148997,11 @@
      "at": "2026-12-08T19:31:07Z",
      "attempt": 2,
      "note": "prehandin; done: review fixes committed; next: prehandin both; tests: standalone controls pass, tsc/eslint clean; turns: 25"
+    },
+    {
+     "at": "2026-12-08T19:43:05Z",
+     "attempt": 2,
+     "note": "worker returned; done: fix round commits; next: suites then reviewer; tests: prehandin green; turns: 1"
     }
    ],
    "last_failure": "Reviewer 2 (head 57689585fb77b04f3c03449144c2ce4336804bd6) still FINDINGS after the fix round. Both round-1 findings fixed, but:\n1. tests/e2e/sentinel_helpers.ts:29,31,36-38,79: the scanner strips spaces and punctuation, then searches for surnames in the joined text, so short common-word surnames match across word boundaries. J3 \"Dove\" matches \"Paused over 2 weeks?\" (app/portals/templates/business_home.html:74), so scan(that html, canaries(\"J3\"), \"dashboard\") throws \"dashboard: forbidden last\" and J3's dashboard check can never pass. J4 \"Heron\" matches \"whether one\". Also flags \"wrench\", \"dovetail\", \"Clark street\". Harmless controls are only \"kitchen faucet leaks\" and two timestamps. Fix: longer surnames that cannot form from English words across word boundaries; add real page copy as harmless controls.\n2. tests/e2e/sentinel_helpers.ts:60-66: base64 at offset 1 shrinks a 4-letter surname to a 4-char search string (64x likelier by chance): J3 falsely flagged 2/50 at 32 KB, 15/50 at 128 KB random base64; 14/20 in 400 KB of random alphanumerics. Fix: require at least 6 base64 chars per search string (longer canary values) or decode base64 runs and search decoded text.\nMinor: 7-digit regex no longer catches \"(555) 0148\", \"555 - 0148\", en dash, nbsp; low risk since app formats (928) 555-0148, caught by the 10-digit form.",
@@ -165113,7 +165118,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T19:41:40Z",
+ "updated_at": "2026-12-08T19:43:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -165211,7 +165216,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "54f498627c65f2b16efd7eb3c9f827fb4e40cef7",
+ "runner_sha": "eb0442b97cbcb020bf4867ed075ce9f7ee6cfb9a",
  "starter": "actions",
  "smoke_runs": [
   {
