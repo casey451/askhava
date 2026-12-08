@@ -183,44 +183,54 @@ function logWindow(source: "keyed-web" | "worker", start: ReturnType<typeof logB
   return captureLog(source, start, stage, marker).text;
 }
 
-/** Positive outbox, audit and vault evidence for no-charge and free-win paths. */
-async function closeZero(j: Journey, free: boolean, paid = false): Promise<void> {
-  const m = await messages(j);
-  expect(m.length).toBeGreaterThan(0);
-  expect(new Set(m.map((x) => x.key)).size).toBe(m.length);
-  expect(psql(`SELECT count(*) FROM (SELECT template_id,recipient_id,subject_ids FROM messaging.outbox WHERE recipient_id='${j.contact}' GROUP BY 1,2,3 HAVING count(*)>1) d`)).toBe("0");
+/** Job moves match their audits; each pick has one `picks.picked` and one settle audit matching its status (D-2014). */
+function closeAudit(j: Journey, ids: string[]): void {
   const moves = psql(`SELECT from_status || '|' || to_status FROM jobs.status_history WHERE job_id='${j.job}' ORDER BY id`);
   expect(moves).toContain("intake|open");
   expect(psql(`SELECT from_status || '|' || to_status FROM ops.audit_log WHERE subject_kind='jobs.job' AND subject_id='${j.job}' AND from_status IS NOT NULL ORDER BY id`)).toBe(moves);
-  expect(psql(`SELECT count(*) FROM privacy.contact WHERE id='${j.contact}' AND phone IS NOT NULL AND name IS NOT NULL AND address IS NOT NULL`)).toBe("1");
+  for (const id of ids) {
+    const audits = (action: string): string => psql(`SELECT count(*) FROM ops.audit_log WHERE action='${action}' AND subject_id='${id}'`);
+    const status = psql(`SELECT status FROM picks.pick WHERE id='${id}'`);
+    expect(audits("picks.picked"), `picks.picked for ${status} pick`).toBe("1");
+    expect(audits("picks.settled_paid"), `picks.settled_paid for ${status} pick`).toBe(status === "paid" ? "1" : "0");
+    expect(audits("picks.settled_free"), `picks.settled_free for ${status} pick`).toBe(status === "free" ? "1" : "0");
+  }
+}
+
+/** Ledger, intents and provider charges for the job: one $75 charge when paid, a $0 free win when free, else none. */
+async function closeMoney(j: Journey, ids: string[], free: boolean, paid: boolean, chargeIds: Set<string>): Promise<void> {
   if (!free && !paid) expect(psql(`SELECT count(*) FROM payments.pick_intent WHERE job_id='${j.job}'`)).toBe("0");
   expect(psql(`SELECT coalesce(string_agg(kind || ':' || amount_cents,',' ORDER BY seq),'') FROM payments.ledger_entry WHERE job_id='${j.job}'`)).toBe(paid ? "charge:7500" : free ? "free-first-win:0" : "");
-  const ids = psql(`SELECT id FROM picks.pick WHERE job_id='${j.job}'`).split("\n").filter(Boolean);
-  const baseline = boundaries.get(j);
-  if (!baseline) throw new Error("Missing variant log boundary");
   const charges = await providerRows(j);
   const scoped = charges.filter((x) => ids.includes(x.metadata?.pick_id ?? ""));
   expect(scoped.map((x) => [x.metadata?.pick_id, x.amount, x.status])).toEqual(paid ? [[j.pick, 7500, "succeeded"]] : []);
-  expect(charges.filter((c) => !baseline.chargeIds.has(c.id)).map((c) => c.id)).toEqual(scoped.map((c) => c.id));
+  expect(charges.filter((c) => !chargeIds.has(c.id)).map((c) => c.id)).toEqual(scoped.map((c) => c.id));
+  if (paid) expect(psql(`SELECT count(*) FROM payments.free_win WHERE job_id='${j.job}'`)).toBe("0");
+}
+
+/** The vault holds the fake contact; the dump, logs and shown card hold none of it. */
+function closeScan(j: Journey, ids: string[], released: boolean, logs: ReturnType<typeof logBoundary>[]): void {
+  expect(psql(`SELECT count(*) FROM privacy.contact WHERE id='${j.contact}' AND phone IS NOT NULL AND name IS NOT NULL AND address IS NOT NULL`)).toBe("1");
   expect(vaultField(j, "name")).toBe(j.name);
   expect(vaultField(j, "address")).toBe(j.address);
   expect(vaultField(j, "phone")).toBe(j.from);
-  if (paid) expect(psql(`SELECT count(*) FROM payments.free_win WHERE job_id='${j.job}'`)).toBe("0");
   const dump = spawnSync("pg_dump", [process.env.DATABASE_URL ?? "", "--data-only"], { encoding: "utf8", maxBuffer: 1 << 28 });
   expect(dump.status).toBe(0);
   for (const sentinel of [j.from, j.from.slice(2), j.address]) expect(dump.stdout.includes(sentinel), "sentinel outside vault").toBe(false);
   expect(dump.stdout).toContain(j.job);
   cleanContact(j, dump.stdout);
-  const logs = baseline.logs;
   for (const [i, source] of (["keyed-web", "worker"] as const).entries()) {
     const start = logs[i];
     if (!start) throw new Error("Missing log source");
     // D-6893: a journey with no pick (LIC-019) has no fixed worker marker, so its worker log is not scanned (T958).
     const marker = source === "keyed-web" ? WEB_MARKER : ids.length > 0 ? PICK_MARKER : undefined;
-    if (marker !== undefined) cleanContact(j, logWindow(source, start, paid || free ? "postRelease" : "preRelease", marker));
+    if (marker !== undefined) cleanContact(j, logWindow(source, start, released ? "postRelease" : "preRelease", marker));
   }
-  const card = psql(`SELECT card_text FROM quotes.shown_card WHERE job_id='${j.job}'`);
-  cleanContact(j, card);
+  cleanContact(j, psql(`SELECT card_text FROM quotes.shown_card WHERE job_id='${j.job}'`));
+}
+
+/** Per business: exact card, pick and release email counts for this job, and no contact in its emails or texts. */
+async function closeMail(j: Journey, released: boolean): Promise<void> {
   const number = psql(`SELECT number FROM jobs.job_number WHERE job_id='${j.job}'`);
   expect(number).toMatch(/^\d+$/);
   for (const b of j.businesses) {
@@ -231,11 +241,25 @@ async function closeZero(j: Journey, free: boolean, paid = false): Promise<void>
     expect(count(new RegExp(`job ${number}\\b`, "i"), /Quote by/i), "card email count").toBe(1);
     expect(count(new RegExp(`picked your quote for job ${number}\\b`, "i"), /Accept by/i), "pick email count").toBe(picks);
     expect(count(new RegExp(`job ${number} is confirmed`, "i"), /confirmed/i), "release email count").toBe(releases);
-    const released = (free || paid) && j.selected?.id === b.id;
-    for (const e of emails) cleanContact(j, e.subject + e.text + e.html, released);
+    for (const e of emails) cleanContact(j, e.subject + e.text + e.html, released && j.selected?.id === b.id);
     const sms = await j.control.sentTexts({ to: b.phone });
     for (const m of sms) cleanContact(j, m.body);
   }
+}
+
+/** Closing check for every variant: outbox, audit, money, vault, scans and business mail. */
+async function closeZero(j: Journey, free: boolean, paid = false): Promise<void> {
+  const m = await messages(j);
+  expect(m.length).toBeGreaterThan(0);
+  expect(new Set(m.map((x) => x.key)).size).toBe(m.length);
+  expect(psql(`SELECT count(*) FROM (SELECT template_id,recipient_id,subject_ids FROM messaging.outbox WHERE recipient_id='${j.contact}' GROUP BY 1,2,3 HAVING count(*)>1) d`)).toBe("0");
+  const ids = psql(`SELECT id FROM picks.pick WHERE job_id='${j.job}'`).split("\n").filter(Boolean);
+  const baseline = boundaries.get(j);
+  if (!baseline) throw new Error("Missing variant log boundary");
+  closeAudit(j, ids);
+  await closeMoney(j, ids, free, paid, baseline.chargeIds);
+  closeScan(j, ids, free || paid, baseline.logs);
+  await closeMail(j, free || paid);
 }
 
 /** Wait for actual business SMS and pin sender, unique SIDs and absence of contact fields. */
@@ -420,9 +444,10 @@ async function confirmReview(j: Journey, b: Candidate, path: string, free = fals
 async function paidConfirm(j: Journey, b: Candidate, path: string): Promise<void> {
   await confirmReview(j, b, path);
   await expect(j.page.locator("#fee-line")).toContainText("$75");
-  await j.page.locator("#save-card").check();
+  // D-6894: no save tick; every succeeding stand-in method is another spec's saved card (D-6486).
+  await expect(j.page.locator("#save-card")).not.toBeChecked();
   await j.page.getByRole("button", { name: "Confirm and pay $75" }).click();
-  await expect(j.page.locator("#confirm-status")).toContainText("Payment sent");
+  await expect(j.page.locator("#confirm-status")).toHaveText("Payment sent. You'll get the homeowner's details as soon as Stripe confirms it.");
   expect(await deliverSuccess(j.page.request, j.pick)).toBe(200);
   expect(await deliverSuccess(j.page.request, j.pick)).toBe(200);
   await expect.poll(() => psql(`SELECT status FROM picks.pick WHERE id='${j.pick}'`)).toBe("paid");
