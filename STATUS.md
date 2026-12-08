@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-08T14:28:15Z by runner a5bcc1416933 (actions).
+Updated 2026-12-08T14:29:54Z by runner dc24bb337ce9 (actions).
 
-**Building: T222 in progress since 14:25Z; 820 of 961 done; week 44% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T853 in progress since 14:29Z; 820 of 961 done; week 44% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 820 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T222 claimed 14:25Z, lease until 17:28Z
-- **Week:** 44% used, 106.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:27Z, 0 min before this update
+- **Lane:** lane 1: T853 claimed 14:29Z, lease until 17:29Z; lane 2: T222 claimed 14:25Z, lease until 17:28Z
+- **Week:** 44% used, 103.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 14:29Z, 0 min before this update
 - **Keeper:** last ran 14:18Z, next wake 14:38Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 15 problem(s) on tasks still to run (+50 on DONE tasks); first: T222: stored context_pct 17% but it measures 28%; regenerate
+- Strict plan check red: 12 problem(s) on tasks still to run (+50 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -87,7 +87,7 @@ Updated 2026-12-08T14:28:15Z by runner a5bcc1416933 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-08T14:15:35Z (week)): week: 88.0M used, 106.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-24T06:02:48Z.
+- Pacing (session_reading 2026-12-08T14:15:35Z (week)): week: 90.8M used, 103.2M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-24T06:06:46Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -102,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T853 (lease until 2026-12-08T17:29:31Z)
 - lane 2: T222 (lease until 2026-12-08T17:28:15Z)
 
 ## Last usage reading
