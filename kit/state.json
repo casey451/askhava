@@ -129604,7 +129604,13 @@
     6896,
     6897
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-08T16:44:58Z",
+     "attempt": 3,
+     "note": "diagnose CI e2e failures; done: root causes found (callOffer dup, daily list not_listed, handyman category, FEE-010 window); next: edit spec; tests: not run; turns: 30"
+    }
+   ],
    "last_failure": "Ci: failure; E2e: failure\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
    "history": [
     {
@@ -164595,7 +164601,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T16:41:08Z",
+ "updated_at": "2026-12-08T16:44:58Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -164693,7 +164699,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "276ce79e5ff34d594d3db867b1b8a0a620bf6c8b",
+ "runner_sha": "49ddad35aca1d9631bc029446d36f108e73b0ea2",
  "starter": "actions",
  "smoke_runs": [
   {
