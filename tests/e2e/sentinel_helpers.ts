@@ -2,7 +2,7 @@
 // T967; TD-PRIV-02, PRIV-005/006/016/017/019/020/028; D-3891, D-3892, D-6334.
 // Fake data only. Test-only capture and scan contracts. Never print a capture, destination or token.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { Browser, Page } from "@playwright/test";
@@ -23,12 +23,13 @@ export function requireThat(value: unknown, reason: string): asserts value {
 }
 /** Use distinct fictional contacts for each journey and each seeded homeowner. */
 export function canaries(journey: JourneyName): readonly Canary[] {
+  // Invented names and streets, at least 7 letters with a rare "q"/"x" pair, so no run of English words or 8 random base64 chars forms one (D-6906).
   const data: Record<JourneyName, readonly [string, string, number, string][]> = {
-    J1: [["Zuleika", "Bittern", 148, "12 Example Lane"]],
-    J2: [["Zinnia", "Quill", 149, "23 Test Street"], ["Zora", "Finch", 150, "24 Test Street"]],
-    J3: [["Zella", "Lark", 153, "31 Test Street"], ["Zavia", "Wren", 154, "32 Test Street"], ["Zelia", "Dove", 155, "33 Test Street"], ["Zamira", "Swallow", 156, "34 Test Street"], ["Zorana", "Starling", 158, "35 Test Street"]],
+    J1: [["Zuleiqa", "Brixvold", 148, "12 Quixvale Lane"]],
+    J2: [["Zinqara", "Quorvex", 149, "23 Brixmoor Way"], ["Zorqvina", "Jaxtrevo", 150, "24 Brixmoor Way"]],
+    J3: [["Zelqira", "Vexbrund", 153, "31 Qorvane Court"], ["Zavqenna", "Quixmoor", 154, "32 Qorvane Court"], ["Zeliqve", "Draxquin", 155, "33 Qorvane Court"], ["Zamqira", "Snoqvell", 156, "34 Qorvane Court"], ["Zorqana", "Strixvane", 158, "35 Qorvane Court"]],
     // Retained IMPL-BM assignments; T970 must reconcile the reservation of the final three.
-    J4: [["Zaria", "Heron", 159, "41 Test Street"], ["Zolena", "Plover", 160, "42 Test Street"], ["Zamora", "Kestrel", 161, "43 Test Street"], ["Zaneta", "Oriole", 162, "44 Test Street"]],
+    J4: [["Zarqina", "Hexquorn", 159, "41 Vexmira Road"], ["Zolqena", "Plovqart", 160, "42 Vexmira Road"], ["Zamqora", "Kesvrix", 161, "43 Vexmira Road"], ["Zanqeta", "Orixqel", 162, "44 Vexmira Road"]],
   };
   return data[journey].map(([first, last, digits, address]) => ({ first, last, phone: `+19285550${String(digits)}`, email: `${first.toLowerCase()}.${last.toLowerCase()}@example.invalid`, address }));
 }
@@ -51,14 +52,16 @@ function variants(c: Canary, field: Field): string[] {
   if (field === "phone") return [value, value.slice(-10)];
   return [value];
 }
-/** 7-digit local phone form, only on the decoded text with digit boundaries, separator a space, dot or hyphen (never tab/newline), so joined timestamps or columns never match. */
+/** 7-digit local phone form, only on the decoded text with digit boundaries and at most 3 spaces, no-break spaces, dots, hyphens, dashes or a ")" between (never tab/newline), so joined timestamps or columns never match. */
 function localPhone(phone: string): RegExp {
   const local = phone.slice(-7);
-  return new RegExp(`(?<!\\d)${local.slice(0, 3)}[ .-]?${local.slice(3)}(?!\\d)`);
+  return new RegExp(`(?<!\\d)${local.slice(0, 3)}[ \\u00a0.)\\-\\u2010-\\u2015]{0,3}${local.slice(3)}(?!\\d)`);
 }
 /** Base64 and base64url spellings of a value at byte offsets 0, 1 and 2, minus the characters shared with neighbouring bytes. */
 function base64Forms(value: string): string[] {
   const bytes = Buffer.from(value);
+  // 7 bytes keep every form at least 8 characters, so random base64 matches by chance about once in 64^8.
+  requireThat(bytes.length >= 7, "canary field too short for a base64 search");
   const forms = [0, 1, 2].map((offset) => {
     const encoded = Buffer.concat([Buffer.alloc(offset), bytes]).toString("base64");
     return encoded.slice(Math.ceil((8 * offset) / 6), Math.floor((8 * (offset + bytes.length)) / 6));
@@ -91,9 +94,30 @@ export function clean(text: string, fixtures: readonly Canary[]): boolean {
   const capture = spellings(text);
   return fixtures.every((c) => FIELDS.every((field) => !leaks(capture, c, field)));
 }
+/** Real page copy, including the phrases that joined into earlier short surnames (D-6906). */
+const HARMLESS_COPY = ["kitchen faucet leaks", "Paused over 2 weeks?", "whether one", "wrench", "dovetail", "Clark street"];
+const APP_DIR = join(import.meta.dirname, "..", "..", "app");
+let copyCorpus: ReturnType<typeof spellings> | undefined;
+const copyChecked = new Set<string>();
+/** Harmless contrast: every served template and message file is clean for these canaries; checked once per fixture set. */
+function pageCopyControl(fixtures: readonly Canary[], surface: string): void {
+  const key = fixtures.map((c) => c.email).join(",");
+  if (copyChecked.has(key)) return;
+  if (copyCorpus === undefined) {
+    const dirs = readdirSync(APP_DIR).map((crate) => join(APP_DIR, crate, "templates")).filter((dir) => existsSync(dir));
+    const files = dirs.flatMap((dir) => readdirSync(dir, { recursive: true, encoding: "utf8" }).map((name) => join(dir, name)));
+    const copy = files.filter((file) => /\.(html|json|txt)$/.test(file)).map((file) => readFileSync(file, "utf8")).join("\n");
+    requireThat(copy.length > 100_000, "page copy control found no templates");
+    copyCorpus = spellings(copy);
+  }
+  const corpus = copyCorpus;
+  for (const c of fixtures) for (const field of FIELDS) requireThat(!leaks(corpus, c, field), `${surface}: harmless page copy ${field} contrast`);
+  copyChecked.add(key);
+}
 /** A literal, encoded, split and harmless control for every field in every actual scan. */
 export function scan(text: string, fixtures: readonly Canary[], surface: string): void {
   requireThat(text.trim().length > 0 && Buffer.byteLength(text) <= MAX_DUMP && fixtures.length > 0, `${surface}: missing or oversized capture`);
+  pageCopyControl(fixtures, surface);
   const captured = spellings(text);
   for (const c of fixtures) for (const field of FIELDS) {
     requireThat(!leaks(captured, c, field), `${surface}: forbidden ${field}`);
@@ -105,11 +129,11 @@ export function scan(text: string, fixtures: readonly Canary[], surface: string)
     const middle = Math.ceil(plain.length / 2);
     const probes = [plain, plain.toUpperCase(), encodeURIComponent(plain), Array.from(plain, (char) => `&#${String(char.charCodeAt(0))};`).join(""), Buffer.from(plain).toString("hex"), Buffer.from(plain).toString("base64"), Buffer.from(JSON.stringify({ to: plain })).toString("base64"), Buffer.from(`??${plain}`).toString("base64url"), Array.from(plain).join(" | "), JSON.stringify({ a: plain.slice(0, middle), b: plain.slice(middle) })];
     // The JSON probe puts the value at base64 offset 1 (7-byte prefix), the "??" probe at offset 2 in base64url.
-    if (field === "phone") probes.push(`${plain.slice(-7, -4)}-${plain.slice(-4)}`);
+    if (field === "phone") probes.push(`${plain.slice(-7, -4)}-${plain.slice(-4)}`, `(${plain.slice(-7, -4)}) ${plain.slice(-4)}`, `${plain.slice(-7, -4)} \u2013 ${plain.slice(-4)}`, `${plain.slice(-7, -4)}\u00a0${plain.slice(-4)}`);
     for (const probe of probes) requireThat(leaks(spellings(`${sample}\n${probe}`), c, field), `${surface}: planted ${field} leak missed`);
     const local = c.phone.slice(-7);
     // Timestamps whose digits join into the local phone form once punctuation is stripped.
-    for (const harmless of ["kitchen faucet leaks", `1${local.slice(0, 1)}:${local.slice(1, 3)}:${local.slice(3, 5)}.${local.slice(5)}123+00`, `1${local.slice(0, 1)}:${local.slice(1, 3)}\t${local.slice(3, 5)}.${local.slice(5)}`]) {
+    for (const harmless of [...HARMLESS_COPY, `1${local.slice(0, 1)}:${local.slice(1, 3)}:${local.slice(3, 5)}.${local.slice(5)}123+00`, `1${local.slice(0, 1)}:${local.slice(1, 3)}\t${local.slice(3, 5)}.${local.slice(5)}`]) {
       requireThat(!leaks(spellings(`${sample}\n${harmless}`), c, field), `${surface}: harmless ${field} contrast`);
     }
   }
@@ -334,7 +358,18 @@ export function detectorControls(): void {
     for (const surface of ["database", "web log", "worker log", "card", "dashboard", "sms", "email", "owner view", "released view", "homeowner view"]) scan("kitchen faucet leaks", fixtures, surface);
     rejects(() => clean("", fixtures));
     rejects(() => clean("  ", fixtures));
+    for (const noise of randomNoise()) requireThat(clean(noise, fixtures), "harmless random noise contrast");
   }
+}
+/** Deterministic 400 KB of random base64 and of random letters and digits: chance matches stay out (D-6906). */
+function randomNoise(): string[] {
+  let state = 0x2f6b9d1;
+  const bytes = Buffer.from(Uint8Array.from({ length: 300 * 1024 }, () => {
+    state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+    return state >>> 24;
+  }));
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  return [bytes.toString("base64"), Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("") + Array.from(bytes.subarray(0, 100 * 1024), (b) => alphabet[(b >>> 2) % alphabet.length]).join("")];
 }
 /** Negative control must throw; do not leak the underlying error or captured values. */
 function rejects(action: () => unknown): void {
