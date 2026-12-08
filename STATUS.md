@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-08T19:11:33Z by runner 57689585fb77 (actions).
+Updated 2026-12-08T19:12:16Z by runner 57689585fb77 (actions).
 
 **Building: T533 in progress since 19:04Z; 823 of 961 done; week 48% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 823 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T533 claimed 19:04Z, lease until 22:07Z; lane 2: T967 claimed 18:14Z, lease until 22:09Z; lane 3: T532 claimed 19:06Z, lease until 22:06Z
+- **Lane:** lane 1: T533 claimed 19:04Z, lease until 22:07Z; lane 3: T532 claimed 19:06Z, lease until 22:06Z
 - **Week:** 48% used, 94.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 19:10Z, 1 min before this update
 - **Keeper:** last ran 18:50Z, next wake 19:10Z
@@ -19,6 +19,7 @@ Updated 2026-12-08T19:11:33Z by runner 57689585fb77 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T967 | Sentinel primitives: detectors, controls, log capture and fi | QUEUED | 1 | 56 min | 19:10Z | Reviewer 2 (head 57689585fb77b04f3c03449144c2ce4336804bd6) still FINDINGS after the fix round. Both round-1 findings fix |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | QUEUED | 1 | 15 min | 18:47Z | Reviewer 2 (head 3e985656b681e22fc04cbad769e1744629d47a7f) FINDINGS: / 1. tests/e2e/j1_j2_web_email.spec.ts:262 and :76: |
 | T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | done | 2 | 65 min | 18:11Z | Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab. / 1. tests/integration/tests/browse |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | done | 14 | 47 min | 17:22Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
@@ -107,8 +108,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T533 (lease until 2026-12-08T22:07:54Z)
-- lane 2: T967 (lease until 2026-12-08T22:09:40Z)
 - lane 3: T532 (lease until 2026-12-08T22:06:27Z)
 
 ## Last usage reading
-- {"task": "T533", "at": "2026-12-08T18:47:21Z", "cache_creation_input_tokens": 252165, "input_tokens": 166, "output_tokens": 40673, "cache_read_input_tokens": 4245140}
+- {"task": "T967", "at": "2026-12-08T19:10:51Z", "cache_creation_input_tokens": 235922, "cache_read_input_tokens": 6913441, "input_tokens": 240, "output_tokens": 72783}

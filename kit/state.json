@@ -148858,8 +148858,8 @@
     "T941",
     "T973"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "sentinel-shared-fixtures",
    "type": "harness",
    "stage": "5",
@@ -148872,10 +148872,6 @@
     6908,
     6909
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-08T18:46:53Z",
@@ -148906,6 +148902,32 @@
      "at": "2026-12-08T19:09:40Z",
      "attempt": 1,
      "note": "T967 review wrapping up; detector false-positive finding confirmed"
+    }
+   ],
+   "last_failure": "Reviewer 2 (head 57689585fb77b04f3c03449144c2ce4336804bd6) still FINDINGS after the fix round. Both round-1 findings fixed, but:\n1. tests/e2e/sentinel_helpers.ts:29,31,36-38,79: the scanner strips spaces and punctuation, then searches for surnames in the joined text, so short common-word surnames match across word boundaries. J3 \"Dove\" matches \"Paused over 2 weeks?\" (app/portals/templates/business_home.html:74), so scan(that html, canaries(\"J3\"), \"dashboard\") throws \"dashboard: forbidden last\" and J3's dashboard check can never pass. J4 \"Heron\" matches \"whether one\". Also flags \"wrench\", \"dovetail\", \"Clark street\". Harmless controls are only \"kitchen faucet leaks\" and two timestamps. Fix: longer surnames that cannot form from English words across word boundaries; add real page copy as harmless controls.\n2. tests/e2e/sentinel_helpers.ts:60-66: base64 at offset 1 shrinks a 4-letter surname to a 4-char search string (64x likelier by chance): J3 falsely flagged 2/50 at 32 KB, 15/50 at 128 KB random base64; 14/20 in 400 KB of random alphanumerics. Fix: require at least 6 base64 chars per search string (longer canary values) or decode base64 runs and search decoded text.\nMinor: 7-digit regex no longer catches \"(555) 0148\", \"555 - 0148\", en dash, nbsp; low risk since app formats (928) 555-0148, caught by the 10-digit form.",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 124,
+     "head_sha": "57689585fb77b04f3c03449144c2ce4336804bd6",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-08T18:14:25Z",
+     "ended_at": "2026-12-08T19:10:51Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 4158530,
+       "turns": 72
+      },
+      "reviewer": {
+       "tokens": 3063856,
+       "turns": 54
+      }
+     }
     }
    ],
    "wip": {
@@ -154706,12 +154728,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T533",
-   "at": "2026-12-08T18:47:21Z",
-   "cache_creation_input_tokens": 252165,
-   "input_tokens": 166,
-   "output_tokens": 40673,
-   "cache_read_input_tokens": 4245140
+   "task": "T967",
+   "at": "2026-12-08T19:10:51Z",
+   "cache_creation_input_tokens": 235922,
+   "cache_read_input_tokens": 6913441,
+   "input_tokens": 240,
+   "output_tokens": 72783
   },
   "source": "session_reading 2026-12-08T18:49:35Z (week)",
   "by_task": {
@@ -164937,7 +164959,17 @@
    },
    "T967": {
     "estimated_bytes": 745719,
-    "estimated_tokens": 2133571
+    "estimated_tokens": 2133571,
+    "usage_counting": "message_id",
+    "cache_creation_input_tokens": 235922,
+    "cache_read_input_tokens": 6913441,
+    "input_tokens": 240,
+    "output_tokens": 72783,
+    "worker_tokens": 4158530,
+    "worker_turns": 72,
+    "reviewer_tokens": 3063856,
+    "reviewer_turns": 54,
+    "last_model": "claude-opus-5-5"
    },
    "T533": {
     "estimated_bytes": 923318,
@@ -164961,11 +164993,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-08T18:47:21Z",
-    "tokens": 717518
+    "tokens": 1717807
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 104948932
+    "tokens": 105949221
    }
   },
   "session_reading": {
@@ -164976,7 +165008,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T19:11:33Z",
+ "updated_at": "2026-12-08T19:12:16Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
