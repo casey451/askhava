@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T633",
+ "current": "T222",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -21607,12 +21607,12 @@
     "T567",
     "T568"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 9,
    "slug": "journeys-full-variants",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-07T23:55:20Z",
+   "attempt_started_at": "2026-12-08T01:54:05Z",
    "lane": "1",
    "decision_ids": [
     5641,
@@ -21979,38 +21979,7 @@
      "plan_now": "fa83e46836459e87e13a43c3469cc946ecc39a1bf1a9ba4cd873d0f98f17517c"
     }
    ],
-   "progress": [
-    {
-     "at": "2026-12-07T23:56:51Z",
-     "attempt": 9,
-     "note": "start; done: read prompt, switched branch; next: reproduce j4_outage then j1_full; tests: not run; turns: 8"
-    },
-    {
-     "at": "2026-12-08T00:13:29Z",
-     "attempt": 9,
-     "note": "reproduce; done: CI-order repro, j1_full fails at mail() (drain backlog, not J4 order); next: verify fix in full e2e run; tests: e2e main green, j1_full fail before fix; turns: 45"
-    },
-    {
-     "at": "2026-12-08T00:25:12Z",
-     "attempt": 9,
-     "note": "fix; done: cause found (ROC import slot before 8 a.m. holds card emails, QH-005), seed before first text; next: full e2e verify; tests: e2e main green, j1_full pending; turns: 75"
-    },
-    {
-     "at": "2026-12-08T00:37:54Z",
-     "attempt": 9,
-     "note": "verify; done: quotes step passes in CI order after seed-first + drain-wait fixes, committed f65a1b0; next: full e2e verify steps 6-7 and closers; tests: e2e main green, j1_full pending; turns: 100"
-    },
-    {
-     "at": "2026-12-08T00:41:57Z",
-     "attempt": 9,
-     "note": "wrap_up; done: steps 1-5 pass in CI order, committed 134cd2c; next: step 6 call refusal (pick_flow.rs:948/968) for next attempt; tests: e2e main 279 pass, j1_full fails at step 6; turns: 112"
-    },
-    {
-     "at": "2026-12-08T00:42:59Z",
-     "attempt": 9,
-     "note": "worker returned; done: j1_full steps 1-5 pass; next: hand in over_budget; tests: j1_full fails at step 6; turns: n/a"
-    }
-   ],
+   "progress": [],
    "wip_used": true,
    "reviewed_sha": "98a0a36c187f0629262befbd41f848e3f52fde61",
    "review_lease": {
@@ -152692,7 +152661,7 @@
    "cache_creation_input_tokens": 240147,
    "cache_read_input_tokens": 15454531
   },
-  "source": "session_reading 2026-12-08T00:45:55Z (week)",
+  "source": "session_reading 2026-12-08T01:42:49Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -160353,8 +160322,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T222": {
-    "estimated_bytes": 965970,
-    "estimated_tokens": 2733729,
+    "estimated_bytes": 967691,
+    "estimated_tokens": 2749605,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 2410711,
     "cache_read_input_tokens": 196522792,
@@ -162849,7 +162818,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T01:46:33Z",
+ "updated_at": "2026-12-08T01:54:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -162948,16 +162917,8 @@
   ]
  },
  "runner_sha": "d6ae1df39b4bc45cc90513a02111dc9819f8c15d",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "56995d67cfebb5484ae7ff16f4fe8d58578d8f73",
-   "ok": true,
-   "at": "2026-12-07T10:29:57Z",
-   "why": "start routine (ancestry reuse of a2ceee955925, 2026-12-07T07:21:09Z)",
-   "reused": "2026-12-07T07:21:09Z",
-   "base": "a2ceee955925df9b6e1010f144f4a41b363c8e73"
-  },
   {
    "sha": "56995d67cfebb5484ae7ff16f4fe8d58578d8f73",
    "ok": true,
@@ -163106,24 +163067,32 @@
    "at": "2026-12-08T01:08:14Z",
    "why": "start routine (pre-session)",
    "seconds": 1479
+  },
+  {
+   "sha": "d6ae1df39b4bc45cc90513a02111dc9819f8c15d",
+   "ok": true,
+   "at": "2026-12-08T01:54:05Z",
+   "why": "start routine (ancestry reuse of b185f734debc, 2026-12-08T01:08:14Z)",
+   "reused": "2026-12-08T01:08:14Z",
+   "base": "b185f734debcba9ced7fa93fbcb3fcf146c84c52"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T633 estimated 794k tokens (calibrated); week has 121.0M left (no five-hour budget, D-3056) after 3.0M still running in another lane (session_reading 2026-12-08T00:45:55Z (week)); claimed",
-  "at": "2026-12-08T01:08:14Z",
+  "last": "T222 estimated 2.7M tokens (calibrated); week has 122.0M left (no five-hour budget, D-3056) (session_reading 2026-12-08T01:42:49Z (week)); claimed",
+  "at": "2026-12-08T01:54:05Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 72974341,
+    "used": 72000000,
     "budget": 194000000,
-    "left": 121025659,
+    "left": 122000000,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 432968108,
-  "projected_finish": "2026-12-23T16:04:43Z"
+  "remaining_estimate": 432972998,
+  "projected_finish": "2026-12-23T16:50:50Z"
  },
  "main_red_history": [
   {
