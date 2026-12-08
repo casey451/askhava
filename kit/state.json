@@ -129629,6 +129629,11 @@
      "at": "2026-12-08T17:05:26Z",
      "attempt": 3,
      "note": "local e2e round 2; done: fixed seeds (fixture ROC/city, sender dir, name), FEE-010 window, timeout; next: verify run; tests: round1 1 pass 5 fail; turns: 75"
+    },
+    {
+     "at": "2026-12-08T17:07:10Z",
+     "attempt": 3,
+     "note": "worker returned; done: spec seeds and timeouts fixed, committed; next: hand in over_budget; tests: LIC-019 pass, 3 failed, others not run; turns: n/a"
     }
    ],
    "last_failure": "Ci: failure; E2e: failure\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
@@ -164610,7 +164615,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T17:06:36Z",
+ "updated_at": "2026-12-08T17:07:11Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -164708,7 +164713,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "2521cbd4765eb7cb309a894d4432f35de091112d",
+ "runner_sha": "17143af9fe8131d3ef3deafb27bb4b29461c6372",
  "starter": "actions",
  "smoke_runs": [
   {
