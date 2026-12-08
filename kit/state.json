@@ -152878,6 +152878,11 @@
      "at": "2026-12-08T07:20:42Z",
      "attempt": 3,
      "note": "reproduce; done: j4 passes alone locally twice, cause is j4 sentinel scan false positive on timestamps; next: j3 local run, decision entry; tests: j4 2 pass; turns: 30"
+    },
+    {
+     "at": "2026-12-08T07:31:12Z",
+     "attempt": 3,
+     "note": "hand-in; done: D-6866 committed, script unchanged; next: hand in; tests: late j1 11 pass, j3 1 pass, j4 1 pass (x3), prehandin green; turns: 40"
     }
    ],
    "history": [
@@ -163293,7 +163298,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T07:20:42Z",
+ "updated_at": "2026-12-08T07:31:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -163391,7 +163396,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "98e8562b9139137f60a0ca6ae1155f517f00baa4",
+ "runner_sha": "31ebbea55718a467a2d54851f44cb4d2c3b08c4d",
  "starter": "actions",
  "smoke_runs": [
   {
