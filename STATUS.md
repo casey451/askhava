@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T20:57:29Z by runner dc28d1910a6e (actions).
+Updated 2026-12-08T20:58:21Z by runner dc28d1910a6e (actions).
 
 **Building: T532 in progress since 19:53Z; 823 of 962 done; week 49% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-08T20:57:29Z by runner dc28d1910a6e (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T532 claimed 19:53Z, lease until 23:52Z; lane 3: T853 claimed 19:48Z, lease until 23:38Z
 - **Week:** 49% used, 94.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:57Z, 0 min before this update
-- **Keeper:** last ran 20:36Z, next wake 23:23Z
+- **Last run:** 20:58Z, 0 min before this update
+- **Keeper:** last ran 20:58Z, next wake 23:41Z
 
 ## Needs attention
 - BLOCKED T533: plan gap reported: PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /reque; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason "..."` (D-2859)
