@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T22:30:22Z by runner 944de3d6c5a9 (actions).
+Updated 2026-12-08T22:31:12Z by runner 944de3d6c5a9 (actions).
 
-**Idle since 21:17Z; 824 of 965 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 21:17Z; 824 of 966 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 824 of 965 build tasks (owner gates not counted)
+- **Tasks done:** 824 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 21:17Z (no task in progress)
 - **Week:** 51% used, 94.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:29Z, 1 min before this update
+- **Last run:** 22:31Z, 0 min before this update
 - **Keeper:** last ran 22:13Z, next wake 22:33Z
 
 ## Needs attention
@@ -101,7 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 467 of 486 done
+- stage 5: 467 of 487 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done

@@ -83060,7 +83060,8 @@
     "T970",
     "T637",
     "T692",
-    "T693"
+    "T693",
+    "T694"
    ],
    "status": "QUEUED",
    "attempts": 2,
@@ -83178,7 +83179,8 @@
     "T222",
     "T536",
     "T851",
-    "T973"
+    "T973",
+    "T694"
    ],
    "status": "QUEUED",
    "attempts": 2,
@@ -129893,7 +129895,8 @@
    "id": "T852",
    "deps": [
     "T222",
-    "T973"
+    "T973",
+    "T694"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -129909,7 +129912,8 @@
     "T547",
     "T567",
     "T579",
-    "T973"
+    "T973",
+    "T694"
    ],
    "status": "QUEUED",
    "attempts": 4,
@@ -155153,6 +155157,17 @@
      "T693: branch claude/task/T693-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
     ]
    }
+  },
+  {
+   "id": "T694",
+   "deps": [
+    "T973"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "e2e-ally-job-time",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -165470,7 +165485,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T22:30:22Z",
+ "updated_at": "2026-12-08T22:31:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
