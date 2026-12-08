@@ -21608,7 +21608,7 @@
     "T568",
     "T973"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 12,
    "slug": "journeys-full-variants",
    "type": "harness",
@@ -21622,7 +21622,7 @@
     5644,
     5645
    ],
-   "last_failure": "STUCK: j1_full still fails at step 6 (\"We can't place the call right now. Calls stop at night and after a daily limit.\"), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now waits for its text. Commits f65a1b0f08, 134cd2cc4f. Not run: prehandin, --ally, keyboard driver, check_code_docs, 800-line budget check (about 830 changed lines). j3_operator failed locally at j3.ts:220 after j1_full failed; unknown if local-only.\nre-queued after plan fix D-6856: D-6856 merged (#1932): attempt 10 continues from claude/wip/T222-a9 (134cd2c, merge-tree clean on d6ae1df); clear the per-IP pick code buckets before step 6 as D-5998 does\nre-queued after plan fix D-6884: D-6884 merged (#1945): T973 DONE; restore the D-6861 attempt's files over the stopped WIP, then run the journey through scripts/e2e_late.sh\nre-queued after plan fix D-6890: D-6890 merged (#1950): attempt 11's passing work, worker-made head",
+   "last_failure": "STUCK: j1_full still fails at step 6 (\"We can't place the call right now. Calls stop at night and after a daily limit.\"), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now waits for its text. Commits f65a1b0f08, 134cd2cc4f. Not run: prehandin, --ally, keyboard driver, check_code_docs, 800-line budget check (about 830 changed lines). j3_operator failed locally at j3.ts:220 after j1_full failed; unknown if local-only.\nre-queued after plan fix D-6856: D-6856 merged (#1932): attempt 10 continues from claude/wip/T222-a9 (134cd2c, merge-tree clean on d6ae1df); clear the per-IP pick code buckets before step 6 as D-5998 does\nre-queued after plan fix D-6884: D-6884 merged (#1945): T973 DONE; restore the D-6861 attempt's files over the stopped WIP, then run the journey through scripts/e2e_late.sh\nre-queued after plan fix D-6890: D-6890 merged (#1950): attempt 11's passing work, worker-made head\nre-queued after plan fix D-6892: D-6892 merged (#1954): attempt 13 from claude/wip/T222-a12 with worker-only commits; reviewer makes no commits",
    "history": [
     {
      "attempt": 1,
@@ -21958,7 +21958,7 @@
      "continued_from": "claude/wip/T222-a11"
     }
    ],
-   "reason": "review_missing on 2494f22503c7 (D-3728): not proven reviewed or worker-made\n(b) a1b6d3d7dca0 T222 review: D-5641 records attempt 12's post-release business-message check (DOC-ONLY): no --worker-agent transcript holds Git's `[claude/task/T222-journeys-full-variants <abbrev>]` line for it",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-11-26T18:28:35Z",
@@ -22076,6 +22076,19 @@
      "plan_head": "37414da5fa0dcd3429b3aaa8158a7e0432df68f0",
      "plan_then": "eb9c68905dfaf8c8703c1ed21b33cf3830521dd94392b2ee0306d593e1c66ec7",
      "plan_now": "624990d64ea6eea84e61573a97366d4769f329de427683060a42afdd171df3f5"
+    },
+    {
+     "at": "2026-12-08T14:10:54Z",
+     "reason": "D-6892 merged (#1954): attempt 13 from claude/wip/T222-a12 with worker-only commits; reviewer makes no commits",
+     "by": "manual-30cf7734cab2",
+     "was": "review_missing on 2494f22503c7 (D-3728): not proven reviewed or worker-made\n(b) a1b6d3d7dca0 T222 review: D-5641 records attempt 12's post-release business-message check (DOC-ONLY): no --worker-agent transcript holds Git's `[claude/task/T222-journeys-full-variants <abbrev>]` line for it",
+     "attempts": 12,
+     "plan_fix": "D-6892",
+     "plan_since": "2026-12-08T12:38:04Z",
+     "plan_base": "37414da5fa0dcd3429b3aaa8158a7e0432df68f0",
+     "plan_head": "dc24bb337ce9ab84aa29b2781331171219f04bae",
+     "plan_then": "624990d64ea6eea84e61573a97366d4769f329de427683060a42afdd171df3f5",
+     "plan_now": "731fb0c62559ef5664ff24c1b845f889fab5e5252172a06aa6c574acb3feadcf"
     }
    ],
    "progress": [
@@ -164293,7 +164306,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T14:09:06Z",
+ "updated_at": "2026-12-08T14:10:54Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -164391,8 +164404,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "d211ee18ee375ec96c115ee265406bfc180c233b",
- "starter": "actions",
+ "runner_sha": "dc24bb337ce9ab84aa29b2781331171219f04bae",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "603cabd258dc594108c21d903d7d2ae248574845",
