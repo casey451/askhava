@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-08T11:34:30Z by runner 0af04b684fa9 (actions).
+Updated 2026-12-08T11:34:42Z by runner f1236c2761d7 (actions).
 
-**Building: T413 in progress since 10:45Z; 818 of 961 done; week 42% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T633 in progress since 10:54Z; 818 of 961 done; week 42% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 818 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T413 claimed 10:45Z, lease until 13:55Z; lane 3: T633 claimed 10:54Z, lease until 14:32Z
+- **Lane:** lane 3: T633 claimed 10:54Z, lease until 14:32Z
 - **Week:** 42% used, 108.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 11:33Z, 1 min before this update
 - **Keeper:** last ran 11:29Z, next wake 13:58Z
@@ -16,15 +16,16 @@ Updated 2026-12-08T11:34:30Z by runner 0af04b684fa9 (actions).
 (a) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --reviewer-agent transcript on claude-opus-5-5 ends in `REVIEW-VERDICT: APPROVED a070d66ef0401008c1bdb59406ab6ad5041ab52a` with its own `git rev-parse HEAD` result
 (b) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --worker-agent transcript holds Git's `[claude/task/T222-journeys-full-variants <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 17% but it measures 22%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T413 | J4 waits for its own call-back before checking the digest, a | MERGE_PENDING | 3 | 47 min | 11:33Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
 | T851 | Journey J2 full core: business sign-up through charge and st | MERGE_PENDING | 9 | 72 min | 11:27Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 11 | 22 min | 10:30Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T560 | The pick code step never puts the typed code back in the pag | done | 1 | 64 min | 10:11Z |  |
-| T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 2 | 38 min | 09:58Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
+| T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 2 | 38 min | 09:58Z |  |
 | T974 | The runner's WIP guard matches tamper only as a whole word,  | done | 1 | 45 min | 09:53Z |  |
 | T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 1 | 52 min | 09:10Z |  |
 | T973 | Each late e2e journey runs on its own database and clock in  | done | 3 | 49 min | 07:59Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
@@ -102,8 +103,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T413 (lease until 2026-12-08T13:55:41Z)
+- nothing
 - lane 3: T633 (lease until 2026-12-08T14:32:25Z)
 
 ## Last usage reading
-- {"task": "T851", "at": "2026-12-08T11:27:02Z", "output_tokens": 16537, "cache_read_input_tokens": 2266460, "input_tokens": 96, "cache_creation_input_tokens": 111545}
+- {"task": "T413", "at": "2026-12-08T11:33:12Z", "input_tokens": 83, "cache_creation_input_tokens": 74046, "cache_read_input_tokens": 1513740, "output_tokens": 18740}
