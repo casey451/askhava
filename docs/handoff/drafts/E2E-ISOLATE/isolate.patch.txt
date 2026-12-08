@@ -1,0 +1,87 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 1f3893d..ece5a20 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -896,7 +896,12 @@ jobs:
+       - name: The journeys (npx playwright test tests/e2e)
+         if: steps.changes.outputs.run == 'true'
+         run: |
+-          npx playwright test --config tests/e2e/playwright.config.ts tests/e2e
++          npx playwright test --config tests/e2e/playwright.config.ts --project=main tests/e2e
++
++      - name: The late journeys, each alone on its own new database and clock (scripts/e2e_late.sh, E2E-ISOLATE)
++        if: ${{ !cancelled() && steps.changes.outputs.run == 'true' }}
++        run: |
++          scripts/e2e_late.sh
+ 
+       - name: The feature-on test-control tests (no other Ci step builds them with the feature, T418)
+         if: steps.changes.outputs.run == 'true'
+diff --git a/scripts/e2e_late.sh b/scripts/e2e_late.sh
+new file mode 100755
+index 0000000..5dc6195
+--- /dev/null
++++ b/scripts/e2e_late.sh
+@@ -0,0 +1,48 @@
++#!/usr/bin/env bash
++# The late journeys, each alone (E2E-ISOLATE): every spec file of Playwright's `late` project runs in
++# its own `npx playwright test --project late --no-deps <file>` invocation against its own new, empty
++# database `<DATABASE_URL's name>_late_<n>`, which tests/e2e/webserver.ts migrates; each invocation
++# also gets its own scratch directory and so a fresh, forward-only test clock. No journey sees another
++# spec's rows, rate-limit counts (counted on the real hour, D-5998), queued mail or moved clock.
++# Ci's E2e step runs `--project main` once and then this script, so a worker reproduces Ci with
++# `scripts/e2e_late.sh [spec ...]` (spec: a file name under tests/e2e, e.g. j1_full.spec.ts).
++# Needs DATABASE_URL (a role that may CREATE DATABASE; the askhava_app and askhava_migrator roles
++# already made, as Ci's roles step does). E2E_CONFIG overrides the Playwright config. Fake data only.
++set -uo pipefail
++cd "$(dirname "$0")/.."
++: "${DATABASE_URL:?DATABASE_URL must be set to the Ci Postgres URL}"
++config="${E2E_CONFIG:-tests/e2e/playwright.config.ts}"
++base="${DATABASE_URL%/*}"
++name="${DATABASE_URL##*/}"
++name="${name%%\?*}"
++
++if [ "$#" -gt 0 ]; then
++  specs=("$@")
++else
++  mapfile -t specs < <(npx playwright test --config "$config" --project late --no-deps --list --reporter=json \
++    | python3 -c 'import json, sys; print("\n".join(sorted({s["file"] for s in json.load(sys.stdin)["suites"]})))')
++fi
++[ "${#specs[@]}" -gt 0 ] || { echo "no late spec found" >&2; exit 1; }
++
++failed=()
++n=0
++for spec in "${specs[@]}"; do
++  n=$((n + 1))
++  db="${name}_late_${n}"
++  psql "$DATABASE_URL" -qc "DROP DATABASE IF EXISTS ${db} WITH (FORCE)" -c "CREATE DATABASE ${db}" || exit 1
++  start=$(date +%s)
++  echo "::group::late ${n}: ${spec} (database ${db})"
++  DATABASE_URL="${base}/${db}" npx playwright test --config "$config" --project late --no-deps \
++    --output "test-results/late-${n}" "tests/e2e/${spec##*/}"
++  status=$?
++  echo "::endgroup::"
++  echo "late ${n}: ${spec} exit ${status} in $(( $(date +%s) - start ))s"
++  [ "$status" -eq 0 ] || failed+=("$spec")
++  psql "$DATABASE_URL" -qc "DROP DATABASE IF EXISTS ${db} WITH (FORCE)" || true
++done
++
++if [ "${#failed[@]}" -gt 0 ]; then
++  echo "late journeys failed: ${failed[*]}" >&2
++  exit 1
++fi
++echo "all ${#specs[@]} late journeys passed"
+diff --git a/tests/e2e/playwright.config.ts b/tests/e2e/playwright.config.ts
+index ce1ff83..33cfbb8 100644
+--- a/tests/e2e/playwright.config.ts
++++ b/tests/e2e/playwright.config.ts
+@@ -13,6 +13,10 @@
+ // and runs after every other spec, whose seeded sessions and links would otherwise have expired.
+ // Playwright runs a dependency project unfiltered, so a single-file run of a late spec runs all of
+ // `main` first: add `--no-deps` while iterating on one late spec.
++// E2E-ISOLATE: Ci runs `--project main`, then scripts/e2e_late.sh, which runs each late spec file in
++// its own `--project late --no-deps` invocation on its own new database, so each journey gets a fresh
++// clock and no rows, rate-limit counts or queued mail from any other spec; run that script locally
++// to reproduce Ci.
+ import { defineConfig } from "@playwright/test";
+ import type { ControlOptions } from "./fixtures";
+ import { controlSecret, webPort } from "./webserver";
