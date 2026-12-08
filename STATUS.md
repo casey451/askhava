@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T13:45:10Z by runner 1e23e5e4d9a4 (actions).
+Updated 2026-12-08T13:46:41Z by runner 59ff40ac36be (actions).
 
 **Building: T633 in progress since 12:43Z; 820 of 961 done; week 43% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-12-08T13:45:10Z by runner 1e23e5e4d9a4 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T633 claimed 12:43Z, lease until 16:37Z
 - **Week:** 43% used, 107.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:38Z, 6 min before this update
+- **Last run:** 13:46Z, 0 min before this update
 - **Keeper:** last ran 13:28Z, next wake 16:13Z
 
 ## Needs attention
 - BLOCKED T222: review_missing on 2494f22503c7 (D-3728): not proven reviewed or worker-made
 (b) a1b6d3d7dca0 T222 review: D-5641 records attempt 12's post-release business-message check (DOC-ONLY): no --worker-agent transcript holds Git's `[claude/task/T222-journeys-full-variants <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 12 problem(s) on tasks still to run (+50 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 17% but it measures 22%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
