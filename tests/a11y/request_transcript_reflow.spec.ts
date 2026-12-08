@@ -22,7 +22,7 @@ const OLD_RULE = `ol:has(> .said-ours, > .said-hers) { grid-template-columns: no
 
 /** Puts the transcript in the page as request.html writes it, before the chat form. */
 async function addTranscript(page: Page): Promise<void> {
-  await page.locator("form.form-card").evaluate((form, [link, word]) => {
+  await page.locator("form.form-card").evaluate((form, [link, word]: [string, string]) => {
     const ol = document.createElement("ol");
     ol.id = "transcript";
     const lines: [string, string][] = [
@@ -42,7 +42,7 @@ async function addTranscript(page: Page): Promise<void> {
 /** The page's sideways overflow and the widest item's overflow past its list, in pixels. */
 async function overflow(page: Page): Promise<{ page: number; item: number }> {
   return page.evaluate(() => {
-    const list = document.querySelector("#transcript")!.getBoundingClientRect();
+    const list = (document.querySelector("#transcript") ?? document.body).getBoundingClientRect();
     const wide = Math.max(...[...document.querySelectorAll("#transcript > li")].map((li) => li.getBoundingClientRect().width));
     const root = document.documentElement;
     return { page: root.scrollWidth - root.clientWidth, item: wide - list.width };
