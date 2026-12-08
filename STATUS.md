@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-08T02:42:09Z by runner d6ae1df39b4b (actions).
+Updated 2026-12-08T02:51:36Z by runner 603cabd258dc (actions).
 
 **Building: T851 in progress since 02:19Z; 815 of 956 done; week 36% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 815 of 956 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T851 claimed 02:19Z, lease until 05:22Z
-- **Week:** 36% used, 116.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:41Z, 0 min before this update
+- **Lane:** lane 2: T851 claimed 02:19Z, lease until 05:22Z; lane 3: T633 claimed 02:51Z, lease until 05:51Z
+- **Week:** 36% used, 119.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 02:41Z, 9 min before this update
 - **Keeper:** last ran 02:42Z, next wake 03:02Z
 
 ## Needs attention
 - BLOCKED T222: session ended without handing in
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 11% but it measures 17%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -56,7 +56,7 @@ Updated 2026-12-08T02:42:09Z by runner d6ae1df39b4b (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 461 of 736 (62.6%) · partial 268 · unstarted 7
-**Tasks merged (throughput only):** 815 of 955
+**Tasks merged (throughput only):** 815 of 956
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -84,7 +84,7 @@ Updated 2026-12-08T02:42:09Z by runner d6ae1df39b4b (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-08T01:56:04Z (week)): week: 77.7M used, 116.3M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-23T18:02:53Z.
+- Pacing (session_reading 2026-12-08T01:56:04Z (week)): week: 75.0M used, 119.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-23T18:31:02Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -101,6 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T851 (lease until 2026-12-08T05:22:14Z)
+- lane 3: T633 (lease until 2026-12-08T05:51:20Z)
 
 ## Last usage reading
 - {"task": "T633", "at": "2026-12-08T01:41:58Z", "output_tokens": 77633, "input_tokens": 276, "cache_creation_input_tokens": 240147, "cache_read_input_tokens": 15454531}
