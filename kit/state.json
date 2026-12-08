@@ -21607,7 +21607,7 @@
     "T567",
     "T568"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 9,
    "slug": "journeys-full-variants",
    "type": "harness",
@@ -21621,7 +21621,7 @@
     5644,
     5645
    ],
-   "last_failure": "STUCK: j1_full still fails at step 6 (\"We can't place the call right now. Calls stop at night and after a daily limit.\"), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now waits for its text. Commits f65a1b0f08, 134cd2cc4f. Not run: prehandin, --ally, keyboard driver, check_code_docs, 800-line budget check (about 830 changed lines). j3_operator failed locally at j3.ts:220 after j1_full failed; unknown if local-only.",
+   "last_failure": "STUCK: j1_full still fails at step 6 (\"We can't place the call right now. Calls stop at night and after a daily limit.\"), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now waits for its text. Commits f65a1b0f08, 134cd2cc4f. Not run: prehandin, --ally, keyboard driver, check_code_docs, 800-line budget check (about 830 changed lines). j3_operator failed locally at j3.ts:220 after j1_full failed; unknown if local-only.\nre-queued after plan fix D-6856: D-6856 merged (#1932): attempt 10 continues from claude/wip/T222-a9 (134cd2c, merge-tree clean on d6ae1df); clear the per-IP pick code buckets before step 6 as D-5998 does",
    "history": [
     {
      "attempt": 1,
@@ -21885,7 +21885,7 @@
      "over_budget": true
     }
    ],
-   "reason": "over budget: STUCK: j1_full still fails at step 6 (\"We can't place the call right now. Calls stop at night and after a daily limit.\"), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now wa; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-11-26T18:28:35Z",
@@ -21964,6 +21964,19 @@
      "plan_head": "4ea6337d7d86288ea26f13399d7652162d2d10ef",
      "plan_then": "08a39111b6c9d191d0ee7d3d057252abd529fd8e00484e851dca18d9a88ede12",
      "plan_now": "0a72170abfb7bdc9cbbacc8cdc1365682abb3f650612bfec6e6a36fa095dbeb5"
+    },
+    {
+     "at": "2026-12-08T01:43:45Z",
+     "reason": "D-6856 merged (#1932): attempt 10 continues from claude/wip/T222-a9 (134cd2c, merge-tree clean on d6ae1df); clear the per-IP pick code buckets before step 6 as D-5998 does",
+     "by": "manual-927ede3c9ade",
+     "was": "over budget: STUCK: j1_full still fails at step 6 (\"We can't place the call right now. Calls stop at night and after a daily limit.\"), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now wa; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 9,
+     "plan_fix": "D-6856",
+     "plan_since": "2026-12-07T23:55:20Z",
+     "plan_base": "4ea6337d7d86288ea26f13399d7652162d2d10ef",
+     "plan_head": "d6ae1df39b4bc45cc90513a02111dc9819f8c15d",
+     "plan_then": "0a72170abfb7bdc9cbbacc8cdc1365682abb3f650612bfec6e6a36fa095dbeb5",
+     "plan_now": "fa83e46836459e87e13a43c3469cc946ecc39a1bf1a9ba4cd873d0f98f17517c"
     }
    ],
    "progress": [
@@ -162836,7 +162849,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T01:43:26Z",
+ "updated_at": "2026-12-08T01:43:45Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -162934,8 +162947,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "d5f9e1dabde060704ae3ea1fe1573ec794982ae4",
- "starter": "actions",
+ "runner_sha": "d6ae1df39b4bc45cc90513a02111dc9819f8c15d",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "56995d67cfebb5484ae7ff16f4fe8d58578d8f73",
