@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-08T13:46:41Z by runner 59ff40ac36be (actions).
+Updated 2026-12-08T13:46:54Z by runner 59ff40ac36be (actions).
 
-**Building: T633 in progress since 12:43Z; 820 of 961 done; week 43% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 13:45Z; 820 of 961 done; week 43% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 820 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T633 claimed 12:43Z, lease until 16:37Z
+- **Lane:** idle since 13:45Z (no task in progress)
 - **Week:** 43% used, 107.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 13:46Z, 0 min before this update
 - **Keeper:** last ran 13:28Z, next wake 16:13Z
@@ -20,8 +20,9 @@ Updated 2026-12-08T13:46:41Z by runner 59ff40ac36be (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T633 | Browser-tamper test, part 2: link-token, homeowner and compl | MERGE_PENDING | 6 | 62 min | 13:45Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 12 | 36 min | 13:14Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
-| T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 5 | 38 min | 11:33Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
+| T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 5 | 38 min | 11:33Z |  |
 | T413 | J4 waits for its own call-back before checking the digest, a | done | 3 | 47 min | 11:33Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
 | T851 | Journey J2 full core: business sign-up through charge and st | done | 9 | 72 min | 11:27Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 11 | 22 min | 10:30Z |  |
@@ -103,7 +104,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T633 (lease until 2026-12-08T16:37:51Z)
 
 ## Last usage reading
-- {"task": "T222", "at": "2026-12-08T13:14:07Z", "output_tokens": 44718, "cache_read_input_tokens": 6590407, "cache_creation_input_tokens": 360268, "input_tokens": 216}
+- {"task": "T633", "at": "2026-12-08T13:45:31Z", "input_tokens": 226, "cache_creation_input_tokens": 233194, "output_tokens": 46678, "cache_read_input_tokens": 5702692}
