@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T14:13:52Z by runner d211ee18ee37 (actions).
+Updated 2026-12-08T14:14:40Z by runner d211ee18ee37 (actions).
 
-**Building: T853 in progress since 13:50Z; 820 of 961 done; week 44% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 14:13Z; 820 of 961 done; week 44% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 820 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T853 claimed 13:50Z, lease until 17:11Z
+- **Lane:** idle since 14:13Z (no task in progress)
 - **Week:** 44% used, 106.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:12Z, 1 min before this update
+- **Last run:** 14:12Z, 2 min before this update
 - **Keeper:** last ran 14:02Z, next wake 17:02Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-08T14:13:52Z by runner d211ee18ee37 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T853 | Journey J2 variants: both channels, reminder and lapse, the  | QUEUED | 1 | 22 min | 14:13Z | Reviewer 2 on head d211ee18ee375ec96c115ee265406bfc180c233b: FINDINGS. / F1 tests/e2e/j2_full_variants.spec.ts:182-190 a |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | MERGE_PENDING | 6 | 62 min | 13:45Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 12 | 36 min | 13:14Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 5 | 38 min | 11:33Z |  |
@@ -102,7 +103,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T853 (lease until 2026-12-08T17:11:53Z)
 
 ## Last usage reading
-- {"task": "T633", "at": "2026-12-08T13:45:31Z", "input_tokens": 226, "cache_creation_input_tokens": 233194, "output_tokens": 46678, "cache_read_input_tokens": 5702692}
+- {"task": "T853", "at": "2026-12-08T14:13:04Z", "input_tokens": 125, "cache_creation_input_tokens": 191546, "cache_read_input_tokens": 2642282, "output_tokens": 32919}
