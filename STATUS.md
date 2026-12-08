@@ -1,18 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-08T03:36:51Z by runner e6b4a7a7cb73 (actions).
+Updated 2026-12-08T03:37:41Z by runner e6b4a7a7cb73 (actions).
 
-**Building: T851 in progress since 02:53Z; 815 of 956 done; week 37% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 03:35Z; 815 of 956 done; week 37% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 815 of 956 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T851 claimed 02:53Z, lease until 06:27Z
+- **Lane:** idle since 03:35Z (no task in progress)
 - **Week:** 37% used, 121.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:32Z, 4 min before this update
+- **Last run:** 03:32Z, 5 min before this update
 - **Keeper:** last ran 03:31Z, next wake 06:30Z
 
 ## Needs attention
 - BLOCKED T222: session ended without handing in
+- BLOCKED T851: session ended without handing in
 - BLOCKED T633: Reviewer 2 at head 1ffd8d5ab18891951a740ded7ece702079e8b125: three earlier findings fixed. Remaining:
 1. SEC-033 phone check misses formatted phones (browser_tamper.rs, sentinels, ~line 1955): only +19285550181 and 9285550181 are checked; app formats phones as (928) 555-0100 (app/site/src/pages.rs:839, WEB-017). Fix: also check 555-0181 or the (928) 555-0181 and 928-555-0181 forms for each phone, and add a case to sec_033_leak_finds_every_copy_outside_its_readback.
 2. refuses_request (~lines 1096-1105): zero-event and raw-path log checks pass on an empty capture. Fix: first assert the capture holds at least one line for this request (positive control).
@@ -22,11 +23,12 @@ Updated 2026-12-08T03:36:51Z by runner e6b4a7a7cb73 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 8 | 42 min | 03:35Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 3 | 37 min | 03:29Z | session ended without handing in |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 10 | 44 min | 02:38Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | QUEUED | 2 | 15 min | 02:38Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 1 | 33 min | 01:41Z |  |
-| T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 7 | 80 min | 01:22Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
+| T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 7 | 80 min | 01:22Z |  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 9 | 48 min | 00:43Z |  |
 | T548 | Browser-tamper test: a changed fee, amount or ID in a form o | done | 1 | 69 min | 23:50Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 6 | 49 min | 23:13Z |  |
@@ -103,7 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T851 (lease until 2026-12-08T06:27:22Z)
+- nothing
 
 ## Last usage reading
 - {"task": "T633", "at": "2026-12-08T03:29:18Z", "cache_creation_input_tokens": 331032, "output_tokens": 80560, "cache_read_input_tokens": 12886113, "input_tokens": 269}
