@@ -128932,7 +128932,7 @@
     "T567",
     "T568"
    ],
-   "status": "IN_PROGRESS",
+   "status": "QUEUED",
    "attempts": 7,
    "slug": "journey-j2-full-core",
    "type": "build",
@@ -129232,7 +129232,15 @@
     "attempt": 8,
     "kind": "stopped",
     "at": "2026-12-08T02:39:14Z"
-   }
+   },
+   "stale_leases": [
+    {
+     "task": "T851",
+     "session": "actions-47968556701",
+     "expires": "2026-12-08T05:22:14Z",
+     "lane": "2"
+    }
+   ]
   },
   {
    "id": "T852",
@@ -162873,7 +162881,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T02:52:15Z",
+ "updated_at": "2026-12-08T02:53:25Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
