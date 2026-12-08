@@ -158,7 +158,10 @@ tests/               the Rust test-layer crates integration, security and recove
                      `tests/e2e/webserver.ts` (the config's `globalSetup`, D-958) builds and starts the stand-ins,
                      worker and web binary with `test-control` and stops them after the run (since T536 the
                      worker shares the keyed binary's environment and all three share one ID secret, and the
-                     clock-advancing journeys run last in each config's `late` project, D-4649);
+                     clock-advancing journeys run last in each config's `late` project, D-4649; since T967 it
+                     writes each captured child's role, PID and run ID beside its log and no longer echoes the
+                     raw output, and `tests/e2e/sentinel_helpers.ts` holds the TD-PRIV-02 sentinel detectors,
+                     canary fixtures and fail-closed checkpoint lifecycle, D-6905);
                      `tests/a11y/` (T053, D-1238 to D-1241) reuses that `globalSetup`, reads its page list from
                      the GET routes in app/*/src (a route with no seeded state fails), takes each route's states
                      and seed function from the shared data file `tests/a11y/page_states.ts` (T267, D-1788,

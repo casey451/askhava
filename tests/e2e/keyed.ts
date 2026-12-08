@@ -18,7 +18,7 @@
 // `confirmToWaiting` presses Confirm and pay with a good card until the server says "waiting". Fake
 // data only; no key or value is printed or logged.
 import { spawnSync } from "node:child_process";
-import { createCipheriv, createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { keyedPort, keyedSecrets } from "./webserver";
 
@@ -109,15 +109,16 @@ export function token(): { value: string; hash: string } {
 export interface Seeded { business: string; pick: string; job: string; owner: string; feeCents: number }
 
 /** The seeded homeowner: fake name, 555-01xx phone and street (PRIV-002). */
-const HOMEOWNER = { name: "Robin Fakename", phone: "+19285550163", address: "12 Sample Street" };
+export interface SeedContact { name: string; phone: string; address: string; email?: string }
+const HOMEOWNER: SeedContact = { name: "Robin Fakename", phone: "+19285550163", address: "12 Sample Street" };
 
 /** The job's homeowner: her sealed contact, her `intake.homeowner` and an open conversation on `job`. */
-function homeownerSql(job: string): string {
-  const contact = randomUUID();
+function homeownerSql(job: string, contact: string, fixture: SeedContact): string {
   const field = (column: "name" | "phone" | "address"): string =>
-    `decode('${seal("privacy.contact", column, contact, HOMEOWNER[column]).toString("hex")}', 'hex')`;
-  return `pc AS (INSERT INTO privacy.contact (id, name, phone, address)
-      VALUES ('${contact}', ${field("name")}, ${field("phone")}, ${field("address")}) RETURNING id),
+    `decode('${seal("privacy.contact", column, contact, fixture[column]).toString("hex")}', 'hex')`;
+  const email = fixture.email === undefined ? "" : `, decode('${seal("privacy.contact", "email", contact, fixture.email).toString("hex")}', 'hex')`;
+  return `pc AS (INSERT INTO privacy.contact (id, name, phone, address${email === "" ? "" : ", email"})
+      VALUES ('${contact}', ${field("name")}, ${field("phone")}, ${field("address")}${email}) RETURNING id),
     h AS (INSERT INTO intake.homeowner (contact_id, created_at) SELECT id, now() FROM pc RETURNING id),
     c AS (INSERT INTO intake.conversation (homeowner_id, job_id, language, first_inbox_id, consent_template,
       consent_sent_at, opened_at) SELECT id, '${job}', 'en', gen_random_uuid(), 'consent_first', now(), now() FROM h)`;
@@ -153,9 +154,10 @@ function ownerSql(business: string, existing: boolean, when: string): string {
  * `licenseAt` overrides only the new license check; `feeAt`, `factsAt`, and `numberAt`
  * date the fee, facts, and issued job number respectively. Sessions remain real.
  */
-export function seedPick({ business, feeCents = 2500, at, licenseAt, feeAt, factsAt, numberAt }: { business?: string; feeCents?: number; at?: string; licenseAt?: string; feeAt?: string; factsAt?: string; numberAt?: string } = {}): Seeded {
+export function seedPick({ business, feeCents = 2500, at, licenseAt, feeAt, factsAt, numberAt, homeowner }: { business?: string; feeCents?: number; at?: string; licenseAt?: string; feeAt?: string; factsAt?: string; numberAt?: string; homeowner?: SeedContact } = {}): Seeded {
   const [id, pick, job] = [business ?? randomUUID(), randomUUID(), randomUUID()];
   const owner = token();
+  const contact = randomUUID();
   const when = instantSql(at);
   const license = instantSql(licenseAt, when);
   const fee = instantSql(feeAt);
@@ -167,7 +169,7 @@ export function seedPick({ business, feeCents = 2500, at, licenseAt, feeAt, fact
       VALUES ('${job}', 'awaiting_confirm', false, ${when}, ${when}, ${when}) RETURNING id),
     f AS (INSERT INTO jobs.job_facts (job_id, seq, category, job_types, set_at)
       SELECT id, 1, 'plumbing_repair', ARRAY['leak repair'], ${facts} FROM j),
-    ${homeownerSql(job)},
+    ${homeownerSql(job, contact, homeowner ?? HOMEOWNER)},
     n AS (UPDATE jobs.job_number_next SET next = next + 1 RETURNING next - 1 AS n),
     num AS (INSERT INTO jobs.job_number (number, job_id, issued_at) SELECT n.n, j.id, ${number} FROM n, j),
     p AS (INSERT INTO picks.pick (id, job_id, business_id, quote_number, channel, status, picked_at)
@@ -175,7 +177,30 @@ export function seedPick({ business, feeCents = 2500, at, licenseAt, feeAt, fact
     INSERT INTO payments.pick_fee (pick_id, business_id, job_id, mode, kind, amount_cents, terms_version, fixed_at)
       SELECT p.id, '${id}', '${job}', t.mode, 'charged', ${String(feeCents)}, t.authorization_version, ${fee}
       FROM p, payments.fee_terms t`);
+  if (homeowner !== undefined) verifySeedContact(contact, job, homeowner);
   return { business: id, pick, job, owner: owner.value, feeCents };
+}
+
+/** Open only the explicitly seeded test contact and verify its linkage, without printing values. */
+function verifySeedContact(contact: string, job: string, fixture: SeedContact): void {
+  const linked = psql(`SELECT count(*) FROM intake.conversation c JOIN intake.homeowner h ON h.id=c.homeowner_id WHERE c.job_id='${job}' AND h.contact_id='${contact}'`);
+  if (linked !== "1") throw new Error("sentinel seed contact linkage mismatch");
+  for (const field of ["name", "phone", "address", "email"] as const) {
+    const expected = fixture[field];
+    if (expected === undefined) {
+      if (psql(`SELECT count(*) FROM privacy.contact WHERE id='${contact}' AND ${field} IS NULL`) !== "1") throw new Error(`sentinel seed ${field} unexpectedly present`);
+      continue;
+    }
+    const hex = psql(`SELECT encode(${field}, 'hex') FROM privacy.contact WHERE id='${contact}'`);
+    const bytes = Buffer.from(hex, "hex");
+    if (bytes.length < 30 || bytes.readUInt16BE(0) !== 1) throw new Error(`sentinel seed ${field} missing`);
+    const key = keyBytes(keyedSecrets().vaultKey);
+    const cipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(2, 14));
+    cipher.setAAD(Buffer.from(`privacy.contact|${field}|${contact}|v1`));
+    cipher.setAuthTag(bytes.subarray(-16));
+    const actual = Buffer.concat([cipher.update(bytes.subarray(14, -16)), cipher.final()]).toString("utf8");
+    if (actual !== expected) throw new Error(`sentinel seed ${field} mismatch`);
+  }
 }
 
 const SESSION = "__Host-askhava-session";
