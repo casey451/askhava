@@ -39,10 +39,11 @@
 //! cannot be modelled by the stand-in, so it is unproved here (D-6341); T965 (D-6858) builds a
 //! real pick through `/q/{token}/code` with the Verify double, the non-Quote kinds on
 //! `/b/a/{kind}/{object}/{token}`, an expired and another person's `/photos/{token}`, the logs
-//! of detached tasks, and closes TD-SEC-14; the SEC-033 planted-sentinel scan of rendered pages
-//! and served scripts is not built yet (D-6851: this attempt stopped at its budget; here SEC-033
-//! is held only by the issued quote and sign-in links' log controls and each cell's path check); `/c/{token}/{answer}`, `/f/{token}` and `/q/{token}/updates` are T598's
-//! (D-6871); `/b/quote/{job}/auto-confirm` and `auto_confirm` are not served before T731; the
+//! of detached tasks, and closes TD-SEC-14; T598 (D-6891) builds the SEC-033 planted-sentinel
+//! scan of rendered pages, served scripts, source maps and logged URLs, with each token's link
+//! path paired to its one page and the code-plant POST's status asserted (here SEC-033 is held
+//! only by the issued quote and sign-in links' log controls and each cell's path check); T598
+//! also holds `/c/{token}/{answer}`, `/f/{token}` and `/q/{token}/updates` (D-6871); `/b/quote/{job}/auto-confirm` and `auto_confirm` are not served before T731; the
 //! owner's `/owner/refunds/{pick}` routes sit behind the Owner door, whose refusal of a business
 //! is `door_matrix.rs`'s. Fake data only.
 
