@@ -439,10 +439,7 @@ export async function firmQuote(j: Journey, drive: Driver = MOUSE, quoters = j.b
   expect(quoters.every((b) => j.businesses.some((candidate) => candidate.id === b.id))).toBe(true);
   quoteOrder.set(j, [...quoters]);
   for (const b of j.businesses) await cardMail(j, b);
-  // A card sent the same morning as another journey's is already in that 5 p.m. digest (D-6487).
-  const listed = new RegExp(`/b/a/quote/${j.job}/[0-9a-f]+`);
-  const digests = await Promise.all(quoters.map(async (b) => (await j.control.sentEmails({ to: b.email })).some((e) => listed.test(e.text + e.html))));
-  if (!digests.every(Boolean)) await digestSlot(j.control);
+  await digestSlot(j.control);
   for (const [i, b] of quoters.entries()) await quoteFromDigest(j, b, i, drive);
   await notice(j, "first_quote");
   if (quoters.length > 1) await notice(j, "quote_update");
@@ -489,19 +486,12 @@ export async function statement(j: Journey, _drive: Driver = MOUSE): Promise<voi
   expect((await csv.text()).trimEnd()).toBe(`date,entry,job,amount\n${expected}`);
 }
 /** Separate real pick; HOLD, Away and BUSY are deferred to T960 (D-6797). */
-/**
- * A second homeowner's real faucet request to `prior`'s businesses, on `prior`'s pre-signup
- * baseline. Sent the same morning as `prior`'s, its card is in the same 5 p.m. digest, so the
- * shared clock gains no second day (D-6487); `nextDay` keeps the older one-day-later order.
- */
-export async function secondRequest(j: Journey, prior: Journey, nextDay = false): Promise<void> {
-  j.businesses = prior.businesses;
-  proof.set(j, { ...state(prior), logs: LOGS.map(logBoundary), captures: [] });
-  if (nextDay) await nextMorning(j.control);
-  await faucet(j);
-}
 export async function decline(j: Journey, prior: Journey, drive: Driver = MOUSE): Promise<void> {
-  if (j.job === "") await secondRequest(j, prior, true);
+  j.businesses = prior.businesses;
+  const before = state(prior);
+  proof.set(j, { ...before, logs: LOGS.map(logBoundary), captures: [] });
+  await nextMorning(j.control);
+  await faucet(j);
   await firmQuote(j, drive);
   await pickFirm(j, drive);
   expect(j.job).not.toBe(prior.job);
