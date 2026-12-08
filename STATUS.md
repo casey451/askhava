@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T10:53:47Z by runner f1236c2761d7 (actions).
+Updated 2026-12-08T10:54:56Z by runner 934cb593d6a5 (actions).
 
 **Building: T413 in progress since 10:45Z; 818 of 961 done; week 41% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 818 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T413 claimed 10:45Z, lease until 13:53Z; lane 2: T851 claimed 10:14Z, lease until 13:50Z
-- **Week:** 41% used, 109.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:52Z, 1 min before this update
+- **Lane:** lane 1: T413 claimed 10:45Z, lease until 13:53Z; lane 2: T851 claimed 10:14Z, lease until 13:50Z; lane 3: T633 claimed 10:54Z, lease until 13:54Z
+- **Week:** 41% used, 108.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 10:54Z, 0 min before this update
 - **Keeper:** last ran 10:34Z, next wake 10:54Z
 
 ## Needs attention
@@ -88,7 +88,7 @@ Updated 2026-12-08T10:53:47Z by runner f1236c2761d7 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-08T10:33:35Z (week)): week: 85.0M used, 109.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-24T02:03:30Z.
+- Pacing (session_reading 2026-12-08T10:33:35Z (week)): week: 85.3M used, 108.7M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-24T02:14:37Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -105,6 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T413 (lease until 2026-12-08T13:53:47Z)
 - lane 2: T851 (lease until 2026-12-08T13:50:19Z)
+- lane 3: T633 (lease until 2026-12-08T13:54:34Z)
 
 ## Last usage reading
 - {"task": "T222", "at": "2026-12-08T10:30:57Z", "cache_creation_input_tokens": 134220, "input_tokens": 99, "cache_read_input_tokens": 3030813, "output_tokens": 21157}
