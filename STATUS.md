@@ -1,27 +1,30 @@
 # Ask Hava build status
 
-Updated 2026-12-08T13:15:09Z by runner 2494f22503c7 (actions).
+Updated 2026-12-08T13:15:54Z by runner 2494f22503c7 (actions).
 
-**Building: T222 in progress since 12:38Z; 819 of 961 done; week 42% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T633 in progress since 12:43Z; 819 of 961 done; week 42% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 819 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 12:38Z, lease until 16:12Z; lane 3: T633 claimed 12:43Z, lease until 16:10Z
+- **Lane:** lane 3: T633 claimed 12:43Z, lease until 16:10Z
 - **Week:** 42% used, 107.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:13Z, 1 min before this update
+- **Last run:** 13:13Z, 2 min before this update
 - **Keeper:** last ran 11:48Z, next wake 17:28Z
 
 ## Needs attention
+- BLOCKED T222: review_missing on 2494f22503c7 (D-3728): not proven reviewed or worker-made
+(b) a1b6d3d7dca0 T222 review: D-5641 records attempt 12's post-release business-message check (DOC-ONLY): no --worker-agent transcript holds Git's `[claude/task/T222-journeys-full-variants <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 14 problem(s) on tasks still to run (+49 on DONE tasks); first: T222: stored context_pct 17% but it measures 28%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 12 | 36 min | 13:14Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 5 | 38 min | 11:33Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
 | T413 | J4 waits for its own call-back before checking the digest, a | done | 3 | 47 min | 11:33Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
 | T851 | Journey J2 full core: business sign-up through charge and st | MERGE_PENDING | 9 | 72 min | 11:27Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 11 | 22 min | 10:30Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 11 | 22 min | 10:30Z |  |
 | T560 | The pick code step never puts the typed code back in the pag | done | 1 | 64 min | 10:11Z |  |
 | T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 2 | 38 min | 09:58Z |  |
 | T974 | The runner's WIP guard matches tamper only as a whole word,  | done | 1 | 45 min | 09:53Z |  |
@@ -100,8 +103,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T222 (lease until 2026-12-08T16:12:43Z)
+- nothing
 - lane 3: T633 (lease until 2026-12-08T16:10:18Z)
 
 ## Last usage reading
-- {"task": "T633", "at": "2026-12-08T11:33:13Z", "cache_creation_input_tokens": 169073, "output_tokens": 55357, "input_tokens": 226, "cache_read_input_tokens": 14005425}
+- {"task": "T222", "at": "2026-12-08T13:14:07Z", "output_tokens": 44718, "cache_read_input_tokens": 6590407, "cache_creation_input_tokens": 360268, "input_tokens": 216}
