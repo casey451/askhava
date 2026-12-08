@@ -133,7 +133,7 @@ async function arizonaDay(control: Control): Promise<string> {
 }
 
 /** Retires the earlier fixture businesses, then makes two active HVAC businesses in her town, licensed R-39 on the latest ROC list (INT-016, INT-017). */
-function seedHvacBusinesses(day: string): void {
+function seedHvacBusinesses(day: string, at: string): void {
   rows(`UPDATE businesses.business SET status = 'removed', status_changed_at = now()
     WHERE status <> 'removed' AND id IN (SELECT business_id FROM businesses.business_name WHERE business_name LIKE 'Sample E2E Cooling %')`);
   rows(`INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
@@ -141,7 +141,7 @@ function seedHvacBusinesses(day: string): void {
   for (const n of [1, 2]) {
     const license = `ROC${String(100_000 + Math.floor(Math.random() * 899_999))}`;
     rows(`WITH b AS (INSERT INTO businesses.business (id, status, created_at, status_changed_at)
-        VALUES ('${randomUUID()}', 'active', now(), now()) RETURNING id),
+        VALUES ('${randomUUID()}', 'active', '${at}', now()) RETURNING id),
       m AS (INSERT INTO businesses.team_member (business_id, mailbox_id, is_owner, cards_and_quotes, confirm_and_billing, added_at)
         SELECT id, gen_random_uuid(), true, true, true, now() FROM b),
       w AS (INSERT INTO businesses.welcome (business_id, requested_at, sent_at) SELECT id, now(), now() FROM b),
@@ -153,7 +153,7 @@ function seedHvacBusinesses(day: string): void {
       ar AS (INSERT INTO licensing.agency_record (import_id, source, list_date, license_number, class_code, status)
         SELECT li.id, 'roc', li.list_date, '${license}', 'R-39', 'active' FROM li)
       INSERT INTO licensing.license_check (business_id, source, license_number, list_date, status, checked_at)
-        SELECT b.id, 'roc', '${license}', li.list_date, 'active', now() FROM b, li`);
+        SELECT b.id, 'roc', '${license}', li.list_date, 'active', '${at}' FROM b, li`);
   }
 }
 
@@ -247,7 +247,7 @@ async function verifyStarts(phone: string): Promise<string[]> {
 const state = { since: "", conversation: "", contact: "", path: "", job: "", chat: { from: HOMEOWNER, contact: "", seen: new Set<string>() } satisfies Chat };
 
 test("J1 step 1 CON-005 CON-031 INT-002 D-419: the first text is the consent; the consent text is queued once, no 911 text, no reply asked", async ({ control }) => {
-  seedHvacBusinesses(await arizonaDay(control));
+  seedHvacBusinesses(await arizonaDay(control), await control.now());
   state.since = now();
   const sid = `SM${randomBytes(16).toString("hex")}`;
   expect(await textIn(HOMEOWNER, "AC blowing warm air", sid)).toBe(200);
@@ -344,7 +344,7 @@ test("J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again
 });
 
 test("J1 variant CON-009 CON-012 CON-028: STOP after quotes arrive; the one confirmation, then no further text; the job and its quote page go on", async ({ page, control }) => {
-  seedHvacBusinesses(await arizonaDay(control));
+  seedHvacBusinesses(await arizonaDay(control), await control.now());
   const { chat, conversation } = await open(control, "+19285550146", "AC blowing warm air");
   for (const reply of REPLIES) await say(control, chat, reply);
   const job = rows(`SELECT job_id FROM intake.conversation WHERE id = '${conversation}'`)[0]?.[0] ?? "";
