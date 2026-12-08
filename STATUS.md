@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T01:56:23Z by runner ba1dce11e6e5 (actions).
+Updated 2026-12-08T01:56:43Z by runner d6ae1df39b4b (actions).
 
 **Building: T222 in progress since 01:54Z; 815 of 955 done; week 36% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-08T01:56:23Z by runner ba1dce11e6e5 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T222 claimed 01:54Z, lease until 04:55Z
 - **Week:** 36% used, 122.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:55Z, 0 min before this update
+- **Last run:** 01:56Z, 0 min before this update
 - **Keeper:** last ran 01:43Z, next wake 02:03Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-08T01:56:23Z by runner ba1dce11e6e5 (actions).
 1. browser_tamper.rs:1792-1796 (used ~1880): SEC-033 leak() deletes each token's own link path from every page and script, not only from that token's own page; a bearer link on the wrong page passes. Pair each token's allowed path with the one page where it may appear; any copy elsewhere is a leak. D-6851 sentence must match.
 2. sec_033_planted_sentinels_absent_from_pages_scripts_and_logs (line 1824) has 77 code lines and td_sec_14_action_link_used_and_state_forbidden (line 1284) has 53: split into h; split the task or fix the plan, then run `python3 -m runner --requeue T633 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 15 problem(s) on tasks still to run (+49 on DONE tasks); first: T222: stored context_pct 17% but it measures 27%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 11% but it measures 17%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
