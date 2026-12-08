@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T10:34:30Z by runner 59114321e00c (actions).
+Updated 2026-12-08T10:43:35Z by runner 82ed443f3261 (actions).
 
 **Building: T851 in progress since 10:14Z; 817 of 961 done; week 41% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 817 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T851 claimed 10:14Z, lease until 13:27Z
+- **Lane:** lane 2: T851 claimed 10:14Z, lease until 13:43Z
 - **Week:** 41% used, 109.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:34Z, 0 min before this update
+- **Last run:** 10:35Z, 8 min before this update
 - **Keeper:** last ran 10:34Z, next wake 10:54Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-08T10:34:30Z by runner 59114321e00c (actions).
 (a) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --reviewer-agent transcript on claude-opus-5-5 ends in `REVIEW-VERDICT: APPROVED a070d66ef0401008c1bdb59406ab6ad5041ab52a` with its own `git rev-parse HEAD` result
 (b) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --worker-agent transcript holds Git's `[claude/task/T222-journeys-full-variants <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+49 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -53,7 +53,6 @@ Updated 2026-12-08T10:34:30Z by runner 59114321e00c (actions).
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | done | 6 | 68 min | 12:33Z | PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md |
 | T863 | portals and site: the pick code goes by email when texting i | done | 7 | 63 min | 11:30Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 6 | 55 min | 11:25Z |  |
-| T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 5 | 6 min | 10:38Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -105,7 +104,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T851 (lease until 2026-12-08T13:27:27Z)
+- lane 2: T851 (lease until 2026-12-08T13:43:35Z)
 
 ## Last usage reading
 - {"task": "T222", "at": "2026-12-08T10:30:57Z", "cache_creation_input_tokens": 134220, "input_tokens": 99, "cache_read_input_tokens": 3030813, "output_tokens": 21157}
