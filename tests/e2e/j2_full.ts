@@ -379,9 +379,11 @@ export async function faucet(j: Journey, _drive: Driver = MOUSE): Promise<void> 
   await start(j, "I bought a new kitchen faucet and need someone to put it in");
   const b = j.businesses[0];
   if (!b) throw new Error("missing signed-up business");
-  const countTemplate = j.businesses.length === 1 ? "coverage_count_one" : "coverage_count_many";
-  const got = await say(j, "86403", [countTemplate, "how_soon"]);
-  expect(got.some((m) => m.template === "how_soon")).toBe(true);
+  await text(j, "86403");
+  const got = (await messages(j)).filter((m) => !j.seen.has(m.id));
+  got.forEach((m) => j.seen.add(m.id));
+  const countTemplate = got.find((m) => m.template.startsWith("coverage_count_"))?.template;
+  expect(got.map((m) => m.template).sort()).toEqual([countTemplate ?? "coverage_count", "how_soon"].sort());
   j.job = jobOf(j);
   const answers = ["2", "1", "5", "1", "1"];
   const questions = [/What is it about/, /Where is the water/, /water shut off/, /What kind of floor/, /Anything else/];
@@ -394,7 +396,14 @@ export async function faucet(j: Journey, _drive: Driver = MOUSE): Promise<void> 
   await text(j, `${j.name} ${j.address}`);
   await notice(j, "card_shown");
   await text(j, "SEND");
-  await expect.poll(() => psql(`SELECT business_id FROM quotes.job_card WHERE job_id='${j.job}' ORDER BY business_id`), { timeout: 30_000 }).toBe(j.businesses.map((c) => c.id).sort().join("\n"));
+  const ours = j.businesses.map((c) => c.id);
+  const cards = () => psql(`SELECT business_id FROM quotes.job_card WHERE job_id='${j.job}'`).split("\n").filter(Boolean);
+  await expect.poll(() => ours.every((id) => cards().includes(id)), { timeout: 30_000 }).toBe(true);
+  // Bystanders: other specs' active businesses in a full run get the card too (no per-trade cap); each is a real business row.
+  const sent = cards();
+  expect(new Set(sent).size).toBe(sent.length);
+  expect(psql(`SELECT count(*) FROM businesses.business WHERE status='active' AND id IN ('${sent.join("','")}')`)).toBe(String(sent.length));
+  expect(countTemplate).toBe(sent.length === 1 ? "coverage_count_one" : "coverage_count_many");
   await notice(j, "request_out");
 }
 /** CARD-022: next 5 p.m. in Arizona, always advance, never rewind. */
