@@ -16043,3 +16043,4 @@
 - 2026-12-08T09:21:10Z runner 439c620089e9 (actions): {"T413": "QUEUED -> IN_PROGRESS"}; T413 estimated 348k tokens (calibrated); week has 112.7M left (no five-hour budget, D-3056) after 1.3M still running in another lane (session_reading 2026-12-08T09:11:46Z (week)); claimed
 - 2026-12-08T09:21:49Z runner 439c620089e9 (actions): {}
 - 2026-12-08T09:23:53Z runner 439c620089e9 (actions): {}
+- 2026-12-08T09:28:41Z runner 59114321e00c (manual): {"T222": "BLOCKED -> QUEUED"}
