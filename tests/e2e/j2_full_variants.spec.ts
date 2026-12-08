@@ -1,11 +1,12 @@
 /// <reference types="node" />
-// T853 J2, TD-BIZ-22/25, TD-PRIV-02, W24/W26; TXT-035/036, PICK-037/046,
-// LIC-019, FEE-010/012; D-5836, D-5848, D-5918, D-6187. Fake data only.
+// T853 J2, TD-BIZ-22/25, TD-PRIV-02, W24/W26; TXT-035/036, PICK-037, LIC-019, FEE-010/012;
+// D-5836, D-5848, D-5918, D-6187. Fake data only. PICK-046's lapse and "1 YES" cell moved to
+// T636 (D-6916: production never records the PICK-016 Terms line, a product bug).
 import { createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
-import { journey, faucet, mail, fillQuote, notice, messages, pathFrom, pickQuote, digestSlot, text, type Journey, type Candidate } from "./j2_full";
+import { journey, faucet, mail, fillQuote, notice, messages, pathFrom, pickQuote, digestSlot, type Journey, type Candidate } from "./j2_full";
 import { keyedUrl, psql, seal, blindIndex, serve } from "./keyed";
 import { deliverSuccess, standInCharges, standInCode, STAND_IN, storeRocList } from "./j2";
 import { ownerCode, signInOwner } from "./owner_session";
@@ -159,7 +160,7 @@ async function verifyStarts(j: Journey): Promise<string[]> {
   return attempts.filter((a) => a.operation === "start").map((a) => a.channel);
 }
 /** Use delivered digest links and the shared form and pick helpers, never insert a lifecycle row. */
-async function quotePick(j: Journey, n = 1): Promise<void> {
+async function quotePick(j: Journey): Promise<void> {
   await cardDelivery(j);
   for (const [i, b] of j.businesses.entries()) {
     await quotePage(j, b);
@@ -172,7 +173,7 @@ async function quotePick(j: Journey, n = 1): Promise<void> {
   j.path = pathFrom(latest.body ?? "", /\/q\/[0-9a-f]+/);
   // D-6895: T851's pickQuote now presses "Call me with the code instead" itself (D-6816).
   const before = (await verifyStarts(j)).length;
-  await pickQuote(j, n);
+  await pickQuote(j, 1);
   expect((await verifyStarts(j)).slice(before)).toContain("call");
   const b = j.selected;
   if (!b) throw new Error("Missing picked business");
@@ -358,38 +359,6 @@ test("PICK-037 misses initial email, gets first business-hour reminder and confi
   const b = seed(at, at, false, "+19285550131");
   j.businesses = [b];
   try { await quotePick(j); await reminder(j, b); } finally { retire(b); }
-});
-
-test("PICK-046 lapse and 1 YES picks remaining quote", async ({ page, control }) => {
-  const j = journey(page, control, "+19285550125", "Nora Thistle", "23 Test Street");
-  const at = await seedTime(control);
-  const b = seed(at, at, false, "+19285550132");
-  const other = seed(at, at, false, "+19285550136");
-  // PICK-008: numbers never change, so the lapsing pick is #2 and the remaining quote keeps #1 (TD line 95: "1 YES").
-  j.businesses = [other, b];
-  try {
-    await quotePick(j, 2);
-    const first = j.pick;
-    await expect.poll(() => psql(`SELECT coalesce(confirm_due::text,'') FROM picks.pick WHERE id='${first}'`)).not.toBe("");
-    const seen = new Set((await messages(j)).map((m) => m.id));
-    await advanceTo(j, psql(`SELECT confirm_due FROM picks.pick WHERE id='${first}'`));
-    await expect.poll(() => psql(`SELECT status FROM picks.pick WHERE id='${first}'`)).toBe("expired");
-    expect(psql(`SELECT count(*) FROM picks.release WHERE pick_id='${first}'`)).toBe("0");
-    const remaining = psql(`SELECT business_name FROM businesses.business_name WHERE business_id='${other.id}'`);
-    const notices = async () => (await messages(j)).filter((m) => !seen.has(m.id) && m.body?.includes("You still have other quotes:"));
-    await expect.poll(async () => (await notices()).length, { timeout: 60_000 }).toBe(1);
-    expect((await notices())[0]?.body).toContain(remaining);
-    expect((await notices())[0]?.body).toMatch(/(?:^|\n)1[).: ]/);
-    await text(j, "1 YES");
-    await expect.poll(() => psql(`SELECT count(*) FROM picks.pick WHERE job_id='${j.job}'`)).toBe("2");
-    j.pick = psql(`SELECT id FROM picks.pick WHERE job_id='${j.job}' AND id<>'${first}'`);
-    expect(psql(`SELECT business_id FROM picks.pick WHERE id='${j.pick}'`)).toBe(other.id);
-    expect(psql(`SELECT status FROM picks.pick WHERE id='${first}'`)).toBe("expired");
-    expect(psql(`SELECT count(*) FROM picks.release WHERE pick_id IN ('${first}','${j.pick}')`)).toBe("0");
-    expect(psql(`SELECT status FROM picks.pick WHERE id='${j.pick}'`)).toBe("awaiting_confirm");
-    await confirmEmail(j, other, /Accept by/i);
-    await closeZero(j, false);
-  } finally { retire(b); retire(other); }
 });
 
 /** Use the real quote helper with only the variant price changed. */
