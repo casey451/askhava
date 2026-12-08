@@ -152714,7 +152714,13 @@
     6854,
     6855
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-08T10:56:40Z",
+     "attempt": 5,
+     "note": "start; done: helper refactor for T633 cells; next: port IMPL-BJ cells; tests: not run; turns: 20"
+    }
+   ],
    "reason": null,
    "last_failure": "Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; browser_tamper 62/62 and askhava-portals 160/160 pass. Not run on this head: cargo clippy --workspace, bash scripts/prehandin.sh, bash scripts/prehandin.sh --ally, and a new reviewer over the fix. Worker's report opens: PLAN GAP: remaining cells: /c/{token}/{answer}, /f/{token}, /q/{token}/updates (no task holds them). Out-of-ownership edit: app/portals/templates/pick_code.html (value=\"{{ code }}\" -> value=\"\", a real SEC-033 leak the scan found; logged D-6852); the doc comment at app/portals/src/pick_flow.rs:1305 no longer holds for the code field. Lines over 100 chars at browser_tamper.rs 25, 1512, 1908 may trip prehandin.\nre-queued after plan fix D-6871: D-6871 merged (#1940): T633 waits on T974 (WIP guard fix) and T560 (pick code not re-rendered); then D-6857's scope with the four review fixes",
    "history": [
@@ -163863,7 +163869,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T10:55:41Z",
+ "updated_at": "2026-12-08T10:56:40Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -163961,7 +163967,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "f1236c2761d78268aa9089c427d6412e85edb475",
+ "runner_sha": "934cb593d6a5ea653cc1bbeb66ccd0cb03063fea",
  "starter": "actions",
  "smoke_runs": [
   {
