@@ -153505,7 +153505,13 @@
     6901,
     6902
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-08T17:13:23Z",
+     "attempt": 2,
+     "note": "fix two review findings; done: unique request id control, verify count assert; next: clippy, prehandin; tests: 65 pass; turns: 12"
+    }
+   ],
    "reason": null,
    "last_failure": "Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab.\n1. tests/integration/tests/browser_tamper.rs:2365 (doc :2334): positive control log.contains(\"/photos/{token}\") matches lines other parallel tests log; use a unique x-request-id and require one line with that id and the route template.\n2. tests/integration/tests/browser_tamper.rs:2035 (keyed_pick_cancelled, called at :1964): Verify double send count not asserted after cancelled-job cells; assert verify.0 is still 1.\nWorker work otherwise complete: 65 browser_tamper tests pass, prehandin green.\nre-queued after plan fix D-6904: D-6904 merged (#1958): attempt 2 fixes the two review findings from claude/wip/T965-a1",
    "history": [
@@ -164643,7 +164649,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T17:11:09Z",
+ "updated_at": "2026-12-08T17:13:23Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -164741,7 +164747,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "276ce79e5ff34d594d3db867b1b8a0a620bf6c8b",
+ "runner_sha": "82864844bb300452a5b2e64ec5546d27ed82d4d1",
  "starter": "actions",
  "smoke_runs": [
   {
