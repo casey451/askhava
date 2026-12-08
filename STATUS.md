@@ -1,23 +1,22 @@
 # Ask Hava build status
 
-Updated 2026-12-08T01:56:59Z by runner d6ae1df39b4b (actions).
+Updated 2026-12-08T02:09:53Z by runner 603cabd258dc (manual).
 
-**Building: T222 in progress since 01:54Z; 815 of 955 done; week 36% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T222 in progress since 01:54Z; 815 of 956 done; week 36% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 815 of 955 build tasks (owner gates not counted)
+- **Tasks done:** 815 of 956 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T222 claimed 01:54Z, lease until 04:55Z
 - **Week:** 36% used, 122.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:56Z, 0 min before this update
+- **Last run:** 01:57Z, 12 min before this update
 - **Keeper:** last ran 01:56Z, next wake 04:57Z
 
 ## Needs attention
-- BLOCKED T851: over budget: T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486). Not done: green full e2e run with j2_full passing, bash scripts/prehandin.sh and --ally rerun (Cargo.lock changed). Local setup: npm ci, npx playwright install chromium, npm run build (do not commit app/portals/static/*.js), recreate askhava_ci via DATABASE_URL.; split the task or fix the plan, then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T633: over budget: Reviewer findings at head d5f9e1dabde060704ae3ea1fe1573ec794982ae4 (REVIEW-VERDICT: FINDINGS):
 1. browser_tamper.rs:1792-1796 (used ~1880): SEC-033 leak() deletes each token's own link path from every page and script, not only from that token's own page; a bearer link on the wrong page passes. Pair each token's allowed path with the one page where it may appear; any copy elsewhere is a leak. D-6851 sentence must match.
 2. sec_033_planted_sentinels_absent_from_pages_scripts_and_logs (line 1824) has 77 code lines and td_sec_14_action_link_used_and_state_forbidden (line 1284) has 53: split into h; split the task or fix the plan, then run `python3 -m runner --requeue T633 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 11% but it measures 17%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -60,7 +59,7 @@ Updated 2026-12-08T01:56:59Z by runner d6ae1df39b4b (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 461 of 736 (62.6%) · partial 268 · unstarted 7
-**Tasks merged (throughput only):** 815 of 955
+**Tasks merged (throughput only):** 815 of 956
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
