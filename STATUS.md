@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T01:43:45Z by runner d6ae1df39b4b (manual).
+Updated 2026-12-08T01:44:25Z by runner b185f734debc (actions).
 
 **Idle since 01:41Z; 815 of 955 done; week 36% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-08T01:43:45Z by runner d6ae1df39b4b (manual).
 - **Lane:** idle since 01:41Z (no task in progress)
 - **Week:** 36% used, 121.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 01:43Z, 0 min before this update
-- **Keeper:** last ran 01:38Z, next wake 04:39Z
+- **Keeper:** last ran 01:43Z, next wake 02:03Z
 
 ## Needs attention
 - BLOCKED T851: over budget: T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486). Not done: green full e2e run with j2_full passing, bash scripts/prehandin.sh and --ally rerun (Cargo.lock changed). Local setup: npm ci, npx playwright install chromium, npm run build (do not commit app/portals/static/*.js), recreate askhava_ci via DATABASE_URL.; split the task or fix the plan, then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-6028)
