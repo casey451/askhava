@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T03:30:09Z by runner 1ffd8d5ab188 (actions).
+Updated 2026-12-08T03:31:03Z by runner 603cabd258dc (actions).
 
 **Building: T851 in progress since 02:53Z; 815 of 956 done; week 37% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-08T03:30:09Z by runner 1ffd8d5ab188 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T851 claimed 02:53Z, lease until 06:27Z
 - **Week:** 37% used, 121.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:29Z, 0 min before this update
-- **Keeper:** last ran 02:56Z, next wake 05:56Z
+- **Last run:** 03:30Z, 0 min before this update
+- **Keeper:** last ran 03:31Z, next wake 06:30Z
 
 ## Needs attention
 - BLOCKED T222: session ended without handing in
@@ -17,7 +17,7 @@ Updated 2026-12-08T03:30:09Z by runner 1ffd8d5ab188 (actions).
 1. SEC-033 phone check misses formatted phones (browser_tamper.rs, sentinels, ~line 1955): only +19285550181 and 9285550181 are checked; app formats phones as (928) 555-0100 (app/site/src/pages.rs:839, WEB-017). Fix: also check 555-0181 or the (928) 555-0181 and 928-555-0181 forms for each phone, and add a case to sec_033_leak_finds_every_copy_outside_its_readback.
 2. refuses_request (~lines 1096-1105): zero-event and raw-path log checks pass on an empty capture. Fix: first assert the capture holds at least one line for this request (positive control).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 9 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 17% but it measures 23%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
