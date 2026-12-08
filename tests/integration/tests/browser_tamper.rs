@@ -58,7 +58,7 @@ use askhava_adapters::api::{
 };
 use askhava_businesses::api::{
     AccountStatus, Acting, Checks, Event, NewComplaint, Roles, add_member, add_owner, apply,
-    record_complaint,
+    record_complaint, record_session_step_up,
 };
 use askhava_core::api::{
     ClientIpPolicy, Guarded, IdSecret, LinkKind, LinkSalt, ManualClock, Settings, SystemClock,
@@ -79,13 +79,13 @@ use askhava_payments::api::{
     AUTHORIZATION_TEXT, BusinessId, IntentStripe, StripeAccount, StripeWebhook,
     accept_authorization, ensure_customer, fee_terms_in_force,
 };
-use askhava_picks::api::{PagePick, page_pick};
+use askhava_picks::api::{HoldAsk, PagePick, page_pick};
 use askhava_portals::api::{
     ActionKind, ActionTarget, ApprovalSecret, ConfirmRoute, ConfirmSettings, CookieJar,
     PickCodeKeys, PortalsError, Realm, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn,
-    SignInAddress, SignInMail, confirm_routes, csrf_token, current_session, ensure_pre_session,
-    mint_action_link, open_action_link, pick_flow_routes, quote_page_routes, signin_post,
-    signin_request, start_session, use_action_link,
+    SignInAddress, SignInMail, business_principal, confirm_routes, csrf_token, current_session,
+    ensure_pre_session, mint_action_link, open_action_link, pick_flow_routes, quote_page_routes,
+    signin_post, signin_request, start_session, use_action_link,
 };
 use askhava_privacy::api::{NewContact, Vault, store_contact};
 use askhava_quotes::api::{
@@ -2049,4 +2049,218 @@ async fn keyed_pick_cancelled(pool: &PgPool, c: &Counted, business: Uuid, jar: &
         picks_of(pool, job).await.is_empty(),
         "no pick on a cancelled job"
     );
+}
+
+/// The non-Quote action kinds (D-6858), each with the object its link names: the pick for
+/// Confirm, Hold and Ask about a charge, the business for the rest.
+const OTHER_KINDS: [ActionKind; 9] = [
+    ActionKind::Confirm,
+    ActionKind::Hold,
+    ActionKind::AskCharge,
+    ActionKind::Away,
+    ActionKind::Pause,
+    ActionKind::Resume,
+    ActionKind::Busy,
+    ActionKind::LinkPhone,
+    ActionKind::Approve,
+];
+
+/// `side`'s pick of its quote, made on the page, and the object a `kind` link of `side` names.
+async fn kind_object(pool: &PgPool, side: &LinkSide, kind: ActionKind) -> Uuid {
+    if !matches!(
+        kind,
+        ActionKind::Confirm | ActionKind::Hold | ActionKind::AskCharge
+    ) {
+        return side.by.business;
+    }
+    let sql = "SELECT id FROM picks.pick WHERE job_id = $1";
+    let found: Option<Uuid> = sqlx::query_scalar(sql)
+        .bind(side.job)
+        .fetch_optional(pool)
+        .await
+        .expect("pick");
+    if let Some(pick) = found {
+        return pick;
+    }
+    let mut tx = pool.begin().await.expect("tx");
+    let made = page_pick(&mut tx, (side.job, false), 1, Actor::System, now()).await;
+    tx.commit().await.expect("commit");
+    let PagePick::Picked(pick) = made.expect("pick") else {
+        panic!("no pick")
+    };
+    pick
+}
+
+/// A `kind` link of `side`'s owner on `object`, working until `ends`; its raw token.
+async fn kind_token(
+    pool: &PgPool,
+    side: &LinkSide,
+    (kind, object): (ActionKind, Uuid),
+    ends: Timestamp,
+) -> String {
+    let mut db = pool.acquire().await.expect("db");
+    let target = ActionTarget {
+        kind,
+        object,
+        member: side.by.member,
+        business: side.by.business,
+    };
+    let hold = HoldAsk {
+        by: Roles::new(true, true).expect("roles"),
+        emergency: false,
+        held: false,
+        away_delayed: false,
+    };
+    let span = (ends - SignedDuration::from_hours(2), ends);
+    let link = mint_action_link(&mut db, target, Some(hold), span).await;
+    let link = link.expect("minted");
+    link.expose_secret()
+        .rsplit('/')
+        .next()
+        .expect("token")
+        .to_owned()
+}
+
+/// Whether the `kind` link `token` on `object` is still unused and unexpired.
+async fn kind_open(pool: &PgPool, (kind, object): (ActionKind, Uuid), token: &str) -> bool {
+    let mut db = pool.acquire().await.expect("db");
+    open_action_link(&mut db, (kind, object), token, now())
+        .await
+        .is_ok()
+}
+
+/// Records `side`'s owner as having passed a step-up code in her session now (SEC-038), so the
+/// Approve `POST` reads its token.
+async fn stepped_up(pool: &PgPool, side: &LinkSide) {
+    let mut db = pool.acquire().await.expect("db");
+    let who = business_principal(&mut db, &side.jar, now()).await;
+    let session = who.expect("read").expect("signed in").session();
+    let step = record_session_step_up(&mut db, side.by, session, now()).await;
+    step.expect("step-up");
+}
+
+/// The `POST` body a `kind` link's page sends.
+fn kind_body(kind: ActionKind) -> &'static str {
+    match kind {
+        ActionKind::Away => "&hours=2",
+        ActionKind::Busy => "&days=3",
+        _ => "",
+    }
+}
+
+/// TD-SEC-14, SEC-033 (D-6858): for every non-Quote kind on `/b/a/{kind}/{object}/{token}`,
+/// the owner signed in, another business's token on her own object, her own token on the other
+/// business's object, an unknown and an expired token are refused on GET and POST, change
+/// nothing and use no link; her own live link's page is the positive control.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_other_kinds_foreign_unknown_and_expired(pool: PgPool) {
+    let x = link_side(&pool, "+19285550164").await;
+    let y = link_side(&pool, "+19285550165").await;
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    stepped_up(&pool, &x).await;
+    let (ahead, ago) = (
+        now() + SignedDuration::from_hours(1),
+        now() - SignedDuration::from_hours(1),
+    );
+    for kind in OTHER_KINDS {
+        let (mine, theirs) = (
+            kind_object(&pool, &x, kind).await,
+            kind_object(&pool, &y, kind).await,
+        );
+        let own = kind_token(&pool, &x, (kind, mine), ahead).await;
+        let foreign = kind_token(&pool, &y, (kind, theirs), ahead).await;
+        let expired = kind_token(&pool, &x, (kind, mine), ago).await;
+        let slug = kind.slug();
+        let cells = [
+            (mine, foreign.as_str()),
+            (theirs, own.as_str()),
+            (mine, UNKNOWN_LINK),
+            (mine, expired.as_str()),
+        ];
+        for method in [Method::GET, Method::POST] {
+            for (object, token) in cells {
+                let path = format!("/b/a/{slug}/{object}/{token}");
+                let at = (&method, path.as_str());
+                link_refuses(&c, &pool, at, (&x.jar, kind_body(kind)), (404, None)).await;
+            }
+        }
+        let path = format!("/b/a/{slug}/{mine}/{own}");
+        let good = send(&c.app, (&Method::GET, &path), &x.jar, "").await;
+        assert_eq!(good.status, 200, "{slug}: own link opens");
+        assert!(
+            kind_open(&pool, (kind, mine), &own).await,
+            "{slug}: own link kept"
+        );
+        assert!(
+            kind_open(&pool, (kind, theirs), &foreign).await,
+            "{slug}: their link kept"
+        );
+    }
+}
+
+/// A refused `POST` of `side`'s own live `kind` link on `object` with `body`, answering `status`
+/// with no event: it changes nothing and leaves the link unused, but for Confirm, whose `POST`
+/// uses its link to send her to the Confirm page (a 303), where the pick's state is judged.
+async fn kind_refused(
+    (c, pool): (&Counted, &PgPool),
+    side: &LinkSide,
+    (kind, object, token): (ActionKind, Uuid, &str),
+    (body, status): (&str, u16),
+) {
+    let path = format!("/b/a/{}/{object}/{token}", kind.slug());
+    let at = (&Method::POST, path.as_str());
+    link_refuses(c, pool, at, (&side.jar, body), (status, None)).await;
+    let kept = kind_open(pool, (kind, object), token).await;
+    assert!(kept || kind == ActionKind::Confirm, "{path}: link used");
+}
+
+/// TD-SEC-14 (D-6858): her own live link of each non-Quote kind on an object whose state forbids
+/// the step (her pick's job cancelled; Resume while not paused, Pause while paused; Away and Busy
+/// beyond their limits; no phone waiting to link or approve) is refused, changes nothing and
+/// stays unused; her own Pause is the positive control.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_other_kinds_state_forbidden(pool: PgPool) {
+    let x = link_side(&pool, "+19285550166").await;
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    stepped_up(&pool, &x).await;
+    let ahead = now() + SignedDuration::from_hours(1);
+    let mut links = Vec::new();
+    for kind in OTHER_KINDS {
+        let object = kind_object(&pool, &x, kind).await;
+        links.push((
+            kind,
+            object,
+            kind_token(&pool, &x, (kind, object), ahead).await,
+        ));
+    }
+    let mut db = pool.acquire().await.expect("db");
+    let gone = (JobStatus::AwaitingConfirm, JobStatus::Cancelled);
+    let moved = move_to(&mut db, x.job, gone, now(), Actor::System).await;
+    assert_eq!(moved.expect("cancelled"), Guarded::Applied(()));
+    drop(db);
+    let refused = [
+        ("", 303),
+        ("", 409),
+        ("", 404),
+        ("&hours=9999", 422),
+        // Pause: its control and its refusal while paused follow the loop.
+        ("", 409),
+        ("", 409),
+        ("&days=999", 422),
+        ("", 409),
+        ("", 404),
+    ];
+    for ((kind, object, token), cell) in links.iter().zip(refused) {
+        if *kind == ActionKind::Pause {
+            continue;
+        }
+        kind_refused((&c, &pool), &x, (*kind, *object, token), cell).await;
+    }
+    let (pause, business) = (ActionKind::Pause, x.by.business);
+    let own = kind_token(&pool, &x, (pause, business), ahead).await;
+    let path = format!("/b/a/pause/{business}/{own}");
+    let good = send(&c.app, (&Method::POST, &path), &x.jar, "").await;
+    assert_eq!(good.status, 200, "own Pause control");
+    let again = kind_token(&pool, &x, (pause, business), ahead).await;
+    kind_refused((&c, &pool), &x, (pause, business, &again), ("", 409)).await;
 }
