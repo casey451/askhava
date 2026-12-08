@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T07:48:00Z by runner 1a56050b0e61 (manual).
+Updated 2026-12-08T07:59:59Z by runner 31ebbea55718 (actions).
 
 **Building: T973 in progress since 07:10Z; 815 of 960 done; week 39% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-08T07:48:00Z by runner 1a56050b0e61 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T973 claimed 07:10Z, lease until 10:34Z
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:34Z, 13 min before this update
+- **Last run:** 07:48Z, 11 min before this update
 - **Keeper:** last ran 06:19Z, next wake 06:39Z
 
 ## Needs attention
@@ -49,7 +49,6 @@ Updated 2026-12-08T07:48:00Z by runner 1a56050b0e61 (manual).
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 5 | 6 min | 10:38Z |  |
 | T863 | portals and site: the pick code goes by email when texting i | check_failed | 6 | 83 min | 08:39Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 4 | 44 min | 08:05Z |  |
-| T119 | Journey J4 (vendor outage), with closing checks | check_failed | 5 | 90 min | 07:54Z |  |
 
 ### Plan and harness merges on main
 - none
