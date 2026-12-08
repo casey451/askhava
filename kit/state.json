@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T853",
+ "current": "T532",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -83174,13 +83174,13 @@
     "T851",
     "T973"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "journeys-full-keyboard",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-08T19:06:27Z",
-   "lane": "3",
+   "attempt_started_at": "2026-12-08T19:53:00Z",
+   "lane": "1",
    "decision_ids": [
     6917,
     6918,
@@ -83188,28 +83188,7 @@
     6920,
     6921
    ],
-   "progress": [
-    {
-     "at": "2026-12-08T19:19:59Z",
-     "attempt": 1,
-     "note": "worker done; done: spec committed; next: suites then review; tests: tsc ok, playwright not run; turns: 21"
-    },
-    {
-     "at": "2026-12-08T19:23:51Z",
-     "attempt": 1,
-     "note": "reviewing T532 spec; found duplicate call-offer press in keyboard wrapper"
-    },
-    {
-     "at": "2026-12-08T19:25:44Z",
-     "attempt": 1,
-     "note": "review round 1 findings; done: worker+reviewer1; next: fix-round worker; tests: tsc ok; turns: 2"
-    },
-    {
-     "at": "2026-12-08T19:28:41Z",
-     "attempt": 1,
-     "note": "fix round done; done: fix committed; next: suites then reviewer 2; tests: tsc ok; turns: 3"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer 2 on head 93b0614b32be5006bf753fc3b10e5b8f568d4dcb: REVIEW-VERDICT: FINDINGS.\ntests/a11y/j_full_keyboard.spec.ts:155 (with :146-152): the check that one Verify call started (starts(...) == [\"call\"]) runs via settle() at the start of the driver's next press/choose/type, which is before the shared step's own call-offer press (j1_full.ts:506, j2_full.ts:184), so it sees [] and fails J1 and J2 every time. Fix: in press, take owed before pressing, run j1.KEYBOARD.press(target), then assert slice(before.length) == [\"call\"] (ideally also check the target is the call-offer button); choose/type may keep the check as a backstop. Round-1 findings: double press fixed, radio-group Tab stop (finding 2) fixed.",
    "history": [
     {
@@ -165151,7 +165130,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T19:51:08Z",
+ "updated_at": "2026-12-08T19:53:27Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -165249,17 +165228,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "eb0442b97cbcb020bf4867ed075ce9f7ee6cfb9a",
+ "runner_sha": "97be7aadeb1f3e8ce6b7a41533f7431df0748bc2",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "49f8534961c117526fb5be93320a9fbdd8aa42e0",
-   "ok": true,
-   "at": "2026-12-08T10:14:45Z",
-   "why": "start routine (ancestry reuse of 1a56050b0e61, 2026-12-08T07:10:53Z)",
-   "reused": "2026-12-08T07:10:53Z",
-   "base": "1a56050b0e619d48c38bce52737a1c2ffdd259be"
-  },
   {
    "sha": "934cb593d6a5ea653cc1bbeb66ccd0cb03063fea",
    "ok": true,
@@ -165408,24 +165379,32 @@
    "why": "start routine (ancestry reuse of 276ce79e5ff3, 2026-12-08T16:35:20Z)",
    "reused": "2026-12-08T16:35:20Z",
    "base": "276ce79e5ff34d594d3db867b1b8a0a620bf6c8b"
+  },
+  {
+   "sha": "dc28d1910a6e7a97b41f7b513bfa2868ec40eb73",
+   "ok": true,
+   "at": "2026-12-08T19:53:00Z",
+   "why": "start routine (ancestry reuse of 276ce79e5ff3, 2026-12-08T16:35:20Z)",
+   "reused": "2026-12-08T16:35:20Z",
+   "base": "276ce79e5ff34d594d3db867b1b8a0a620bf6c8b"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T853 estimated 930k tokens (calibrated); week has 95.9M left (no five-hour budget, D-3056) after 2.1M still running in another lane (session_reading 2026-12-08T19:40:26Z (week)); claimed",
-  "at": "2026-12-08T19:48:07Z",
+  "last": "T532 estimated 955k tokens (calibrated); week has 94.9M left (no five-hour budget, D-3056) after 3.1M still running in another lane (session_reading 2026-12-08T19:40:26Z (week)); claimed",
+  "at": "2026-12-08T19:53:00Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 98138570,
+    "used": 99068373,
     "budget": 194000000,
-    "left": 95861430,
+    "left": 94931627,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
   "remaining_estimate": 435339932,
-  "projected_finish": "2026-12-24T12:47:51Z"
+  "projected_finish": "2026-12-24T12:52:44Z"
  },
  "main_red_history": [
   {
