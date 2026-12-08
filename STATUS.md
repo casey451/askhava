@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T04:58:53Z by runner 68378e4aa11f (actions).
+Updated 2026-12-08T04:59:12Z by runner df943913cdb5 (actions).
 
 **Idle since 04:57Z; 815 of 957 done; week 38% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,14 +9,14 @@ Updated 2026-12-08T04:58:53Z by runner 68378e4aa11f (actions).
 - **Lane:** idle since 04:57Z (no task in progress)
 - **Week:** 38% used, 119.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 04:58Z, 0 min before this update
-- **Keeper:** last ran 04:49Z, next wake 07:48Z
+- **Keeper:** last ran 04:59Z, next wake 05:19Z
 
 ## Needs attention
 - BLOCKED T222: session ended without handing in
 - BLOCKED T851: session ended without handing in
 - BLOCKED T633: over budget: Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; browser_tamper 62/62 and askhava-portals 160/160 pass. Not run on this head: cargo clippy --workspace, bash scripts/prehandin.sh, bash scripts/prehandin.sh --ally, and a new reviewer over the fix. Worker's report opens: PLAN GAP: remaining cells: /c/{token}/{answer}, /f/{token}, /q/{token}/updates (no task holds them). Out-of-ownership edit: app/portals/templates/pick_code.html (value="{{ code }}" -> value="", a real SEC-033 leak the scan found; logged D-6852); the doc comment a; split the task or fix the plan, then run `python3 -m runner --requeue T633 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 9 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 17% but it measures 23%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
