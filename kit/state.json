@@ -129623,7 +129623,14 @@
      "attempt": 1,
      "note": "T853 review: closeZero email count and log-marker skip findings drafted"
     }
-   ]
+   ],
+   "wip": {
+    "ref": "claude/wip/T853-a1",
+    "sha": "d211ee18ee375ec96c115ee265406bfc180c233b",
+    "attempt": 1,
+    "kind": "review",
+    "at": "2026-12-08T14:13:51Z"
+   }
   },
   {
    "id": "T854",
@@ -164311,7 +164318,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T14:11:53Z",
+ "updated_at": "2026-12-08T14:13:52Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
