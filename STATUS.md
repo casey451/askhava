@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T11:56:56Z by runner 1143c04d3ede (actions).
+Updated 2026-12-08T12:18:10Z by runner 37414da5fa0d (manual).
 
 **Idle since 11:52Z; 819 of 961 done; week 42% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,10 @@ Updated 2026-12-08T11:56:56Z by runner 1143c04d3ede (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 11:52Z (no task in progress)
 - **Week:** 42% used, 108.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:55Z, 1 min before this update
+- **Last run:** 11:57Z, 20 min before this update
 - **Keeper:** last ran 11:48Z, next wake 17:28Z
 
 ## Needs attention
-- BLOCKED T222: review_missing on a070d66ef040 (D-3728): not proven reviewed or worker-made
-(a) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --reviewer-agent transcript on claude-opus-5-5 ends in `REVIEW-VERDICT: APPROVED a070d66ef0401008c1bdb59406ab6ad5041ab52a` with its own `git rev-parse HEAD` result
-(b) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --worker-agent transcript holds Git's `[claude/task/T222-journeys-full-variants <abbrev>]` line for it
 - BLOCKED T633: over budget: T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy -p askhava-integration clean, prehandin and prehandin --ally green). Commits ecc1d6a8f1, 039641de38, 6ff3dbf0fc, 7e1bcfa933, 0af04b684f. The SEC-033 sentinel scan of pages, scripts, source maps and logged URLs is still not built, nor review fixes 1 and 4 that belong to it. No new reviewer has read this head. Ci builds no .js, so served scripts can only be scanned from the .ts sources or a temporary static folder. /c/{token}/{answer}, /f/{token}, /q/{token}/updates are left to; split the task or fix the plan, then run `python3 -m runner --requeue T633 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
@@ -61,28 +58,28 @@ Updated 2026-12-08T11:56:56Z by runner 1143c04d3ede (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 460 of 736 (62.5%) · partial 269 · unstarted 7
+**Requirements verified:** 450 of 736 (61.1%) · partial 279 · unstarted 7
 **Tasks merged (throughput only):** 819 of 961
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 28 | 7 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
-| businesses | 36 | 21 | 1 | 58 |
-| calls | 17 | 8 | 0 | 25 |
+| businesses | 34 | 23 | 1 | 58 |
+| calls | 15 | 10 | 0 | 25 |
 | consent | 27 | 8 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 23 | 21 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
+| lifecycle | 26 | 2 | 0 | 28 |
 | messaging | 28 | 17 | 0 | 45 |
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 29 | 27 | 0 | 56 |
+| quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 29 | 2 | 55 |
+| security | 22 | 31 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |

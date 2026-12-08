@@ -21608,7 +21608,7 @@
     "T568",
     "T973"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 11,
    "slug": "journeys-full-variants",
    "type": "harness",
@@ -21622,7 +21622,7 @@
     5644,
     5645
    ],
-   "last_failure": "STUCK: j1_full still fails at step 6 (\"We can't place the call right now. Calls stop at night and after a daily limit.\"), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now waits for its text. Commits f65a1b0f08, 134cd2cc4f. Not run: prehandin, --ally, keyboard driver, check_code_docs, 800-line budget check (about 830 changed lines). j3_operator failed locally at j3.ts:220 after j1_full failed; unknown if local-only.\nre-queued after plan fix D-6856: D-6856 merged (#1932): attempt 10 continues from claude/wip/T222-a9 (134cd2c, merge-tree clean on d6ae1df); clear the per-IP pick code buckets before step 6 as D-5998 does\nre-queued after plan fix D-6884: D-6884 merged (#1945): T973 DONE; restore the D-6861 attempt's files over the stopped WIP, then run the journey through scripts/e2e_late.sh",
+   "last_failure": "STUCK: j1_full still fails at step 6 (\"We can't place the call right now. Calls stop at night and after a daily limit.\"), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now waits for its text. Commits f65a1b0f08, 134cd2cc4f. Not run: prehandin, --ally, keyboard driver, check_code_docs, 800-line budget check (about 830 changed lines). j3_operator failed locally at j3.ts:220 after j1_full failed; unknown if local-only.\nre-queued after plan fix D-6856: D-6856 merged (#1932): attempt 10 continues from claude/wip/T222-a9 (134cd2c, merge-tree clean on d6ae1df); clear the per-IP pick code buckets before step 6 as D-5998 does\nre-queued after plan fix D-6884: D-6884 merged (#1945): T973 DONE; restore the D-6861 attempt's files over the stopped WIP, then run the journey through scripts/e2e_late.sh\nre-queued after plan fix D-6890: D-6890 merged (#1950): attempt 11's passing work, worker-made head",
    "history": [
     {
      "attempt": 1,
@@ -21934,7 +21934,7 @@
      "continued_from": "claude/wip/T222-a10"
     }
    ],
-   "reason": "review_missing on a070d66ef040 (D-3728): not proven reviewed or worker-made\n(a) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --reviewer-agent transcript on claude-opus-5-5 ends in `REVIEW-VERDICT: APPROVED a070d66ef0401008c1bdb59406ab6ad5041ab52a` with its own `git rev-parse HEAD` result\n(b) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --worker-agent transcript holds Git's `[claude/task/T222-journeys-full-variants <abbrev>]` line for it",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-11-26T18:28:35Z",
@@ -22039,6 +22039,19 @@
      "plan_head": "59114321e00c07a9c45c4da2b3925c57d0a7a55c",
      "plan_then": "fa83e46836459e87e13a43c3469cc946ecc39a1bf1a9ba4cd873d0f98f17517c",
      "plan_now": "eb9c68905dfaf8c8703c1ed21b33cf3830521dd94392b2ee0306d593e1c66ec7"
+    },
+    {
+     "at": "2026-12-08T12:18:10Z",
+     "reason": "D-6890 merged (#1950): attempt 11's passing work, worker-made head",
+     "by": "manual-fc46b4844252",
+     "was": "review_missing on a070d66ef040 (D-3728): not proven reviewed or worker-made\n(a) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --reviewer-agent transcript on claude-opus-5-5 ends in `REVIEW-VERDICT: APPROVED a070d66ef0401008c1bdb59406ab6ad5041ab52a` with its own `git rev-parse HEAD` result\n(b) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --worker-agent transcript holds Git's `[claude/task/T222-journeys-full-variants <abbrev>]` line for it",
+     "attempts": 11,
+     "plan_fix": "D-6890",
+     "plan_since": "2026-12-08T10:08:32Z",
+     "plan_base": "49f8534961c117526fb5be93320a9fbdd8aa42e0",
+     "plan_head": "37414da5fa0dcd3429b3aaa8158a7e0432df68f0",
+     "plan_then": "eb9c68905dfaf8c8703c1ed21b33cf3830521dd94392b2ee0306d593e1c66ec7",
+     "plan_now": "624990d64ea6eea84e61573a97366d4769f329de427683060a42afdd171df3f5"
     }
    ],
    "progress": [
@@ -164065,7 +164078,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T11:56:56Z",
+ "updated_at": "2026-12-08T12:18:10Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -164163,8 +164176,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1143c04d3ede22ae78b781a84a9425a0e21d7515",
- "starter": "actions",
+ "runner_sha": "37414da5fa0dcd3429b3aaa8158a7e0432df68f0",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "4ea6337d7d86288ea26f13399d7652162d2d10ef",
