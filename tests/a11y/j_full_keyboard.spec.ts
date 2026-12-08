@@ -34,7 +34,8 @@ function focusReport(targets: string): Focus {
   const el = document.activeElement as HTMLElement | null;
   if (el === null || el === document.body) return { index: -1, next: tabbable.length > 0 ? 0 : -1, name: "", problems: [] };
   const index = tabbable.indexOf(el);
-  const next = tabbable.findIndex((t) => (el.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 && !el.contains(t));
+  // Source (tree) order: a focused error summary's own links come next.
+  const next = tabbable.findIndex((t) => (el.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
   const name = (el.getAttribute("aria-label") ?? el.textContent).trim() || el.id;
   const problems: string[] = [];
   const style = getComputedStyle(el);
@@ -126,6 +127,15 @@ async function callOffered(page: Page, phone: string, before: string[]): Promise
   await axeOnce(page);
 }
 
+/** The press right after the final pick is the shared step's own call-offer press: one Verify call. */
+async function callPress(target: Locator, phone: string): Promise<void> {
+  await expect(target).toHaveAccessibleName("Call me with the code instead");
+  const before = await starts(phone);
+  await axeOnce(target.page());
+  await j1.KEYBOARD.press(target);
+  expect((await starts(phone)).slice(before.length)).toEqual(["call"]);
+}
+
 /** Decorate, do not replace, T222's exported editing and activation driver. */
 async function rejectedQuote(j: j1.Journey, submit: Locator): Promise<void> {
   const note = j.page.getByLabel(/^Note for the homeowner/);
@@ -143,7 +153,7 @@ async function rejectedQuote(j: j1.Journey, submit: Locator): Promise<void> {
 
 function keyboard(phone: string, ip: string, diagnostic?: j1.Journey): Driver {
   let owed: { before: string[] } | null = null;
-  // The shared step's own call press must have started exactly one Verify call.
+  // Backstop: a choose or type while the call is still owed means the shared step never pressed it.
   const settle = async (): Promise<void> => {
     if (owed === null) return;
     const { before } = owed;
@@ -152,15 +162,19 @@ function keyboard(phone: string, ip: string, diagnostic?: j1.Journey): Driver {
   };
   return {
     async press(target) {
-      await settle();
+      if (owed !== null) {
+        owed = null;
+        return callPress(target, phone);
+      }
       const page = target.page();
       await axeOnce(page);
       const final = await target.getAttribute("id") === "final-pick" && await page.locator("#share").isChecked();
       const before = final ? await starts(phone) : [];
-      if ((await target.textContent())?.trim() === "Next: get your code") {
-        await page.context().setExtraHTTPHeaders({ "x-real-ip": ip });
-      }
-      if (diagnostic && /^Send quote for job \d+$/.test((await target.textContent() ?? "").trim())) await rejectedQuote(diagnostic, target);
+      const label = (await target.textContent())?.trim() ?? "";
+      if (label === "Next: get your code") await page.context().setExtraHTTPHeaders({ "x-real-ip": ip });
+      // SEC-049: the core replays Stripe's webhook through the page context; a client address there is refused as the source.
+      if (label.startsWith("Confirm and pay")) await page.context().setExtraHTTPHeaders({});
+      if (diagnostic && /^Send quote for job \d+$/.test(label)) await rejectedQuote(diagnostic, target);
       await j1.KEYBOARD.press(target);
       if (final) {
         await callOffered(page, phone, before);
