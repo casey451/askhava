@@ -15915,3 +15915,4 @@
 - 2026-12-08T02:51:36Z runner 603cabd258dc (actions): {"T633": "QUEUED -> IN_PROGRESS"}; T633 estimated 800k tokens (calibrated); week has 119.0M left (no five-hour budget, D-3056) after 3.0M still running in another lane (session_reading 2026-12-08T01:56:04Z (week)); claimed
 - 2026-12-08T02:52:15Z runner 603cabd258dc (actions): {}
 - 2026-12-08T02:53:25Z runner 603cabd258dc (actions): {"T851": "IN_PROGRESS -> QUEUED"}
+- 2026-12-08T02:54:15Z runner 603cabd258dc (actions): {"T851": "QUEUED -> IN_PROGRESS"}; T851 estimated 3.0M tokens (calibrated); week has 121.2M left (no five-hour budget, D-3056) after 800k still running in another lane (session_reading 2026-12-08T01:56:04Z (week)); claimed
