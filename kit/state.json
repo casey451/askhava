@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T974",
+ "current": "T413",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -153246,12 +153246,12 @@
     "T119",
     "T955"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "j4-race-and-proof-boundary",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-08T08:17:53Z",
+   "attempt_started_at": "2026-12-08T09:20:53Z",
    "lane": "2",
    "decision_ids": [
     6874,
@@ -153260,38 +153260,7 @@
     6877,
     6878
    ],
-   "progress": [
-    {
-     "at": "2026-12-08T08:47:09Z",
-     "attempt": 1,
-     "note": "suites; done: worker committed 6b38b90cf3, prehandin green; next: runner --suites then reviewer; tests: j4 5/5 pass; turns: 3"
-    },
-    {
-     "at": "2026-12-08T08:51:10Z",
-     "attempt": 1,
-     "note": "T413 review: checked proof boundary rule, now checking J4 poll"
-    },
-    {
-     "at": "2026-12-08T08:52:25Z",
-     "attempt": 1,
-     "note": "review; done: reviewer 1 FINDINGS (folded boundary misses space-separated leaks); next: fix-round worker then new reviewer; tests: prehandin green; turns: 6"
-    },
-    {
-     "at": "2026-12-08T08:56:09Z",
-     "attempt": 1,
-     "note": "fix round; done: digit-run boundary for 7-digit folded forms, temp check 2/2; next: tsc, eslint, specs, prehandin; tests: temp 2 pass; turns: 14"
-    },
-    {
-     "at": "2026-12-08T09:04:35Z",
-     "attempt": 1,
-     "note": "review; done: fix round e4efceab48 committed; next: suites then reviewer 2; tests: prehandin green; turns: 9"
-    },
-    {
-     "at": "2026-12-08T09:09:26Z",
-     "attempt": 1,
-     "note": "T413 review: probing digit-run rule with COPY escape cases"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer 2 on head e4efceab48c8b0e1591e4544dc2a2df5a8f555f4: FINDINGS. tests/e2e/journey_proof.ts:107 runs(): a phone split by an escaped line break or tab inside one pg_dump value (555\\n0199 written as backslash-n) leaves the letter n stuck to the digits (555 n0199), so the 7-digit folded check misses it; same for JSON log {\"m\":\"555\\n0199\"}. Pre-existing in compact() but inside the new cell logic. Suggested fix: in runs() (and ideally compact()) turn backslash escapes into a space before folding, e.g. foldDigits(value.replace(/\\\\[ntr]/g, \" \")). Non-blocking notes: no committed test covers the new boundary rule (T413 owns no spec); plain check has no digit boundary (kept as before); timestamp chance matches ~1e-8.",
    "history": [
     {
@@ -153353,7 +153322,7 @@
    "output_tokens": 57270,
    "cache_read_input_tokens": 4487476
   },
-  "source": "session_reading 2026-12-08T08:40:26Z (week)",
+  "source": "session_reading 2026-12-08T09:11:46Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -163507,7 +163476,7 @@
    },
    "T413": {
     "estimated_bytes": 122343,
-    "estimated_tokens": 347626,
+    "estimated_tokens": 348420,
     "usage_counting": "message_id",
     "input_tokens": 196,
     "cache_creation_input_tokens": 172751,
@@ -163546,7 +163515,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T09:13:46Z",
+ "updated_at": "2026-12-08T09:21:10Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -163644,17 +163613,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "9961eda39c80616f83e649d53aeb0c9bc45eddd8",
+ "runner_sha": "439c620089e9c3c4515cce963830de84e0d19d99",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "c0bdc68160960a17be91f0bbfed01004e91fd715",
-   "ok": true,
-   "at": "2026-12-07T20:55:51Z",
-   "why": "start routine (ancestry reuse of 6000ae336d06, 2026-12-07T20:55:25Z)",
-   "reused": "2026-12-07T20:55:25Z",
-   "base": "6000ae336d064844e5f706a83129d6b1b22f6987"
-  },
   {
    "sha": "c0bdc68160960a17be91f0bbfed01004e91fd715",
    "ok": true,
@@ -163804,24 +163765,32 @@
    "why": "start routine (ancestry reuse of 1a56050b0e61, 2026-12-08T07:10:53Z)",
    "reused": "2026-12-08T07:10:53Z",
    "base": "1a56050b0e619d48c38bce52737a1c2ffdd259be"
+  },
+  {
+   "sha": "439c620089e9c3c4515cce963830de84e0d19d99",
+   "ok": true,
+   "at": "2026-12-08T09:20:53Z",
+   "why": "start routine (ancestry reuse of 1a56050b0e61, 2026-12-08T07:10:53Z)",
+   "reused": "2026-12-08T07:10:53Z",
+   "base": "1a56050b0e619d48c38bce52737a1c2ffdd259be"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T974 estimated 861k tokens (calibrated); week has 113.2M left (no five-hour budget, D-3056) after 806k still running in another lane (session_reading 2026-12-08T08:40:26Z (week)); claimed",
-  "at": "2026-12-08T09:08:34Z",
+  "last": "T413 estimated 348k tokens (calibrated); week has 112.7M left (no five-hour budget, D-3056) after 1.3M still running in another lane (session_reading 2026-12-08T09:11:46Z (week)); claimed",
+  "at": "2026-12-08T09:20:53Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 80806490,
+    "used": 81319891,
     "budget": 194000000,
-    "left": 113193510,
+    "left": 112680109,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
   "remaining_estimate": 437372997,
-  "projected_finish": "2026-12-24T03:53:55Z"
+  "projected_finish": "2026-12-24T04:06:15Z"
  },
  "main_red_history": [
   {

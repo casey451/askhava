@@ -16040,3 +16040,4 @@
 - 2026-12-08T09:12:41Z runner 9961eda39c80 (actions): {}
 - 2026-12-08T09:13:36Z runner 18267dc940bd (actions): {}
 - 2026-12-08T09:13:46Z runner 9961eda39c80 (actions): {}
+- 2026-12-08T09:21:10Z runner 439c620089e9 (actions): {"T413": "QUEUED -> IN_PROGRESS"}; T413 estimated 348k tokens (calibrated); week has 112.7M left (no five-hour budget, D-3056) after 1.3M still running in another lane (session_reading 2026-12-08T09:11:46Z (week)); claimed
