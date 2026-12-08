@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T11:54:46Z by runner 1143c04d3ede (manual).
+Updated 2026-12-08T11:56:56Z by runner 1143c04d3ede (actions).
 
-**Idle since 11:33Z; 818 of 961 done; week 42% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 11:52Z; 819 of 961 done; week 42% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 818 of 961 build tasks (owner gates not counted)
+- **Tasks done:** 819 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 11:33Z (no task in progress)
+- **Lane:** idle since 11:52Z (no task in progress)
 - **Week:** 42% used, 108.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:49Z, 5 min before this update
+- **Last run:** 11:55Z, 1 min before this update
 - **Keeper:** last ran 11:48Z, next wake 17:28Z
 
 ## Needs attention
@@ -23,7 +23,7 @@ Updated 2026-12-08T11:54:46Z by runner 1143c04d3ede (manual).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 5 | 38 min | 11:33Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
-| T413 | J4 waits for its own call-back before checking the digest, a | MERGE_PENDING | 3 | 47 min | 11:33Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
+| T413 | J4 waits for its own call-back before checking the digest, a | done | 3 | 47 min | 11:33Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
 | T851 | Journey J2 full core: business sign-up through charge and st | MERGE_PENDING | 9 | 72 min | 11:27Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 11 | 22 min | 10:30Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T560 | The pick code step never puts the typed code back in the pag | done | 1 | 64 min | 10:11Z |  |
@@ -61,28 +61,28 @@ Updated 2026-12-08T11:54:46Z by runner 1143c04d3ede (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 450 of 736 (61.1%) · partial 279 · unstarted 7
-**Tasks merged (throughput only):** 818 of 961
+**Requirements verified:** 460 of 736 (62.5%) · partial 269 · unstarted 7
+**Tasks merged (throughput only):** 819 of 961
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 28 | 7 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
-| businesses | 34 | 23 | 1 | 58 |
-| calls | 15 | 10 | 0 | 25 |
+| businesses | 36 | 21 | 1 | 58 |
+| calls | 17 | 8 | 0 | 25 |
 | consent | 27 | 8 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 23 | 21 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 26 | 2 | 0 | 28 |
+| lifecycle | 27 | 1 | 0 | 28 |
 | messaging | 28 | 17 | 0 | 45 |
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 26 | 30 | 0 | 56 |
+| quotes-pick | 29 | 27 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 22 | 31 | 2 | 55 |
+| security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
@@ -98,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 461 of 482 done
+- stage 5: 462 of 482 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
