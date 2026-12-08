@@ -129572,7 +129572,13 @@
     6896,
     6897
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-08T14:36:40Z",
+     "attempt": 2,
+     "note": "hand-in; done: F1-F3 fixed (fixed log markers, job-scoped email counts, Reminder: filter), D-6893 residual; next: hand in; tests: tsc 0 errors, prehandin green, playwright not runnable here (no browse"
+    }
+   ],
    "last_failure": "Reviewer 2 on head d211ee18ee375ec96c115ee265406bfc180c233b: FINDINGS.\nF1 tests/e2e/j2_full_variants.spec.ts:182-190 and :224-225: logWindow skip-with-warning lets an empty log pass; require a fixed marker per log (keyed-web Twilio route, worker picks.pick_made) as T851 j2_full.ts:533-558 does, throw otherwise; record any remaining narrowing (e.g. LIC-019 worker log has no pick) in D-6893 as a T958 residual.\nF2 :233-234: count(/Quote by/i) expects 1 but the 5 p.m. open-cards digest (app/picks/src/open_cards_email.rs:166) also says \"Quote by\"; match `job ${number}\\b` plus the marker as T851 j2_full.ts:582 does, else every variant fails in CI.\nF3 :233: reminder exclusion filter never matches (subject is \"{b}: Reminder: accept job ...\"); remove it or use /Reminder:/.",
    "history": [
     {
@@ -164315,7 +164321,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T14:34:33Z",
+ "updated_at": "2026-12-08T14:36:40Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -164413,7 +164419,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1c4f234a3b9c80d6b45cf1ec5e028d4749e8d6a1",
+ "runner_sha": "12e533014a79810346b394138e9029c6d15ebd83",
  "starter": "actions",
  "smoke_runs": [
   {
