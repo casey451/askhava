@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T04:03:10Z by runner be4f838fbaed (actions).
+Updated 2026-12-08T04:11:45Z by runner df943913cdb5 (manual).
 
 **Building: T973 in progress since 03:59Z; 815 of 957 done; week 37% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,15 +8,12 @@ Updated 2026-12-08T04:03:10Z by runner be4f838fbaed (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T973 claimed 03:59Z, lease until 07:03Z
 - **Week:** 37% used, 120.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:01Z, 1 min before this update
+- **Last run:** 04:03Z, 7 min before this update
 - **Keeper:** last ran 03:50Z, next wake 09:30Z
 
 ## Needs attention
 - BLOCKED T222: session ended without handing in
 - BLOCKED T851: session ended without handing in
-- BLOCKED T633: Reviewer 2 at head 1ffd8d5ab18891951a740ded7ece702079e8b125: three earlier findings fixed. Remaining:
-1. SEC-033 phone check misses formatted phones (browser_tamper.rs, sentinels, ~line 1955): only +19285550181 and 9285550181 are checked; app formats phones as (928) 555-0100 (app/site/src/pages.rs:839, WEB-017). Fix: also check 555-0181 or the (928) 555-0181 and 928-555-0181 forms for each phone, and add a case to sec_033_leak_finds_every_copy_outside_its_readback.
-2. refuses_request (~lines 1096-1105): zero-event and raw-path log checks pass on an empty capture. Fix: first assert the capture holds at least one line for this request (positive control).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
@@ -24,7 +21,7 @@ Updated 2026-12-08T04:03:10Z by runner be4f838fbaed (actions).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 8 | 42 min | 03:35Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
-| T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 3 | 37 min | 03:29Z | session ended without handing in |
+| T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 3 | 37 min | 03:29Z | session ended without handing in / re-queued after plan fix D-6862: D-6862 merged (#1937): D-6857's attempt (IMPL-BJ dra |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 10 | 44 min | 02:38Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | QUEUED | 2 | 15 min | 02:38Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 1 | 33 min | 01:41Z |  |
@@ -53,7 +50,6 @@ Updated 2026-12-08T04:03:10Z by runner be4f838fbaed (actions).
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 3 | 64 min | 05:43Z |  |
 | T863 | portals and site: the pick code goes by email when texting i | check_failed | 5 | 83 min | 05:19Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 4 | 52 min | 04:27Z |  |
-| T579 | The pick notice carries the business's text recipients, as t | done | 1 | 58 min | 04:11Z |  |
 
 ### Plan and harness merges on main
 - none

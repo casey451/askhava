@@ -15948,3 +15948,4 @@
 - 2026-12-08T04:00:50Z runner be4f838fbaed (actions): {"T973": "QUEUED -> IN_PROGRESS"}; T973 estimated 586k tokens (calibrated); week has 120.0M left (no five-hour budget, D-3056) (session_reading 2026-12-08T03:49:18Z (week)); claimed
 - 2026-12-08T04:01:25Z runner be4f838fbaed (actions): {}
 - 2026-12-08T04:03:10Z runner be4f838fbaed (actions): {}
+- 2026-12-08T04:11:45Z runner df943913cdb5 (manual): {"T633": "BLOCKED -> QUEUED"}
