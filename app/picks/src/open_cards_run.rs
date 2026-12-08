@@ -21,7 +21,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use askhava_businesses::api::{
-    OpenCardsTime, TeamMember, away_until, business, busy_until, members,
+    BusinessesError, OpenCardsTime, TeamMember, away_until, business, busy_until, members,
 };
 use askhava_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
 use askhava_jobs::api::job_number;
@@ -168,14 +168,23 @@ async fn waiting_picks(
 
 /// CARD-022, BIZ-037: queues the email of each person of business `id` for whom `digest_goes`
 /// says so: only people who get job cards, the picks only for people who get picks, never while
-/// the business is paused (a status that receives no cards, or away) or busy.
+/// the business is paused (a status that receives no cards, or away) or busy. A business ID with
+/// no business row (a card's `business_id` has no foreign key) is skipped after one log line
+/// naming only the ID, so one stray card never stops the other businesses' emails (D-6850).
 async fn email_business<L: OpenCardsLinks>(
     db: &mut PgConnection,
     parts: &OpenCardsParts<L>,
     id: Uuid,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
-    let account = business(db, id).await.map_err(|_| FAILED)?;
+    let account = match business(db, id).await {
+        Ok(found) => found,
+        Err(BusinessesError::UnknownBusiness) => {
+            tracing::warn!(business = %id, "open_cards_unknown_business");
+            return Ok(());
+        }
+        Err(_) => return Err(FAILED),
+    };
     let away = away_until(db, id, now).await.map_err(|_| FAILED)?;
     let paused = !account.status.receives_cards() || away.is_some();
     let busy = busy_until(db, id, now).await.map_err(|_| FAILED)?.is_some();

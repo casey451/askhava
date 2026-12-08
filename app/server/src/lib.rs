@@ -543,7 +543,7 @@ fn guarded_pages(pool: &PgPool, detach: business_leave_routes::ServedDetach) -> 
 /// The served business sign-in (T280) and sign-up (T302) routes, each only when its part is given,
 /// the business portal (T300) over `pool`, always (`business_portal::served`), and the Confirm
 /// route (T261) from the Stripe hooks, with the parts' Confirm settings, else none; the "Can't
-/// take it" page and button ([`cant_take_route`], T472), always; the business job page
+/// take it" page and button ([`cant_take_route`], T472, on the router's clock, D-6837), always; the business job page
 /// ([`job_page_route`], T666, with photo links only with the photo parts and the webhooks' ID
 /// secret), always; the business step-up page
 /// ([`business_step_up`], T364), always, sending codes only with its part, with the team page
@@ -564,7 +564,7 @@ fn guarded_pages(pool: &PgPool, detach: business_leave_routes::ServedDetach) -> 
 /// with the webhooks' vault and ID secret and the parts' Verify client.
 fn business_pages(
     parts: BusinessParts,
-    pool: PgPool,
+    (pool, clock): (PgPool, Arc<dyn Clock>),
     (webhooks, voice, stripe): (
         &Option<Arc<inbound_text::Webhooks>>,
         &Option<Arc<inbound_voice::VoiceHooks>>,
@@ -603,7 +603,7 @@ fn business_pages(
             parts.help_mail,
         ))
         .merge(business_settings_routes::served(pool.clone(), voice))
-        .merge(cant_take_route::routes(pool.clone()))
+        .merge(cant_take_route::routes_at(pool.clone(), clock))
         .merge(text_consent::routes(pool.clone()));
     let portal_parts = (parts.vault, parts.business_number);
     let portal = business_portal::served(pool, portal_parts, (webhooks, voice))
@@ -780,7 +780,11 @@ pub fn build_router(pool: PgPool, test_control: Router, parts: impl Into<RouterP
     } = parts.into();
     let clock = Arc::clone(&site.clock);
     let (webhooks, voice, pick_keys, stripe) = hooks;
-    let business = business_pages(business, pool.clone(), (&webhooks, &voice, &stripe));
+    let business = business_pages(
+        business,
+        (pool.clone(), Arc::clone(&clock)),
+        (&webhooks, &voice, &stripe),
+    );
     let quote_page = quote_routes(&pool, &mut site);
     let pick_flow = pick_flow_routes(pool.clone(), clock, pick_keys);
     let pages = link_and_site_pages(&pool, &statics, site, webhooks.as_deref());
@@ -811,8 +815,8 @@ pub fn build_router(pool: PgPool, test_control: Router, parts: impl Into<RouterP
 }
 
 /// [`build_router`] on `clock` (D-5836): the web binary passes `TestControl::clock()`, the
-/// system clock in the release build (SEC-035). The pick flow, quote page, feedback, check-in and
-/// action-link pages read it; the webhooks and Stripe hooks carry their own (built with
+/// system clock in the release build (SEC-035). The pick flow, quote page, feedback, check-in,
+/// action-link and "Can't take it" pages read it (D-6837); the webhooks and Stripe hooks carry their own (built with
 /// [`webhooks_with_clock`] and [`release_sink::stripe_webhook_with_clock`]). The business
 /// portal, owner pages, help, digest, job page, sign-in, sign-up and the refusal log stay on the
 /// system clock.

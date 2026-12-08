@@ -1,7 +1,7 @@
 //! The served "Can't take it" page and button (PICK-050, SEC-019, SEC-026, SEC-009, SEC-034,
 //! SEC-042, SEC-048, A11Y-007; T472, D-3750, D-3883).
 //!
-//! [`routes`] serves `GET` and `POST` [`CANT_TAKE_ROUTE`], the address the Confirm page and the
+//! [`routes`] (or [`routes_at`] on a given clock) serves `GET` and `POST` [`CANT_TAKE_ROUTE`], the address the Confirm page and the
 //! pick notice link to (`picks::api::cant_take_link`); `build_router` merges it beside the
 //! business portal under the same business session. Each request first reads the person with
 //! `portals::api::business_principal`: no business person gets `portals::api::signed_out` (a 401
@@ -63,9 +63,14 @@ struct Site {
 }
 
 /// PICK-050, SEC-026, SEC-034, SEC-042: `GET` and `POST` [`CANT_TAKE_ROUTE`] over `pool`, behind
-/// `no-store` and the cross-site refusal.
+/// `no-store` and the cross-site refusal, timed by the system clock.
 pub fn routes(pool: PgPool) -> Router {
-    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    routes_at(pool, Arc::new(SystemClock))
+}
+
+/// [`routes`] timed by `clock` (D-5836, D-6837): the router's clock, so a press after the test
+/// clock moved forward never ends a pick before it was made.
+pub fn routes_at(pool: PgPool, clock: Arc<dyn Clock>) -> Router {
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
     let state = Served {
         pool,
