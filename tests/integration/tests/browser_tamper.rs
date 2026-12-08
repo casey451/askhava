@@ -21,16 +21,30 @@
 //! different valid card on the actor's own payable pick charges exactly the stored fee and saves
 //! no card (SEC-038).
 //!
+//! T633 (D-6791, D-6857) adds the link-token, homeowner and complaint cells, each asserting the
+//! refusal's status, no-store, no change to the pick, quote, money, job, complaint and photo rows,
+//! no Stripe call, the door's one security event (none for a 422, D-5670) and no raw path logged:
+//! `/b/a/quote/{object}/{token}` (another business's token, the own token on another job, an
+//! expired, unknown and malformed token, an unknown job; a used link and a cancelled job),
+//! `/q/{token}` with `/close`, `/code` and `/pick` (unknown and malformed tokens; the pick form's
+//! `quote`, `business` and `tier` and the code step's `quote` tampered; a cancelled job),
+//! `/b/not-a-fit/{object}/{token}` (another business's and an unknown job, no session),
+//! `/b/sign-in/{token}` (used and unknown), `/b/complaints/{complaint}/reply` (another
+//! business's, a cards-only second team member, unknown, malformed), `/h/requests/{job}/photos`
+//! (another homeowner's and an unknown job; after her card is shown), `/photos/{token}` (unknown)
+//! and `/help/my-data/{object}/{token}` over a real seeded link (unknown, forged, malformed). Each
+//! cell set has its positive control (the own link, page or upload answers).
+//!
 //! Left out here, with why: a card attached to another Stripe customer is refused by Stripe and
-//! cannot be modelled by the stand-in, so it is unproved here (D-6341); the link-token, homeowner
-//! and complaint routes (`/q/{token}` with its `/pick` form's `quote`, `business` and `tier`,
-//! `/close` and `/code`, `/c/{token}/{answer}`, `/f/{token}`, `/b/sign-in/{token}`,
-//! `/b/a/{kind}/{object}/{token}` with the quote form's `auto_confirm` and `over_largest`,
-//! `/b/not-a-fit/{object}/{token}`, `/h/requests/{job}/photos`,
-//! `/b/complaints/{complaint}/reply`) and the page scan are T633's (D-6791);
-//! `/b/quote/{job}/auto-confirm` is not served before T731; the owner's `/owner/refunds/{pick}`
-//! routes sit behind the Owner door, whose refusal of a business is `door_matrix.rs`'s. Fake data
-//! only.
+//! cannot be modelled by the stand-in, so it is unproved here (D-6341); T965 (D-6858) builds a
+//! real pick through `/q/{token}/code` with the Verify double, the non-Quote kinds on
+//! `/b/a/{kind}/{object}/{token}`, an expired and another person's `/photos/{token}`, the logs
+//! of detached tasks, and closes TD-SEC-14; the SEC-033 planted-sentinel scan of rendered pages
+//! and served scripts is not built yet (D-6851: this attempt stopped at its budget; here SEC-033
+//! is held only by the issued quote and sign-in links' log controls and each cell's path check); `/c/{token}/{answer}`, `/f/{token}` and `/q/{token}/updates` are T598's
+//! (D-6871); `/b/quote/{job}/auto-confirm` and `auto_confirm` are not served before T731; the
+//! owner's `/owner/refunds/{pick}` routes sit behind the Owner door, whose refusal of a business
+//! is `door_matrix.rs`'s. Fake data only.
 
 use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
