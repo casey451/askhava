@@ -153443,7 +153443,7 @@
     "T705",
     "T974"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "browser-tamper-rest",
    "type": "harness",
@@ -153484,8 +153484,8 @@
      "note": "T965 review: diff read, browser_tamper 65 passed; checking log_capture callers"
     }
    ],
-   "reason": "over budget: Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab.\n1. tests/integration/tests/browser_tamper.rs:2365 (doc :2334): positive control log.contains(\"/photos/{token}\") matches lines other parallel tests log; use a unique x-request-id and require one line with that id and the route template.\n2. tests/integration/tests/browser_tamper.rs:2035 (keyed_pick_cancelled, called at :1964): Verify double send count not asserted after cancelled-job cells; assert verify.0 is still 1.\nWorker work otherwise complete: 65 browser_tamper tests pass, prehandin green.; split the task or fix the plan, then run `python3 -m runner --requeue T965 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab.\n1. tests/integration/tests/browser_tamper.rs:2365 (doc :2334): positive control log.contains(\"/photos/{token}\") matches lines other parallel tests log; use a unique x-request-id and require one line with that id and the route template.\n2. tests/integration/tests/browser_tamper.rs:2035 (keyed_pick_cancelled, called at :1964): Verify double send count not asserted after cancelled-job cells; assert verify.0 is still 1.\nWorker work otherwise complete: 65 browser_tamper tests pass, prehandin green.",
+   "reason": null,
+   "last_failure": "Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab.\n1. tests/integration/tests/browser_tamper.rs:2365 (doc :2334): positive control log.contains(\"/photos/{token}\") matches lines other parallel tests log; use a unique x-request-id and require one line with that id and the route template.\n2. tests/integration/tests/browser_tamper.rs:2035 (keyed_pick_cancelled, called at :1964): Verify double send count not asserted after cancelled-job cells; assert verify.0 is still 1.\nWorker work otherwise complete: 65 browser_tamper tests pass, prehandin green.\nre-queued after plan fix D-6904: D-6904 merged (#1958): attempt 2 fixes the two review findings from claude/wip/T965-a1",
    "history": [
     {
      "attempt": 1,
@@ -153518,7 +153518,22 @@
     "attempt": 1,
     "kind": "blocked",
     "at": "2026-12-08T15:39:19Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-08T16:52:54Z",
+     "reason": "D-6904 merged (#1958): attempt 2 fixes the two review findings from claude/wip/T965-a1",
+     "by": "manual-e0457461c16b",
+     "was": "over budget: Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab.\n1. tests/integration/tests/browser_tamper.rs:2365 (doc :2334): positive control log.contains(\"/photos/{token}\") matches lines other parallel tests log; use a unique x-request-id and require one line with that id and the route template.\n2. tests/integration/tests/browser_tamper.rs:2035 (keyed_pick_cancelled, called at :1964): Verify double send count not asserted after cancelled-job cells; assert verify.0 is still 1.\nWorker work otherwise complete: 65 browser_tamper tests pass, prehandin green.; split the task or fix the plan, then run `python3 -m runner --requeue T965 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 1,
+     "plan_fix": "D-6904",
+     "plan_since": "2026-12-08T15:05:26Z",
+     "plan_base": "ca14651344bac16d540f021990a5052c76515a1f",
+     "plan_head": "2521cbd4765eb7cb309a894d4432f35de091112d",
+     "plan_then": "122a138f3a94502ff7c5699fff2b5393bb7345c984d04620634b0202335b1dcf",
+     "plan_now": "08f2c258583a0570e6064fa0cbfb1a06b7e28b9170f3bf3d0a7a27b27acff7bc"
+    }
+   ]
   },
   {
    "id": "T973",
@@ -164606,7 +164621,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T16:51:26Z",
+ "updated_at": "2026-12-08T16:52:54Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -164704,8 +164719,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "91671e4d7574aa1c43a26d4ab154318509bdd442",
- "starter": "actions",
+ "runner_sha": "2521cbd4765eb7cb309a894d4432f35de091112d",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "df943913cdb5adc058c62c3457c2e1964fa16c04",
