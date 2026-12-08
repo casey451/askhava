@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T01:38:18Z by runner b185f734debc (actions).
+Updated 2026-12-08T01:38:38Z by runner b185f734debc (actions).
 
 **Building: T633 in progress since 01:08Z; 815 of 955 done; week 36% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-08T01:38:18Z by runner b185f734debc (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T633 claimed 01:08Z, lease until 04:37Z
 - **Week:** 36% used, 121.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:37Z, 0 min before this update
-- **Keeper:** last ran 01:34Z, next wake 04:26Z
+- **Last run:** 01:38Z, 0 min before this update
+- **Keeper:** last ran 01:38Z, next wake 04:39Z
 
 ## Needs attention
 - BLOCKED T222: over budget: STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit."), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now wa; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-6028)
