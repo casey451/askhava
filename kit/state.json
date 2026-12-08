@@ -83054,12 +83054,12 @@
     "T956",
     "T973"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "journeys-web-email",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-08T18:31:25Z",
+   "attempt_started_at": "2026-12-08T19:04:45Z",
    "decision_ids": [
     6910,
     6911,
@@ -83067,23 +83067,7 @@
     6913,
     6914
    ],
-   "progress": [
-    {
-     "at": "2026-12-08T18:34:54Z",
-     "attempt": 1,
-     "note": "worker done; done: spec committed; next: suites then review; tests: tsc/eslint clean, spec not run; turns: 1"
-    },
-    {
-     "at": "2026-12-08T18:39:06Z",
-     "attempt": 1,
-     "note": "T533 review: traced HOLD/Away/BUSY link producers and closing proof; running tsc/eslint"
-    },
-    {
-     "at": "2026-12-08T18:40:33Z",
-     "attempt": 1,
-     "note": "review round 1 findings; done: worker, reviewer; next: fix round; tests: not run; turns: 2"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer 2 (head 3e985656b681e22fc04cbad769e1744629d47a7f) FINDINGS:\n1. tests/e2e/j1_j2_web_email.spec.ts:262 and :76: setExtraHTTPHeaders replaces all extra headers; j2.signup (tests/e2e/j2_full.ts:300) and the spec's driver drop x-request-id, so J2's preProof captureLog throws \"expected log activity missing\". Re-send x-request-id after j2.signup/j2.activate and keep it at line 76.\n2. j2.pay captureStage(PICKED) (tests/e2e/j2_full.ts:265, :533, :553-557) requires \"route\":\"/webhooks/twilio/sms\" in the keyed-web log; the web-and-email J2 never posts there, so J2 fails in j2.pay. D-6911 understates this (says only J1 web run affected).\n3. j1.pay capturePreRelease (tests/e2e/j1_full.ts:560, webMarker :715) needs the private proofState trace (not exported, :91-100) sent only by postForm; the spec's UUID differs, so J1 web run always fails. Genuine cross-task gap (T222 j1_full.ts, T851 j2_full.ts): smallest plan change is j1_full.ts exporting its trace or pay/capturePreRelease accepting a web marker, and j2_full.ts captureStage accepting the keyed-web activity marker for the web channel; T533 then depends on both. Worker should have stopped with PLAN GAP (kit/prompts/T533.md:113) instead of landing a red journey.\n4. Spec line 342: vault sentinel phone/email copied from inputs, not read back; read the stored phone as j1_full.ts:readVault does.",
    "history": [
     {
@@ -154703,7 +154687,7 @@
    "output_tokens": 40673,
    "cache_read_input_tokens": 4245140
   },
-  "source": "session_reading 2026-12-08T18:30:04Z (week)",
+  "source": "session_reading 2026-12-08T18:49:35Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -164962,7 +164946,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T19:03:45Z",
+ "updated_at": "2026-12-08T19:05:07Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -165060,17 +165044,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "57689585fb77b04f3c03449144c2ce4336804bd6",
+ "runner_sha": "54f498627c65f2b16efd7eb3c9f827fb4e40cef7",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "439c620089e9c3c4515cce963830de84e0d19d99",
-   "ok": true,
-   "at": "2026-12-08T09:06:47Z",
-   "why": "start routine (ancestry reuse of 1a56050b0e61, 2026-12-08T07:10:53Z)",
-   "reused": "2026-12-08T07:10:53Z",
-   "base": "1a56050b0e619d48c38bce52737a1c2ffdd259be"
-  },
   {
    "sha": "439c620089e9c3c4515cce963830de84e0d19d99",
    "ok": true,
@@ -165219,24 +165195,32 @@
    "why": "start routine (ancestry reuse of 276ce79e5ff3, 2026-12-08T16:35:20Z)",
    "reused": "2026-12-08T16:35:20Z",
    "base": "276ce79e5ff34d594d3db867b1b8a0a620bf6c8b"
+  },
+  {
+   "sha": "ff5accab7f50ab2755fa16e5feef97ff34c991c5",
+   "ok": true,
+   "at": "2026-12-08T19:04:45Z",
+   "why": "start routine (ancestry reuse of 276ce79e5ff3, 2026-12-08T16:35:20Z)",
+   "reused": "2026-12-08T16:35:20Z",
+   "base": "276ce79e5ff34d594d3db867b1b8a0a620bf6c8b"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T533 estimated 1.1M tokens (calibrated); week has 97.9M left (no five-hour budget, D-3056) after 2.1M still running in another lane (session_reading 2026-12-08T18:30:04Z (week)); claimed",
-  "at": "2026-12-08T18:31:25Z",
+  "last": "T533 estimated 1.1M tokens (calibrated); week has 95.9M left (no five-hour budget, D-3056) after 2.1M still running in another lane (session_reading 2026-12-08T18:49:35Z (week)); claimed",
+  "at": "2026-12-08T19:04:45Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 96133571,
+    "used": 98133571,
     "budget": 194000000,
-    "left": 97866429,
+    "left": 95866429,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 433960544,
-  "projected_finish": "2026-12-24T10:19:28Z"
+  "remaining_estimate": 434017504,
+  "projected_finish": "2026-12-24T10:55:46Z"
  },
  "main_red_history": [
   {
