@@ -45,11 +45,25 @@ function decoded(text: string): string {
       return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
     });
 }
-/** Needle variants include field case, phone suffix, hex/bytea and base64. */
+/** Needle variants matched on the stripped text too: the full value and, for a phone, its 10-digit form. */
 function variants(c: Canary, field: Field): string[] {
   const value = c[field];
-  if (field === "phone") return [value, value.slice(-10), value.slice(-7)];
+  if (field === "phone") return [value, value.slice(-10)];
   return [value];
+}
+/** 7-digit local phone form, only on the decoded text with digit boundaries, separator a space, dot or hyphen (never tab/newline), so joined timestamps or columns never match. */
+function localPhone(phone: string): RegExp {
+  const local = phone.slice(-7);
+  return new RegExp(`(?<!\\d)${local.slice(0, 3)}[ .-]?${local.slice(3)}(?!\\d)`);
+}
+/** Base64 and base64url spellings of a value at byte offsets 0, 1 and 2, minus the characters shared with neighbouring bytes. */
+function base64Forms(value: string): string[] {
+  const bytes = Buffer.from(value);
+  const forms = [0, 1, 2].map((offset) => {
+    const encoded = Buffer.concat([Buffer.alloc(offset), bytes]).toString("base64");
+    return encoded.slice(Math.ceil((8 * offset) / 6), Math.floor((8 * (offset + bytes.length)) / 6));
+  });
+  return [...new Set(forms.flatMap((form) => [form, form.replace(/\+/g, "-").replace(/\//g, "_")]))];
 }
 /** Prepare each bounded capture once; controls scan a representative slice, not a second full dump. */
 function spellings(raw: string): { text: string; lower: string; normalized: string } {
@@ -62,33 +76,42 @@ function spellings(raw: string): { text: string; lower: string; normalized: stri
 function containsField(capture: ReturnType<typeof spellings>, plain: string): boolean {
   return [plain, plain.toLowerCase(), plain.toUpperCase()].some((value) => {
     const hex = Buffer.from(value).toString("hex");
-    const b64 = Buffer.from(value).toString("base64").replace(/=+$/, "");
     return capture.lower.includes(value.toLowerCase()) || capture.normalized.includes(compact(value))
-      || capture.lower.includes(hex) || capture.normalized.includes(hex) || capture.text.includes(b64);
+      || capture.lower.includes(hex) || capture.normalized.includes(hex) || base64Forms(value).some((form) => capture.text.includes(form));
   });
+}
+/** PRIV-005/016: one canary field in any spelling, including the phone's local form. */
+function leaks(capture: ReturnType<typeof spellings>, c: Canary, field: Field): boolean {
+  return variants(c, field).some((needle) => containsField(capture, needle)) || (field === "phone" && localPhone(c.phone).test(capture.text));
 }
 /** Fail on any contact field in a forbidden surface, with no values in the error. */
 export function clean(text: string, fixtures: readonly Canary[]): boolean {
   requireThat(text.trim().length > 0 && Buffer.byteLength(text) <= MAX_DUMP, "empty or oversized scan");
   requireThat(fixtures.length > 0, "no sentinel fixtures");
   const capture = spellings(text);
-  return fixtures.every((c) => FIELDS.every((field) => variants(c, field).every((needle) => !containsField(capture, needle))));
+  return fixtures.every((c) => FIELDS.every((field) => !leaks(capture, c, field)));
 }
 /** A literal, encoded, split and harmless control for every field in every actual scan. */
 export function scan(text: string, fixtures: readonly Canary[], surface: string): void {
   requireThat(text.trim().length > 0 && Buffer.byteLength(text) <= MAX_DUMP && fixtures.length > 0, `${surface}: missing or oversized capture`);
   const captured = spellings(text);
   for (const c of fixtures) for (const field of FIELDS) {
-    requireThat(!variants(c, field).some((needle) => containsField(captured, needle)), `${surface}: forbidden ${field}`);
+    requireThat(!leaks(captured, c, field), `${surface}: forbidden ${field}`);
   }
   // Use an actual capture slice as the context; this avoids hundreds of full dump copies.
   const sample = text.slice(0, 4096);
   for (const c of fixtures) for (const field of FIELDS) {
     const plain = c[field];
     const middle = Math.ceil(plain.length / 2);
-    const probes = [plain, plain.toUpperCase(), encodeURIComponent(plain), Array.from(plain, (char) => `&#${String(char.charCodeAt(0))};`).join(""), Buffer.from(plain).toString("hex"), Buffer.from(plain).toString("base64"), Array.from(plain).join(" | "), JSON.stringify({ a: plain.slice(0, middle), b: plain.slice(middle) })];
-    for (const probe of probes) requireThat(variants(c, field).some((needle) => containsField(spellings(`${sample}\n${probe}`), needle)), `${surface}: planted ${field} leak missed`);
-    requireThat(!variants(c, field).some((needle) => containsField(spellings(`${sample}\nkitchen faucet leaks`), needle)), `${surface}: harmless ${field} contrast`);
+    const probes = [plain, plain.toUpperCase(), encodeURIComponent(plain), Array.from(plain, (char) => `&#${String(char.charCodeAt(0))};`).join(""), Buffer.from(plain).toString("hex"), Buffer.from(plain).toString("base64"), Buffer.from(JSON.stringify({ to: plain })).toString("base64"), Buffer.from(`??${plain}`).toString("base64url"), Array.from(plain).join(" | "), JSON.stringify({ a: plain.slice(0, middle), b: plain.slice(middle) })];
+    // The JSON probe puts the value at base64 offset 1 (7-byte prefix), the "??" probe at offset 2 in base64url.
+    if (field === "phone") probes.push(`${plain.slice(-7, -4)}-${plain.slice(-4)}`);
+    for (const probe of probes) requireThat(leaks(spellings(`${sample}\n${probe}`), c, field), `${surface}: planted ${field} leak missed`);
+    const local = c.phone.slice(-7);
+    // Timestamps whose digits join into the local phone form once punctuation is stripped.
+    for (const harmless of ["kitchen faucet leaks", `1${local.slice(0, 1)}:${local.slice(1, 3)}:${local.slice(3, 5)}.${local.slice(5)}123+00`, `1${local.slice(0, 1)}:${local.slice(1, 3)}\t${local.slice(3, 5)}.${local.slice(5)}`]) {
+      requireThat(!leaks(spellings(`${sample}\n${harmless}`), c, field), `${surface}: harmless ${field} contrast`);
+    }
   }
 }
 /** Full data-only dump, including encrypted vault columns; no table/recipient exclusion. */
