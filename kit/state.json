@@ -83180,7 +83180,7 @@
     "T851",
     "T973"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "journeys-full-keyboard",
    "type": "build",
@@ -83226,7 +83226,7 @@
      "note": "reviewing T532 fix round: ROC seed helper against fixture list and check_license"
     }
    ],
-   "last_failure": "Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed by reading (rocCheckedNow records an Active check at the app clock); not run by the reviewer. Remaining:\n1. tests/a11y/j_full_keyboard.spec.ts:204-205 and :212-216: drop the agency_record insert (J1's importRoc already imports ROC100001, tests/fixtures/license_source/roc line 2; j2_full.ts:349 would fail first otherwise), or show it is needed. Remove from the doc comment the false claim \"J1's newer list also lacks ROC100001, which j2.ts storeRocList adds only when no list exists\". Keep only the app-clock check.\n2. docs/decisions.md:3651 (D-6921): remove the clause \"and J1's newer ROC list lacks ROC100001, which j2.ts storeRocList adds only when no list exists\"; describe only the Active check dated by the app clock.\nNot run: prehandin --ally (budget stop).",
+   "last_failure": "Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed by reading (rocCheckedNow records an Active check at the app clock); not run by the reviewer. Remaining:\n1. tests/a11y/j_full_keyboard.spec.ts:204-205 and :212-216: drop the agency_record insert (J1's importRoc already imports ROC100001, tests/fixtures/license_source/roc line 2; j2_full.ts:349 would fail first otherwise), or show it is needed. Remove from the doc comment the false claim \"J1's newer list also lacks ROC100001, which j2.ts storeRocList adds only when no list exists\". Keep only the app-clock check.\n2. docs/decisions.md:3651 (D-6921): remove the clause \"and J1's newer ROC list lacks ROC100001, which j2.ts storeRocList adds only when no list exists\"; describe only the Active check dated by the app clock.\nNot run: prehandin --ally (budget stop).\nre-queued after plan fix D-6931: D-6931/D-6932 merged (#1968, #1969): T532 attempt 3 applies reviewer 2's two findings from its a2 WIP, after T694",
    "history": [
     {
      "attempt": 1,
@@ -83278,14 +83278,29 @@
     }
    ],
    "wip_used": true,
-   "reason": "over budget: Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed by reading (rocCheckedNow records an Active check at the app clock); not run by the reviewer. Remaining:\n1. tests/a11y/j_full_keyboard.spec.ts:204-205 and :212-216: drop the agency_record insert (J1's importRoc already imports ROC100001, tests/fixtures/license_source/roc line 2; j2_full.ts:349 would fail first otherwise), or show it is needed. Remove from the doc comment the false claim \"J1's newer list also lacks ROC100001, which j2.ts storeRocList adds only when no list exi; split the task or fix the plan, then run `python3 -m runner --requeue T532 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "reason": null,
    "wip": {
     "ref": "claude/wip/T532-a2",
     "sha": "b21c5500a58061cb2445c85428d49546b4a289b1",
     "attempt": 2,
     "kind": "blocked",
     "at": "2026-12-08T21:18:31Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-08T22:28:41Z",
+     "reason": "D-6931/D-6932 merged (#1968, #1969): T532 attempt 3 applies reviewer 2's two findings from its a2 WIP, after T694",
+     "by": "manual-f652d50a7289",
+     "was": "over budget: Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed by reading (rocCheckedNow records an Active check at the app clock); not run by the reviewer. Remaining:\n1. tests/a11y/j_full_keyboard.spec.ts:204-205 and :212-216: drop the agency_record insert (J1's importRoc already imports ROC100001, tests/fixtures/license_source/roc line 2; j2_full.ts:349 would fail first otherwise), or show it is needed. Remove from the doc comment the false claim \"J1's newer list also lacks ROC100001, which j2.ts storeRocList adds only when no list exi; split the task or fix the plan, then run `python3 -m runner --requeue T532 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 2,
+     "plan_fix": "D-6931",
+     "plan_since": "2026-12-08T19:53:00Z",
+     "plan_base": "dc28d1910a6e7a97b41f7b513bfa2868ec40eb73",
+     "plan_head": "8b854cf94058e2686505ff08813cad98bca8e8b0",
+     "plan_then": "12bbb3874f67b29a6cae3ce1cdbb1a4f80bc18b74434dcfbdb7938e42c63fa1a",
+     "plan_now": "1c3e120d3e979c81e6f0723cbe49a73fb83e7f70e4c875c69a82d2e87f7c9c8e"
+    }
+   ]
   },
   {
    "id": "T536",
@@ -165421,7 +165436,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T22:22:42Z",
+ "updated_at": "2026-12-08T22:28:41Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -165519,8 +165534,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "944de3d6c5a91398cfa1c385bf4948f870f6d87f",
- "starter": "actions",
+ "runner_sha": "8b854cf94058e2686505ff08813cad98bca8e8b0",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "934cb593d6a5ea653cc1bbeb66ccd0cb03063fea",

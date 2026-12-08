@@ -1,19 +1,17 @@
 # Ask Hava build status
 
-Updated 2026-12-08T22:22:42Z by runner 944de3d6c5a9 (actions).
+Updated 2026-12-08T22:28:41Z by runner 8b854cf94058 (manual).
 
-**Idle since 21:17Z; 824 of 965 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 21:17Z; 824 of 966 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 824 of 965 build tasks (owner gates not counted)
+- **Tasks done:** 824 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 21:17Z (no task in progress)
 - **Week:** 51% used, 94.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:14Z, 7 min before this update
+- **Last run:** 22:14Z, 13 min before this update
 - **Keeper:** last ran 22:13Z, next wake 22:33Z
 
 ## Needs attention
-- BLOCKED T532: over budget: Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed by reading (rocCheckedNow records an Active check at the app clock); not run by the reviewer. Remaining:
-1. tests/a11y/j_full_keyboard.spec.ts:204-205 and :212-216: drop the agency_record insert (J1's importRoc already imports ROC100001, tests/fixtures/license_source/roc line 2; j2_full.ts:349 would fail first otherwise), or show it is needed. Remove from the doc comment the false claim "J1's newer list also lacks ROC100001, which j2.ts storeRocList adds only when no list exi; split the task or fix the plan, then run `python3 -m runner --requeue T532 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T853: Ci: failure; E2e: cancelled
 E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)
 NOTICE:  database "askhava_ci_late_1" does not exist, skipping
@@ -30,7 +28,7 @@ Ci failed at step: All five jobs passed
 Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: cancelled
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 14 problem(s) on tasks still to run (+54 on DONE tasks); first: T533: stored context_pct 8% but it measures 23%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -78,16 +76,16 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 467 of 736 (63.5%) · partial 262 · unstarted 7
-**Tasks merged (throughput only):** 824 of 962
+**Requirements verified:** 457 of 736 (62.1%) · partial 272 · unstarted 7
+**Tasks merged (throughput only):** 824 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
+| accessibility | 27 | 8 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
-| businesses | 39 | 18 | 1 | 58 |
-| calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
+| businesses | 38 | 19 | 1 | 58 |
+| calls | 16 | 9 | 0 | 25 |
+| consent | 26 | 9 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 24 | 20 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
@@ -101,7 +99,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
+| website | 28 | 2 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
