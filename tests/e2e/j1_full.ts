@@ -729,6 +729,13 @@ function plantedControls(fake: Sentinel, want: Expected, got: Observed): void {
     const planted = { ...target, text, end: target.start + Buffer.byteLength(text) };
     expect(() => { proveJourney(fake, got.run, want, { ...got, captures: got.captures.map((c) => c === target ? planted : c) }); }).toThrow(`sentinel leak on ${surface}`);
   }
+  for (const target of got.captures.filter((c) => c.surface === "businessMessage" && c.stage === "postRelease")) {
+    for (const value of target.authorizedRelease ? [fake.phone] : [fake.phone, fake.address]) {
+      const text = `${target.text}\n${value}`;
+      const planted = { ...target, text, end: target.start + Buffer.byteLength(text) };
+      expect(() => { proveJourney(fake, got.run, want, { ...got, captures: got.captures.map((c) => c === target ? planted : c) }); }).toThrow("sentinel leak on businessMessage");
+    }
+  }
 }
 /**
  * The ledger stripe-mock implies for this pick, to the cent: each succeeded charge, then its balance
@@ -745,6 +752,26 @@ async function stripeLedger(j: Journey): Promise<string> {
   const mine = listed.data.filter((c) => c.metadata?.pick_id === j.pick && c.status === "succeeded");
   expect(mine.length).toBe(1);
   return mine.map((c) => `charge:${String(c.amount)},processing-fee:${String(c.balance_transaction.fee)}`).join(",");
+}
+/**
+ * Business messages after the release (PICK-023, PICK-026, TD-PRIV-02), positive first: the picked
+ * business's release notice is an authorized release (first name and address allowed, never her
+ * phone); the other quoter's PICK-026 notice is not, so it may carry none of her details.
+ */
+async function releaseMessages(j: Journey, selected: Candidate, other: Candidate): Promise<Capture[]> {
+  const notice = "is confirmed. Sign in to see the homeowner's details";
+  const lost = "went to another business this time";
+  const picked = (): Promise<SentEmail[]> => j.control.sentEmails({ to: selected.email });
+  await expect.poll(async () => (await picked()).filter((e) => e.text.includes(notice)).length, { timeout: 30_000 }).toBe(1);
+  const released = (content: string, activity: string): Capture =>
+    ({ ...evidence(j, "businessMessage", "postRelease", content, activity), authorizedRelease: true, recipient: selected.id });
+  const emails = JSON.stringify(await picked());
+  const captures = [released(emails, notice)];
+  const texts = await j.control.sentTexts({ to: selected.phone });
+  if (texts.length > 0) captures.push(released(JSON.stringify(texts), selected.phone));
+  const others = JSON.stringify(await j.control.sentEmails({ to: other.email }));
+  captures.push({ ...evidence(j, "businessMessage", "postRelease", others, lost), recipient: other.id });
+  return captures;
 }
 /** Exact paid outcome, with real ledger, release and notice records (not seed data). */
 async function paidProof(j: Journey, m: Message[]): Promise<void> {
@@ -765,6 +792,7 @@ async function paidProof(j: Journey, m: Message[]): Promise<void> {
   const want: Expected = { outcome: "paid", notices: expectedNotices, provider: expectedMoney,
     ledger: [{ kind: "charge", cents: j.fee, reference: j.job }], releases: [selected.id], audits: audits.expected };
   state.captures.push(databaseEvidence(j, "postRelease"));
+  state.captures.push(...await releaseMessages(j, selected, other));
   state.captures.push(captureLog("keyed-web", state.web, "postRelease", webMarker(j)));
   state.captures.push(captureLog("worker", state.worker, "postRelease", taskMarker(j, "kind='jobs.check_in' AND payload->>'template'='check_in_day3'")));
   const got: Observed = { outcome: closing(selected.id, j.pick, j.job).basis === "paid" ? "paid" : "notReached",
