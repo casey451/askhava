@@ -21962,6 +21962,11 @@
      "at": "2026-12-08T00:37:54Z",
      "attempt": 9,
      "note": "verify; done: quotes step passes in CI order after seed-first + drain-wait fixes, committed f65a1b0; next: full e2e verify steps 6-7 and closers; tests: e2e main green, j1_full pending; turns: 100"
+    },
+    {
+     "at": "2026-12-08T00:41:57Z",
+     "attempt": 9,
+     "note": "wrap_up; done: steps 1-5 pass in CI order, committed 134cd2c; next: step 6 call refusal (pick_flow.rs:948/968) for next attempt; tests: e2e main 279 pass, j1_full fails at step 6; turns: 112"
     }
    ],
    "wip_used": true,
@@ -162669,7 +162674,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T00:38:36Z",
+ "updated_at": "2026-12-08T00:41:57Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -162767,7 +162772,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "f65a1b0f08d9468ccca932640e19cde4cab98242",
+ "runner_sha": "134cd2cc4f40d33702846edf36cf287f07379a5a",
  "starter": "actions",
  "smoke_runs": [
   {
