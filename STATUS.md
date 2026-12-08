@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T15:41:53Z by runner ca14651344ba (actions).
+Updated 2026-12-08T15:49:47Z by runner 276ce79e5ff3 (manual).
 
 **Idle since 15:38Z; 821 of 961 done; week 45% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,10 @@ Updated 2026-12-08T15:41:53Z by runner ca14651344ba (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 15:38Z (no task in progress)
 - **Week:** 45% used, 102.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:41Z, 0 min before this update
+- **Last run:** 15:42Z, 7 min before this update
 - **Keeper:** last ran 15:41Z, next wake 16:01Z
 
 ## Needs attention
-- BLOCKED T222: Reviewer 2 at head 197bfbf2197a91c7cabd0ebd11dafd51b4261394 still FINDINGS:
-1. tests/e2e/j1_full.ts:645-651 (settled, JOB-017 second DONE adds nothing): snapshot misses ops.audit_log rows for the job (jobs.check_in_answer, followups.rs:230, flag_inputs.rs:80-85) and messaging.email_outbox rows whose subject_ids include the job or pick. Fix: add both to the settled string and update D-5642 item (8).
-2. tests/e2e/j1_full.ts:583 (REMINDER, D-6333 M02 first reminder): pattern also accepts "Last reminder: job" (confirm_reminders.rs:251). Fix: match only /: Reminder: accept job \d+ by /.
-Fixes 1,3,4(partly),5 of reviewer 1 verified fixed.
 - BLOCKED T965: over budget: Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab.
 1. tests/integration/tests/browser_tamper.rs:2365 (doc :2334): positive control log.contains("/photos/{token}") matches lines other parallel tests log; use a unique x-request-id and require one line with that id and the route template.
 2. tests/integration/tests/browser_tamper.rs:2035 (keyed_pick_cancelled, called at :1964): Verify double send count not asserted after cancelled-job cells; assert verify.0 is still 1.
@@ -62,35 +58,34 @@ Worker work otherwise complete: 65 browser_tamper tests pass, prehandin green.; 
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | done | 3 | 94 min | 17:30Z | runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rule |
 | T906 | intake: the age stop's job cancel retries after a lost race, | done | 2 | 89 min | 17:23Z | runner smoke red on 5883b55f9eb3 (bash scripts/smoke.sh, D-3530): / test ended_during_create_refunds_late_success_exactl |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 7 | 76 min | 17:19Z |  |
-| T906 | intake: the age stop's job cancel retries after a lost race, | QUEUED | 1 | 90 min | 15:45Z |  |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 460 of 736 (62.5%) · partial 269 · unstarted 7
+**Requirements verified:** 450 of 736 (61.1%) · partial 279 · unstarted 7
 **Tasks merged (throughput only):** 821 of 961
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 28 | 7 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
-| businesses | 36 | 21 | 1 | 58 |
-| calls | 17 | 8 | 0 | 25 |
+| businesses | 34 | 23 | 1 | 58 |
+| calls | 15 | 10 | 0 | 25 |
 | consent | 27 | 8 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 23 | 21 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
+| lifecycle | 26 | 2 | 0 | 28 |
 | messaging | 28 | 17 | 0 | 45 |
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 29 | 27 | 0 | 56 |
+| quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 29 | 2 | 55 |
+| security | 22 | 31 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
