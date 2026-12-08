@@ -1,22 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-08T23:39:08Z by runner 944de3d6c5a9 (actions).
+Updated 2026-12-08T23:47:18Z by runner 8b854cf94058 (actions).
 
-**Building: T637 in progress since 23:35Z; 824 of 966 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T694 in progress since 23:47Z; 824 of 966 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 824 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T637 claimed 23:35Z, lease until 02:35Z
-- **Week:** 51% used, 89.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:38Z, 0 min before this update
+- **Lane:** lane 1: T694 claimed 23:47Z, lease until 02:47Z; lane 2: T637 claimed 23:35Z, lease until 02:35Z
+- **Week:** 51% used, 91.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 23:39Z, 7 min before this update
 - **Keeper:** last ran 23:39Z, next wake 23:59Z
 
 ## Needs attention
 - BLOCKED T970: plan gap reported: PLAN GAP: outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T970 (since 2026-12-08T23:37:03Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it.
-- PLAN GAP T694 (since 2026-12-08T22:33:54Z, no attempt used; a plan change fixes it): T694: prompt kit/prompts/T694.md is missing; run scripts/gen_prompts.py; T694: branch claude/task/T694-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 14 problem(s) on tasks still to run (+54 on DONE tasks); first: T533: stored context_pct 8% but it measures 23%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -64,16 +63,16 @@ Updated 2026-12-08T23:39:08Z by runner 944de3d6c5a9 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 467 of 736 (63.5%) · partial 262 · unstarted 7
-**Tasks merged (throughput only):** 824 of 962
+**Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
+**Tasks merged (throughput only):** 824 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
+| accessibility | 28 | 7 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
+| consent | 26 | 9 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 24 | 20 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
@@ -93,7 +92,7 @@ Updated 2026-12-08T23:39:08Z by runner 944de3d6c5a9 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-08T23:01:45Z (week)): week: 104.5M used, 89.5M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-24T15:44:50Z.
+- Pacing (session_reading 2026-12-08T23:38:05Z (week)): week: 102.1M used, 91.9M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-24T15:58:10Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -108,7 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T694 (lease until 2026-12-09T02:47:10Z)
 - lane 2: T637 (lease until 2026-12-09T02:35:01Z)
 
 ## Last usage reading
