@@ -22056,11 +22056,6 @@
    ],
    "progress": [
     {
-     "at": "2026-12-08T12:49:56Z",
-     "attempt": 12,
-     "note": "worker done; done: attempt 12 commit; next: suites then review; tests: j1_full pass; turns: 1"
-    },
-    {
      "at": "2026-12-08T12:53:54Z",
      "attempt": 12,
      "note": "T222 review: diff read, checking post-release business message privacy coverage"
@@ -22084,6 +22079,11 @@
      "at": "2026-12-08T13:05:56Z",
      "attempt": 12,
      "note": "T222 review: re-running the late journey once after a step-7 stripe.js timeout"
+    },
+    {
+     "at": "2026-12-08T13:09:05Z",
+     "attempt": 12,
+     "note": "T222 review: journey passes on head with built browser scripts; preparing doc-only decisions fix"
     }
    ],
    "wip_used": true,
@@ -164107,7 +164107,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T13:07:20Z",
+ "updated_at": "2026-12-08T13:09:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -164205,7 +164205,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "59ff40ac36be8688e4f79a7abcbc97c6e8d61436",
+ "runner_sha": "aada7e2bf2680bd991a870c700bac6fb3d353da5",
  "starter": "actions",
  "smoke_runs": [
   {
