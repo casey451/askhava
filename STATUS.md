@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T11:36:43Z by runner 0af04b684fa9 (actions).
+Updated 2026-12-08T11:37:08Z by runner 49f8534961c1 (actions).
 
 **Idle since 11:33Z; 818 of 961 done; week 42% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-08T11:36:43Z by runner 0af04b684fa9 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 11:33Z (no task in progress)
 - **Week:** 42% used, 108.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:35Z, 0 min before this update
-- **Keeper:** last ran 11:29Z, next wake 13:58Z
+- **Last run:** 11:36Z, 0 min before this update
+- **Keeper:** last ran 11:35Z, next wake 14:34Z
 
 ## Needs attention
 - BLOCKED T222: review_missing on a070d66ef040 (D-3728): not proven reviewed or worker-made
@@ -17,7 +17,7 @@ Updated 2026-12-08T11:36:43Z by runner 0af04b684fa9 (actions).
 (b) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --worker-agent transcript holds Git's `[claude/task/T222-journeys-full-variants <abbrev>]` line for it
 - BLOCKED T633: over budget: T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy -p askhava-integration clean, prehandin and prehandin --ally green). Commits ecc1d6a8f1, 039641de38, 6ff3dbf0fc, 7e1bcfa933, 0af04b684f. The SEC-033 sentinel scan of pages, scripts, source maps and logged URLs is still not built, nor review fixes 1 and 4 that belong to it. No new reviewer has read this head. Ci builds no .js, so served scripts can only be scanned from the .ts sources or a temporary static folder. /c/{token}/{answer}, /f/{token}, /q/{token}/updates are left to; split the task or fix the plan, then run `python3 -m runner --requeue T633 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 17% but it measures 22%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
