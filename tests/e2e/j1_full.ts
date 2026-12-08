@@ -580,7 +580,8 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   expect((await p.locator("main").innerText()).replace(/[^0-9]/g, "").includes(j.from.slice(2))).toBe(false);
 }
 const CONFIRM_LINK = /\/b\/a\/confirm\/[a-z0-9/-]+/;
-const REMINDER = /Reminder: accept job|Last reminder: job/;
+// PICK-037: only the first reminder (confirm_reminders.rs:246), never "Last reminder" (:251).
+const REMINDER = /: Reminder: accept job \d+ by /;
 /**
  * PICK-037, D-6333 M02: the worker's first Confirm reminder (picks::reminder_run) is delivered
  * with its own Confirm link for the same pick and owner, unused; the clock moves only to each
@@ -639,15 +640,21 @@ export async function maskedCall(j: Journey, _drive: Driver = MOUSE): Promise<vo
   expect(psql(`SELECT caller || '|' || answered_by || '|' || length_seconds FROM calls.call_log WHERE call_sid='${leg}'`)).toBe("business|person|50");
 }
 /**
- * JOB-017: once no task of the job or pick is due and open, the IDs of her outbox rows and of the
- * job's and pick's tasks (done or not), for an exact before-and-after comparison.
+ * JOB-017: once no task of the job or pick is due and open, the IDs of her outbox rows, of the
+ * job's and pick's tasks (done or not), of their audit rows (e.g. `jobs.check_in_answer`) and of
+ * the emails naming either, for an exact before-and-after comparison.
  */
 async function settled(j: Journey): Promise<string> {
   const scope = `FROM core.task WHERE (payload->>'job'='${j.job}' OR payload->>'pick'='${j.pick}')`;
   const now = await j.control.now();
   await expect.poll(() => psql(`SELECT count(*) ${scope} AND done_at IS NULL AND dead_at IS NULL AND run_at <= '${now}'`), { timeout: 60_000 }).toBe("0");
-  const tasks = psql(`SELECT coalesce(string_agg(id::text, ',' ORDER BY id), '') ${scope}`);
-  return `${(await messages(j)).map((m) => m.id).join(",")}|${tasks}`;
+  const ids = (from: string): string => psql(`SELECT coalesce(string_agg(id::text, ',' ORDER BY id), '') ${from}`);
+  const tasks = ids(scope);
+  const audits = ids(`FROM ops.audit_log WHERE subject_id IN ('${j.job}','${j.pick}')`);
+  const emails = ids(`FROM messaging.email_outbox WHERE subject_ids && ARRAY['${j.job}','${j.pick}']::uuid[]`);
+  expect(audits.length, "the job's audit rows").toBeGreaterThan(0);
+  expect(emails.length, "the job's emails").toBeGreaterThan(0);
+  return `${(await messages(j)).map((m) => m.id).join(",")}|${tasks}|${audits}|${emails}`;
 }
 /** Day-three worker task, real DONE and idempotent second DONE. */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
