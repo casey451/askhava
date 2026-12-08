@@ -1,20 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-08T05:39:18Z by runner 69882094dbc2 (actions).
+Updated 2026-12-08T05:47:55Z by runner 872a4f60b15d (manual).
 
-**Building: T973 in progress since 05:27Z; 815 of 957 done; week 38% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T973 in progress since 05:27Z; 815 of 960 done; week 38% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 815 of 957 build tasks (owner gates not counted)
+- **Tasks done:** 815 of 960 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T973 claimed 05:27Z, lease until 08:39Z
 - **Week:** 38% used, 118.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:38Z, 1 min before this update
+- **Last run:** 05:39Z, 7 min before this update
 - **Keeper:** last ran 05:07Z, next wake 10:47Z
 
 ## Needs attention
 - BLOCKED T222: session ended without handing in
 - BLOCKED T851: session ended without handing in
-- BLOCKED T633: over budget: Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; browser_tamper 62/62 and askhava-portals 160/160 pass. Not run on this head: cargo clippy --workspace, bash scripts/prehandin.sh, bash scripts/prehandin.sh --ally, and a new reviewer over the fix. Worker's report opens: PLAN GAP: remaining cells: /c/{token}/{answer}, /f/{token}, /q/{token}/updates (no task holds them). Out-of-ownership edit: app/portals/templates/pick_code.html (value="{{ code }}" -> value="", a real SEC-033 leak the scan found; logged D-6852); the doc comment a; split the task or fix the plan, then run `python3 -m runner --requeue T633 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
@@ -50,19 +49,18 @@ Updated 2026-12-08T05:39:18Z by runner 69882094dbc2 (actions).
 | T863 | portals and site: the pick code goes by email when texting i | check_failed | 6 | 83 min | 08:39Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 4 | 44 min | 08:05Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | check_failed | 5 | 90 min | 07:54Z |  |
-| T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 3 | 64 min | 05:43Z |  |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 461 of 736 (62.6%) · partial 268 · unstarted 7
-**Tasks merged (throughput only):** 815 of 957
+**Requirements verified:** 460 of 736 (62.5%) · partial 269 · unstarted 7
+**Tasks merged (throughput only):** 815 of 960
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
+| accessibility | 28 | 7 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
 | businesses | 36 | 21 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
