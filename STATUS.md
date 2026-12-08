@@ -1,25 +1,27 @@
 # Ask Hava build status
 
-Updated 2026-12-08T17:08:39Z by runner 17143af9fe81 (actions).
+Updated 2026-12-08T17:09:22Z by runner 17143af9fe81 (actions).
 
-**Building: T853 in progress since 16:40Z; 821 of 961 done; week 46% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T222 in progress since 16:35Z; 821 of 961 done; week 46% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 821 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T853 claimed 16:40Z, lease until 20:07Z; lane 2: T222 claimed 16:35Z, lease until 19:55Z; lane 3: T965 claimed 17:06Z, lease until 20:06Z
+- **Lane:** lane 2: T222 claimed 16:35Z, lease until 19:55Z; lane 3: T965 claimed 17:06Z, lease until 20:06Z
 - **Week:** 46% used, 98.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:07Z, 0 min before this update
+- **Last run:** 17:07Z, 1 min before this update
 - **Keeper:** last ran 16:30Z, next wake 16:50Z
 
 ## Needs attention
+- BLOCKED T853: over budget: Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-037, PICK-046 failed before the fixes; FEE-012 and FEE-010 not seen; fixes never re-run. Port 4010 held by leftover stand-ins; free it, then run bash scripts/e2e_late.sh tests/e2e/j2_full_variants.spec.ts, then both prehandin scripts.; split the task or fix the plan, then run `python3 -m runner --requeue T853 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 15 problem(s) on tasks still to run (+51 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T853 | Journey J2 variants: both channels, reminder and lapse, the  | BLOCKED | 3 | 27 min | 17:07Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
 | T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | BLOCKED | 1 | 33 min | 15:38Z | Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab. / 1. tests/integration/tests/browse |
-| T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 2 | 57 min | 15:26Z | Ci: failure; E2e: failure / Ci failed at step: All five jobs passed / Checks: success, Lint and slow tests: success, Pyt |
+| T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 2 | 57 min | 15:26Z |  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 13 | 40 min | 15:05Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | QUEUED | 1 | 22 min | 14:13Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | done | 6 | 62 min | 13:45Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
@@ -104,9 +106,9 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T853 (lease until 2026-12-08T20:07:10Z)
+- nothing
 - lane 2: T222 (lease until 2026-12-08T19:55:52Z)
 - lane 3: T965 (lease until 2026-12-08T20:06:12Z)
 
 ## Last usage reading
-- {"task": "T965", "at": "2026-12-08T15:38:43Z", "cache_creation_input_tokens": 257901, "input_tokens": 231, "output_tokens": 67429, "cache_read_input_tokens": 14079828}
+- {"task": "T853", "at": "2026-12-08T17:07:56Z", "input_tokens": 245, "cache_creation_input_tokens": 179636, "cache_read_input_tokens": 15898837, "output_tokens": 46951}
