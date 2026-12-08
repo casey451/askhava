@@ -1444,3 +1444,174 @@ async fn td_sec_14_signin_used_and_unknown_token(pool: PgPool) {
         );
     }
 }
+
+/// The photo route's production parts (T674) over `folder`, with unreachable fake vendors.
+fn photo_parts(pool: &PgPool, folder: &std::path::Path) -> RouterParts {
+    let mut pairs: Vec<(String, String)> = [
+        ("ASKHAVA_APP_ENV", "dev"),
+        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.test"),
+        ("ASKHAVA_ID_SECRET", ID_SECRET),
+        (
+            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "AC00000000000000000000000000000000",
+        ),
+        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        (
+            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "VA00000000000000000000000000000001",
+        ),
+        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
+        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+    .collect();
+    let key = |b: u8| format!("1:{}", STANDARD.encode([b; 32]));
+    pairs.push(("VAULT_KEY".to_owned(), key(0x61)));
+    pairs.push(("VAULT_INDEX_KEY".to_owned(), key(0x62)));
+    let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
+    let hooks = webhooks(&settings, pool.clone(), pairs).expect("hooks");
+    assert!(hooks.is_some(), "photo route needs real hooks");
+    let base = format!("file://{}", folder.display());
+    let storage = askhava_adapters::api::LocalStorage::new(&base).expect("storage");
+    let secret = SecretString::from(ID_SECRET);
+    let photos =
+        server::homeowner_portal::PhotoParts::new(&SecretString::from(key(0x61)), storage, secret);
+    RouterParts::from((hooks, None, None, None)).with_photos(Some(photos.expect("photo parts")))
+}
+
+/// A scratch photo folder, removed when dropped.
+struct PhotoFolder(std::path::PathBuf);
+
+impl PhotoFolder {
+    /// A new empty folder under the system's temporary directory.
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("t633-{}", Uuid::new_v4()));
+        std::fs::create_dir(&path).expect("scratch directory");
+        Self(path)
+    }
+}
+
+impl Drop for PhotoFolder {
+    /// Removes the folder and the fake photos in it.
+    fn drop(&mut self) {
+        if let Err(error) = std::fs::remove_dir_all(&self.0) {
+            eprintln!("could not remove fake photo fixture: {error}");
+        }
+    }
+}
+
+/// A homeowner signed in to her own request: her jar, job, job number and conversation.
+async fn photo_homeowner(pool: &PgPool, phone: &str) -> (CookieJar, Uuid, i64, Uuid) {
+    let mut db = pool.acquire().await.expect("db");
+    let job = create(&mut db, now(), false, Actor::System)
+        .await
+        .expect("job");
+    drop(db);
+    let (contact, conversation) = her_request_ids(pool, job, phone).await;
+    let number = job_number(pool, job).await;
+    let mut db = pool.acquire().await.expect("db");
+    let who = (Realm::Homeowner, contact);
+    let life = SignedDuration::from_hours(24);
+    let jar = start_session(&mut db, CookieJar::new(), who, life, now()).await;
+    (jar.expect("session"), job, number, conversation)
+}
+
+/// A real multipart photo `POST` to `path` by `jar`'s homeowner, with T674's field names.
+fn photo_post(path: &str, jar: &CookieJar) -> Request<Body> {
+    const BOUNDARY: &str = "fakeboundary633";
+    let image = image::GrayImage::new(400, 320);
+    let mut png = std::io::Cursor::new(Vec::new());
+    let written =
+        image::DynamicImage::ImageLuma8(image).write_to(&mut png, image::ImageFormat::Png);
+    written.expect("fake photo");
+    let csrf = csrf_token(jar).expect("session CSRF");
+    let part =
+        |name: &str| format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"");
+    let head = format!(
+        "{}\r\n\r\n{csrf}\r\n{}; filename=\"fake.png\"\r\n\r\n",
+        part("csrf"),
+        part("photo")
+    );
+    let mut body = head.into_bytes();
+    body.extend(png.into_inner());
+    body.extend(format!("\r\n--{BOUNDARY}--\r\n").into_bytes());
+    let mut sent = request((&Method::POST, path), jar, "");
+    let kind = format!("multipart/form-data; boundary={BOUNDARY}");
+    sent.headers_mut()
+        .insert(header::CONTENT_TYPE, kind.parse().expect("type"));
+    *sent.body_mut() = Body::from(body);
+    sent
+}
+
+/// Records her card for `job` as shown, which ends her photo changes (the state gate).
+async fn show_card(pool: &PgPool, job: Uuid, conversation: Uuid) {
+    let mut db = pool.acquire().await.expect("db");
+    let question = format!("card.{}", job.simple());
+    let shown = Answer {
+        conversation,
+        question: &question,
+        options: Some(&[("shown.fake.1", "shown")]),
+        words: "shown",
+        reply: (Uuid::new_v4(), now()),
+    };
+    record_answer(&mut db, &shown).await.expect("card shown");
+}
+
+/// The photo IDs stored for `job`.
+async fn photo_ids(pool: &PgPool, job: Uuid) -> Vec<Uuid> {
+    let mut db = pool.acquire().await.expect("db");
+    askhava_privacy::api::job_photos(&mut db, job)
+        .await
+        .expect("photos")
+}
+
+/// TD-SEC-14: `/h/requests/{job}/photos` under her session with another homeowner's and an
+/// unknown job is refused on GET and POST, storing no photo; once her card is shown her own
+/// upload is refused by state; an unknown `/photos/{token}` is refused; her own upload and its
+/// live preview link are the positive controls.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_homeowner_photo_other_unknown_and_after_card(pool: PgPool) {
+    let folder = PhotoFolder::new();
+    let c = counted_with(&pool, None, photo_parts(&pool, &folder.0), Router::new());
+    let (jar, job, number, conversation) = photo_homeowner(&pool, "+19285550193").await;
+    let (_, other, other_number, _) = photo_homeowner(&pool, "+19285550194").await;
+    let path = |n| format!("/h/requests/{n}/photos");
+    let own = path(number);
+    for bad in [path(other_number), path(9_999_999)] {
+        link_refuses(&c, &pool, (&Method::GET, &bad), (&jar, ""), (404, None)).await;
+        refuses_request(&c, &pool, photo_post(&bad, &jar), (404, None)).await;
+    }
+    assert!(
+        photo_ids(&pool, other).await.is_empty(),
+        "no photo on her job"
+    );
+    let good = send_request(&c.app, photo_post(&own, &jar)).await;
+    assert_eq!(good.status, 200, "own upload control");
+    let before = photo_ids(&pool, job).await;
+    assert_eq!(before.len(), 1, "own photo stored");
+    let from = good.text.find("/photos/").expect("preview link");
+    let live = &good.text[from..from + "/photos/".len() + 64];
+    let anonymous = CookieJar::new();
+    let preview = send(&c.app, (&Method::GET, live), &anonymous, "").await;
+    assert_eq!(preview.status, 200, "live photo link control");
+    let unknown = format!("/photos/{UNKNOWN_LINK}");
+    link_refuses(
+        &c,
+        &pool,
+        (&Method::GET, &unknown),
+        (&anonymous, ""),
+        (404, None),
+    )
+    .await;
+    show_card(&pool, job, conversation).await;
+    refuses_request(&c, &pool, photo_post(&own, &jar), (409, None)).await;
+    assert_eq!(
+        photo_ids(&pool, job).await,
+        before,
+        "no photo after the card"
+    );
+}
