@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-08T19:07:32Z by runner ff5accab7f50 (actions).
+Updated 2026-12-08T19:07:54Z by runner ef09a9af2d33 (actions).
 
 **Building: T533 in progress since 19:04Z; 823 of 961 done; week 48% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 823 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T533 claimed 19:04Z, lease until 22:04Z; lane 2: T967 claimed 18:14Z, lease until 22:05Z; lane 3: T532 claimed 19:06Z, lease until 22:06Z
+- **Lane:** lane 1: T533 claimed 19:04Z, lease until 22:07Z; lane 2: T967 claimed 18:14Z, lease until 22:05Z; lane 3: T532 claimed 19:06Z, lease until 22:06Z
 - **Week:** 48% used, 94.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:06Z, 1 min before this update
+- **Last run:** 19:07Z, 0 min before this update
 - **Keeper:** last ran 18:50Z, next wake 19:10Z
 
 ## Needs attention
 - BLOCKED T853: over budget: Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-037, PICK-046 failed before the fixes; FEE-012 and FEE-010 not seen; fixes never re-run. Port 4010 held by leftover stand-ins; free it, then run bash scripts/e2e_late.sh tests/e2e/j2_full_variants.spec.ts, then both prehandin scripts.; split the task or fix the plan, then run `python3 -m runner --requeue T853 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 15 problem(s) on tasks still to run (+53 on DONE tasks); first: T533: stored context_pct 8% but it measures 23%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+53 on DONE tasks); first: T533: stored context_pct 8% but it measures 27%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -106,7 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T533 (lease until 2026-12-08T22:04:45Z)
+- T533 (lease until 2026-12-08T22:07:54Z)
 - lane 2: T967 (lease until 2026-12-08T22:05:41Z)
 - lane 3: T532 (lease until 2026-12-08T22:06:27Z)
 
