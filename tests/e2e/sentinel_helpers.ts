@@ -46,11 +46,28 @@ function decoded(text: string): string {
       return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
     });
 }
-/** Needle variants matched on the stripped text too: the full value and, for a phone, its 10-digit form. */
+/** The invented street word ("Quixvale"); it is in every partial, abbreviated or field-split spelling of the street (D-6907). */
+function streetWord(address: string): string {
+  const word = address.split(" ").find((part) => /[qx]/i.test(part) && part.length >= 7);
+  requireThat(word !== undefined, "canary address has no distinctive street word");
+  return word;
+}
+/** Needle variants matched on the stripped text too: the full value, a phone's 10-digit form, an address's street word. */
 function variants(c: Canary, field: Field): string[] {
   const value = c[field];
   if (field === "phone") return [value, value.slice(-10)];
+  if (field === "address") return [value, streetWord(value)];
   return [value];
+}
+/** Partial scrub leftovers of an address: abbreviated suffix, no house number, number after the street, structured fields. */
+function addressProbes(address: string): string[] {
+  const [number, ...rest] = address.split(" ");
+  const suffix = rest.pop();
+  requireThat(number !== undefined && suffix !== undefined, "canary address needs a number and a street");
+  const street = [...rest, suffix].join(" ");
+  const short = [number, ...rest].join(" ");
+  return [`${short} ${suffix.charAt(0)}${suffix.charAt(suffix.length - 1)}`, short, street,
+    `the house on ${streetWord(address)} ${suffix}, ${number}`, JSON.stringify({ number, city: "Lake Havasu City", street })];
 }
 /** 7-digit local phone form, only on the decoded text with digit boundaries and at most 3 spaces, no-break spaces, dots, hyphens, dashes or a ")" between (never tab/newline), so joined timestamps or columns never match. */
 function localPhone(phone: string): RegExp {
@@ -129,6 +146,7 @@ export function scan(text: string, fixtures: readonly Canary[], surface: string)
     const middle = Math.ceil(plain.length / 2);
     const probes = [plain, plain.toUpperCase(), encodeURIComponent(plain), Array.from(plain, (char) => `&#${String(char.charCodeAt(0))};`).join(""), Buffer.from(plain).toString("hex"), Buffer.from(plain).toString("base64"), Buffer.from(JSON.stringify({ to: plain })).toString("base64"), Buffer.from(`??${plain}`).toString("base64url"), Array.from(plain).join(" | "), JSON.stringify({ a: plain.slice(0, middle), b: plain.slice(middle) })];
     // The JSON probe puts the value at base64 offset 1 (7-byte prefix), the "??" probe at offset 2 in base64url.
+    if (field === "address") probes.push(...addressProbes(plain));
     if (field === "phone") probes.push(`${plain.slice(-7, -4)}-${plain.slice(-4)}`, `(${plain.slice(-7, -4)}) ${plain.slice(-4)}`, `${plain.slice(-7, -4)} \u2013 ${plain.slice(-4)}`, `${plain.slice(-7, -4)}\u00a0${plain.slice(-4)}`);
     for (const probe of probes) requireThat(leaks(spellings(`${sample}\n${probe}`), c, field), `${surface}: planted ${field} leak missed`);
     const local = c.phone.slice(-7);
