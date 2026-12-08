@@ -16132,3 +16132,4 @@
 - 2026-12-08T12:18:10Z runner 37414da5fa0d (manual): {"T222": "BLOCKED -> QUEUED"}
 - 2026-12-08T12:18:37Z runner 37414da5fa0d (manual): {"T633": "BLOCKED -> QUEUED"}
 - 2026-12-08T12:38:14Z runner 1143c04d3ede (actions): {}
+- 2026-12-08T12:39:12Z runner 1143c04d3ede (actions): {"T222": "QUEUED -> IN_PROGRESS"}; T222 estimated 2.8M tokens (calibrated); week has 110.0M left (no five-hour budget, D-3056) (session_reading 2026-12-08T11:47:26Z (week)); claimed

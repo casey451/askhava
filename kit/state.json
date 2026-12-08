@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T633",
+ "current": "T222",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -21608,12 +21608,12 @@
     "T568",
     "T973"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 11,
    "slug": "journeys-full-variants",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-08T10:08:32Z",
+   "attempt_started_at": "2026-12-08T12:38:04Z",
    "lane": "1",
    "decision_ids": [
     5641,
@@ -22054,33 +22054,7 @@
      "plan_now": "624990d64ea6eea84e61573a97366d4769f329de427683060a42afdd171df3f5"
     }
    ],
-   "progress": [
-    {
-     "at": "2026-12-08T10:10:14Z",
-     "attempt": 11,
-     "note": "start; done: restored a9 j1_full.ts (D-6884); next: e2e_late j1_full; tests: not run; turns: 6"
-    },
-    {
-     "at": "2026-12-08T10:16:34Z",
-     "attempt": 11,
-     "note": "finish; done: j1_full late pass, keyboard pass, eslint, code docs, decisions; next: full late run, prehandin, ally; tests: j1_full 1/1 pass; turns: 25"
-    },
-    {
-     "at": "2026-12-08T10:23:23Z",
-     "attempt": 11,
-     "note": "hand-in; done: late 4/4 pass, prehandin green, ally not needed; next: hand in; tests: j1_full 1/1, j1_homeowner 11/11, j3 1/1, j4 1/1; turns: 30"
-    },
-    {
-     "at": "2026-12-08T10:25:01Z",
-     "attempt": 11,
-     "note": "worker done; done: j1_full restored, passes late; next: suites then review; tests: late 4/4; turns: 3"
-    },
-    {
-     "at": "2026-12-08T10:28:01Z",
-     "attempt": 11,
-     "note": "review; done: read prompt, j1_full.ts, diffs; next: decisions check, counterexamples; tests: not run; turns: 6"
-    }
-   ],
+   "progress": [],
    "wip_used": true,
    "reviewed_sha": "98a0a36c187f0629262befbd41f848e3f52fde61",
    "review_lease": {
@@ -153890,7 +153864,7 @@
    "input_tokens": 226,
    "cache_read_input_tokens": 14005425
   },
-  "source": "session_reading 2026-12-08T10:33:35Z (week)",
+  "source": "session_reading 2026-12-08T11:47:26Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -164103,7 +164077,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T12:38:14Z",
+ "updated_at": "2026-12-08T12:39:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -164204,22 +164178,6 @@
  "runner_sha": "1143c04d3ede22ae78b781a84a9425a0e21d7515",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "4ea6337d7d86288ea26f13399d7652162d2d10ef",
-   "ok": true,
-   "at": "2026-12-07T23:55:20Z",
-   "why": "start routine (ancestry reuse of 6000ae336d06, 2026-12-07T20:55:25Z)",
-   "reused": "2026-12-07T20:55:25Z",
-   "base": "6000ae336d064844e5f706a83129d6b1b22f6987"
-  },
-  {
-   "sha": "4ea6337d7d86288ea26f13399d7652162d2d10ef",
-   "ok": true,
-   "at": "2026-12-08T00:02:05Z",
-   "why": "start routine (ancestry reuse of 6000ae336d06, 2026-12-07T20:55:25Z)",
-   "reused": "2026-12-07T20:55:25Z",
-   "base": "6000ae336d064844e5f706a83129d6b1b22f6987"
-  },
   {
    "sha": "b185f734debcba9ced7fa93fbcb3fcf146c84c52",
    "ok": true,
@@ -164361,24 +164319,39 @@
    "why": "start routine (ancestry reuse of 1a56050b0e61, 2026-12-08T07:10:53Z)",
    "reused": "2026-12-08T07:10:53Z",
    "base": "1a56050b0e619d48c38bce52737a1c2ffdd259be"
+  },
+  {
+   "sha": "1143c04d3ede22ae78b781a84a9425a0e21d7515",
+   "ok": true,
+   "at": "2026-12-08T12:37:38Z",
+   "why": "start routine (pre-session, ancestor of 37414da5fa0d)",
+   "seconds": 1456
+  },
+  {
+   "sha": "37414da5fa0dcd3429b3aaa8158a7e0432df68f0",
+   "ok": true,
+   "at": "2026-12-08T12:38:04Z",
+   "why": "start routine (ancestry reuse of 1143c04d3ede, 2026-12-08T12:37:38Z)",
+   "reused": "2026-12-08T12:37:38Z",
+   "base": "1143c04d3ede22ae78b781a84a9425a0e21d7515"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T633 estimated 804k tokens (calibrated); week has 108.7M left (no five-hour budget, D-3056) after 3.3M still running in another lane (session_reading 2026-12-08T10:33:35Z (week)); claimed",
-  "at": "2026-12-08T10:54:34Z",
+  "last": "T222 estimated 2.8M tokens (calibrated); week has 110.0M left (no five-hour budget, D-3056) (session_reading 2026-12-08T11:47:26Z (week)); claimed",
+  "at": "2026-12-08T12:38:04Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 85340422,
+    "used": 84000000,
     "budget": 194000000,
-    "left": 108659578,
+    "left": 110000000,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 433421731,
-  "projected_finish": "2026-12-24T02:14:37Z"
+  "remaining_estimate": 434811199,
+  "projected_finish": "2026-12-24T05:10:19Z"
  },
  "main_red_history": [
   {
