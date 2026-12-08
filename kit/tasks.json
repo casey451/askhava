@@ -16663,7 +16663,8 @@
     "D-3889",
     "D-3892",
     "D-5998",
-    "D-6860"
+    "D-6860",
+    "D-6872"
    ],
    "cites": [],
    "budget": {
@@ -16678,7 +16679,7 @@
    ],
    "branch": "claude/task/T973-e2e-late-isolation",
    "prompt": "kit/prompts/T973.md",
-   "acceptance": "Ci's E2e job runs `main` once and every late spec file through `scripts/e2e_late.sh`, each on its own new database; on this PR's head every late spec passes (`j1_homeowner`, `j3_operator`, `j4_outage` on main) and the E2e job stays inside its timeout (record the job's minutes in `docs/decisions.md`). `scripts/e2e_late.sh j3_operator.spec.ts` run locally passes. No spec, test assertion or product file changes. Full Ci, Twin and Ally pass. Opus review (protected path `.github/`)."
+   "acceptance": "Ci's E2e job runs `main` once and every late spec file through `scripts/e2e_late.sh`, each on its own new database; on this PR's head every late spec passes (`j1_homeowner`, `j3_operator`, `j4_outage` on main) and the E2e job stays inside its timeout (record the job's minutes in `docs/decisions.md`). `scripts/e2e_late.sh j3_operator.spec.ts` run locally passes. No spec, test assertion or product file changes. Full Ci, Twin and Ally pass. Opus review (protected path `.github/`). D-6872: attempt 1's E2e failed in Ci: `npx playwright test --config tests/e2e/playwright.config.ts --project main tests/e2e` exits with 'Project(s) \"tests/e2e\" not found' because `--project` takes several values and swallowed the path, so `main` never ran (the three late journeys passed). Write `--project=main tests/e2e`; the overseer checked that this form lists 279 `main` tests and the space form fails. Check every other `--project` use in the script the same way."
   },
   {
    "id": "T560",

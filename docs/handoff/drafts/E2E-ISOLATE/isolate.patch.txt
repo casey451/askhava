@@ -7,7 +7,7 @@ index 1f3893d..ece5a20 100644
          if: steps.changes.outputs.run == 'true'
          run: |
 -          npx playwright test --config tests/e2e/playwright.config.ts tests/e2e
-+          npx playwright test --config tests/e2e/playwright.config.ts --project main tests/e2e
++          npx playwright test --config tests/e2e/playwright.config.ts --project=main tests/e2e
 +
 +      - name: The late journeys, each alone on its own new database and clock (scripts/e2e_late.sh, E2E-ISOLATE)
 +        if: ${{ !cancelled() && steps.changes.outputs.run == 'true' }}
