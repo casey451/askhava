@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-08T09:10:50Z by runner 439c620089e9 (actions).
+Updated 2026-12-08T09:11:29Z by runner e4efceab48c8 (actions).
 
 **Building: T974 in progress since 09:08Z; 816 of 961 done; week 40% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 816 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T974 claimed 09:08Z, lease until 12:10Z; lane 2: T413 claimed 08:17Z, lease until 12:09Z; lane 3: T560 claimed 09:06Z, lease until 12:10Z
+- **Lane:** lane 1: T974 claimed 09:08Z, lease until 12:10Z; lane 3: T560 claimed 09:06Z, lease until 12:10Z
 - **Week:** 40% used, 113.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 09:10Z, 0 min before this update
 - **Keeper:** last ran 08:41Z, next wake 11:31Z
@@ -20,6 +20,7 @@ Updated 2026-12-08T09:10:50Z by runner 439c620089e9 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 1 | 52 min | 09:10Z | Reviewer 2 on head e4efceab48c8b0e1591e4544dc2a2df5a8f555f4: FINDINGS. tests/e2e/journey_proof.ts:107 runs(): a phone sp |
 | T973 | Each late e2e journey runs on its own database and clock in  | done | 3 | 49 min | 07:59Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 2 | 49 min | 06:17Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 4 | 35 min | 04:57Z | Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; bro |
@@ -99,8 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T974 (lease until 2026-12-08T12:10:37Z)
-- lane 2: T413 (lease until 2026-12-08T12:09:26Z)
 - lane 3: T560 (lease until 2026-12-08T12:10:50Z)
 
 ## Last usage reading
-- {"task": "T973", "at": "2026-12-08T07:59:58Z", "cache_read_input_tokens": 2751294, "input_tokens": 90, "output_tokens": 26179, "cache_creation_input_tokens": 117660}
+- {"task": "T413", "at": "2026-12-08T09:10:40Z", "input_tokens": 196, "cache_creation_input_tokens": 172751, "output_tokens": 57270, "cache_read_input_tokens": 4487476}
