@@ -413,9 +413,9 @@ export async function digestSlot(control: Control): Promise<void> {
   await control.advanceClock(Math.ceil((next - arizona) / 1000) + 60);
 }
 /** Real quote form fields; the caller chooses the diagnostic or firm format. */
-export async function fillQuote(j: Journey, diagnostic: boolean, note: string, drive: Driver = MOUSE): Promise<void> {
+export async function fillQuote(j: Journey, diagnostic: boolean, note: string, drive: Driver = MOUSE, visitFee = "89"): Promise<void> {
   const p = j.page;
-  await drive.type(p.getByLabel(diagnostic ? "Visit fee ($)" : "Price ($)", { exact: true }), diagnostic ? "89" : "650.00");
+  await drive.type(p.getByLabel(diagnostic ? "Visit fee ($)" : "Price ($)", { exact: true }), diagnostic ? visitFee : "650.00");
   await drive.type(p.getByLabel(/^Note for the homeowner/), note);
   for (const [name = "", value = ""] of [["trip_fee", "none"], ["parts", diagnostic ? "on_site" : "included"], ["permit", "not_needed"], ["may_change", "no"], ["visit_part", "morning"], ["spanish", "no"]]) {
     await drive.choose(p.locator(`input[name="${name}"][value="${value}"]`));
@@ -439,9 +439,15 @@ async function heldUpdate(j: Journey): Promise<Message> {
   }
   return notice(j, "quote_update");
 }
-/** Both diagnostic quotes through real card emails, no minted tokens. */
+/**
+ * Both diagnostic quotes through real card emails, no minted tokens. WORD-005: business 1 quotes
+ * first at the higher fee, so a page ranked by name, licence number or fee would show business 0
+ * first; from here on `j.businesses` starts with the two quoters in arrival order.
+ */
 export async function step5Quotes(j: Journey, drive: Driver = MOUSE, locale: Locale = ENGLISH): Promise<void> {
-  const quoters = j.businesses.slice(0, 2);
+  const quoters = j.businesses.slice(0, 2).reverse();
+  const licences = LICENSES.slice(0, 2).reverse();
+  j.businesses = [...quoters, ...j.businesses.slice(2)];
   for (const b of quoters) {
     const m = await mail(j, b.email, (e) => /Quote by/i.test(e.subject + e.text));
     await openBusiness(j, b, m, drive);
@@ -454,7 +460,7 @@ export async function step5Quotes(j: Journey, drive: Driver = MOUSE, locale: Loc
     const digest = await mail(j, b.email, (e) => QUOTE_LINK.test(e.text + e.html));
     await j.page.context().clearCookies();
     await j.page.goto(BASE + pathFrom(digest.text + " " + digest.html, QUOTE_LINK));
-    await fillQuote(j, true, `Diagnostic visit, example ${String(i + 1)}`, drive);
+    await fillQuote(j, true, `Diagnostic visit, example ${String(i + 1)}`, drive, i === 0 ? "95" : "89");
     expect(psql(`SELECT count(*) FROM quotes.quote WHERE job_id='${j.job}' AND business_id='${b.id}'`)).toBe("1");
     if (i === 0) {
       const first = await notice(j, "first_quote");
@@ -474,7 +480,7 @@ export async function step5Quotes(j: Journey, drive: Driver = MOUSE, locale: Loc
     const q = j.page.locator(`#quote-${String(i)}`);
     await expect(q).toContainText(`Diagnostic visit, example ${String(i)}`);
     // PICK-041: the licence number with its record line (LIC-026), the quoter's own fixture ROC number.
-    await expect(q).toContainText(locale.license(LICENSES[i - 1] ?? ""));
+    await expect(q).toContainText(locale.license(licences[i - 1] ?? ""));
     await expect(q.getByRole("link", { name: /Google/i })).toBeVisible();
     await expect(q.getByRole("link", { name: /Yelp/i })).toBeVisible();
   }
@@ -530,8 +536,10 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   await p.context().clearCookies();
   await serve(p, "pm_card_visa");
   // D-6333 M02: the Confirm link the pick email delivered (T994, server::pick_email), never a minted one.
-  const link = pathFrom(m.text + " " + m.html, /\/b\/a\/confirm\/[a-z0-9/-]+/);
+  const link = pathFrom(m.text + " " + m.html, CONFIRM_LINK);
+  const reminderHash = await reminderLink(j, b);
   const linkHash = confirmLinkHash(j, b, link);
+  expect(linkHash).not.toBe(reminderHash);
   await p.goto(BASE + link);
   expect(psql(`SELECT used_at IS NULL FROM portals.login_link WHERE token_sha256=decode('${linkHash}','hex')`)).toBe("t");
   await drive.press(p.getByRole("button", { name: /^Confirm/ }));
@@ -571,6 +579,26 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   expect((await p.locator("main").innerText()).includes(j.from)).toBe(false);
   expect((await p.locator("main").innerText()).replace(/[^0-9]/g, "").includes(j.from.slice(2))).toBe(false);
 }
+const CONFIRM_LINK = /\/b\/a\/confirm\/[a-z0-9/-]+/;
+const REMINDER = /Reminder: accept job|Last reminder: job/;
+/**
+ * PICK-037, D-6333 M02: the worker's first Confirm reminder (picks::reminder_run) is delivered
+ * with its own Confirm link for the same pick and owner, unused; the clock moves only to each
+ * reminder run, which waits out quiet hours as a re-queued run. Returns the link's token hash.
+ */
+async function reminderLink(j: Journey, b: Candidate): Promise<string> {
+  const open = `FROM core.task WHERE kind='picks.confirm_reminder' AND payload->>'pick'='${j.pick}' AND done_at IS NULL AND dead_at IS NULL`;
+  const queued = (): boolean => psql(`SELECT count(*) FROM core.task WHERE kind <> 'picks.confirm_reminder' AND dedupe_key LIKE '%.confirm_reminder.${j.pick}.%'`) !== "0";
+  for (let n = 0; n < 3 && !queued(); n += 1) {
+    const runAt = psql(`SELECT min(run_at) ${open}`);
+    expect(runAt.length, "a queued Confirm reminder run").toBeGreaterThan(0);
+    const wait = Math.ceil((Date.parse(runAt) - Date.parse(await j.control.now())) / 1000);
+    if (wait > 0) await j.control.advanceClock(wait + 1);
+    await expect.poll(() => psql(`SELECT count(*) ${open} AND run_at <= '${runAt}'`), { timeout: 60_000 }).toBe("0");
+  }
+  const reminder = await mail(j, b.email, (e) => REMINDER.test(e.subject));
+  return confirmLinkHash(j, b, pathFrom(reminder.text + " " + reminder.html, CONFIRM_LINK));
+}
 /** Read the real token binding; never create or alter a login link. */
 function confirmLinkHash(j: Journey, b: Candidate, path: string): string {
   const [, , , kind = "", object = "", token = ""] = path.split("/");
@@ -602,12 +630,24 @@ export async function maskedCall(j: Journey, _drive: Driver = MOUSE): Promise<vo
   const reply = await postForm("/webhooks/twilio/voice", form);
   expect(reply.status).toBe(200);
   const xml = await reply.text();
-  // CALL-007: the single eligible line connects directly; a PIN prompt is a regression.
-  expect(xml).toMatch(/<Dial(?:\s|>)/);
+  // CALL-007: the single eligible line connects directly to her, shown the job's pool number; a PIN prompt is a regression.
+  expect(/<Dial\b[^>]*\bcallerId="([^"]*)"/.exec(xml)?.[1]).toBe(number);
+  expect([...xml.matchAll(/<Number\b[^>]*>([^<]*)<\/Number>/g)].map((n) => n[1])).toEqual([j.from]);
   expect(xml).not.toMatch(/<Gather(?:\s|>)|\bPIN\b/i);
   const final = await postForm("/webhooks/twilio/voice/dialed-status", { CallSid: leg, ParentCallSid: parent, CallStatus: "completed", CallDuration: "50", AnsweredBy: "human" });
   expect(final.status).toBe(200);
   expect(psql(`SELECT caller || '|' || answered_by || '|' || length_seconds FROM calls.call_log WHERE call_sid='${leg}'`)).toBe("business|person|50");
+}
+/**
+ * JOB-017: once no task of the job or pick is due and open, the IDs of her outbox rows and of the
+ * job's and pick's tasks (done or not), for an exact before-and-after comparison.
+ */
+async function settled(j: Journey): Promise<string> {
+  const scope = `FROM core.task WHERE (payload->>'job'='${j.job}' OR payload->>'pick'='${j.pick}')`;
+  const now = await j.control.now();
+  await expect.poll(() => psql(`SELECT count(*) ${scope} AND done_at IS NULL AND dead_at IS NULL AND run_at <= '${now}'`), { timeout: 60_000 }).toBe("0");
+  const tasks = psql(`SELECT coalesce(string_agg(id::text, ',' ORDER BY id), '') ${scope}`);
+  return `${(await messages(j)).map((m) => m.id).join(",")}|${tasks}`;
 }
 /** Day-three worker task, real DONE and idempotent second DONE. */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
@@ -627,11 +667,14 @@ export async function dayThree(j: Journey, _drive: Driver = MOUSE, locale: Local
   const doneSid = await text(j, locale.done);
   await expect.poll(() => psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`)).toBe("done");
   expect((await notice(j, "feedback_request")).body).toMatch(locale.feedback);
+  // JOB-017: a second DONE (new message ID) and the carrier's retry add no text and no task.
+  const before = await settled(j);
   await text(j, locale.done);
   // SEC-017: the carrier's retry of the same DONE is one inbox row; the web log's repeat line is
   // also the post-release keyed-web capture's journey marker (T955).
   await text(j, locale.done, doneSid);
   expect(psql(`SELECT count(*) FROM messaging.inbox WHERE message_sid='${doneSid}'`)).toBe("1");
+  expect(await settled(j)).toBe(before);
   expect((await messages(j)).filter((m) => m.template === "feedback_request").length).toBe(1);
   const other = j.businesses[0];
   if (!other) throw new Error("no other quoter");
