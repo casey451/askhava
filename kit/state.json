@@ -83405,7 +83405,8 @@
     "T870",
     "T876",
     "T879",
-    "T972"
+    "T972",
+    "T965"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -83624,7 +83625,8 @@
     "T870",
     "T876",
     "T879",
-    "T972"
+    "T972",
+    "T965"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -152665,6 +152667,18 @@
    "slug": "sentinel-journey-inventory",
    "type": "harness",
    "stage": "5"
+  },
+  {
+   "id": "T965",
+   "deps": [
+    "T633",
+    "T705"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "browser-tamper-rest",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -162856,7 +162870,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T02:11:17Z",
+ "updated_at": "2026-12-08T02:19:43Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -162954,7 +162968,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "ba1dce11e6e55a53151a656b0a1f2e2c3afb4bf1",
+ "runner_sha": "603cabd258dc594108c21d903d7d2ae248574845",
  "starter": "actions",
  "smoke_runs": [
   {
