@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T15:39:20Z by runner 9fb1c8fd4b7d (actions).
+Updated 2026-12-08T15:40:04Z by runner 9fb1c8fd4b7d (actions).
 
-**Building: T965 in progress since 15:05Z; 821 of 961 done; week 45% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 15:38Z; 821 of 961 done; week 45% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 821 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T965 claimed 15:05Z, lease until 18:38Z
+- **Lane:** idle since 15:38Z (no task in progress)
 - **Week:** 45% used, 102.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:38Z, 0 min before this update
+- **Last run:** 15:38Z, 1 min before this update
 - **Keeper:** last ran 15:37Z, next wake 18:37Z
 
 ## Needs attention
@@ -16,12 +16,17 @@ Updated 2026-12-08T15:39:20Z by runner 9fb1c8fd4b7d (actions).
 1. tests/e2e/j1_full.ts:645-651 (settled, JOB-017 second DONE adds nothing): snapshot misses ops.audit_log rows for the job (jobs.check_in_answer, followups.rs:230, flag_inputs.rs:80-85) and messaging.email_outbox rows whose subject_ids include the job or pick. Fix: add both to the settled string and update D-5642 item (8).
 2. tests/e2e/j1_full.ts:583 (REMINDER, D-6333 M02 first reminder): pattern also accepts "Last reminder: job" (confirm_reminders.rs:251). Fix: match only /: Reminder: accept job \d+ by /.
 Fixes 1,3,4(partly),5 of reviewer 1 verified fixed.
+- BLOCKED T965: over budget: Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab.
+1. tests/integration/tests/browser_tamper.rs:2365 (doc :2334): positive control log.contains("/photos/{token}") matches lines other parallel tests log; use a unique x-request-id and require one line with that id and the route template.
+2. tests/integration/tests/browser_tamper.rs:2035 (keyed_pick_cancelled, called at :1964): Verify double send count not asserted after cancelled-job cells; assert verify.0 is still 1.
+Worker work otherwise complete: 65 browser_tamper tests pass, prehandin green.; split the task or fix the plan, then run `python3 -m runner --requeue T965 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 14 problem(s) on tasks still to run (+51 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | BLOCKED | 1 | 33 min | 15:38Z | Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab. / 1. tests/integration/tests/browse |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | MERGE_PENDING | 2 | 57 min | 15:26Z | Reviewer 2 on head d211ee18ee375ec96c115ee265406bfc180c233b: FINDINGS. / F1 tests/e2e/j2_full_variants.spec.ts:182-190 a |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 13 | 40 min | 15:05Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | QUEUED | 1 | 22 min | 14:13Z |  |
@@ -109,7 +114,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T965 (lease until 2026-12-08T18:38:09Z)
 
 ## Last usage reading
-- {"task": "T853", "at": "2026-12-08T15:26:43Z", "input_tokens": 135, "cache_creation_input_tokens": 154488, "cache_read_input_tokens": 2658342, "output_tokens": 30336}
+- {"task": "T965", "at": "2026-12-08T15:38:43Z", "cache_creation_input_tokens": 257901, "input_tokens": 231, "output_tokens": 67429, "cache_read_input_tokens": 14079828}
