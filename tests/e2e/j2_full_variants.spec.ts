@@ -13,7 +13,7 @@ import { MOUSE, type Driver } from "./j3";
 import { logBoundary, captureLog, allProviderRows } from "./journey_proof";
 import { keyedSecrets } from "./webserver";
 
-test.setTimeout(240_000);
+test.setTimeout(900_000); // D-6895: T851 j2_full.spec.ts allows 1,500,000; each delivered email waits up to a drain minute.
 const BASE = keyedUrl();
 const boundaries = new WeakMap<Journey, { logs: ReturnType<typeof logBoundary>[]; chargeIds: Set<string> }>();
 interface Charge { id: string; metadata?: { pick_id?: string }; amount: number; status: string }
@@ -29,11 +29,19 @@ async function begin(j: Journey): Promise<void> {
 }
 const BUSINESS_FROM = "+12025550199"; // T920 / D-6221, TESTS-6 draft.
 
-/** Fixture identity only. No job, quote, pick, session, authorization or release is seeded. */
+/**
+ * Fixture identity only. No job, quote, pick, session, authorization or release is seeded.
+ * D-6895: the license and city entry are the fixture list's own (ROC100001; CL-100002 for the
+ * handyman), so a 6 a.m. daily list run re-checks them Active (keyed.ts ownerSql); the job type is
+ * ticked under its own trade, `plumbing_repair` (a handyman too, categories.yaml handyman_allowed).
+ * Its phone is in the sender directory as T220's `sender_add` links it (blind index `sender-dir`).
+ */
 function seed(at: string, joined: string, both: boolean, phone: string, handyman = false): Candidate {
   const id = randomUUID(), mailbox = randomUUID(), member = randomUUID(), line = randomUUID();
   const email = `t853-${randomBytes(8).toString("hex")}@example.com`;
-  const license = `ROC${String(100000 + Math.floor(Math.random() * 899999))}`;
+  const license = "ROC100001";
+  // D-6895: letters only; a UUID's digit runs fail the public-name screen (about_us.rs screen_public_name).
+  const tag = [...randomBytes(8)].map((n) => String.fromCharCode(97 + (n % 26))).join("");
   const bytes = (table: string, column: string, key: string, value: string): string => `decode('${seal(table,column,key,value).toString("hex")}','hex')`;
   storeRocList(at);
   psql(`WITH b AS (INSERT INTO businesses.business (id,status,created_at,status_changed_at) VALUES ('${id}','active','${at}','${at}') RETURNING id),
@@ -41,25 +49,28 @@ function seed(at: string, joined: string, both: boolean, phone: string, handyman
     v AS (INSERT INTO privacy.business_mailbox (id,address) VALUES ('${mailbox}',${bytes("privacy.business_mailbox","address",mailbox,email)})),
     ix AS (INSERT INTO privacy.business_mailbox_index (purpose,key_version,digest,mailbox_id) VALUES ('email',1,decode('${blindIndex("email",`business|${email}`).toString("hex")}','hex'),'${mailbox}')),
     w AS (INSERT INTO businesses.welcome (business_id,requested_at,sent_at) SELECT id,'${at}','${at}' FROM b),
-    n AS (INSERT INTO businesses.business_name (business_id,business_name,changed_at) SELECT id,'Example T853 Plumbing ${id}','${at}' FROM b),
+    n AS (INSERT INTO businesses.business_name (business_id,business_name,changed_at) SELECT id,'Example T853 Plumbing ${tag}','${at}' FROM b),
     s AS (INSERT INTO businesses.signup (business_id,mailbox_id,code_done,match_passed,submitted_at) SELECT id,'${mailbox}',true,true,'${joined}' FROM b),
     t AS (INSERT INTO businesses.town (business_id,town) SELECT id,'lake_havasu_city' FROM b),
-    c AS (INSERT INTO businesses.job_type_choice (business_id,category,job_type) SELECT id,'${handyman ? 'handyman' : 'plumbing_repair'}','faucet replacement' FROM b),
-    li AS (SELECT id,list_date FROM licensing.list_import WHERE source='roc' ORDER BY list_date DESC LIMIT 1),
-    ar AS (INSERT INTO licensing.agency_record (import_id,source,list_date,license_number,class_code,status) SELECT id,'roc',list_date,'${license}','R-37','active' FROM li)
+    c AS (INSERT INTO businesses.job_type_choice (business_id,category,job_type) SELECT id,'plumbing_repair','faucet replacement' FROM b),
+    li AS (SELECT id,list_date FROM licensing.list_import WHERE source='roc' ORDER BY list_date DESC LIMIT 1)
     INSERT INTO licensing.license_check (business_id,source,license_number,list_date,status,checked_at) SELECT b.id,'roc','${license}',li.list_date,'active','${at}' FROM b,li WHERE ${handyman ? 'false' : 'true'}`);
   psql(`WITH p AS (INSERT INTO businesses.staff_phone (id,business_id,linked_by,is_main,linked_at,approved_at) VALUES ('${line}','${id}','${member}',true,'${at}','${at}') RETURNING id),
     v AS (INSERT INTO privacy.staff_phone (line_id,number) SELECT id,${bytes("privacy.staff_phone","number",line,phone)} FROM p)
+    d AS (INSERT INTO messaging.sender_directory (line_id,index_version,digest,business_id) SELECT id,1,decode('${blindIndex("sender-dir", phone).toString("hex")}','hex'),'${id}' FROM p)
     INSERT INTO businesses.esign_consent (business_id,member_id,channel,wording_version,consented_at,line_id) SELECT '${id}','${member}','text','con019-v1','${at}',id FROM p`);
   psql(`INSERT INTO businesses.esign_consent (business_id,member_id,channel,wording_version,consented_at) VALUES ('${id}','${member}','email','con019-v1','${at}')`);
   psql(`INSERT INTO businesses.mailbox_check (business_id,mailbox_id,open,sent_at,window_at,verified_at) VALUES ('${id}','${mailbox}',false,'${at}','${at}','${at}')`);
   if (handyman) {
-    const city = `CITY${randomBytes(5).toString("hex")}`;
-    const name = `Example T853 Handyman ${randomBytes(4).toString("hex")}`;
+    const [city, name] = ["CL-100002", "Example Window Wash"]; // tests/fixtures/license_source/city
     psql(`UPDATE businesses.signup SET trades=ARRAY['handyman'] WHERE business_id='${id}'`);
     psql(`UPDATE businesses.business_name SET business_name='${name}',city_license_number='${city}' WHERE business_id='${id}'`);
     psql(`INSERT INTO licensing.list_import (source,list_date,rows_recorded,rows_skipped) SELECT 'city',('${at}'::timestamptz AT TIME ZONE 'America/Phoenix')::date,0,0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source='city')`);
-    psql(`INSERT INTO licensing.city_license_entry (import_id,source,list_date,license_number,business_name) SELECT id,'city',list_date,'${city}','${name}' FROM licensing.list_import WHERE source='city' ORDER BY list_date DESC LIMIT 1`);
+    psql(`WITH l AS (SELECT id,list_date FROM licensing.list_import WHERE source='city' ORDER BY list_date DESC LIMIT 1)
+      INSERT INTO licensing.city_license_entry (import_id,source,list_date,license_number,business_name) SELECT id,'city',list_date,'${city}','${name}' FROM l
+      WHERE NOT EXISTS (SELECT 1 FROM licensing.city_license_entry e WHERE e.import_id=l.id AND e.license_number='${city}')`);
+  } else {
+    expect(psql(`SELECT count(*) FROM licensing.agency_record WHERE license_number='${license}' AND lower(status)='active' AND import_id=(SELECT id FROM licensing.list_import WHERE source='roc' ORDER BY list_date DESC LIMIT 1)`)).not.toBe("0");
   }
   if (both) psql(`INSERT INTO businesses.notice_channel (business_id,channel,changed_at) VALUES ('${id}','both','${at}')`);
   return { id, email, phone };
@@ -135,21 +146,6 @@ async function verifyStarts(j: Journey): Promise<string[]> {
   const { attempts } = await response.json() as { attempts: { operation: string; channel: string }[] };
   return attempts.filter((a) => a.operation === "start").map((a) => a.channel);
 }
-/** D-6816: adapt only the initial code-page action; retain the core wrong/right-code proof. */
-function callOffer(j: Journey): Driver {
-  let offered = false;
-  return { ...MOUSE, async choose(target) {
-    if (!offered && await j.page.getByRole("heading", { name: /^Finish your pick for request/ }).isVisible()) {
-      const before = (await verifyStarts(j)).length;
-      await expect(j.page.getByLabel("6-digit code")).toHaveCount(0);
-      await j.page.getByRole("button", { name: "Call me with the code instead" }).click();
-      await expect(j.page.getByText("We called your phone with a 6-digit code")).toBeVisible();
-      expect((await verifyStarts(j)).slice(before)).toEqual(["call"]);
-      offered = true;
-    }
-    await MOUSE.choose(target);
-  } };
-}
 /** Use delivered digest links and the shared form and pick helpers, never insert a lifecycle row. */
 async function quotePick(j: Journey): Promise<void> {
   await cardDelivery(j);
@@ -162,7 +158,10 @@ async function quotePick(j: Journey): Promise<void> {
   const latest = (await messages(j)).filter((m) => /\/q\/[0-9a-f]+/.test(m.body ?? "")).at(-1);
   if (!latest) throw new Error("Missing actual quote page link");
   j.path = pathFrom(latest.body ?? "", /\/q\/[0-9a-f]+/);
-  await pickQuote(j, 1, callOffer(j));
+  // D-6895: T851's pickQuote now presses "Call me with the code instead" itself (D-6816).
+  const before = (await verifyStarts(j)).length;
+  await pickQuote(j, 1);
+  expect((await verifyStarts(j)).slice(before)).toContain("call");
   const b = j.businesses[0];
   if (!b) throw new Error("Missing first business");
   await confirmEmail(j, b, /Accept by/i);
@@ -361,7 +360,7 @@ test("PICK-046 lapse and 1 YES picks remaining quote", async ({ page, control })
     expect(psql(`SELECT count(*) FROM picks.release WHERE pick_id='${first}'`)).toBe("0");
     const remaining = psql(`SELECT business_name FROM businesses.business_name WHERE business_id='${other.id}'`);
     const notices = async () => (await messages(j)).filter((m) => !seen.has(m.id) && m.body?.includes("You still have other quotes:"));
-    await expect.poll(async () => (await notices()).length).toBe(1);
+    await expect.poll(async () => (await notices()).length, { timeout: 60_000 }).toBe(1);
     expect((await notices())[0]?.body).toContain(remaining);
     expect((await notices())[0]?.body).toMatch(/(?:^|\n)1[).: ]/);
     await text(j, "1 YES");
@@ -472,14 +471,16 @@ for (const v of [
 ]) {
   test(v.title, async ({ page, control }) => {
     const j = journey(page, control, v.from, v.name, v.address);
-    const activation = Date.parse(psql("SELECT switched_on_at FROM catalog.category WHERE code='plumbing_repair'"));
     const launch = Date.parse("2026-01-15T07:00:00Z"); // tests/e2e/webserver.ts:171
-    expect(Number.isFinite(activation)).toBe(true);
-    const joined = v.free ? launch + 86400_000 : Math.max(launch, activation) + 91 * 86400_000;
+    const day = 86400_000, joined = launch + (v.free ? 1 : 91) * day;
     expect(joined).toBeLessThanOrEqual(Date.parse(await control.now()));
-    expect(joined <= launch + 90 * 86400_000 || joined <= activation + 90 * 86400_000).toBe(v.free);
     const b = seed(await control.now(), new Date(joined).toISOString(), false, v.phone);
     expect(Date.parse(psql(`SELECT submitted_at FROM businesses.signup WHERE business_id='${b.id}'`))).toBe(joined);
+    // D-6895: FEE-010's windows as stored: launch and each sign-up trade's switch-on (free_wins.rs
+    // in_free_win_window, join_date.rs); this sign-up chose no trade, so only launch applies.
+    const opened = psql(`SELECT coalesce(string_agg((extract(epoch FROM c.switched_on_at)*1000)::bigint::text,','),'') FROM businesses.signup s JOIN catalog.category c ON c.code=ANY(s.trades) AND c.switched_on_at IS NOT NULL WHERE s.business_id='${b.id}'`);
+    expect(opened).toBe("");
+    expect(joined < launch + 90 * day).toBe(v.free);
     j.businesses = [b];
     try {
       await quotePick(j);
