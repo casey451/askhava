@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T17:23:58Z by runner 2521cbd4765e (actions).
+Updated 2026-12-08T17:24:44Z by runner 91671e4d7574 (actions).
 
 **Building: T965 in progress since 17:06Z; 821 of 961 done; week 46% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-08T17:23:58Z by runner 2521cbd4765e (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T965 claimed 17:06Z, lease until 20:13Z
 - **Week:** 46% used, 98.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:23Z, 0 min before this update
+- **Last run:** 17:24Z, 0 min before this update
 - **Keeper:** last ran 17:11Z, next wake 19:58Z
 
 ## Needs attention
 - BLOCKED T853: over budget: Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-037, PICK-046 failed before the fixes; FEE-012 and FEE-010 not seen; fixes never re-run. Port 4010 held by leftover stand-ins; free it, then run bash scripts/e2e_late.sh tests/e2e/j2_full_variants.spec.ts, then both prehandin scripts.; split the task or fix the plan, then run `python3 -m runner --requeue T853 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 13 problem(s) on tasks still to run (+51 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
+- Strict plan check red: 17 problem(s) on tasks still to run (+51 on DONE tasks); first: T222: stored context_pct 17% but it measures 28%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
