@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T22:14:41Z by runner 1994c48bfeac (manual).
+Updated 2026-12-08T22:22:42Z by runner 944de3d6c5a9 (actions).
 
 **Idle since 21:17Z; 824 of 965 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-08T22:14:41Z by runner 1994c48bfeac (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 21:17Z (no task in progress)
 - **Week:** 51% used, 94.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:14Z, 0 min before this update
+- **Last run:** 22:14Z, 7 min before this update
 - **Keeper:** last ran 22:13Z, next wake 22:33Z
 
 ## Needs attention
@@ -30,7 +30,7 @@ Ci failed at step: All five jobs passed
 Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: cancelled
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+54 on DONE tasks); first: T533: stored context_pct 8% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -72,23 +72,22 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 9 | 48 min | 00:43Z |  |
 | T548 | Browser-tamper test: a changed fee, amount or ID in a form o | done | 1 | 69 min | 23:50Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 6 | 49 min | 23:13Z |  |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | check_failed | 8 | 85 min | 22:20Z |  |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 460 of 736 (62.5%) · partial 269 · unstarted 7
-**Tasks merged (throughput only):** 824 of 965
+**Requirements verified:** 467 of 736 (63.5%) · partial 262 · unstarted 7
+**Tasks merged (throughput only):** 824 of 962
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 27 | 8 | 0 | 35 |
+| accessibility | 30 | 5 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
-| businesses | 38 | 19 | 1 | 58 |
+| businesses | 39 | 18 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 26 | 9 | 0 | 35 |
+| consent | 28 | 7 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 24 | 20 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
@@ -102,7 +101,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
-| website | 28 | 2 | 0 | 30 |
+| website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
@@ -116,7 +115,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 467 of 483 done
+- stage 5: 467 of 486 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
