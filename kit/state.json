@@ -129284,12 +129284,11 @@
      "lane": "2"
     }
    ],
-   "wip": {
-    "ref": "claude/wip/T851-a8",
-    "sha": "e6b4a7a7cb73b072b9e31a6d59ed7f917654cf7a",
-    "attempt": 8,
-    "kind": "stopped",
-    "at": "2026-12-08T03:36:51Z"
+   "wip_claim": {
+    "attempt": 9,
+    "remote_sha": "",
+    "continued_sha": "e6b4a7a7cb73b072b9e31a6d59ed7f917654cf7a",
+    "continued_from": "claude/wip/T851-a8"
    }
   },
   {
@@ -163774,7 +163773,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T10:15:12Z",
+ "updated_at": "2026-12-08T10:15:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
