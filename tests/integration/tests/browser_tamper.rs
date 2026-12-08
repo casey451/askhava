@@ -1962,6 +1962,11 @@ async fn td_sec_14_keyed_pick_tampered_fields(pool: PgPool) {
         link_refuses(&c, &pool, at, (&jar, body), (*status, None)).await;
     }
     keyed_pick_cancelled(&pool, &c, other, &jar).await;
+    assert_eq!(
+        verify.0.load(Ordering::SeqCst),
+        1,
+        "a refused finish or cancelled-job cell sent a code"
+    );
     let good = send(&c.app, (&Method::POST, &code), &jar, &finish_body("")).await;
     assert_eq!(good.status, 200, "real pick control");
     assert_eq!(
@@ -2330,7 +2335,8 @@ async fn td_sec_14_photo_link_expired_and_another_persons(pool: PgPool) {
 /// SEC-033 (D-453, D-6858): the log lines of every thread, detached tasks and spawned threads
 /// included (`log_capture::start_all_threads`), while a request is served through `build_router`
 /// (its request-log writer is a detached task) hold no link token: a positive control logged from
-/// a blocking-pool task and from a spawned thread is found first, then neither the live photo
+/// a blocking-pool task and from a spawned thread is found first, and a line carrying both this
+/// test's own `x-request-id` and the `/photos/{token}` route template, then neither the live photo
 /// token nor an unknown one this test made up appears. Only this test's unique values are matched,
 /// so other tests' lines in the capture cannot change the result.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
@@ -2345,8 +2351,12 @@ async fn sec_033_detached_task_and_thread_logs_hold_no_token(pool: PgPool) {
         Uuid::new_v4().simple(),
         Uuid::new_v4().simple()
     );
+    let marked = Uuid::new_v4().hyphenated().to_string();
     for path in [&live, &made_up] {
-        send(&c.app, (&Method::GET, path), &CookieJar::new(), "").await;
+        let mut sent = request((&Method::GET, path), &CookieJar::new(), "");
+        let id = header::HeaderValue::from_str(&marked).expect("request id");
+        sent.headers_mut().insert("x-request-id", id);
+        send_request(&c.app, sent).await;
     }
     let control = format!("t965-control-{}", Uuid::new_v4().simple());
     let (task, thread) = (control.clone(), control.clone());
@@ -2362,8 +2372,10 @@ async fn sec_033_detached_task_and_thread_logs_hold_no_token(pool: PgPool) {
         2,
         "positive control: both found"
     );
-    let served = log.contains("/photos/{token}");
-    assert!(served, "positive control: route template logged");
+    let served = log
+        .lines()
+        .any(|line| line.contains(&marked) && line.contains("/photos/{token}"));
+    assert!(served, "positive control: own request logged");
     for path in [&live, &made_up] {
         let token = path.trim_start_matches("/photos/");
         assert!(!log.contains(token), "a link token reached a log line");
