@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T11:32:25Z by runner 0af04b684fa9 (actions).
+Updated 2026-12-08T11:33:16Z by runner 934cb593d6a5 (manual).
 
 **Building: T413 in progress since 10:45Z; 818 of 961 done; week 42% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-08T11:32:25Z by runner 0af04b684fa9 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T413 claimed 10:45Z, lease until 13:55Z; lane 3: T633 claimed 10:54Z, lease until 14:32Z
 - **Week:** 42% used, 108.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:32Z, 0 min before this update
+- **Last run:** 11:33Z, 0 min before this update
 - **Keeper:** last ran 11:29Z, next wake 13:58Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-08T11:32:25Z by runner 0af04b684fa9 (actions).
 (a) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --reviewer-agent transcript on claude-opus-5-5 ends in `REVIEW-VERDICT: APPROVED a070d66ef0401008c1bdb59406ab6ad5041ab52a` with its own `git rev-parse HEAD` result
 (b) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --worker-agent transcript holds Git's `[claude/task/T222-journeys-full-variants <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 17% but it measures 22%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
