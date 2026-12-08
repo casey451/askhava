@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T05:07:10Z by runner df943913cdb5 (actions).
+Updated 2026-12-08T05:22:48Z by runner df943913cdb5 (manual).
 
 **Idle since 04:57Z; 815 of 957 done; week 38% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-08T05:07:10Z by runner df943913cdb5 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 04:57Z (no task in progress)
 - **Week:** 38% used, 119.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:06Z, 0 min before this update
+- **Last run:** 05:07Z, 15 min before this update
 - **Keeper:** last ran 05:07Z, next wake 10:47Z
 
 ## Needs attention
@@ -51,7 +51,6 @@ Updated 2026-12-08T05:07:10Z by runner df943913cdb5 (actions).
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 4 | 44 min | 08:05Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | check_failed | 5 | 90 min | 07:54Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 3 | 64 min | 05:43Z |  |
-| T863 | portals and site: the pick code goes by email when texting i | check_failed | 5 | 83 min | 05:19Z |  |
 
 ### Plan and harness merges on main
 - none
