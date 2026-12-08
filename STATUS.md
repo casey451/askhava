@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T09:59:31Z by runner f425878c5e34 (actions).
+Updated 2026-12-08T10:00:15Z by runner f425878c5e34 (actions).
 
-**Building: T413 in progress since 09:20Z; 816 of 961 done; week 41% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T560 in progress since 09:06Z; 816 of 961 done; week 41% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 816 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T413 claimed 09:20Z, lease until 12:57Z; lane 3: T560 claimed 09:06Z, lease until 12:33Z
+- **Lane:** lane 3: T560 claimed 09:06Z, lease until 12:33Z
 - **Week:** 41% used, 112.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:59Z, 0 min before this update
+- **Last run:** 09:59Z, 1 min before this update
 - **Keeper:** last ran 09:58Z, next wake 12:36Z
 
 ## Needs attention
@@ -18,8 +18,9 @@ Updated 2026-12-08T09:59:31Z by runner f425878c5e34 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 2 | 38 min | 09:58Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
 | T974 | The runner's WIP guard matches tamper only as a whole word,  | MERGE_PENDING | 1 | 45 min | 09:53Z |  |
-| T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 1 | 52 min | 09:10Z | Reviewer 2 on head e4efceab48c8b0e1591e4544dc2a2df5a8f555f4: FINDINGS. tests/e2e/journey_proof.ts:107 runs(): a phone sp |
+| T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 1 | 52 min | 09:10Z |  |
 | T973 | Each late e2e journey runs on its own database and clock in  | done | 3 | 49 min | 07:59Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 2 | 49 min | 06:17Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 4 | 35 min | 04:57Z | Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; bro |
@@ -99,8 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T413 (lease until 2026-12-08T12:57:13Z)
 - lane 3: T560 (lease until 2026-12-08T12:33:43Z)
 
 ## Last usage reading
-- {"task": "T974", "at": "2026-12-08T09:53:50Z", "output_tokens": 7458, "cache_read_input_tokens": 560837, "input_tokens": 45, "cache_creation_input_tokens": 44601}
+- {"task": "T413", "at": "2026-12-08T09:58:56Z", "input_tokens": 174, "cache_read_input_tokens": 3947375, "output_tokens": 48502, "cache_creation_input_tokens": 177792}
