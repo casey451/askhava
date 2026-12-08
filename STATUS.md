@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-08T09:54:43Z by runner 9961eda39c80 (actions).
+Updated 2026-12-08T09:54:55Z by runner 9961eda39c80 (actions).
 
-**Building: T974 in progress since 09:08Z; 816 of 961 done; week 40% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T413 in progress since 09:20Z; 816 of 961 done; week 40% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 816 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T974 claimed 09:08Z, lease until 12:39Z; lane 2: T413 claimed 09:20Z, lease until 12:53Z; lane 3: T560 claimed 09:06Z, lease until 12:33Z
+- **Lane:** lane 2: T413 claimed 09:20Z, lease until 12:53Z; lane 3: T560 claimed 09:06Z, lease until 12:33Z
 - **Week:** 40% used, 112.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 09:54Z, 0 min before this update
 - **Keeper:** last ran 09:12Z, next wake 09:32Z
@@ -18,6 +18,7 @@ Updated 2026-12-08T09:54:43Z by runner 9961eda39c80 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T974 | The runner's WIP guard matches tamper only as a whole word,  | MERGE_PENDING | 1 | 45 min | 09:53Z |  |
 | T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 1 | 52 min | 09:10Z | Reviewer 2 on head e4efceab48c8b0e1591e4544dc2a2df5a8f555f4: FINDINGS. tests/e2e/journey_proof.ts:107 runs(): a phone sp |
 | T973 | Each late e2e journey runs on its own database and clock in  | done | 3 | 49 min | 07:59Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 2 | 49 min | 06:17Z |  |
@@ -97,9 +98,9 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T974 (lease until 2026-12-08T12:39:49Z)
+- nothing
 - lane 2: T413 (lease until 2026-12-08T12:53:55Z)
 - lane 3: T560 (lease until 2026-12-08T12:33:43Z)
 
 ## Last usage reading
-- {"task": "T413", "at": "2026-12-08T09:10:40Z", "input_tokens": 196, "cache_creation_input_tokens": 172751, "output_tokens": 57270, "cache_read_input_tokens": 4487476}
+- {"task": "T974", "at": "2026-12-08T09:53:50Z", "output_tokens": 7458, "cache_read_input_tokens": 560837, "input_tokens": 45, "cache_creation_input_tokens": 44601}
