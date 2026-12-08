@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T17:22:25Z by runner 91671e4d7574 (actions).
+Updated 2026-12-08T17:23:16Z by runner 91671e4d7574 (actions).
 
-**Building: T222 in progress since 16:35Z; 821 of 961 done; week 46% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T965 in progress since 17:06Z; 821 of 961 done; week 46% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 821 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T222 claimed 16:35Z, lease until 19:55Z; lane 3: T965 claimed 17:06Z, lease until 20:13Z
+- **Lane:** lane 3: T965 claimed 17:06Z, lease until 20:13Z
 - **Week:** 46% used, 98.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:13Z, 8 min before this update
+- **Last run:** 17:23Z, 0 min before this update
 - **Keeper:** last ran 17:11Z, next wake 19:58Z
 
 ## Needs attention
@@ -19,10 +19,11 @@ Updated 2026-12-08T17:22:25Z by runner 91671e4d7574 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | MERGE_PENDING | 14 | 47 min | 17:22Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | BLOCKED | 3 | 27 min | 17:07Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
 | T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | BLOCKED | 1 | 33 min | 15:38Z | Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab. / 1. tests/integration/tests/browse |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 2 | 57 min | 15:26Z |  |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 13 | 40 min | 15:05Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 13 | 40 min | 15:05Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | QUEUED | 1 | 22 min | 14:13Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | done | 6 | 62 min | 13:45Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 12 | 36 min | 13:14Z |  |
@@ -106,8 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T222 (lease until 2026-12-08T19:55:52Z)
 - lane 3: T965 (lease until 2026-12-08T20:13:23Z)
 
 ## Last usage reading
-- {"task": "T853", "at": "2026-12-08T17:07:56Z", "input_tokens": 245, "cache_creation_input_tokens": 179636, "cache_read_input_tokens": 15898837, "output_tokens": 46951}
+- {"task": "T222", "at": "2026-12-08T17:22:23Z", "cache_creation_input_tokens": 121048, "input_tokens": 86, "output_tokens": 14291, "cache_read_input_tokens": 2255139}
