@@ -21952,6 +21952,11 @@
      "at": "2026-12-08T00:13:29Z",
      "attempt": 9,
      "note": "reproduce; done: CI-order repro, j1_full fails at mail() (drain backlog, not J4 order); next: verify fix in full e2e run; tests: e2e main green, j1_full fail before fix; turns: 45"
+    },
+    {
+     "at": "2026-12-08T00:25:12Z",
+     "attempt": 9,
+     "note": "fix; done: cause found (ROC import slot before 8 a.m. holds card emails, QH-005), seed before first text; next: full e2e verify; tests: e2e main green, j1_full pending; turns: 75"
     }
    ],
    "wip_used": true,
@@ -162591,7 +162596,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T00:13:29Z",
+ "updated_at": "2026-12-08T00:25:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
