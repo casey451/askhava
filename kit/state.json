@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T222",
+ "current": "T851",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -128957,13 +128957,13 @@
     "T568",
     "T973"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 8,
    "slug": "journey-j2-full-core",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-08T02:53:23Z",
-   "lane": "1",
+   "attempt_started_at": "2026-12-08T10:14:45Z",
+   "lane": "2",
    "decision_ids": [
     6484,
     6485,
@@ -129274,23 +129274,7 @@
      "plan_now": "72426d6995a58fdbc6519fe01534e58ed437e780421eaa416b342106d4ebb3d8"
     }
    ],
-   "progress": [
-    {
-     "at": "2026-12-08T02:56:21Z",
-     "attempt": 8,
-     "note": "setup; done: npm ci, playwright, build, db recreated; next: full e2e run; tests: not run; turns: 9"
-    },
-    {
-     "at": "2026-12-08T03:16:11Z",
-     "attempt": 8,
-     "note": "full e2e; done: j2_full passed in full run, j3_operator then failed (license check over 24h behind app clock after J2's extra day); next: send the decline job's card the same day; tests: e2e 292 pass "
-    },
-    {
-     "at": "2026-12-08T03:27:22Z",
-     "attempt": 8,
-     "note": "prehandin; done: late project 14/14 pass incl j2_full and j3_operator, committed D-6487; next: prehandin and --ally; tests: e2e late 14 pass, integration 1 pass; turns: 55"
-    }
-   ],
+   "progress": [],
    "wip_used": true,
    "stale_leases": [
     {
@@ -153577,7 +153561,7 @@
    "output_tokens": 15624,
    "input_tokens": 79
   },
-  "source": "session_reading 2026-12-08T10:01:03Z (week)",
+  "source": "session_reading 2026-12-08T10:12:47Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -163072,8 +163056,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T851": {
-    "estimated_bytes": 1051847,
-    "estimated_tokens": 2988727,
+    "estimated_bytes": 1053769,
+    "estimated_tokens": 2994188,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 1060177,
     "cache_read_input_tokens": 69231298,
@@ -163790,7 +163774,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T10:14:49Z",
+ "updated_at": "2026-12-08T10:15:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -163891,14 +163875,6 @@
  "runner_sha": "59114321e00c07a9c45c4da2b3925c57d0a7a55c",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "c0bdc68160960a17be91f0bbfed01004e91fd715",
-   "ok": true,
-   "at": "2026-12-07T21:12:34Z",
-   "why": "start routine (ancestry reuse of 6000ae336d06, 2026-12-07T20:55:25Z)",
-   "reused": "2026-12-07T20:55:25Z",
-   "base": "6000ae336d064844e5f706a83129d6b1b22f6987"
-  },
   {
    "sha": "580dd4507beff4c757fc5ec19d052333d583913a",
    "ok": true,
@@ -164048,24 +164024,32 @@
    "why": "start routine (ancestry reuse of 1a56050b0e61, 2026-12-08T07:10:53Z)",
    "reused": "2026-12-08T07:10:53Z",
    "base": "1a56050b0e619d48c38bce52737a1c2ffdd259be"
+  },
+  {
+   "sha": "49f8534961c117526fb5be93320a9fbdd8aa42e0",
+   "ok": true,
+   "at": "2026-12-08T10:14:45Z",
+   "why": "start routine (ancestry reuse of 1a56050b0e61, 2026-12-08T07:10:53Z)",
+   "reused": "2026-12-08T07:10:53Z",
+   "base": "1a56050b0e619d48c38bce52737a1c2ffdd259be"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T222 estimated 2.8M tokens (calibrated); week has 111.5M left (no five-hour budget, D-3056) after 459k still running in another lane (session_reading 2026-12-08T10:01:03Z (week)); claimed",
-  "at": "2026-12-08T10:08:32Z",
+  "last": "T851 estimated 3.0M tokens (calibrated); week has 109.2M left (no five-hour budget, D-3056) after 2.8M still running in another lane (session_reading 2026-12-08T10:12:47Z (week)); claimed",
+  "at": "2026-12-08T10:14:45Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 82458864,
+    "used": 84756053,
     "budget": 194000000,
-    "left": 111541136,
+    "left": 109243947,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
   "remaining_estimate": 435544969,
-  "projected_finish": "2026-12-24T03:18:54Z"
+  "projected_finish": "2026-12-24T03:25:07Z"
  },
  "main_red_history": [
   {
