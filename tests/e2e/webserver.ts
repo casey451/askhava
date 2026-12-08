@@ -245,11 +245,11 @@ function stop(child: ChildProcess): Promise<void> {
 function tee(child: ChildProcess, scratch: string, source: LogSource): void {
   const path = join(scratch, `${source}.log`);
   writeFileSync(path, "", { mode: 0o600, flag: "wx" });
+  let size = 0;
+  let incomplete = false;
   if (child.pid === undefined) throw new Error("missing log process identity");
   writeFileSync(`${path}.identity`, JSON.stringify({ role: source, pid: child.pid,
     run: process.env.E2E_PROOF_RUN }), { mode: 0o600, flag: "wx" });
-  let size = 0;
-  let incomplete = false;
   const fail = (): void => {
     if (!incomplete) writeFileSync(`${path}.incomplete`, "", { mode: 0o600 });
     incomplete = true;
