@@ -53,8 +53,8 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use askhava_adapters::api::{
-    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
-    PaymentsAdapter, TwilioConfig,
+    AdapterError, AdapterMode, Charge, CodeChannel, IdempotencyKey, IntentMetadata, MaskedPool,
+    PaymentIntent, PaymentsAdapter, TwilioConfig, VerifyAdapter,
 };
 use askhava_businesses::api::{
     AccountStatus, Acting, Checks, Event, NewComplaint, Roles, add_member, add_owner, apply,
@@ -65,7 +65,9 @@ use askhava_core::api::{
     link_token,
 };
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
+use askhava_intake::api::{
+    Answer, JobStart, Opened, TextIn, begin_job, receive_text, record_answer,
+};
 use askhava_integration::log_capture;
 use askhava_jobs::api::quote_token::issue;
 use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
@@ -80,9 +82,10 @@ use askhava_payments::api::{
 use askhava_picks::api::{PagePick, page_pick};
 use askhava_portals::api::{
     ActionKind, ActionTarget, ApprovalSecret, ConfirmRoute, ConfirmSettings, CookieJar,
-    PortalsError, Realm, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress,
-    SignInMail, confirm_routes, csrf_token, current_session, ensure_pre_session, mint_action_link,
-    open_action_link, signin_post, signin_request, start_session, use_action_link,
+    PickCodeKeys, PortalsError, Realm, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn,
+    SignInAddress, SignInMail, confirm_routes, csrf_token, current_session, ensure_pre_session,
+    mint_action_link, open_action_link, pick_flow_routes, quote_page_routes, signin_post,
+    signin_request, start_session, use_action_link,
 };
 use askhava_privacy::api::{NewContact, Vault, store_contact};
 use askhava_quotes::api::{
@@ -1790,5 +1793,260 @@ async fn td_sec_14_data_link_unknown_forged_and_malformed(pool: PgPool) {
         data_acted(&pool).await,
         (0, 0),
         "no link used, nothing confirmed"
+    );
+}
+
+/// T965's Verify double (D-6858): counts the codes sent and passes only [`VERIFY_CODE`].
+#[derive(Clone, Default)]
+struct FakeVerify(Arc<AtomicUsize>);
+
+/// The one code [`FakeVerify`] passes (fake).
+const VERIFY_CODE: &str = "246810";
+
+impl VerifyAdapter for FakeVerify {
+    /// Send code for this fixture.
+    async fn send_code(
+        &self,
+        _: &IdempotencyKey,
+        _: &str,
+        _: CodeChannel,
+    ) -> Result<String, AdapterError> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        Ok("VEfake965".to_owned())
+    }
+
+    /// Check code for this fixture.
+    async fn check_code(&self, _: &str, code: &str) -> Result<bool, AdapterError> {
+        Ok(code == VERIFY_CODE)
+    }
+}
+
+/// The quote page and the pick flow with the page pick's keys over `verify` (T246), beside the
+/// counted Stripe, so a real pick is made through `/q/{token}/pick` and `/q/{token}/code`.
+fn keyed_pick(pool: &PgPool, verify: &FakeVerify) -> Counted {
+    let terms = askhava_core::api::homeowner_terms();
+    let secret = SecretString::from(ID_SECRET);
+    let keys = PickCodeKeys::new(
+        verify.clone(),
+        vault(),
+        secret,
+        (terms.0.to_owned(), terms.1),
+    );
+    let clock: Arc<dyn askhava_core::api::Clock> = Arc::new(SystemClock);
+    let app = pick_flow_routes(pool.clone(), Arc::clone(&clock), Some(keys))
+        .merge(quote_page_routes(pool.clone(), clock));
+    let hooks = hooks(pool, FakeStripe::default());
+    Counted { app, hooks }
+}
+
+/// "Finish my pick" on quote 1 with the passing code, a call as the contact choice and `extra`.
+fn finish_body(extra: &str) -> String {
+    format!("&quote=1&code={VERIFY_CODE}&reach=call&send=pick{extra}")
+}
+
+/// The picks stored for `job`: business and quote number.
+async fn picks_of(pool: &PgPool, job: Uuid) -> Vec<(Uuid, i32)> {
+    let sql = "SELECT business_id, quote_number FROM picks.pick WHERE job_id = $1";
+    let rows = sqlx::query_as(sql).bind(job).fetch_all(pool).await;
+    rows.expect("picks")
+}
+
+/// A job opened by her text from `phone` (fake), in Quotes ready with `business`'s confirmed
+/// $190 firm quote as quote 1, as the page pick finds its homeowner (T246); the job.
+async fn keyed_job(pool: &PgPool, phone: &str, business: Uuid) -> Uuid {
+    let mut db = pool.acquire().await.expect("db");
+    let words = "my kitchen sink is leaking";
+    let new = NewContact {
+        name: None,
+        phone: Some(SecretString::from(phone.to_owned())),
+        email: None,
+        address: None,
+        onsite_contact: None,
+    };
+    let contact = store_contact(&mut db, &vault(), &new)
+        .await
+        .expect("contact");
+    let inbound = Inbound {
+        words,
+        opt_out: false,
+        help: false,
+        emergency: false,
+        ai_spanish: None,
+    };
+    let text = TextIn {
+        inbox_id: Uuid::new_v4(),
+        contact,
+        inbound,
+        received_at: now(),
+    };
+    let secret = SecretString::from(ID_SECRET);
+    let handled = receive_text(&mut db, &secret, &text, IntakeSettings::default()).await;
+    let conversation = handled.expect("request").conversation.expect("open");
+    let start = JobStart {
+        conversation,
+        words,
+        emergency: false,
+        trade: "plumbing",
+        at: now(),
+    };
+    let Ok(Opened::Created(job)) = begin_job(&mut db, &start).await else {
+        panic!("a new job")
+    };
+    keyed_quote(&mut db, job, business).await;
+    job
+}
+
+/// Walks `job` to Quotes ready with `business`'s confirmed firm quote (fake wording).
+async fn keyed_quote(db: &mut PgConnection, job: Uuid, business: Uuid) {
+    askhava_catalog::api::load_embedded(&mut *db)
+        .await
+        .expect("catalog");
+    let types = ["leak repair".to_owned()];
+    let facts = record_job_facts(&mut *db, job, "plumbing_repair", &types).await;
+    facts.expect("facts");
+    for step in [
+        (JobStatus::Intake, JobStatus::Open),
+        (JobStatus::Open, JobStatus::QuotesReady),
+    ] {
+        let moved = move_to(&mut *db, job, step, now(), Actor::System).await;
+        assert_eq!(moved.expect("move"), Guarded::Applied(()));
+    }
+    let sql = "INSERT INTO quotes.quote (job_id, business_id, format, amount_cents, \
+               confirm_on_site, notes, original, ai_read, confirmed, received_at) \
+               VALUES ($1, $2, 'firm', 19000, false, '', 'Sample wording', false, true, now())";
+    let q = sqlx::query(sql).bind(job).bind(business);
+    q.execute(&mut *db).await.expect("quote");
+}
+
+/// TD-SEC-14, SEC-033 (D-4258, D-6858): with the Verify double keyed in, the final Pick's
+/// `quote` (one that exists nowhere), `business` (another business's ID) and an unknown money
+/// field send no code; after her lawful Pick sent one, "Finish my pick" with the passing code
+/// and a tampered `quote`, `business` or money field makes no pick and changes nothing, and on
+/// a cancelled job her pick is refused too. The real pick of quote 1 is the positive control.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_keyed_pick_tampered_fields(pool: PgPool) {
+    let (mine, other) = (business_owner(&pool).await.0, business_owner(&pool).await.0);
+    let job = keyed_job(&pool, "+19285550161", mine).await;
+    let verify = FakeVerify::default();
+    let c = keyed_pick(&pool, &verify);
+    let token = quote_token(&pool, job).await;
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let (pick, code) = (format!("/q/{token}/pick"), format!("/q/{token}/code"));
+    let picks = [
+        ("&quote=99&share=yes".to_owned(), 303),
+        (format!("&quote=1&share=yes&business={other}"), 303),
+        ("&quote=1&share=yes&fee=1".to_owned(), 422),
+    ];
+    for (body, status) in &picks {
+        let at = (&Method::POST, pick.as_str());
+        link_refuses(&c, &pool, at, (&jar, body), (*status, None)).await;
+    }
+    assert_eq!(
+        verify.0.load(Ordering::SeqCst),
+        0,
+        "a tampered pick sent a code"
+    );
+    let sent = send(&c.app, (&Method::POST, &pick), &jar, "&quote=1&share=yes").await;
+    assert_eq!(sent.status, 200, "lawful pick reaches the code step");
+    assert_eq!(verify.0.load(Ordering::SeqCst), 1, "her code sent");
+    let finishes = [
+        (finish_body("").replace("quote=1", "quote=99"), 303),
+        (finish_body(&format!("&business={other}")), 303),
+        (finish_body("&amount_cents=100"), 422),
+    ];
+    for (body, status) in &finishes {
+        let at = (&Method::POST, code.as_str());
+        link_refuses(&c, &pool, at, (&jar, body), (*status, None)).await;
+    }
+    keyed_pick_cancelled(&pool, &c, other, &jar).await;
+    let good = send(&c.app, (&Method::POST, &code), &jar, &finish_body("")).await;
+    assert_eq!(good.status, 200, "real pick control");
+    assert_eq!(
+        picks_of(&pool, job).await,
+        vec![(mine, 1)],
+        "own pick stored"
+    );
+}
+
+/// TD-SEC-14, PICK-053 (D-4258, D-6858): keyed in, on a packages quote (Basic $100, Plus $800)
+/// her final Pick with a forged `tier` (a price or a place never offered) goes back to the card,
+/// "Finish my pick" with the passing code refuses the `tier` field as input (a 422) and, with no
+/// package cookie, makes no pick: none of them changes anything; the real Basic
+/// package, kept by its cookie, picked with the code, is the positive control.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_keyed_pick_forged_package(pool: PgPool) {
+    let business = business_owner(&pool).await.0;
+    let job = keyed_job(&pool, "+19285550163", business).await;
+    let sql = "UPDATE quotes.quote SET format = 'tiers', amount_cents = NULL, \
+               tier_names = ARRAY['Basic', 'Plus'], tier_cents = ARRAY[10000, 80000]::bigint[] \
+               WHERE job_id = $1";
+    let q = sqlx::query(sql).bind(job);
+    q.execute(&pool).await.expect("packages");
+    let verify = FakeVerify::default();
+    let c = keyed_pick(&pool, &verify);
+    let token = quote_token(&pool, job).await;
+    let mut jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let (pick, code) = (format!("/q/{token}/pick"), format!("/q/{token}/code"));
+    for forged in [package(0, "Basic", 8_000), package(5, "Basic", 10_000)] {
+        let body = format!("{forged}&share=yes");
+        let at = (&Method::POST, pick.as_str());
+        link_refuses(&c, &pool, at, (&jar, &body), (303, None)).await;
+        let body = finish_body(&forged.replace("&quote=1", ""));
+        let at = (&Method::POST, code.as_str());
+        link_refuses(&c, &pool, at, (&jar, &body), (422, None)).await;
+    }
+    let at = (&Method::POST, code.as_str());
+    link_refuses(&c, &pool, at, (&jar, &finish_body("")), (303, None)).await;
+    assert!(
+        picks_of(&pool, job).await.is_empty(),
+        "a forged package made a pick"
+    );
+    let review = (&Method::POST, format!("/q/{token}"));
+    let chosen = send(
+        &c.app,
+        (review.0, &review.1),
+        &jar,
+        &package(0, "Basic", 10_000),
+    )
+    .await;
+    for kept in chosen.jar.iter() {
+        jar = jar.add(kept.clone());
+    }
+    let sent = send(&c.app, (&Method::POST, &pick), &jar, "&quote=1&share=yes").await;
+    assert_eq!(
+        (sent.status, verify.0.load(Ordering::SeqCst)),
+        (200, 1),
+        "real package"
+    );
+    let good = send(&c.app, (&Method::POST, &code), &jar, &finish_body("")).await;
+    assert_eq!(good.status, 200, "real package pick control");
+    assert_eq!(
+        picks_of(&pool, job).await,
+        vec![(business, 1)],
+        "package pick stored"
+    );
+}
+
+/// The state-forbidden cell: on another homeowner's job with `business`'s quote, cancelled, the
+/// lawful Pick and "Finish my pick" with the passing code make no pick and change nothing.
+async fn keyed_pick_cancelled(pool: &PgPool, c: &Counted, business: Uuid, jar: &CookieJar) {
+    let job = keyed_job(pool, "+19285550162", business).await;
+    let closed = quote_token(pool, job).await;
+    let mut db = pool.acquire().await.expect("db");
+    let gone = (JobStatus::QuotesReady, JobStatus::Cancelled);
+    let moved = move_to(&mut db, job, gone, now(), Actor::System).await;
+    assert_eq!(moved.expect("cancelled"), Guarded::Applied(()));
+    drop(db);
+    for (step, body) in [
+        ("pick", "&quote=1&share=yes".to_owned()),
+        ("code", finish_body("")),
+    ] {
+        let path = format!("/q/{closed}/{step}");
+        let at = (&Method::POST, path.as_str());
+        link_refuses(c, pool, at, (jar, &body), (303, None)).await;
+    }
+    assert!(
+        picks_of(pool, job).await.is_empty(),
+        "no pick on a cancelled job"
     );
 }
