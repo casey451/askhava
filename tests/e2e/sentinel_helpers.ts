@@ -25,11 +25,11 @@ export function requireThat(value: unknown, reason: string): asserts value {
 export function canaries(journey: JourneyName): readonly Canary[] {
   // Invented names and streets, at least 7 letters with a rare "q"/"x" pair, so no run of English words or 8 random base64 chars forms one (D-6906).
   const data: Record<JourneyName, readonly [string, string, number, string][]> = {
-    J1: [["Zuleiqa", "Brixvold", 148, "12 Quixvale Lane"]],
-    J2: [["Zinqara", "Quorvex", 149, "23 Brixmoor Way"], ["Zorqvina", "Jaxtrevo", 150, "24 Brixmoor Way"]],
-    J3: [["Zelqira", "Vexbrund", 153, "31 Qorvane Court"], ["Zavqenna", "Quixmoor", 154, "32 Qorvane Court"], ["Zeliqve", "Draxquin", 155, "33 Qorvane Court"], ["Zamqira", "Snoqvell", 156, "34 Qorvane Court"], ["Zorqana", "Strixvane", 158, "35 Qorvane Court"]],
+    J1: [["Zuleiqa", "Brixvold", 148, "12 Sentinel Quixvale Lane"]],
+    J2: [["Zinqara", "Quorvex", 149, "23 Sentinel Brixmoor Way"], ["Zorqvina", "Jaxtrevo", 150, "24 Sentinel Brixmoor Way"]],
+    J3: [["Zelqira", "Vexbrund", 153, "31 Sentinel Qorvane Court"], ["Zavqenna", "Quixmoor", 154, "32 Sentinel Qorvane Court"], ["Zeliqve", "Draxquin", 155, "33 Sentinel Qorvane Court"], ["Zamqira", "Snoqvell", 156, "34 Sentinel Qorvane Court"], ["Zorqana", "Strixvane", 158, "35 Sentinel Qorvane Court"]],
     // Retained IMPL-BM assignments; T970 must reconcile the reservation of the final three.
-    J4: [["Zarqina", "Hexquorn", 159, "41 Vexmira Road"], ["Zolqena", "Plovqart", 160, "42 Vexmira Road"], ["Zamqora", "Kesvrix", 161, "43 Vexmira Road"], ["Zanqeta", "Orixqel", 162, "44 Vexmira Road"]],
+    J4: [["Zarqina", "Hexquorn", 159, "41 Sentinel Vexmira Road"], ["Zolqena", "Plovqart", 160, "42 Sentinel Vexmira Road"], ["Zamqora", "Kesvrix", 161, "43 Sentinel Vexmira Road"], ["Zanqeta", "Orixqel", 162, "44 Sentinel Vexmira Road"]],
   };
   return data[journey].map(([first, last, digits, address]) => ({ first, last, phone: `+19285550${String(digits)}`, email: `${first.toLowerCase()}.${last.toLowerCase()}@example.invalid`, address }));
 }
