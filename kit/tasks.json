@@ -16663,7 +16663,8 @@
     "D-3889",
     "D-3892",
     "D-5998",
-    "D-6860"
+    "D-6860",
+    "D-6872"
    ],
    "cites": [],
    "budget": {
@@ -16678,7 +16679,110 @@
    ],
    "branch": "claude/task/T973-e2e-late-isolation",
    "prompt": "kit/prompts/T973.md",
-   "acceptance": "Ci's E2e job runs `main` once and every late spec file through `scripts/e2e_late.sh`, each on its own new database; on this PR's head every late spec passes (`j1_homeowner`, `j3_operator`, `j4_outage` on main) and the E2e job stays inside its timeout (record the job's minutes in `docs/decisions.md`). `scripts/e2e_late.sh j3_operator.spec.ts` run locally passes. No spec, test assertion or product file changes. Full Ci, Twin and Ally pass. Opus review (protected path `.github/`)."
+   "acceptance": "Ci's E2e job runs `main` once and every late spec file through `scripts/e2e_late.sh`, each on its own new database; on this PR's head every late spec passes (`j1_homeowner`, `j3_operator`, `j4_outage` on main) and the E2e job stays inside its timeout (record the job's minutes in `docs/decisions.md`). `scripts/e2e_late.sh j3_operator.spec.ts` run locally passes. No spec, test assertion or product file changes. Full Ci, Twin and Ally pass. Opus review (protected path `.github/`). D-6872: attempt 1's E2e failed in Ci: `npx playwright test --config tests/e2e/playwright.config.ts --project main tests/e2e` exits with 'Project(s) \"tests/e2e\" not found' because `--project` takes several values and swallowed the path, so `main` never ran (the three late journeys passed). Write `--project=main tests/e2e`; the overseer checked that this form lists 279 `main` tests and the space form fails. Check every other `--project` use in the script the same way."
+  },
+  {
+   "id": "T560",
+   "slug": "pick-code-not-kept",
+   "title": "The pick code step never puts the typed code back in the page (D-6870)",
+   "goal": "Plan change D-6870 (Fable). The pick's code step re-renders the six-digit code she typed (`app/portals/templates/pick_code.html`, `value=\"{{ code }}\"`; `CodeView` is built with `code: form.code` in `app/portals/src/pick_flow.rs`) whenever the form comes back with an error. A one-time code is a credential, and SEC-033 allows no code in page source. Never put the typed code back: the code field always renders empty, and `CodeView`'s doc comment says the code is not kept. Every other field on the form is still kept (A11Y-012); paste and one-time-code autofill stay. `tests/a11y/pick_forms.spec.ts` (T644's) changes only where it asserts the kept code: after another field's error, the code field is empty. This is a spec-backed change logged in D-6870. Fake data only.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T973",
+    "T644",
+    "T568"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/portals/templates/pick_code.html",
+    "app/portals/src/pick_flow.rs",
+    "tests/a11y/pick_forms.spec.ts"
+   ],
+   "reads": [
+    "docs/spec/security.md",
+    "docs/spec/accessibility.md",
+    "docs/code-docs.md"
+   ],
+   "requirements": [
+    "SEC-033",
+    "A11Y-012"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-453",
+    "D-6870"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 60,
+    "context_pct": 15
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T560-pick-code-not-kept",
+   "prompt": "kit/prompts/T560.md",
+   "acceptance": "The code input's `value` is empty on every render of the code step; a portals test (in `pick_flow.rs`'s own tests) posts a wrong code and another field's error and finds no typed code in the body. `tests/a11y/pick_forms.spec.ts` asserts the empty code field and still asserts every other kept field. Full Ci, Twin and Ally pass. Opus review (privacy)."
+  },
+  {
+   "id": "T974",
+   "slug": "wip-guard-whole-word",
+   "title": "The runner's WIP guard matches tamper only as a whole word, so a task's own file name no longer discards its work (D-6869)",
+   "goal": "Plan change D-6869. `WIP_TAMPER` (`runner/cycle.py`, D-4720) refuses to keep a failed attempt's head on a WIP ref when the failure log names test weakening or protected-path tampering. Its `|tamper` alternative also matches inside `browser_tamper.rs` and `browser-tamper-links`, the file and branch names of T548, T633, T965 and T598, so T633's attempts 1 and 4 (about 14M tokens each) were discarded with nothing weakened. Narrow only that alternative so it matches tamper, tampers, tampered and tampering as whole words: not after or before a letter, digit, `_` or `-` (for example `(?<![\\w-])tamper(?:s|ed|ing)?(?![\\w-])`). Every other alternative and every other refusal stays exactly as it is.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T973"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security"
+   ],
+   "owns": [
+    "runner/cycle.py",
+    "tests/test_runner_wip.py"
+   ],
+   "reads": [
+    "docs/governance.md",
+    "runner/wip.py"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-4720",
+    "D-6020",
+    "D-6869"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 80,
+    "context_pct": 38
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T974-wip-guard-whole-word",
+   "prompt": "kit/prompts/T974.md",
+   "acceptance": "`tests/test_runner_wip.py` keeps every current refusal case passing unchanged and adds: a log naming `tests/integration/tests/browser_tamper.rs` and `claude/task/T633-browser-tamper-links` keeps its WIP; `tampered with runner/`, `Tampering with a protected path` and `the worker weakened test_x` still push nothing. `python3 -m pytest tests/test_runner_wip.py` and the full Python job pass. Opus review (protected path `runner/`). Full Ci, Twin and Ally pass."
   },
   {
    "id": "T222",
@@ -33402,7 +33506,9 @@
    "stage": "5",
    "module": null,
    "deps": [
-    "T548"
+    "T548",
+    "T974",
+    "T560"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -33453,7 +33559,10 @@
     "D-6824",
     "D-6857",
     "D-6858",
-    "D-6862"
+    "D-6862",
+    "D-6869",
+    "D-6870",
+    "D-6871"
    ],
    "cites": [],
    "budget": {
@@ -33468,20 +33577,21 @@
    ],
    "branch": "claude/task/T633-browser-tamper-links",
    "prompt": "kit/prompts/T633.md",
-   "acceptance": "`cargo test -p askhava-integration --test browser_tamper` passes with T548's cells unchanged and this task's link-token, homeowner, complaint and page-scan cells: each tampered request is refused and changes nothing, each refusal is logged where its door case names an event, a validation refusal (422) changes nothing and calls no vendor (D-5670), and each planted sentinel is found by its scan's positive control; every other test passes unchanged; full Ci, Twin and Ally pass. TD-SEC-14 closes here (D-6791). The audits T549 and T550 depend on this task. D-6824: start from ChatGPT's `docs/handoff/drafts/IMPL-BJ/T633.patch.txt`, applied over T548's landed `browser_tamper.rs` (it was written against IMPL-AC's copy, so reconcile any drift). Read `NOTES.md.txt` (with its PLAN GAP candidates) and `run-results.md` first. On main plus T823, over IMPL-AC's file, it compiles and 48 of 51 pass: T548's 44 cases and 4 of its 7 new tests. Three positive controls get a 404 (the quote-page script's asset root, the real quote door, the own not-a-fit card): fix the fixtures, never the assertions. Draft only the cells this file can hold within 800 lines; the cells NOTES leaves undrafted follow D-6326 (`PLAN GAP:` naming them). D-6857 (Fable, after attempt 1's over-budget PLAN GAP; that attempt's commit was not kept): T633 no longer closes TD-SEC-14; T965 builds the remaining cells and closes it. Attempt 2 starts again from `docs/handoff/drafts/IMPL-BJ/T633.patch.txt` over T548's landed file and builds what attempt 1 built: the quote-token cells, the action-link used and state-forbidden cells for the Quote kind, the anonymous not-a-fit cells, sign-in, complaint reply, the homeowner photos route and the SEC-033 scan of pages and served scripts. It includes the four fixes attempt 1's reviewer asked for: (1) the SEC-033 `leak()` check pairs each token's allowed link path with the one page where it may appear, and any copy elsewhere is a leak; (2) no test function over 50 lines (split into helpers); (3) the data-link unknown and malformed test seeds a real `portals.data_request_link` row as its control; (4) the status of the POST to `/q/{quote}/code` that plants the code is asserted. Left for T965 and named in the file header: the real pick through `/q/{token}/code` with the Verify double, the non-Quote kinds on `/b/a/{kind}/{object}/{token}`, an expired and another person's `/photos/{token}`, and logs of detached tasks. Commit after each green group of cells. D-6862: attempt 2 was cancelled at Casey's word (D-6861) and attempt 3 was recorded as ended without a hand-in; neither changed anything. The next attempt does D-6857's work unchanged."
+   "acceptance": "`cargo test -p askhava-integration --test browser_tamper` passes with T548's cells unchanged and this task's link-token, homeowner, complaint and page-scan cells: each tampered request is refused and changes nothing, each refusal is logged where its door case names an event, a validation refusal (422) changes nothing and calls no vendor (D-5670), and each planted sentinel is found by its scan's positive control; every other test passes unchanged; full Ci, Twin and Ally pass. TD-SEC-14 closes here (D-6791). The audits T549 and T550 depend on this task. D-6824: start from ChatGPT's `docs/handoff/drafts/IMPL-BJ/T633.patch.txt`, applied over T548's landed `browser_tamper.rs` (it was written against IMPL-AC's copy, so reconcile any drift). Read `NOTES.md.txt` (with its PLAN GAP candidates) and `run-results.md` first. On main plus T823, over IMPL-AC's file, it compiles and 48 of 51 pass: T548's 44 cases and 4 of its 7 new tests. Three positive controls get a 404 (the quote-page script's asset root, the real quote door, the own not-a-fit card): fix the fixtures, never the assertions. Draft only the cells this file can hold within 800 lines; the cells NOTES leaves undrafted follow D-6326 (`PLAN GAP:` naming them). D-6857 (Fable, after attempt 1's over-budget PLAN GAP; that attempt's commit was not kept): T633 no longer closes TD-SEC-14; T965 builds the remaining cells and closes it. Attempt 2 starts again from `docs/handoff/drafts/IMPL-BJ/T633.patch.txt` over T548's landed file and builds what attempt 1 built: the quote-token cells, the action-link used and state-forbidden cells for the Quote kind, the anonymous not-a-fit cells, sign-in, complaint reply, the homeowner photos route and the SEC-033 scan of pages and served scripts. It includes the four fixes attempt 1's reviewer asked for: (1) the SEC-033 `leak()` check pairs each token's allowed link path with the one page where it may appear, and any copy elsewhere is a leak; (2) no test function over 50 lines (split into helpers); (3) the data-link unknown and malformed test seeds a real `portals.data_request_link` row as its control; (4) the status of the POST to `/q/{quote}/code` that plants the code is asserted. Left for T965 and named in the file header: the real pick through `/q/{token}/code` with the Verify double, the non-Quote kinds on `/b/a/{kind}/{object}/{token}`, an expired and another person's `/photos/{token}`, and logs of detached tasks. Commit after each green group of cells. D-6862: attempt 2 was cancelled at Casey's word (D-6861) and attempt 3 was recorded as ended without a hand-in; neither changed anything. The next attempt does D-6857's work unchanged. D-6871 (Fable): attempt 4 (14.1M tokens) fixed all four review findings with 62 tests passing, then hit the budget stop; its commit was discarded by the WIP guard's false match on `browser_tamper` (fixed by T974, D-6869). T633 waits on T974, so a budget stop keeps its work, and on T560, which removes the code its SEC-033 scan found in `pick_code.html` (D-6870); never edit that file here. `/c/{token}/{answer}`, `/f/{token}` and `/q/{token}/updates` go to T598."
   },
   {
    "id": "T965",
    "slug": "browser-tamper-rest",
    "title": "Browser-tamper test, part 3: the remaining TD-SEC-14 cells and detached-task logs close TD-SEC-14 (D-6858)",
-   "goal": "Plan change D-6858 (Fable; split from T633 by D-6857). After T633, extend `tests/integration/tests/browser_tamper.rs` (T548's composition root, `cargo test -p askhava-integration --test browser_tamper`) with the TD-SEC-14 and SEC-033 cells T633 leaves out, then close TD-SEC-14: (1) a real pick through `/q/{token}/code` and `/q/{token}/pick` with the Verify double, tampered as T548's closed list (D-4258) says; (2) the non-Quote action kinds on `/b/a/{kind}/{object}/{token}`, each with another actor's token, a state-forbidden object, an unknown and a used or expired token; (3) an expired and another person's `/photos/{token}`; (4) the SEC-033 scan of logs written by detached tasks and spawned threads. `askhava_integration::log_capture` buffers per thread, so add an opt-in all-threads capture to `tests/integration/src/log_capture.rs` that leaves the existing API and its behaviour unchanged for every current caller; the scan asserts a positive control logged from a spawned task and matches only its own unique sentinels, so parallel tests can't affect it. Each refusal asserts what T548's cases assert: no row changed in the pick, ledger, quote, job and complaint tables, no Stripe call on the fake, and the door matrix's security event (none for a 422, D-5670). At claim, confirm the Verify double and the non-Quote action-kind fixtures exist; a cell that can't pass with the owned files alone, or over 800 lines, is a `PLAN GAP:` naming it (D-6326). Reuse T548's and T633's helpers; their cells pass unchanged. Update `docs/decisions.md` (TD-SEC-14 closed by T548, T633 and T965 together). Fake data only.",
+   "goal": "Plan change D-6858 (Fable; split from T633 by D-6857). After T633, extend `tests/integration/tests/browser_tamper.rs` (T548's composition root, `cargo test -p askhava-integration --test browser_tamper`) with the TD-SEC-14 and SEC-033 cells T633 leaves out: (1) a real pick through `/q/{token}/code` and `/q/{token}/pick` with the Verify double, tampered as T548's closed list (D-4258) says; (2) the non-Quote action kinds on `/b/a/{kind}/{object}/{token}`, each with another actor's token, a state-forbidden object, an unknown and a used or expired token; (3) an expired and another person's `/photos/{token}`; (4) the SEC-033 scan of logs written by detached tasks and spawned threads. `askhava_integration::log_capture` buffers per thread, so add an opt-in all-threads capture to `tests/integration/src/log_capture.rs` that leaves the existing API and its behaviour unchanged for every current caller; the scan asserts a positive control logged from a spawned task and matches only its own unique sentinels, so parallel tests can't affect it. Each refusal asserts what T548's cases assert: no row changed in the pick, ledger, quote, job and complaint tables, no Stripe call on the fake, and the door matrix's security event (none for a 422, D-5670). At claim, confirm the Verify double and the non-Quote action-kind fixtures exist; a cell that can't pass with the owned files alone, or over 800 lines, is a `PLAN GAP:` naming it (D-6326). Reuse T548's and T633's helpers; their cells pass unchanged. T598 closes TD-SEC-14 after it (D-6871). Fake data only.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
    "module": null,
    "deps": [
     "T633",
-    "T705"
+    "T705",
+    "T974"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -33532,7 +33642,8 @@
     "D-6799",
     "D-6824",
     "D-6857",
-    "D-6858"
+    "D-6858",
+    "D-6871"
    ],
    "cites": [],
    "budget": {
@@ -33547,7 +33658,86 @@
    ],
    "branch": "claude/task/T965-browser-tamper-rest",
    "prompt": "kit/prompts/T965.md",
-   "acceptance": "`cargo test -p askhava-integration --test browser_tamper` passes with T548's and T633's cells unchanged and this task's four cell groups; every existing `log_capture` caller passes unchanged; the detached-task scan's positive control is found before it asserts no sentinel leaks; full Ci, Twin and Ally pass. TD-SEC-14 closes here (D-6858). T549 and T550 depend on this task. Commit after each green group of cells."
+   "acceptance": "`cargo test -p askhava-integration --test browser_tamper` passes with T548's and T633's cells unchanged and this task's four cell groups; every existing `log_capture` caller passes unchanged; the detached-task scan's positive control is found before it asserts no sentinel leaks; full Ci, Twin and Ally pass. TD-SEC-14 closes in T598 (D-6871). Commit after each green group of cells."
+  },
+  {
+   "id": "T598",
+   "slug": "browser-tamper-routes",
+   "title": "Browser-tamper test, part 4: the three remaining link routes close TD-SEC-14 (D-6871)",
+   "goal": "Plan change D-6871 (Fable). After T965, extend `tests/integration/tests/browser_tamper.rs` with the three link routes T633's worker found that no task held: `/c/{token}/{answer}`, `/f/{token}` and `/q/{token}/updates` (and its `/confirm`). For each: another person's token, an unknown token, and a used or expired token, each refused, changing nothing in the pick, ledger, quote, job and complaint tables, calling no Stripe method on the fake, and logging the door matrix's event for that door (none for a 422, D-5670); a valid control first shows the route works. Reuse T548's, T633's and T965's helpers; their cells pass unchanged. Then close TD-SEC-14 (T548, T633, T965 and T598 together) in `docs/decisions.md`. A cell that can't pass with the owned file alone is a `PLAN GAP:` naming it. Fake data only.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T965",
+    "T974"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "tests/integration/tests/browser_tamper.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-server.md",
+    "docs/code-docs.md",
+    "docs/spec/privacy.md",
+    "docs/spec/security.md",
+    "docs/brains/rust-production.md"
+   ],
+   "requirements": [
+    "SEC-033"
+   ],
+   "tests": [
+    "TD-SEC-14"
+   ],
+   "decisions": [
+    "D-453",
+    "D-480",
+    "D-492",
+    "D-3744",
+    "D-3891",
+    "D-3892",
+    "D-4258",
+    "D-4349",
+    "D-5567",
+    "D-5670",
+    "D-6223",
+    "D-6326",
+    "D-6341",
+    "D-6239",
+    "D-6433",
+    "D-6440",
+    "D-6575",
+    "D-6581",
+    "D-6650",
+    "D-6791",
+    "D-6799",
+    "D-6824",
+    "D-6857",
+    "D-6858",
+    "D-6871"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 1,
+    "lines": 500,
+    "context_pct": 15
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T598-browser-tamper-routes",
+   "prompt": "kit/prompts/T598.md",
+   "acceptance": "`cargo test -p askhava-integration --test browser_tamper` passes with every earlier cell unchanged and the three routes' cells; full Ci, Twin and Ally pass. TD-SEC-14 closes here (D-6871)."
   },
   {
    "id": "T549",
@@ -33768,7 +33958,10 @@
     "T876",
     "T879",
     "T972",
-    "T965"
+    "T965",
+    "T598",
+    "T560",
+    "T974"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -34040,7 +34233,10 @@
     "T876",
     "T879",
     "T972",
-    "T965"
+    "T965",
+    "T598",
+    "T560",
+    "T974"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -34908,7 +35104,10 @@
     "T921",
     "T972",
     "T539",
-    "T538"
+    "T538",
+    "T598",
+    "T560",
+    "T974"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -68362,7 +68561,8 @@
     "T966",
     "T993",
     "T539",
-    "T546"
+    "T546",
+    "T560"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
