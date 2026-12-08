@@ -153564,7 +153564,13 @@
     6877,
     6878
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-08T10:49:23Z",
+     "attempt": 3,
+     "note": "prehandin; done: fix round 2 committed f1236c2761; next: prehandin, ally; tests: tmp spec 27 pass 1 env-only fail; turns: 16"
+    }
+   ],
    "last_failure": "Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-digit phone with a separator other than a single hyphen, space or dot, inside a value holding another digit, is missed though main caught it. Missed: \"unit 2 555 - 0199\", \"555 - 0199 2 rings\", \"room 4, 555 en-dash 0199\", \"4 555/0199\", escaped en dash \"7 555\u20130199\", \"1 555_0199\", \"555  0199 2\" (double space). Suggested fix: in sevenDigitsAt, also test each value (after unescaped, NFKC, lowercase) with new RegExp(`(?<![0-9])${prefix}[^0-9a-z]{0,3}${end}(?![0-9])`) in addition to the folded check; add the inputs to the planted-leak check and D-6875.",
    "history": [
     {
@@ -163869,7 +163875,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T10:47:39Z",
+ "updated_at": "2026-12-08T10:49:23Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -163967,7 +163973,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "82ed443f326114f2675083b1e19499e4cb35a664",
+ "runner_sha": "f1236c2761d78268aa9089c427d6412e85edb475",
  "starter": "actions",
  "smoke_runs": [
   {

@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T10:47:39Z by runner 82ed443f3261 (actions).
+Updated 2026-12-08T10:49:23Z by runner f1236c2761d7 (actions).
 
 **Building: T413 in progress since 10:45Z; 818 of 961 done; week 41% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 818 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T413 claimed 10:45Z, lease until 13:45Z; lane 2: T851 claimed 10:14Z, lease until 13:47Z
+- **Lane:** lane 1: T413 claimed 10:45Z, lease until 13:49Z; lane 2: T851 claimed 10:14Z, lease until 13:47Z
 - **Week:** 41% used, 109.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:47Z, 0 min before this update
+- **Last run:** 10:47Z, 1 min before this update
 - **Keeper:** last ran 10:34Z, next wake 10:54Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-08T10:47:39Z by runner 82ed443f3261 (actions).
 (a) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --reviewer-agent transcript on claude-opus-5-5 ends in `REVIEW-VERDICT: APPROVED a070d66ef0401008c1bdb59406ab6ad5041ab52a` with its own `git rev-parse HEAD` result
 (b) a070d66ef040 T222 review: D-5641 records the fixture business phones and j4's number range (D-6799): no --worker-agent transcript holds Git's `[claude/task/T222-journeys-full-variants <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 13 problem(s) on tasks still to run (+49 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -103,7 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T413 (lease until 2026-12-08T13:45:18Z)
+- T413 (lease until 2026-12-08T13:49:23Z)
 - lane 2: T851 (lease until 2026-12-08T13:47:04Z)
 
 ## Last usage reading
