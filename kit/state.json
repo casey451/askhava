@@ -129222,6 +129222,11 @@
      "at": "2026-12-08T03:16:11Z",
      "attempt": 8,
      "note": "full e2e; done: j2_full passed in full run, j3_operator then failed (license check over 24h behind app clock after J2's extra day); next: send the decline job's card the same day; tests: e2e 292 pass "
+    },
+    {
+     "at": "2026-12-08T03:27:22Z",
+     "attempt": 8,
+     "note": "prehandin; done: late project 14/14 pass incl j2_full and j3_operator, committed D-6487; next: prehandin and --ally; tests: e2e late 14 pass, integration 1 pass; turns: 55"
     }
    ],
    "wip_used": true,
@@ -162910,7 +162915,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T03:26:24Z",
+ "updated_at": "2026-12-08T03:27:22Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -163008,7 +163013,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1ffd8d5ab18891951a740ded7ece702079e8b125",
+ "runner_sha": "e6b4a7a7cb73b072b9e31a6d59ed7f917654cf7a",
  "starter": "actions",
  "smoke_runs": [
   {
