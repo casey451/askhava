@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-08T04:24:32Z by runner df943913cdb5 (actions).
+Updated 2026-12-08T04:35:20Z by runner df943913cdb5 (actions).
 
 **Building: T973 in progress since 03:59Z; 815 of 957 done; week 37% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 815 of 957 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T973 claimed 03:59Z, lease until 07:19Z; lane 2: T633 claimed 04:22Z, lease until 07:24Z
+- **Lane:** lane 1: T973 claimed 03:59Z, lease until 07:19Z; lane 2: T633 claimed 04:22Z, lease until 07:35Z
 - **Week:** 37% used, 119.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:23Z, 1 min before this update
+- **Last run:** 04:25Z, 10 min before this update
 - **Keeper:** last ran 03:50Z, next wake 09:30Z
 
 ## Needs attention
 - BLOCKED T222: session ended without handing in
 - BLOCKED T851: session ended without handing in
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 17% but it measures 22%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -49,7 +49,6 @@ Updated 2026-12-08T04:24:32Z by runner df943913cdb5 (actions).
 | T119 | Journey J4 (vendor outage), with closing checks | check_failed | 5 | 90 min | 07:54Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 3 | 64 min | 05:43Z |  |
 | T863 | portals and site: the pick code goes by email when texting i | check_failed | 5 | 83 min | 05:19Z |  |
-| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 4 | 52 min | 04:27Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -101,7 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T973 (lease until 2026-12-08T07:19:08Z)
-- lane 2: T633 (lease until 2026-12-08T07:24:32Z)
+- lane 2: T633 (lease until 2026-12-08T07:35:20Z)
 
 ## Last usage reading
 - {"task": "T633", "at": "2026-12-08T03:29:18Z", "cache_creation_input_tokens": 331032, "output_tokens": 80560, "cache_read_input_tokens": 12886113, "input_tokens": 269}
