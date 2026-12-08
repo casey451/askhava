@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-08T18:47:56Z by runner 3e985656b681 (actions).
+Updated 2026-12-08T18:49:02Z by runner df614d4a1175 (actions).
 
 **Building: T533 in progress since 18:31Z; 822 of 961 done; week 47% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 822 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T533 claimed 18:31Z, lease until 21:44Z; lane 2: T967 claimed 18:14Z, lease until 21:46Z
+- **Lane:** lane 1: T533 claimed 18:31Z, lease until 21:44Z; lane 2: T967 claimed 18:14Z, lease until 21:49Z
 - **Week:** 47% used, 97.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:47Z, 0 min before this update
+- **Last run:** 18:47Z, 1 min before this update
 - **Keeper:** last ran 18:31Z, next wake 18:51Z
 
 ## Needs attention
 - BLOCKED T853: over budget: Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-037, PICK-046 failed before the fixes; FEE-012 and FEE-010 not seen; fixes never re-run. Port 4010 held by leftover stand-ins; free it, then run bash scripts/e2e_late.sh tests/e2e/j2_full_variants.spec.ts, then both prehandin scripts.; split the task or fix the plan, then run `python3 -m runner --requeue T853 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 15 problem(s) on tasks still to run (+52 on DONE tasks); first: T533: stored context_pct 8% but it measures 27%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+53 on DONE tasks); first: T533: stored context_pct 8% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -106,7 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T533 (lease until 2026-12-08T21:44:46Z)
-- lane 2: T967 (lease until 2026-12-08T21:46:53Z)
+- lane 2: T967 (lease until 2026-12-08T21:49:01Z)
 
 ## Last usage reading
 - {"task": "T965", "at": "2026-12-08T18:11:17Z", "cache_creation_input_tokens": 74550, "output_tokens": 13037, "input_tokens": 82, "cache_read_input_tokens": 1426902}
