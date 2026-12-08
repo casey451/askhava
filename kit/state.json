@@ -154065,8 +154065,8 @@
     "T973",
     "T413"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "BLOCKED",
+   "attempts": 1,
    "slug": "sentinel-journey-inventory",
    "type": "harness",
    "stage": "5",
@@ -154078,10 +154078,6 @@
     6936,
     6937
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-08T23:32:42Z",
@@ -154092,6 +154088,42 @@
      "at": "2026-12-08T23:34:09Z",
      "attempt": 1,
      "note": "plan gap check; done: J3 has no masked-call step (PLAN GAP), D-6922 patch applied uncommitted; next: report; tests: not run; turns: 17"
+    }
+   ],
+   "reason": "plan gap reported: PLAN GAP: outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T970 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "last_failure": "PLAN GAP: outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it.",
+   "plan_gap": {
+    "at": "2026-12-08T23:37:03Z",
+    "problems": [
+     "outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it."
+    ],
+    "paths": [
+     "tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it."
+    ]
+   },
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 34,
+     "head_sha": "8b854cf94058e2686505ff08813cad98bca8e8b0",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-08T23:31:38Z",
+     "ended_at": "2026-12-08T23:37:03Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 1090747,
+       "turns": 18
+      },
+      "reviewer": {
+       "tokens": 92461,
+       "turns": 4
+      }
+     }
     }
    ]
   },
@@ -155218,12 +155250,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T532",
-   "at": "2026-12-08T21:17:34Z",
-   "cache_creation_input_tokens": 266592,
-   "cache_read_input_tokens": 9421007,
-   "input_tokens": 306,
-   "output_tokens": 69446
+   "task": "T970",
+   "at": "2026-12-08T23:37:03Z",
+   "input_tokens": 42,
+   "cache_creation_input_tokens": 103294,
+   "cache_read_input_tokens": 1071145,
+   "output_tokens": 8727
   },
   "source": "session_reading 2026-12-08T23:01:45Z (week)",
   "by_task": {
@@ -165491,7 +165523,17 @@
    },
    "T970": {
     "estimated_bytes": 887085,
-    "estimated_tokens": 2538032
+    "estimated_tokens": 2538032,
+    "usage_counting": "message_id",
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 103294,
+    "cache_read_input_tokens": 1071145,
+    "output_tokens": 8727,
+    "worker_tokens": 1090747,
+    "worker_turns": 18,
+    "reviewer_tokens": 92461,
+    "reviewer_turns": 4,
+    "last_model": "claude-opus-5-5"
    },
    "T637": {
     "estimated_bytes": 123217,
@@ -165501,11 +165543,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-08T18:47:21Z",
-    "tokens": 4958017
+    "tokens": 5177194
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 109189431
+    "tokens": 109408608
    }
   },
   "session_reading": {
@@ -165516,7 +165558,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T23:35:58Z",
+ "updated_at": "2026-12-08T23:37:04Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

@@ -1,24 +1,27 @@
 # Ask Hava build status
 
-Updated 2026-12-08T23:35:58Z by runner 8b854cf94058 (actions).
+Updated 2026-12-08T23:37:04Z by runner 8b854cf94058 (actions).
 
-**Building: T970 in progress since 23:31Z; 824 of 966 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T637 in progress since 23:35Z; 824 of 966 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 824 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T970 claimed 23:31Z, lease until 02:35Z; lane 2: T637 claimed 23:35Z, lease until 02:35Z
+- **Lane:** lane 2: T637 claimed 23:35Z, lease until 02:35Z
 - **Week:** 51% used, 89.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:35Z, 0 min before this update
+- **Last run:** 23:36Z, 0 min before this update
 - **Keeper:** last ran 23:02Z, next wake 23:22Z
 
 ## Needs attention
+- BLOCKED T970: plan gap reported: PLAN GAP: outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T970 (since 2026-12-08T23:37:03Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it.
 - PLAN GAP T694 (since 2026-12-08T22:33:54Z, no attempt used; a plan change fixes it): T694: prompt kit/prompts/T694.md is missing; run scripts/gen_prompts.py; T694: branch claude/task/T694-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - Strict plan check red: 10 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 1 | 5 min | 23:37Z | PLAN GAP: outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop con |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | BLOCKED | 2 | 84 min | 21:17Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 4 | 89 min | 21:17Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
 | T967 | Sentinel primitives: detectors, controls, log capture and fi | done | 2 | 59 min | 20:23Z | Reviewer 2 (head 57689585fb77b04f3c03449144c2ce4336804bd6) still FINDINGS after the fix round. Both round-1 findings fix |
@@ -105,8 +108,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T970 (lease until 2026-12-09T02:35:58Z)
+- nothing
 - lane 2: T637 (lease until 2026-12-09T02:35:01Z)
 
 ## Last usage reading
-- {"task": "T532", "at": "2026-12-08T21:17:34Z", "cache_creation_input_tokens": 266592, "cache_read_input_tokens": 9421007, "input_tokens": 306, "output_tokens": 69446}
+- {"task": "T970", "at": "2026-12-08T23:37:03Z", "input_tokens": 42, "cache_creation_input_tokens": 103294, "cache_read_input_tokens": 1071145, "output_tokens": 8727}

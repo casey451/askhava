@@ -16439,3 +16439,4 @@
 - 2026-12-08T23:35:17Z runner 1994c48bfeac (actions): {"T637": "QUEUED -> IN_PROGRESS"}; T637 estimated 145k tokens (calibrated); week has 89.5M left (no five-hour budget, D-3056) after 2.5M still running in another lane (session_reading 2026-12-08T23:01:45Z (week)); claimed
 - 2026-12-08T23:35:24Z runner 1994c48bfeac (actions): {}
 - 2026-12-08T23:35:58Z runner 8b854cf94058 (actions): {}
+- 2026-12-08T23:37:04Z runner 8b854cf94058 (actions): {"T970": "IN_PROGRESS -> BLOCKED"}
