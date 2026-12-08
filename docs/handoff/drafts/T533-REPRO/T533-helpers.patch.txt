@@ -1,0 +1,151 @@
+diff --git a/tests/e2e/j1_full.ts b/tests/e2e/j1_full.ts
+index e6c12ae..68e7af3 100644
+--- a/tests/e2e/j1_full.ts
++++ b/tests/e2e/j1_full.ts
+@@ -88,7 +88,7 @@ export interface Journey {
+   businesses: Candidate[]; selected: Candidate | undefined; fee: number; seen: Set<string>;
+ }
+ type Boundary = ReturnType<typeof logBoundary>;
+-interface ProofState { web: Boundary; worker: Boundary; captures: Capture[]; trace: string; first: (string | null)[] }
++interface ProofState { web: Boundary; worker: Boundary; captures: Capture[]; trace: string; first: (string | null)[]; webActivity?: { marker: string | undefined } }
+ const proofStates = new WeakMap<Journey, ProofState>();
+ function proofState(j: Journey): ProofState {
+   const state = proofStates.get(j);
+@@ -371,12 +371,21 @@ export async function mail(j: Journey, email: string, matches: (m: SentEmail) =>
+   if (!result) throw new Error("expected email absent after 20 drain runs");
+   return result;
+ }
++/** Verify starts the stand-in recorded for `to` (T956's code-free attempt log). */
++async function verifyStarts(to: string): Promise<number> {
++  const reply = await fetch(`${STAND_IN}/_stand_in/twilio/verify/attempts?to=${encodeURIComponent(to)}`);
++  expect(reply.status).toBe(200);
++  return (await reply.json() as { attempts: { operation: string }[] }).attempts.filter((a) => a.operation === "start").length;
++}
+ /** Sign in via a delivered card's notice link and the subsequent delivered sign-in email. */
+ export async function openBusiness(j: Journey, b: Candidate, m: SentEmail, drive: Driver = MOUSE): Promise<void> {
+   await j.page.context().clearCookies();
+   const link = pathFrom(m.text + " " + m.html, /\/b\/(?:jobs\/\d+|sign-in\?[^\s"<>]+|a\/[a-z_-]+\/[a-z0-9/-]+)/);
+   await j.page.goto(BASE + link);
+   const p = j.page;
++  // A business that signed up already holds a used sign-in email and a used Verify code: use only this visit's.
++  const earlier = new Set((await j.control.sentEmails({ to: b.email })).map((e) => e.id));
++  const starts = [await verifyStarts(b.phone), await verifyStarts(b.email)];
+   if (await p.getByRole("button", { name: "Sign in", exact: true }).isVisible()) {
+     await drive.press(p.getByRole("button", { name: "Sign in", exact: true }));
+   } else if (!(await p.getByRole("heading", { name: "Job card" }).isVisible())) {
+@@ -384,16 +393,20 @@ export async function openBusiness(j: Journey, b: Candidate, m: SentEmail, drive
+     await drive.type(p.locator("#email"), b.email);
+     await drive.press(p.getByRole("button", { name: "Email me a sign-in link" }));
+   } else { return; }
+-  const sign = await mail(j, b.email, (e) => /\/b\/sign-in\/[a-zA-Z0-9_-]+/.test(e.text + e.html));
++  const sign = await mail(j, b.email, (e) => !earlier.has(e.id) && /\/b\/sign-in\/[a-zA-Z0-9_-]+/.test(e.text + e.html));
+   await p.goto(BASE + pathFrom(sign.text + sign.html, /\/b\/sign-in\/[a-zA-Z0-9_-]+(?:\?job=\d+)?/));
+   await drive.press(p.getByRole("button", { name: "Sign in", exact: true }));
+   const codeField = p.getByLabel("Sign-in code");
+   if (await codeField.isVisible()) {
+-    const phoneCode = await fetch(`${STAND_IN}/_stand_in/twilio/code?to=${encodeURIComponent(b.phone)}`);
+-    const sentCode = (await phoneCode.json() as { code?: string }).code;
+-    let code = sentCode;
++    // The code Verify sent on this visit: to the member's texting line, else by Verify's email channel.
++    let code: string | undefined;
++    for (const [i, to] of [b.phone, b.email].entries()) {
++      if (code === undefined && await verifyStarts(to) > (starts[i] ?? 0)) {
++        code = (await (await fetch(`${STAND_IN}/_stand_in/twilio/code?to=${encodeURIComponent(to)}`)).json() as { code?: string }).code;
++      }
++    }
+     if (!code) {
+-      const codeMail = await mail(j, b.email, (e) => /sign.in code/i.test(e.subject));
++      const codeMail = await mail(j, b.email, (e) => !earlier.has(e.id) && /sign.in code/i.test(e.subject));
+       code = /\b\d{6}\b/.exec(codeMail.text)?.[0];
+     }
+     if (!code) throw new Error("PLAN GAP: delivered sign-in code missing (business_signin.rs:314)");
+@@ -711,8 +724,17 @@ function vaultValue(j: Journey, column: "name" | "address" | "phone"): string {
+   cipher.setAuthTag(bytes.subarray(-16));
+   return Buffer.concat([cipher.update(bytes.subarray(14, -16)), cipher.final()]).toString("utf8");
+ }
+-/** The keyed-web log's journey marker: the request span carrying this journey's own request ID. */
+-function webMarker(j: Journey): string { return `"request_id":"${proofState(j).trace}"`; }
++/** The keyed-web log's journey marker: by default the request span carrying this journey's own request ID. */
++function webMarker(j: Journey): string | undefined {
++  const state = proofState(j);
++  return state.webActivity ? state.webActivity.marker : `"request_id":"${state.trace}"`;
++}
++/**
++ * D-6922: a web-and-email journey posts no signed Twilio form, and the keyed web binary logs no line in a
++ * web page's request span, so its caller names the keyed-web activity marker, or `undefined` to skip that
++ * one log capture (residual T958, as j2_full's PAID). The default stays the SMS request-ID marker.
++ */
++export function webActivity(j: Journey, marker: string | undefined): void { proofState(j).webActivity = { marker }; }
+ /** The worker log's journey marker: the run line of this job's one task matching `where`. */
+ function taskMarker(j: Journey, where: string): string {
+   const row = psql(`SELECT id || '|' || kind FROM core.task WHERE payload->>'job'='${j.job}' AND ${where} AND done_at IS NOT NULL`);
+@@ -741,10 +763,15 @@ async function capturePreRelease(j: Journey): Promise<void> {
+     if (texts.length > 0) state.captures.push(evidence(j, "businessMessage", "preRelease", JSON.stringify(texts), b.phone));
+   }
+   // Fail closed if the actual Rust logs do not expose a journey-specific non-PII marker.
+-  const web = captureLog("keyed-web", state.web, "preRelease", webMarker(j));
++  const marker = webMarker(j);
++  if (marker !== undefined) {
++    const web = captureLog("keyed-web", state.web, "preRelease", marker);
++    state.captures.push(web);
++    state.web = { ...state.web, end: web.end };
++  }
+   const worker = captureLog("worker", state.worker, "preRelease", taskMarker(j, "kind='intake.cards_approved'"));
+-  state.captures.push(web, worker);
+-  state.web = { ...state.web, end: web.end }; state.worker = { ...state.worker, end: worker.end };
++  state.captures.push(worker);
++  state.worker = { ...state.worker, end: worker.end };
+ }
+ /** Page exhaustively instead of silently missing a duplicate charge beyond the first 100. */
+ async function providerMoney(j: Journey): Promise<Observed["provider"]> {
+@@ -843,7 +870,8 @@ async function paidProof(j: Journey, m: Message[]): Promise<void> {
+     ledger: [{ kind: "charge", cents: j.fee, reference: j.job }], releases: [selected.id], audits: audits.expected };
+   state.captures.push(databaseEvidence(j, "postRelease"));
+   state.captures.push(...await releaseMessages(j, selected, other));
+-  state.captures.push(captureLog("keyed-web", state.web, "postRelease", webMarker(j)));
++  const marker = webMarker(j);
++  if (marker !== undefined) state.captures.push(captureLog("keyed-web", state.web, "postRelease", marker));
+   state.captures.push(captureLog("worker", state.worker, "postRelease", taskMarker(j, "kind='jobs.check_in' AND payload->>'template'='check_in_day3'")));
+   const got: Observed = { outcome: closing(selected.id, j.pick, j.job).basis === "paid" ? "paid" : "notReached",
+     notices: actualNotices, provider: await providerMoney(j), ledger, releases, audits: audits.observed,
+diff --git a/tests/e2e/j2_full.ts b/tests/e2e/j2_full.ts
+index d734189..95faa0e 100644
+--- a/tests/e2e/j2_full.ts
++++ b/tests/e2e/j2_full.ts
+@@ -251,7 +251,7 @@ async function confirmReview(j: Journey, drive: Driver): Promise<void> {
+   expect(unused()).toBe("f");
+ }
+ /** Paid confirm from actual notice, no authorization fixture. */
+-export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
++export async function pay(j: Journey, drive: Driver = MOUSE, picked: Activity = PICKED): Promise<void> {
+   const b = selected(j), p = j.page;
+   await confirmReview(j, drive);
+   j.fee = 7500;
+@@ -262,7 +262,7 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
+   const authorization = (await p.locator("#save-card-text").textContent() ?? "").replace(/^Next time it's one tap\. /, "");
+   expect(authorization.length).toBeGreaterThan(0);
+   expect(psql(`SELECT count(*) FROM payments.card_authorization WHERE business_id='${b.id}'`)).toBe("0");
+-  await captureStage(j, "preRelease", PICKED);
++  await captureStage(j, "preRelease", picked);
+   await drive.choose(p.locator("#save-card"));
+   await drive.press(p.getByRole("button", { name: "Confirm and pay $75" }));
+   await expect(p.locator("#confirm-status")).toHaveText(WAITING);
+@@ -530,11 +530,17 @@ function vault(j: Journey): Sentinel {
+   return { name: read("name"), phone: read("phone"), address: read("address") };
+ }
+ /** Real activity each log shows in a window: no log line names a job, so these are stage markers (T958). */
++type Activity = readonly [string | undefined, string | undefined];
+ const PICKED = ['"route":"/webhooks/twilio/sms"', '"kind":"picks.pick_made"'] as const;
++/**
++ * D-6922: a pick made on the quote page posts no Twilio form and the keyed web binary logs no line for
++ * it, so a web-and-email journey passes this to `pay` (no keyed-web capture, residual T958, as PAID).
++ */
++export const PICKED_ON_PAGE: Activity = [undefined, '"kind":"picks.pick_made"'];
+ /** After the press the keyed web binary logs no line at all for this journey (residual, T958). */
+ const PAID = [undefined, '"kind":"picks.accepted_quote"'] as const;
+ const DECLINED = [undefined, '"kind":"jobs.homeowner_text"'] as const;
+-async function captureStage(j: Journey, stage: Stage, activity: readonly [string | undefined, string | undefined]): Promise<void> {
++async function captureStage(j: Journey, stage: Stage, activity: Activity): Promise<void> {
+   const evidence = state(j), run = process.env.E2E_PROOF_RUN ?? "";
+   expect(run).toMatch(/^[0-9a-f]{32}$/);
+   const dump = spawnSync("pg_dump", [process.env.DATABASE_URL ?? "", "--data-only"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
