@@ -21957,6 +21957,11 @@
      "at": "2026-12-08T00:25:12Z",
      "attempt": 9,
      "note": "fix; done: cause found (ROC import slot before 8 a.m. holds card emails, QH-005), seed before first text; next: full e2e verify; tests: e2e main green, j1_full pending; turns: 75"
+    },
+    {
+     "at": "2026-12-08T00:37:54Z",
+     "attempt": 9,
+     "note": "verify; done: quotes step passes in CI order after seed-first + drain-wait fixes, committed f65a1b0; next: full e2e verify steps 6-7 and closers; tests: e2e main green, j1_full pending; turns: 100"
     }
    ],
    "wip_used": true,
@@ -162664,7 +162669,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T00:37:15Z",
+ "updated_at": "2026-12-08T00:38:36Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -162762,7 +162767,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b185f734debcba9ced7fa93fbcb3fcf146c84c52",
+ "runner_sha": "f65a1b0f08d9468ccca932640e19cde4cab98242",
  "starter": "actions",
  "smoke_runs": [
   {
