@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T23:38:45Z by runner 8b854cf94058 (actions).
+Updated 2026-12-08T23:39:08Z by runner 944de3d6c5a9 (actions).
 
 **Building: T637 in progress since 23:35Z; 824 of 966 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,15 +8,15 @@ Updated 2026-12-08T23:38:45Z by runner 8b854cf94058 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T637 claimed 23:35Z, lease until 02:35Z
 - **Week:** 51% used, 89.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:37Z, 0 min before this update
-- **Keeper:** last ran 23:02Z, next wake 23:22Z
+- **Last run:** 23:38Z, 0 min before this update
+- **Keeper:** last ran 23:39Z, next wake 23:59Z
 
 ## Needs attention
 - BLOCKED T970: plan gap reported: PLAN GAP: outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T970 (since 2026-12-08T23:37:03Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it.
 - PLAN GAP T694 (since 2026-12-08T22:33:54Z, no attempt used; a plan change fixes it): T694: prompt kit/prompts/T694.md is missing; run scripts/gen_prompts.py; T694: branch claude/task/T694-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 10 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+54 on DONE tasks); first: T533: stored context_pct 8% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -64,16 +64,16 @@ Updated 2026-12-08T23:38:45Z by runner 8b854cf94058 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 824 of 966
+**Requirements verified:** 467 of 736 (63.5%) · partial 262 · unstarted 7
+**Tasks merged (throughput only):** 824 of 962
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 28 | 7 | 0 | 35 |
+| accessibility | 30 | 5 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 26 | 9 | 0 | 35 |
+| consent | 28 | 7 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 24 | 20 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
