@@ -129872,6 +129872,11 @@
      "at": "2026-12-08T20:11:59Z",
      "attempt": 4,
      "note": "e2e rerun; done: patch+PICK-046 removal committed; first run 3 pass 2 fail (static js unbuilt locally); next: rerun e2e_late; tests: 3 pass 2 fail; turns: 30"
+    },
+    {
+     "at": "2026-12-08T20:34:09Z",
+     "attempt": 4,
+     "note": "worker returned; done: attempt 4 committed; next: suites then review; tests: 5 passed locally; turns: 1"
     }
    ],
    "last_failure": "Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-037, PICK-046 failed before the fixes; FEE-012 and FEE-010 not seen; fixes never re-run. Port 4010 held by leftover stand-ins; free it, then run bash scripts/e2e_late.sh tests/e2e/j2_full_variants.spec.ts, then both prehandin scripts.\nre-queued after plan fix D-6915: D-6915 merged (#1962): attempt 4 applies the overseer-verified patch from claude/wip/T853-a3; PICK-046 cell moves to T636",
@@ -165198,7 +165203,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T20:26:13Z",
+ "updated_at": "2026-12-08T20:34:09Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -165296,7 +165301,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "ff5accab7f50ab2755fa16e5feef97ff34c991c5",
+ "runner_sha": "c2779a7c8e1ff5e7e0a4f194ee438f78886c51c2",
  "starter": "actions",
  "smoke_runs": [
   {
