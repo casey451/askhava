@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T00:42:59Z by runner 134cd2cc4f40 (actions).
+Updated 2026-12-08T00:44:26Z by runner 134cd2cc4f40 (actions).
 
 **Building: T222 in progress since 23:55Z; 815 of 955 done; week 34% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-08T00:42:59Z by runner 134cd2cc4f40 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T222 claimed 23:55Z, lease until 03:42Z; lane 2: T851 claimed 00:02Z, lease until 03:33Z
 - **Week:** 34% used, 123.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:42Z, 0 min before this update
+- **Last run:** 00:43Z, 0 min before this update
 - **Keeper:** last ran 00:06Z, next wake 02:59Z
 
 ## Needs attention
@@ -46,7 +46,6 @@ Updated 2026-12-08T00:42:59Z by runner 134cd2cc4f40 (actions).
 | T630 | A web-chat emergency while the homeowner line is paused rais | done | 1 | 116 min | 02:25Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 1 | 57 min | 02:25Z |  |
 | T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 4 | 117 min | 02:16Z |  |
-| T901 | intake (harness): a web chat session that states an age unde | done | 4 | 66 min | 00:43Z | Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a  |
 
 ### Plan and harness merges on main
 - none
