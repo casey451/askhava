@@ -152742,8 +152742,8 @@
     "T974",
     "T560"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 4,
+   "status": "BLOCKED",
+   "attempts": 5,
    "slug": "browser-tamper-links",
    "type": "harness",
    "stage": "5",
@@ -152788,8 +152788,8 @@
      "note": "worker returned; done: 14 tests, no SEC-033 scan; next: suites then review; tests: 58 pass; turns: n/a"
     }
    ],
-   "reason": null,
-   "last_failure": "Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; browser_tamper 62/62 and askhava-portals 160/160 pass. Not run on this head: cargo clippy --workspace, bash scripts/prehandin.sh, bash scripts/prehandin.sh --ally, and a new reviewer over the fix. Worker's report opens: PLAN GAP: remaining cells: /c/{token}/{answer}, /f/{token}, /q/{token}/updates (no task holds them). Out-of-ownership edit: app/portals/templates/pick_code.html (value=\"{{ code }}\" -> value=\"\", a real SEC-033 leak the scan found; logged D-6852); the doc comment at app/portals/src/pick_flow.rs:1305 no longer holds for the code field. Lines over 100 chars at browser_tamper.rs 25, 1512, 1908 may trip prehandin.\nre-queued after plan fix D-6871: D-6871 merged (#1940): T633 waits on T974 (WIP guard fix) and T560 (pick code not re-rendered); then D-6857's scope with the four review fixes",
+   "reason": "over budget: T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy -p askhava-integration clean, prehandin and prehandin --ally green). Commits ecc1d6a8f1, 039641de38, 6ff3dbf0fc, 7e1bcfa933, 0af04b684f. The SEC-033 sentinel scan of pages, scripts, source maps and logged URLs is still not built, nor review fixes 1 and 4 that belong to it. No new reviewer has read this head. Ci builds no .js, so served scripts can only be scanned from the .ts sources or a temporary static folder. /c/{token}/{answer}, /f/{token}, /q/{token}/updates are left to; split the task or fix the plan, then run `python3 -m runner --requeue T633 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "last_failure": "T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy -p askhava-integration clean, prehandin and prehandin --ally green). Commits ecc1d6a8f1, 039641de38, 6ff3dbf0fc, 7e1bcfa933, 0af04b684f. The SEC-033 sentinel scan of pages, scripts, source maps and logged URLs is still not built, nor review fixes 1 and 4 that belong to it. No new reviewer has read this head. Ci builds no .js, so served scripts can only be scanned from the .ts sources or a temporary static folder. /c/{token}/{answer}, /f/{token}, /q/{token}/updates are left to T598 per D-6871.",
    "history": [
     {
      "attempt": 1,
@@ -152888,6 +152888,30 @@
      },
      "over_budget": true,
      "wip_skipped": "the failure log names test weakening or protected-path tampering"
+    },
+    {
+     "attempt": 5,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 200,
+     "head_sha": "0af04b684fa96e69d4fe76c0e445052bdd37aa31",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-08T10:54:34Z",
+     "ended_at": "2026-12-08T11:33:13Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 14230081,
+       "turns": 117
+      },
+      "reviewer": {
+       "tokens": 0,
+       "turns": 0
+      }
+     },
+     "over_budget": true
     }
    ],
    "requeues": [
@@ -152931,10 +152955,6 @@
      "plan_now": "abb303919ad9cb1633abb2d2af0c948a3659fe22f3751e36c41bf2c4d089f362"
     }
    ],
-   "wip_claim": {
-    "attempt": 5,
-    "remote_sha": ""
-   },
    "wip": {
     "ref": "claude/wip/T633-a5",
     "sha": "0af04b684fa96e69d4fe76c0e445052bdd37aa31",
@@ -153753,12 +153773,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T413",
-   "at": "2026-12-08T11:33:12Z",
-   "input_tokens": 83,
-   "cache_creation_input_tokens": 74046,
-   "cache_read_input_tokens": 1513740,
-   "output_tokens": 18740
+   "task": "T633",
+   "at": "2026-12-08T11:33:13Z",
+   "cache_creation_input_tokens": 169073,
+   "output_tokens": 55357,
+   "input_tokens": 226,
+   "cache_read_input_tokens": 14005425
   },
   "source": "session_reading 2026-12-08T10:33:35Z (week)",
   "by_task": {
@@ -163888,12 +163908,12 @@
     "estimated_bytes": 284226,
     "estimated_tokens": 804369,
     "usage_counting": "message_id",
-    "output_tokens": 248472,
-    "input_tokens": 885,
-    "cache_creation_input_tokens": 865288,
-    "cache_read_input_tokens": 43792856,
-    "worker_tokens": 40073073,
-    "worker_turns": 370,
+    "output_tokens": 303829,
+    "input_tokens": 1111,
+    "cache_creation_input_tokens": 1034361,
+    "cache_read_input_tokens": 57798281,
+    "worker_tokens": 54303154,
+    "worker_turns": 487,
     "reviewer_tokens": 4834428,
     "reviewer_turns": 91,
     "last_model": "claude-opus-5-5"
@@ -163958,11 +163978,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-08T07:59:58Z",
-    "tokens": 3135209
+    "tokens": 4760407
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 94657119
+    "tokens": 96282317
    }
   },
   "session_reading": {
@@ -163973,7 +163993,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T11:35:04Z",
+ "updated_at": "2026-12-08T11:35:51Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -164071,7 +164091,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "f1236c2761d78268aa9089c427d6412e85edb475",
+ "runner_sha": "0af04b684fa96e69d4fe76c0e445052bdd37aa31",
  "starter": "actions",
  "smoke_runs": [
   {
