@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T01:34:43Z by runner d5f9e1dabde0 (actions).
+Updated 2026-12-08T01:35:02Z by runner b185f734debc (actions).
 
 **Building: T633 in progress since 01:08Z; 815 of 955 done; week 36% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,13 +9,13 @@ Updated 2026-12-08T01:34:43Z by runner d5f9e1dabde0 (actions).
 - **Lane:** lane 3: T633 claimed 01:08Z, lease until 04:34Z
 - **Week:** 36% used, 121.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 01:34Z, 0 min before this update
-- **Keeper:** last ran 01:26Z, next wake 04:26Z
+- **Keeper:** last ran 01:34Z, next wake 04:26Z
 
 ## Needs attention
 - BLOCKED T222: over budget: STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit."), page at ~5pm Arizona. Refusal comes from app/portals/src/pick_flow.rs:948 (code-send limit check) or :968 (voice send refused); trace next, check whether limits left by earlier main specs. D-6849's premise was wrong: j4_outage did not cause the failure. Fixed in owned files: card emails held overnight (import fixture businesses before first text; seedHvac moves clock to 8:30am), email drain backlog (mail() advances clock a minute at a time up to 20 times), heldUpdate now wa; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T851: over budget: T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486). Not done: green full e2e run with j2_full passing, bash scripts/prehandin.sh and --ally rerun (Cargo.lock changed). Local setup: npm ci, npx playwright install chromium, npm run build (do not commit app/portals/static/*.js), recreate askhava_ci via DATABASE_URL.; split the task or fix the plan, then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 11% but it measures 23%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 11% but it measures 17%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
