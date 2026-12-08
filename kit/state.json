@@ -152855,12 +152855,12 @@
     "T836",
     "T954"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "e2e-late-isolation",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-08T05:27:24Z",
+   "attempt_started_at": "2026-12-08T07:10:53Z",
    "decision_ids": [
     6863,
     6864,
@@ -152868,18 +152868,7 @@
     6866,
     6867
    ],
-   "progress": [
-    {
-     "at": "2026-12-08T05:29:38Z",
-     "attempt": 2,
-     "note": "fix; done: ci.yml path before --project (verified via --list); next: local e2e_late.sh j3_operator run; tests: not run; turns: 10"
-    },
-    {
-     "at": "2026-12-08T05:37:23Z",
-     "attempt": 2,
-     "note": "worker done; done: fix committed; next: suites; tests: j3 pass local; turns: 1"
-    }
-   ],
+   "progress": [],
    "history": [
     {
      "attempt": 1,
@@ -153032,7 +153021,7 @@
     "head": "168c4a5e002256c8bce1f0a59d9dec298f726803"
    },
    "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nNOTICE:  database \"askhava_ci_late_1\" does not exist, skipping\nlate 1: j1_homeowner.spec.ts exit 0 in 29s\npassed 11\nNOTICE:  database \"askhava_ci_late_2\" does not exist, skipping\nlate 2: j3_operator.spec.ts exit 0 in 167s\npassed 1\nNOTICE:  database \"askhava_ci_late_3\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
-   "lane": "2",
+   "lane": "1",
    "runner_closed_prs": [
     1938
    ],
@@ -153117,7 +153106,7 @@
    "cache_read_input_tokens": 1332840,
    "output_tokens": 14236
   },
-  "source": "session_reading 2026-12-08T05:06:20Z (week)",
+  "source": "session_reading 2026-12-08T06:18:59Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -163256,8 +163245,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T973": {
-    "estimated_bytes": 206378,
-    "estimated_tokens": 586404,
+    "estimated_bytes": 207246,
+    "estimated_tokens": 588870,
     "usage_counting": "message_id",
     "cache_read_input_tokens": 4176542,
     "cache_creation_input_tokens": 164657,
@@ -163288,7 +163277,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T07:11:01Z",
+ "updated_at": "2026-12-08T07:11:47Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -163389,14 +163378,6 @@
  "runner_sha": "1a56050b0e619d48c38bce52737a1c2ffdd259be",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "4ad69a9573da052817c7f0d75c345962303594e7",
-   "ok": true,
-   "at": "2026-12-07T18:52:07Z",
-   "why": "start routine (ancestry reuse of 0322fd843cf3, 2026-12-07T14:14:48Z)",
-   "reused": "2026-12-07T14:14:48Z",
-   "base": "0322fd843cf3e24ed84a3e59bf9213510a48d908"
-  },
   {
    "sha": "4ad69a9573da052817c7f0d75c345962303594e7",
    "ok": true,
@@ -163546,24 +163527,31 @@
    "why": "start routine (ancestry reuse of b185f734debc, 2026-12-08T01:08:14Z)",
    "reused": "2026-12-08T01:08:14Z",
    "base": "b185f734debcba9ced7fa93fbcb3fcf146c84c52"
+  },
+  {
+   "sha": "1a56050b0e619d48c38bce52737a1c2ffdd259be",
+   "ok": true,
+   "at": "2026-12-08T07:10:53Z",
+   "why": "start routine (pre-session)",
+   "seconds": 1472
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T973 estimated 586k tokens (calibrated); week has 118.0M left (no five-hour budget, D-3056) (session_reading 2026-12-08T05:06:20Z (week)); claimed",
-  "at": "2026-12-08T05:27:24Z",
+  "last": "T973 estimated 589k tokens (calibrated); week has 116.0M left (no five-hour budget, D-3056) (session_reading 2026-12-08T06:18:59Z (week)); claimed",
+  "at": "2026-12-08T07:10:53Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 76000000,
+    "used": 78000000,
     "budget": 194000000,
-    "left": 118000000,
+    "left": 116000000,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 434423034,
-  "projected_finish": "2026-12-23T21:39:29Z"
+  "remaining_estimate": 436551640,
+  "projected_finish": "2026-12-24T01:13:34Z"
  },
  "main_red_history": [
   {
