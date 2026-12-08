@@ -16091,3 +16091,4 @@
 - 2026-12-08T10:34:30Z runner 59114321e00c (actions): {}
 - 2026-12-08T10:43:35Z runner 82ed443f3261 (actions): {}
 - 2026-12-08T10:45:23Z runner 49f8534961c1 (actions): {"T560": "MERGE_PENDING -> DONE"}
+- 2026-12-08T10:46:21Z runner 49f8534961c1 (actions): {"T413": "QUEUED -> IN_PROGRESS"}; T413 estimated 346k tokens (calibrated); week has 109.0M left (no five-hour budget, D-3056) after 3.0M still running in another lane (session_reading 2026-12-08T10:33:35Z (week)); claimed
