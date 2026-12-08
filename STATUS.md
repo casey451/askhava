@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T15:52:21Z by runner ca14651344ba (actions).
+Updated 2026-12-08T16:22:47Z by runner ca14651344ba (actions).
 
 **Idle since 15:38Z; 821 of 961 done; week 45% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-08T15:52:21Z by runner ca14651344ba (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 15:38Z (no task in progress)
 - **Week:** 45% used, 102.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:50Z, 2 min before this update
+- **Last run:** 16:22Z, 0 min before this update
 - **Keeper:** last ran 15:41Z, next wake 16:01Z
 
 ## Needs attention
@@ -23,7 +23,7 @@ Worker work otherwise complete: 65 browser_tamper tests pass, prehandin green.; 
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | BLOCKED | 1 | 33 min | 15:38Z | Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab. / 1. tests/integration/tests/browse |
-| T853 | Journey J2 variants: both channels, reminder and lapse, the  | MERGE_PENDING | 2 | 57 min | 15:26Z | Reviewer 2 on head d211ee18ee375ec96c115ee265406bfc180c233b: FINDINGS. / F1 tests/e2e/j2_full_variants.spec.ts:182-190 a |
+| T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 2 | 57 min | 15:26Z | Ci: failure; E2e: failure / Ci failed at step: All five jobs passed / Checks: success, Lint and slow tests: success, Pyt |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 13 | 40 min | 15:05Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | QUEUED | 1 | 22 min | 14:13Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | done | 6 | 62 min | 13:45Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
