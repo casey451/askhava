@@ -233,7 +233,7 @@ async function confirmReview(j: Journey, drive: Driver): Promise<void> {
   const unused = (): string => psql(`SELECT used_at IS NULL FROM portals.login_link l JOIN businesses.team_member m ON m.id=l.member_id WHERE l.token_sha256=decode('${hash}','hex') AND l.business_id='${b.id}' AND m.business_id='${b.id}' AND m.is_owner`);
   expect(unused()).toBe("t");
   await p.context().clearCookies();
-  await serve(p, "pm_card_visa");
+  await serve(p, "pm_card_us");
   await p.goto(BASE + link);
   await drive.press(p.getByRole("button", { name: /^Confirm/ }));
   await expect(p.getByRole("heading", { level: 1 })).toHaveText("Type your code to see the job");
