@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T08:56:09Z by runner 6b38b90cf397 (actions).
+Updated 2026-12-08T09:02:35Z by runner 439c620089e9 (actions).
 
-**Building: T413 in progress since 08:17Z; 815 of 961 done; week 40% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T413 in progress since 08:17Z; 816 of 961 done; week 40% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 815 of 961 build tasks (owner gates not counted)
+- **Tasks done:** 816 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T413 claimed 08:17Z, lease until 11:56Z
 - **Week:** 40% used, 114.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:53Z, 2 min before this update
+- **Last run:** 08:56Z, 5 min before this update
 - **Keeper:** last ran 08:41Z, next wake 11:31Z
 
 ## Needs attention
@@ -20,7 +20,7 @@ Updated 2026-12-08T08:56:09Z by runner 6b38b90cf397 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T973 | Each late e2e journey runs on its own database and clock in  | MERGE_PENDING | 3 | 49 min | 07:59Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
+| T973 | Each late e2e journey runs on its own database and clock in  | done | 3 | 49 min | 07:59Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 2 | 49 min | 06:17Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 4 | 35 min | 04:57Z | Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; bro |
 | T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 1 | 46 min | 04:46Z |  |
@@ -55,7 +55,7 @@ Updated 2026-12-08T08:56:09Z by runner 6b38b90cf397 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 460 of 736 (62.5%) · partial 269 · unstarted 7
-**Tasks merged (throughput only):** 815 of 961
+**Tasks merged (throughput only):** 816 of 961
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -91,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 458 of 482 done
+- stage 5: 459 of 482 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
