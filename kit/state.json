@@ -28099,7 +28099,10 @@
     "T921",
     "T972",
     "T539",
-    "T538"
+    "T538",
+    "T598",
+    "T560",
+    "T974"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -83435,7 +83438,10 @@
     "T876",
     "T879",
     "T972",
-    "T965"
+    "T965",
+    "T598",
+    "T560",
+    "T974"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -83655,7 +83661,10 @@
     "T876",
     "T879",
     "T972",
-    "T965"
+    "T965",
+    "T598",
+    "T560",
+    "T974"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -148327,7 +148336,8 @@
     "T966",
     "T993",
     "T539",
-    "T546"
+    "T546",
+    "T560"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -152610,7 +152620,9 @@
   {
    "id": "T633",
    "deps": [
-    "T548"
+    "T548",
+    "T974",
+    "T560"
    ],
    "status": "QUEUED",
    "attempts": 4,
@@ -152824,7 +152836,8 @@
    "id": "T965",
    "deps": [
     "T633",
-    "T705"
+    "T705",
+    "T974"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -152970,6 +152983,42 @@
    "runner_closed_prs": [
     1938
    ]
+  },
+  {
+   "id": "T560",
+   "deps": [
+    "T973",
+    "T644",
+    "T568"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "pick-code-not-kept",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T974",
+   "deps": [
+    "T973"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wip-guard-whole-word",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T598",
+   "deps": [
+    "T965",
+    "T974"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "browser-tamper-routes",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -163175,7 +163224,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T05:47:55Z",
+ "updated_at": "2026-12-08T05:54:57Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -163274,7 +163323,7 @@
   ]
  },
  "runner_sha": "872a4f60b15d212adf4688edb4b0994d48376c36",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "4ad69a9573da052817c7f0d75c345962303594e7",

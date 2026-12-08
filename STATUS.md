@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T05:47:55Z by runner 872a4f60b15d (manual).
+Updated 2026-12-08T05:54:57Z by runner 872a4f60b15d (actions).
 
 **Building: T973 in progress since 05:27Z; 815 of 960 done; week 38% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-08T05:47:55Z by runner 872a4f60b15d (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T973 claimed 05:27Z, lease until 08:39Z
 - **Week:** 38% used, 118.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:39Z, 7 min before this update
+- **Last run:** 05:48Z, 6 min before this update
 - **Keeper:** last ran 05:07Z, next wake 10:47Z
 
 ## Needs attention
@@ -92,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 458 of 478 done
+- stage 5: 458 of 481 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
