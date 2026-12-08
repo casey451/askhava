@@ -16027,3 +16027,4 @@
 - 2026-12-08T09:02:35Z runner 439c620089e9 (actions): {"T973": "MERGE_PENDING -> DONE"}
 - 2026-12-08T09:04:35Z runner e4efceab48c8 (actions): {}
 - 2026-12-08T09:06:27Z runner e4efceab48c8 (actions): {}
+- 2026-12-08T09:07:01Z runner 439c620089e9 (actions): {"T560": "QUEUED -> IN_PROGRESS"}; T560 estimated 459k tokens (calibrated); week has 113.7M left (no five-hour budget, D-3056) after 348k still running in another lane (session_reading 2026-12-08T08:40:26Z (week)); claimed
