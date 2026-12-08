@@ -41,7 +41,10 @@ async function noBusinessContact(j: Journey): Promise<void> {
   const before = state(j);
   const phones = [...new Set([RECORD_PHONE, ...j.businesses.map((b) => b.phone)])];
   const sent = (await j.control.sentTexts()).filter((t) => !before.texts.has(t.sid) && phones.includes(t.to));
-  expect(sent.map((t) => t.sid)).toEqual([]);
+  // j1_homeowner.spec.ts's homeowner shares the record phone (D-6486): its late homeowner texts are not texts to a business.
+  const listed = sent.map((t) => `'${t.sid}'`).join(",");
+  const homeowner = listed ? psql(`SELECT provider_sid FROM messaging.outbox WHERE recipient_kind='homeowner' AND provider_sid IN (${listed})`).split("\n") : [];
+  expect(sent.map((t) => t.sid).filter((sid) => !homeowner.includes(sid))).toEqual([]);
   expect(await callsTo(j.page.request, phones)).toEqual(before.calls.filter((call) => phones.some((phone) => call.startsWith(`${phone} `))));
 }
 export interface Candidate { id: string; email: string; phone: string }
