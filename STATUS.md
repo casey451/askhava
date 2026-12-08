@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-08T23:35:24Z by runner 1994c48bfeac (actions).
+Updated 2026-12-08T23:35:58Z by runner 8b854cf94058 (actions).
 
 **Building: T970 in progress since 23:31Z; 824 of 966 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 824 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T970 claimed 23:31Z, lease until 02:34Z; lane 2: T637 claimed 23:35Z, lease until 02:35Z
+- **Lane:** lane 1: T970 claimed 23:31Z, lease until 02:35Z; lane 2: T637 claimed 23:35Z, lease until 02:35Z
 - **Week:** 51% used, 89.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:34Z, 0 min before this update
+- **Last run:** 23:35Z, 0 min before this update
 - **Keeper:** last ran 23:02Z, next wake 23:22Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T694 (since 2026-12-08T22:33:54Z, no attempt used; a plan change fixes it): T694: prompt kit/prompts/T694.md is missing; run scripts/gen_prompts.py; T694: branch claude/task/T694-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 11 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -62,7 +62,7 @@ Updated 2026-12-08T23:35:24Z by runner 1994c48bfeac (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 824 of 965
+**Tasks merged (throughput only):** 824 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -105,7 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T970 (lease until 2026-12-09T02:34:09Z)
+- T970 (lease until 2026-12-09T02:35:58Z)
 - lane 2: T637 (lease until 2026-12-09T02:35:01Z)
 
 ## Last usage reading
