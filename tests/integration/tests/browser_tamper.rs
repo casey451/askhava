@@ -1,0 +1,965 @@
+//! TD-SEC-14, SEC-033 (T548; D-3891, D-4258, D-5567, D-5670, D-6341, D-6791): the browser-tamper
+//! test for the money and pick routes. Real signed-in business fixtures drive `build_router`
+//! in-process with the real Confirm handler merged as its test route and a counted Stripe double.
+//!
+//! Routes (`docs/architecture.md` section 13 at claim, every money or pick route with an ID
+//! segment): `/b/picks/{pick}`, `/b/picks/{pick}/confirm` (GET, POST: `press`,
+//! `payment_method`), `/b/picks/{pick}/confirm/code`, `/b/picks/{pick}/cant-take` (GET, POST),
+//! `/b/picks/{pick}/notices`, `/b/charges/{pick}`, `/b/jobs/{j}` and `/b/jobs/{j}/withdraw`. Each
+//! `{pick}` and `{j}` is replaced by another signed-in business's ID, a well-formed ID that
+//! exists nowhere and a malformed one; a refusal is the one 404 with one `authz_denied` event
+//! (the Business door), changes no pick, quote, ledger, intent, attempt or saved-card row, calls
+//! no Stripe and logs no raw path. The state-forbidden cells withdraw the quote of the actor's
+//! own picked job, and press and Can't take again on the actor's own pick once its lawful Can't
+//! take has ended it.
+//!
+//! `press` is an attempt nonce (FEE-016, D-6341): a used press replays its result with no second
+//! Stripe call, a new press on a paid pick answers already-paid with no new attempt, another
+//! pick's press on the actor's own payable pick is a new attempt charging only that pick's stored
+//! fee once and changing no other pick's rows; a non-UUID, one cent around the fee, `0` and a
+//! negative are a 422. `payment_method`: a non-`pm_` value makes no attempt and no confirm; a
+//! different valid card on the actor's own payable pick charges exactly the stored fee and saves
+//! no card (SEC-038).
+//!
+//! Left out here, with why: a card attached to another Stripe customer is refused by Stripe and
+//! cannot be modelled by the stand-in, so it is unproved here (D-6341); the link-token, homeowner
+//! and complaint routes (`/q/{token}` with its `/pick` form's `quote`, `business` and `tier`,
+//! `/close` and `/code`, `/c/{token}/{answer}`, `/f/{token}`, `/b/sign-in/{token}`,
+//! `/b/a/{kind}/{object}/{token}` with the quote form's `auto_confirm` and `over_largest`,
+//! `/b/not-a-fit/{object}/{token}`, `/h/requests/{job}/photos`,
+//! `/b/complaints/{complaint}/reply`) and the page scan are T633's (D-6791);
+//! `/b/quote/{job}/auto-confirm` is not served before T731; the owner's `/owner/refunds/{pick}`
+//! routes sit behind the Owner door, whose refusal of a business is `door_matrix.rs`'s. Fake data
+//! only.
+
+use std::collections::BTreeSet;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use askhava_adapters::api::{
+    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
+    PaymentsAdapter, TwilioConfig,
+};
+use askhava_businesses::api::{AccountStatus, Checks, Event, add_owner, apply};
+use askhava_core::api::{ClientIpPolicy, Guarded, ManualClock, Settings, SystemClock};
+use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
+use askhava_integration::log_capture;
+use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use askhava_licensing::api::{
+    ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
+};
+use askhava_ops::api::Actor;
+use askhava_payments::api::{
+    AUTHORIZATION_TEXT, BusinessId, IntentStripe, StripeAccount, StripeWebhook,
+    accept_authorization, ensure_customer, fee_terms_in_force,
+};
+use askhava_picks::api::{PagePick, page_pick};
+use askhava_portals::api::{
+    ApprovalSecret, ConfirmRoute, ConfirmSettings, CookieJar, PortalsError, SIGNIN_LINK_ROUTE,
+    SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail, confirm_routes, csrf_token,
+    ensure_pre_session, signin_post, signin_request,
+};
+use askhava_privacy::api::{NewContact, Vault, store_contact};
+use askhava_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
+    send_cards, submit_quote,
+};
+#[path = r"../../../app/server/src/lib.rs"]
+#[allow(
+    dead_code,
+    reason = "only the router builder, router parts and pick releaser are called here"
+)]
+mod server;
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{HeaderMap, Method, Request, header};
+use axum::routing::post;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use secrecy::{ExposeSecret, SecretString};
+use server::release_sink::PickReleaser;
+use server::*;
+use server::{RouterParts, build_router};
+use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
+use tower::ServiceExt;
+
+const HOST: &str = "askhava.test";
+const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-t261";
+const CLIENT_SECRET: &str = "pi_fake261_secret_fake";
+
+/// Now for this fixture.
+fn now() -> Timestamp {
+    Timestamp::now()
+}
+
+/// Vault for this fixture.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x61), &key(0x62), &url).expect("vault")
+}
+
+/// Masked for this fixture.
+fn masked() -> MaskedPool {
+    let pairs: Vec<(String, String)> = [
+        ("ASKHAVA_APP_ENV", "dev"),
+        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        (
+            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "AC00000000000000000000000000000000",
+        ),
+        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        (
+            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "VA00000000000000000000000000000001",
+        ),
+        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
+        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+    .collect();
+    let settings = Settings::from_pairs(pairs.clone()).expect("settings");
+    let config = TwilioConfig::from_settings(&settings, pairs).expect("pool");
+    config.pool().clone()
+}
+
+/// A Stripe that counts PaymentIntent creates and confirms; `approve` answers `requires_action`.
+#[derive(Default)]
+struct FakeStripe {
+    creates: AtomicUsize,
+    confirms: AtomicUsize,
+    amount: AtomicUsize,
+    approve: AtomicBool,
+}
+
+/// Intent for this fixture.
+fn intent(id: &str, state: &str) -> PaymentIntent {
+    PaymentIntent {
+        id: id.to_owned(),
+        status: state.to_owned(),
+        amount: 2500,
+        currency: "usd".to_owned(),
+        customer: "cus_fake261".to_owned(),
+        metadata: IntentMetadata {
+            pick_id: String::new(),
+        },
+        livemode: Some(false),
+        latest_charge: (state == "succeeded").then(|| "ch_fake261".to_owned()),
+    }
+}
+
+impl PaymentsAdapter for FakeStripe {
+    /// Create customer for this fixture.
+    async fn create_customer(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
+        Ok(format!("cus_fake{}", Uuid::new_v4().simple()))
+    }
+
+    /// Create payment intent for this fixture.
+    async fn create_payment_intent(
+        &self,
+        _: &IdempotencyKey,
+        _: Charge<'_>,
+    ) -> Result<PaymentIntent, AdapterError> {
+        Err(AdapterError::NotSent)
+    }
+
+    /// Fetch payment intent for this fixture.
+    async fn fetch_payment_intent(&self, id: &str) -> Result<PaymentIntent, AdapterError> {
+        Ok(intent(id, "succeeded"))
+    }
+
+    /// Create refund for this fixture.
+    async fn create_refund(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
+        Err(AdapterError::NotSent)
+    }
+}
+
+impl IntentStripe for FakeStripe {
+    /// Create intent for this fixture.
+    async fn create_intent(
+        &self,
+        _: &IdempotencyKey,
+        _: &str,
+        cents: u32,
+        pick: &str,
+    ) -> Result<String, AdapterError> {
+        self.amount.store(cents as usize, Ordering::SeqCst);
+        self.creates.fetch_add(1, Ordering::SeqCst);
+        Ok(format!("pi_fake{}", pick.replace('-', "")))
+    }
+
+    /// Confirm intent for this fixture.
+    async fn confirm_intent(
+        &self,
+        _: &IdempotencyKey,
+        id: &str,
+        _: &str,
+    ) -> Result<PaymentIntent, AdapterError> {
+        self.confirms.fetch_add(1, Ordering::SeqCst);
+        let approve = self.approve.load(Ordering::SeqCst);
+        Ok(intent(
+            id,
+            if approve {
+                "requires_action"
+            } else {
+                "succeeded"
+            },
+        ))
+    }
+}
+
+/// FEE-014, D-3719: the fake confirm through the counting Stripe, a bank approval's client secret
+/// taken from that confirm's own answer.
+struct FakeApproval(Arc<StripeWebhook<FakeStripe, PickReleaser>>);
+
+impl ApprovalSecret for FakeApproval {
+    /// Confirm keeping secret for this fixture.
+    fn confirm_keeping_secret<'a>(
+        &'a self,
+        key: &'a IdempotencyKey,
+        intent: &'a str,
+        card: &'a str,
+    ) -> SecretAnswer<'a> {
+        Box::pin(async move {
+            let made = self.0.stripe.confirm_intent(key, intent, card).await?;
+            let approve = made.status == "requires_action";
+            Ok((made, approve.then(|| SecretString::from(CLIENT_SECRET))))
+        })
+    }
+}
+
+/// Hooks for this fixture.
+fn hooks<S>(pool: &PgPool, stripe: S) -> Arc<StripeWebhook<S, PickReleaser>> {
+    let none: [(String, String); 0] = [];
+    let clock = Arc::new(ManualClock::new(now()));
+    Arc::new(StripeWebhook {
+        pool: pool.clone(),
+        stripe,
+        secret: SecretString::from("whsec_fake_t261"),
+        account: StripeAccount {
+            live: false,
+            account: "acct_fake261".to_owned(),
+        },
+        mode: AdapterMode::StandIn,
+        stand_in_host: IpAddr::V4(Ipv4Addr::LOCALHOST),
+        client_ip: ClientIpPolicy::from_pairs(none).expect("policy"),
+        clock: clock.clone(),
+        sink: PickReleaser::new(pool.clone(), vault(), masked(), clock),
+    })
+}
+
+/// A Stripe whose calls the test reads after the router took its own.
+struct Counted {
+    app: Router,
+    hooks: Arc<StripeWebhook<FakeStripe, PickReleaser>>,
+}
+
+/// Counted for this fixture.
+fn counted(pool: &PgPool, launch: Option<Timestamp>) -> Counted {
+    let hooks = hooks(pool, FakeStripe::default());
+    let settings = launch.map(|launch| ConfirmSettings {
+        publishable_key: "pk_test_fake261".to_owned(),
+        launch,
+        secret: SecretString::from(ID_SECRET),
+    });
+    let route = ConfirmRoute {
+        hooks: Arc::clone(&hooks),
+        settings,
+        approval: Arc::new(FakeApproval(Arc::clone(&hooks))),
+    };
+    let app = build_router(
+        pool.clone(),
+        confirm_routes(route),
+        RouterParts::from((None, None, None, None)),
+    );
+    Counted { app, hooks }
+}
+
+impl Counted {
+    /// Creates for this fixture.
+    fn creates(&self) -> usize {
+        self.hooks.stripe.creates.load(Ordering::SeqCst)
+    }
+
+    /// Confirms for this fixture.
+    fn confirms(&self) -> usize {
+        self.hooks.stripe.confirms.load(Ordering::SeqCst)
+    }
+}
+
+struct Reply {
+    status: u16,
+    text: String,
+}
+
+/// Each request's own client address, so the per-client security-event cap never trims one.
+static PEER: AtomicU32 = AtomicU32::new(1);
+
+/// A same-site request by `jar`'s person; `body` "json" is the JSON state `GET`, else the form
+/// fields after the CSRF token.
+fn request((method, path): (&Method, &str), jar: &CookieJar, body: &str) -> Request<Body> {
+    let cookies: Vec<String> = jar
+        .iter()
+        .map(|c| format!("{}={}", c.name(), c.value()))
+        .collect();
+    let json = body == "json";
+    let accept = if json {
+        "application/json"
+    } else {
+        "text/html"
+    };
+    let csrf = csrf_token(jar).unwrap_or_default();
+    let form = if json {
+        String::new()
+    } else {
+        format!("csrf={csrf}{body}")
+    };
+    let mut request = Request::builder()
+        .method(method.clone())
+        .uri(path)
+        .header(header::HOST, HOST)
+        .header(header::COOKIE, cookies.join("; "))
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header("sec-fetch-site", "same-origin")
+        .header(header::ORIGIN, format!("https://{HOST}"))
+        .header(header::ACCEPT, accept)
+        .body(Body::from(form))
+        .expect("request");
+    let [.., hi, lo] = PEER.fetch_add(1, Ordering::SeqCst).to_be_bytes();
+    let peer = SocketAddr::from(([198, 18, hi, lo], 40_000));
+    request.extensions_mut().insert(ConnectInfo(peer));
+    request
+}
+
+/// Send for this fixture.
+async fn send(app: &Router, (method, path): (&Method, &str), jar: &CookieJar, body: &str) -> Reply {
+    let request = request((method, path), jar, body);
+    let response = app.clone().oneshot(request).await.expect("answer");
+    let (parts, body) = response.into_parts();
+    let bytes = to_bytes(body, 1 << 22).await.expect("body");
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    Reply {
+        status: parts.status.as_u16(),
+        text,
+    }
+}
+
+/// The owner's one sign-in address; the link it "emails" is kept.
+struct OneMail {
+    to: SignInAddress,
+    sent: Mutex<Option<String>>,
+}
+
+impl SignInMail for OneMail {
+    /// Addresses for this fixture.
+    async fn addresses(
+        &self,
+        _: &mut PgConnection,
+        _: &str,
+    ) -> Result<Vec<SignInAddress>, PortalsError> {
+        Ok(vec![self.to])
+    }
+
+    /// Send link for this fixture.
+    async fn send_link(
+        &self,
+        _: &mut PgConnection,
+        _: SignInAddress,
+        link: &SecretString,
+    ) -> Result<(), PortalsError> {
+        let token = link.expose_secret().rsplit('/').next().map(str::to_owned);
+        *self.sent.lock().unwrap_or_else(PoisonError::into_inner) = token;
+        Ok(())
+    }
+}
+
+/// `to`'s person signed in through `portals`' emailed link (D-1724).
+async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
+    let mail = Arc::new(OneMail {
+        to,
+        sent: Mutex::default(),
+    });
+    let routes = Router::new()
+        .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
+        .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
+    let app =
+        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let asked = request(
+        (&Method::POST, SIGNIN_ROUTE),
+        &jar,
+        "&email=person%40example.invalid",
+    );
+    app.clone().oneshot(asked).await.expect("asked");
+    let token = mail
+        .sent
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    let path = format!("/b/sign-in/{}", token.expect("a link emailed"));
+    let pressed = request((&Method::POST, &path), &jar, "");
+    let response = app.oneshot(pressed).await.expect("signed in");
+    let cookies: Vec<&str> = (response.headers().get_all(header::SET_COOKIE).iter())
+        .filter_map(|v| v.to_str().ok()?.split(';').next())
+        .filter(|pair| !pair.ends_with('='))
+        .collect();
+    let mut headers = HeaderMap::new();
+    let joined = cookies.join("; ").parse().expect("cookies");
+    headers.insert(header::COOKIE, joined);
+    CookieJar::from_headers(&headers)
+}
+
+/// Her contact and request naming `job` (fake data); returns her contact.
+async fn her_request(pool: &PgPool, job: Uuid, phone: &str) -> Uuid {
+    let mut db = pool.acquire().await.expect("db");
+    let new = NewContact {
+        name: Some(SecretString::from("Dana Testperson")),
+        phone: Some(SecretString::from(phone.to_owned())),
+        email: None,
+        address: Some(SecretString::from("100 Example Ave")),
+        onsite_contact: None,
+    };
+    let contact = store_contact(&mut db, &vault(), &new)
+        .await
+        .expect("contact");
+    let inbound = Inbound {
+        words: "my ac is out",
+        opt_out: false,
+        help: false,
+        emergency: false,
+        ai_spanish: None,
+    };
+    let text = TextIn {
+        inbox_id: Uuid::new_v4(),
+        contact,
+        inbound,
+        received_at: now(),
+    };
+    let secret = SecretString::from(ID_SECRET);
+    let handled = receive_text(&mut db, &secret, &text, IntakeSettings::default()).await;
+    let conversation = handled.expect("request").conversation.expect("open");
+    let code = job.simple().to_string();
+    let answer = Answer {
+        conversation,
+        question: "job.hvac.p0",
+        options: Some(&[(code.as_str(), "fakejob")]),
+        words: "fakejob",
+        reply: (Uuid::new_v4(), now()),
+    };
+    record_answer(&mut db, &answer).await.expect("job named");
+    contact
+}
+
+/// Card for this fixture.
+fn card(business: Uuid) -> (CardJob, CardBusiness) {
+    let job = Job {
+        category: "hvac_repair".to_owned(),
+        job_type: "AC not cooling".to_owned(),
+        license: LicenseKind::Roc,
+        handyman_allowed: false,
+        listed: true,
+    };
+    let town = OfferTown {
+        code: "lake_havasu_city".to_owned(),
+        state: "AZ".to_owned(),
+    };
+    let job = CardJob {
+        towns: vec![town],
+        candidates: vec![job],
+        text: String::new(),
+    };
+    let to = CardBusiness {
+        id: business,
+        status: AccountStatus::Active,
+        verified: true,
+        towns: BTreeSet::from(["lake_havasu_city".to_owned()]),
+        ticked: BTreeSet::from([("hvac_repair".to_owned(), "AC not cooling".to_owned())]),
+        classes: vec!["R-39".to_owned()],
+        licenses: Holder::default(),
+    };
+    (job, to)
+}
+
+/// A firm quote of `cents`, so the fee fixed at the pick is that size's tier (FEE-001, FEE-005).
+async fn quoted(pool: &PgPool, business: Uuid, cents: u64) -> Uuid {
+    let mut db = pool.acquire().await.expect("db");
+    let job = create(&mut db, now(), false, Actor::System)
+        .await
+        .expect("job");
+    askhava_catalog::api::load_embedded(&mut db)
+        .await
+        .expect("catalog");
+    let types = ["AC not cooling".to_owned()];
+    record_job_facts(&mut db, job, "hvac_repair", &types)
+        .await
+        .expect("facts");
+    let moved = move_to(
+        &mut db,
+        job,
+        (JobStatus::Intake, JobStatus::Open),
+        now(),
+        Actor::System,
+    );
+    assert_eq!(moved.await.expect("open"), Guarded::Applied(()));
+    let (to_job, to) = card(business);
+    let map = ClassMap::shipped().expect("map");
+    send_cards(&mut db, map, job, &to_job, &[to], now())
+        .await
+        .expect("cards");
+    let form = QuoteForm {
+        price: Price::Firm(cents),
+        notes: "Parts and labor included.".to_owned(),
+        original: format!("{} parts and labor", cents / 100),
+        ai_read: false,
+        earliest_visit: None,
+    };
+    let rules = QuoteRules {
+        format: Format::Firm,
+        construction_type: true,
+        license: LicenseKind::Roc,
+        handyman: false,
+        certified: false,
+    };
+    let quote = parse_quote(form, &rules).expect("quote");
+    let saved = submit_quote(&mut db, (job, business), &quote, now()).await;
+    assert_eq!(saved.expect("saved"), Submitted::Saved);
+    job
+}
+
+/// A signed-in business owner and a picked job with card authorization accepted.
+struct Picked {
+    pick: Uuid,
+    job: Uuid,
+    jar: CookieJar,
+}
+
+impl Picked {
+    /// Path for this fixture.
+    fn path(&self) -> String {
+        format!("/b/picks/{}/confirm", self.pick)
+    }
+}
+
+/// A fake ROC license number, and today's fake ROC list with it Active in class R-39.
+const ROC_NUMBER: &str = "ROC900039";
+const ROC_LIST: &str = "license_number,class,status,issued_on\nROC900039,R-39,Active,2016-01-01\n";
+
+/// PICK-020 (D-056, D-4897): makes `business` one that may Confirm: its account Active through
+/// its sign-up checks, and one fresh Active ROC check row of a fake license number, from a list
+/// dated today in Arizona (stored once, however many businesses call this).
+async fn eligible(db: &mut PgConnection, business: Uuid, now: Timestamp) {
+    let ok = Checks {
+        code_done: true,
+        match_passed: true,
+        flagged: false,
+    };
+    let to = apply(db, business, Event::Checked(ok), Actor::System, now).await;
+    to.expect("active");
+    let listed = import_roc_list(db, arizona_day(now), ROC_LIST).await;
+    listed.expect("ROC list");
+    let check = check_license(db, business, ROC_NUMBER).await;
+    assert_eq!(check.expect("license check"), DailyCheck::Active);
+}
+
+/// Builds a real business, owner, $325 quote ($25 fee) and pick awaiting Confirm.
+async fn picked(pool: &PgPool, phone: &str) -> Picked {
+    picked_at(pool, phone, 32_500).await
+}
+
+/// Builds a real business, owner, quote of `cents` and pick awaiting Confirm.
+async fn picked_at(pool: &PgPool, phone: &str, cents: u64) -> Picked {
+    let (secret, mailbox) = (SecretString::from(ID_SECRET), Uuid::new_v4());
+    let mut db = pool.acquire().await.expect("db");
+    let business = askhava_businesses::api::create(&mut db, false, now())
+        .await
+        .expect("business");
+    let owner = add_owner(&mut db, business, mailbox, now()).await;
+    owner.expect("owner");
+    eligible(&mut db, business, now()).await;
+    drop(db);
+    let job = quoted(pool, business, cents).await;
+    her_request(pool, job, phone).await;
+    let mut tx = pool.begin().await.expect("tx");
+    let made = page_pick(&mut tx, (job, false), 1, Actor::System, now()).await;
+    tx.commit().await.expect("commit");
+    let PagePick::Picked(pick) = made.expect("pick") else {
+        panic!("no pick")
+    };
+    ensure_customer(pool, &FakeStripe::default(), &secret, BusinessId(business))
+        .await
+        .expect("customer");
+    let mut db = pool.acquire().await.expect("db");
+    let terms = fee_terms_in_force(&mut db).await.expect("terms");
+    let accepted = accept_authorization(
+        &mut db,
+        BusinessId(business),
+        terms,
+        AUTHORIZATION_TEXT,
+        now(),
+    );
+    accepted.await.expect("authorization");
+    let jar = signed_in(pool, SignInAddress { business, mailbox }).await;
+    Picked { pick, job, jar }
+}
+
+/// Full row values (not just counts) for the pick, quote and money tables.
+async fn snapshot(pool: &PgPool) -> String {
+    sqlx::query_scalar(
+        r#"SELECT jsonb_build_array(
+        (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM picks.pick p),
+        (SELECT jsonb_agg(to_jsonb(q) ORDER BY q.id) FROM quotes.quote q),
+        (SELECT jsonb_agg(to_jsonb(l) ORDER BY l.id) FROM payments.ledger_entry l),
+        (SELECT jsonb_agg(to_jsonb(i) ORDER BY i.pick_id) FROM payments.pick_intent i),
+        (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.pick_id, a.try_no) FROM payments.charge_attempt a)
+    )::text"#,
+    )
+    .fetch_one(pool)
+    .await
+    .expect("snapshot")
+}
+
+/// The `authz_denied` security events recorded so far (SEC-048).
+async fn denials(pool: &PgPool) -> i64 {
+    let sql = "SELECT count(*) FROM portals.security_event WHERE kind = 'authz_denied'";
+    let count = sqlx::query_scalar(sql).fetch_one(pool).await;
+    count.expect("events")
+}
+
+/// The saved cards (SEC-038): no tamper and no one-off card adds or replaces one.
+async fn saved_cards(pool: &PgPool) -> String {
+    let sql = "SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY m.stripe_payment_method_id), \
+               '[]')::text FROM payments.payment_method m";
+    let cards = sqlx::query_scalar(sql).fetch_one(pool).await;
+    cards.expect("saved cards")
+}
+
+/// The intent row stored for `pick`: its amount in cents and its Stripe intent ID.
+async fn intent_of(pool: &PgPool, pick: Uuid) -> (i64, String) {
+    let sql = "SELECT amount_cents, stripe_intent_id FROM payments.pick_intent WHERE pick_id = $1";
+    let row = sqlx::query_as(sql).bind(pick).fetch_one(pool).await;
+    row.expect("pick intent")
+}
+
+/// One pick's own rows: the pick, its job's quotes and ledger entries, its intent and attempts.
+async fn rows_of(pool: &PgPool, picked: &Picked) -> String {
+    sqlx::query_scalar(
+        r#"SELECT jsonb_build_array(
+        (SELECT jsonb_agg(to_jsonb(p)) FROM picks.pick p WHERE p.id = $1),
+        (SELECT jsonb_agg(to_jsonb(q) ORDER BY q.id) FROM quotes.quote q WHERE q.job_id = $2),
+        (SELECT jsonb_agg(to_jsonb(l) ORDER BY l.id) FROM payments.ledger_entry l
+          WHERE l.job_id = $2),
+        (SELECT jsonb_agg(to_jsonb(i)) FROM payments.pick_intent i WHERE i.pick_id = $1),
+        (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.try_no) FROM payments.charge_attempt a
+          WHERE a.pick_id = $1)
+    )::text"#,
+    )
+    .bind(picked.pick)
+    .bind(picked.job)
+    .fetch_one(pool)
+    .await
+    .expect("pick rows")
+}
+
+/// `job`'s number, as the job page's `{j}` names it.
+async fn job_number(pool: &PgPool, job: Uuid) -> i64 {
+    let sql = "SELECT number FROM jobs.job_number WHERE job_id = $1";
+    let number = sqlx::query_scalar(sql).bind(job).fetch_one(pool).await;
+    number.expect("job number")
+}
+
+/// A refused tamper's status and the `authz_denied` events it records: the Business door's one
+/// not-found answer, logged (SEC-019, SEC-048), or a validation refusal, not logged (D-5670).
+type Want = (u16, i64);
+const DENIED: Want = (404, 1);
+const INVALID: Want = (422, 0);
+
+/// SEC-033: the request leaves every tracked row, the saved cards and both Stripe counters as
+/// they were, answers `want` with its events, and logs no raw path (only route templates).
+async fn refuses(
+    c: &Counted,
+    pool: &PgPool,
+    (method, path): (&Method, &str),
+    (jar, body): (&CookieJar, &str),
+    (status, logged): Want,
+) {
+    let before = (snapshot(pool).await, saved_cards(pool).await);
+    let (events, calls) = (denials(pool).await, (c.creates(), c.confirms()));
+    let logs = log_capture::start();
+    let result = send(&c.app, (method, path), jar, body).await;
+    assert_eq!(result.status, status, "{method} {path} {body}");
+    assert!(
+        snapshot(pool).await == before.0,
+        "rows changed: {method} {path}"
+    );
+    assert_eq!(saved_cards(pool).await, before.1, "saved cards changed");
+    let logged_now = denials(pool).await - events;
+    assert_eq!(logged_now, logged, "authz_denied events: {method} {path}");
+    assert_eq!((c.creates(), c.confirms()), calls, "Stripe called: {path}");
+    assert!(!logs.all().contains(path), "raw path logged: {path}");
+}
+
+/// A Confirm press body with this `press` and card.
+fn pressing(press: impl std::fmt::Display, card: &str) -> String {
+    format!("&press={press}&payment_method={card}")
+}
+
+/// The confirms so far and the amount the last intent asked for, in cents.
+fn charged(c: &Counted) -> (usize, usize) {
+    let amount = c.hooks.stripe.amount.load(Ordering::SeqCst);
+    (c.confirms(), amount)
+}
+
+/// The values a tampered `{pick}` takes: another business's pick, one that exists nowhere and a
+/// malformed one.
+fn foreign_picks(other: &Picked) -> [String; 3] {
+    let nowhere = Uuid::new_v4().to_string();
+    [other.pick.to_string(), nowhere, "not-a-pick".to_owned()]
+}
+
+/// A launch date far enough back that the Confirm page charges.
+fn launched() -> Option<Timestamp> {
+    Some(now() - SignedDuration::from_hours(9600))
+}
+
+/// TD-SEC-14: another signed-in business's pick, an unknown and a malformed pick ID in the
+/// Confirm URL are the one logged 404 on GET and POST; the own page shows the server's fee.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_confirm_pick_id_other_and_unknown(pool: PgPool) {
+    let a = picked(&pool, "+19285550181").await;
+    let b = picked(&pool, "+19285550182").await;
+    let c = counted(&pool, launched());
+    let body = pressing(Uuid::new_v4(), "pm_card_visa");
+    for pick in foreign_picks(&b) {
+        let path = format!("/b/picks/{pick}/confirm");
+        refuses(&c, &pool, (&Method::POST, &path), (&a.jar, &body), DENIED).await;
+        refuses(&c, &pool, (&Method::GET, &path), (&a.jar, ""), DENIED).await;
+    }
+    let good = send(&c.app, (&Method::GET, &a.path()), &a.jar, "").await;
+    assert_eq!(good.status, 200);
+    assert!(good.text.contains("Confirm and pay $25"));
+}
+
+/// D-4258: each extra fee, amount or ID field is a 422 on an otherwise valid Confirm body and
+/// changes nothing; the valid control charges exactly the server's fee.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_confirm_unknown_money_and_identity_fields(pool: PgPool) {
+    let a = picked(&pool, "+19285550183").await;
+    let c = counted(&pool, launched());
+    let body = pressing(Uuid::new_v4(), "pm_card_visa");
+    let fields = [
+        "fee",
+        "amount",
+        "amount_cents",
+        "cents",
+        "price",
+        "pick",
+        "pick_id",
+        "quote_id",
+        "business_id",
+        "job_id",
+    ];
+    for field in fields {
+        for value in ["2499", "2501", "0", "-1", "no"] {
+            let tampered = format!("{body}&{field}={value}");
+            refuses(
+                &c,
+                &pool,
+                (&Method::POST, &a.path()),
+                (&a.jar, &tampered),
+                INVALID,
+            )
+            .await;
+        }
+    }
+    let good = send(&c.app, (&Method::POST, &a.path()), &a.jar, &body).await;
+    assert_eq!(good.status, 200);
+    assert_eq!(
+        charged(&c),
+        (1, 2500),
+        "the valid control charges the server's fee"
+    );
+}
+
+/// D-5567, D-5670: `press` is a UUID, not an amount: one cent around the fee, `0`, a negative
+/// and a non-number are a 422 that never reaches Stripe; on another business's pick the door
+/// refuses first.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_confirm_malformed_press(pool: PgPool) {
+    let a = picked(&pool, "+19285550184").await;
+    let b = picked(&pool, "+19285550185").await;
+    let c = counted(&pool, launched());
+    for press in ["2499", "2501", "0", "-1", "not-a-uuid"] {
+        let body = pressing(press, "pm_card_visa");
+        refuses(
+            &c,
+            &pool,
+            (&Method::POST, &a.path()),
+            (&a.jar, &body),
+            INVALID,
+        )
+        .await;
+        refuses(
+            &c,
+            &pool,
+            (&Method::POST, &b.path()),
+            (&a.jar, &body),
+            DENIED,
+        )
+        .await;
+    }
+}
+
+/// FEE-016, FEE-017, D-6341: a used press replays its result with no second Stripe call; a new
+/// press on the paid pick answers already-paid with nothing new; that used press on another
+/// business's own payable pick (a $1,000 quote, so a $75 fee, not the first pick's $25) is a new
+/// attempt: one new intent of its own stored fee, confirmed once, and no row of the first pick
+/// changed; sent to the paid pick by that business it is refused.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_press_is_a_nonce_not_a_capability(pool: PgPool) {
+    let a = picked(&pool, "+19285550186").await;
+    let b = picked_at(&pool, "+19285550187", 100_000).await;
+    let c = counted(&pool, launched());
+    let used = pressing(Uuid::new_v4(), "pm_card_visa");
+    let first = send(&c.app, (&Method::POST, &a.path()), &a.jar, &used).await;
+    assert_eq!(first.status, 200);
+    assert_eq!(charged(&c), (1, 2500), "one charge of the stored fee");
+    let own = (&Method::POST, a.path());
+    refuses(&c, &pool, (own.0, &own.1), (&a.jar, &used), (200, 0)).await;
+    let fresh = pressing(Uuid::new_v4(), "pm_card_visa");
+    refuses(&c, &pool, (own.0, &own.1), (&a.jar, &fresh), (200, 0)).await;
+    let (paid, creates) = (rows_of(&pool, &a).await, c.creates());
+    let other = send(&c.app, (&Method::POST, &b.path()), &b.jar, &used).await;
+    assert_eq!(other.status, 200);
+    assert_eq!(c.creates(), creates + 1, "a new intent for the second pick");
+    assert_eq!(
+        charged(&c),
+        (2, 7500),
+        "confirmed once at its own stored fee"
+    );
+    let own_intent = format!("pi_fake{}", b.pick.simple());
+    assert_eq!(intent_of(&pool, b.pick).await, (7500, own_intent));
+    assert_eq!(
+        rows_of(&pool, &a).await,
+        paid,
+        "the first pick's rows changed"
+    );
+    refuses(&c, &pool, (own.0, &own.1), (&b.jar, &used), DENIED).await;
+}
+
+/// SEC-038, D-6341: a non-`pm_` card makes no attempt and no confirm; another business's pick
+/// refuses any card; a different valid card on the own payable pick charges exactly the stored
+/// fee and saves no card. A card attached to another customer is Stripe's refusal, unproved here.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_payment_method_cells(pool: PgPool) {
+    let a = picked(&pool, "+19285550188").await;
+    let b = picked(&pool, "+19285550189").await;
+    let c = counted(&pool, launched());
+    for card in ["card_visa", "", "PM_card_visa", "tok_visa"] {
+        let body = pressing(Uuid::new_v4(), card);
+        refuses(
+            &c,
+            &pool,
+            (&Method::POST, &a.path()),
+            (&a.jar, &body),
+            (200, 0),
+        )
+        .await;
+        refuses(
+            &c,
+            &pool,
+            (&Method::POST, &b.path()),
+            (&a.jar, &body),
+            DENIED,
+        )
+        .await;
+    }
+    let cards = saved_cards(&pool).await;
+    let other_card = pressing(Uuid::new_v4(), "pm_card_mastercard");
+    let lawful = send(&c.app, (&Method::POST, &a.path()), &a.jar, &other_card).await;
+    assert_eq!(lawful.status, 200);
+    assert_eq!(charged(&c), (1, 2500), "exactly the stored fee");
+    assert_eq!(saved_cards(&pool).await, cards, "no saved card replaced");
+}
+
+/// TD-SEC-14: every other pick URL refuses another business's, an unknown and a malformed pick,
+/// GET and POST alike, as the one logged 404 that changes nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_pick_urls_other_unknown_malformed(pool: PgPool) {
+    let a = picked(&pool, "+19285550190").await;
+    let b = picked(&pool, "+19285550191").await;
+    let c = counted(&pool, launched());
+    for pick in foreign_picks(&b) {
+        let cells = [
+            (Method::GET, format!("/b/picks/{pick}")),
+            (Method::GET, format!("/b/picks/{pick}/notices")),
+            (Method::GET, format!("/b/charges/{pick}")),
+            (Method::GET, format!("/b/picks/{pick}/cant-take")),
+            (Method::POST, format!("/b/picks/{pick}/cant-take")),
+            (Method::POST, format!("/b/picks/{pick}/confirm/code")),
+        ];
+        for (method, path) in &cells {
+            refuses(&c, &pool, (method, path), (&a.jar, ""), DENIED).await;
+        }
+    }
+}
+
+/// TD-SEC-14: the job page and its withdraw button refuse another business's job (by ID and by
+/// number), an unknown and a malformed one, as the one logged 404 that changes no quote.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_job_urls_other_unknown_malformed(pool: PgPool) {
+    let a = picked(&pool, "+19285550192").await;
+    let b = picked(&pool, "+19285550193").await;
+    let c = counted(&pool, launched());
+    let number = job_number(&pool, b.job).await.to_string();
+    for j in [
+        b.job.to_string(),
+        Uuid::new_v4().to_string(),
+        "not-a-job".to_owned(),
+    ] {
+        let path = format!("/b/jobs/{j}");
+        refuses(&c, &pool, (&Method::GET, &path), (&a.jar, ""), DENIED).await;
+    }
+    for j in [number, "999999999".to_owned(), "not-a-job".to_owned()] {
+        let path = format!("/b/jobs/{j}/withdraw");
+        refuses(&c, &pool, (&Method::POST, &path), (&a.jar, ""), DENIED).await;
+    }
+}
+
+/// TD-SEC-14 (beyond the actor's rights): withdrawing the quote of the business's own picked
+/// job (`EditClosed` after a pick, PICK-051, unlogged; its page is the not-found answer because
+/// the fixture stores no card text), and after its lawful Can't take, Can't take again and a
+/// Confirm press on the ended pick change nothing and call no Stripe.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_own_pick_state_forbids_the_step(pool: PgPool) {
+    let a = picked(&pool, "+19285550194").await;
+    let c = counted(&pool, launched());
+    let number = job_number(&pool, a.job).await;
+    let withdraw = format!("/b/jobs/{number}/withdraw");
+    refuses(
+        &c,
+        &pool,
+        (&Method::POST, &withdraw),
+        (&a.jar, ""),
+        (404, 0),
+    )
+    .await;
+    let cant_take = format!("/b/picks/{}/cant-take", a.pick);
+    let ended = send(&c.app, (&Method::POST, &cant_take), &a.jar, "").await;
+    assert_eq!(ended.status, 303, "the lawful Can't take");
+    refuses(&c, &pool, (&Method::POST, &cant_take), (&a.jar, ""), DENIED).await;
+    let body = pressing(Uuid::new_v4(), "pm_card_visa");
+    refuses(
+        &c,
+        &pool,
+        (&Method::POST, &a.path()),
+        (&a.jar, &body),
+        (200, 0),
+    )
+    .await;
+}
