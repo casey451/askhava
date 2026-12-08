@@ -35,15 +35,18 @@
 //! and `/help/my-data/{object}/{token}` over a real seeded link (unknown, forged, malformed). Each
 //! cell set has its positive control (the own link, page or upload answers).
 //!
+//! T965 (D-6858) adds: a real pick through `/q/{token}/pick` and `/q/{token}/code` with the
+//! Verify double (`quote`, `business`, `tier` and a money field tampered; a cancelled job); every
+//! non-Quote kind on `/b/a/{kind}/{object}/{token}` with another business's token, the own token
+//! on another object, an unknown, an expired token and a state-forbidden object; an expired and
+//! another person's `/photos/{token}`; and the SEC-033 scan of detached-task and spawned-thread
+//! logs over `log_capture::start_all_threads`.
+//!
 //! Left out here, with why: a card attached to another Stripe customer is refused by Stripe and
-//! cannot be modelled by the stand-in, so it is unproved here (D-6341); T965 (D-6858) builds a
-//! real pick through `/q/{token}/code` with the Verify double, the non-Quote kinds on
-//! `/b/a/{kind}/{object}/{token}`, an expired and another person's `/photos/{token}`, the logs
-//! of detached tasks, and closes TD-SEC-14; T598 (D-6891) builds the SEC-033 planted-sentinel
-//! scan of rendered pages, served scripts, source maps and logged URLs, with each token's link
-//! path paired to its one page and the code-plant POST's status asserted (here SEC-033 is held
-//! only by the issued quote and sign-in links' log controls and each cell's path check); T598
-//! also holds `/c/{token}/{answer}`, `/f/{token}` and `/q/{token}/updates` (D-6871); `/b/quote/{job}/auto-confirm` and `auto_confirm` are not served before T731; the
+//! cannot be modelled by the stand-in, so it is unproved here (D-6341); T598 (D-6871, D-6891)
+//! builds the SEC-033 planted-sentinel scan of rendered pages, served scripts, source maps and
+//! logged URLs, holds `/c/{token}/{answer}`, `/f/{token}` and `/q/{token}/updates`, and closes
+//! TD-SEC-14; `/b/quote/{job}/auto-confirm` and `auto_confirm` are not served before T731; the
 //! owner's `/owner/refunds/{pick}` routes sit behind the Owner door, whose refusal of a business
 //! is `door_matrix.rs`'s. Fake data only.
 
@@ -2263,4 +2266,106 @@ async fn td_sec_14_other_kinds_state_forbidden(pool: PgPool) {
     assert_eq!(good.status, 200, "own Pause control");
     let again = kind_token(&pool, &x, (pause, business), ahead).await;
     kind_refused((&c, &pool), &x, (pause, business, &again), ("", 409)).await;
+}
+
+/// `jar`'s homeowner uploads a fake photo to her request `number`; the live `/photos/{token}`
+/// path its preview shows.
+async fn uploaded(c: &Counted, jar: &CookieJar, number: i64) -> String {
+    let path = format!("/h/requests/{number}/photos");
+    let reply = send_request(&c.app, photo_post(&path, jar)).await;
+    assert_eq!(reply.status, 200, "upload control");
+    let from = reply.text.find("/photos/").expect("preview link");
+    reply.text[from..from + "/photos/".len() + 64].to_owned()
+}
+
+/// The `privacy.photo_opened` audit rows so far (PRIV-028).
+async fn photos_opened(pool: &PgPool) -> i64 {
+    let sql = "SELECT count(*) FROM ops.audit_log WHERE action = 'privacy.photo_opened'";
+    let count = sqlx::query_scalar(sql).fetch_one(pool).await;
+    count.expect("opened")
+}
+
+/// TD-SEC-14, PRIV-028 (D-6858): `/photos/{token}` is a bearer link with no session, so another
+/// person's photo is reached only by its own live token: under her session an expired token of
+/// her own photo, the other homeowner's photo ID in the token's place and the other's live token
+/// with a forged last character are the bare 404, open nothing and change nothing; both live
+/// links are the positive controls.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_photo_link_expired_and_another_persons(pool: PgPool) {
+    let folder = PhotoFolder::new();
+    let c = counted_with(&pool, None, photo_parts(&pool, &folder.0), Router::new());
+    let (jar, job, number, _) = photo_homeowner(&pool, "+19285550167").await;
+    let (theirs, other, other_number, _) = photo_homeowner(&pool, "+19285550168").await;
+    let (own, live) = (
+        uploaded(&c, &jar, number).await,
+        uploaded(&c, &theirs, other_number).await,
+    );
+    let mut db = pool.acquire().await.expect("db");
+    let mine = photo_ids(&pool, job).await[0];
+    let ago = now() - SignedDuration::from_hours(24);
+    let expired = askhava_privacy::api::issue_link(&mut db, &id_secret(), mine, ago).await;
+    drop(db);
+    let last = if live.ends_with('0') { "1" } else { "0" };
+    let cells = [
+        askhava_privacy::api::photo_path(&expired.expect("expired link")),
+        format!("/photos/{}", photo_ids(&pool, other).await[0]),
+        format!("{}{last}", &live[..live.len() - 1]),
+    ];
+    let opened = photos_opened(&pool).await;
+    for path in &cells {
+        link_refuses(&c, &pool, (&Method::GET, path), (&jar, ""), (404, None)).await;
+    }
+    assert_eq!(
+        photos_opened(&pool).await,
+        opened,
+        "a refused link opened a photo"
+    );
+    for path in [own, live] {
+        let reply = send(&c.app, (&Method::GET, &path), &CookieJar::new(), "").await;
+        assert_eq!(reply.status, 200, "live photo link control");
+    }
+    assert_eq!(photos_opened(&pool).await, opened + 2, "controls opened");
+}
+
+/// SEC-033 (D-453, D-6858): the log lines of every thread, detached tasks and spawned threads
+/// included (`log_capture::start_all_threads`), while a request is served through `build_router`
+/// (its request-log writer is a detached task) hold no link token: a positive control logged from
+/// a blocking-pool task and from a spawned thread is found first, then neither the live photo
+/// token nor an unknown one this test made up appears. Only this test's unique values are matched,
+/// so other tests' lines in the capture cannot change the result.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn sec_033_detached_task_and_thread_logs_hold_no_token(pool: PgPool) {
+    let folder = PhotoFolder::new();
+    let c = counted_with(&pool, None, photo_parts(&pool, &folder.0), Router::new());
+    let (jar, _, number, _) = photo_homeowner(&pool, "+19285550169").await;
+    let capture = log_capture::start_all_threads();
+    let live = uploaded(&c, &jar, number).await;
+    let made_up = format!(
+        "/photos/{}{}",
+        Uuid::new_v4().simple(),
+        Uuid::new_v4().simple()
+    );
+    for path in [&live, &made_up] {
+        send(&c.app, (&Method::GET, path), &CookieJar::new(), "").await;
+    }
+    let control = format!("t965-control-{}", Uuid::new_v4().simple());
+    let (task, thread) = (control.clone(), control.clone());
+    let detached = tokio::task::spawn_blocking(move || tracing::warn!(sentinel = %task, "control"));
+    detached.await.expect("detached task");
+    let spawned = std::thread::spawn(move || tracing::warn!(sentinel = %thread, "control"));
+    spawned.join().expect("spawned thread");
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let log = capture.all();
+    drop(capture);
+    assert_eq!(
+        log.matches(&control).count(),
+        2,
+        "positive control: both found"
+    );
+    let served = log.contains("/photos/{token}");
+    assert!(served, "positive control: route template logged");
+    for path in [&live, &made_up] {
+        let token = path.trim_start_matches("/photos/");
+        assert!(!log.contains(token), "a link token reached a log line");
+    }
 }
