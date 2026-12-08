@@ -1,23 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-08T23:34:10Z by runner 8b854cf94058 (actions).
+Updated 2026-12-08T23:35:17Z by runner 1994c48bfeac (actions).
 
 **Building: T970 in progress since 23:31Z; 824 of 966 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 824 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T970 claimed 23:31Z, lease until 02:34Z
-- **Week:** 51% used, 92.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:33Z, 0 min before this update
+- **Lane:** lane 1: T970 claimed 23:31Z, lease until 02:34Z; lane 2: T637 claimed 23:35Z, lease until 02:35Z
+- **Week:** 51% used, 89.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 23:34Z, 0 min before this update
 - **Keeper:** last ran 23:02Z, next wake 23:22Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T637 (since 2026-12-08T23:31:38Z, no attempt used; a plan change fixes it): T637: prompt kit/prompts/T637.md is missing; run scripts/gen_prompts.py; T637: branch claude/task/T637-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- PLAN GAP T692 (since 2026-12-08T23:31:38Z, no attempt used; a plan change fixes it): T692: prompt kit/prompts/T692.md is missing; run scripts/gen_prompts.py; T692: branch claude/task/T692-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- PLAN GAP T693 (since 2026-12-08T23:31:38Z, no attempt used; a plan change fixes it): T693: prompt kit/prompts/T693.md is missing; run scripts/gen_prompts.py; T693: branch claude/task/T693-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - PLAN GAP T694 (since 2026-12-08T22:33:54Z, no attempt used; a plan change fixes it): T694: prompt kit/prompts/T694.md is missing; run scripts/gen_prompts.py; T694: branch claude/task/T694-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 10 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -65,7 +62,7 @@ Updated 2026-12-08T23:34:10Z by runner 8b854cf94058 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 824 of 966
+**Tasks merged (throughput only):** 824 of 965
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -93,7 +90,7 @@ Updated 2026-12-08T23:34:10Z by runner 8b854cf94058 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-08T23:01:45Z (week)): week: 102.0M used, 92.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-24T15:29:00Z.
+- Pacing (session_reading 2026-12-08T23:01:45Z (week)): week: 104.5M used, 89.5M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-24T15:44:50Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -109,6 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T970 (lease until 2026-12-09T02:34:09Z)
+- lane 2: T637 (lease until 2026-12-09T02:35:01Z)
 
 ## Last usage reading
 - {"task": "T532", "at": "2026-12-08T21:17:34Z", "cache_creation_input_tokens": 266592, "cache_read_input_tokens": 9421007, "input_tokens": 306, "output_tokens": 69446}
