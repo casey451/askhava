@@ -10,8 +10,10 @@ test("J1 full SMS journey INT-043 through JOB-017", async ({ page, control }) =>
   test.setTimeout(300_000);
   const j = journey(page, control, "+19285550171", "Quillwyn Ashgrove", "861 Example Lane");
   try {
+    // D-6849: the ROC import moves the clock to its slot, so it runs before her first text opens the request.
+    await test.step("LIC-007 fixture businesses on the imported licences", () => seedHvac(j));
     await test.step("CON-005 first consent, no safety or heat", () => start(j, "AC blowing warm air"));
-    await test.step("INT-016/017 ZIP and eligible coverage", async () => { await seedHvac(j); await step2Zip(j); });
+    await test.step("INT-016/017 ZIP and eligible coverage", () => step2Zip(j));
     await test.step("INT-030/039/044 urgency, questions, signed picture", () => step3Questions(j));
     await test.step("INT-027/041 CARD-001/013 summary and SEND", () => step4Card(j));
     await test.step("PICK-053 TXT-016 WORD-005 real ordered quotes", () => step5Quotes(j));

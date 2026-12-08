@@ -232,6 +232,8 @@ export async function importRoc(control: Control): Promise<string> {
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- setup has no browser interaction.
 export async function seedHvac(j: Journey, _drive: Driver = MOUSE): Promise<void> {
   const day = await importRoc(j.control);
+  // D-6849: the ROC run's slot can fall before 8 a.m. Arizona, where QH-005 would hold the card emails.
+  await daytime(j.control);
   const at = await j.control.now();
   const choices = ["AC not cooling", "AC not cooling", "furnace repair", "AC not cooling", "AC not cooling"];
   for (const [i, choice] of choices.entries()) seedCandidate(j, i, choice, { at, day });
@@ -351,12 +353,22 @@ export async function step4Card(j: Journey, _drive: Driver = MOUSE, locale: Loca
   expect(extra.map((m) => m.template), "only card_shown and request_out after the contact").toEqual([]);
   expect(psql(`SELECT count(*) FROM privacy.contact WHERE id='${j.contact}' AND name IS NOT NULL AND address IS NOT NULL`)).toBe("1");
 }
-/** Find a delivered email, not a manufactured action token. */
+/** The queued-email drain's runs due at a given app time (messaging::email_due). */
+const DRAIN_DUE = "FROM core.task WHERE kind='messaging.email_due' AND done_at IS NULL AND dead_at IS NULL AND run_at <= ";
+/**
+ * Find a delivered email, not a manufactured action token. The drain sends at most 6 due rows a
+ * run, oldest first, once a minute of the app clock (email_due BATCH, DUE_EVERY), so rows the
+ * earlier specs queued go first: each round moves the app clock a minute and waits for that run,
+ * as `j4.ts` does (D-6849).
+ */
 export async function mail(j: Journey, email: string, matches: (m: SentEmail) => boolean): Promise<SentEmail> {
-  // The queued-email drain runs once a minute of the app clock (messaging::email_due DUE_EVERY).
-  await expect.poll(async () => (await j.control.sentEmails({ to: email })).filter(matches).length, { timeout: 90_000 }).toBeGreaterThan(0);
-  const result = (await j.control.sentEmails({ to: email })).filter(matches).at(-1);
-  if (!result) throw new Error("expected email absent");
+  const found = async (): Promise<SentEmail[]> => (await j.control.sentEmails({ to: email })).filter(matches);
+  for (let round = 0; round < 20 && (await found()).length === 0; round += 1) {
+    const now = await j.control.advanceClock(61);
+    await expect.poll(() => psql(`SELECT count(*) ${DRAIN_DUE}'${now}'`), { timeout: 60_000 }).toBe("0");
+  }
+  const result = (await found()).at(-1);
+  if (!result) throw new Error("expected email absent after 20 drain runs");
   return result;
 }
 /** Sign in via a delivered card's notice link and the subsequent delivered sign-in email. */
@@ -411,12 +423,16 @@ export async function fillQuote(j: Journey, diagnostic: boolean, note: string, d
   await drive.type(p.getByLabel("Date", { exact: true }), new Date(Date.parse(await j.control.now()) + 86_400_000).toISOString().slice(0, 10));
   await drive.press(p.getByRole("button", { name: /^Send quote for job \d+$/ }));
 }
-/** TXT-017, TXT-025: the count update waits out the 3-hour gap and quiet hours as re-queued (Held) runs; the clock moves forward only to each. */
+/**
+ * TXT-017, TXT-025: the count update waits out the 3-hour gap and quiet hours as re-queued (Held)
+ * runs; the clock moves forward only to each. With no open run left (the update was not held, or
+ * its last run already ended, D-6849), `notice` polls for the text that run queued.
+ */
 async function heldUpdate(j: Journey): Promise<Message> {
   const open = `FROM core.task WHERE kind='quotes.count_update' AND payload->>'job'='${j.job}' AND done_at IS NULL AND dead_at IS NULL`;
   for (let n = 0; n < 3 && !(await messages(j)).some((m) => m.template === "quote_update"); n += 1) {
     const runAt = psql(`SELECT max(run_at) ${open}`);
-    expect(runAt, "a held count update").not.toBe("");
+    if (runAt === "") break;
     const wait = Math.ceil((Date.parse(runAt) - Date.parse(await j.control.now())) / 1000);
     if (wait > 0) await j.control.advanceClock(wait + 1);
     await expect.poll(() => psql(`SELECT count(*) ${open} AND run_at <= '${runAt}'`), { timeout: 60_000 }).toBe("0");
