@@ -326,6 +326,7 @@ impl Counted {
 struct Reply {
     status: u16,
     text: String,
+    location: Option<String>,
     jar: CookieJar,
     no_store: bool,
 }
@@ -381,9 +382,11 @@ async fn send_request(app: &Router, request: Request<Body>) -> Reply {
     let bytes = to_bytes(body, 1 << 22).await.expect("body");
     let text = String::from_utf8_lossy(&bytes).into_owned();
     let cache = parts.headers.get(header::CACHE_CONTROL);
+    let location = parts.headers.get(header::LOCATION);
     Reply {
         status: parts.status.as_u16(),
         text,
+        location: location.and_then(|v| v.to_str().ok()).map(str::to_owned),
         jar: response_jar(&parts.headers),
         no_store: cache.is_some_and(|v| v.to_str().is_ok_and(|s| s.contains("no-store"))),
     }
@@ -1029,18 +1032,20 @@ async fn td_sec_14_own_pick_state_forbids_the_step(pool: PgPool) {
 /// T633's link-token stand-in: well formed (64 lower-case hex) and issued nowhere.
 const UNKNOWN_LINK: &str = "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f";
 
-/// The job, complaint and photo rows, beside [`snapshot`]'s pick, quote and money rows.
+/// The job, complaint, photo and not-a-fit rows, beside [`snapshot`]'s pick, quote and money rows.
 async fn extended_snapshot(pool: &PgPool) -> (String, String) {
     let extra = sqlx::query_scalar(
         r#"SELECT jsonb_build_array(
         (SELECT jsonb_agg(to_jsonb(j) ORDER BY j.id) FROM jobs.job j),
         (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM businesses.complaint c),
-        (SELECT jsonb_agg(to_jsonb(f) ORDER BY f.id) FROM privacy.photo f)
+        (SELECT jsonb_agg(to_jsonb(f) ORDER BY f.id) FROM privacy.photo f),
+        (SELECT jsonb_agg(to_jsonb(n) ORDER BY n.business_id, n.job_id)
+         FROM ops.not_a_fit_answer n)
     )::text"#,
     )
     .fetch_one(pool)
     .await
-    .expect("job, complaint and photo snapshot");
+    .expect("job, complaint, photo and not-a-fit snapshot");
     (snapshot(pool).await, extra)
 }
 
@@ -1178,9 +1183,9 @@ fn action_path(job: Uuid, token: &str) -> String {
 }
 
 /// TD-SEC-14: `/b/a/quote/{object}/{token}` with another business's token, the actor's token on
-/// another job, another member's link bound to the actor's job, an expired, an unknown and a
-/// malformed token, and an unknown job, is refused on GET and POST and changes nothing; every
-/// live link still opens afterwards (a refusal uses no link).
+/// another job, an expired, an unknown and a malformed token, and an unknown job, is refused on
+/// GET and POST and changes nothing; every live link, including another member's link bound to
+/// the actor's job, still opens afterwards (a refusal uses no link).
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_sec_14_action_link_wrong_binding_expired_and_unknown(pool: PgPool) {
     let x = link_side(&pool, "+19285550185").await;
@@ -1311,7 +1316,8 @@ async fn td_sec_14_action_link_used_and_state_forbidden(pool: PgPool) {
     let tampered = &quote_body(990);
     let at = (&Method::POST, path.as_str());
     let replayed = link_refuses(&c, &pool, at, (&x.jar, tampered), (200, None)).await;
-    assert!(!replayed.text.contains("990"), "tampered amount not kept");
+    let kept = ["value=\"990", "$990"].map(|t| replayed.text.contains(t));
+    assert_eq!(kept, [false; 2], "tampered amount not kept");
     let live = action_token(&pool, &y, y.job, ahead).await;
     let mut db = pool.acquire().await.expect("db");
     let gone = (JobStatus::QuotesReady, JobStatus::Cancelled);
@@ -1360,9 +1366,9 @@ async fn td_sec_14_quote_link_unknown_and_log_redaction(pool: PgPool) {
     }
 }
 
-/// TD-SEC-14: on the homeowner's own live page, the pick form's `quote`, `business` and `tier`
-/// tampered (a quote number that exists nowhere, another business's ID, a tier never offered)
-/// and the code step's `quote` tampered make no pick and change nothing; on a cancelled job the
+/// TD-SEC-14: on the homeowner's own live page, the pick form's `quote` and `business` tampered
+/// (a quote number that exists nowhere, another business's ID) and the code step's `quote`
+/// tampered make no pick and change nothing; on a cancelled job the
 /// lawful pick of quote 1 is refused too.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_sec_14_quote_pick_fields_and_state_forbidden(pool: PgPool) {
@@ -1375,7 +1381,6 @@ async fn td_sec_14_quote_pick_fields_and_state_forbidden(pool: PgPool) {
     let cells = [
         ("pick", "&quote=99".to_owned(), 303),
         ("pick", format!("&quote=1&business={other}"), 303),
-        ("pick", "&quote=1&tier=tier9".to_owned(), 200),
         ("code", "&quote=99&code=123456".to_owned(), 303),
     ];
     for (step, body, status) in &cells {
@@ -1395,6 +1400,60 @@ async fn td_sec_14_quote_pick_fields_and_state_forbidden(pool: PgPool) {
     let path = format!("/q/{token}/pick");
     let good = send(&c.app, (&Method::POST, &path), &jar, "&quote=1").await;
     assert_eq!(good.status, 200, "own pick reaches the code step");
+}
+
+/// The radio value of package `place` (from 0) named `name` at `cents`, as the card writes it.
+fn package(place: usize, name: &str, cents: u64) -> String {
+    let hex: String = name.bytes().map(|b| format!("{b:02x}")).collect();
+    format!("&quote=1&tier={place}.{cents}.{hex}")
+}
+
+/// TD-SEC-14, PICK-053: on a packages quote (Basic $100, Plus $800), the pick form's `tier`
+/// forged to a price never offered or a place never offered goes back to the card's choices
+/// (a 303), sets no package cookie and changes nothing; the final Pick then, with no package
+/// cookie to use, makes no pick and changes nothing either (without Verify keys it shows the
+/// review under "Nothing was picked"; the keyed code path is T965's, D-6858). The real Basic
+/// package reaching the review with its cookie is the positive control.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_quote_pick_forged_package(pool: PgPool) {
+    let x = link_side(&pool, "+19285550179").await;
+    let sql = "UPDATE quotes.quote SET format = 'tiers', amount_cents = NULL, confirmed = true, \
+               tier_names = ARRAY['Basic', 'Plus'], tier_cents = ARRAY[10000, 80000]::bigint[] \
+               WHERE job_id = $1";
+    sqlx::query(sql)
+        .bind(x.job)
+        .execute(&pool)
+        .await
+        .expect("packages");
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let token = quote_token(&pool, x.job).await;
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let (path, card) = (
+        format!("/q/{token}"),
+        format!("/q/{token}?choose=1#quote-1"),
+    );
+    for forged in [package(0, "Basic", 8_000), package(5, "Basic", 10_000)] {
+        let at = (&Method::POST, path.as_str());
+        let reply = link_refuses(&c, &pool, at, (&jar, &forged), (303, None)).await;
+        assert_eq!(reply.location.as_deref(), Some(card.as_str()), "{forged}");
+        assert!(reply.jar.get("__Host-askhava-tier").is_none(), "{forged}");
+        let fin = format!("/q/{token}/pick");
+        let at = (&Method::POST, fin.as_str());
+        let body = "&quote=1&share=yes";
+        link_refuses(&c, &pool, at, (&jar, body), (200, None)).await;
+    }
+    let good = send(
+        &c.app,
+        (&Method::POST, &path),
+        &jar,
+        &package(0, "Basic", 10_000),
+    )
+    .await;
+    assert_eq!(good.status, 200, "real package reaches the review");
+    assert!(
+        good.jar.get("__Host-askhava-tier").is_some(),
+        "package kept"
+    );
 }
 
 /// TD-SEC-14: `/b/not-a-fit/{object}/{token}` with the actor's live link on another business's
@@ -1421,6 +1480,15 @@ async fn td_sec_14_not_a_fit_foreign_unknown_and_anonymous(pool: PgPool) {
     }
     let good = send(&c.app, (&Method::POST, &path(x.job)), &x.jar, &reason).await;
     assert_eq!(good.status, 200, "own card reached");
+    let sql = "SELECT count(*) FROM ops.not_a_fit_answer WHERE business_id = $1 AND job_id = $2";
+    let q = sqlx::query_scalar::<_, i64>(sql)
+        .bind(x.by.business)
+        .bind(x.job);
+    assert_eq!(
+        q.fetch_one(&pool).await.expect("answers"),
+        1,
+        "own answer stored"
+    );
 }
 
 /// The session `jar` holds, by realm, if any.
