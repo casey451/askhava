@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-08T13:37:52Z by runner 59ff40ac36be (actions).
+Updated 2026-12-08T13:45:10Z by runner 1e23e5e4d9a4 (actions).
 
-**Building: T633 in progress since 12:43Z; 819 of 961 done; week 43% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T633 in progress since 12:43Z; 820 of 961 done; week 43% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 819 of 961 build tasks (owner gates not counted)
+- **Tasks done:** 820 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T633 claimed 12:43Z, lease until 16:37Z
 - **Week:** 43% used, 107.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:28Z, 9 min before this update
+- **Last run:** 13:38Z, 6 min before this update
 - **Keeper:** last ran 13:28Z, next wake 16:13Z
 
 ## Needs attention
 - BLOCKED T222: review_missing on 2494f22503c7 (D-3728): not proven reviewed or worker-made
 (b) a1b6d3d7dca0 T222 review: D-5641 records attempt 12's post-release business-message check (DOC-ONLY): no --worker-agent transcript holds Git's `[claude/task/T222-journeys-full-variants <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 17% but it measures 22%; regenerate
+- Strict plan check red: 12 problem(s) on tasks still to run (+50 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -23,7 +23,7 @@ Updated 2026-12-08T13:37:52Z by runner 59ff40ac36be (actions).
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 12 | 36 min | 13:14Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 5 | 38 min | 11:33Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
 | T413 | J4 waits for its own call-back before checking the digest, a | done | 3 | 47 min | 11:33Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
-| T851 | Journey J2 full core: business sign-up through charge and st | MERGE_PENDING | 9 | 72 min | 11:27Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
+| T851 | Journey J2 full core: business sign-up through charge and st | done | 9 | 72 min | 11:27Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 11 | 22 min | 10:30Z |  |
 | T560 | The pick code step never puts the typed code back in the pag | done | 1 | 64 min | 10:11Z |  |
 | T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 2 | 38 min | 09:58Z |  |
@@ -52,7 +52,6 @@ Updated 2026-12-08T13:37:52Z by runner 59ff40ac36be (actions).
 | T906 | intake: the age stop's job cancel retries after a lost race, | done | 2 | 89 min | 17:23Z | runner smoke red on 5883b55f9eb3 (bash scripts/smoke.sh, D-3530): / test ended_during_create_refunds_late_success_exactl |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 7 | 76 min | 17:19Z |  |
 | T906 | intake: the age stop's job cancel retries after a lost race, | QUEUED | 1 | 90 min | 15:45Z |  |
-| T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 2 | 79 min | 13:40Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -60,7 +59,7 @@ Updated 2026-12-08T13:37:52Z by runner 59ff40ac36be (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 460 of 736 (62.5%) · partial 269 · unstarted 7
-**Tasks merged (throughput only):** 819 of 961
+**Tasks merged (throughput only):** 820 of 961
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -96,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 462 of 482 done
+- stage 5: 463 of 482 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
