@@ -45,7 +45,10 @@ use askhava_businesses::api::{
     AccountStatus, Acting, Checks, Event, NewComplaint, Roles, add_member, add_owner, apply,
     record_complaint,
 };
-use askhava_core::api::{ClientIpPolicy, Guarded, IdSecret, ManualClock, Settings, SystemClock};
+use askhava_core::api::{
+    ClientIpPolicy, Guarded, IdSecret, LinkKind, LinkSalt, ManualClock, Settings, SystemClock,
+    link_token,
+};
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
 use askhava_integration::log_capture;
@@ -1613,5 +1616,96 @@ async fn td_sec_14_homeowner_photo_other_unknown_and_after_card(pool: PgPool) {
         photo_ids(&pool, job).await,
         before,
         "no photo after the card"
+    );
+}
+
+/// A real delete request by `contact` (its received audit row) and its stored link (PRIV-031);
+/// the link's path, its token computed from the stored salt as the email carries it.
+async fn data_link(pool: &PgPool, contact: Uuid) -> String {
+    let mut db = pool.acquire().await.expect("db");
+    let entry = askhava_ops::api::AuditEntry {
+        actor: Actor::Homeowner(contact),
+        action: "portals.data_delete_requested",
+        subject_kind: "privacy.contact",
+        subject_id: contact,
+        change: askhava_ops::api::Change::Action,
+    };
+    let id = askhava_ops::api::audit(&mut db, &entry)
+        .await
+        .expect("request");
+    let salt = LinkSalt::generate().expect("salt");
+    let sql = "INSERT INTO portals.data_request_link (request_id, salt, sent_at) \
+               VALUES ($1, $2, now())";
+    let q = sqlx::query(sql).bind(id).bind(salt.as_bytes().as_slice());
+    q.execute(&mut *db).await.expect("link row");
+    let object = Uuid::from_u128(u128::from(id.unsigned_abs()));
+    let token = link_token(&id_secret(), LinkKind::Action, object, &salt);
+    format!("/help/my-data/{object}/{}", token.as_str())
+}
+
+/// The data links used and the requests confirmed so far.
+async fn data_acted(pool: &PgPool) -> (i64, i64) {
+    let used = "SELECT count(*) FROM portals.data_request_link WHERE used_at IS NOT NULL";
+    let confirmed =
+        "SELECT count(*) FROM ops.audit_log WHERE action LIKE 'portals.data_%_confirmed'";
+    let used = sqlx::query_scalar(used)
+        .fetch_one(pool)
+        .await
+        .expect("used");
+    (
+        used,
+        sqlx::query_scalar(confirmed)
+            .fetch_one(pool)
+            .await
+            .expect("confirmed"),
+    )
+}
+
+/// TD-SEC-14: `/help/my-data/{object}/{token}` with the live link's token on an unknown request,
+/// an unknown token on the live request, a forged last character and a malformed path shows only
+/// the generic ended page, and its `POST` uses no link and confirms nothing; the live link's own
+/// confirm page is the positive control.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_data_link_unknown_forged_and_malformed(pool: PgPool) {
+    let folder = PhotoFolder::new();
+    let c = counted_with(&pool, None, photo_parts(&pool, &folder.0), Router::new());
+    let mut db = pool.acquire().await.expect("db");
+    let job = create(&mut db, now(), false, Actor::System)
+        .await
+        .expect("job");
+    drop(db);
+    let (contact, _) = her_request_ids(&pool, job, "+19285550179").await;
+    let live = data_link(&pool, contact).await;
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let good = send(&c.app, (&Method::GET, &live), &jar, "").await;
+    assert_eq!(good.status, 200, "live data link control");
+    assert!(
+        good.text.contains("method=\"post\""),
+        "live link offers its confirm"
+    );
+    let (object, token) = live
+        .trim_start_matches("/help/my-data/")
+        .split_once('/')
+        .expect("path");
+    let last = if live.ends_with('0') { "1" } else { "0" };
+    let cells = [
+        format!("/help/my-data/{}/{token}", Uuid::from_u128(0x0633)),
+        format!("/help/my-data/{object}/{UNKNOWN_LINK}"),
+        format!("{}{last}", &live[..live.len() - 1]),
+        "/help/my-data/not-a-request/NOT-A-TOKEN".to_owned(),
+    ];
+    for path in &cells {
+        let page = link_refuses(&c, &pool, (&Method::GET, path), (&jar, ""), (200, None)).await;
+        assert!(page.text.contains("<html"), "generic page control");
+        assert!(
+            !page.text.contains("method=\"post\""),
+            "dead link offers no confirm"
+        );
+        link_refuses(&c, &pool, (&Method::POST, path), (&jar, ""), (404, None)).await;
+    }
+    assert_eq!(
+        data_acted(&pool).await,
+        (0, 0),
+        "no link used, nothing confirmed"
     );
 }
