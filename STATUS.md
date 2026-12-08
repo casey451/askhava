@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T04:46:52Z by runner b05ff704c0ab (actions).
+Updated 2026-12-08T04:47:37Z by runner b05ff704c0ab (actions).
 
-**Building: T973 in progress since 03:59Z; 815 of 957 done; week 37% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T633 in progress since 04:22Z; 815 of 957 done; week 37% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 815 of 957 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T973 claimed 03:59Z, lease until 07:19Z; lane 2: T633 claimed 04:22Z, lease until 07:45Z
+- **Lane:** lane 2: T633 claimed 04:22Z, lease until 07:45Z
 - **Week:** 37% used, 119.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:46Z, 0 min before this update
+- **Last run:** 04:46Z, 1 min before this update
 - **Keeper:** last ran 03:50Z, next wake 09:30Z
 
 ## Needs attention
@@ -20,6 +20,7 @@ Updated 2026-12-08T04:46:52Z by runner b05ff704c0ab (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T973 | Each late e2e journey runs on its own database and clock in  | MERGE_PENDING | 1 | 46 min | 04:46Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 8 | 42 min | 03:35Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 3 | 37 min | 03:29Z | session ended without handing in / re-queued after plan fix D-6862: D-6862 merged (#1937): D-6857's attempt (IMPL-BJ dra |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 10 | 44 min | 02:38Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
@@ -99,8 +100,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T973 (lease until 2026-12-08T07:19:08Z)
+- nothing
 - lane 2: T633 (lease until 2026-12-08T07:45:50Z)
 
 ## Last usage reading
-- {"task": "T633", "at": "2026-12-08T03:29:18Z", "cache_creation_input_tokens": 331032, "output_tokens": 80560, "cache_read_input_tokens": 12886113, "input_tokens": 269}
+- {"task": "T973", "at": "2026-12-08T04:46:47Z", "cache_read_input_tokens": 2843702, "cache_creation_input_tokens": 95347, "input_tokens": 114, "output_tokens": 24281}
