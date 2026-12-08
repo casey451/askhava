@@ -16226,3 +16226,4 @@
 - 2026-12-08T15:06:32Z runner ca14651344ba (actions): {"T965": "QUEUED -> IN_PROGRESS"}; T965 estimated 928k tokens (calibrated); week has 102.3M left (no five-hour budget, D-3056) after 3.7M still running in another lane (session_reading 2026-12-08T14:15:35Z (week)); claimed
 - 2026-12-08T15:07:08Z runner ca14651344ba (actions): {}
 - 2026-12-08T15:07:57Z runner 197bfbf2197a (actions): {}
+- 2026-12-08T15:08:07Z runner 197bfbf2197a (actions): {"T222": "IN_PROGRESS -> BLOCKED"}

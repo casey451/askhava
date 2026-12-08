@@ -1,26 +1,31 @@
 # Ask Hava build status
 
-Updated 2026-12-08T15:07:57Z by runner 197bfbf2197a (actions).
+Updated 2026-12-08T15:08:07Z by runner 197bfbf2197a (actions).
 
 **Building: T853 in progress since 14:29Z; 821 of 961 done; week 44% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 821 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T853 claimed 14:29Z, lease until 17:49Z; lane 2: T222 claimed 14:25Z, lease until 18:04Z; lane 3: T965 claimed 15:05Z, lease until 18:05Z
+- **Lane:** lane 1: T853 claimed 14:29Z, lease until 17:49Z; lane 3: T965 claimed 15:05Z, lease until 18:05Z
 - **Week:** 44% used, 102.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 15:07Z, 0 min before this update
 - **Keeper:** last ran 14:18Z, next wake 14:38Z
 
 ## Needs attention
+- BLOCKED T222: Reviewer 2 at head 197bfbf2197a91c7cabd0ebd11dafd51b4261394 still FINDINGS:
+1. tests/e2e/j1_full.ts:645-651 (settled, JOB-017 second DONE adds nothing): snapshot misses ops.audit_log rows for the job (jobs.check_in_answer, followups.rs:230, flag_inputs.rs:80-85) and messaging.email_outbox rows whose subject_ids include the job or pick. Fix: add both to the settled string and update D-5642 item (8).
+2. tests/e2e/j1_full.ts:583 (REMINDER, D-6333 M02 first reminder): pattern also accepts "Last reminder: job" (confirm_reminders.rs:251). Fix: match only /: Reminder: accept job \d+ by /.
+Fixes 1,3,4(partly),5 of reviewer 1 verified fixed.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 15 problem(s) on tasks still to run (+50 on DONE tasks); first: T222: stored context_pct 17% but it measures 28%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 13 | 40 min | 15:05Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | QUEUED | 1 | 22 min | 14:13Z | Reviewer 2 on head d211ee18ee375ec96c115ee265406bfc180c233b: FINDINGS. / F1 tests/e2e/j2_full_variants.spec.ts:182-190 a |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | done | 6 | 62 min | 13:45Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 12 | 36 min | 13:14Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 12 | 36 min | 13:14Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 5 | 38 min | 11:33Z |  |
 | T413 | J4 waits for its own call-back before checking the digest, a | done | 3 | 47 min | 11:33Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
 | T851 | Journey J2 full core: business sign-up through charge and st | done | 9 | 72 min | 11:27Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
@@ -103,8 +108,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T853 (lease until 2026-12-08T17:49:38Z)
-- lane 2: T222 (lease until 2026-12-08T18:04:14Z)
 - lane 3: T965 (lease until 2026-12-08T18:05:26Z)
 
 ## Last usage reading
-- {"task": "T853", "at": "2026-12-08T14:13:04Z", "input_tokens": 125, "cache_creation_input_tokens": 191546, "cache_read_input_tokens": 2642282, "output_tokens": 32919}
+- {"task": "T222", "at": "2026-12-08T15:05:35Z", "output_tokens": 52946, "input_tokens": 237, "cache_read_input_tokens": 6501360, "cache_creation_input_tokens": 250003}
