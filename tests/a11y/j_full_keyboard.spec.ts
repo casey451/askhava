@@ -19,11 +19,18 @@ interface Focus { index: number; next: number; name: string; problems: string[] 
 /** Where focus is: its place among the tabbable controls, where Tab must move it, and any A11Y-005 problem. Runs in the page. */
 function focusReport(targets: string): Focus {
   // A radio group is one Tab stop: its checked button, so an unchecked one beside it is skipped.
-  const groupStop = (t: HTMLElement): boolean =>
-    !(t instanceof HTMLInputElement && t.type === "radio" && !t.checked && (t.form ?? document).querySelector(`input[type=radio][name="${t.name}"]:checked`) !== null);
-  const tabbable = Array.from(document.querySelectorAll<HTMLElement>(targets)).filter(
-    (t) => t.tabIndex >= 0 && !t.hasAttribute("disabled") && t.getClientRects().length > 0 && groupStop(t),
+  // With nothing checked, Tab enters at the first radio going forward and the last going back.
+  const visible = Array.from(document.querySelectorAll<HTMLElement>(targets)).filter(
+    (t) => t.tabIndex >= 0 && !t.hasAttribute("disabled") && t.getClientRects().length > 0,
   );
+  const group = (t: HTMLInputElement): HTMLInputElement[] =>
+    visible.filter((o): o is HTMLInputElement => o instanceof HTMLInputElement && o.type === "radio" && o.name === t.name && o.form === t.form);
+  const stopsIn = (t: HTMLElement): boolean => {
+    if (!(t instanceof HTMLInputElement && t.type === "radio")) return true;
+    const all = group(t);
+    return all.some((o) => o.checked) ? t.checked : t === all[0];
+  };
+  const tabbable = visible.filter(stopsIn);
   const el = document.activeElement as HTMLElement | null;
   if (el === null || el === document.body) return { index: -1, next: tabbable.length > 0 ? 0 : -1, name: "", problems: [] };
   const index = tabbable.indexOf(el);
@@ -110,18 +117,13 @@ async function starts(phone: string): Promise<string[]> {
   return data.attempts.filter((a) => a.operation === "start").map((a) => a.channel);
 }
 
-/** D-6816: the core expects the reach form; land it via the actual call offer first. */
-async function callOffer(page: Page, phone: string, before: string[]): Promise<void> {
+/** D-6816: the landed pick page offers the call; the shared steps press the offer themselves. */
+async function callOffered(page: Page, phone: string, before: string[]): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Finish your pick for request \d+$/);
   await expect(page.locator("#code")).toHaveCount(0);
-  const offer = page.getByRole("button", { name: "Call me with the code instead" });
-  await expect(offer).toBeVisible();
+  await expect(page.getByRole("button", { name: "Call me with the code instead" })).toBeVisible();
   expect(await starts(phone)).toEqual(before);
   await axeOnce(page);
-  await j1.KEYBOARD.press(offer);
-  await expect(page.getByText("We called your phone with a 6-digit code")).toBeVisible();
-  await expect(page.locator("#code")).toBeVisible();
-  expect((await starts(phone)).slice(before.length)).toEqual(["call"]);
 }
 
 /** Decorate, do not replace, T222's exported editing and activation driver. */
@@ -140,8 +142,17 @@ async function rejectedQuote(j: j1.Journey, submit: Locator): Promise<void> {
 }
 
 function keyboard(phone: string, ip: string, diagnostic?: j1.Journey): Driver {
+  let owed: { before: string[] } | null = null;
+  // The shared step's own call press must have started exactly one Verify call.
+  const settle = async (): Promise<void> => {
+    if (owed === null) return;
+    const { before } = owed;
+    owed = null;
+    expect((await starts(phone)).slice(before.length)).toEqual(["call"]);
+  };
   return {
     async press(target) {
+      await settle();
       const page = target.page();
       await axeOnce(page);
       const final = await target.getAttribute("id") === "final-pick" && await page.locator("#share").isChecked();
@@ -151,15 +162,20 @@ function keyboard(phone: string, ip: string, diagnostic?: j1.Journey): Driver {
       }
       if (diagnostic && /^Send quote for job \d+$/.test((await target.textContent() ?? "").trim())) await rejectedQuote(diagnostic, target);
       await j1.KEYBOARD.press(target);
-      if (final) await callOffer(page, phone, before);
+      if (final) {
+        await callOffered(page, phone, before);
+        owed = { before };
+      }
       // Do not move focus after submit: core asserts the real error/result autofocus.
       // Scan the landed form before its next action, and terminal pages explicitly.
     },
     async choose(target) {
+      await settle();
       await axeOnce(target.page());
       await j1.KEYBOARD.choose(target);
     },
     async type(target, value) {
+      await settle();
       await axeOnce(target.page());
       await j1.KEYBOARD.type(target, value);
       await expect(target).toBeFocused();
