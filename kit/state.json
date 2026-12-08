@@ -83077,6 +83077,11 @@
      "at": "2026-12-08T19:32:09Z",
      "attempt": 2,
      "note": "hand-in; done: findings 1 and 4 fixed, transcript corrections, D-6912, committed d13e1899ac, prehandin green; next: report PLAN GAP j1_full.ts j2_full.ts; tests: spec 7 pass 2 fail (journeys); turns: "
+    },
+    {
+     "at": "2026-12-08T19:34:14Z",
+     "attempt": 2,
+     "note": "worker returned PLAN GAP; done: spec fixes 1 and 4 committed d13e1899ac; next: reviewer confirms gap, then --after plan_gap; tests: spec 7 pass 2 fail; turns: n/a"
     }
    ],
    "last_failure": "Reviewer 2 (head 3e985656b681e22fc04cbad769e1744629d47a7f) FINDINGS:\n1. tests/e2e/j1_j2_web_email.spec.ts:262 and :76: setExtraHTTPHeaders replaces all extra headers; j2.signup (tests/e2e/j2_full.ts:300) and the spec's driver drop x-request-id, so J2's preProof captureLog throws \"expected log activity missing\". Re-send x-request-id after j2.signup/j2.activate and keep it at line 76.\n2. j2.pay captureStage(PICKED) (tests/e2e/j2_full.ts:265, :533, :553-557) requires \"route\":\"/webhooks/twilio/sms\" in the keyed-web log; the web-and-email J2 never posts there, so J2 fails in j2.pay. D-6911 understates this (says only J1 web run affected).\n3. j1.pay capturePreRelease (tests/e2e/j1_full.ts:560, webMarker :715) needs the private proofState trace (not exported, :91-100) sent only by postForm; the spec's UUID differs, so J1 web run always fails. Genuine cross-task gap (T222 j1_full.ts, T851 j2_full.ts): smallest plan change is j1_full.ts exporting its trace or pay/capturePreRelease accepting a web marker, and j2_full.ts captureStage accepting the keyed-web activity marker for the web channel; T533 then depends on both. Worker should have stopped with PLAN GAP (kit/prompts/T533.md:113) instead of landing a red journey.\n4. Spec line 342: vault sentinel phone/email copied from inputs, not read back; read the stored phone as j1_full.ts:readVault does.",
@@ -165064,7 +165069,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T19:33:19Z",
+ "updated_at": "2026-12-08T19:34:15Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -165162,7 +165167,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "93b0614b32be5006bf753fc3b10e5b8f568d4dcb",
+ "runner_sha": "d13e1899ac7364da56046cb84d875c929aabbddf",
  "starter": "actions",
  "smoke_runs": [
   {
