@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T15:29:11Z by runner ca14651344ba (manual).
+Updated 2026-12-08T15:29:25Z by runner dc24bb337ce9 (actions).
 
 **Building: T965 in progress since 15:05Z; 821 of 961 done; week 45% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-08T15:29:11Z by runner ca14651344ba (manual).
 - **Lane:** lane 3: T965 claimed 15:05Z, lease until 18:24Z
 - **Week:** 45% used, 102.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 15:29Z, 0 min before this update
-- **Keeper:** last ran 15:18Z, next wake 17:51Z
+- **Keeper:** last ran 15:29Z, next wake 18:26Z
 
 ## Needs attention
 - BLOCKED T222: Reviewer 2 at head 197bfbf2197a91c7cabd0ebd11dafd51b4261394 still FINDINGS:
@@ -17,7 +17,7 @@ Updated 2026-12-08T15:29:11Z by runner ca14651344ba (manual).
 2. tests/e2e/j1_full.ts:583 (REMINDER, D-6333 M02 first reminder): pattern also accepts "Last reminder: job" (confirm_reminders.rs:251). Fix: match only /: Reminder: accept job \d+ by /.
 Fixes 1,3,4(partly),5 of reviewer 1 verified fixed.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 14 problem(s) on tasks still to run (+51 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
+- Strict plan check red: 12 problem(s) on tasks still to run (+50 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -64,28 +64,28 @@ Fixes 1,3,4(partly),5 of reviewer 1 verified fixed.
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 450 of 736 (61.1%) · partial 279 · unstarted 7
+**Requirements verified:** 460 of 736 (62.5%) · partial 269 · unstarted 7
 **Tasks merged (throughput only):** 821 of 961
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 28 | 7 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
-| businesses | 34 | 23 | 1 | 58 |
-| calls | 15 | 10 | 0 | 25 |
+| businesses | 36 | 21 | 1 | 58 |
+| calls | 17 | 8 | 0 | 25 |
 | consent | 27 | 8 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 23 | 21 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 26 | 2 | 0 | 28 |
+| lifecycle | 27 | 1 | 0 | 28 |
 | messaging | 28 | 17 | 0 | 45 |
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 26 | 30 | 0 | 56 |
+| quotes-pick | 29 | 27 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 22 | 31 | 2 | 55 |
+| security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
