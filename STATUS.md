@@ -1,26 +1,26 @@
 # Ask Hava build status
 
-Updated 2026-12-08T18:13:05Z by runner 6925ad674a38 (actions).
+Updated 2026-12-08T18:14:32Z by runner 54f498627c65 (actions).
 
-**Idle since 18:11Z; 821 of 961 done; week 46% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 18:11Z; 822 of 961 done; week 46% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 821 of 961 build tasks (owner gates not counted)
+- **Tasks done:** 822 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 18:11Z (no task in progress)
 - **Week:** 46% used, 98.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:12Z, 0 min before this update
+- **Last run:** 18:13Z, 1 min before this update
 - **Keeper:** last ran 17:39Z, next wake 20:32Z
 
 ## Needs attention
 - BLOCKED T853: over budget: Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-037, PICK-046 failed before the fixes; FEE-012 and FEE-010 not seen; fixes never re-run. Port 4010 held by leftover stand-ins; free it, then run bash scripts/e2e_late.sh tests/e2e/j2_full_variants.spec.ts, then both prehandin scripts.; split the task or fix the plan, then run `python3 -m runner --requeue T853 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 14 problem(s) on tasks still to run (+51 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+52 on DONE tasks); first: T533: stored context_pct 8% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | MERGE_PENDING | 2 | 65 min | 18:11Z | Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab. / 1. tests/integration/tests/browse |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | MERGE_PENDING | 14 | 47 min | 17:22Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | done | 14 | 47 min | 17:22Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | BLOCKED | 3 | 27 min | 17:07Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
 | T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | BLOCKED | 1 | 33 min | 15:38Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 2 | 57 min | 15:26Z |  |
@@ -61,16 +61,16 @@ Updated 2026-12-08T18:13:05Z by runner 6925ad674a38 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 460 of 736 (62.5%) · partial 269 · unstarted 7
-**Tasks merged (throughput only):** 821 of 961
+**Requirements verified:** 466 of 736 (63.3%) · partial 263 · unstarted 7
+**Tasks merged (throughput only):** 822 of 961
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 28 | 7 | 0 | 35 |
+| accessibility | 29 | 6 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
-| businesses | 36 | 21 | 1 | 58 |
-| calls | 17 | 8 | 0 | 25 |
-| consent | 27 | 8 | 0 | 35 |
+| businesses | 38 | 19 | 1 | 58 |
+| calls | 19 | 6 | 0 | 25 |
+| consent | 28 | 7 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 23 | 21 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
@@ -98,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 464 of 482 done
+- stage 5: 465 of 482 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
