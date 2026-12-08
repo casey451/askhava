@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-08T00:25:12Z by runner 432550cf071b (actions).
+Updated 2026-12-08T00:33:08Z by runner 0fc2b2e885e8 (actions).
 
 **Building: T222 in progress since 23:55Z; 814 of 955 done; week 34% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 814 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 23:55Z, lease until 03:25Z; lane 2: T851 claimed 00:02Z, lease until 03:12Z
+- **Lane:** lane 1: T222 claimed 23:55Z, lease until 03:25Z; lane 2: T851 claimed 00:02Z, lease until 03:33Z
 - **Week:** 34% used, 123.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:14Z, 11 min before this update
+- **Last run:** 00:25Z, 7 min before this update
 - **Keeper:** last ran 00:06Z, next wake 02:59Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 14 problem(s) on tasks still to run (+48 on DONE tasks); first: T222: stored context_pct 17% but it measures 27%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+48 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -98,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T222 (lease until 2026-12-08T03:25:12Z)
-- lane 2: T851 (lease until 2026-12-08T03:12:30Z)
+- lane 2: T851 (lease until 2026-12-08T03:33:08Z)
 
 ## Last usage reading
 - {"task": "T548", "at": "2026-12-07T23:50:30Z", "input_tokens": 212, "output_tokens": 59066, "cache_read_input_tokens": 7278774, "cache_creation_input_tokens": 274505}
