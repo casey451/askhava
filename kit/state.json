@@ -21605,7 +21605,8 @@
     "T957",
     "T994",
     "T567",
-    "T568"
+    "T568",
+    "T973"
    ],
    "status": "BLOCKED",
    "attempts": 10,
@@ -27101,7 +27102,8 @@
     "T967",
     "T968",
     "T969",
-    "T970"
+    "T970",
+    "T973"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -82834,7 +82836,8 @@
     "T535",
     "T840",
     "T863",
-    "T956"
+    "T956",
+    "T973"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -82847,7 +82850,8 @@
    "deps": [
     "T222",
     "T536",
-    "T851"
+    "T851",
+    "T973"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -128930,7 +128934,8 @@
     "T955",
     "T994",
     "T567",
-    "T568"
+    "T568",
+    "T973"
    ],
    "status": "BLOCKED",
    "attempts": 8,
@@ -129273,7 +129278,8 @@
   {
    "id": "T852",
    "deps": [
-    "T222"
+    "T222",
+    "T973"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -129288,7 +129294,8 @@
     "T920",
     "T547",
     "T567",
-    "T579"
+    "T579",
+    "T973"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -148214,7 +148221,8 @@
     "T222",
     "T850",
     "T851",
-    "T941"
+    "T941",
+    "T973"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -148226,7 +148234,8 @@
    "id": "T968",
    "deps": [
     "T853",
-    "T970"
+    "T970",
+    "T973"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -148239,7 +148248,8 @@
    "deps": [
     "T118",
     "T119",
-    "T970"
+    "T970",
+    "T973"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -152750,7 +152760,8 @@
     "T222",
     "T850",
     "T851",
-    "T941"
+    "T941",
+    "T973"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -152767,6 +152778,22 @@
    "status": "QUEUED",
    "attempts": 0,
    "slug": "browser-tamper-rest",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T973",
+   "deps": [
+    "T119",
+    "T536",
+    "T832",
+    "T834",
+    "T836",
+    "T954"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "e2e-late-isolation",
    "type": "harness",
    "stage": "5"
   }
@@ -162960,7 +162987,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T03:51:14Z",
+ "updated_at": "2026-12-08T03:59:57Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -163059,7 +163086,7 @@
   ]
  },
  "runner_sha": "be4f838fbaed3751a943530aad55d087f4f456b8",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "26176813e18d1209d91679f18b5eee15030ebe6c",
