@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T16:37:24Z by runner 2d0e56ce7a9d (actions).
+Updated 2026-12-08T16:40:25Z by runner 276ce79e5ff3 (actions).
 
-**Building: T222 in progress since 16:35Z; 821 of 961 done; week 46% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T853 in progress since 16:40Z; 821 of 961 done; week 46% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 821 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T222 claimed 16:35Z, lease until 19:37Z
-- **Week:** 46% used, 102.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:36Z, 1 min before this update
+- **Lane:** lane 1: T853 claimed 16:40Z, lease until 19:40Z; lane 2: T222 claimed 16:35Z, lease until 19:37Z
+- **Week:** 46% used, 99.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 16:38Z, 2 min before this update
 - **Keeper:** last ran 16:30Z, next wake 16:50Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-08T16:37:24Z by runner 2d0e56ce7a9d (actions).
 2. tests/integration/tests/browser_tamper.rs:2035 (keyed_pick_cancelled, called at :1964): Verify double send count not asserted after cancelled-job cells; assert verify.0 is still 1.
 Worker work otherwise complete: 65 browser_tamper tests pass, prehandin green.; split the task or fix the plan, then run `python3 -m runner --requeue T965 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 17 problem(s) on tasks still to run (+51 on DONE tasks); first: T222: stored context_pct 17% but it measures 28%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+51 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -93,7 +93,7 @@ Worker work otherwise complete: 65 browser_tamper tests pass, prehandin green.; 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-08T16:29:56Z (week)): week: 92.0M used, 102.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-24T08:48:07Z.
+- Pacing (session_reading 2026-12-08T16:29:56Z (week)): week: 94.8M used, 99.2M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-24T08:53:00Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -108,7 +108,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T853 (lease until 2026-12-08T19:40:13Z)
 - lane 2: T222 (lease until 2026-12-08T19:37:24Z)
 
 ## Last usage reading
