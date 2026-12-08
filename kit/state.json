@@ -83121,8 +83121,8 @@
     "T851",
     "T973"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "journeys-full-keyboard",
    "type": "build",
    "stage": "5",
@@ -83135,10 +83135,6 @@
     6920,
     6921
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-08T19:19:59Z",
@@ -83159,6 +83155,32 @@
      "at": "2026-12-08T19:28:41Z",
      "attempt": 1,
      "note": "fix round done; done: fix committed; next: suites then reviewer 2; tests: tsc ok; turns: 3"
+    }
+   ],
+   "last_failure": "Reviewer 2 on head 93b0614b32be5006bf753fc3b10e5b8f568d4dcb: REVIEW-VERDICT: FINDINGS.\ntests/a11y/j_full_keyboard.spec.ts:155 (with :146-152): the check that one Verify call started (starts(...) == [\"call\"]) runs via settle() at the start of the driver's next press/choose/type, which is before the shared step's own call-offer press (j1_full.ts:506, j2_full.ts:184), so it sees [] and fails J1 and J2 every time. Fix: in press, take owed before pressing, run j1.KEYBOARD.press(target), then assert slice(before.length) == [\"call\"] (ideally also check the target is the call-offer button); choose/type may keep the check as a backstop. Round-1 findings: double press fixed, radio-group Tab stop (finding 2) fixed.",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-sonnet-5-5",
+     "model_evidence_count": 38,
+     "head_sha": "93b0614b32be5006bf753fc3b10e5b8f568d4dcb",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-08T19:06:27Z",
+     "ended_at": "2026-12-08T19:31:03Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 939392,
+       "turns": 27
+      },
+      "reviewer": {
+       "tokens": 1687223,
+       "turns": 34
+      }
+     }
     }
    ],
    "wip": {
@@ -154752,12 +154774,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T967",
-   "at": "2026-12-08T19:10:51Z",
-   "cache_creation_input_tokens": 235922,
-   "cache_read_input_tokens": 6913441,
-   "input_tokens": 240,
-   "output_tokens": 72783
+   "task": "T532",
+   "at": "2026-12-08T19:31:03Z",
+   "cache_read_input_tokens": 2462069,
+   "input_tokens": 119,
+   "cache_creation_input_tokens": 140328,
+   "output_tokens": 24099
   },
   "source": "session_reading 2026-12-08T19:13:06Z (week)",
   "by_task": {
@@ -165011,17 +165033,27 @@
    },
    "T532": {
     "estimated_bytes": 813570,
-    "estimated_tokens": 954516
+    "estimated_tokens": 954516,
+    "usage_counting": "message_id",
+    "cache_read_input_tokens": 2462069,
+    "input_tokens": 119,
+    "cache_creation_input_tokens": 140328,
+    "output_tokens": 24099,
+    "worker_tokens": 939392,
+    "worker_turns": 27,
+    "reviewer_tokens": 1687223,
+    "reviewer_turns": 34,
+    "last_model": "claude-sonnet-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-08T18:47:21Z",
-    "tokens": 1717807
+    "tokens": 2128559
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 105949221
+    "tokens": 106359973
    }
   },
   "session_reading": {
@@ -165032,7 +165064,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T19:32:24Z",
+ "updated_at": "2026-12-08T19:32:31Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
