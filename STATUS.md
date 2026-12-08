@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T10:05:05Z by runner 0507bdd9f57d (actions).
+Updated 2026-12-08T10:07:45Z by runner 59114321e00c (actions).
 
-**Building: T560 in progress since 09:06Z; 816 of 961 done; week 41% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T560 in progress since 09:06Z; 817 of 961 done; week 41% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 816 of 961 build tasks (owner gates not counted)
+- **Tasks done:** 817 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T560 claimed 09:06Z, lease until 13:05Z
 - **Week:** 41% used, 112.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:02Z, 2 min before this update
+- **Last run:** 10:06Z, 1 min before this update
 - **Keeper:** last ran 10:01Z, next wake 10:21Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-08T10:05:05Z by runner 0507bdd9f57d (actions).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 2 | 38 min | 09:58Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
-| T974 | The runner's WIP guard matches tamper only as a whole word,  | MERGE_PENDING | 1 | 45 min | 09:53Z |  |
+| T974 | The runner's WIP guard matches tamper only as a whole word,  | done | 1 | 45 min | 09:53Z |  |
 | T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 1 | 52 min | 09:10Z |  |
 | T973 | Each late e2e journey runs on its own database and clock in  | done | 3 | 49 min | 07:59Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 2 | 49 min | 06:17Z |  |
@@ -56,7 +56,7 @@ Updated 2026-12-08T10:05:05Z by runner 0507bdd9f57d (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 460 of 736 (62.5%) · partial 269 · unstarted 7
-**Tasks merged (throughput only):** 816 of 961
+**Tasks merged (throughput only):** 817 of 961
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -92,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 459 of 482 done
+- stage 5: 460 of 482 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
