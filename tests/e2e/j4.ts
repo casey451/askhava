@@ -284,6 +284,9 @@ export async function step2Suspension(j: J4): Promise<void> {
   expect((await j.control.sentTexts()).filter((m) => m.body === later.body)).toEqual([]);
   await webRequest(j, j.web.gas, "The kitchen faucet drips all night.");
   await safety(j, "I smell gas in the kitchen near the stove.");
+  const gas = contactOf(j.web.gas);
+  await expect.poll(() => psql(`SELECT count(*) FROM ops.alert WHERE kind = 'messaging.call_back_due' AND subject_kind = 'privacy.contact'
+    AND subject_id = '${gas}' AND resolved_at IS NULL`), { timeout: 30_000, message: "TXT-023: the worker's paused_safety call-back before the digest (D-6873)" }).toBe("1");
   await j.page.goto(`${BASE}/`);
   await expect(j.page.getByRole("status").and(j.page.locator(".site-banner"))).toBeVisible();
   await ownerHome(j.page, j.drive);
