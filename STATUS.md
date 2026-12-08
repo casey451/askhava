@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T18:44:46Z by runner 3e985656b681 (actions).
+Updated 2026-12-08T18:45:46Z by runner 54f498627c65 (manual).
 
 **Building: T533 in progress since 18:31Z; 822 of 961 done; week 47% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,14 @@ Updated 2026-12-08T18:44:46Z by runner 3e985656b681 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T533 claimed 18:31Z, lease until 21:44Z; lane 2: T967 claimed 18:14Z, lease until 21:43Z
 - **Week:** 47% used, 97.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:44Z, 0 min before this update
+- **Last run:** 18:45Z, 0 min before this update
 - **Keeper:** last ran 18:31Z, next wake 18:51Z
 
 ## Needs attention
+- CLAIMS STOPPED: nightly success on 29bfd3826ca2, failures_since_green 0; no stage passed its exit test
 - BLOCKED T853: over budget: Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-037, PICK-046 failed before the fixes; FEE-012 and FEE-010 not seen; fixes never re-run. Port 4010 held by leftover stand-ins; free it, then run bash scripts/e2e_late.sh tests/e2e/j2_full_variants.spec.ts, then both prehandin scripts.; split the task or fix the plan, then run `python3 -m runner --requeue T853 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 15 problem(s) on tasks still to run (+52 on DONE tasks); first: T533: stored context_pct 8% but it measures 27%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+52 on DONE tasks); first: T533: stored context_pct 8% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -61,31 +62,31 @@ Updated 2026-12-08T18:44:46Z by runner 3e985656b681 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 466 of 736 (63.3%) · partial 263 · unstarted 7
+**Requirements verified:** 0 of 736 (0.0%) · partial 729 · unstarted 7
 **Tasks merged (throughput only):** 822 of 961
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
-| ai | 12 | 14 | 3 | 29 |
-| businesses | 38 | 19 | 1 | 58 |
-| calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 23 | 21 | 0 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
-| licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 28 | 17 | 0 | 45 |
-| ops-recovery | 29 | 24 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 29 | 27 | 0 | 56 |
-| recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 29 | 2 | 55 |
-| terms | 34 | 1 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| accessibility | 0 | 35 | 0 | 35 |
+| ai | 0 | 26 | 3 | 29 |
+| businesses | 0 | 57 | 1 | 58 |
+| calls | 0 | 25 | 0 | 25 |
+| consent | 0 | 35 | 0 | 35 |
+| fees | 0 | 52 | 0 | 52 |
+| intake | 0 | 44 | 0 | 44 |
+| job-cards | 0 | 24 | 0 | 24 |
+| licensing | 0 | 48 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 0 | 45 | 0 | 45 |
+| ops-recovery | 0 | 53 | 1 | 54 |
+| privacy | 0 | 31 | 0 | 31 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 0 | 56 | 0 | 56 |
+| recurring | 0 | 11 | 0 | 11 |
+| security | 0 | 53 | 2 | 55 |
+| terms | 0 | 35 | 0 | 35 |
+| website | 0 | 30 | 0 | 30 |
+| wording | 0 | 32 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
