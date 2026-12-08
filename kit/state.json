@@ -128963,7 +128963,7 @@
     "T568",
     "T973"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 8,
    "slug": "journey-j2-full-core",
    "type": "build",
@@ -128977,8 +128977,8 @@
     6487,
     6488
    ],
-   "reason": "session ended without handing in",
-   "last_failure": "T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486). Not done: green full e2e run with j2_full passing, bash scripts/prehandin.sh and --ally rerun (Cargo.lock changed). Local setup: npm ci, npx playwright install chromium, npm run build (do not commit app/portals/static/*.js), recreate askhava_ci via DATABASE_URL.\nre-queued after plan fix D-6859: D-6859 merged (#1935): attempt 8 continues from claude/wip/T851-a7 (321b283, merge-tree clean on 603cabd)",
+   "reason": null,
+   "last_failure": "T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486). Not done: green full e2e run with j2_full passing, bash scripts/prehandin.sh and --ally rerun (Cargo.lock changed). Local setup: npm ci, npx playwright install chromium, npm run build (do not commit app/portals/static/*.js), recreate askhava_ci via DATABASE_URL.\nre-queued after plan fix D-6859: D-6859 merged (#1935): attempt 8 continues from claude/wip/T851-a7 (321b283, merge-tree clean on 603cabd)\nre-queued after plan fix D-6884: D-6884 merged (#1945): T973 DONE; restore the D-6861 attempt's files over the stopped WIP, then run the journey through scripts/e2e_late.sh",
    "history": [
     {
      "attempt": 1,
@@ -129265,6 +129265,19 @@
      "plan_head": "603cabd258dc594108c21d903d7d2ae248574845",
      "plan_then": "08742157820e59525b6802ac870c320cb8f9591147d68f7674cc18e36302f911",
      "plan_now": "aa6185fe43d0b869d041794bcca508c9ad91d48d688a8e373a68ddd8847435f1"
+    },
+    {
+     "at": "2026-12-08T09:29:07Z",
+     "reason": "D-6884 merged (#1945): T973 DONE; restore the D-6861 attempt's files over the stopped WIP, then run the journey through scripts/e2e_late.sh",
+     "by": "manual-4d848174c37e",
+     "was": "session ended without handing in",
+     "attempts": 8,
+     "plan_fix": "D-6884",
+     "plan_since": "2026-12-08T02:53:23Z",
+     "plan_base": "603cabd258dc594108c21d903d7d2ae248574845",
+     "plan_head": "59114321e00c07a9c45c4da2b3925c57d0a7a55c",
+     "plan_then": "aa6185fe43d0b869d041794bcca508c9ad91d48d688a8e373a68ddd8847435f1",
+     "plan_now": "72426d6995a58fdbc6519fe01534e58ed437e780421eaa416b342106d4ebb3d8"
     }
    ],
    "progress": [
@@ -163538,7 +163551,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T09:28:41Z",
+ "updated_at": "2026-12-08T09:29:07Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
