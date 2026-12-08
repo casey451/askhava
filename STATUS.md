@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T16:36:08Z by runner 276ce79e5ff3 (actions).
+Updated 2026-12-08T16:37:24Z by runner 2d0e56ce7a9d (actions).
 
 **Building: T222 in progress since 16:35Z; 821 of 961 done; week 46% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 821 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T222 claimed 16:35Z, lease until 19:35Z
+- **Lane:** lane 2: T222 claimed 16:35Z, lease until 19:37Z
 - **Week:** 46% used, 102.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:32Z, 3 min before this update
+- **Last run:** 16:36Z, 1 min before this update
 - **Keeper:** last ran 16:30Z, next wake 16:50Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-08T16:36:08Z by runner 276ce79e5ff3 (actions).
 2. tests/integration/tests/browser_tamper.rs:2035 (keyed_pick_cancelled, called at :1964): Verify double send count not asserted after cancelled-job cells; assert verify.0 is still 1.
 Worker work otherwise complete: 65 browser_tamper tests pass, prehandin green.; split the task or fix the plan, then run `python3 -m runner --requeue T965 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 14 problem(s) on tasks still to run (+51 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
+- Strict plan check red: 17 problem(s) on tasks still to run (+51 on DONE tasks); first: T222: stored context_pct 17% but it measures 28%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -109,7 +109,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T222 (lease until 2026-12-08T19:35:20Z)
+- lane 2: T222 (lease until 2026-12-08T19:37:24Z)
 
 ## Last usage reading
 - {"task": "T965", "at": "2026-12-08T15:38:43Z", "cache_creation_input_tokens": 257901, "input_tokens": 231, "output_tokens": 67429, "cache_read_input_tokens": 14079828}
