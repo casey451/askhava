@@ -32,7 +32,7 @@
 // stand-ins still get no vault key, Twilio token or Stripe or Resend key.
 //
 // T955 (D-6333 M04, D-6459): the worker and both web binaries' stdout and stderr are piped, written
-// on to this process's own streams unchanged, and teed into `<source>.log` in the per-run scratch
+// into `<source>.log` (not echoed to test output) in the per-run scratch
 // directory (`E2E_PROOF_DIR`, run ID `E2E_PROOF_RUN`, not secret), at most `LOG_LIMIT` bytes each;
 // overflow or a stream error writes `<source>.log.incomplete`, which `journey_proof.ts` refuses as
 // evidence. The teardown waits for every child to close, then removes the scratch directory.
@@ -241,28 +241,31 @@ function stop(child: ChildProcess): Promise<void> {
   });
 }
 
-/** T955: tee fake-process output into a bounded scratch file, preserving both output streams. */
+/** T955: capture both fake-process streams in a bounded scratch file without echoing raw values. */
 function tee(child: ChildProcess, scratch: string, source: LogSource): void {
   const path = join(scratch, `${source}.log`);
   writeFileSync(path, "", { mode: 0o600, flag: "wx" });
   let size = 0;
   let incomplete = false;
+  if (child.pid === undefined) throw new Error("missing log process identity");
+  writeFileSync(`${path}.identity`, JSON.stringify({ role: source, pid: child.pid,
+    run: process.env.E2E_PROOF_RUN }), { mode: 0o600, flag: "wx" });
   const fail = (): void => {
     if (!incomplete) writeFileSync(`${path}.incomplete`, "", { mode: 0o600 });
     incomplete = true;
   };
-  const collect = (chunk: Buffer, output: NodeJS.WriteStream): void => {
-    output.write(chunk);
+  const collect = (chunk: Buffer): void => {
     if (incomplete) return;
     if (size + chunk.length > LOG_LIMIT) { fail(); return; }
     try { appendFileSync(path, chunk); size += chunk.length; } catch { fail(); }
   };
   if (child.stdout === null || child.stderr === null) fail();
-  child.stdout?.on("data", (chunk: Buffer) => { collect(chunk, process.stdout); });
-  child.stderr?.on("data", (chunk: Buffer) => { collect(chunk, process.stderr); });
+  child.stdout?.on("data", (chunk: Buffer) => { collect(chunk); });
+  child.stderr?.on("data", (chunk: Buffer) => { collect(chunk); });
   child.stdout?.on("error", fail);
   child.stderr?.on("error", fail);
   child.once("error", fail);
+  child.once("exit", fail);
 }
 
 /**
