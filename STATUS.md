@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T05:26:55Z by runner df943913cdb5 (manual).
+Updated 2026-12-08T05:27:29Z by runner df943913cdb5 (actions).
 
 **Idle since 04:57Z; 815 of 957 done; week 38% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-08T05:26:55Z by runner df943913cdb5 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 04:57Z (no task in progress)
 - **Week:** 38% used, 119.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:24Z, 2 min before this update
+- **Last run:** 05:27Z, 0 min before this update
 - **Keeper:** last ran 05:07Z, next wake 10:47Z
 
 ## Needs attention
@@ -22,7 +22,7 @@ Updated 2026-12-08T05:26:55Z by runner df943913cdb5 (manual).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 4 | 35 min | 04:57Z | Budget stop after the fix round (head 68378e4aa1). Reviewer findings 1-3 and the minor one were fixed and committed; bro |
-| T973 | Each late e2e journey runs on its own database and clock in  | MERGE_PENDING | 1 | 46 min | 04:46Z |  |
+| T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 1 | 46 min | 04:46Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test --project main tests/e2e) / Error: Pro |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 8 | 42 min | 03:35Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 3 | 37 min | 03:29Z |  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 10 | 44 min | 02:38Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
