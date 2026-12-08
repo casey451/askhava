@@ -59,7 +59,7 @@ test("A11Y-010 A11Y-013 A11Y-032 PICK-014 TD-PICK-06: visible labels, hints befo
   await expect(page.locator("#pick-not-open")).toBeFocused();
 });
 
-test("A11Y-011 A11Y-012: errors are named, linked from a focused summary, announced, and every value stays", async ({ page, pageUrl }) => {
+test("A11Y-011 A11Y-012 SEC-033: errors are named, linked from a focused summary, announced, and every value but the code stays", async ({ page, pageUrl }) => {
   await openCodeStep(page, pageUrl);
   await finish(page);
   await expect(page).toHaveTitle(/^Error: /);
@@ -80,7 +80,8 @@ test("A11Y-011 A11Y-012: errors are named, linked from a focused summary, announ
   await summary.locator("a").click();
   await expect(page.locator("#email")).toBeFocused();
   await expect(page.locator("#email")).toHaveValue("sample-at-example");
-  await expect(page.locator("#code")).toHaveValue("123456");
+  await expect(page.locator("#code")).toHaveValue("");
+  expect(await page.content()).not.toContain("123456");
   await expect(page.getByLabel(/^Email\. /)).toBeChecked();
 });
 
