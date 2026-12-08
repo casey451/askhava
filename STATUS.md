@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-08T15:26:46Z by runner 5feb7c3546c6 (actions).
+Updated 2026-12-08T15:27:35Z by runner 5feb7c3546c6 (actions).
 
-**Building: T853 in progress since 14:29Z; 821 of 961 done; week 45% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T965 in progress since 15:05Z; 821 of 961 done; week 45% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 821 of 961 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T853 claimed 14:29Z, lease until 17:49Z; lane 3: T965 claimed 15:05Z, lease until 18:24Z
+- **Lane:** lane 3: T965 claimed 15:05Z, lease until 18:24Z
 - **Week:** 45% used, 102.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 15:24Z, 2 min before this update
 - **Keeper:** last ran 15:18Z, next wake 17:51Z
@@ -22,8 +22,9 @@ Fixes 1,3,4(partly),5 of reviewer 1 verified fixed.
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T853 | Journey J2 variants: both channels, reminder and lapse, the  | MERGE_PENDING | 2 | 57 min | 15:26Z | Reviewer 2 on head d211ee18ee375ec96c115ee265406bfc180c233b: FINDINGS. / F1 tests/e2e/j2_full_variants.spec.ts:182-190 a |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 13 | 40 min | 15:05Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
-| T853 | Journey J2 variants: both channels, reminder and lapse, the  | QUEUED | 1 | 22 min | 14:13Z | Reviewer 2 on head d211ee18ee375ec96c115ee265406bfc180c233b: FINDINGS. / F1 tests/e2e/j2_full_variants.spec.ts:182-190 a |
+| T853 | Journey J2 variants: both channels, reminder and lapse, the  | QUEUED | 1 | 22 min | 14:13Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | done | 6 | 62 min | 13:45Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 12 | 36 min | 13:14Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 5 | 38 min | 11:33Z |  |
@@ -107,8 +108,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T853 (lease until 2026-12-08T17:49:38Z)
+- nothing
 - lane 3: T965 (lease until 2026-12-08T18:24:05Z)
 
 ## Last usage reading
-- {"task": "T222", "at": "2026-12-08T15:05:35Z", "output_tokens": 52946, "input_tokens": 237, "cache_read_input_tokens": 6501360, "cache_creation_input_tokens": 250003}
+- {"task": "T853", "at": "2026-12-08T15:26:43Z", "input_tokens": 135, "cache_creation_input_tokens": 154488, "cache_read_input_tokens": 2658342, "output_tokens": 30336}
