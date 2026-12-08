@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T22:28:41Z by runner 8b854cf94058 (manual).
+Updated 2026-12-08T22:29:04Z by runner 8b854cf94058 (manual).
 
 **Idle since 21:17Z; 824 of 966 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,25 +8,10 @@ Updated 2026-12-08T22:28:41Z by runner 8b854cf94058 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 21:17Z (no task in progress)
 - **Week:** 51% used, 94.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:14Z, 13 min before this update
+- **Last run:** 22:28Z, 0 min before this update
 - **Keeper:** last ran 22:13Z, next wake 22:33Z
 
 ## Needs attention
-- BLOCKED T853: Ci: failure; E2e: cancelled
-E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)
-NOTICE:  database "askhava_ci_late_1" does not exist, skipping
-late 1: j1_full.spec.ts exit 0 in 91s
-passed 1
-NOTICE:  database "askhava_ci_late_2" does not exist, skipping
-late 2: j1_homeowner.spec.ts exit 0 in 12s
-passed 11
-NOTICE:  database "askhava_ci_late_3" does not exist, skipping
-late 3: j2_full.spec.ts exit 0 in 448s
-passed 1
-NOTICE:  database "askhava_ci_late_4" does not exist, skipping
-Ci failed at step: All five jobs passed
-Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: cancelled
-##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 10 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
