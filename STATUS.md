@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T21:28:46Z by runner 944de3d6c5a9 (actions).
+Updated 2026-12-08T21:52:34Z by runner 944de3d6c5a9 (manual).
 
 **Idle since 21:17Z; 824 of 962 done; week 50% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-08T21:28:46Z by runner 944de3d6c5a9 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 21:17Z (no task in progress)
 - **Week:** 50% used, 94.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:23Z, 5 min before this update
+- **Last run:** 21:29Z, 23 min before this update
 - **Keeper:** last ran 21:22Z, next wake 21:42Z
 
 ## Needs attention
@@ -61,25 +61,24 @@ Updated 2026-12-08T21:28:46Z by runner 944de3d6c5a9 (actions).
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 6 | 49 min | 23:13Z |  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | check_failed | 8 | 85 min | 22:20Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | done | 9 | 67 min | 22:14Z | Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D |
-| T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 5 | 31 min | 21:43Z |  |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 462 of 736 (62.8%) · partial 267 · unstarted 7
+**Requirements verified:** 466 of 736 (63.3%) · partial 263 · unstarted 7
 **Tasks merged (throughput only):** 824 of 962
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
+| accessibility | 30 | 5 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
 | businesses | 38 | 19 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
 | consent | 28 | 7 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
-| intake | 23 | 21 | 0 | 44 |
+| intake | 24 | 20 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 26 | 2 | 0 | 28 |
@@ -87,7 +86,7 @@ Updated 2026-12-08T21:28:46Z by runner 944de3d6c5a9 (actions).
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 26 | 30 | 0 | 56 |
+| quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
