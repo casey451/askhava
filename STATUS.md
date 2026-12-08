@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-08T20:23:49Z by runner 0bc7f59e6526 (actions).
+Updated 2026-12-08T20:24:34Z by runner 0bc7f59e6526 (actions).
 
 **Building: T532 in progress since 19:53Z; 823 of 962 done; week 48% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 823 of 962 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T532 claimed 19:53Z, lease until 23:21Z; lane 2: T967 claimed 19:24Z, lease until 22:55Z; lane 3: T853 claimed 19:48Z, lease until 23:11Z
+- **Lane:** lane 1: T532 claimed 19:53Z, lease until 23:21Z; lane 3: T853 claimed 19:48Z, lease until 23:11Z
 - **Week:** 48% used, 94.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:22Z, 1 min before this update
+- **Last run:** 20:22Z, 2 min before this update
 - **Keeper:** last ran 19:41Z, next wake 20:01Z
 
 ## Needs attention
@@ -20,9 +20,10 @@ Updated 2026-12-08T20:23:49Z by runner 0bc7f59e6526 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T967 | Sentinel primitives: detectors, controls, log capture and fi | MERGE_PENDING | 2 | 59 min | 20:23Z | Reviewer 2 (head 57689585fb77b04f3c03449144c2ce4336804bd6) still FINDINGS after the fix round. Both round-1 findings fix |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 2 | 32 min | 19:37Z | PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/tw |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | QUEUED | 1 | 24 min | 19:31Z | Reviewer 2 on head 93b0614b32be5006bf753fc3b10e5b8f568d4dcb: REVIEW-VERDICT: FINDINGS. / tests/a11y/j_full_keyboard.spec |
-| T967 | Sentinel primitives: detectors, controls, log capture and fi | QUEUED | 1 | 56 min | 19:10Z | Reviewer 2 (head 57689585fb77b04f3c03449144c2ce4336804bd6) still FINDINGS after the fix round. Both round-1 findings fix |
+| T967 | Sentinel primitives: detectors, controls, log capture and fi | QUEUED | 1 | 56 min | 19:10Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | QUEUED | 1 | 15 min | 18:47Z |  |
 | T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | done | 2 | 65 min | 18:11Z | Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab. / 1. tests/integration/tests/browse |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | done | 14 | 47 min | 17:22Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
@@ -108,8 +109,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T532 (lease until 2026-12-08T23:21:21Z)
-- lane 2: T967 (lease until 2026-12-08T22:55:23Z)
 - lane 3: T853 (lease until 2026-12-08T23:11:59Z)
 
 ## Last usage reading
-- {"task": "T533", "at": "2026-12-08T19:37:38Z", "cache_read_input_tokens": 4387428, "output_tokens": 32631, "cache_creation_input_tokens": 129584, "input_tokens": 135}
+- {"task": "T967", "at": "2026-12-08T20:23:47Z", "cache_creation_input_tokens": 162091, "input_tokens": 156, "cache_read_input_tokens": 3380973, "output_tokens": 44648}
