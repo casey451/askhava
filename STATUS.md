@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T12:18:10Z by runner 37414da5fa0d (manual).
+Updated 2026-12-08T12:18:37Z by runner 37414da5fa0d (manual).
 
 **Idle since 11:52Z; 819 of 961 done; week 42% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,11 +8,10 @@ Updated 2026-12-08T12:18:10Z by runner 37414da5fa0d (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 11:52Z (no task in progress)
 - **Week:** 42% used, 108.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:57Z, 20 min before this update
+- **Last run:** 12:18Z, 0 min before this update
 - **Keeper:** last ran 11:48Z, next wake 17:28Z
 
 ## Needs attention
-- BLOCKED T633: over budget: T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy -p askhava-integration clean, prehandin and prehandin --ally green). Commits ecc1d6a8f1, 039641de38, 6ff3dbf0fc, 7e1bcfa933, 0af04b684f. The SEC-033 sentinel scan of pages, scripts, source maps and logged URLs is still not built, nor review fixes 1 and 4 that belong to it. No new reviewer has read this head. Ci builds no .js, so served scripts can only be scanned from the .ts sources or a temporary static folder. /c/{token}/{answer}, /f/{token}, /q/{token}/updates are left to; split the task or fix the plan, then run `python3 -m runner --requeue T633 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 7 problem(s) on tasks still to run (+49 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
