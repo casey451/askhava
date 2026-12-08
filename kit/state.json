@@ -152855,7 +152855,7 @@
     "T836",
     "T954"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 1,
    "slug": "e2e-late-isolation",
    "type": "harness",
@@ -152948,6 +152948,29 @@
        "turns": 13
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 48,
+     "head_sha": "69882094dbc26d5fcb455901f2d75729bf9a03ee",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-08T05:27:24Z",
+     "ended_at": "2026-12-08T06:17:19Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 1051281,
+       "turns": 26
+      },
+      "reviewer": {
+       "tokens": 365177,
+       "turns": 12
+      }
+     }
     }
    ],
    "reviewed_sha": "168c4a5e002256c8bce1f0a59d9dec298f726803",
@@ -152960,19 +152983,14 @@
    "branch": "claude/task/T973-e2e-late-isolation",
    "auto_merge": {
     "enabled": true,
-    "why": "auto-merge on #1938 (gh pr merge)",
-    "head": "acb3c91fb13a195181aba088b230849443199753"
+    "why": "auto-merge on #1942 (gh pr merge)",
+    "head": "168c4a5e002256c8bce1f0a59d9dec298f726803"
    },
    "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test --project main tests/e2e)\nError: Project(s) \"tests/e2e\" not found. Available projects: \"main\", \"late\"\n    at Object.filterProjects (/home/runner/work/askhava/askhava/node_modules/playwright/lib/runner/index.js:2164:11)\n    at runTests (/home/runner/work/askhava/askhava/node_modules/playwright/lib/cli/testActions.js:59:30)\n    at _Command.<anonymous> (/home/runner/work/askhava/askhava/node_modules/playwright/lib/program.js:55:7)\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
    "lane": "2",
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": "acb3c91fb13a195181aba088b230849443199753"
-   },
    "runner_closed_prs": [
     1938
    ],
-   "head_check_since": null,
    "update_merges": [
     {
      "from": "69882094dbc26d5fcb455901f2d75729bf9a03ee",
@@ -153047,12 +153065,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T633",
-   "at": "2026-12-08T04:57:26Z",
-   "cache_creation_input_tokens": 294109,
-   "output_tokens": 90279,
-   "cache_read_input_tokens": 15452212,
-   "input_tokens": 340
+   "task": "T973",
+   "at": "2026-12-08T06:17:19Z",
+   "cache_creation_input_tokens": 69310,
+   "input_tokens": 72,
+   "cache_read_input_tokens": 1332840,
+   "output_tokens": 14236
   },
   "source": "session_reading 2026-12-08T05:06:20Z (week)",
   "by_task": {
@@ -163196,25 +163214,25 @@
     "estimated_bytes": 206378,
     "estimated_tokens": 586404,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 2843702,
-    "cache_creation_input_tokens": 95347,
-    "input_tokens": 114,
-    "output_tokens": 24281,
-    "worker_tokens": 2581130,
-    "worker_turns": 47,
-    "reviewer_tokens": 382314,
-    "reviewer_turns": 13,
+    "cache_read_input_tokens": 4176542,
+    "cache_creation_input_tokens": 164657,
+    "input_tokens": 186,
+    "output_tokens": 38517,
+    "worker_tokens": 3632411,
+    "worker_turns": 73,
+    "reviewer_tokens": 747491,
+    "reviewer_turns": 25,
     "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-08T01:22:52Z",
-    "tokens": 7156379
+    "tokens": 7373281
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 91305008
+    "tokens": 91521910
    }
   },
   "session_reading": {
@@ -163225,7 +163243,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T06:17:23Z",
+ "updated_at": "2026-12-08T06:18:09Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
