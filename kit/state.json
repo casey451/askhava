@@ -153023,7 +153023,8 @@
    "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nNOTICE:  database \"askhava_ci_late_1\" does not exist, skipping\nlate 1: j1_homeowner.spec.ts exit 0 in 29s\npassed 11\nNOTICE:  database \"askhava_ci_late_2\" does not exist, skipping\nlate 2: j3_operator.spec.ts exit 0 in 167s\npassed 1\nNOTICE:  database \"askhava_ci_late_3\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
    "lane": "1",
    "runner_closed_prs": [
-    1938
+    1938,
+    1942
    ],
    "update_merges": [
     {
@@ -153035,7 +153036,11 @@
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "wip_claim": {
+    "attempt": 3,
+    "remote_sha": "168c4a5e002256c8bce1f0a59d9dec298f726803"
+   }
   },
   {
    "id": "T560",
@@ -163277,7 +163282,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T07:11:47Z",
+ "updated_at": "2026-12-08T07:12:26Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
