@@ -99,6 +99,12 @@ async function nextMorning(control: Control): Promise<void> {
   const minute = ((date.getUTCHours() + 17) % 24) * 60 + date.getUTCMinutes();
   await control.advanceClock((((510 - minute + 1440) % 1440) || 1440) * 60);
 }
+/** CARD-022: a card sent from 4 p.m. Arizona has under MIN_LEFT (1 hour) at the next 5 p.m. slot, so send it between 8 a.m. and 4 p.m. */
+async function cardDay(control: Control): Promise<void> {
+  const date = new Date(await control.now());
+  const minute = ((date.getUTCHours() + 17) % 24) * 60 + date.getUTCMinutes();
+  if (minute < 480 || minute >= 960) await nextMorning(control);
+}
 /** Polls a specific queued template, with a positive existence assertion. */
 export async function notice(j: Journey, template: string): Promise<Message> {
   await expect.poll(async () => (await messages(j)).filter((m) => m.template === template).length, { timeout: 30_000 }).toBeGreaterThan(0);
@@ -137,9 +143,9 @@ export function jobOf(j: Journey): string {
   expect(id).toMatch(/^[0-9a-f-]{36}$/);
   return id;
 }
-/** Find a delivered email, not a manufactured action token. */
+/** Find a delivered email, not a manufactured action token. The drain runs once a minute (`email_due::DUE_EVERY`), so a row queued just after a run waits for the next. */
 export async function mail(j: Journey, email: string, matches: (m: SentEmail) => boolean): Promise<SentEmail> {
-  await expect.poll(async () => (await j.control.sentEmails({ to: email })).filter(matches).length, { timeout: 90_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => (await j.control.sentEmails({ to: email })).filter(matches).length, { timeout: 180_000 }).toBeGreaterThan(0);
   const result = (await j.control.sentEmails({ to: email })).filter(matches).at(-1);
   if (!result) throw new Error("expected email absent");
   return result;
@@ -376,6 +382,7 @@ async function jobChoices(j: Journey, b: Candidate, drive: Driver): Promise<void
 /** Real SMS faucet job and card, no SQL-seeded job or quote. */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- a page-free step keeps the Driver so T532 calls every step alike (D-5979)
 export async function faucet(j: Journey, _drive: Driver = MOUSE): Promise<void> {
+  await cardDay(j.control);
   await start(j, "I bought a new kitchen faucet and need someone to put it in");
   const b = j.businesses[0];
   if (!b) throw new Error("missing signed-up business");
