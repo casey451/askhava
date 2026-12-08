@@ -129763,7 +129763,7 @@
     "T579",
     "T973"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "journey-j2-variants",
    "type": "build",
@@ -129794,7 +129794,7 @@
      "note": "worker returned; done: spec seeds and timeouts fixed, committed; next: hand in over_budget; tests: LIC-019 pass, 3 failed, others not run; turns: n/a"
     }
    ],
-   "last_failure": "Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-037, PICK-046 failed before the fixes; FEE-012 and FEE-010 not seen; fixes never re-run. Port 4010 held by leftover stand-ins; free it, then run bash scripts/e2e_late.sh tests/e2e/j2_full_variants.spec.ts, then both prehandin scripts.",
+   "last_failure": "Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-037, PICK-046 failed before the fixes; FEE-012 and FEE-010 not seen; fixes never re-run. Port 4010 held by leftover stand-ins; free it, then run bash scripts/e2e_late.sh tests/e2e/j2_full_variants.spec.ts, then both prehandin scripts.\nre-queued after plan fix D-6915: D-6915 merged (#1962): attempt 4 applies the overseer-verified patch from claude/wip/T853-a3; PICK-046 cell moves to T636",
    "history": [
     {
      "attempt": 1,
@@ -129947,14 +129947,29 @@
    "runner_closed_prs": [
     1955
    ],
-   "reason": "over budget: Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-037, PICK-046 failed before the fixes; FEE-012 and FEE-010 not seen; fixes never re-run. Port 4010 held by leftover stand-ins; free it, then run bash scripts/e2e_late.sh tests/e2e/j2_full_variants.spec.ts, then both prehandin scripts.; split the task or fix the plan, then run `python3 -m runner --requeue T853 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "reason": null,
    "wip": {
     "ref": "claude/wip/T853-a3",
     "sha": "17143af9fe8131d3ef3deafb27bb4b29461c6372",
     "attempt": 3,
     "kind": "blocked",
     "at": "2026-12-08T17:08:39Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-08T19:30:44Z",
+     "reason": "D-6915 merged (#1962): attempt 4 applies the overseer-verified patch from claude/wip/T853-a3; PICK-046 cell moves to T636",
+     "by": "manual-44368f201996",
+     "was": "over budget: Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-037, PICK-046 failed before the fixes; FEE-012 and FEE-010 not seen; fixes never re-run. Port 4010 held by leftover stand-ins; free it, then run bash scripts/e2e_late.sh tests/e2e/j2_full_variants.spec.ts, then both prehandin scripts.; split the task or fix the plan, then run `python3 -m runner --requeue T853 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 3,
+     "plan_fix": "D-6915",
+     "plan_since": "2026-12-08T16:40:13Z",
+     "plan_base": "276ce79e5ff34d594d3db867b1b8a0a620bf6c8b",
+     "plan_head": "97be7aadeb1f3e8ce6b7a41533f7431df0748bc2",
+     "plan_then": "0139095f16a49a60a77239ded2bf8fb334785699ccdc6cb620c446e3cd0fc7c4",
+     "plan_now": "8e37acda3cf2cc14411382fc767db287ee76b9afc9539f64f7df8982fc8333e1"
+    }
+   ]
   },
   {
    "id": "T854",
@@ -164999,7 +165014,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T19:29:42Z",
+ "updated_at": "2026-12-08T19:30:44Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -165097,8 +165112,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "93b0614b32be5006bf753fc3b10e5b8f568d4dcb",
- "starter": "actions",
+ "runner_sha": "97be7aadeb1f3e8ce6b7a41533f7431df0748bc2",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "49f8534961c117526fb5be93320a9fbdd8aa42e0",
