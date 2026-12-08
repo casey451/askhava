@@ -33698,13 +33698,14 @@
     "D-6824",
     "D-6857",
     "D-6858",
-    "D-6871"
+    "D-6871",
+    "D-6904"
    ],
    "cites": [],
    "budget": {
     "files": 2,
     "lines": 800,
-    "context_pct": 17
+    "context_pct": 21
    },
    "checks": [
     "Ci",
@@ -33713,7 +33714,7 @@
    ],
    "branch": "claude/task/T965-browser-tamper-rest",
    "prompt": "kit/prompts/T965.md",
-   "acceptance": "`cargo test -p askhava-integration --test browser_tamper` passes with T548's and T633's cells unchanged and this task's four cell groups; every existing `log_capture` caller passes unchanged; the detached-task scan's positive control is found before it asserts no sentinel leaks; full Ci, Twin and Ally pass. TD-SEC-14 closes in T598 (D-6871). Commit after each green group of cells."
+   "acceptance": "`cargo test -p askhava-integration --test browser_tamper` passes with T548's and T633's cells unchanged and this task's four cell groups; every existing `log_capture` caller passes unchanged; the detached-task scan's positive control is found before it asserts no sentinel leaks; full Ci, Twin and Ally pass. TD-SEC-14 closes in T598 (D-6871). Commit after each green group of cells. D-6904: attempt 1 (12.8M tokens, WIP `claude/wip/T965-a1` 9fb1c8f) built all four groups (65 browser_tamper tests pass, prehandin green) and stopped at the budget with two reviewer findings. Attempt 2 continues from that WIP and fixes only these: (1) `browser_tamper.rs` around 2365, the detached-log positive control `log.contains(\"/photos/{token}\")` can match lines other parallel tests log: send a unique `x-request-id` and require one line holding that id and the route template; (2) around 2035 (`keyed_pick_cancelled`, called at about 1964), after the cancelled-job cells, assert the Verify double's send count is still 1. Then run the suite, clippy and prehandin, and hand in. The reviewer makes no commits (D-6892)."
   },
   {
    "id": "T598",
