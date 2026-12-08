@@ -1,0 +1,159 @@
+diff --git a/tests/e2e/j2_full_variants.spec.ts b/tests/e2e/j2_full_variants.spec.ts
+index e62954010..be0b8e099 100644
+--- a/tests/e2e/j2_full_variants.spec.ts
++++ b/tests/e2e/j2_full_variants.spec.ts
+@@ -29,6 +29,18 @@ async function begin(j: Journey): Promise<void> {
+ }
+ const BUSINESS_FROM = "+12025550199"; // T920 / D-6221, TESTS-6 draft.
+ 
++/**
++ * Forward to the card window (8 a.m.–4 p.m. Arizona, j2_full.ts cardDay) before seeding, so the
++ * seeded license check (checked at `at`) stays under PICK-020's 24 hours through the journey even
++ * when an earlier test in this file left the forward-only clock in the evening.
++ */
++async function seedTime(control: Journey["control"]): Promise<string> {
++  const date = new Date(await control.now());
++  const minute = ((date.getUTCHours() + 17) % 24) * 60 + date.getUTCMinutes();
++  if (minute < 480 || minute >= 960) await control.advanceClock((((510 - minute + 1440) % 1440) || 1440) * 60);
++  return await control.now();
++}
++
+ /**
+  * Fixture identity only. No job, quote, pick, session, authorization or release is seeded.
+  * D-6895: the license and city entry are the fixture list's own (ROC100001; CL-100002 for the
+@@ -56,7 +68,7 @@ function seed(at: string, joined: string, both: boolean, phone: string, handyman
+     li AS (SELECT id,list_date FROM licensing.list_import WHERE source='roc' ORDER BY list_date DESC LIMIT 1)
+     INSERT INTO licensing.license_check (business_id,source,license_number,list_date,status,checked_at) SELECT b.id,'roc','${license}',li.list_date,'active','${at}' FROM b,li WHERE ${handyman ? 'false' : 'true'}`);
+   psql(`WITH p AS (INSERT INTO businesses.staff_phone (id,business_id,linked_by,is_main,linked_at,approved_at) VALUES ('${line}','${id}','${member}',true,'${at}','${at}') RETURNING id),
+-    v AS (INSERT INTO privacy.staff_phone (line_id,number) SELECT id,${bytes("privacy.staff_phone","number",line,phone)} FROM p)
++    v AS (INSERT INTO privacy.staff_phone (line_id,number) SELECT id,${bytes("privacy.staff_phone","number",line,phone)} FROM p),
+     d AS (INSERT INTO messaging.sender_directory (line_id,index_version,digest,business_id) SELECT id,1,decode('${blindIndex("sender-dir", phone).toString("hex")}','hex'),'${id}' FROM p)
+     INSERT INTO businesses.esign_consent (business_id,member_id,channel,wording_version,consented_at,line_id) SELECT '${id}','${member}','text','con019-v1','${at}',id FROM p`);
+   psql(`INSERT INTO businesses.esign_consent (business_id,member_id,channel,wording_version,consented_at) VALUES ('${id}','${member}','email','con019-v1','${at}')`);
+@@ -147,7 +159,7 @@ async function verifyStarts(j: Journey): Promise<string[]> {
+   return attempts.filter((a) => a.operation === "start").map((a) => a.channel);
+ }
+ /** Use delivered digest links and the shared form and pick helpers, never insert a lifecycle row. */
+-async function quotePick(j: Journey): Promise<void> {
++async function quotePick(j: Journey, n = 1): Promise<void> {
+   await cardDelivery(j);
+   for (const [i, b] of j.businesses.entries()) {
+     await quotePage(j, b);
+@@ -160,10 +172,10 @@ async function quotePick(j: Journey): Promise<void> {
+   j.path = pathFrom(latest.body ?? "", /\/q\/[0-9a-f]+/);
+   // D-6895: T851's pickQuote now presses "Call me with the code instead" itself (D-6816).
+   const before = (await verifyStarts(j)).length;
+-  await pickQuote(j, 1);
++  await pickQuote(j, n);
+   expect((await verifyStarts(j)).slice(before)).toContain("call");
+-  const b = j.businesses[0];
+-  if (!b) throw new Error("Missing first business");
++  const b = j.selected;
++  if (!b) throw new Error("Missing picked business");
+   await confirmEmail(j, b, /Accept by/i);
+   expect(psql(`SELECT amount_cents FROM payments.pick_fee WHERE pick_id='${j.pick}'`)).toBe("7500");
+ }
+@@ -233,9 +245,11 @@ async function closeMail(j: Journey, released: boolean): Promise<void> {
+   const number = psql(`SELECT number FROM jobs.job_number WHERE job_id='${j.job}'`);
+   expect(number).toMatch(/^\d+$/);
+   for (const b of j.businesses) {
+-    const emails = await j.control.sentEmails({ to: b.email });
+     const picks = Number(psql(`SELECT count(*) FROM picks.pick WHERE job_id='${j.job}' AND business_id='${b.id}'`));
+     const releases = Number(psql(`SELECT count(*) FROM picks.release WHERE pick_id IN (SELECT id FROM picks.pick WHERE job_id='${j.job}' AND business_id='${b.id}')`));
++    // The release email is queued at release and sent on the next drain, so wait for it before counting.
++    if (releases > 0) await mail(j, b.email, (e) => new RegExp(`job ${number} is confirmed`, "i").test(e.subject + e.text));
++    const emails = await j.control.sentEmails({ to: b.email });
+     const count = (re: RegExp, marker: RegExp) => emails.filter((e) => re.test(e.subject + e.text) && marker.test(e.subject + e.text) && !/Reminder:/i.test(e.subject)).length;
+     expect(count(new RegExp(`job ${number}\\b`, "i"), /Quote by/i), "card email count").toBe(1);
+     expect(count(new RegExp(`picked your quote for job ${number}\\b`, "i"), /Accept by/i), "pick email count").toBe(picks);
+@@ -278,7 +292,8 @@ test("TXT-035 TXT-036 business both channels, card and pick without contact", as
+   const j = journey(page, control, "+19285550123", "Zelda Juniper", "21 Test Street");
+   const ctx = await browser.newContext();
+   const owner = await ctx.newPage();
+-  const b = seed(await control.now(), await control.now(), true, "+19285550130");
++  const at = await seedTime(control);
++  const b = seed(at, at, true, "+19285550130");
+   j.businesses = [b];
+   let wasOn: boolean | undefined;
+   try {
+@@ -339,19 +354,21 @@ async function reminder(j: Journey, b: Candidate): Promise<void> {
+ 
+ test("PICK-037 misses initial email, gets first business-hour reminder and confirms", async ({ page, control }) => {
+   const j = journey(page, control, "+19285550124", "Mira Hawthorn", "22 Test Street");
+-  const b = seed(await control.now(), await control.now(), false, "+19285550131");
++  const at = await seedTime(control);
++  const b = seed(at, at, false, "+19285550131");
+   j.businesses = [b];
+   try { await quotePick(j); await reminder(j, b); } finally { retire(b); }
+ });
+ 
+ test("PICK-046 lapse and 1 YES picks remaining quote", async ({ page, control }) => {
+   const j = journey(page, control, "+19285550125", "Nora Thistle", "23 Test Street");
+-  const at = await control.now();
++  const at = await seedTime(control);
+   const b = seed(at, at, false, "+19285550132");
+   const other = seed(at, at, false, "+19285550136");
+-  j.businesses = [b, other];
++  // PICK-008: numbers never change, so the lapsing pick is #2 and the remaining quote keeps #1 (TD line 95: "1 YES").
++  j.businesses = [other, b];
+   try {
+-    await quotePick(j);
++    await quotePick(j, 2);
+     const first = j.pick;
+     await expect.poll(() => psql(`SELECT coalesce(confirm_due::text,'') FROM picks.pick WHERE id='${first}'`)).not.toBe("");
+     const seen = new Set((await messages(j)).map((m) => m.id));
+@@ -384,7 +401,8 @@ function priceDriver(amount: string): Driver {
+ 
+ test("LIC-019 W26 handyman quote at exactly $1,000 refused", async ({ page, control }) => {
+   const j = journey(page, control, "+19285550126", "Lena Sorrel", "24 Test Street");
+-  const b = seed(await control.now(), await control.now(), false, "+19285550135", true);
++  const at = await seedTime(control);
++  const b = seed(at, at, false, "+19285550135", true);
+   j.businesses = [b];
+   try {
+     await cardDelivery(j);
+@@ -422,11 +440,14 @@ async function confirmReview(j: Journey, b: Candidate, path: string, free = fals
+   if (!free) await serve(j.page, "pm_card_visa");
+   await j.page.goto(BASE + path);
+   await j.page.getByRole("button", { name: /^Confirm/ }).click();
++  // SEC-004, D-3562 (sign_in_lines.rs): the seeded line is the business's main phone, never "that
++  // person's own phone", so the Confirm link's code goes to the sign-in address (T851 j2_full.ts).
++  await expect(j.page.locator("#code-sent")).toHaveText("We emailed a code to your sign-in address. Type it below.");
+   expect(unused()).toBe("t");
+-  const reply = await j.page.request.get(`${STAND_IN}/_stand_in/twilio/code?to=${encodeURIComponent(b.phone)}`);
++  const reply = await j.page.request.get(`${STAND_IN}/_stand_in/twilio/code?to=${encodeURIComponent(b.email)}`);
+   expect(reply.status()).toBe(200);
+   const { code } = await reply.json() as { code: string };
+-  expect(code).toBe(standInCode(b.phone));
++  expect(code).toBe(standInCode(b.email));
+   await j.page.getByLabel("6-digit code").fill(code === "000000" ? "111111" : "000000");
+   await j.page.getByRole("button", { name: "Continue" }).click();
+   await expect(j.page.locator("#code-error")).toBeVisible();
+@@ -457,7 +478,9 @@ async function paidConfirm(j: Journey, b: Candidate, path: string): Promise<void
+ async function freeConfirm(j: Journey, b: Candidate): Promise<void> {
+   await confirmReview(j, b, await confirmEmail(j, b, /Accept by/i), true);
+   await expect(j.page.locator("#fee-line")).toHaveText("No fee is due for this job.");
+-  await expect(j.page.locator("#card-element")).toHaveCount(0);
++  // T261/D-3700 confirm_pay.html: a $0 Confirm offers an optional card save, never a required card.
++  await expect(j.page.locator("#card-hint")).toHaveText("You don't need a card for this one. You can save one here for next time.");
++  await expect(j.page.locator("#save-card")).not.toBeChecked();
+   await j.page.getByRole("button", { name: "Confirm", exact: true }).click();
+   await expect.poll(() => psql(`SELECT status FROM picks.pick WHERE id='${j.pick}'`), { timeout: 30_000, message: "PLAN GAP if free Confirm needs unavailable served authorization: payments/service.rs:344" }).toBe("free");
+   expect(psql(`SELECT waived_cents FROM payments.free_win WHERE business_id='${b.id}' AND job_id='${j.job}'`)).toBe("7500");
+@@ -467,14 +490,14 @@ async function freeConfirm(j: Journey, b: Candidate): Promise<void> {
+ 
+ for (const v of [
+   { title: "FEE-012 W24 free first win, $75 waived", name: "Xyloq Cedar", address: "25 Test Street", from: "+19285550127", phone: "+19285550133", free: true },
+-  { title: "FEE-010 after day 90 pays $75", name: "Mabel Aster", address: "26 Test Street", from: "+19285550128", phone: "+19285550134", free: false },
++  { title: "FEE-010 after day 90 pays $75", name: "Mabel Vorquist", address: "26 Test Street", from: "+19285550128", phone: "+19285550134", free: false },
+ ]) {
+   test(v.title, async ({ page, control }) => {
+     const j = journey(page, control, v.from, v.name, v.address);
+     const launch = Date.parse("2026-01-15T07:00:00Z"); // tests/e2e/webserver.ts:171
+     const day = 86400_000, joined = launch + (v.free ? 1 : 91) * day;
+     expect(joined).toBeLessThanOrEqual(Date.parse(await control.now()));
+-    const b = seed(await control.now(), new Date(joined).toISOString(), false, v.phone);
++    const b = seed(await seedTime(control), new Date(joined).toISOString(), false, v.phone);
+     expect(Date.parse(psql(`SELECT submitted_at FROM businesses.signup WHERE business_id='${b.id}'`))).toBe(joined);
+     // D-6895: FEE-010's windows as stored: launch and each sign-up trade's switch-on (free_wins.rs
+     // in_free_win_window, join_date.rs); this sign-up chose no trade, so only launch applies.

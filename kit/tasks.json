@@ -10835,7 +10835,8 @@
     "T906",
     "T922",
     "T923",
-    "T546"
+    "T546",
+    "T636"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -10934,7 +10935,8 @@
     "T704",
     "T741",
     "T922",
-    "T568"
+    "T568",
+    "T636"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -35165,7 +35167,8 @@
     "T598",
     "T560",
     "T974",
-    "T413"
+    "T413",
+    "T636"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -36141,7 +36144,8 @@
    "stage": "6",
    "module": null,
    "deps": [
-    "T499"
+    "T499",
+    "T636"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -36197,7 +36201,8 @@
    "module": null,
    "deps": [
     "T499",
-    "T659"
+    "T659",
+    "T636"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -40631,7 +40636,8 @@
     "T687",
     "T731",
     "T532",
-    "T533"
+    "T533",
+    "T636"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -40764,7 +40770,8 @@
     "T793",
     "T900",
     "T994",
-    "T577"
+    "T577",
+    "T636"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -42464,7 +42471,8 @@
    "stage": "6",
    "module": null,
    "deps": [
-    "T239"
+    "T239",
+    "T636"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -44842,7 +44850,8 @@
     "T564",
     "T812",
     "T931",
-    "T568"
+    "T568",
+    "T636"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -52114,7 +52123,8 @@
     "T583",
     "T470",
     "T661",
-    "T923"
+    "T923",
+    "T636"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -54503,7 +54513,8 @@
     "T600",
     "T151",
     "T923",
-    "T977"
+    "T977",
+    "T636"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -60047,7 +60058,6 @@
    "requirements": [
     "TXT-035",
     "TXT-036",
-    "PICK-046",
     "LIC-019",
     "FEE-012",
     "FEE-010"
@@ -60072,13 +60082,15 @@
     "D-6764",
     "D-6772",
     "D-6826",
-    "D-6861"
+    "D-6861",
+    "D-6915",
+    "D-6916"
    ],
    "cites": [],
    "budget": {
     "files": 1,
     "lines": 500,
-    "context_pct": 12
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -60087,7 +60099,69 @@
    ],
    "branch": "claude/task/T853-journey-j2-variants",
    "prompt": "kit/prompts/T853.md",
-   "acceptance": "`docs/handoff/drafts/T853.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (853-01): T920 gives the keyed binary and worker a fake business sending number; business texting is turned on only through the served owner control and restored after. D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-16/j2_full_variants.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-16/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M08: two legitimate eligible businesses submit actual distinct quotes; drive first pick and lapse worker, observe remaining quote notice/number, send signed inbound 1 YES, assert actual new pick\u2019s business/status and first pick expired/unreleased, close both outcomes. M09: verify landed T301/T164 form exposes legitimate handyman certification; if present, exercise it on every quote and prove unchecked refusal. If absent, narrow only LIC-036 certification, log residual in docs/decisions.md and name T959. D-6650 (Fable): the served form has no certification box and `check_quote` refuses an unticked handyman quote before the cap, and `handyman` is the only no-license construction-type category, so in stage 5 prove only that a handyman $1,000.00 quote through the served form is refused and zero quotes are stored (do not assert the reason), and log a residual naming T959 for LIC-036 certification and the handyman cap pair ($1,000.00 refused naming the limit, $999.99 accepted); never direct POST of invisible field or seeded certification. M10: pin actual notice start on app clock with at least one business hour left, assert exact due and no reminder one tick before, then real single reminder to expected recipient and Confirm; cover business-hours rollover when needed. Read actual launch/category activation and join dates, assert eligible waived ledger and one release, late $75 charge and release; retain FEE-036 no-card Confirm and respect landed T929 fingerprint rules without forcing a card or claiming shared-card regression. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6575 (AUDIT-1): the TESTS-16 `j2_full_variants.spec.ts` draft seeds one candidate and throws an unconditional `PLAN GAP` after the lapse checks; use the landed multi-candidate helper for two real quotes, the actual lapse and `1 YES` repick (D-6333); if the helper is still absent, that is a `PLAN GAP:` with the owner, never an invented quote. D-6772: the draft's anchors drifted; locate by name (`acceptAuthorization` `tests/e2e/j2.ts:131`, `callsTo` `:194`, `deliverSuccess` `:184`; `in_free_win_window`, `app/payments/src/free_wins.rs`; `lapse`, `app/picks/src/confirm_reminders.rs`). D-6826: start from ChatGPT's `docs/handoff/drafts/IMPL-BK/j2_full_variants.spec.ts.txt` instead of the TESTS-16 draft; read `NOTES.md.txt` and `run-results.md` first. It typechecks and lints clean against T851's IMPL-BF core. For the seed-only variants, use the proof `baseline` that T851 exports from `tests/e2e/j2_full.ts`, and judge each of the NOTES gaps by the goal."
+   "acceptance": "`docs/handoff/drafts/T853.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (853-01): T920 gives the keyed binary and worker a fake business sending number; business texting is turned on only through the served owner control and restored after. D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-16/j2_full_variants.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-16/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M08: two legitimate eligible businesses submit actual distinct quotes; drive first pick and lapse worker, observe remaining quote notice/number, send signed inbound 1 YES, assert actual new pick\u2019s business/status and first pick expired/unreleased, close both outcomes. M09: verify landed T301/T164 form exposes legitimate handyman certification; if present, exercise it on every quote and prove unchecked refusal. If absent, narrow only LIC-036 certification, log residual in docs/decisions.md and name T959. D-6650 (Fable): the served form has no certification box and `check_quote` refuses an unticked handyman quote before the cap, and `handyman` is the only no-license construction-type category, so in stage 5 prove only that a handyman $1,000.00 quote through the served form is refused and zero quotes are stored (do not assert the reason), and log a residual naming T959 for LIC-036 certification and the handyman cap pair ($1,000.00 refused naming the limit, $999.99 accepted); never direct POST of invisible field or seeded certification. M10: pin actual notice start on app clock with at least one business hour left, assert exact due and no reminder one tick before, then real single reminder to expected recipient and Confirm; cover business-hours rollover when needed. Read actual launch/category activation and join dates, assert eligible waived ledger and one release, late $75 charge and release; retain FEE-036 no-card Confirm and respect landed T929 fingerprint rules without forcing a card or claiming shared-card regression. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6575 (AUDIT-1): the TESTS-16 `j2_full_variants.spec.ts` draft seeds one candidate and throws an unconditional `PLAN GAP` after the lapse checks; use the landed multi-candidate helper for two real quotes, the actual lapse and `1 YES` repick (D-6333); if the helper is still absent, that is a `PLAN GAP:` with the owner, never an invented quote. D-6772: the draft's anchors drifted; locate by name (`acceptAuthorization` `tests/e2e/j2.ts:131`, `callsTo` `:194`, `deliverSuccess` `:184`; `in_free_win_window`, `app/payments/src/free_wins.rs`; `lapse`, `app/picks/src/confirm_reminders.rs`). D-6826: start from ChatGPT's `docs/handoff/drafts/IMPL-BK/j2_full_variants.spec.ts.txt` instead of the TESTS-16 draft; read `NOTES.md.txt` and `run-results.md` first. It typechecks and lints clean against T851's IMPL-BF core. For the seed-only variants, use the proof `baseline` that T851 exports from `tests/e2e/j2_full.ts`, and judge each of the NOTES gaps by the goal. D-6915: attempt 3 (16.1M tokens, WIP `claude/wip/T853-a3` 17143af) stopped at the budget before re-running its fixes. The overseer reproduced the spec locally through `scripts/e2e_late.sh j2_full_variants.spec.ts` and wrote `docs/handoff/drafts/T853-a3/T853-fix.patch.txt` (only `tests/e2e/j2_full_variants.spec.ts`). With it, TXT-035/036, PICK-037, LIC-019, FEE-012 and FEE-010 pass. The causes it fixes: `seed()`'s missing comma after `v AS (...)`; the Confirm code goes by email (SEC-004, D-3562), so `confirmReview` reads it for `b.email`; a `seedTime()` that moves the clock into 8 a.m. to 4 p.m. Arizona before each seed, so the license check is fresh; the fake surname renamed so it doesn't match a column name in the dump; `closeMail` waits for the \"is confirmed\" email; FEE-012 asserts the optional card hint and an unticked save box (the $0 Confirm offers a card save on purpose; log this in D-6895); PICK-046's quote numbering. Attempt 4 continues from the WIP, applies the patch as its own commit (`git apply --exclude=docs/decisions.md`), and leaves the PICK-046 cell out: D-6916 moves it to T636 (a product bug), and the file header names it so. Then it runs the whole spec through `scripts/e2e_late.sh`, prehandin and `--ally`, and hands in. The reviewer makes no commits (D-6892)."
+  },
+  {
+   "id": "T636",
+   "slug": "terms-line-recorded",
+   "title": "Record the PICK-016 Terms line whenever a LIST or lapse text ends with it, so 1 YES picks at once (D-6916)",
+   "goal": "Plan change D-6916 (Fable). Production never records the PICK-016 Terms line for the LIST text or for the lapse text that lists quotes: `record_terms_line` (`app/picks/src/service.rs`) has no production caller. So a \"1 YES\" after either gets the Terms-first reply instead of picking at once (PICK-046, TD-PICK-27). Record the line whenever a queued homeowner text ends with it, in the sender's own transaction, with the outbox id and template version. `answer_list` (`app/intake/src/handlers.rs`) records one row per queued `quote_list` page for the job. `job_texts::queue` (`app/intake/src/job_texts.rs`) records for `pick_lapsed` only when the body ends with `terms_line(language)`, before commit; an already-queued row records nothing. `picks` exposes its template-version helper (`<id>:<lang>:<12 hex>`) so both senders use it, and `record_terms_line`'s signature stays as it is. The first-quote text, `quote_list_which`, the no-quote lapse text, page copy and emails record nothing, since none ends with the line. Log in `docs/decisions.md` that the record is written at queue time, so a lapse text held for quiet hours counts as sent (as D-492 treats Terms-first).",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T853",
+    "T894",
+    "T895",
+    "T568",
+    "T863"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy"
+   ],
+   "owns": [
+    "app/intake/src/handlers.rs",
+    "app/intake/src/job_texts.rs",
+    "app/picks/src/service.rs",
+    "app/picks/src/api.rs",
+    "app/picks/NOTES.md",
+    "tests/integration/tests/terms_line_recorded.rs",
+    "tests/e2e/j2_full_variants.spec.ts"
+   ],
+   "reads": [
+    "docs/spec/quotes-pick.md",
+    "docs/code-docs.md"
+   ],
+   "requirements": [
+    "PICK-016",
+    "PICK-046"
+   ],
+   "tests": [
+    "TD-PICK-27",
+    "TD-PICK-40"
+   ],
+   "decisions": [
+    "D-492",
+    "D-6916"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 7,
+    "lines": 400,
+    "context_pct": 38
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T636-terms-line-recorded",
+   "prompt": "kit/prompts/T636.md",
+   "acceptance": "New `tests/integration/tests/terms_line_recorded.rs`: LIST then \"1 YES\" picks at once; the lapse text with other quotes then \"1 YES\" picks at once; the no-quote lapse text and the first-quote text still give Terms-first. Add the PICK-046 cell (lapse, then 1 YES picks the remaining quote) to `tests/e2e/j2_full_variants.spec.ts`; it passes through `scripts/e2e_late.sh j2_full_variants.spec.ts`. Every other test passes unchanged; full Ci, Twin and Ally pass. Opus review (the Terms line, consent)."
   },
   {
    "id": "T854",
@@ -66647,7 +66721,8 @@
     "T689",
     "T927",
     "T568",
-    "T631"
+    "T631",
+    "T636"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -66778,7 +66853,8 @@
     "T863",
     "T942",
     "T978",
-    "T568"
+    "T568",
+    "T636"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -68628,7 +68704,8 @@
     "T993",
     "T539",
     "T546",
-    "T560"
+    "T560",
+    "T636"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
