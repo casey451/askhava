@@ -1,24 +1,24 @@
 # Ask Hava build status
 
-Updated 2026-12-08T00:33:08Z by runner 0fc2b2e885e8 (actions).
+Updated 2026-12-08T00:37:15Z by runner b185f734debc (actions).
 
-**Building: T222 in progress since 23:55Z; 814 of 955 done; week 34% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T222 in progress since 23:55Z; 815 of 955 done; week 34% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 814 of 955 build tasks (owner gates not counted)
+- **Tasks done:** 815 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T222 claimed 23:55Z, lease until 03:25Z; lane 2: T851 claimed 00:02Z, lease until 03:33Z
 - **Week:** 34% used, 123.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:25Z, 7 min before this update
+- **Last run:** 00:33Z, 3 min before this update
 - **Keeper:** last ran 00:06Z, next wake 02:59Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 13 problem(s) on tasks still to run (+48 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+49 on DONE tasks); first: T633: stored context_pct 11% but it measures 17%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T548 | Browser-tamper test: a changed fee, amount or ID in a form o | MERGE_PENDING | 1 | 69 min | 23:50Z |  |
+| T548 | Browser-tamper test: a changed fee, amount or ID in a form o | done | 1 | 69 min | 23:50Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 6 | 49 min | 23:13Z | PLAN GAP: tests/a11y/page_states.ts:684-685 and app/picks/src/open_cards_run.rs:178 (owned by picks). The /owner/health  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | check_failed | 8 | 85 min | 22:20Z | T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge o |
 | T119 | Journey J4 (vendor outage), with closing checks | done | 9 | 67 min | 22:14Z | Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D |
@@ -53,8 +53,8 @@ Updated 2026-12-08T00:33:08Z by runner 0fc2b2e885e8 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 461 of 736 (62.6%) · partial 267 · unstarted 8
-**Tasks merged (throughput only):** 814 of 955
+**Requirements verified:** 461 of 736 (62.6%) · partial 268 · unstarted 7
+**Tasks merged (throughput only):** 815 of 955
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -74,7 +74,7 @@ Updated 2026-12-08T00:33:08Z by runner 0fc2b2e885e8 (actions).
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 29 | 27 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 28 | 3 | 55 |
+| security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 457 of 476 done
+- stage 5: 458 of 476 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
