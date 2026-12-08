@@ -155163,7 +155163,13 @@
    "attempts": 0,
    "slug": "e2e-ally-job-time",
    "type": "harness",
-   "stage": "5"
+   "stage": "5",
+   "plan_gap": {
+    "at": "2026-12-08T22:33:54Z",
+    "problems": [
+     "T694: not in kit/tasks.json"
+    ]
+   }
   }
  ],
  "owner_waits": [],
@@ -165481,7 +165487,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T22:33:56Z",
+ "updated_at": "2026-12-08T22:35:06Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
