@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-08T05:56:30Z by runner 872a4f60b15d (actions).
+Updated 2026-12-08T06:17:23Z by runner 69882094dbc2 (actions).
 
 **Building: T973 in progress since 05:27Z; 815 of 960 done; week 39% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-08T05:56:30Z by runner 872a4f60b15d (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T973 claimed 05:27Z, lease until 08:39Z
 - **Week:** 39% used, 118.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:56Z, 0 min before this update
+- **Last run:** 05:57Z, 20 min before this update
 - **Keeper:** last ran 05:56Z, next wake 08:41Z
 
 ## Needs attention
@@ -55,12 +55,12 @@ Updated 2026-12-08T05:56:30Z by runner 872a4f60b15d (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 460 of 736 (62.5%) · partial 269 · unstarted 7
-**Tasks merged (throughput only):** 815 of 960
+**Requirements verified:** 461 of 736 (62.6%) · partial 268 · unstarted 7
+**Tasks merged (throughput only):** 815 of 957
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 28 | 7 | 0 | 35 |
+| accessibility | 29 | 6 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
 | businesses | 36 | 21 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |

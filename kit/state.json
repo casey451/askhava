@@ -152950,11 +152950,12 @@
      }
     }
    ],
-   "reviewed_sha": "acb3c91fb13a195181aba088b230849443199753",
+   "reviewed_sha": "168c4a5e002256c8bce1f0a59d9dec298f726803",
    "review_lease": {
     "task": "T973",
-    "session": "actions-47981974348",
-    "expires": "2026-12-08T07:19:08Z"
+    "session": "actions-47993308616",
+    "expires": "2026-12-08T08:39:18Z",
+    "lane": "2"
    },
    "branch": "claude/task/T973-e2e-late-isolation",
    "auto_merge": {
@@ -152962,18 +152963,6 @@
     "why": "auto-merge on #1938 (gh pr merge)",
     "head": "acb3c91fb13a195181aba088b230849443199753"
    },
-   "update_merges": [
-    {
-     "from": "b05ff704c0abbe98874f7ea1f9d8a36b4ef264be",
-     "to": "acb3c91fb13a195181aba088b230849443199753",
-     "main": "df943913cdb5adc058c62c3457c2e1964fa16c04",
-     "how": "hand-in",
-     "at": "2026-12-08T04:46:52Z"
-    }
-   ],
-   "update_waiting_since": null,
-   "update_push_failures": null,
-   "merge_turn_since": "2026-12-08T05:05:27Z",
    "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test --project main tests/e2e)\nError: Project(s) \"tests/e2e\" not found. Available projects: \"main\", \"late\"\n    at Object.filterProjects (/home/runner/work/askhava/askhava/node_modules/playwright/lib/runner/index.js:2164:11)\n    at runTests (/home/runner/work/askhava/askhava/node_modules/playwright/lib/cli/testActions.js:59:30)\n    at _Command.<anonymous> (/home/runner/work/askhava/askhava/node_modules/playwright/lib/program.js:55:7)\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
    "lane": "2",
    "wip_claim": {
@@ -152982,7 +152971,19 @@
    },
    "runner_closed_prs": [
     1938
-   ]
+   ],
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "69882094dbc26d5fcb455901f2d75729bf9a03ee",
+     "to": "168c4a5e002256c8bce1f0a59d9dec298f726803",
+     "main": "872a4f60b15d212adf4688edb4b0994d48376c36",
+     "how": "hand-in",
+     "at": "2026-12-08T06:17:23Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T560",
@@ -163224,7 +163225,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T05:56:30Z",
+ "updated_at": "2026-12-08T06:17:23Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -163322,7 +163323,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "872a4f60b15d212adf4688edb4b0994d48376c36",
+ "runner_sha": "69882094dbc26d5fcb455901f2d75729bf9a03ee",
  "starter": "actions",
  "smoke_runs": [
   {
