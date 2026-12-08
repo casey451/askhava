@@ -148878,11 +148878,6 @@
    },
    "progress": [
     {
-     "at": "2026-12-08T18:41:42Z",
-     "attempt": 1,
-     "note": "worker returned; done: T967 committed (2 commits); next: suites then reviewer; tests: prehandin green, ally skipped; turns: 1"
-    },
-    {
      "at": "2026-12-08T18:46:53Z",
      "attempt": 1,
      "note": "reviewer: diff read, tsc/eslint clean, evaluating detector false positives"
@@ -148906,6 +148901,11 @@
      "at": "2026-12-08T19:05:41Z",
      "attempt": 1,
      "note": "reviewing T967 sentinel detector diff"
+    },
+    {
+     "at": "2026-12-08T19:09:40Z",
+     "attempt": 1,
+     "note": "T967 review wrapping up; detector false-positive finding confirmed"
     }
    ]
   },
@@ -164969,7 +164969,7 @@
    }
   }
  },
- "updated_at": "2026-12-08T19:07:54Z",
+ "updated_at": "2026-12-08T19:09:40Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -165067,7 +165067,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "ef09a9af2d33931cf90d4a049cdc39d3ed6e1317",
+ "runner_sha": "57689585fb77b04f3c03449144c2ce4336804bd6",
  "starter": "actions",
  "smoke_runs": [
   {
