@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-08T20:11:59Z by runner c2779a7c8e1f (actions).
+Updated 2026-12-08T20:21:21Z by runner 1c6149ec21bb (actions).
 
 **Building: T532 in progress since 19:53Z; 823 of 962 done; week 48% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 823 of 962 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T532 claimed 19:53Z, lease until 23:10Z; lane 2: T967 claimed 19:24Z, lease until 22:55Z; lane 3: T853 claimed 19:48Z, lease until 23:11Z
+- **Lane:** lane 1: T532 claimed 19:53Z, lease until 23:21Z; lane 2: T967 claimed 19:24Z, lease until 22:55Z; lane 3: T853 claimed 19:48Z, lease until 23:11Z
 - **Week:** 48% used, 94.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:11Z, 0 min before this update
+- **Last run:** 20:12Z, 8 min before this update
 - **Keeper:** last ran 19:41Z, next wake 20:01Z
 
 ## Needs attention
 - BLOCKED T533: plan gap reported: PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /reque; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T533 (since 2026-12-08T19:37:38Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /request, and request sent before SEND after email-updates answer (unconfirmed whether app or spec is wrong).
-- Strict plan check red: 17 problem(s) on tasks still to run (+53 on DONE tasks); first: T533: stored context_pct 8% but it measures 23%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+53 on DONE tasks); first: T533: stored context_pct 8% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -108,7 +108,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T532 (lease until 2026-12-08T23:10:10Z)
+- T532 (lease until 2026-12-08T23:21:21Z)
 - lane 2: T967 (lease until 2026-12-08T22:55:23Z)
 - lane 3: T853 (lease until 2026-12-08T23:11:59Z)
 
