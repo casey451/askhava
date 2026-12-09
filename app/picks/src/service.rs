@@ -231,13 +231,19 @@ impl Out<'_, '_> {
             .await
             .map_err(|_| PicksError::Outbox)?;
         self.texts.push(id);
-        Ok((id, version(template, text.language, &text.body), created))
+        Ok((
+            id,
+            template_version(template, text.language, &text.body),
+            created,
+        ))
     }
 }
 
-/// The template version of a sent text: template, language and the first 12 hex digits of the
-/// SHA256 of the exact words, so any wording change is a new version (PICK-016).
-fn version(template: &str, language: Language, body: &str) -> String {
+/// The template version of a sent text, `<template>:<en|es>:<12 hex>`: template, language and the
+/// first 12 hex digits of the SHA256 of the exact words, so any wording change is a new version
+/// (PICK-016, D-492). Every sender recording the Terms line ([`record_terms_line`]) uses it.
+#[must_use]
+pub fn template_version(template: &str, language: Language, body: &str) -> String {
     let hash: String = Sha256::digest(body.as_bytes())
         .iter()
         .take(6)
@@ -1123,7 +1129,9 @@ pub async fn terms_line_sent(db: &mut PgConnection, job: Uuid) -> Result<bool, P
 }
 
 /// Records a queued text ending with the Terms line for `job`: the outbox row, the template
-/// version and the time (PICK-016, D-492). The LIST text's sender calls it for `quote_list_end`.
+/// version ([`template_version`]) and the time (PICK-016, D-492, D-6916). `intake`'s LIST sender
+/// calls it for each `quote_list` page and its job-text sender for a `pick_lapsed` text listing
+/// quotes, each in its own transaction.
 ///
 /// # Errors
 ///
