@@ -155949,7 +155949,7 @@
     "T568",
     "T863"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "terms-line-recorded",
    "type": "harness",
@@ -155964,7 +155964,7 @@
     6978
    ],
    "progress": [],
-   "last_failure": "PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs\nSpanish lapse text (confirm_reminders.rs:357) ends \"Al elegir, acepta los T\u00e9rminos\" but app/intake/src/service.rs:1778 stores assent_line terms_line(Es) = \"Al elegir, usted acepta los T\u00e9rminos\" (TERMS-033). Smallest plan change: let T636 change the Spanish lapse sentence to \"usted acepta\" (and pick_ended.rs:383), or add app/intake/src/service.rs to T636 so assent_line stores the sent line. Also DOC-ONLY: app/picks/NOTES.md:369 wording per D-6976. Reviewer confirmed: PLAN-GAP: CONFIRMED.",
+   "last_failure": "PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs\nSpanish lapse text (confirm_reminders.rs:357) ends \"Al elegir, acepta los T\u00e9rminos\" but app/intake/src/service.rs:1778 stores assent_line terms_line(Es) = \"Al elegir, usted acepta los T\u00e9rminos\" (TERMS-033). Smallest plan change: let T636 change the Spanish lapse sentence to \"usted acepta\" (and pick_ended.rs:383), or add app/intake/src/service.rs to T636 so assent_line stores the sent line. Also DOC-ONLY: app/picks/NOTES.md:369 wording per D-6976. Reviewer confirmed: PLAN-GAP: CONFIRMED.\nre-queued after plan fix D-6980: D-6980: Spanish lapse Terms line uses terms_line; resume from d73d30f",
    "history": [
     {
      "attempt": 1,
@@ -156016,17 +156016,22 @@
     }
    ],
    "wip_used": true,
-   "reason": "plan gap reported: PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs\nSpanish lapse text (confirm_reminders.rs:357) ends \"Al elegir, acepta los T\u00e9rminos\" but app/intake/src/service.rs:1778 stores assent_line terms_line(Es) = \"Al elegir, usted acepta los T\u00e9rminos\" (TERMS-033). Smallest plan change: let T636 change the Spanish lapse sentence to \"usted acepta\" (and pick_ended.rs:383), or add app/intake/src/service.rs to T636 so assent_line stores the sent line. Also DOC-ONLY: app/picks/NOTES.md:369 wording per D-6976. Reviewer confirmed: PLAN-GAP: CONFIRMED.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T636 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "plan_gap": {
-    "at": "2026-12-09T09:39:23Z",
-    "problems": [
-     "outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs"
-    ],
-    "paths": [
-     "app/picks/src/confirm_reminders.rs",
-     "tests/integration/tests/pick_ended.rs"
-    ]
-   }
+   "reason": null,
+   "requeues": [
+    {
+     "at": "2026-12-09T10:25:46Z",
+     "reason": "D-6980: Spanish lapse Terms line uses terms_line; resume from d73d30f",
+     "by": "manual-7ee85ac27014",
+     "was": "plan gap reported: PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs\nSpanish lapse text (confirm_reminders.rs:357) ends \"Al elegir, acepta los T\u00e9rminos\" but app/intake/src/service.rs:1778 stores assent_line terms_line(Es) = \"Al elegir, usted acepta los T\u00e9rminos\" (TERMS-033). Smallest plan change: let T636 change the Spanish lapse sentence to \"usted acepta\" (and pick_ended.rs:383), or add app/intake/src/service.rs to T636 so assent_line stores the sent line. Also DOC-ONLY: app/picks/NOTES.md:369 wording per D-6976. Reviewer confirmed: PLAN-GAP: CONFIRMED.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T636 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 2,
+     "plan_fix": "D-6980",
+     "plan_since": "2026-12-09T09:36:02Z",
+     "plan_base": "5a36aa777ec7b0e1af0e4872d04a35a815c65b2b",
+     "plan_head": "158a6c7e946ed168840861750539c09084227f4f",
+     "plan_then": "8770fef31b7d677753f14fde29b310226fbfc2c4aee9b147fe22621b05bf8e9a",
+     "plan_now": "b1963dd150d216e6d3fa023b271d1aa90a727782fdc7a094a41a3b631c7d6be0"
+    }
+   ]
   },
   {
    "id": "T637",
@@ -167356,7 +167361,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T10:24:41Z",
+ "updated_at": "2026-12-09T10:25:46Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -167454,8 +167459,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "05238113df2b3ebc781a3b508ec98c98acf9a21e",
- "starter": "actions",
+ "runner_sha": "158a6c7e946ed168840861750539c09084227f4f",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "57b48040a0f7dc6d940da8507a36286c8c1661da",

@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T10:24:41Z by runner 05238113df2b (actions).
+Updated 2026-12-09T10:25:46Z by runner 158a6c7e946e (manual).
 
-**Building: T969 in progress since 10:07Z; 830 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T969 in progress since 10:07Z; 830 of 967 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 830 of 966 build tasks (owner gates not counted)
+- **Tasks done:** 830 of 967 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T969 claimed 10:07Z, lease until 13:24Z; lane 2: T968 claimed 10:06Z, lease until 13:23Z
 - **Week:** 57% used, 78.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:24Z, 0 min before this update
+- **Last run:** 10:25Z, 0 min before this update
 - **Keeper:** last ran 09:51Z, next wake 15:31Z
 
 ## Needs attention
@@ -29,8 +29,6 @@ Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keybo
     [late] › tests/a11y/j3_keyboard.spec.ts:142:1 › A11Y-005 A11Y-021 J3 keyboard-only: sign-in, pause, refund, fee mode, safe mode, audit log, closing checks; axe at three widths on each page 
   1616 passed (21.6m)
 ##[error]Process completed with exit code 1.
-- BLOCKED T636: plan gap reported: PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs
-Spanish lapse text (confirm_reminders.rs:357) ends "Al elegir, acepta los Términos" but app/intake/src/service.rs:1778 stores assent_line terms_line(Es) = "Al elegir, usted acepta los Términos" (TERMS-033). Smallest plan change: let T636 change the Spanish lapse sentence to "usted acepta" (and pick_ended.rs:383), or add app/intake/src/service.rs to T636 so assent_line stores the sent line. Also DOC-ONLY: app/picks/NOTES.md:369 wording per D-6976. Reviewer confirmed: PLAN-GAP: CONFIRMED.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T636 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T637: Ci: failure; E2e: failure
 E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)
 NOTICE:  database "askhava_ci_late_1" does not exist, skipping
@@ -50,8 +48,7 @@ Ci failed at step: All five jobs passed
 Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T636 (since 2026-12-09T09:39:23Z, no attempt used; a plan change fixes it): outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs
-- Strict plan check red: 11 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -103,7 +100,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ## Progress (requirements verified)
 
 **Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 830 of 966
+**Tasks merged (throughput only):** 830 of 967
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
