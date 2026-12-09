@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T06:53:35Z by runner c7a36e0e71af (actions).
+Updated 2026-12-09T06:53:51Z by runner f24a7ad91913 (manual).
 
 **Building: T853 in progress since 06:26Z; 828 of 966 done; week 55% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -62,7 +62,7 @@ Updated 2026-12-09T06:53:35Z by runner c7a36e0e71af (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
+**Requirements verified:** 459 of 736 (62.4%) · partial 270 · unstarted 7
 **Tasks merged (throughput only):** 828 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -70,7 +70,7 @@ Updated 2026-12-09T06:53:35Z by runner c7a36e0e71af (actions).
 | accessibility | 28 | 7 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
-| calls | 19 | 6 | 0 | 25 |
+| calls | 17 | 8 | 0 | 25 |
 | consent | 26 | 9 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 24 | 20 | 0 | 44 |
@@ -79,11 +79,11 @@ Updated 2026-12-09T06:53:35Z by runner c7a36e0e71af (actions).
 | lifecycle | 26 | 2 | 0 | 28 |
 | messaging | 28 | 17 | 0 | 45 |
 | ops-recovery | 29 | 24 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
+| privacy | 8 | 23 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 29 | 2 | 55 |
+| security | 23 | 30 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
