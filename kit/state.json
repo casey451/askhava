@@ -149767,7 +149767,7 @@
     "T970",
     "T973"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "sentinel-j3-j4",
    "type": "harness",
@@ -149797,8 +149797,8 @@
      "note": "plan gap; done: specs written (uncommitted), J3+J4 run via e2e_late; next: report PLAN GAP sentinel_helpers.ts:197 (T967); tests: detector 2 pass, journeys 2 fail; turns: 40"
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192-199) requires new log bytes from the active keyed-web process (and worker) at every checkpoint with no allowIdle; sentinel_inventory.ts:363 (T970) always names keyed-web active, which writes no new log lines at many journey steps (D-6923, D-6934). J3 fails at step 4 Confirm-page checkpoint (j3.ts:498), J4 at end of step 1 (j4.ts:251), with \"journey proof: expected log activity missing\", role=keyed-web active=keyed-web grew=0. No workaround in T969's two spec files without nar; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T969 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192-199) requires new log bytes from the active keyed-web process (and worker) at every checkpoint with no allowIdle; sentinel_inventory.ts:363 (T970) always names keyed-web active, which writes no new log lines at many journey steps (D-6923, D-6934). J3 fails at step 4 Confirm-page checkpoint (j3.ts:498), J4 at end of step 1 (j4.ts:251), with \"journey proof: expected log activity missing\", role=keyed-web active=keyed-web grew=0. No workaround in T969's two spec files without narrowing the scan or faking activity. Smallest fix: harness task owning sentinel_helpers.ts letting the keyed-web checkpoint window be idle (scan only if grown, like allowIdle), or T958's journey-attributable web log line. Likely affects T968 too. Reviewer confirmed (PLAN-GAP: CONFIRMED).",
+   "reason": null,
+   "last_failure": "PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192-199) requires new log bytes from the active keyed-web process (and worker) at every checkpoint with no allowIdle; sentinel_inventory.ts:363 (T970) always names keyed-web active, which writes no new log lines at many journey steps (D-6923, D-6934). J3 fails at step 4 Confirm-page checkpoint (j3.ts:498), J4 at end of step 1 (j4.ts:251), with \"journey proof: expected log activity missing\", role=keyed-web active=keyed-web grew=0. No workaround in T969's two spec files without narrowing the scan or faking activity. Smallest fix: harness task owning sentinel_helpers.ts letting the keyed-web checkpoint window be idle (scan only if grown, like allowIdle), or T958's journey-attributable web log line. Likely affects T968 too. Reviewer confirmed (PLAN-GAP: CONFIRMED).\nre-queued after plan fix D-6983: D-6982: T696 lets a checkpoint find keyed-web idle; fresh attempt, raised budget, after T696 and T695",
    "history": [
     {
      "attempt": 1,
@@ -149822,6 +149822,21 @@
        "turns": 9
       }
      }
+    }
+   ],
+   "requeues": [
+    {
+     "at": "2026-12-09T11:10:50Z",
+     "reason": "D-6982: T696 lets a checkpoint find keyed-web idle; fresh attempt, raised budget, after T696 and T695",
+     "by": "manual-fded630df912",
+     "was": "plan gap reported: PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192-199) requires new log bytes from the active keyed-web process (and worker) at every checkpoint with no allowIdle; sentinel_inventory.ts:363 (T970) always names keyed-web active, which writes no new log lines at many journey steps (D-6923, D-6934). J3 fails at step 4 Confirm-page checkpoint (j3.ts:498), J4 at end of step 1 (j4.ts:251), with \"journey proof: expected log activity missing\", role=keyed-web active=keyed-web grew=0. No workaround in T969's two spec files without nar; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T969 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-6983",
+     "plan_since": "2026-12-09T10:07:35Z",
+     "plan_base": "05238113df2b3ebc781a3b508ec98c98acf9a21e",
+     "plan_head": "696bef9cbfecd9291f5f83025ffdac57ec7917b2",
+     "plan_then": "3f0f15f8e53c14e76dc279412a5520a6956c05ca6f11271a6e75082df085d3cf",
+     "plan_now": "c5292704a08bbe1c5c37258afc7b03121fdce41d8e1f9141900b3fde9782dc1d"
     }
    ]
   },
@@ -167543,7 +167558,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T11:10:24Z",
+ "updated_at": "2026-12-09T11:10:50Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
