@@ -67,7 +67,7 @@ export function releasesOf(jobs: readonly string[]): Release[] {
     .split("\n").filter(Boolean).map((row): Release => {
       const [pick = "", business = "", basis = "", mail = "", status = ""] = row.split("|");
       requireThat(basis === "paid" || basis === "no_fee", "unknown release basis");
-      return { pick, job, business, basis, confirmed: status === (basis === "paid" ? "paid" : "free"), sharedEmail: mail === "t" };
+      return { pick, job, business, basis, confirmed: status === (basis === "paid" ? "paid" : "free"), sharedEmail: mail === "true" };
     }));
 }
 /** The release row binds pick, job, business, contact, basis, ledger entry and the email choice. */
@@ -96,21 +96,21 @@ export function ownerAuthorization(proof: Disclosure["proof"], contact: string, 
   if (proof !== "help-request" && proof !== "callback-alert" && proof !== "released-pick") return false;
   return Number(dbRows(OWNER_SQL[proof], [["contact", id(contact)], ["job", id(job)]])) > 0;
 }
-/** A recipient the journey's own steps message, with the templates those steps assert were queued. */
+/** A recipient the journey's own steps message, with the templates those steps assert were queued; a business's rows may name it, a member, a mailbox or a texting line. */
 export interface Recipient { kind: "homeowner" | "business"; id: string; job: string; required: readonly string[] }
 const ROWS_SQL = {
-  sms: `SELECT o.template_id || '|' || o.status || '|' || coalesce(o.provider_sid, '') || '|' || o.idempotency_key || '|' || array_to_string(o.subject_ids, ',') || '|'
+  sms: `SELECT o.template_id || '|' || o.status || '|' || coalesce(o.provider_sid, '') || '|' || o.idempotency_key || '|' || array_to_string(o.subject_ids, ',')
     FROM messaging.outbox o WHERE o.recipient_kind=:'kind' AND o.recipient_id IN (SELECT :'owner'::uuid UNION SELECT id FROM businesses.team_member WHERE business_id=:'owner'::uuid
-    UNION SELECT mailbox_id FROM businesses.team_member WHERE business_id=:'owner'::uuid) ORDER BY o.created_at, o.id;`,
-  email: `SELECT o.template_id || '|' || o.status || '|' || coalesce(o.provider_id, '') || '|' || o.idempotency_key || '|' || array_to_string(o.subject_ids, ',') || '|' || encode(convert_to(coalesce(o.subject, ''), 'UTF8'), 'hex')
+    UNION SELECT mailbox_id FROM businesses.team_member WHERE business_id=:'owner'::uuid UNION SELECT id FROM businesses.staff_phone WHERE business_id=:'owner'::uuid) ORDER BY o.created_at, o.id;`,
+  email: `SELECT o.template_id || '|' || o.status || '|' || coalesce(o.provider_id, '') || '|' || o.idempotency_key || '|' || array_to_string(o.subject_ids, ',')
     FROM messaging.email_outbox o WHERE o.recipient_kind=:'kind' AND o.recipient_id IN (SELECT :'owner'::uuid UNION SELECT id FROM businesses.team_member WHERE business_id=:'owner'::uuid
-    UNION SELECT mailbox_id FROM businesses.team_member WHERE business_id=:'owner'::uuid) ORDER BY o.queued_at, o.id;`,
+    UNION SELECT mailbox_id FROM businesses.team_member WHERE business_id=:'owner'::uuid UNION SELECT id FROM businesses.staff_phone WHERE business_id=:'owner'::uuid) ORDER BY o.queued_at, o.id;`,
 } as const;
-interface Row { template: string; status: string; provider: string; key: string; subjects: string[]; subject: string }
+interface Row { template: string; status: string; provider: string; key: string; subjects: string[] }
 function rows(surface: "sms" | "email", r: Recipient): Row[] {
   return dbRows(ROWS_SQL[surface], [["kind", r.kind], ["owner", id(r.id)]]).split("\n").filter(Boolean).map((line) => {
-    const [template = "", status = "", provider = "", key = "", subjects = "", subject = ""] = line.split("|");
-    return { template, status, provider, key, subjects: subjects.split(",").filter(Boolean), subject: Buffer.from(subject, "hex").toString("utf8") };
+    const [template = "", status = "", provider = "", key = "", subjects = ""] = line.split("|");
+    return { template, status, provider, key, subjects: subjects.split(",").filter(Boolean) };
   });
 }
 /** The one delivery address of a recipient, read from the vault (homeowner) or the business's own sealed rows. */
@@ -139,8 +139,8 @@ export function expectedDeliveries(recipients: readonly Recipient[]): RecordWant
     requireThat(r.required.every((t) => all.some(({ row }) => row.template === t)), "a template the journey's step asserts has no outbox row");
     return all.filter(({ row }) => row.status === "sent").map(({ surface, row }): RecordWanted => {
       requireThat(row.provider.length > 0 && /^[0-9a-f]{64}$/.test(row.key), "sent outbox row without provider binding");
-      const marker = surface === "email" && row.subject !== "" ? JSON.stringify(row.subject).slice(1, -1) : JSON.stringify(row.provider);
-      return { id: row.provider, surface, job: r.job, actor: r.kind, actorId: r.id, recipients: [address(surface, r)], contentMarker: marker,
+      // A sent row keeps no subject or body (`email_outbox_cleared_check`), so the marker is the quoted provider ID.
+      return { id: row.provider, surface, job: r.job, actor: r.kind, actorId: r.id, recipients: [address(surface, r)], contentMarker: JSON.stringify(row.provider),
         outbox: { key: row.key, template: row.template, recipientId: r.id, subjectIds: row.subjects } };
     });
   });
