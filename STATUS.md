@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T09:40:52Z by runner d73d30f6a84e (actions).
+Updated 2026-12-09T09:41:01Z by runner 5a36aa777ec7 (actions).
 
 **Idle since 09:39Z; 829 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -51,7 +51,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T636 (since 2026-12-09T09:39:23Z, no attempt used; a plan change fixes it): outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs
-- Strict plan check red: 11 problem(s) on tasks still to run (+59 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+58 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
