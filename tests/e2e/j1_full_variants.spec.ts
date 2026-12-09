@@ -119,6 +119,11 @@ async function spanishCard(j: Journey): Promise<void> {
   await text(j, SPANISH.contact(j));
   const card = await notice(j, "card_link");
   expect(card.body).toMatch(SPANISH.card);
+  const token = /: (\S+) Sale en /.exec(card.body ?? "")?.[1];
+  if (!token) throw new Error("PLAN GAP: the card_link text carries no link before 'Sale en'");
+  const link = new URL(token, keyedUrl());
+  expect(link.origin, "her card link stays on the served origin").toBe(new URL(keyedUrl()).origin);
+  expect((await j.page.request.get(link.href)).status(), "her card page opens").toBe(200);
   for (const detail of [j.name, j.address, j.from]) expect((card.body ?? "").includes(detail)).toBe(false);
   expect(psql(`SELECT count(*) FROM quotes.job_card WHERE job_id='${j.job}'`)).toBe("0");
   await text(j, SPANISH.send);
@@ -205,9 +210,10 @@ async function tracedText(j: Journey, body: string): Promise<string> {
   return `"request_id":"${trace}"`;
 }
 /** The four closing checks for a journey that stops at the urgent answer, each asserting positive evidence first (D-5848, D-6333 M04). */
-async function closeUrgent(j: Journey, coverage: string, logs: { web: ReturnType<typeof logBoundary>; worker: ReturnType<typeof logBoundary> }, marker: string, before: string[]): Promise<void> {
+async function closeUrgent(j: Journey, coverage: string, logs: { web: ReturnType<typeof logBoundary>; worker: ReturnType<typeof logBoundary> }, marker: string, before: string[], taskFloor: string): Promise<void> {
   const rows = await messages(j);
   expect(rows.map((m) => m.template)).toEqual(["consent", "zip_question", coverage, "how_soon", "emergency_choice"]);
+  expect(rows.every((m) => typeof m.key === "string" && m.key.length > 0), "every message has a key").toBe(true);
   expect(new Set(rows.map((m) => m.key)).size, "no duplicate message").toBe(rows.length);
   expect(psql(`SELECT count(*) FROM (SELECT template_id,recipient_id,subject_ids FROM messaging.outbox WHERE recipient_id='${j.contact}' GROUP BY 1,2,3 HAVING count(*)>1) d`)).toBe("0");
   expect(psql(`SELECT count(*) FROM ops.audit_log WHERE subject_kind='jobs.job' AND subject_id='${j.job}' AND action='created'`), "the creation audit row").toBe("1");
@@ -226,16 +232,16 @@ async function closeUrgent(j: Journey, coverage: string, logs: { web: ReturnType
   expect(holds(dump.stdout), "no sentinel outside the vault").toBe(false);
   expect(holds(`${dump.stdout}${j.from}`), "planted control").toBe(true);
   const web = captureLog("keyed-web", logs.web, "preRelease", marker);
-  for (const capture of [web, ...workerCapture(j, logs.worker)]) {
+  for (const capture of [web, captureLog("worker", logs.worker, "preRelease", workerMarker(taskFloor))]) {
     expect(holds(capture.text), "no sentinel in the log").toBe(false);
     expect(holds(`${capture.text}${j.from}`), "planted control").toBe(true);
   }
 }
-/** The worker log range, when a task naming this job ran; its absence narrows only that vector (T958). */
-function workerCapture(j: Journey, boundary: ReturnType<typeof logBoundary>): ReturnType<typeof captureLog>[] {
-  const row = psql(`SELECT id || '|' || kind FROM core.task WHERE payload->>'job'='${j.job}' AND done_at IS NOT NULL ORDER BY id LIMIT 1`);
-  const [id = "", kind = ""] = row.split("|");
-  return id === "" ? [] : [captureLog("worker", boundary, "preRelease", `"task":${id},"kind":"${kind}"`)];
+/** Activity marker for the worker window: any task finished since the floor; none is a PLAN GAP, never a narrowed vector. */
+function workerMarker(floor: string): string {
+  const [id = "", kind = ""] = psql(`SELECT id || '|' || kind FROM core.task WHERE id > ${floor} AND done_at IS NOT NULL ORDER BY id LIMIT 1`).split("|");
+  if (id === "") throw new Error("PLAN GAP: no worker task finished in the window, so the worker log proves nothing");
+  return `"task":${id},"kind":"${kind}"`;
 }
 
 for (const v of [
@@ -246,6 +252,7 @@ for (const v of [
     const j = journey(page, control, v.from, "Zelda", "20 Test Street");
     const logs = { web: logBoundary("keyed-web"), worker: logBoundary("worker") };
     const before = await chargeIds(j);
+    const taskFloor = psql("SELECT coalesce(max(id),0) FROM core.task");
     const id = candidate(v.category, v.kind, v.cls, await control.now());
     try {
       await start(j, v.phrase);
@@ -254,7 +261,7 @@ for (const v of [
       const marker = await tracedText(j, "1");
       await expect.poll(async () => (await messages(j)).some((m) => m.template === "emergency_choice"), { timeout: 30_000 }).toBe(true);
       expect(psql(`SELECT count(*) FROM intake.emergency_event WHERE conversation_id='${j.conversation}'`), "no safety text").toBe("0");
-      await closeUrgent(j, coverage, logs, marker, before);
+      await closeUrgent(j, coverage, logs, marker, before, taskFloor);
     } finally { retire(id); }
   });
 }
