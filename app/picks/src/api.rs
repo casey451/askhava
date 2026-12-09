@@ -4,7 +4,7 @@
 //! PICK-055); [`text_pick`] handles a "<number> YES" text inside `intake`'s transaction (PICK-015,
 //! PICK-016, PICK-031, PICK-032, PICK-036); [`withdraw_paused`] withdraws a paused job's waiting
 //! pick (CON-029); [`terms_line_sent`] and [`record_terms_line`] read and write the PICK-016 Terms
-//! line record; [`terms_line`] is the assent line a text pick accepts.
+//! line record, keyed by [`template_version`]; [`terms_line`] is the assent line a text pick accepts.
 //!
 //! T062: [`run_card_fix_notice`] turns `payments`' card-fix event into the business's notice
 //! (FEE-020, D-492); T068: [`run_receipt_notice`] turns its receipt event into the receipt email
@@ -175,7 +175,7 @@ pub use crate::service::{
     NONE_TEMPLATE, PICK_MADE_KIND, PICK_WITHDRAWN_KIND, PageCodeKeys, PagePick, TERMS_TEMPLATE,
     TextPickDone, TextPickIn, VERIFY_CAP_ALERT, WAITING_TEMPLATE, WHICH_TEMPLATE, check_code,
     check_page_code, page_code_channel, page_pick, record_terms_line, send_code, send_page_code,
-    terms_line, terms_line_sent, text_pick, waiting_quote, withdraw_paused,
+    template_version, terms_line, terms_line_sent, text_pick, waiting_quote, withdraw_paused,
 };
 pub use crate::service::{ChosenTier, TierPick};
 pub use crate::service::{page_pick_done_waiting, queue_page_pick_done};

@@ -1,12 +1,12 @@
 /// <reference types="node" />
 // T853 J2, TD-BIZ-22/25, TD-PRIV-02, W24/W26; TXT-035/036, PICK-037, LIC-019, FEE-010/012;
-// D-5836, D-5848, D-5918, D-6187. Fake data only. PICK-046's lapse and "1 YES" cell moved to
-// T636 (D-6916: production never records the PICK-016 Terms line, a product bug).
+// D-5836, D-5848, D-5918, D-6187. Fake data only. T636 (D-6916): PICK-046's lapse, then "1 YES"
+// picks the remaining quote at once, the lapse text's PICK-016 Terms line recorded (TD-PICK-27).
 import { createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
-import { journey, faucet, mail, fillQuote, notice, messages, pathFrom, pickQuote, digestSlot, type Journey, type Candidate } from "./j2_full";
+import { journey, faucet, mail, fillQuote, notice, messages, pathFrom, pickQuote, digestSlot, daytime, text, type Journey, type Candidate } from "./j2_full";
 import { keyedUrl, psql, seal, blindIndex, serve } from "./keyed";
 import { deliverSuccess, standInCharges, standInCode, STAND_IN, storeRocList } from "./j2";
 import { ownerCode, signInOwner } from "./owner_session";
@@ -160,7 +160,7 @@ async function verifyStarts(j: Journey): Promise<string[]> {
   return attempts.filter((a) => a.operation === "start").map((a) => a.channel);
 }
 /** Use delivered digest links and the shared form and pick helpers, never insert a lifecycle row. */
-async function quotePick(j: Journey): Promise<void> {
+async function quotePick(j: Journey, n = 1): Promise<void> {
   await cardDelivery(j);
   for (const [i, b] of j.businesses.entries()) {
     await quotePage(j, b);
@@ -173,7 +173,7 @@ async function quotePick(j: Journey): Promise<void> {
   j.path = pathFrom(latest.body ?? "", /\/q\/[0-9a-f]+/);
   // D-6895: T851's pickQuote now presses "Call me with the code instead" itself (D-6816).
   const before = (await verifyStarts(j)).length;
-  await pickQuote(j, 1);
+  await pickQuote(j, n);
   expect((await verifyStarts(j)).slice(before)).toContain("call");
   const b = j.selected;
   if (!b) throw new Error("Missing picked business");
@@ -484,3 +484,42 @@ for (const v of [
     } finally { retire(b); }
   });
 }
+
+/** The picked business's Confirm window ends unconfirmed: advance to its `picks.confirm_ends` task (PICK-019). */
+async function lapseWindow(j: Journey): Promise<void> {
+  await expect.poll(() => psql(`SELECT count(*) FROM core.task WHERE kind='picks.confirm_ends' AND payload->>'pick'='${j.pick}' AND done_at IS NULL`)).not.toBe("0");
+  await advanceTo(j, psql(`SELECT max(run_at) FROM core.task WHERE kind='picks.confirm_ends' AND payload->>'pick'='${j.pick}' AND done_at IS NULL`));
+  await j.control.advanceClock(60);
+  await expect.poll(() => psql(`SELECT status FROM picks.pick WHERE id='${j.pick}'`), { timeout: 90_000 }).toBe("expired");
+  await expect.poll(() => psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`)).toBe("quotes_ready");
+  await daytime(j.control);
+}
+
+// TD-PICK-27, PICK-046, PICK-016, PICK-015 (T636, D-6916): #2 picked on the page lapses; the lapse
+// text lists #1 and ends with the Terms line, recorded with its outbox row, so "1 YES" from her own
+// phone picks #1 at once: no Terms-first reply and no code.
+test("PICK-046 TD-PICK-27 lapse, then 1 YES picks the remaining quote at once", async ({ page, control }) => {
+  const j = journey(page, control, "+19285550129", "Quinby Ashgrove", "27 Test Street");
+  const at = await seedTime(control);
+  const kept = seed(at, at, false, "+19285550137"), lapsing = seed(at, at, false, "+19285550138");
+  j.businesses = [kept, lapsing];
+  try {
+    await quotePick(j, 2);
+    expect(j.selected?.id).toBe(lapsing.id);
+    const lapsed = j.pick;
+    await lapseWindow(j);
+    const lapse = await notice(j, "pick_lapsed");
+    const body = lapse.body ?? "";
+    expect(body).toContain("couldn't take it this time. You still have other quotes:");
+    expect(body).toMatch(/\n1\. Example T853 Plumbing [a-z]+: \$650/);
+    expect(body).not.toMatch(/\n2\. /);
+    expect(body).toMatch(/By picking, you agree to the Terms: [a-z.]+\/terms$/);
+    expect(psql(`SELECT count(*) || '|' || min(template_version) FROM picks.terms_line WHERE job_id='${j.job}' AND outbox_id='${lapse.id}'`)).toMatch(/^1\|pick_lapsed:en:[0-9a-f]{12}$/);
+    const verifies = (await verifyStarts(j)).length;
+    await text(j, "1 YES");
+    await expect.poll(() => psql(`SELECT coalesce(string_agg(business_id::text, ','), '') FROM picks.pick WHERE job_id='${j.job}' AND status='awaiting_confirm'`), { timeout: 30_000 }).toBe(kept.id);
+    expect(psql(`SELECT status FROM picks.pick WHERE id='${lapsed}'`)).toBe("expired");
+    expect((await messages(j)).filter((m) => m.template === "text_pick_terms")).toHaveLength(0);
+    expect((await verifyStarts(j)).length).toBe(verifies);
+  } finally { retire(kept); retire(lapsing); }
+});

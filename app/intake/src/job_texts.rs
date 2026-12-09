@@ -26,7 +26,8 @@
 //! IDs `{job, pick, business}` when a pick `payments` ended has no backup. Its body is
 //! `picks::api::lapse_text` from the business's public name, the TXT-031 lines
 //! (`quotes::api::list_lines`) of the quotes `picks::api::lapse_plan` leaves her and her `/q/`
-//! link; its outbox row is keyed on the job and the pick, so each ended pick gets one. Consent,
+//! link; its outbox row is keyed on the job and the pick, so each ended pick gets one, and one that
+//! lists quotes records its PICK-016 Terms line in the same transaction (D-6916). Consent,
 //! opt-out and the area-code check apply as above; outside the window a regular job's event is
 //! held, and an emergency job's (read from the job now, never from the event) goes at once through
 //! `messaging::api::enqueue_exempt` with `Exemption::EmergencyJob`. `server` registers
@@ -77,7 +78,8 @@ use askhava_messaging::api::{
 };
 use askhava_picks::api::{
     PICK_LAPSED_TEMPLATE, PICK_MOVED_TEMPLATE, backup_text, ended_businesses, lapse_plan,
-    lapse_text, page_pick_done_waiting, pick_business,
+    lapse_text, page_pick_done_waiting, pick_business, record_terms_line, template_version,
+    terms_line,
 };
 use askhava_privacy::api::Vault;
 use askhava_quotes::api::{list_lines, page_quotes, shown_numbers};
@@ -400,7 +402,8 @@ async fn email_update(
     if !due(&mut tx, text).await? {
         return Ok(JobTextStep::Skipped(JobTextSkip::MovedOn));
     }
-    let body = body_of(&mut tx, keys, text, language_from_code(language), now).await?;
+    let language = language_from_code(language);
+    let body = body_of(&mut tx, keys, text, language, now).await?;
     let new = NewText {
         template_id: text.template,
         subject: &[text.job],
@@ -729,7 +732,8 @@ async fn hold(
 /// Renders and queues the text in one transaction with its link token (TXT-016, TXT-042,
 /// JOB-017, PICK-046, SEC-037), re-checking the version inside it; an outbox row already there
 /// rolls the new token back. PICK-046's row is keyed on the job and the pick, so each ended pick
-/// gets its own; `exemption` lets an emergency job's go at any hour (QH-004).
+/// gets its own; `exemption` lets an emergency job's go at any hour (QH-004); a new PICK-046 row
+/// listing quotes records its Terms line before the commit (PICK-016, D-6916).
 async fn queue(
     db: &mut PgConnection,
     keys: &JobTextKeys,
@@ -741,7 +745,8 @@ async fn queue(
     if !due(&mut tx, text).await? {
         return Ok(JobTextStep::Skipped(JobTextSkip::MovedOn));
     }
-    let body = body_of(&mut tx, keys, text, language_from_code(language), now).await?;
+    let language = language_from_code(language);
+    let body = body_of(&mut tx, keys, text, language, now).await?;
     let subject: Vec<Uuid> = std::iter::once(text.job)
         .chain(id_value(&text.values, "pick").filter(|_| per_pick(text)))
         .collect();
@@ -760,12 +765,33 @@ async fn queue(
     if !created {
         return Ok(JobTextStep::Skipped(JobTextSkip::AlreadyQueued));
     }
+    record_lapse_terms(&mut tx, text, (outbox_id, &body), (language, now)).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     let template = text.template;
     Ok(JobTextStep::Queued(Queued {
         outbox_id,
         template,
     }))
+}
+
+/// PICK-046, PICK-016, D-6916, D-6980: a queued `pick_lapsed` text listing quotes ends with the
+/// Terms line ([`terms_line`], in either language), so it is recorded for the job in `tx`
+/// with its outbox row and `picks`' template version, and a "<number> YES" after it picks at once;
+/// the no-quote lapse text and every other template record nothing. Recorded at queue time, so a
+/// text held for quiet hours counts as sent (D-492).
+async fn record_lapse_terms(
+    tx: &mut PgConnection,
+    text: &JobText,
+    (outbox, body): (Uuid, &str),
+    (language, now): (Language, Timestamp),
+) -> Result<(), IntakeError> {
+    if text.template != PICK_LAPSED_TEMPLATE || !body.ends_with(terms_line(language)) {
+        return Ok(());
+    }
+    let version = template_version(text.template, language, body);
+    record_terms_line(tx, (text.job, outbox), &version, now)
+        .await
+        .map_err(|_| IntakeError::Database)
 }
 
 /// The body of `text` in `language`: the template's link, with a token issued in `tx` (SEC-037),

@@ -16,7 +16,7 @@
 //! pending after the pick was made (its business pressed Confirm) is never recorded `expired`:
 //! [`lapse`] ends it through `connect::end_pending` as `payment_failed` instead.
 
-use askhava_core::api::{add_business_minutes, arizona_time, brand, is_business_hours};
+use askhava_core::api::{add_business_minutes, arizona_time, is_business_hours};
 use askhava_jobs::api::entered_payment_pending_since;
 use askhava_messaging::api::{Language, short_name};
 use askhava_ops::api::Actor;
@@ -29,6 +29,7 @@ use crate::backup_choice::{Backup, backup_choice};
 use crate::confirm::{EmergencyPlan, WindowRules, dollars};
 use crate::connect::{PendingEnd, end_pending};
 use crate::models::{self, PicksError};
+use crate::service::terms_line;
 use crate::status::PickStatus;
 
 /// The most reminders one window lists, a bound on a misconfigured setting.
@@ -337,7 +338,8 @@ async fn pressed_job(tx: &mut PgConnection, pick: Uuid) -> Result<Option<Uuid>, 
 }
 
 /// PICK-046, PICK-016, D-420: the lapse text naming `name`, with `lines` the TXT-031 lines of the
-/// other quotes (none gives the "we'll text you" text) and `link` the quote page.
+/// other quotes (none gives the "we'll text you" text) and `link` the quote page. A text listing
+/// quotes ends with [`terms_line`] itself, one Terms line everywhere (D-6980).
 #[must_use]
 pub fn lapse_text(name: &str, lines: &[String], link: &str, language: Language) -> String {
     let b = short_name(language);
@@ -350,12 +352,12 @@ pub fn lapse_text(name: &str, lines: &[String], link: &str, language: Language) 
             "{b}: {name} no pudo tomarlo esta vez. Le avisaremos por texto cuando llegue otra cotización. Si no puede esperar, puede llamar a una compañía que conozca."
         ),
         (false, Language::En) => format!(
-            "{b}: {name} couldn't take it this time. You still have other quotes:\n{list}\nTo pick, reply the number and YES, for example 2 YES. Picking shares your first name and job address with that business once it accepts. Or see them at: {link}\nBy picking, you agree to the Terms: {}/terms",
-            brand().domain()
+            "{b}: {name} couldn't take it this time. You still have other quotes:\n{list}\nTo pick, reply the number and YES, for example 2 YES. Picking shares your first name and job address with that business once it accepts. Or see them at: {link}\n{}",
+            terms_line(language)
         ),
         (false, Language::Es) => format!(
-            "{b}: {name} no pudo tomarlo esta vez. Todavía tiene otras cotizaciones:\n{list}\nPara elegir, responda el número y SÍ, por ejemplo 2 SÍ. Al elegir, compartimos su nombre de pila y la dirección del trabajo con esa compañía cuando acepte. O véalas en: {link}\nAl elegir, acepta los Términos: {}/terms",
-            brand().domain()
+            "{b}: {name} no pudo tomarlo esta vez. Todavía tiene otras cotizaciones:\n{list}\nPara elegir, responda el número y SÍ, por ejemplo 2 SÍ. Al elegir, compartimos su nombre de pila y la dirección del trabajo con esa compañía cuando acepte. O véalas en: {link}\n{}",
+            terms_line(language)
         ),
     }
 }
