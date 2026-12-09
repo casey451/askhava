@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T11:28:35Z by runner 13d2d722366b (actions).
+Updated 2026-12-09T11:30:09Z by runner 209c4891007c (actions).
 
 **Building: T695 in progress since 10:37Z; 830 of 968 done; week 58% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-09T11:28:35Z by runner 13d2d722366b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T695 claimed 10:37Z, lease until 13:52Z; lane 4: T636 claimed 10:44Z, lease until 14:28Z
 - **Week:** 58% used, 77.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:28Z, 0 min before this update
+- **Last run:** 11:29Z, 0 min before this update
 - **Keeper:** last ran 11:19Z, next wake 11:39Z
 
 ## Needs attention
 - BLOCKED T637: no model evidence found; a run without evidence fails
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+61 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
