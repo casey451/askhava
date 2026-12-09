@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-09T04:26:45Z by runner 0e7bec22db73 (actions).
+Updated 2026-12-09T04:48:18Z by runner 0a2a89e69afc (actions).
 
 **Building: T637 in progress since 04:09Z; 825 of 966 done; week 54% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 825 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T637 claimed 04:09Z, lease until 07:26Z; lane 4: T692 claimed 03:35Z, lease until 07:16Z; lane 5: T598 claimed 03:39Z, lease until 07:23Z
+- **Lane:** lane 3: T637 claimed 04:09Z, lease until 07:26Z; lane 4: T692 claimed 03:35Z, lease until 07:16Z; lane 5: T598 claimed 03:39Z, lease until 07:48Z
 - **Week:** 54% used, 84.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:25Z, 1 min before this update
+- **Last run:** 04:27Z, 20 min before this update
 - **Keeper:** last ran 03:58Z, next wake 06:44Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+55 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+55 on DONE tasks); first: T598: stored context_pct 15% but it measures 27%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -53,7 +53,6 @@ Updated 2026-12-09T04:26:45Z by runner 0e7bec22db73 (actions).
 | T973 | Each late e2e journey runs on its own database and clock in  | done | 3 | 49 min | 07:59Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 2 | 49 min | 06:17Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 4 | 35 min | 04:57Z |  |
-| T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 1 | 46 min | 04:46Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -107,7 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - nothing
 - lane 3: T637 (lease until 2026-12-09T07:26:45Z)
 - lane 4: T692 (lease until 2026-12-09T07:16:48Z)
-- lane 5: T598 (lease until 2026-12-09T07:23:03Z)
+- lane 5: T598 (lease until 2026-12-09T07:48:18Z)
 
 ## Last usage reading
 - {"task": "T970", "at": "2026-12-09T03:54:40Z", "cache_creation_input_tokens": 358544, "input_tokens": 247, "cache_read_input_tokens": 20554435, "output_tokens": 125322}
