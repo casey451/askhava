@@ -742,7 +742,8 @@ jobs:
     # services, each pinned by digest (SEC-021, SEC-045). Any failed assertion fails this job and so Ci.
     name: "E2e"
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # D-6932: 60 minutes; the E2e job was cancelled at 30 with setup 6, main 3.2, j1_full 1.5, j2_full 7.5 and 4 of 5 j2_full_variants tests 15 minutes in.
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
