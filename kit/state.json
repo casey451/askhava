@@ -149701,6 +149701,11 @@
      "at": "2026-12-09T10:23:12Z",
      "attempt": 1,
      "note": "run spec; done: spec, D-6985, found local build gap (npm run build); next: rerun spec, commit, prehandin; tests: controls 2 pass, journey rerunning; turns: 60"
+    },
+    {
+     "at": "2026-12-09T10:39:20Z",
+     "attempt": 1,
+     "note": "prehandin; done: spec committed, journey passes to closing, closing checkpoint fails in shared helper (keyed-web idle); next: prehandin, report plan gap; tests: 2 pass 1 fail; turns: 80"
     }
    ]
   },
@@ -167456,7 +167461,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T10:38:40Z",
+ "updated_at": "2026-12-09T10:39:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -167554,7 +167559,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "00007bec8445d12570b6653da619ce3ab3925d32",
+ "runner_sha": "6ea3851e2811e9ecdd94ba7996d6298484976172",
  "starter": "actions",
  "smoke_runs": [
   {
