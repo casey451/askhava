@@ -217,13 +217,23 @@ function verifyOutcome(want: Expected, got: Observed): void {
   same(got.audits, want.audits, auditKey, "audit");
 }
 
-/** Verify positive fixture/activity, exact outcomes and all pre-release surfaces. */
-export function proveJourney(fake: Sentinel, run: string, want: Expected, got: Observed): void {
+/**
+ * D-6923: the only surface a caller may exempt from the positive pre-release capture. The keyed web
+ * binary logs no line inside a web route's request span, so web-and-email journeys have no marker
+ * there (residual T958); any webLog capture still supplied is scanned like every other.
+ */
+export const NARROWABLE = ["webLog"] as const;
+export interface ProofOptions { narrowed?: readonly typeof NARROWABLE[number][] }
+
+/** Verify positive fixture/activity, exact outcomes and all pre-release surfaces not explicitly narrowed. */
+export function proveJourney(fake: Sentinel, run: string, want: Expected, got: Observed, options: ProofOptions = {}): void {
+  const narrowed: readonly string[] = options.narrowed ?? [];
+  requireProof(narrowed.every((surface) => (NARROWABLE as readonly string[]).includes(surface)), "invalid narrowed surface");
   requireProof(run.length > 0 && got.run === run, "foreign run");
   sentinelFields(fake);
   positiveFixture(fake, got.vault);
   verifyOutcome(want, got);
-  for (const surface of SURFACES) {
+  for (const surface of SURFACES.filter((row) => !narrowed.includes(row))) {
     requireProof(got.captures.some((row) => row.surface === surface && row.stage === "preRelease"),
       `missing ${surface} capture`);
   }
