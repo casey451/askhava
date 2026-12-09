@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T03:58:47Z by runner d73159393cd2 (actions).
+Updated 2026-12-09T03:59:24Z by runner 97c6f69e3a0c (actions).
 
 **Building: T692 in progress since 03:35Z; 825 of 966 done; week 54% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-09T03:58:47Z by runner d73159393cd2 (actions).
 - **Lane:** lane 4: T692 claimed 03:35Z, lease until 06:42Z; lane 5: T598 claimed 03:39Z, lease until 06:57Z
 - **Week:** 54% used, 84.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 03:58Z, 0 min before this update
-- **Keeper:** last ran 03:58Z, next wake 06:45Z
+- **Keeper:** last ran 03:58Z, next wake 06:44Z
 
 ## Needs attention
 - BLOCKED T970: over budget: Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9:
