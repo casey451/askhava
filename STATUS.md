@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T09:29:14Z by runner d73d30f6a84e (actions).
+Updated 2026-12-09T09:29:21Z by runner 5a36aa777ec7 (actions).
 
 **Building: T636 in progress since 08:24Z; 829 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-09T09:29:14Z by runner d73d30f6a84e (actions).
 - **Lane:** lane 2: T636 claimed 08:24Z, lease until 12:26Z
 - **Week:** 57% used, 78.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 09:28Z, 0 min before this update
-- **Keeper:** last ran 09:27Z, next wake 12:28Z
+- **Keeper:** last ran 09:28Z, next wake 12:29Z
 
 ## Needs attention
 - BLOCKED T532: Ally: failure
@@ -48,7 +48,7 @@ Ci failed at step: All five jobs passed
 Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+59 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+58 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
