@@ -155509,7 +155509,7 @@
    "deps": [
     "T973"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 1,
    "slug": "e2e-ally-job-time",
    "type": "harness",
@@ -155604,6 +155604,29 @@
        "turns": 7
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 14,
+     "head_sha": "786f49ff87df71ac7774961afdb4476fa0615874",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-09T02:15:54Z",
+     "ended_at": "2026-12-09T03:09:07Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 194476,
+       "turns": 7
+      },
+      "reviewer": {
+       "tokens": 165627,
+       "turns": 7
+      }
+     }
     }
    ],
    "reviewed_sha": "80098fa99bd33588456dcedd9f47b4b821990cc0",
@@ -155615,18 +155638,13 @@
    "branch": "claude/task/T694-e2e-ally-job-time",
    "auto_merge": {
     "enabled": true,
-    "why": "auto-merge on #1973 (gh pr merge)",
-    "head": "5ef9992caa218e6b21fedd0266062b9510a920cf"
+    "why": "auto-merge on #1983 (gh pr merge)",
+    "head": "80098fa99bd33588456dcedd9f47b4b821990cc0"
    },
    "last_failure": "Ci: failure; Checks: failure\nChecks failed at step: Rust dependency audit (cargo-audit, cargo-deny)\n      \u2502   \u2502       \u251c\u2500\u2500 i18n-embed-fl v0.9.4 (*)\n      \u2502   \u2502       \u251c\u2500\u2500 intl-memoizer v0.5.3\n      \u2502   \u2502       \u2502   \u251c\u2500\u2500 fluent-bundle v0.15.3 (*)\n      \u2502   \u2502       \u2502   \u2514\u2500\u2500 i18n-embed v0.15.4 (*)\n      \u2502   \u2502       \u2514\u2500\u2500 intl_pluralrules v7.0.2\n      \u2502   \u2502           \u2514\u2500\u2500 fluent-bundle v0.15.3 (*)\n      \u2502   \u251c\u2500\u2500 url v2.5.9 (*)\n      \u2502   \u251c\u2500\u2500 webauthn-attestation-ca v0.5.5 (*)\n      \u2502   \u251c\u2500\u2500 webauthn-rs v0.5.5 (*)\n      \u2502   \u251c\u2500\u2500 webauthn-rs-core v0.5.5 (*)\n      \u2502   \u2514\u2500\u2500 webauthn-rs-proto v0.5.5 (*)\n      \u251c\u2500\u2500 trybuild v1.0.122 (*)\n      \u2514\u2500\u2500 url v2.5.9 (*)\nadvisories FAILED, bans ok, licenses ok, sources ok\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: failure, Lint and slow tests: success, Python: success, Coverage: success, E2e: success\n##[error]Process completed with exit code 1.",
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": "5ef9992caa218e6b21fedd0266062b9510a920cf"
-   },
    "runner_closed_prs": [
     1973
    ],
-   "head_check_since": null,
    "update_merges": [
     {
      "from": "786f49ff87df71ac7774961afdb4476fa0615874",
@@ -155665,12 +155683,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T637",
-   "at": "2026-12-09T02:46:12Z",
-   "output_tokens": 9140,
-   "cache_read_input_tokens": 875368,
-   "input_tokens": 56,
-   "cache_creation_input_tokens": 59121
+   "task": "T694",
+   "at": "2026-12-09T03:09:07Z",
+   "input_tokens": 28,
+   "cache_creation_input_tokens": 42285,
+   "cache_read_input_tokens": 313170,
+   "output_tokens": 4620
   },
   "source": "session_reading 2026-12-09T02:05:35Z (week)",
   "by_task": {
@@ -165968,15 +165986,15 @@
     "estimated_bytes": 199501,
     "estimated_tokens": 234063,
     "usage_counting": "message_id",
-    "input_tokens": 31,
-    "cache_read_input_tokens": 371143,
-    "output_tokens": 5425,
-    "cache_creation_input_tokens": 41532,
-    "worker_tokens": 224446,
-    "worker_turns": 9,
-    "reviewer_tokens": 193685,
-    "reviewer_turns": 7,
-    "last_model": "claude-sonnet-5-5"
+    "input_tokens": 59,
+    "cache_read_input_tokens": 684313,
+    "output_tokens": 10045,
+    "cache_creation_input_tokens": 83817,
+    "worker_tokens": 418922,
+    "worker_turns": 16,
+    "reviewer_tokens": 359312,
+    "reviewer_turns": 14,
+    "last_model": "claude-opus-5-5"
    },
    "T693": {
     "estimated_bytes": 162944,
@@ -165996,11 +166014,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-09T00:43:34Z",
-    "tokens": 1788478
+    "tokens": 1866728
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 111197086
+    "tokens": 111275336
    }
   },
   "session_reading": {
@@ -166011,7 +166029,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T03:09:10Z",
+ "updated_at": "2026-12-09T03:10:02Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
