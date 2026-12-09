@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T09:21:17Z by runner 1d157f6c78d0 (actions).
+Updated 2026-12-09T09:22:13Z by runner 1d157f6c78d0 (actions).
 
 **Building: T636 in progress since 08:24Z; 829 of 966 done; week 56% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 829 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T636 claimed 08:24Z, lease until 12:11Z; lane 5: T852 claimed 08:22Z, lease until 11:42Z
+- **Lane:** lane 2: T636 claimed 08:24Z, lease until 12:11Z
 - **Week:** 56% used, 78.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:14Z, 6 min before this update
+- **Last run:** 09:14Z, 7 min before this update
 - **Keeper:** last ran 09:14Z, next wake 11:45Z
 
 ## Needs attention
@@ -36,9 +36,10 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | MERGE_PENDING | 3 | 58 min | 09:21Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
 | T970 | Sentinel journey seams and strict checkpoint inventory | MERGE_PENDING | 5 | 113 min | 09:11Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | MERGE_PENDING | 3 | 79 min | 08:08Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
-| T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 2 | 37 min | 08:07Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
+| T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 2 | 37 min | 08:07Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | done | 5 | 56 min | 07:23Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 1 | 24 min | 07:18Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 4 | 3 min | 06:36Z |  |
@@ -128,7 +129,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T636 (lease until 2026-12-09T12:11:15Z)
-- lane 5: T852 (lease until 2026-12-09T11:42:40Z)
 
 ## Last usage reading
-- {"task": "T970", "at": "2026-12-09T09:11:30Z", "input_tokens": 248, "cache_creation_input_tokens": 234251, "cache_read_input_tokens": 11556390, "output_tokens": 79962}
+- {"task": "T852", "at": "2026-12-09T09:21:15Z", "output_tokens": 20001, "cache_read_input_tokens": 1498627, "cache_creation_input_tokens": 119651, "input_tokens": 101}
