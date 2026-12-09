@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T09:51:24Z by runner 5a36aa777ec7 (actions).
+Updated 2026-12-09T09:59:11Z by runner 05238113df2b (manual).
 
 **Idle since 09:39Z; 829 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-09T09:51:24Z by runner 5a36aa777ec7 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 09:39Z (no task in progress)
 - **Week:** 57% used, 80.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:51Z, 0 min before this update
+- **Last run:** 09:52Z, 7 min before this update
 - **Keeper:** last ran 09:51Z, next wake 15:31Z
 
 ## Needs attention
@@ -51,7 +51,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T636 (since 2026-12-09T09:39:23Z, no attempt used; a plan change fixes it): outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs
-- Strict plan check red: 11 problem(s) on tasks still to run (+58 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 12 problem(s) on tasks still to run (+59 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -97,8 +97,6 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 | T851 | Journey J2 full core: business sign-up through charge and st | done | 9 | 72 min | 11:27Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 11 | 22 min | 10:30Z |  |
 | T560 | The pick code step never puts the typed code back in the pag | done | 1 | 64 min | 10:11Z |  |
-| T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 2 | 38 min | 09:58Z |  |
-| T974 | The runner's WIP guard matches tamper only as a whole word,  | done | 1 | 45 min | 09:53Z |  |
 
 ### Plan and harness merges on main
 - none
