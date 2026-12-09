@@ -24,7 +24,7 @@
 //! INT-021: intake never calls the AI (no `askhava-ai` dependency, D-1030), so every step already
 //! runs at once on the AI-off path: keyword rules and the fixed questions, no hold, no "we have
 //! your message" text, no retry. TXT-031: [`answer_list`] answers LIST or LISTA with `quotes`' LIST
-//! lines. INT-023: [`queue_call_back`] raises the call-back alert to Casey with its deadline
+//! lines, recording each page's PICK-016 Terms line in `picks` (D-6916). INT-023: [`queue_call_back`] raises the call-back alert to Casey with its deadline
 //! ([`call_back_due`], [`counts_urgent`]); no app path calls it yet (only
 //! `tests/integration/tests/intake_timeouts.rs`): the failed-text path (T094) and web chat (T103)
 //! will. [`answer_list`]'s caller is `replies.rs`'s `receive_reply` (T241, D-2206).
@@ -52,6 +52,7 @@ use askhava_ops::api::{
     Actor, Asker, HelpLimits, HelpOpened, NewAlert, Severity, help_keyword_recent,
     open_help_request, raise_alert, record_help_keyword,
 };
+use askhava_picks::api::{record_terms_line, template_version, terms_line};
 use askhava_privacy::api::{
     CommonWords, InboundEmail, Known, NameMemory, ScrubbedText, Standing, keep_problem_words, scrub,
 };
@@ -540,8 +541,9 @@ pub fn list_ask(words: &str) -> Option<ListAsk> {
 }
 
 /// Answers a LIST or LISTA text in request `conversation` (TXT-031, D-239, D-491): with one job
-/// holding quotes (or the one named), `quotes`' LIST texts, one queued row per page; with more,
-/// the which-request text. `names` are the businesses' public names, which `quotes` needs and the
+/// holding quotes (or the one named), `quotes`' LIST texts, one queued row per page, each recorded
+/// as a sent Terms line for the job (PICK-016, D-6916); with more, the which-request text, which
+/// records nothing. `names` are the businesses' public names, which `quotes` needs and the
 /// composition supplies. Not a LIST text, or no job with quotes: nothing.
 ///
 /// # Errors
@@ -581,9 +583,34 @@ pub async fn answer_list(
     let mut queued = Vec::new();
     for (page, body) in (0_u128..).zip(&bodies) {
         let subject = [conversation, msg.inbox_id, Uuid::from_u128(page)];
-        queued.push(queue_body(db, secret, (msg.contact, template), &subject, body).await?);
+        let row = queue_body(db, secret, (msg.contact, template), &subject, body).await?;
+        if template == "quote_list" {
+            record_list_terms(db, (job, row.outbox_id), body, msg.received_at).await?;
+        }
+        queued.push(row);
     }
     Ok(queued)
+}
+
+/// PICK-016, PICK-015, TXT-031, D-6916: records a queued LIST page, which ends with the Terms line,
+/// for `job` in the sender's transaction, with its outbox row and `picks`' template version, so a
+/// later "<number> YES" picks at once; a body ending with no Terms line records nothing.
+async fn record_list_terms(
+    db: &mut PgConnection,
+    (job, outbox): (Uuid, Uuid),
+    body: &str,
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    let Some(language) = [Language::En, Language::Es]
+        .into_iter()
+        .find(|l| body.ends_with(terms_line(*l)))
+    else {
+        return Ok(());
+    };
+    let version = template_version("quote_list", language, body);
+    record_terms_line(db, (job, outbox), &version, at)
+        .await
+        .map_err(|_| IntakeError::Database)
 }
 
 /// TXT-031, D-5997, D-6458: page LIST copy. A single quoted job requires the ID secret;
