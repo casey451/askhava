@@ -83067,8 +83067,8 @@
     "T694",
     "T697"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 2,
+   "status": "BLOCKED",
+   "attempts": 3,
    "slug": "journeys-web-email",
    "type": "build",
    "stage": "5",
@@ -83112,7 +83112,7 @@
      "note": "T533 review: webLog gap confirmed; licensing half has a possible owned fix (run J2 before J1)"
     }
    ],
-   "last_failure": "PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /request, and request sent before SEND after email-updates answer (unconfirmed whether app or spec is wrong).\nre-queued after plan fix D-6927: D-6922..D-6931 merged (#1968): T533 attempt 3 after T970, T637, T692, T693; resumes a2 WIP",
+   "last_failure": "PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at \"journey proof: missing webLog capture\". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239,268) and dropping freshRoc's long jump; unproven.",
    "history": [
     {
      "attempt": 1,
@@ -83160,10 +83160,34 @@
       }
      },
      "continued_from": "claude/wip/T533-a1"
+    },
+    {
+     "attempt": 3,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 141,
+     "head_sha": "747645058d91294702102845e96d88007093c1bc",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-09T20:06:58Z",
+     "ended_at": "2026-12-09T20:46:02Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 8950599,
+       "turns": 80
+      },
+      "reviewer": {
+       "tokens": 867917,
+       "turns": 24
+      }
+     },
+     "continued_from": "claude/wip/T533-a2"
     }
    ],
    "wip_used": true,
-   "reason": null,
+   "reason": "plan gap reported: PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at \"journey proof: missing webLog capture\". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside owne; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason \"...\"` (D-2859)",
    "requeues": [
     {
      "at": "2026-12-08T22:14:31Z",
@@ -83180,11 +83204,21 @@
     }
    ],
    "lane": "4",
-   "wip_claim": {
-    "attempt": 3,
-    "remote_sha": "",
-    "continued_sha": "d13e1899ac7364da56046cb84d875c929aabbddf",
-    "continued_from": "claude/wip/T533-a2"
+   "plan_gap": {
+    "at": "2026-12-09T20:46:02Z",
+    "problems": [
+     "outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at \"journey proof: missing webLog capture\". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239, 268) and dropping freshRoc's long jump; unproven."
+    ],
+    "paths": [
+     "tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229",
+     "T955) demands a preRelease webLog capture for every surface",
+     "but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at \"journey proof: missing webLog capture\". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp()",
+     "migration 0050:55; service.rs:310-317",
+     ":353; confirm.rs:164 freshness by app clock",
+     "J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock",
+     "j1_full.ts:239",
+     "268) and dropping freshRoc's long jump; unproven."
+    ]
    },
    "wip": {
     "ref": "claude/wip/T533-a3",
@@ -158134,12 +158168,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T697",
-   "at": "2026-12-09T14:47:41Z",
-   "cache_read_input_tokens": 399378,
-   "input_tokens": 34,
-   "output_tokens": 5192,
-   "cache_creation_input_tokens": 40173
+   "task": "T533",
+   "at": "2026-12-09T20:46:02Z",
+   "output_tokens": 53945,
+   "cache_read_input_tokens": 9559763,
+   "input_tokens": 204,
+   "cache_creation_input_tokens": 204604
   },
   "source": "session_reading 2026-12-09T20:16:35Z (week)",
   "by_task": {
@@ -168381,14 +168415,14 @@
     "estimated_bytes": 939781,
     "estimated_tokens": 1092946,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 381749,
-    "input_tokens": 301,
-    "output_tokens": 73304,
-    "cache_read_input_tokens": 8632568,
-    "worker_tokens": 5725561,
-    "worker_turns": 93,
-    "reviewer_tokens": 3362361,
-    "reviewer_turns": 62,
+    "cache_creation_input_tokens": 586353,
+    "input_tokens": 505,
+    "output_tokens": 127249,
+    "cache_read_input_tokens": 18192331,
+    "worker_tokens": 14676160,
+    "worker_turns": 173,
+    "reviewer_tokens": 4230278,
+    "reviewer_turns": 86,
     "last_model": "claude-opus-5-5"
    },
    "T532": {
@@ -168594,12 +168628,12 @@
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-09T12:28:22Z",
-    "tokens": 1241141
+    "start": "2026-12-09T20:46:02Z",
+    "tokens": 1214729
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 124295718
+    "tokens": 125510447
    }
   },
   "session_reading": {
@@ -168610,7 +168644,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T20:47:15Z",
+ "updated_at": "2026-12-09T20:47:53Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

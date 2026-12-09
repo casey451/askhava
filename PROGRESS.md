@@ -16945,3 +16945,4 @@
 - 2026-12-09T20:46:52Z runner 1ad0c186bde3 (actions): {"T699": "QUEUED -> IN_PROGRESS"}; T699 estimated 56k tokens (calibrated); week has 64.9M left (no five-hour budget, D-3056) after 1.1M still running in another lane (session_reading 2026-12-09T20:16:35Z (week)); claimed
 - 2026-12-09T20:46:57Z runner 1ad0c186bde3 (actions): {}
 - 2026-12-09T20:47:15Z runner 747645058d91 (actions): {}
+- 2026-12-09T20:47:53Z runner 747645058d91 (actions): {"T533": "IN_PROGRESS -> BLOCKED"}
