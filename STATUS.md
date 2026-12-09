@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T05:01:45Z by runner 0a2a89e69afc (actions).
+Updated 2026-12-09T05:02:37Z by runner 0a2a89e69afc (actions).
 
 **Building: T637 in progress since 04:09Z; 825 of 966 done; week 55% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 825 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T637 claimed 04:09Z, lease until 07:26Z; lane 5: T598 claimed 03:39Z, lease until 07:48Z
+- **Lane:** lane 3: T637 claimed 04:09Z, lease until 07:26Z
 - **Week:** 55% used, 84.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:58Z, 3 min before this update
+- **Last run:** 04:58Z, 4 min before this update
 - **Keeper:** last ran 04:57Z, next wake 05:17Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-09T05:01:45Z by runner 0a2a89e69afc (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T598 | Browser-tamper test, part 4: the three remaining link routes | MERGE_PENDING | 1 | 81 min | 05:01Z |  |
 | T692 | server and site: the web chat stamps its turns on the compos | MERGE_PENDING | 1 | 78 min | 04:54Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 3 | 31 min | 03:54Z | Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9: / 1. tests/e2e/sentinel_inventory.ts:136-147 expecte |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | MERGE_PENDING | 2 | 53 min | 03:09Z | Ci: failure; Checks: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │   │       ├──  |
@@ -105,7 +106,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 3: T637 (lease until 2026-12-09T07:26:45Z)
-- lane 5: T598 (lease until 2026-12-09T07:48:18Z)
 
 ## Last usage reading
-- {"task": "T692", "at": "2026-12-09T04:54:57Z", "cache_creation_input_tokens": 128812, "cache_read_input_tokens": 4880121, "output_tokens": 34251, "input_tokens": 155}
+- {"task": "T598", "at": "2026-12-09T05:01:42Z", "input_tokens": 221, "cache_read_input_tokens": 8429024, "output_tokens": 74064, "cache_creation_input_tokens": 278477}
