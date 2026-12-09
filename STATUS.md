@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T15:46:50Z by runner 13853856ff30 (actions).
+Updated 2026-12-09T15:51:12Z by runner 10d3cd49963a (actions).
 
-**Idle since 15:21Z; 833 of 970 done; week 61% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 15:45Z; 834 of 970 done; week 61% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 833 of 970 build tasks (owner gates not counted)
+- **Tasks done:** 834 of 970 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 15:21Z (no task in progress)
+- **Lane:** idle since 15:45Z (no task in progress)
 - **Week:** 61% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:46Z, 0 min before this update
+- **Last run:** 15:46Z, 4 min before this update
 - **Keeper:** last ran 15:46Z, next wake 21:26Z
 
 ## Needs attention
@@ -21,7 +21,7 @@ Updated 2026-12-09T15:46:50Z by runner 13853856ff30 (actions).
 | T697 | Ci's E2e job gets 120 minutes, so the sentinel and web-and-e | MERGE_PENDING | 1 | 44 min | 14:47Z |  |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | MERGE_PENDING | 4 | 71 min | 14:44Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T696 | Sentinel helper (harness): a checkpoint accepts an idle keye | MERGE_PENDING | 1 | 68 min | 14:04Z |  |
-| T637 | site: the /request transcript reflows at 320px (a long link  | MERGE_PENDING | 5 | 54 min | 13:46Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
+| T637 | site: the /request transcript reflows at 320px (a long link  | done | 5 | 54 min | 13:46Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | done | 3 | 104 min | 12:28Z | PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs / Spanish lapse t |
 | T695 | E2e seeds (harness): J3's picks dated by the app clock, psql | done | 1 | 52 min | 11:30Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | BLOCKED | 4 | 42 min | 11:15Z |  |
@@ -64,7 +64,7 @@ Updated 2026-12-09T15:46:50Z by runner 13853856ff30 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 466 of 736 (63.3%) · partial 263 · unstarted 7
-**Tasks merged (throughput only):** 833 of 970
+**Tasks merged (throughput only):** 834 of 970
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -100,7 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 476 of 491 done
+- stage 5: 477 of 491 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
