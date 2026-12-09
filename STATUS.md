@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-09T10:57:06Z by runner 158a6c7e946e (actions).
+Updated 2026-12-09T11:04:53Z by runner 13d2d722366b (actions).
 
 **Building: T695 in progress since 10:37Z; 830 of 967 done; week 58% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 830 of 967 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T695 claimed 10:37Z, lease until 13:52Z; lane 3: T637 claimed 10:33Z, lease until 13:38Z; lane 4: T636 claimed 10:44Z, lease until 13:48Z
+- **Lane:** lane 1: T695 claimed 10:37Z, lease until 13:52Z; lane 3: T637 claimed 10:33Z, lease until 13:38Z; lane 4: T636 claimed 10:44Z, lease until 14:04Z
 - **Week:** 58% used, 77.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:56Z, 0 min before this update
+- **Last run:** 10:57Z, 7 min before this update
 - **Keeper:** last ran 10:57Z, next wake 13:41Z
 
 ## Needs attention
 - BLOCKED T968: plan gap reported: PLAN GAP: tests/e2e/sentinel_helpers.ts:362 (T967) / tests/e2e/sentinel_inventory.ts:363 (T970): closing checkpoint scanProcesses requires fresh keyed-web log output (sentinel_helpers.ts:197-199, journey_proof.ts:259 "expected log activity missing"), but J2 makes no keyed-web request after the last pre-release checkpoint (j2_full.ts:510-546). Fix: let the closing checkpoint accept an idle keyed-web log (allowIdle, as the post-closing scan at sentinel_helpers.ts:371 does), then re-run T968 unchanged. Reviewer confirmed with file:line evidence.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T968 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T969: plan gap reported: PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192-199) requires new log bytes from the active keyed-web process (and worker) at every checkpoint with no allowIdle; sentinel_inventory.ts:363 (T970) always names keyed-web active, which writes no new log lines at many journey steps (D-6923, D-6934). J3 fails at step 4 Confirm-page checkpoint (j3.ts:498), J4 at end of step 1 (j4.ts:251), with "journey proof: expected log activity missing", role=keyed-web active=keyed-web grew=0. No workaround in T969's two spec files without nar; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T969 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+61 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -113,7 +113,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T695 (lease until 2026-12-09T13:52:37Z)
 - lane 3: T637 (lease until 2026-12-09T13:38:40Z)
-- lane 4: T636 (lease until 2026-12-09T13:48:56Z)
+- lane 4: T636 (lease until 2026-12-09T14:04:53Z)
 
 ## Last usage reading
 - {"task": "T968", "at": "2026-12-09T10:44:00Z", "cache_read_input_tokens": 5264108, "cache_creation_input_tokens": 128496, "output_tokens": 30581, "input_tokens": 149}
