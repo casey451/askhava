@@ -240,11 +240,14 @@ async function closeUrgent(j: Journey, coverage: string, logs: { web: ReturnType
   // INT-006, INT-033 (emergency_count.rs:44-51, clock.rs:16-18): the answer's Arizona hour alone decides;
   // by day the choice alone, at night the count text first (this test's after-hours candidate makes the
   // count at least one), then the choice.
-  expect(sent.slice(0, 4)).toEqual(["consent", "zip_question", coverage, "how_soon"]);
+  // Rows queued in one transaction share created_at (0042_messaging_outbox.sql:32), so each burst is compared sorted.
+  expect(sent.slice(0, 2)).toEqual(["consent", "zip_question"]);
+  expect(sent.slice(2, 4).sort(), "the coverage line and how-soon question").toEqual([coverage, "how_soon"].sort());
   if (night) {
     expect(sent, `urgent texts at night ${sent.join(",")}`).toHaveLength(6);
-    expect(sent[4] ?? "", "the night count text").toMatch(/^night_count_(one|many)$/);
-    expect(sent[5], "the urgent choice").toBe("emergency_choice");
+    const [choice, count] = sent.slice(4).sort();
+    expect(choice, "the urgent choice").toBe("emergency_choice");
+    expect(count ?? "", "the night count text").toMatch(/^night_count_(one|many)$/);
   } else {
     expect(sent.slice(4), "by day the urgent choice alone").toEqual(["emergency_choice"]);
   }
@@ -272,6 +275,17 @@ async function closeUrgent(j: Journey, coverage: string, logs: { web: ReturnType
     expect(holds(`${capture.text}${j.from}`), "planted control").toBe(true);
   }
 }
+/**
+ * Whether the server judged the answer at night (INT-033): the Arizona hour (UTC-7, no DST) of the
+ * urgent choice row's created_at, moved onto the test clock by its offset from the database clock.
+ */
+async function answerNight(j: Journey): Promise<boolean> {
+  const offset = Date.parse(await j.control.now()) - Number(psql("SELECT (extract(epoch FROM clock_timestamp())*1000)::bigint"));
+  const created = Number(psql(`SELECT (extract(epoch FROM created_at)*1000)::bigint FROM messaging.outbox WHERE recipient_id='${j.contact}' AND template_id='emergency_choice'`));
+  expect(Number.isFinite(created) && created > 0, "one urgent choice row").toBe(true);
+  const arizonaHour = (new Date(created + offset).getUTCHours() + 17) % 24;
+  return arizonaHour < 8 || arizonaHour >= 20;
+}
 /** Activity marker for the worker window: the first task finished since the floor, waited for; none is a PLAN GAP, never a narrowed vector. */
 async function workerMarker(floor: string): Promise<string> {
   const first = (): string => psql(`SELECT id || '|' || kind FROM core.task WHERE id > ${floor} AND done_at IS NOT NULL ORDER BY id LIMIT 1`);
@@ -294,10 +308,9 @@ for (const v of [
       await start(j, v.phrase);
       const coverage = await zip(j);
       expect(psql(`SELECT count(*) FROM intake.intake_answer WHERE conversation_id='${j.conversation}' AND question_id='job_type.${v.category}'`), "the phrase reads as this trade").toBe("1");
-      const arizonaHour = (new Date(await control.now()).getUTCHours() + 17) % 24;
-      const night = arizonaHour < 8 || arizonaHour >= 20;
       const marker = await tracedText(j, "1");
       await expect.poll(async () => (await messages(j)).some((m) => m.template === "emergency_choice"), { timeout: 30_000 }).toBe(true);
+      const night = await answerNight(j);
       expect(psql(`SELECT count(*) FROM intake.emergency_event WHERE conversation_id='${j.conversation}'`), "no safety text").toBe("0");
       await closeUrgent(j, coverage, logs, marker, before, taskFloor, night);
     } finally { retire(id); }
