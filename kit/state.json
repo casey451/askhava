@@ -149919,6 +149919,11 @@
      "at": "2026-12-09T23:21:14Z",
      "attempt": 3,
      "note": "start; done: branch switched, spec present from attempt 1; next: run e2e_late sentinel_j2; tests: not run; turns: 4"
+    },
+    {
+     "at": "2026-12-09T23:27:48Z",
+     "attempt": 3,
+     "note": "debug; done: local e2e_late run fails at j2_full.ts:271 (Confirm answers MovedOn); next: find refusal reason on kept db; tests: sentinel 2 pass 1 fail; turns: 40"
     }
    ],
    "reason": null,
@@ -168916,7 +168921,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T23:21:14Z",
+ "updated_at": "2026-12-09T23:27:48Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
