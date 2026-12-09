@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T15:07:10Z by runner 7d98a7eb5349 (actions).
+Updated 2026-12-09T15:08:21Z by runner 7d98a7eb5349 (actions).
 
 **Idle since 14:47Z; 832 of 970 done; week 61% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-09T15:07:10Z by runner 7d98a7eb5349 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 14:47Z (no task in progress)
 - **Week:** 61% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:06Z, 0 min before this update
-- **Keeper:** last ran 15:00Z, next wake 15:20Z
+- **Last run:** 15:08Z, 0 min before this update
+- **Keeper:** last ran 15:08Z, next wake 15:28Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
