@@ -83186,7 +83186,7 @@
     "T694",
     "T695"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 3,
    "slug": "journeys-full-keyboard",
    "type": "build",
@@ -83345,6 +83345,29 @@
       }
      },
      "continued_from": "claude/wip/T532-a2"
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 37,
+     "head_sha": "e7536ff380880a640915432c2189550ffbcd7822",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-09T13:33:14Z",
+     "ended_at": "2026-12-09T14:44:49Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 1070788,
+       "turns": 23
+      },
+      "reviewer": {
+       "tokens": 306687,
+       "turns": 10
+      }
+     }
     }
    ],
    "wip_used": true,
@@ -83386,17 +83409,12 @@
    "branch": "claude/task/T532-journeys-full-keyboard",
    "auto_merge": {
     "enabled": true,
-    "why": "auto-merge on #1992 (gh pr merge)",
-    "head": "8326b9d40df959ac1ceb756b676c944b117dc8f7"
-   },
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": "bdf638eadce0a47362aebfea5b693e1c8c4b0818"
+    "why": "auto-merge on #2008 (gh pr merge)",
+    "head": "ff275b2dd96360f27699329a1e80773d617b26c4"
    },
    "runner_closed_prs": [
     1992
    ],
-   "head_check_since": null,
    "update_merges": [
     {
      "from": "e7536ff380880a640915432c2189550ffbcd7822",
@@ -157625,12 +157643,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T696",
-   "at": "2026-12-09T14:04:05Z",
-   "output_tokens": 30195,
-   "cache_creation_input_tokens": 89686,
-   "cache_read_input_tokens": 2228098,
-   "input_tokens": 100
+   "task": "T532",
+   "at": "2026-12-09T14:44:49Z",
+   "output_tokens": 10529,
+   "input_tokens": 65,
+   "cache_creation_input_tokens": 79182,
+   "cache_read_input_tokens": 1287699
   },
   "source": "session_reading 2026-12-09T13:59:27Z (week)",
   "by_task": {
@@ -167886,14 +167904,14 @@
     "estimated_bytes": 828322,
     "estimated_tokens": 967573,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 13173849,
-    "input_tokens": 501,
-    "cache_creation_input_tokens": 476208,
-    "output_tokens": 107127,
-    "worker_tokens": 10150738,
-    "worker_turns": 177,
-    "reviewer_tokens": 3606947,
-    "reviewer_turns": 82,
+    "cache_read_input_tokens": 14461548,
+    "input_tokens": 566,
+    "cache_creation_input_tokens": 555390,
+    "output_tokens": 117656,
+    "worker_tokens": 11221526,
+    "worker_turns": 200,
+    "reviewer_tokens": 3913634,
+    "reviewer_turns": 92,
     "last_model": "claude-opus-5-5"
    },
    "T970": {
@@ -168072,11 +168090,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-09T12:28:22Z",
-    "tokens": 937260
+    "tokens": 1155805
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 123991837
+    "tokens": 124210382
    }
   },
   "session_reading": {
@@ -168087,7 +168105,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T14:44:52Z",
+ "updated_at": "2026-12-09T14:45:38Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

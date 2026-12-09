@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T14:44:52Z by runner e7536ff38088 (actions).
+Updated 2026-12-09T14:45:38Z by runner e7536ff38088 (actions).
 
-**Building: T532 in progress since 13:33Z; 832 of 970 done; week 60% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T697 in progress since 14:03Z; 832 of 970 done; week 60% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 832 of 970 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T532 claimed 13:33Z, lease until 17:32Z; lane 5: T697 claimed 14:03Z, lease until 17:10Z
+- **Lane:** lane 5: T697 claimed 14:03Z, lease until 17:10Z
 - **Week:** 60% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:40Z, 4 min before this update
+- **Last run:** 14:40Z, 5 min before this update
 - **Keeper:** last ran 14:39Z, next wake 17:12Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-09T14:44:52Z by runner e7536ff38088 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T532 | Journeys J1 and J2 full variants, keyboard-only | MERGE_PENDING | 4 | 71 min | 14:44Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T696 | Sentinel helper (harness): a checkpoint accepts an idle keye | MERGE_PENDING | 1 | 68 min | 14:04Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | MERGE_PENDING | 5 | 54 min | 13:46Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | MERGE_PENDING | 3 | 104 min | 12:28Z | PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs / Spanish lapse t |
@@ -29,7 +30,7 @@ Updated 2026-12-09T14:44:52Z by runner e7536ff38088 (actions).
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | QUEUED | 1 | 63 min | 09:27Z |  |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | done | 3 | 58 min | 09:21Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
 | T970 | Sentinel journey seams and strict checkpoint inventory | done | 5 | 113 min | 09:11Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
-| T532 | Journeys J1 and J2 full variants, keyboard-only | check_failed | 3 | 79 min | 08:08Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
+| T532 | Journeys J1 and J2 full variants, keyboard-only | check_failed | 3 | 79 min | 08:08Z |  |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 2 | 37 min | 08:07Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | done | 5 | 56 min | 07:23Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 1 | 24 min | 07:18Z |  |
@@ -108,8 +109,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T532 (lease until 2026-12-09T17:32:17Z)
+- nothing
 - lane 5: T697 (lease until 2026-12-09T17:10:16Z)
 
 ## Last usage reading
-- {"task": "T696", "at": "2026-12-09T14:04:05Z", "output_tokens": 30195, "cache_creation_input_tokens": 89686, "cache_read_input_tokens": 2228098, "input_tokens": 100}
+- {"task": "T532", "at": "2026-12-09T14:44:49Z", "output_tokens": 10529, "input_tokens": 65, "cache_creation_input_tokens": 79182, "cache_read_input_tokens": 1287699}
