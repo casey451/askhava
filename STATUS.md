@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T06:58:21Z by runner c7a36e0e71af (actions).
+Updated 2026-12-09T06:58:43Z by runner c7a36e0e71af (actions).
 
 **Building: T853 in progress since 06:26Z; 828 of 966 done; week 55% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-09T06:58:21Z by runner c7a36e0e71af (actions).
 - **Lane:** lane 2: T853 claimed 06:26Z, lease until 09:57Z; lane 4: T532 claimed 06:49Z, lease until 09:52Z; lane 5: T852 claimed 06:53Z, lease until 09:57Z
 - **Week:** 55% used, 82.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 06:58Z, 0 min before this update
-- **Keeper:** last ran 06:54Z, next wake 09:53Z
+- **Keeper:** last ran 06:58Z, next wake 09:54Z
 
 ## Needs attention
 - BLOCKED T970: plan gap reported: PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link before the carrier fault. The only Quote link source is the 5 p.m. open-cards digest (DigestLink::Quote, app/picks/src/open_cards_run.rs:231; app/server/src/lib.rs:2062), which J4 does not reach without a clock move D-6967 forbids. The card notice (app/quotes/src/card_notices.rs) and pick email (app/messaging/src/business_notices.rs) carry no Quote link; the business portal needs a sign-in J4 never does. Reviewer confirmed (PLAN GAP: CONFIRMED). Findings 1 and 2 are still op; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-2859)
