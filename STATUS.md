@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T00:43:37Z by runner 0e1687ee6df3 (actions).
+Updated 2026-12-09T00:44:44Z by runner 5ef9992caa21 (actions).
 
 **Building: T694 in progress since 00:32Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 824 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T694 claimed 00:32Z, lease until 03:32Z; lane 2: T637 claimed 23:35Z, lease until 02:56Z; lane 3: T693 claimed 00:12Z, lease until 03:25Z
+- **Lane:** lane 1: T694 claimed 00:32Z, lease until 03:44Z; lane 2: T637 claimed 23:35Z, lease until 02:56Z; lane 3: T693 claimed 00:12Z, lease until 03:25Z
 - **Week:** 52% used, 89.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:34Z, 9 min before this update
+- **Last run:** 00:34Z, 10 min before this update
 - **Keeper:** last ran 00:14Z, next wake 02:59Z
 
 ## Needs attention
@@ -53,7 +53,6 @@ Updated 2026-12-09T00:43:37Z by runner 0e1687ee6df3 (actions).
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | QUEUED | 2 | 15 min | 02:38Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 1 | 33 min | 01:41Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 7 | 80 min | 01:22Z |  |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 9 | 48 min | 00:43Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -104,7 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T694 (lease until 2026-12-09T03:32:49Z)
+- T694 (lease until 2026-12-09T03:44:44Z)
 - lane 2: T637 (lease until 2026-12-09T02:56:55Z)
 - lane 3: T693 (lease until 2026-12-09T03:25:11Z)
 
