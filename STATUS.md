@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T23:38:44Z by runner 7b13c1c0cd38 (actions).
+Updated 2026-12-09T23:39:43Z by runner f4512739f7eb (actions).
 
 **Idle since 23:37Z; 838 of 973 done; week 66% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-09T23:38:44Z by runner 7b13c1c0cd38 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 23:37Z (no task in progress)
 - **Week:** 66% used, 62.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:38Z, 0 min before this update
-- **Keeper:** last ran 22:50Z, next wake 04:30Z
+- **Last run:** 23:39Z, 0 min before this update
+- **Keeper:** last ran 23:39Z, next wake 23:59Z
 
 ## Needs attention
 - BLOCKED T533: plan gap reported: PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside owne; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason "..."` (D-2859)
