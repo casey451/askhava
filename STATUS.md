@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T20:22:37Z by runner 2bd2f112d7f5 (actions).
+Updated 2026-12-09T20:30:57Z by runner 8ced1697f508 (actions).
 
 **Building: T533 in progress since 20:06Z; 837 of 971 done; week 64% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,13 @@ Updated 2026-12-09T20:22:37Z by runner 2bd2f112d7f5 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 4: T533 claimed 20:06Z, lease until 23:21Z
 - **Week:** 64% used, 68.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:22Z, 0 min before this update
+- **Last run:** 20:22Z, 8 min before this update
 - **Keeper:** last ran 20:17Z, next wake 23:17Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+64 on DONE tasks); first: T533: stored context_pct 24% but it measures 30%; regenerate
+- PLAN GAP T699 (since 2026-12-09T20:30:53Z, no attempt used; a plan change fixes it): T699: dependency T532 is DONE but its owned file tests/a11y/j_full_keyboard.spec.ts is not on main
+- Strict plan check red: 10 problem(s) on tasks still to run (+63 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -49,7 +50,6 @@ Updated 2026-12-09T20:22:37Z by runner 2bd2f112d7f5 (actions).
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 1 | 5 min | 23:37Z |  |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | BLOCKED | 2 | 84 min | 21:17Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 4 | 89 min | 21:17Z |  |
-| T967 | Sentinel primitives: detectors, controls, log capture and fi | done | 2 | 59 min | 20:23Z | Reviewer 2 (head 57689585fb77b04f3c03449144c2ce4336804bd6) still FINDINGS after the fix round. Both round-1 findings fix |
 
 ### Plan and harness merges on main
 - none
