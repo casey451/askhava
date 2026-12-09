@@ -149900,8 +149900,8 @@
     "T696",
     "T697"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 2,
+   "status": "BLOCKED",
+   "attempts": 3,
    "slug": "sentinel-j2",
    "type": "harness",
    "stage": "5",
@@ -149926,8 +149926,8 @@
      "note": "debug; done: local e2e_late run fails at j2_full.ts:271 (Confirm answers MovedOn); next: find refusal reason on kept db; tests: sentinel 2 pass 1 fail; turns: 40"
     }
    ],
-   "reason": null,
-   "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nlate 3: j1_homeowner.spec.ts exit 0 in 14s\npassed 11\nNOTICE:  database \"askhava_ci_late_4\" does not exist, skipping\nlate 4: j2_full.spec.ts exit 0 in 448s\npassed 1\nNOTICE:  database \"askhava_ci_late_5\" does not exist, skipping\nlate 5: j2_full_variants.spec.ts exit 0 in 1327s\npassed 6\nNOTICE:  database \"askhava_ci_late_6\" does not exist, skipping\nlate 6: j3_operator.spec.ts exit 0 in 158s\npassed 1\nNOTICE:  database \"askhava_ci_late_7\" does not exist, skipping\nlate 7: j4_outage.spec.ts exit 0 in 97s\npassed 1\nNOTICE:  database \"askhava_ci_late_8\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
+   "reason": "plan gap reported: PLAN GAP: outside ownership: tests/e2e/j2_full.ts\ntests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 starts after 16:00 Arizona, cardDay jumps to 8:30 next day and digestSlot to 17:00, so Confirm lands about 24.6h after signup's ROC check. app/picks/src/confirm.rs check_at_confirm (DAILY_FRESH 24h, lines 203-220) then ends the pick as ineligible: \"This pick can't be confirmed anymore.\" Unchanged main j2_full.spec.ts fails the same way at about 16:25 AZ. T968 prompt forbids clock moves or waits in the sentinel spec. Fix needs a harness task on j2_full.ts (renew the RO; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T968 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "last_failure": "PLAN GAP: outside ownership: tests/e2e/j2_full.ts\ntests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 starts after 16:00 Arizona, cardDay jumps to 8:30 next day and digestSlot to 17:00, so Confirm lands about 24.6h after signup's ROC check. app/picks/src/confirm.rs check_at_confirm (DAILY_FRESH 24h, lines 203-220) then ends the pick as ineligible: \"This pick can't be confirmed anymore.\" Unchanged main j2_full.spec.ts fails the same way at about 16:25 AZ. T968 prompt forbids clock moves or waits in the sentinel spec. Fix needs a harness task on j2_full.ts (renew the ROC check before Confirm, as D-7015 did for J1). Reviewer confirmed the ownership and the code behaviour; it did not re-run the spec.",
    "history": [
     {
      "attempt": 1,
@@ -150020,6 +150020,30 @@
       }
      },
      "continued_from": "claude/wip/T968-a1"
+    },
+    {
+     "attempt": 3,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 78,
+     "head_sha": "7b13c1c0cd38c8d16c57779d3d5d832dffb53753",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-09T23:18:58Z",
+     "ended_at": "2026-12-09T23:37:51Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 2577186,
+       "turns": 47
+      },
+      "reviewer": {
+       "tokens": 505104,
+       "turns": 17
+      }
+     },
+     "wip_skipped": "the head is not ahead of 7b13c1c0cd38 (origin's task branch tip at the claim)"
     }
    ],
    "requeues": [
@@ -150074,13 +150098,18 @@
    "update_waiting_since": null,
    "update_push_failures": null,
    "merge_turn_since": "2026-12-09T22:20:42Z",
-   "wip_claim": {
-    "attempt": 3,
-    "remote_sha": "7b13c1c0cd38c8d16c57779d3d5d832dffb53753"
-   },
    "runner_closed_prs": [
     2013
-   ]
+   ],
+   "plan_gap": {
+    "at": "2026-12-09T23:37:51Z",
+    "problems": [
+     "outside ownership: tests/e2e/j2_full.ts"
+    ],
+    "paths": [
+     "tests/e2e/j2_full.ts"
+    ]
+   }
   },
   {
    "id": "T969",
@@ -158435,12 +158464,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T969",
-   "at": "2026-12-09T21:48:24Z",
-   "cache_read_input_tokens": 2154030,
-   "cache_creation_input_tokens": 92329,
-   "output_tokens": 14450,
-   "input_tokens": 97
+   "task": "T968",
+   "at": "2026-12-09T23:37:51Z",
+   "input_tokens": 132,
+   "output_tokens": 19433,
+   "cache_creation_input_tokens": 119024,
+   "cache_read_input_tokens": 2943701
   },
   "source": "session_reading 2026-12-09T22:49:27Z (week)",
   "by_task": {
@@ -168822,14 +168851,14 @@
     "estimated_bytes": 714988,
     "estimated_tokens": 2056007,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 6473690,
-    "cache_creation_input_tokens": 197622,
-    "output_tokens": 43010,
-    "input_tokens": 218,
-    "worker_tokens": 5937548,
-    "worker_turns": 89,
-    "reviewer_tokens": 776992,
-    "reviewer_turns": 25,
+    "cache_read_input_tokens": 9417391,
+    "cache_creation_input_tokens": 316646,
+    "output_tokens": 62443,
+    "input_tokens": 350,
+    "worker_tokens": 8514734,
+    "worker_turns": 136,
+    "reviewer_tokens": 1282096,
+    "reviewer_turns": 42,
     "last_model": "claude-opus-5-5"
    },
    "T969": {
@@ -168906,11 +168935,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-09T20:46:02Z",
-    "tokens": 1834753
+    "tokens": 2267712
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 126130471
+    "tokens": 126563430
    }
   },
   "session_reading": {
@@ -168921,7 +168950,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T23:36:06Z",
+ "updated_at": "2026-12-09T23:37:52Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

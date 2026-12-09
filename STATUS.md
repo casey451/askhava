@@ -1,27 +1,31 @@
 # Ask Hava build status
 
-Updated 2026-12-09T23:36:06Z by runner 7b13c1c0cd38 (actions).
+Updated 2026-12-09T23:37:52Z by runner 7b13c1c0cd38 (actions).
 
-**Building: T968 in progress since 23:18Z; 838 of 973 done; week 66% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 23:37Z; 838 of 973 done; week 66% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 838 of 973 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T968 claimed 23:18Z, lease until 02:36Z
+- **Lane:** idle since 23:37Z (no task in progress)
 - **Week:** 66% used, 62.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:28Z, 7 min before this update
+- **Last run:** 23:36Z, 1 min before this update
 - **Keeper:** last ran 22:50Z, next wake 04:30Z
 
 ## Needs attention
 - BLOCKED T533: plan gap reported: PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside owne; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason "..."` (D-2859)
+- BLOCKED T968: plan gap reported: PLAN GAP: outside ownership: tests/e2e/j2_full.ts
+tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 starts after 16:00 Arizona, cardDay jumps to 8:30 next day and digestSlot to 17:00, so Confirm lands about 24.6h after signup's ROC check. app/picks/src/confirm.rs check_at_confirm (DAILY_FRESH 24h, lines 203-220) then ends the pick as ineligible: "This pick can't be confirmed anymore." Unchanged main j2_full.spec.ts fails the same way at about 16:25 AZ. T968 prompt forbids clock moves or waits in the sentinel spec. Fix needs a harness task on j2_full.ts (renew the RO; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T968 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T533 (since 2026-12-09T20:46:02Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239, 268) and dropping freshRoc's long jump; unproven.
+- PLAN GAP T968 (since 2026-12-09T23:37:51Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/j2_full.ts
 - Strict plan check red: 10 problem(s) on tasks still to run (+64 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T968 | Privacy sentinel: full J2 journey | BLOCKED | 3 | 18 min | 23:37Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T969 | Privacy sentinel: full J3 and J4 journeys | MERGE_PENDING | 2 | 51 min | 21:48Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192- |
-| T968 | Privacy sentinel: full J2 journey | check_failed | 2 | 55 min | 21:47Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
+| T968 | Privacy sentinel: full J2 journey | check_failed | 2 | 55 min | 21:47Z |  |
 | T699 | J1 keyboard journey imports the ROC list before its request, | done | 1 | 38 min | 21:24Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 3 | 39 min | 20:46Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 | T697 | Ci's E2e job gets 120 minutes, so the sentinel and web-and-e | done | 1 | 44 min | 14:47Z |  |
@@ -52,7 +56,6 @@ Updated 2026-12-09T23:36:06Z by runner 7b13c1c0cd38 (actions).
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 2 | 9 min | 01:38Z |  |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | check_failed | 1 | 52 min | 01:24Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 1 | 68 min | 00:43Z |  |
-| T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 1 | 5 min | 23:37Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -103,7 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T968 (lease until 2026-12-10T02:36:06Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T969", "at": "2026-12-09T21:48:24Z", "cache_read_input_tokens": 2154030, "cache_creation_input_tokens": 92329, "output_tokens": 14450, "input_tokens": 97}
+- {"task": "T968", "at": "2026-12-09T23:37:51Z", "input_tokens": 132, "output_tokens": 19433, "cache_creation_input_tokens": 119024, "cache_read_input_tokens": 2943701}
