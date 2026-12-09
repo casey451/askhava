@@ -1,23 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-09T11:16:42Z by runner 00007bec8445 (actions).
+Updated 2026-12-09T11:17:26Z by runner 00007bec8445 (actions).
 
 **Building: T695 in progress since 10:37Z; 830 of 967 done; week 58% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 830 of 967 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T695 claimed 10:37Z, lease until 13:52Z; lane 3: T637 claimed 10:33Z, lease until 13:38Z; lane 4: T636 claimed 10:44Z, lease until 14:04Z
+- **Lane:** lane 1: T695 claimed 10:37Z, lease until 13:52Z; lane 4: T636 claimed 10:44Z, lease until 14:04Z
 - **Week:** 58% used, 77.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:11Z, 5 min before this update
+- **Last run:** 11:11Z, 6 min before this update
 - **Keeper:** last ran 10:57Z, next wake 13:41Z
 
 ## Needs attention
+- BLOCKED T637: no model evidence found; a run without evidence fails
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 10 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T637 | site: the /request transcript reflows at 320px (a long link  | BLOCKED | 4 | 42 min | 11:15Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 1 | 37 min | 10:44Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:362 (T967) / tests/e2e/sentinel_inventory.ts:363 (T970): closing checkpoint scan |
 | T969 | Privacy sentinel: full J3 and J4 journeys | BLOCKED | 1 | 18 min | 10:26Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192- |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | BLOCKED | 2 | 3 min | 09:39Z | PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs / Spanish lapse t |
@@ -29,7 +31,7 @@ Updated 2026-12-09T11:16:42Z by runner 00007bec8445 (actions).
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | done | 5 | 56 min | 07:23Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 1 | 24 min | 07:18Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 4 | 3 min | 06:36Z |  |
-| T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 3 | 56 min | 05:05Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
+| T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 3 | 56 min | 05:05Z |  |
 | T598 | Browser-tamper test, part 4: the three remaining link routes | done | 1 | 81 min | 05:01Z |  |
 | T692 | server and site: the web chat stamps its turns on the compos | done | 1 | 78 min | 04:54Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 3 | 31 min | 03:54Z |  |
@@ -110,8 +112,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T695 (lease until 2026-12-09T13:52:37Z)
-- lane 3: T637 (lease until 2026-12-09T13:38:40Z)
 - lane 4: T636 (lease until 2026-12-09T14:04:53Z)
 
 ## Last usage reading
-- {"task": "T968", "at": "2026-12-09T10:44:00Z", "cache_read_input_tokens": 5264108, "cache_creation_input_tokens": 128496, "output_tokens": 30581, "input_tokens": 149}
+- {"task": "T637", "at": "2026-12-09T11:15:53Z", "cache_read_input_tokens": 86114, "output_tokens": 2302, "cache_creation_input_tokens": 26764, "input_tokens": 10}
