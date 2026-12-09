@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-09T08:08:03Z by runner 7f458e9f67fb (actions).
+Updated 2026-12-09T08:08:46Z by runner 7f458e9f67fb (actions).
 
 **Building: T970 in progress since 07:17Z; 828 of 966 done; week 56% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 828 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T970 claimed 07:17Z, lease until 11:07Z; lane 3: T852 claimed 07:30Z, lease until 11:04Z; lane 4: T532 claimed 06:49Z, lease until 10:31Z
+- **Lane:** lane 1: T970 claimed 07:17Z, lease until 11:07Z; lane 4: T532 claimed 06:49Z, lease until 10:31Z
 - **Week:** 56% used, 78.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 08:07Z, 0 min before this update
 - **Keeper:** last ran 07:35Z, next wake 10:33Z
@@ -36,8 +36,9 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 2 | 37 min | 08:07Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | MERGE_PENDING | 5 | 56 min | 07:23Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
-| T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 1 | 24 min | 07:18Z | Reviewer after fix round (head bc6b995aea7bc975d34f47106b33e5bd572f08d5) still FINDINGS: / A. tests/e2e/j1_full_variants |
+| T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 1 | 24 min | 07:18Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 4 | 3 min | 06:36Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 3 | 56 min | 05:05Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T598 | Browser-tamper test, part 4: the three remaining link routes | done | 1 | 81 min | 05:01Z |  |
@@ -125,8 +126,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T970 (lease until 2026-12-09T11:07:13Z)
-- lane 3: T852 (lease until 2026-12-09T11:04:55Z)
 - lane 4: T532 (lease until 2026-12-09T10:31:28Z)
 
 ## Last usage reading
-- {"task": "T853", "at": "2026-12-09T07:23:02Z", "cache_creation_input_tokens": 95971, "input_tokens": 63, "output_tokens": 12581, "cache_read_input_tokens": 1260306}
+- {"task": "T852", "at": "2026-12-09T08:07:21Z", "output_tokens": 50849, "cache_creation_input_tokens": 215927, "cache_read_input_tokens": 7012289, "input_tokens": 235}
