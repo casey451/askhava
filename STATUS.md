@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T18:44:40Z by runner 8ced1697f508 (actions).
+Updated 2026-12-09T18:51:52Z by runner cca0ecd96f7b (actions).
 
 **Idle since 18:38Z; 836 of 971 done; week 62% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-09T18:44:40Z by runner 8ced1697f508 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 18:38Z (no task in progress)
 - **Week:** 62% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:49Z, 54 min before this update
+- **Last run:** 18:45Z, 6 min before this update
 - **Keeper:** last ran 17:49Z, next wake 23:29Z
 
 ## Needs attention
@@ -53,7 +53,6 @@ Updated 2026-12-09T18:44:40Z by runner 8ced1697f508 (actions).
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 2 | 32 min | 19:37Z | PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/tw |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | QUEUED | 1 | 24 min | 19:31Z |  |
 | T967 | Sentinel primitives: detectors, controls, log capture and fi | QUEUED | 1 | 56 min | 19:10Z |  |
-| T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | QUEUED | 1 | 15 min | 18:47Z |  |
 
 ### Plan and harness merges on main
 - none
