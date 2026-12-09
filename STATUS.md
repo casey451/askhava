@@ -1,13 +1,13 @@
 # Ask Hava build status
 
-Updated 2026-12-09T07:17:58Z by runner f041c240178b (actions).
+Updated 2026-12-09T07:18:21Z by runner f041c240178b (actions).
 
-**Building: T853 in progress since 06:26Z; 828 of 966 done; week 55% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T970 in progress since 07:17Z; 828 of 966 done; week 55% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 828 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T853 claimed 06:26Z, lease until 09:57Z; lane 4: T532 claimed 06:49Z, lease until 10:15Z; lane 5: T852 claimed 06:53Z, lease until 10:16Z
-- **Week:** 55% used, 82.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Lane:** lane 1: T970 claimed 07:17Z, lease until 10:17Z; lane 2: T853 claimed 06:26Z, lease until 09:57Z; lane 4: T532 claimed 06:49Z, lease until 10:15Z; lane 5: T852 claimed 06:53Z, lease until 10:16Z
+- **Week:** 55% used, 81.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 07:17Z, 0 min before this update
 - **Keeper:** last ran 07:09Z, next wake 10:00Z
 
@@ -108,7 +108,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-09T06:38:52Z (week)): week: 111.9M used, 82.1M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-24T22:32:54Z.
+- Pacing (session_reading 2026-12-09T07:08:28Z (week)): week: 112.7M used, 81.3M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-24T23:09:51Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -123,7 +123,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T970 (lease until 2026-12-09T10:17:46Z)
 - lane 2: T853 (lease until 2026-12-09T09:57:37Z)
 - lane 4: T532 (lease until 2026-12-09T10:15:03Z)
 - lane 5: T852 (lease until 2026-12-09T10:16:50Z)
