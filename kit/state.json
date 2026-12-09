@@ -155855,7 +155855,14 @@
      "attempt": 1,
      "note": "T636 review: checking Spanish lapse assent-line record vs shown line"
     }
-   ]
+   ],
+   "wip": {
+    "ref": "claude/wip/T636-a1",
+    "sha": "d73d30f6a84e6edf932a91d712836aa49797312c",
+    "attempt": 1,
+    "kind": "review",
+    "at": "2026-12-09T09:28:31Z"
+   }
   },
   {
    "id": "T637",
@@ -167167,7 +167174,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T09:28:32Z",
+ "updated_at": "2026-12-09T09:29:14Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -167265,7 +167272,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "5a36aa777ec7b0e1af0e4872d04a35a815c65b2b",
+ "runner_sha": "d73d30f6a84e6edf932a91d712836aa49797312c",
  "starter": "actions",
  "smoke_runs": [
   {
