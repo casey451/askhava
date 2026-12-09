@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-09T01:24:59Z by runner 5ef9992caa21 (actions).
+Updated 2026-12-09T01:25:46Z by runner 5ef9992caa21 (actions).
 
-**Building: T694 in progress since 00:32Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T693 in progress since 00:12Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 824 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T694 claimed 00:32Z, lease until 04:18Z; lane 3: T693 claimed 00:12Z, lease until 04:07Z
+- **Lane:** lane 3: T693 claimed 00:12Z, lease until 04:07Z
 - **Week:** 52% used, 89.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 01:19Z, 5 min before this update
 - **Keeper:** last ran 01:18Z, next wake 01:38Z
@@ -18,6 +18,7 @@ Updated 2026-12-09T01:24:59Z by runner 5ef9992caa21 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | MERGE_PENDING | 1 | 52 min | 01:24Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 1 | 68 min | 00:43Z | Ci: failure; Checks: failure; E2e: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 1 | 5 min | 23:37Z | PLAN GAP: outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop con |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | BLOCKED | 2 | 84 min | 21:17Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
@@ -103,8 +104,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T694 (lease until 2026-12-09T04:18:57Z)
+- nothing
 - lane 3: T693 (lease until 2026-12-09T04:07:08Z)
 
 ## Last usage reading
-- {"task": "T637", "at": "2026-12-09T00:43:34Z", "cache_creation_input_tokens": 62908, "input_tokens": 60, "cache_read_input_tokens": 979662, "output_tokens": 10239}
+- {"task": "T694", "at": "2026-12-09T01:24:58Z", "input_tokens": 31, "cache_read_input_tokens": 371143, "output_tokens": 5425, "cache_creation_input_tokens": 41532}
