@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T08:03:26Z by runner 7f458e9f67fb (actions).
+Updated 2026-12-09T08:03:46Z by runner c28945059f26 (actions).
 
 **Building: T970 in progress since 07:17Z; 828 of 966 done; week 56% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -31,7 +31,7 @@ Ci failed at step: All five jobs passed
 Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 9 problem(s) on tasks still to run (+57 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+58 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -124,7 +124,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T970 (lease until 2026-12-09T11:03:15Z)
+- T970 (lease until 2026-12-09T11:03:46Z)
 - lane 3: T852 (lease until 2026-12-09T11:03:26Z)
 - lane 4: T532 (lease until 2026-12-09T10:31:28Z)
 
