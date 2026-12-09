@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-09T20:30:57Z by runner 8ced1697f508 (actions).
+Updated 2026-12-09T20:36:31Z by runner 2bd2f112d7f5 (actions).
 
 **Building: T533 in progress since 20:06Z; 837 of 971 done; week 64% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 837 of 971 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 4: T533 claimed 20:06Z, lease until 23:21Z
+- **Lane:** lane 4: T533 claimed 20:06Z, lease until 23:36Z
 - **Week:** 64% used, 68.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:22Z, 8 min before this update
+- **Last run:** 20:31Z, 5 min before this update
 - **Keeper:** last ran 20:17Z, next wake 23:17Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T699 (since 2026-12-09T20:30:53Z, no attempt used; a plan change fixes it): T699: dependency T532 is DONE but its owned file tests/a11y/j_full_keyboard.spec.ts is not on main
-- Strict plan check red: 10 problem(s) on tasks still to run (+63 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+64 on DONE tasks); first: T533: stored context_pct 24% but it measures 30%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -101,7 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 4: T533 (lease until 2026-12-09T23:21:53Z)
+- lane 4: T533 (lease until 2026-12-09T23:36:31Z)
 
 ## Last usage reading
 - {"task": "T697", "at": "2026-12-09T14:47:41Z", "cache_read_input_tokens": 399378, "input_tokens": 34, "output_tokens": 5192, "cache_creation_input_tokens": 40173}
