@@ -129925,6 +129925,11 @@
      "at": "2026-12-09T07:13:58Z",
      "attempt": 1,
      "note": "fix round done bc6b995; done: 3 findings fixed; next: suites rerun, new reviewer; tests: static green; turns: 7"
+    },
+    {
+     "at": "2026-12-09T07:16:50Z",
+     "attempt": 1,
+     "note": "reviewing T852: card link origin and night-clock checks"
     }
    ]
   },
@@ -166720,7 +166725,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T07:15:35Z",
+ "updated_at": "2026-12-09T07:16:50Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
