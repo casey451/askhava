@@ -155806,8 +155806,8 @@
     "T568",
     "T863"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "terms-line-recorded",
    "type": "harness",
    "stage": "5",
@@ -155820,10 +155820,6 @@
     6977,
     6978
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-09T09:03:58Z",
@@ -155854,6 +155850,32 @@
      "at": "2026-12-09T09:26:34Z",
      "attempt": 1,
      "note": "T636 review: checking Spanish lapse assent-line record vs shown line"
+    }
+   ],
+   "last_failure": "Reviewer 2 on head d73d30f6a84e6edf932a91d712836aa49797312c ended FINDINGS.\nFinding 1 (consent, TERMS-033): Spanish lapse text ends \"Al elegir, acepta los T\u00e9rminos: .../terms\" but app/intake/src/service.rs:1778 stores assent_line: terms_line(Es) = \"Al elegir, usted acepta los T\u00e9rminos: ...\" so after the fix a Spanish \"1 S\u00cd\" pick records an assent line the homeowner never saw. Fix: align the Spanish lapse sentence in app/picks/src/confirm_reminders.rs:357 with terms_line(Es) (and pick_ended.rs:383 test, plan gap: outside T636 ownership), or store the exact sent line as assent_line (app/intake/src/service.rs, outside ownership); add a test that assent_line equals the last line of the Spanish lapse text sent.\nFinding 2 (DOC-ONLY): app/picks/NOTES.md:369 replace \"job_texts::queue for a pick_lapsed text ending with terms_line(language)\" with \"job_texts::queue for a pick_lapsed text ending with the lapse text's own Terms line (lapse_terms_line, D-6976)\".",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 170,
+     "head_sha": "d73d30f6a84e6edf932a91d712836aa49797312c",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-09T08:24:06Z",
+     "ended_at": "2026-12-09T09:27:50Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 8507306,
+       "turns": 97
+      },
+      "reviewer": {
+       "tokens": 891324,
+       "turns": 25
+      }
+     }
     }
    ],
    "wip": {
@@ -156782,12 +156804,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T852",
-   "at": "2026-12-09T09:21:15Z",
-   "output_tokens": 20001,
-   "cache_read_input_tokens": 1498627,
-   "cache_creation_input_tokens": 119651,
-   "input_tokens": 101
+   "task": "T636",
+   "at": "2026-12-09T09:27:50Z",
+   "output_tokens": 55437,
+   "cache_read_input_tokens": 9092747,
+   "cache_creation_input_tokens": 250206,
+   "input_tokens": 240
   },
   "source": "session_reading 2026-12-09T08:13:11Z (week)",
   "by_task": {
@@ -167153,17 +167175,27 @@
    },
    "T636": {
     "estimated_bytes": 384103,
-    "estimated_tokens": 1101760
+    "estimated_tokens": 1101760,
+    "usage_counting": "message_id",
+    "output_tokens": 55437,
+    "cache_read_input_tokens": 9092747,
+    "cache_creation_input_tokens": 250206,
+    "input_tokens": 240,
+    "worker_tokens": 8507306,
+    "worker_turns": 97,
+    "reviewer_tokens": 891324,
+    "reviewer_turns": 25,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-09T06:36:40Z",
-    "tokens": 4796135
+    "tokens": 6011292
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 120571195
+    "tokens": 121786352
    }
   },
   "session_reading": {
@@ -167174,7 +167206,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T09:29:21Z",
+ "updated_at": "2026-12-09T09:30:00Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -167272,7 +167304,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "5a36aa777ec7b0e1af0e4872d04a35a815c65b2b",
+ "runner_sha": "d73d30f6a84e6edf932a91d712836aa49797312c",
  "starter": "actions",
  "smoke_runs": [
   {

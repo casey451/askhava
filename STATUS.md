@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T09:29:21Z by runner 5a36aa777ec7 (actions).
+Updated 2026-12-09T09:30:00Z by runner d73d30f6a84e (actions).
 
-**Building: T636 in progress since 08:24Z; 829 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 09:27Z; 829 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 829 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T636 claimed 08:24Z, lease until 12:26Z
+- **Lane:** idle since 09:27Z (no task in progress)
 - **Week:** 57% used, 78.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:28Z, 0 min before this update
+- **Last run:** 09:29Z, 0 min before this update
 - **Keeper:** last ran 09:28Z, next wake 12:29Z
 
 ## Needs attention
@@ -48,11 +48,12 @@ Ci failed at step: All five jobs passed
 Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+58 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+59 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | QUEUED | 1 | 63 min | 09:27Z | Reviewer 2 on head d73d30f6a84e6edf932a91d712836aa49797312c ended FINDINGS. / Finding 1 (consent, TERMS-033): Spanish la |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | MERGE_PENDING | 3 | 58 min | 09:21Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
 | T970 | Sentinel journey seams and strict checkpoint inventory | MERGE_PENDING | 5 | 113 min | 09:11Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | check_failed | 3 | 79 min | 08:08Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
@@ -145,7 +146,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T636 (lease until 2026-12-09T12:26:34Z)
 
 ## Last usage reading
-- {"task": "T852", "at": "2026-12-09T09:21:15Z", "output_tokens": 20001, "cache_read_input_tokens": 1498627, "cache_creation_input_tokens": 119651, "input_tokens": 101}
+- {"task": "T636", "at": "2026-12-09T09:27:50Z", "output_tokens": 55437, "cache_read_input_tokens": 9092747, "cache_creation_input_tokens": 250206, "input_tokens": 240}
