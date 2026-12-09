@@ -646,7 +646,7 @@ fn vault_pages(
 /// [`chat_codes::guard`]'s request checks (D-3882). Its fallback, `site::api::not_found`, answers
 /// every path no route serves with the styled 404 page (T615, D-4252). `GET /help` gets the help
 /// form's pre-session token from [`help_forms::guard`] (T309, D-3890). The feedback, check-in and
-/// action-link pages run on `clock` (D-5836).
+/// action-link pages and the web chat run on `clock` (D-5836, D-6925).
 fn link_and_site_pages(
     pool: &PgPool,
     statics: &StaticRoot,
@@ -666,7 +666,10 @@ fn link_and_site_pages(
     let chat = askhava_site::api::chat_routes(
         pool.clone(),
         (environment, intake),
-        (chat_codes::scrubbed, chat),
+        (
+            chat_codes::scrubbed,
+            chat.map(|c| c.with_clock(Arc::clone(&clock))),
+        ),
     );
     feedback_routes(pool.clone(), Arc::clone(&clock))
         .merge(checkin::routes(pool.clone(), Arc::clone(&clock)))
@@ -816,7 +819,7 @@ pub fn build_router(pool: PgPool, test_control: Router, parts: impl Into<RouterP
 
 /// [`build_router`] on `clock` (D-5836): the web binary passes `TestControl::clock()`, the
 /// system clock in the release build (SEC-035). The pick flow, quote page, feedback, check-in,
-/// action-link and "Can't take it" pages read it (D-6837); the webhooks and Stripe hooks carry their own (built with
+/// action-link and "Can't take it" pages and the web chat read it (D-6837, D-6925); the webhooks and Stripe hooks carry their own (built with
 /// [`webhooks_with_clock`] and [`release_sink::stripe_webhook_with_clock`]). The business
 /// portal, owner pages, help, digest, job page, sign-in, sign-up and the refusal log stay on the
 /// system clock.
@@ -1997,8 +2000,9 @@ fn register_unreachable(
 }
 
 /// T590 (TXT-030, TXT-039, D-4052 item B22): `picks.unreachable_step` through
-/// `picks::api::run_unreachable_step_in` with [`job_language`], so the missed-call text and its
-/// email copy go in her request's language.
+/// `picks::api::run_unreachable_step_consented` with [`job_language`], so the missed-call text and
+/// its email copy go in her request's language, and (T693, CON-005, D-6926) [`job_sms`], so a
+/// request without its own `sms` consent record gets no missed-call text.
 fn register_unreachable_step(
     registry: &mut Registry,
     parts: Arc<askhava_picks::api::StepParts<askhava_adapters::api::StripePayments>>,
@@ -2008,10 +2012,10 @@ fn register_unreachable_step(
         askhava_picks::api::UNREACHABLE_STEP_KIND,
         move |pool, task| {
             let parts = Arc::clone(&parts);
-            askhava_picks::api::run_unreachable_step_in(
+            askhava_picks::api::run_unreachable_step_consented(
                 pool,
                 parts,
-                job_language,
+                (job_language, job_sms),
                 task,
                 clock.now(),
             )
@@ -2398,8 +2402,19 @@ fn job_language(
     Box::pin(async move { askhava_intake::api::job_language(db, job).await.ok() })
 }
 
+/// T693 (CON-005, CON-021, D-5848, D-6926): the `calls::api::JobSms` the call texts read her
+/// consent through: `intake::api::job_sms_consented` (the request's own `sms` record); `None` on
+/// a failed read, which fails the task (fail closed).
+fn job_sms(
+    db: &mut sqlx::PgConnection,
+    job: Uuid,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Option<bool>> + Send + '_>> {
+    Box::pin(async move { askhava_intake::api::job_sms_consented(db, job).await.ok() })
+}
+
 /// T318 (TXT-027, QH-004, D-1687): with both vault keys, `calls.whos_calling`
-/// (`calls::api::run_whos_calling_in`, T590: in her request's language through [`job_language`])
+/// (`calls::api::run_whos_calling_consented`, T590: in her request's language through
+/// [`job_language`]; T693: only for a request with its own `sms` record through [`job_sms`])
 /// with the `ID_SECRET` as outbox key and the vault for her send window; without them (dev and
 /// CI) nothing is registered and the tasks wait, as `vault_from` allows.
 fn register_whos_calling(
@@ -2417,7 +2432,9 @@ fn register_whos_calling(
         let (keys, now) = (Arc::clone(&keys), clock.now());
         async move {
             let keys_ref = (&keys.0, &keys.1);
-            askhava_calls::api::run_whos_calling_in(pool, keys_ref, job_language, task, now).await
+            let sources: (askhava_calls::api::JobLanguage, askhava_calls::api::JobSms) =
+                (job_language, job_sms);
+            askhava_calls::api::run_whos_calling_consented(pool, keys_ref, sources, task, now).await
         }
     });
     Ok(())
