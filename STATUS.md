@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T00:24:31Z by runner 57b48040a0f7 (manual).
+Updated 2026-12-09T00:25:11Z by runner 2fd9d62f367c (actions).
 
 **Building: T694 in progress since 23:47Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 824 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T694 claimed 23:47Z, lease until 03:03Z; lane 2: T637 claimed 23:35Z, lease until 02:56Z; lane 3: T693 claimed 00:12Z, lease until 03:17Z
+- **Lane:** lane 1: T694 claimed 23:47Z, lease until 03:03Z; lane 2: T637 claimed 23:35Z, lease until 02:56Z; lane 3: T693 claimed 00:12Z, lease until 03:25Z
 - **Week:** 52% used, 91.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:18Z, 6 min before this update
+- **Last run:** 00:24Z, 0 min before this update
 - **Keeper:** last ran 00:14Z, next wake 02:59Z
 
 ## Needs attention
@@ -60,15 +60,15 @@ Updated 2026-12-09T00:24:31Z by runner 57b48040a0f7 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 457 of 736 (62.1%) · partial 272 · unstarted 7
+**Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
 **Tasks merged (throughput only):** 824 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 27 | 8 | 0 | 35 |
+| accessibility | 28 | 7 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
-| businesses | 38 | 19 | 1 | 58 |
-| calls | 16 | 9 | 0 | 25 |
+| businesses | 39 | 18 | 1 | 58 |
+| calls | 19 | 6 | 0 | 25 |
 | consent | 26 | 9 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 24 | 20 | 0 | 44 |
@@ -83,7 +83,7 @@ Updated 2026-12-09T00:24:31Z by runner 57b48040a0f7 (manual).
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
-| website | 28 | 2 | 0 | 30 |
+| website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
@@ -106,7 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T694 (lease until 2026-12-09T03:03:57Z)
 - lane 2: T637 (lease until 2026-12-09T02:56:55Z)
-- lane 3: T693 (lease until 2026-12-09T03:17:35Z)
+- lane 3: T693 (lease until 2026-12-09T03:25:11Z)
 
 ## Last usage reading
 - {"task": "T970", "at": "2026-12-08T23:37:03Z", "input_tokens": 42, "cache_creation_input_tokens": 103294, "cache_read_input_tokens": 1071145, "output_tokens": 8727}
