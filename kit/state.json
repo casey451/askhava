@@ -154078,7 +154078,13 @@
     6936,
     6937
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-09T03:26:41Z",
+     "attempt": 3,
+     "note": "reading drafts and journeys; done: read T970 prompt, IMPL-BN2 draft, sentinel_helpers, IMPL-BM journey hunks; next: write sentinel_inventory.ts and seams; tests: not run; turns: 17"
+    }
+   ],
    "reason": null,
    "last_failure": "T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests/e2e/sentinel_inventory.ts, sentinel seams in j1_full/j2_full/j3/j4, pre-release and closing checkpoints. Notes: runSentinel lists every SMS/email since journey start per checkpoint, so each checkpoint must list all of them; J2 needs two pre-release checkpoints (pay, decline) plus closing; closing contacts must cover every fixture (J1 1, J2 2, J3 5, J4 4); zip_question/trade_question are intake outbox template IDs (app/intake/src/order.rs); release_notice emails need a released-pick rule; vault readback can reuse openVault in j4.ts; owner disclosure proof from ops.help_request, ops.alert or picks.release.\nre-queued after plan fix D-6955: D-6955 merged (#1980): T970 attempt 3 resumes the a2 WIP with no subagents and a 150-turn cap",
    "history": [
@@ -166101,7 +166107,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T03:25:28Z",
+ "updated_at": "2026-12-09T03:26:41Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -166199,7 +166205,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "d73159393cd21a996af8cae312349ab0d2affab4",
+ "runner_sha": "382dab27bf2c0e3a6c14cd1eb64932861f91217e",
  "starter": "actions",
  "smoke_runs": [
   {
