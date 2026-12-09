@@ -156101,6 +156101,11 @@
      "at": "2026-12-09T11:25:07Z",
      "attempt": 3,
      "note": "worker returned; done: T636 committed 13d2d72236; next: suites then review; tests: rust green; turns: 39"
+    },
+    {
+     "at": "2026-12-09T11:28:35Z",
+     "attempt": 3,
+     "note": "T636 review: code read, checking tests"
     }
    ],
    "last_failure": "PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs\nSpanish lapse text (confirm_reminders.rs:357) ends \"Al elegir, acepta los T\u00e9rminos\" but app/intake/src/service.rs:1778 stores assent_line terms_line(Es) = \"Al elegir, usted acepta los T\u00e9rminos\" (TERMS-033). Smallest plan change: let T636 change the Spanish lapse sentence to \"usted acepta\" (and pick_ended.rs:383), or add app/intake/src/service.rs to T636 so assent_line stores the sent line. Also DOC-ONLY: app/picks/NOTES.md:369 wording per D-6976. Reviewer confirmed: PLAN-GAP: CONFIRMED.\nre-queued after plan fix D-6980: D-6980: Spanish lapse Terms line uses terms_line; resume from d73d30f",
@@ -167594,7 +167599,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T11:27:18Z",
+ "updated_at": "2026-12-09T11:28:35Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
