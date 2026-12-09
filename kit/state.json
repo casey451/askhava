@@ -149914,7 +149914,13 @@
     6988,
     6989
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-09T23:21:14Z",
+     "attempt": 3,
+     "note": "start; done: branch switched, spec present from attempt 1; next: run e2e_late sentinel_j2; tests: not run; turns: 4"
+    }
+   ],
    "reason": null,
    "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nlate 3: j1_homeowner.spec.ts exit 0 in 14s\npassed 11\nNOTICE:  database \"askhava_ci_late_4\" does not exist, skipping\nlate 4: j2_full.spec.ts exit 0 in 448s\npassed 1\nNOTICE:  database \"askhava_ci_late_5\" does not exist, skipping\nlate 5: j2_full_variants.spec.ts exit 0 in 1327s\npassed 6\nNOTICE:  database \"askhava_ci_late_6\" does not exist, skipping\nlate 6: j3_operator.spec.ts exit 0 in 158s\npassed 1\nNOTICE:  database \"askhava_ci_late_7\" does not exist, skipping\nlate 7: j4_outage.spec.ts exit 0 in 97s\npassed 1\nNOTICE:  database \"askhava_ci_late_8\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
    "history": [
@@ -168910,7 +168916,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T23:20:36Z",
+ "updated_at": "2026-12-09T23:21:14Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -169008,7 +169014,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "f4512739f7eb17070f140d444f052b697987ef44",
+ "runner_sha": "7b13c1c0cd38c8d16c57779d3d5d832dffb53753",
  "starter": "actions",
  "smoke_runs": [
   {
