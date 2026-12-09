@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T969",
+ "current": "T968",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -149900,13 +149900,13 @@
     "T696",
     "T697"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "sentinel-j2",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-09T20:51:22Z",
-   "lane": "2",
+   "attempt_started_at": "2026-12-09T23:18:58Z",
+   "lane": "1",
    "decision_ids": [
     6985,
     6986,
@@ -149914,28 +149914,7 @@
     6988,
     6989
    ],
-   "progress": [
-    {
-     "at": "2026-12-09T20:52:56Z",
-     "attempt": 2,
-     "note": "run spec; done: branch has attempt-1 spec and D-6985; next: e2e_late sentinel_j2; tests: not run; turns: 5"
-    },
-    {
-     "at": "2026-12-09T21:03:24Z",
-     "attempt": 2,
-     "note": "prehandin; done: e2e_late sentinel_j2 3 passed; next: prehandin both; tests: 3 pass 0 fail; turns: 16"
-    },
-    {
-     "at": "2026-12-09T21:05:42Z",
-     "attempt": 2,
-     "note": "suites; done: worker returned, no new commits; next: --suites then reviewer; tests: worker e2e 3 passed; turns: 1"
-    },
-    {
-     "at": "2026-12-09T21:09:24Z",
-     "attempt": 2,
-     "note": "T968 review: spec identical to attempt 1, checking route override and counterexamples"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nlate 3: j1_homeowner.spec.ts exit 0 in 14s\npassed 11\nNOTICE:  database \"askhava_ci_late_4\" does not exist, skipping\nlate 4: j2_full.spec.ts exit 0 in 448s\npassed 1\nNOTICE:  database \"askhava_ci_late_5\" does not exist, skipping\nlate 5: j2_full_variants.spec.ts exit 0 in 1327s\npassed 6\nNOTICE:  database \"askhava_ci_late_6\" does not exist, skipping\nlate 6: j3_operator.spec.ts exit 0 in 158s\npassed 1\nNOTICE:  database \"askhava_ci_late_7\" does not exist, skipping\nlate 7: j4_outage.spec.ts exit 0 in 97s\npassed 1\nNOTICE:  database \"askhava_ci_late_8\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
    "history": [
@@ -158445,7 +158424,7 @@
    "output_tokens": 14450,
    "input_tokens": 97
   },
-  "source": "session_reading 2026-12-09T20:48:40Z (week)",
+  "source": "session_reading 2026-12-09T22:49:27Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -168924,7 +168903,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T23:19:12Z",
+ "updated_at": "2026-12-09T23:20:01Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -169025,14 +169004,6 @@
  "runner_sha": "f4512739f7eb17070f140d444f052b697987ef44",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "5a36aa777ec7b0e1af0e4872d04a35a815c65b2b",
-   "ok": true,
-   "at": "2026-12-09T09:36:02Z",
-   "why": "start routine (ancestry reuse of c7a36e0e71af, 2026-12-09T06:26:28Z)",
-   "reused": "2026-12-09T06:26:28Z",
-   "base": "c7a36e0e71afd5b0678ac63094ed19651cf34f85"
-  },
   {
    "sha": "05238113df2b3ebc781a3b508ec98c98acf9a21e",
    "ok": true,
@@ -169177,24 +169148,32 @@
    "at": "2026-12-09T20:56:42Z",
    "why": "start routine (reused 2026-12-09T20:51:22Z)",
    "reused": "2026-12-09T20:51:22Z"
+  },
+  {
+   "sha": "f4512739f7eb17070f140d444f052b697987ef44",
+   "ok": true,
+   "at": "2026-12-09T23:18:58Z",
+   "why": "start routine (ancestry reuse of 1ad0c186bde3, 2026-12-09T20:51:22Z)",
+   "reused": "2026-12-09T20:51:22Z",
+   "base": "1ad0c186bde36f4438e6eb9bd2032753dc4735ad"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T969 estimated 2.1M tokens (calibrated); week has 63.9M left (no five-hour budget, D-3056) after 2.1M still running in another lane (session_reading 2026-12-09T20:48:40Z (week)); claimed",
-  "at": "2026-12-09T20:56:42Z",
+  "last": "T968 estimated 2.1M tokens (calibrated); week has 62.0M left (no five-hour budget, D-3056) (session_reading 2026-12-09T22:49:27Z (week)); claimed",
+  "at": "2026-12-09T23:18:58Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 130111534,
+    "used": 132000000,
     "budget": 194000000,
-    "left": 63888466,
+    "left": 62000000,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 467501042,
-  "projected_finish": "2026-12-26T17:47:29Z"
+  "remaining_estimate": 467487406,
+  "projected_finish": "2026-12-26T20:09:02Z"
  },
  "main_red_history": [
   {
