@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T14:05:55Z by runner c54721603e6e (actions).
+Updated 2026-12-09T14:07:17Z by runner 14487a743777 (actions).
 
-**Building: T532 in progress since 13:33Z; 832 of 968 done; week 60% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T532 in progress since 13:33Z; 832 of 970 done; week 60% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 832 of 968 build tasks (owner gates not counted)
+- **Tasks done:** 832 of 970 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T532 claimed 13:33Z, lease until 17:04Z; lane 5: T697 claimed 14:03Z, lease until 17:03Z
+- **Lane:** lane 1: T532 claimed 13:33Z, lease until 17:04Z; lane 5: T697 claimed 14:03Z, lease until 17:06Z
 - **Week:** 60% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:05Z, 0 min before this update
+- **Last run:** 14:06Z, 0 min before this update
 - **Keeper:** last ran 14:00Z, next wake 14:20Z
 
 ## Needs attention
@@ -66,7 +66,7 @@ Updated 2026-12-09T14:05:55Z by runner c54721603e6e (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 832 of 968
+**Tasks merged (throughput only):** 832 of 970
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -110,7 +110,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T532 (lease until 2026-12-09T17:04:32Z)
-- lane 5: T697 (lease until 2026-12-09T17:03:29Z)
+- lane 5: T697 (lease until 2026-12-09T17:06:44Z)
 
 ## Last usage reading
 - {"task": "T696", "at": "2026-12-09T14:04:05Z", "output_tokens": 30195, "cache_creation_input_tokens": 89686, "cache_read_input_tokens": 2228098, "input_tokens": 100}
