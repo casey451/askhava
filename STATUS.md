@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T23:46:06Z by runner b61f99f9ad1e (actions).
+Updated 2026-12-09T23:46:25Z by runner b61f99f9ad1e (actions).
 
-**Idle since 23:37Z; 838 of 973 done; week 66% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T703 in progress since 23:45Z; 838 of 973 done; week 66% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 838 of 973 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 23:37Z (no task in progress)
+- **Lane:** lane 2: T703 claimed 23:45Z, lease until 02:45Z
 - **Week:** 66% used, 62.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:40Z, 5 min before this update
+- **Last run:** 23:40Z, 6 min before this update
 - **Keeper:** last ran 23:39Z, next wake 23:59Z
 
 ## Needs attention
@@ -91,7 +91,7 @@ tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 st
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-09T22:49:27Z (week)): week: 132.0M used, 62.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-26T20:09:02Z.
+- Pacing (session_reading 2026-12-09T23:38:43Z (week)): week: 132.0M used, 62.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-26T21:20:32Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -107,6 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T703 (lease until 2026-12-10T02:45:12Z)
 
 ## Last usage reading
 - {"task": "T968", "at": "2026-12-09T23:37:51Z", "input_tokens": 132, "output_tokens": 19433, "cache_creation_input_tokens": 119024, "cache_read_input_tokens": 2943701}
