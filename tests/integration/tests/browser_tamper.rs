@@ -42,11 +42,20 @@
 //! another person's `/photos/{token}`; and the SEC-033 scan of detached-task and spawned-thread
 //! logs over `log_capture::start_all_threads`.
 //!
+//! T598 (D-6871, D-6891) adds `/c/{token}/{answer}`, `/f/{token}`, `/q/{token}/updates` and its
+//! `/confirm`, each with another person's token (a business's live action link), an unknown, a
+//! malformed, a used (re-issued) and an expired token (the Link door's bare 404, no event), a 422
+//! with no event and a used link's second answer changing nothing, beside a positive control; and
+//! the SEC-033 planted-sentinel scan (`leak`): her real pick's codes, her update address, a phone
+//! number and address typed into her feedback, and the configured secrets and keys appear in no
+//! rendered page, served script, source map (built here from `app/portals/static`, since Ci
+//! builds no `.js`), `Location` or logged line, and each link token only in its own link path on
+//! its own page. With T548, T633 and T965 this closes TD-SEC-14.
+//!
 //! Left out here, with why: a card attached to another Stripe customer is refused by Stripe and
-//! cannot be modelled by the stand-in, so it is unproved here (D-6341); T598 (D-6871, D-6891)
-//! builds the SEC-033 planted-sentinel scan of rendered pages, served scripts, source maps and
-//! logged URLs, holds `/c/{token}/{answer}`, `/f/{token}` and `/q/{token}/updates`, and closes
-//! TD-SEC-14; `/b/quote/{job}/auto-confirm` and `auto_confirm` are not served before T731; the
+//! cannot be modelled by the stand-in, so it is unproved here (D-6341); the update confirm token
+//! rides in `?confirm=` by design (D-5340), so the scan only proves no scanned page shows it;
+//! `/b/quote/{job}/auto-confirm` and `auto_confirm` are not served before T731; the
 //! owner's `/owner/refunds/{pick}` routes sit behind the Owner door, whose refusal of a business
 //! is `door_matrix.rs`'s. Fake data only.
 
@@ -2379,5 +2388,555 @@ async fn sec_033_detached_task_and_thread_logs_hold_no_token(pool: PgPool) {
     for path in [&live, &made_up] {
         let token = path.trim_start_matches("/photos/");
         assert!(!log.contains(token), "a link token reached a log line");
+    }
+}
+
+/// T598 (D-6871): the rows the three link routes write beside [`extended_snapshot`]'s: feedback,
+/// the status history, and her update channel and update address with its confirm mark.
+async fn link_rows(pool: &PgPool) -> String {
+    let rows = sqlx::query_scalar(
+        r#"SELECT jsonb_build_array(
+        (SELECT jsonb_agg(to_jsonb(f) ORDER BY to_jsonb(f)::text) FROM jobs.feedback f),
+        (SELECT count(*) FROM jobs.status_history),
+        (SELECT jsonb_agg(to_jsonb(u) ORDER BY to_jsonb(u)::text) FROM messaging.update_channel u),
+        (SELECT jsonb_agg(to_jsonb(e) ORDER BY to_jsonb(e)::text) FROM privacy.update_email e)
+    )::text"#,
+    )
+    .fetch_one(pool)
+    .await;
+    rows.expect("link route rows")
+}
+
+/// [`link_refuses`] that also holds every row the three link routes write ([`link_rows`]).
+async fn route_refuses(
+    c: &Counted,
+    pool: &PgPool,
+    at: (&Method, &str),
+    sent: (&CookieJar, &str),
+    door: Door,
+) -> Reply {
+    let before = link_rows(pool).await;
+    let reply = link_refuses(c, pool, at, sent, door).await;
+    assert!(
+        link_rows(pool).await == before,
+        "link rows changed: {}",
+        at.1
+    );
+    reply
+}
+
+/// The arrows from Intake to Done (JOB-002); its first six end in Connected.
+const TO_DONE: [JobStatus; 7] = [
+    JobStatus::Intake,
+    JobStatus::Open,
+    JobStatus::QuotesReady,
+    JobStatus::AwaitingConfirm,
+    JobStatus::PaymentPending,
+    JobStatus::Connected,
+    JobStatus::Done,
+];
+
+/// A job the system walks along `path`, one minute a step from `start`; the job and its
+/// quote-page token, which the check-in and feedback links carry too (JOB-017, TXT-034).
+async fn walked(pool: &PgPool, path: &[JobStatus], start: Timestamp) -> (Uuid, String) {
+    let mut db = pool.acquire().await.expect("db");
+    let job = create(&mut db, start, false, Actor::System).await;
+    let job = job.expect("job");
+    for (minute, pair) in (1..).zip(path.windows(2)) {
+        let at = start + SignedDuration::from_mins(minute);
+        let moved = move_to(&mut db, job, (pair[0], pair[1]), at, Actor::System).await;
+        assert_eq!(moved.expect("move"), Guarded::Applied(()));
+    }
+    drop(db);
+    (job, quote_token(pool, job).await)
+}
+
+/// A job closed 40 days ago, past the token's 30 days (PICK-011); its live token.
+async fn expired_link(pool: &PgPool) -> String {
+    let ago = now() - SignedDuration::from_hours(24 * 40);
+    walked(pool, &TO_DONE, ago).await.1
+}
+
+/// The token cells no link route may open for `side`'s homeowner: another person's (`side`'s
+/// business's live action link), an unknown, a malformed, a used (`old`, replaced by a re-issue)
+/// and an expired token.
+async fn dead_tokens(pool: &PgPool, side: &LinkSide, old: &str) -> [String; 5] {
+    let ahead = now() + SignedDuration::from_hours(1);
+    [
+        action_token(pool, side, side.job, ahead).await,
+        UNKNOWN_LINK.to_owned(),
+        "not-a-token".to_owned(),
+        old.to_owned(),
+        expired_link(pool).await,
+    ]
+}
+
+/// The status `job` is in now.
+async fn status_now(pool: &PgPool, job: Uuid) -> JobStatus {
+    let mut db = pool.acquire().await.expect("db");
+    let row = askhava_jobs::api::current(&mut db, job).await;
+    row.expect("job").status
+}
+
+/// TD-SEC-14, SEC-026 (D-6871): `/c/{token}/{answer}` with another person's token, an unknown, a
+/// malformed, a used (re-issued) and an expired token, and an unknown answer code on the live
+/// link, is the Link door's bare 404 with no event on GET and POST, changing nothing; after the
+/// lawful answer (the positive control, which records Done once) a second answer on the used
+/// link shows the closed line and records nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_check_in_link_foreign_unknown_used_and_expired(pool: PgPool) {
+    let x = link_side(&pool, "+19285550191").await;
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let (job, old) = walked(&pool, &TO_DONE[..6], now()).await;
+    let good = send(
+        &c.app,
+        (&Method::GET, &format!("/c/{old}/3-done")),
+        &jar,
+        "",
+    )
+    .await;
+    assert_eq!(good.status, 200, "check-in link opens");
+    let token = quote_token(&pool, job).await;
+    let mut cells = dead_tokens(&pool, &x, &old)
+        .await
+        .map(|t| format!("/c/{t}/3-done"));
+    cells[2] = format!("/c/{token}/3-problem");
+    let malformed = "/c/not-a-token/3-done".to_owned();
+    for method in [Method::GET, Method::POST] {
+        for path in cells.iter().chain([&malformed]) {
+            route_refuses(&c, &pool, (&method, path), (&jar, ""), (404, None)).await;
+        }
+    }
+    let path = format!("/c/{token}/3-done");
+    let sent = send(&c.app, (&Method::POST, &path), &jar, "").await;
+    assert!(
+        sent.status == 200 && sent.text.contains("Thanks."),
+        "answer control"
+    );
+    assert_eq!(
+        status_now(&pool, job).await,
+        JobStatus::Done,
+        "answer recorded"
+    );
+    let again = format!("/c/{token}/14-no");
+    let used = route_refuses(&c, &pool, (&Method::POST, &again), (&jar, ""), (200, None)).await;
+    assert!(
+        used.text.contains("nothing to send"),
+        "used link shows the closed line"
+    );
+}
+
+/// TD-SEC-14, JOB-017 (D-6871): `/f/{token}` with another person's token, an unknown, a malformed,
+/// a used (re-issued) and an expired token, and the live token of a job not Done, is the bare 404
+/// with no event on GET and POST, storing nothing; an empty send is a 422 with no event; after the
+/// lawful send (the positive control) a second send on the used page stores nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_feedback_link_foreign_unknown_used_and_expired(pool: PgPool) {
+    let x = link_side(&pool, "+19285550192").await;
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let (job, old) = walked(&pool, &TO_DONE, now()).await;
+    let good = send(&c.app, (&Method::GET, &format!("/f/{old}")), &jar, "").await;
+    assert_eq!(good.status, 200, "feedback link opens");
+    let token = quote_token(&pool, job).await;
+    let connected = walked(&pool, &TO_DONE[..6], now()).await.1;
+    let dead = dead_tokens(&pool, &x, &old).await;
+    let body = "&body=Fake+words+about+the+work.";
+    for method in [Method::GET, Method::POST] {
+        for t in dead.iter().chain([&connected]) {
+            let path = format!("/f/{t}");
+            route_refuses(&c, &pool, (&method, &path), (&jar, body), (404, None)).await;
+        }
+    }
+    let path = format!("/f/{token}");
+    route_refuses(
+        &c,
+        &pool,
+        (&Method::POST, &path),
+        (&jar, "&body="),
+        (422, None),
+    )
+    .await;
+    let sent = send(&c.app, (&Method::POST, &path), &jar, body).await;
+    assert_eq!(sent.status, 200, "feedback control");
+    let stored = link_rows(&pool).await;
+    assert!(
+        stored.contains("Fake words about the work."),
+        "feedback stored"
+    );
+    let again = "&body=Different+fake+words.&share=yes";
+    route_refuses(
+        &c,
+        &pool,
+        (&Method::POST, &path),
+        (&jar, again),
+        (200, None),
+    )
+    .await;
+}
+
+/// The confirm token of the update address stored last (`fake`, named in a failure), as the
+/// first update email's link carries it (D-5340).
+async fn confirm_of(pool: &PgPool, fake: &str) -> String {
+    let mut db = pool.acquire().await.expect("db");
+    let sql = "SELECT contact_id FROM privacy.update_email ORDER BY stored_at DESC LIMIT 1";
+    let contact: Uuid = sqlx::query_scalar(sql)
+        .fetch_one(&mut *db)
+        .await
+        .expect(fake);
+    let status = askhava_privacy::api::update_status(&mut db, contact).await;
+    let status = status.expect("status").expect("her address");
+    let token = link_token(&id_secret(), LinkKind::Action, status.row, &status.salt);
+    token.as_str().to_owned()
+}
+
+/// Her update address stored through the served choice on `token`'s page; its confirm token.
+async fn chose_email(c: &Counted, pool: &PgPool, token: &str, fake: &str) -> String {
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let path = format!("/q/{token}/updates");
+    let body = format!("&choice=email&email={fake}");
+    let sent = send(&c.app, (&Method::POST, &path), &jar, &body).await;
+    assert_eq!(sent.status, 200, "update choice control");
+    confirm_of(pool, fake).await
+}
+
+/// TD-SEC-14, TXT-018 (D-6871): `/q/{token}/updates` and its `/confirm` with another person's
+/// token, an unknown, a malformed, a used (re-issued) and an expired token are the bare 404 with no
+/// event, changing no channel or address; an unknown field is a 422 with no event; on her own page
+/// another person's confirm token and her own used one confirm nothing. Her stored choice and her
+/// own first confirm are the positive controls.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_14_update_links_foreign_unknown_used_and_expired(pool: PgPool) {
+    let x = link_side(&pool, "+19285550193").await;
+    let her = keyed_job(&pool, "+19285550194", x.by.business).await;
+    let other = keyed_job(&pool, "+19285550195", x.by.business).await;
+    let c = counted_with(&pool, None, link_parts(), Router::new());
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let old = quote_token(&pool, her).await;
+    let token = quote_token(&pool, her).await;
+    let mine = chose_email(&c, &pool, &token, "fake-x598@example.com").await;
+    let other = quote_token(&pool, other).await;
+    let theirs = chose_email(&c, &pool, &other, "fake-y598@example.com").await;
+    let dead = dead_tokens(&pool, &x, &old).await;
+    for t in &dead {
+        for (step, body) in [
+            ("updates", "&choice=text"),
+            ("updates/confirm", "&confirm="),
+        ] {
+            let (path, body) = (format!("/q/{t}/{step}"), format!("{body}{mine}"));
+            let at = (&Method::POST, path.as_str());
+            route_refuses(&c, &pool, at, (&jar, &body), (404, None)).await;
+        }
+    }
+    let confirm = format!("/q/{token}/updates/confirm");
+    let post = |body: String| {
+        let (c, pool, jar, confirm) = (&c, &pool, &jar, &confirm);
+        async move {
+            let at = (&Method::POST, confirm.as_str());
+            route_refuses(c, pool, at, (jar, &body), (200, None)).await;
+        }
+    };
+    let at = (&Method::POST, confirm.as_str());
+    let fee = format!("&confirm={mine}&fee=1");
+    route_refuses(&c, &pool, at, (&jar, &fee), (422, None)).await;
+    post(format!("&confirm={theirs}")).await;
+    let own = format!("&confirm={mine}");
+    let before = link_rows(&pool).await;
+    let good = send(&c.app, at, &jar, &own).await;
+    assert_eq!(good.status, 200, "confirm control");
+    assert!(link_rows(&pool).await != before, "own confirm recorded");
+    post(own).await;
+}
+
+/// One answer kept for the SEC-033 scan: the path asked (or `log`) and its body and `Location`.
+type Page = (String, String);
+
+/// SEC-033 (D-6891): every copy of `sentinel` in `pages` outside its one authorized place.
+/// `allowed` pairs the link prefix a token sits after (`/q/`) with the link path of the one page
+/// it may appear on (`/q/<token>` and its own steps); a copy on any other page, in a log, or not
+/// right after its prefix (a query string, page text) is a leak. `None` allows no copy at all.
+fn leak(sentinel: &str, allowed: Option<(&str, &str)>, pages: &[Page]) -> Vec<String> {
+    let mut found = Vec::new();
+    for (path, text) in pages {
+        for (at, _) in text.match_indices(sentinel) {
+            let lawful = allowed
+                .is_some_and(|(prefix, own)| path.starts_with(own) && text[..at].ends_with(prefix));
+            if !lawful {
+                found.push(format!("{}@{at}", path.replace(sentinel, "<sentinel>")));
+            }
+        }
+    }
+    found
+}
+
+/// Sends a same-site request and keeps its answer in `pages`; its status.
+async fn kept(
+    app: &Router,
+    pages: &mut Vec<Page>,
+    (method, path): (&Method, &str),
+    (jar, body): (&CookieJar, &str),
+) -> u16 {
+    let reply = send(app, (method, path), jar, body).await;
+    let location = reply.location.unwrap_or_default();
+    pages.push((path.to_owned(), format!("{}\n{location}", reply.text)));
+    reply.status
+}
+
+/// The served static folder the scan's app reads, built here since Ci builds no `.js`: each
+/// `app/portals/static/*.ts` served as `<name>.js` with a `<name>.js.map` holding its source,
+/// plus a `control.js` and `control.js.map` carrying `marker`; the file names.
+fn built_statics(folder: &std::path::Path, marker: &str) -> Vec<String> {
+    let repo = concat!(env!("CARGO_MANIFEST_DIR"), "/../../app/portals/static");
+    let served = folder.join("portals");
+    std::fs::create_dir(&served).expect("served folder");
+    let mut sources = vec![(
+        "control".to_owned(),
+        format!("const control = \"{marker}\";\n"),
+    )];
+    for entry in std::fs::read_dir(repo).expect("portals static folder") {
+        let path = entry.expect("entry").path();
+        if path.extension().is_some_and(|e| e == "ts") {
+            let stem = path
+                .file_stem()
+                .expect("stem")
+                .to_string_lossy()
+                .into_owned();
+            sources.push((stem, std::fs::read_to_string(&path).expect("script")));
+        }
+    }
+    let mut names = Vec::new();
+    for (stem, text) in sources {
+        let map = serde_json::json!({"version": 3, "file": format!("{stem}.js"),
+            "sources": [format!("{stem}.ts")], "sourcesContent": [text], "mappings": ""});
+        std::fs::write(served.join(format!("{stem}.js")), &text).expect("script written");
+        std::fs::write(served.join(format!("{stem}.js.map")), map.to_string()).expect("map");
+        names.extend([format!("{stem}.js"), format!("{stem}.js.map")]);
+    }
+    names
+}
+
+/// The link pages' parts with the static folder served from `folder`.
+fn scan_parts(folder: &std::path::Path) -> RouterParts {
+    let statics = server::static_files::StaticRoot::Built(folder.to_path_buf());
+    let limit = server::request_timeout::RequestTimeout::DEFAULT;
+    RouterParts::from(((None, None, None, None), limit, statics))
+        .with_vault(Some(vault()))
+        .with_quote_page_keys(Some((vault(), id_secret())))
+}
+
+/// The wrong code she types first (fake); the code step must not show it back.
+const WRONG_CODE: &str = "135792";
+
+/// SEC-033, PICK-013: her real pick through the served code step with the Verify double, kept in
+/// `pages`: a wrong code first, then [`VERIFY_CODE`], whose `POST` status is asserted; her token.
+async fn plant_pick(pool: &PgPool, pages: &mut Vec<Page>) -> String {
+    let business = business_owner(pool).await.0;
+    let job = keyed_job(pool, "+19285550196", business).await;
+    let verify = FakeVerify::default();
+    let k = keyed_pick(pool, &verify);
+    let token = quote_token(pool, job).await;
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let (pick, code) = (format!("/q/{token}/pick"), format!("/q/{token}/code"));
+    kept(
+        &k.app,
+        pages,
+        (&Method::GET, &format!("/q/{token}")),
+        (&jar, ""),
+    )
+    .await;
+    let asked = kept(
+        &k.app,
+        pages,
+        (&Method::POST, &pick),
+        (&jar, "&quote=1&share=yes"),
+    )
+    .await;
+    assert_eq!(asked, 200, "her code sent");
+    let wrong = finish_body("").replace(VERIFY_CODE, WRONG_CODE);
+    let missed = kept(&k.app, pages, (&Method::POST, &code), (&jar, &wrong)).await;
+    assert_eq!(missed, 200, "a wrong code shows the code step again");
+    let planted = kept(
+        &k.app,
+        pages,
+        (&Method::POST, &code),
+        (&jar, &finish_body("")),
+    )
+    .await;
+    assert_eq!(planted, 200, "the POST that plants the pick code");
+    assert_eq!(picks_of(pool, job).await, vec![(business, 1)], "pick made");
+    kept(
+        &k.app,
+        pages,
+        (&Method::GET, &format!("/q/{token}")),
+        (&jar, ""),
+    )
+    .await;
+    token
+}
+
+/// The contact details the scan plants through served writes (fake).
+struct Planted {
+    update_email: String,
+    confirm: String,
+    feedback: String,
+    check_in: String,
+}
+
+/// SEC-033: her update address on `token`'s page, a phone number and address in her feedback,
+/// and the check-in page, each through `c`'s served routes and kept in `pages`.
+async fn plant_contacts(c: &Counted, pool: &PgPool, pages: &mut Vec<Page>, token: &str) -> Planted {
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let update_email = format!("fake-{}@example.com", Uuid::new_v4().simple());
+    let body = format!("&choice=email&email={update_email}");
+    let at = (&Method::POST, format!("/q/{token}/updates"));
+    assert_eq!(
+        kept(&c.app, pages, (at.0, &at.1), (&jar, &body)).await,
+        200,
+        "address planted"
+    );
+    let confirm = confirm_of(pool, &update_email).await;
+    kept(
+        &c.app,
+        pages,
+        (&Method::GET, &format!("/q/{token}")),
+        (&jar, ""),
+    )
+    .await;
+    let feedback = walked(pool, &TO_DONE, now()).await.1;
+    let path = format!("/f/{feedback}");
+    let words = "&body=Call+me+at+928-555-0147+or+fake598%40example.com+thanks.";
+    kept(&c.app, pages, (&Method::GET, &path), (&jar, "")).await;
+    assert_eq!(
+        kept(&c.app, pages, (&Method::POST, &path), (&jar, words)).await,
+        200
+    );
+    let stored = link_rows(pool).await;
+    assert!(
+        stored.contains("thanks.") && !stored.contains("555-0147"),
+        "words scrubbed"
+    );
+    let check_in = walked(pool, &TO_DONE[..6], now()).await.1;
+    let path = format!("/c/{check_in}/3-done");
+    assert_eq!(
+        kept(&c.app, pages, (&Method::GET, &path), (&jar, "")).await,
+        200
+    );
+    Planted {
+        update_email,
+        confirm,
+        feedback,
+        check_in,
+    }
+}
+
+/// Every served script and source map in `names`, kept as pages; each must be served.
+async fn fetch_scripts(c: &Counted, names: &[String]) -> Vec<Page> {
+    let jar = CookieJar::new();
+    let mut pages = Vec::new();
+    for name in names {
+        let path = format!("/static/portals/{name}");
+        let status = kept(&c.app, &mut pages, (&Method::GET, &path), (&jar, "")).await;
+        assert_eq!(status, 200, "served: {name}");
+    }
+    pages
+}
+
+/// A `GET` of `path` carrying `marked` as its request ID, so the log scan's control finds it.
+async fn marked_get(c: &Counted, path: &str, marked: &str) {
+    let mut sent = request((&Method::GET, path), &CookieJar::new(), "");
+    let id = header::HeaderValue::from_str(marked).expect("request id");
+    sent.headers_mut().insert("x-request-id", id);
+    send_request(&c.app, sent).await;
+}
+
+/// SEC-033's positive controls: each scan finds what it must, so a clean result means something.
+/// The token sits on its own page, the control marker in its script and map and nowhere else, and
+/// the marked request's log line holds the route template.
+fn scans_see(
+    token: &str,
+    (pages, scripts, log): (&[Page], &[Page], &str),
+    (marker, marked): (&str, &str),
+) {
+    assert!(
+        !leak(token, None, pages).is_empty(),
+        "control: token on its own page"
+    );
+    let hits = leak(marker, None, scripts);
+    assert_eq!(hits.len(), 2, "control: marker in control.js and its map");
+    assert!(
+        hits.iter()
+            .all(|h| h.starts_with("/static/portals/control.js")),
+        "{hits:?}"
+    );
+    let served = log
+        .lines()
+        .any(|l| l.contains(marked) && l.contains("/q/{token}"));
+    assert!(served, "control: the marked request logged");
+}
+
+/// The sentinel secrets, keys, contact details and codes that may appear nowhere (fake).
+fn nowhere(planted: &Planted) -> Vec<String> {
+    let mut all: Vec<String> = [ID_SECRET, CLIENT_SECRET, VERIFY_CODE, WRONG_CODE]
+        .map(str::to_owned)
+        .to_vec();
+    all.extend([0x61, 0x62].map(|b| STANDARD.encode([b; 32])));
+    all.extend(
+        [
+            "+19285550196",
+            "9285550196",
+            "928-555-0147",
+            "fake598@example.com",
+        ]
+        .map(str::to_owned),
+    );
+    all.extend([planted.update_email.clone(), planted.confirm.clone()]);
+    all
+}
+
+/// TD-SEC-14, SEC-033 (D-453, D-6891): sentinels planted through served writes (her real pick
+/// with its code, her update address, a phone number and address typed into her feedback) with
+/// the configured secrets and keys appear in no rendered page, served script, source map,
+/// `Location` or logged line of any thread; each link token appears only in its own link path on
+/// its own page. Each scan first passes its positive control.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn sec_033_planted_sentinels_appear_only_on_their_one_page(pool: PgPool) {
+    let capture = log_capture::start_all_threads();
+    let folder = PhotoFolder::new();
+    let marker = format!("t598-control-{}", Uuid::new_v4().simple());
+    let names = built_statics(&folder.0, &marker);
+    let c = counted_with(&pool, None, scan_parts(&folder.0), Router::new());
+    let mut pages = Vec::new();
+    let token = plant_pick(&pool, &mut pages).await;
+    let planted = plant_contacts(&c, &pool, &mut pages, &token).await;
+    let scripts = fetch_scripts(&c, &names).await;
+    let marked = Uuid::new_v4().hyphenated().to_string();
+    marked_get(&c, &format!("/q/{token}"), &marked).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let log = capture.all();
+    drop(capture);
+    scans_see(&token, (&pages, &scripts, &log), (&marker, &marked));
+    let mut all = pages;
+    all.extend(scripts);
+    all.push(("log".to_owned(), log));
+    for sentinel in nowhere(&planted) {
+        assert_eq!(
+            leak(&sentinel, None, &all),
+            Vec::<String>::new(),
+            "sentinel leaked"
+        );
+    }
+    let links = [
+        (token.as_str(), "/q/"),
+        (planted.feedback.as_str(), "/f/"),
+        (planted.check_in.as_str(), "/c/"),
+    ];
+    for (link, prefix) in links {
+        let own = format!("{prefix}{link}");
+        assert_eq!(
+            leak(link, Some((prefix, &own)), &all),
+            Vec::<String>::new(),
+            "token leaked"
+        );
     }
 }
