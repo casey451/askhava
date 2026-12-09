@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T00:17:35Z by runner 8b854cf94058 (actions).
+Updated 2026-12-09T00:24:31Z by runner 57b48040a0f7 (manual).
 
 **Building: T694 in progress since 23:47Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,11 @@ Updated 2026-12-09T00:17:35Z by runner 8b854cf94058 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T694 claimed 23:47Z, lease until 03:03Z; lane 2: T637 claimed 23:35Z, lease until 02:56Z; lane 3: T693 claimed 00:12Z, lease until 03:17Z
 - **Week:** 52% used, 91.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:15Z, 2 min before this update
+- **Last run:** 00:18Z, 6 min before this update
 - **Keeper:** last ran 00:14Z, next wake 02:59Z
 
 ## Needs attention
-- BLOCKED T970: plan gap reported: PLAN GAP: outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T970 (since 2026-12-08T23:37:03Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it.
 - Strict plan check red: 10 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
@@ -62,15 +60,15 @@ Updated 2026-12-09T00:17:35Z by runner 8b854cf94058 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
+**Requirements verified:** 457 of 736 (62.1%) · partial 272 · unstarted 7
 **Tasks merged (throughput only):** 824 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 28 | 7 | 0 | 35 |
+| accessibility | 27 | 8 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
-| businesses | 39 | 18 | 1 | 58 |
-| calls | 19 | 6 | 0 | 25 |
+| businesses | 38 | 19 | 1 | 58 |
+| calls | 16 | 9 | 0 | 25 |
 | consent | 26 | 9 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 24 | 20 | 0 | 44 |
@@ -85,7 +83,7 @@ Updated 2026-12-09T00:17:35Z by runner 8b854cf94058 (actions).
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
+| website | 28 | 2 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
