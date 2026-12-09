@@ -154146,7 +154146,13 @@
     6936,
     6937
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-09T07:22:38Z",
+     "attempt": 5,
+     "note": "findings 1-3 edits; done: j4 quote link reverted to main, declared-message design, planted release control; next: probe journeys, declare lists; tests: not run; turns: 22"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link before the carrier fault. The only Quote link source is the 5 p.m. open-cards digest (DigestLink::Quote, app/picks/src/open_cards_run.rs:231; app/server/src/lib.rs:2062), which J4 does not reach without a clock move D-6967 forbids. The card notice (app/quotes/src/card_notices.rs) and pick email (app/messaging/src/business_notices.rs) carry no Quote link; the business portal needs a sign-in J4 never does. Reviewer confirmed (PLAN GAP: CONFIRMED). Findings 1 and 2 are still open. Smallest fix: let J4 wait for the real digest slot in every run, or let sentinel J4 sign the business in and use its portal quote links, with a docs/decisions.md entry, then confirm with scripts/e2e_late.sh j4.spec.ts.\nre-queued after plan fix D-6973: D-6973 merged (#1989): T970 attempt 5 uses J4's own quote-link setup row and fixes D-6967 findings 1 and 2",
    "history": [
@@ -166805,7 +166811,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T07:21:52Z",
+ "updated_at": "2026-12-09T07:23:13Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -166903,7 +166909,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c7a36e0e71afd5b0678ac63094ed19651cf34f85",
+ "runner_sha": "a91419a5d2f687bc20bdbfffc0bbdce0be0c20d1",
  "starter": "actions",
  "smoke_runs": [
   {
