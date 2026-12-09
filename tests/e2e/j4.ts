@@ -10,6 +10,9 @@ import { blindIndex, keyedIdSecret, keyedUrl, openAsOwner, psql, seal, seedPick,
 import { ownerCode, signInOwner } from "./owner_session";
 import { captureLog, logBoundary, proveJourney, type Capture, type Expected, type Sentinel } from "./journey_proof";
 import { keyedSecrets } from "./webserver";
+import { digestSlot } from "./j1_full";
+import { fixtureAt, seedContact, type Canary, type JourneyOptions } from "./sentinel_helpers";
+import { contactByPhone, contactOfJob, Inventory } from "./sentinel_inventory";
 import { keyedTextIn } from "./twilio_signature";
 const BASE = keyedUrl();
 const STRIPE_AUTH = { authorization: `Bearer sk_test_${"e2e".repeat(4)}` };
@@ -142,9 +145,10 @@ function contactOf(phone: string): string {
   return psql(`SELECT contact_id FROM privacy.contact_index WHERE purpose = 'homeowner-phone'
     AND digest = decode('${blindIndex("homeowner-phone", phone).toString("hex")}', 'hex')`);
 }
-async function homeowner(j: J4, phone: string, email?: string): Promise<RequestFixture> {
+async function homeowner(j: J4, phone: string, email?: string, fixture?: number): Promise<RequestFixture> {
   const letters = () => randomBytes(5).toString("hex").replace(/[0-9]/g, (n) => String.fromCharCode(103 + Number(n)));
-  const fake: Sentinel = { phone, name: `Nora${letters()} Sample${letters()}`, address: `${String(100 + Math.floor(Math.random() * 800))} Juniper${letters()} Street`, ...(email === undefined ? {} : { email }) };
+  const run = sentinelRuns.get(j), canary = run === undefined || fixture === undefined ? undefined : fixtureAt(run.options.fixtures, fixture);
+  const fake: Sentinel = canary !== undefined ? { ...seedContact(canary, email !== undefined), phone } : { phone, name: `Nora${letters()} Sample${letters()}`, address: `${String(100 + Math.floor(Math.random() * 800))} Juniper${letters()} Street`, ...(email === undefined ? {} : { email }) };
   expect(contactOf(phone), "fresh fake homeowner").toBe("");
   for (const reply of ["AC blowing warm air", "86403", "2", "1", "1", "1", "2", "Nothing else", "No photo", `${fake.name} ${fake.address}`, "SEND"]) {
     expect(await keyedTextIn(phone, reply, HOMEOWNER_LINE)).toBe(200);
@@ -161,19 +165,29 @@ async function homeowner(j: J4, phone: string, email?: string): Promise<RequestF
   await expect.poll(() => psql(`SELECT count(*) FILTER (WHERE status = 'sent') || '/' || count(*) FROM messaging.outbox WHERE recipient_id = '${contact}'`), { timeout: 90_000 }).toMatch(/^([1-9]\d*)\/\1$/);
   // Setup (D-5710): her vault email, sealed as `privacy::api::store_shared_email` seals it; no served path stores one before a pick.
   if (email !== undefined) psql(`UPDATE privacy.contact SET email = decode('${seal("privacy.contact", "email", contact, email).toString("hex")}', 'hex') WHERE id = '${contact}'`);
+  if (run !== undefined && fixture !== undefined) { run.homeowner(fixture, contact, job); run.business(business, job); }
   return { contact, job, fake, business };
 }
-async function quoteFrom(j: J4, r: RequestFixture): Promise<void> {
-  const at = await j.control.now(), token = randomBytes(32).toString("hex");
+/** The quote link: in a sentinel run the one the business's open-cards email delivered, never a minted token. */
+function quotePath(j: J4, r: RequestFixture, at: string): string {
+  const delivered = sentinelRuns.get(j) === undefined ? undefined : quoteLinks.get(r.job);
+  if (sentinelRuns.get(j) !== undefined && delivered === undefined) throw new Error("sentinel: no delivered quote link for the job");
+  if (delivered !== undefined) return delivered;
+  const token = randomBytes(32).toString("hex");
   const hash = sha256(`action:quote:${r.job}:${token}`);
   psql(`INSERT INTO portals.login_link (token_sha256, member_id, business_id, created_at, expires_at)
     SELECT decode('${hash}', 'hex'), id, business_id, '${at}'::timestamptz - interval '1 day', '${at}'::timestamptz + interval '2 hours' FROM businesses.team_member WHERE business_id = '${r.business}' AND is_owner`);
+  return `/b/a/quote/${r.job}/${token}`;
+}
+async function quoteFrom(j: J4, r: RequestFixture): Promise<void> {
+  const at = await j.control.now(), path = quotePath(j, r, at);
   const context = await j.page.context().browser()?.newContext();
   if (context === undefined) throw new Error("no browser");
   try {
     const page = await context.newPage();
-    await page.goto(`${BASE}/b/a/quote/${r.job}/${token}`);
+    await page.goto(BASE + path);
     j.businessPages.push(await page.content());
+    sentinelRuns.get(j)?.page("card", "business", r.business, r.job, await page.content());
     await j.drive.type(page.getByLabel("Visit fee ($)"), "89");
     await j.drive.type(page.getByLabel(/^Note for the homeowner/), "Diagnostic visit, sample wording");
     for (const [name, value] of [["trip_fee", "none"], ["parts", "on_site"], ["permit", "not_needed"], ["may_change", "no"], ["visit_part", "morning"], ["spanish", "no"]] as const) await j.drive.choose(page.locator(`input[name="${name}"][value="${value}"]`));
@@ -204,13 +218,16 @@ export async function step1Retries(j: J4): Promise<void> {
   await texting(j.page, j.drive, true);
   await sendingHours(j.control);
   j.businessMail = await seedCooling(j.control);
-  const email = `j4-retry-${randomBytes(3).toString("hex")}@example.invalid`;
+  const run = sentinelRuns.get(j), canary = (i: number): Canary | undefined => run === undefined ? undefined : fixtureAt(run.options.fixtures, i);
+  const slot = (i: number): number | undefined => run === undefined ? undefined : i;
+  const email = canary(0)?.email ?? `j4-retry-${randomBytes(3).toString("hex")}@example.invalid`;
   const phones = Array.from({ length: 30 }, (_, n) => `+192855501${String(70 + n)}`).filter((phone) => contactOf(phone) === "");
   const [first, second, later, gas, chat] = phones.slice(-5);
   if (first === undefined || second === undefined || later === undefined || gas === undefined || chat === undefined) throw new Error("no unused fake numbers");
   j.web = { gas, chat };
-  const requests = [await homeowner(j, first, email), await homeowner(j, second)];
-  j.later = await homeowner(j, later);
+  const requests = [await homeowner(j, canary(0)?.phone ?? first, email, slot(0)), await homeowner(j, canary(1)?.phone ?? second, undefined, slot(1))];
+  j.later = await homeowner(j, canary(2)?.phone ?? later, undefined, slot(2));
+  if (run !== undefined) await deliveredQuoteLinks(j, [...requests, j.later]);
   await j.control.setFaults({ twilio: "suspended" });
   for (const r of requests) j.retries.push(await firstQuote(j, r));
   await failFourTimes(j);
@@ -238,6 +255,7 @@ export async function step1Retries(j: J4): Promise<void> {
   await expect(j.page.getByRole("heading", { level: 1 })).toHaveText(`Your quotes for request ${number}`);
   await expect(j.page.locator("#quote-1")).toContainText("Diagnostic visit, sample wording");
   expect((await j.control.setFaults({ twilio: null })).twilio ?? null).toBeNull();
+  await run?.checkpoint("pre-release", [...requests, j.later].map((r) => r.job));
 }
 async function say(j: J4, words: string): Promise<void> {
   await j.drive.type(j.page.getByLabel("What job do you need done?"), words);
@@ -331,6 +349,7 @@ async function press(j: J4, seeded: Seeded, card: string, n: number): Promise<st
     const page = await context.newPage();
     await openAsOwner(page, seeded, card);
     j.businessPages.push(await page.content());
+    await sentinelPress(j, seeded, await page.content(), n);
     await j.drive.press(page.getByRole("button", { name: `Confirm and pay $${String(seeded.feeCents / 100)}` }));
     await expect.poll(() => psql(`SELECT status FROM payments.charge_attempt WHERE pick_id = '${seeded.pick}' AND try_no = ${String(n)}`), { timeout: 30_000 }).not.toBe("");
     return psql(`SELECT status FROM payments.charge_attempt WHERE pick_id = '${seeded.pick}' AND try_no = ${String(n)}`);
@@ -372,12 +391,14 @@ async function chargeOf(page: Page, pick: string): Promise<{ amount: number; ref
   return listed.data.filter((c) => c.metadata?.pick_id === pick && c.status === "succeeded").map((c) => ({ amount: c.amount, refunded: c.amount_refunded ?? 0 }));
 }
 export async function step3Stripe(j: J4): Promise<void> {
-  const seeded = seedPick({ at: await j.control.now() });
+  const run = sentinelRuns.get(j), at = await j.control.now();
+  const seeded = run === undefined ? seedPick({ at }) : seedPick({ at, homeowner: seedContact(fixtureAt(run.options.fixtures, 3)) });
+  if (run !== undefined) { run.homeowner(3, contactOfJob(seeded.job), seeded.job); run.business(seeded.business, seeded.job); }
   j.pick = seeded;
   // Legitimate alternative quote input (confirm_pay.spec.ts); not the expiry or next-offer output.
-  const alternate = randomUUID(), at = await j.control.now();
+  const alternate = randomUUID(), quoteAt = await j.control.now();
   psql(`INSERT INTO quotes.quote (job_id, business_id, format, amount_cents, confirm_on_site, notes, original, ai_read, confirmed, received_at)
-    VALUES ('${seeded.job}', '${alternate}', 'firm', 19000, false, '', 'Sample alternative quote', false, true, '${at}')`);
+    VALUES ('${seeded.job}', '${alternate}', 'firm', 19000, false, '', 'Sample alternative quote', false, true, '${quoteAt}')`);
   const intent = await unreachableConfirm(j, seeded);
   await fourHourRelease(j, seeded);
   await j.control.setFaults({ stripe: null });
@@ -574,4 +595,40 @@ export async function closingChecks(j: J4): Promise<void> {
   expect(Number(ledger)).toBe(charges.reduce((sum, c) => sum + c.amount - c.refunded, 0));
   auditedMoves(j, pick);
   await sentinels(j);
+}
+
+/** TD-PRIV-02 (T970): the sentinel run's inventory and delivered quote links; absent, every step runs exactly as before. */
+const sentinelRuns = new WeakMap<J4, Inventory>();
+const quoteLinks = new Map<string, string>();
+/** Each request's quote link from the business's actual open-cards email (CARD-022), read before the carrier fault. */
+async function deliveredQuoteLinks(j: J4, requests: readonly RequestFixture[]): Promise<void> {
+  await digestSlot(j.control);
+  for (const r of requests) {
+    const pattern = new RegExp(`/b/a/quote/${r.job}/[0-9a-f]+`);
+    const link = async (): Promise<string | undefined> => (await j.control.sentEmails({ to: j.businessMail })).map((m) => pattern.exec(`${m.text} ${m.html}`)?.[0]).find((v) => v !== undefined);
+    await expect.poll(async () => (await link()) !== undefined, { timeout: 90_000, message: "the job's delivered quote link" }).toBe(true);
+    quoteLinks.set(r.job, (await link()) ?? "");
+  }
+}
+/** The stripe-down pick's Confirm page: its first press is the pre-release checkpoint, a later one a closing page. */
+async function sentinelPress(j: J4, seeded: Seeded, content: string, n: number): Promise<void> {
+  const run = sentinelRuns.get(j);
+  run?.page("card", "business", seeded.business, seeded.job, content);
+  if (n === 1) await run?.checkpoint("pre-release", [seeded.job]);
+}
+/** The J4 spec's outage steps with four fake fixtures, then the closing checkpoint after its closing checks. */
+export async function runSentinelJourney(options: JourneyOptions): Promise<void> {
+  const was = before();
+  const j = await begin(options.page, options.control, MOUSE);
+  const inventory = new Inventory(options);
+  sentinelRuns.set(j, inventory);
+  try {
+    for (const step of [step1Retries, step2Suspension, step3Stripe, step4Ai, step5Recover, closingChecks]) await step(j);
+    for (const phone of Object.values(j.web)) inventory.bystander(contactByPhone(phone));
+    await inventory.checkpoint("closing");
+  } finally {
+    sentinelRuns.delete(j);
+    quoteLinks.clear();
+    await restore(options.browser, was);
+  }
 }

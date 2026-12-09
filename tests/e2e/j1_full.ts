@@ -11,6 +11,8 @@ export { MOUSE, type Driver };
 import { keyedUrl, psql, seal, blindIndex, serve, stripeCalls, stripeDelivery, WAITING } from "./keyed";
 import { callsTo, closing, standInCharges, STAND_IN, standInCode } from "./j2";
 import { keyedSecrets } from "./webserver";
+import { fixtureAt, type JourneyOptions } from "./sentinel_helpers";
+import { Inventory } from "./sentinel_inventory";
 import { TWILIO_SMS_PATH, twilioSignature } from "./twilio_signature";
 
 /** Tab/arrow navigation only; native editing is permitted by M07/Q4. */
@@ -571,6 +573,7 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   expect(shown).toMatch(/^I authorize /);
   expect(psql(`SELECT count(*) FROM payments.card_authorization WHERE business_id='${b.id}'`)).toBe("0");
   await capturePreRelease(j);
+  await sentinelPreRelease(j, b, p);
   await drive.press(p.getByRole("button", { name: `Confirm and pay $${String(j.fee / 100)}` }));
   await expect(p.locator("#confirm-status")).toHaveText(WAITING);
   expect(closing(b.id, j.pick, j.job).releases).toBe(0);
@@ -591,6 +594,7 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   for (const part of rest) expect((await p.locator("main").innerText()).includes(part)).toBe(false);
   expect((await p.locator("main").innerText()).includes(j.from)).toBe(false);
   expect((await p.locator("main").innerText()).replace(/[^0-9]/g, "").includes(j.from.slice(2))).toBe(false);
+  sentinels.get(j)?.page("released-view", "business", b.id, j.job, await p.locator("main").innerText(), 0);
 }
 const CONFIRM_LINK = /\/b\/a\/confirm\/[a-z0-9/-]+/;
 // PICK-037: only the first reminder (confirm_reminders.rs:246), never "Last reminder" (:251).
@@ -898,4 +902,42 @@ export async function closingChecks(j: Journey, _drive: Driver = MOUSE): Promise
   expect(psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`)).toBe("done");
   await paidProof(j, m);
   expect(await callsTo(j.page.request, j.businesses.map((b) => b.phone))).toEqual([]);
+}
+
+/** TD-PRIV-02 (T970): the sentinel run's inventory; absent, every step runs exactly as before. */
+const sentinels = new WeakMap<Journey, Inventory>();
+/** The templates J1's own steps assert her request queued (`start`, `say`, `notice`). */
+const J1_TEMPLATES = ["consent", "zip_question", "coverage_count_many", "how_soon", "trade_question", "photo_ask", "photo_check", "name_address", "card_shown", "request_out", "first_quote", "quote_update"];
+/** The pre-release checkpoint on the business Confirm page before the press, over every recipient the steps messaged. */
+async function sentinelPreRelease(j: Journey, b: Candidate, p: Page): Promise<void> {
+  const inventory = sentinels.get(j);
+  if (inventory === undefined) return;
+  inventory.homeowner(0, j.contact, j.job, J1_TEMPLATES);
+  for (const c of j.businesses) inventory.business(c.id, j.job);
+  inventory.page("card", "business", b.id, j.job, await p.content());
+  await inventory.checkpoint("pre-release", [j.job]);
+}
+/** The J1 spec's steps for the sentinel fixture, then the closing checkpoint after its closing checks. */
+export async function runSentinelJourney(options: JourneyOptions): Promise<void> {
+  const c = fixtureAt(options.fixtures, 0);
+  const j = journey(options.page, options.control, c.phone, `${c.first} ${c.last}`, c.address);
+  const inventory = new Inventory(options);
+  sentinels.set(j, inventory);
+  try {
+    await seedHvac(j);
+    await start(j, "AC blowing warm air");
+    await step2Zip(j);
+    await step3Questions(j);
+    await step4Card(j);
+    await step5Quotes(j);
+    await step6Pick(j);
+    await pay(j);
+    await maskedCall(j);
+    await dayThree(j);
+    await closingChecks(j);
+    await inventory.checkpoint("closing");
+  } finally {
+    sentinels.delete(j);
+    dropHvac(j);
+  }
 }

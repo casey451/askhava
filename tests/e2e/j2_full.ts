@@ -9,6 +9,8 @@ import { keyedUrl, psql, serve, stripeCalls, stripeDelivery, WAITING } from "./k
 import { callsTo, closing, STAND_IN, standInCode, storeRocList, boundBusiness, RECORD_PHONE, plumbingOnBeforeLaunch } from "./j2";
 import { allProviderRows, captureLog, logBoundary, proveJourney, type Audit, type Capture, type Expected, type Money, type Notice, type Sentinel, type Stage } from "./journey_proof";
 import { keyedSecrets } from "./webserver";
+import { fixtureAt, type JourneyOptions } from "./sentinel_helpers";
+import { Inventory } from "./sentinel_inventory";
 import { TWILIO_SMS_PATH, twilioSignature } from "./twilio_signature";
 
 const BASE = keyedUrl();
@@ -263,6 +265,7 @@ export async function pay(j: Journey, drive: Driver = MOUSE, picked: Activity = 
   expect(authorization.length).toBeGreaterThan(0);
   expect(psql(`SELECT count(*) FROM payments.card_authorization WHERE business_id='${b.id}'`)).toBe("0");
   await captureStage(j, "preRelease", picked);
+  await sentinelPreRelease(j, p);
   await drive.choose(p.locator("#save-card"));
   await drive.press(p.getByRole("button", { name: "Confirm and pay $75" }));
   await expect(p.locator("#confirm-status")).toHaveText(WAITING);
@@ -279,6 +282,8 @@ export async function pay(j: Journey, drive: Driver = MOUSE, picked: Activity = 
   const shown = await p.locator("main").innerText();
   expect(shown.replace(/\D/g, "").includes(j.from.slice(2))).toBe(false);
   expect(shown.includes(j.name.split(" ").slice(1).join(" "))).toBe(false);
+  const run = sentinels.get(j);
+  run?.inventory.page("released-view", "business", b.id, j.job, shown, run.fixture);
 }
 /** Identical Stripe event bytes and signature replay (SEC-017). */
 async function replayPayment(j: Journey): Promise<void> {
@@ -502,6 +507,7 @@ export async function decline(j: Journey, prior: Journey, drive: Driver = MOUSE)
   await captureStage(j, "preRelease", PICKED);
   // PICK-050: the Confirm review step's link; the emailed sign-in link's cap counts real time (D-6485).
   await confirmReview(j, drive);
+  await sentinelPreRelease(j, j.page);
   const link = j.page.getByRole("main").getByRole("link", { name: "Can't take it" });
   expect(await link.getAttribute("href")).toBe(cant);
   await drive.press(link);
@@ -655,4 +661,43 @@ export async function closingChecks(j: Journey, _drive: Driver = MOUSE): Promise
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- a page-free step keeps the Driver so T532 calls every step alike (D-5979)
 export async function closingNoCharge(j: Journey, _drive: Driver = MOUSE): Promise<void> {
   await closeOutcome(j, false);
+}
+
+/** TD-PRIV-02 (T970): the sentinel run's inventory and fixture; absent, every step runs exactly as before. */
+const sentinels = new WeakMap<Journey, { inventory: Inventory; fixture: number }>();
+/** The templates J2's own steps assert her faucet request queued (`start`, `say`, `notice`). */
+const J2_TEMPLATES = ["consent", "zip_question", "coverage_count_one", "how_soon", "trade_question", "photo_ask", "name_address", "card_link", "request_out", "first_quote"];
+/** A pre-release checkpoint on the business Confirm review page, before the press or Can't take it. */
+async function sentinelPreRelease(j: Journey, p: Page): Promise<void> {
+  const run = sentinels.get(j);
+  if (run === undefined) return;
+  run.inventory.homeowner(run.fixture, j.contact, j.job, J2_TEMPLATES);
+  for (const b of j.businesses) run.inventory.business(b.id, j.job);
+  run.inventory.page("card", "business", selected(j).id, j.job, await p.content());
+  await run.inventory.checkpoint("pre-release", [j.job]);
+}
+/** The J2 spec's paid and declined paths for the two sentinel fixtures, then the closing checkpoint. */
+export async function runSentinelJourney(options: JourneyOptions): Promise<void> {
+  const [c, d] = [fixtureAt(options.fixtures, 0), fixtureAt(options.fixtures, 1)];
+  const inventory = new Inventory(options);
+  const j = journey(options.page, options.control, c.phone, `${c.first} ${c.last}`, c.address);
+  const other = journey(options.page, options.control, d.phone, `${d.first} ${d.last}`, d.address);
+  sentinels.set(j, { inventory, fixture: 0 });
+  sentinels.set(other, { inventory, fixture: 1 });
+  try {
+    await signup(j);
+    await activate(j);
+    await faucet(j);
+    await firmQuote(j);
+    await pickFirm(j);
+    await pay(j);
+    await statement(j);
+    await closingChecks(j);
+    await decline(other, j);
+    await closingNoCharge(other);
+    await inventory.checkpoint("closing");
+  } finally {
+    sentinels.delete(j);
+    sentinels.delete(other);
+  }
 }
