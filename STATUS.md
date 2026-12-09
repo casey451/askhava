@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T02:18:46Z by runner 786f49ff87df (actions).
+Updated 2026-12-09T02:25:27Z by runner 4eb63a7b8a00 (manual).
 
 **Building: T694 in progress since 02:15Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,11 +8,10 @@ Updated 2026-12-09T02:18:46Z by runner 786f49ff87df (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T694 claimed 02:15Z, lease until 05:18Z; lane 2: T637 claimed 01:48Z, lease until 05:08Z
 - **Week:** 52% used, 89.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:18Z, 0 min before this update
+- **Last run:** 02:19Z, 6 min before this update
 - **Keeper:** last ran 02:06Z, next wake 02:26Z
 
 ## Needs attention
-- BLOCKED T970: over budget: T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests/e2e/sentinel_inventory.ts, sentinel seams in j1_full/j2_full/j3/j4, pre-release and closing checkpoints. Notes: runSentinel lists every SMS/email since journey start per checkpoint, so each checkpoint must list all of them; J2 needs two pre-release checkpoints (pay, decline) plus closing; closing contacts must cover every fixture (J1 1, J2 2, J3 5, J4 4); zip_question/trade_question are intake outbox template IDs (app/intake/src/order.rs); release_notice emails need a releas; split the task or fix the plan, then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 10 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
@@ -62,31 +61,31 @@ Updated 2026-12-09T02:18:46Z by runner 786f49ff87df (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
+**Requirements verified:** 423 of 736 (57.5%) · partial 306 · unstarted 7
 **Tasks merged (throughput only):** 824 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 28 | 7 | 0 | 35 |
-| ai | 12 | 14 | 3 | 29 |
-| businesses | 39 | 18 | 1 | 58 |
-| calls | 19 | 6 | 0 | 25 |
-| consent | 26 | 9 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 24 | 20 | 0 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
-| licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 26 | 2 | 0 | 28 |
-| messaging | 28 | 17 | 0 | 45 |
-| ops-recovery | 29 | 24 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
+| accessibility | 27 | 8 | 0 | 35 |
+| ai | 11 | 15 | 3 | 29 |
+| businesses | 38 | 19 | 1 | 58 |
+| calls | 16 | 9 | 0 | 25 |
+| consent | 24 | 11 | 0 | 35 |
+| fees | 19 | 33 | 0 | 52 |
+| intake | 12 | 32 | 0 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
+| licensing | 24 | 24 | 0 | 48 |
+| lifecycle | 25 | 3 | 0 | 28 |
+| messaging | 24 | 21 | 0 | 45 |
+| ops-recovery | 28 | 25 | 1 | 54 |
+| privacy | 6 | 25 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 28 | 28 | 0 | 56 |
+| quotes-pick | 25 | 31 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 29 | 2 | 55 |
+| security | 21 | 32 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| wording | 29 | 3 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 

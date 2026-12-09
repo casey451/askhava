@@ -154065,7 +154065,7 @@
     "T973",
     "T413"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "sentinel-journey-inventory",
    "type": "harness",
@@ -154095,8 +154095,8 @@
      "note": "worker returned; done: D-6922 patch committed; next: hand in; tests: prehandin green; turns: 1"
     }
    ],
-   "reason": "over budget: T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests/e2e/sentinel_inventory.ts, sentinel seams in j1_full/j2_full/j3/j4, pre-release and closing checkpoints. Notes: runSentinel lists every SMS/email since journey start per checkpoint, so each checkpoint must list all of them; J2 needs two pre-release checkpoints (pay, decline) plus closing; closing contacts must cover every fixture (J1 1, J2 2, J3 5, J4 4); zip_question/trade_question are intake outbox template IDs (app/intake/src/order.rs); release_notice emails need a releas; split the task or fix the plan, then run `python3 -m runner --requeue T970 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests/e2e/sentinel_inventory.ts, sentinel seams in j1_full/j2_full/j3/j4, pre-release and closing checkpoints. Notes: runSentinel lists every SMS/email since journey start per checkpoint, so each checkpoint must list all of them; J2 needs two pre-release checkpoints (pay, decline) plus closing; closing contacts must cover every fixture (J1 1, J2 2, J3 5, J4 4); zip_question/trade_question are intake outbox template IDs (app/intake/src/order.rs); release_notice emails need a released-pick rule; vault readback can reuse openVault in j4.ts; owner disclosure proof from ops.help_request, ops.alert or picks.release.",
+   "reason": null,
+   "last_failure": "T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests/e2e/sentinel_inventory.ts, sentinel seams in j1_full/j2_full/j3/j4, pre-release and closing checkpoints. Notes: runSentinel lists every SMS/email since journey start per checkpoint, so each checkpoint must list all of them; J2 needs two pre-release checkpoints (pay, decline) plus closing; closing contacts must cover every fixture (J1 1, J2 2, J3 5, J4 4); zip_question/trade_question are intake outbox template IDs (app/intake/src/order.rs); release_notice emails need a released-pick rule; vault readback can reuse openVault in j4.ts; owner disclosure proof from ops.help_request, ops.alert or picks.release.\nre-queued after plan fix D-6955: D-6955 merged (#1980): T970 attempt 3 resumes the a2 WIP with no subagents and a 150-turn cap",
    "history": [
     {
      "attempt": 1,
@@ -154159,6 +154159,19 @@
      "plan_head": "57b48040a0f7dc6d940da8507a36286c8c1661da",
      "plan_then": "4ff887bf6722065d47df008194a7861918375a850180e44b07938965e5c3c5ad",
      "plan_now": "f62b875e6b139e06ef5512a3c22c9d22617b2a551af9162414258459431864a6"
+    },
+    {
+     "at": "2026-12-09T02:25:27Z",
+     "reason": "D-6955 merged (#1980): T970 attempt 3 resumes the a2 WIP with no subagents and a 150-turn cap",
+     "by": "manual-cb316bb53e95",
+     "was": "over budget: T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests/e2e/sentinel_inventory.ts, sentinel seams in j1_full/j2_full/j3/j4, pre-release and closing checkpoints. Notes: runSentinel lists every SMS/email since journey start per checkpoint, so each checkpoint must list all of them; J2 needs two pre-release checkpoints (pay, decline) plus closing; closing contacts must cover every fixture (J1 1, J2 2, J3 5, J4 4); zip_question/trade_question are intake outbox template IDs (app/intake/src/order.rs); release_notice emails need a releas; split the task or fix the plan, then run `python3 -m runner --requeue T970 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 2,
+     "plan_fix": "D-6955",
+     "plan_since": "2026-12-09T01:28:26Z",
+     "plan_base": "57b48040a0f7dc6d940da8507a36286c8c1661da",
+     "plan_head": "4eb63a7b8a00ab1551d9196e133f95135bcbc370",
+     "plan_then": "f62b875e6b139e06ef5512a3c22c9d22617b2a551af9162414258459431864a6",
+     "plan_now": "d3d6cd52d89449332bff4edcff30795ec82f130498c417f4f31fb762c323dfa6"
     }
    ],
    "lane": "2",
@@ -165959,7 +165972,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T02:18:46Z",
+ "updated_at": "2026-12-09T02:25:27Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -166057,8 +166070,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "786f49ff87df71ac7774961afdb4476fa0615874",
- "starter": "actions",
+ "runner_sha": "4eb63a7b8a00ab1551d9196e133f95135bcbc370",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "276ce79e5ff34d594d3db867b1b8a0a620bf6c8b",
