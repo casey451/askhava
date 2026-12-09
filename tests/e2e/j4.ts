@@ -10,9 +10,8 @@ import { blindIndex, keyedIdSecret, keyedUrl, openAsOwner, psql, seal, seedPick,
 import { ownerCode, signInOwner } from "./owner_session";
 import { captureLog, logBoundary, proveJourney, type Capture, type Expected, type Sentinel } from "./journey_proof";
 import { keyedSecrets } from "./webserver";
-import { digestSlot } from "./j1_full";
 import { fixtureAt, seedContact, type Canary, type JourneyOptions } from "./sentinel_helpers";
-import { contactByPhone, contactOfJob, Inventory } from "./sentinel_inventory";
+import { cardNotice, contactByPhone, contactOfJob, Inventory, textsAbout } from "./sentinel_inventory";
 import { keyedTextIn } from "./twilio_signature";
 const BASE = keyedUrl();
 const STRIPE_AUTH = { authorization: `Bearer sk_test_${"e2e".repeat(4)}` };
@@ -165,28 +164,21 @@ async function homeowner(j: J4, phone: string, email?: string, fixture?: number)
   await expect.poll(() => psql(`SELECT count(*) FILTER (WHERE status = 'sent') || '/' || count(*) FROM messaging.outbox WHERE recipient_id = '${contact}'`), { timeout: 90_000 }).toMatch(/^([1-9]\d*)\/\1$/);
   // Setup (D-5710): her vault email, sealed as `privacy::api::store_shared_email` seals it; no served path stores one before a pick.
   if (email !== undefined) psql(`UPDATE privacy.contact SET email = decode('${seal("privacy.contact", "email", contact, email).toString("hex")}', 'hex') WHERE id = '${contact}'`);
-  if (run !== undefined && fixture !== undefined) { run.homeowner(fixture, contact, job); run.business(business, job); }
+  if (run !== undefined && fixture !== undefined) { run.homeowner(fixture, contact, job, textsAbout(job, J4_INTAKE)); run.business(business, job, [cardNotice(business, job)]); }
   return { contact, job, fake, business };
 }
-/** The quote link: in a sentinel run the one the business's open-cards email delivered, never a minted token. */
-function quotePath(j: J4, r: RequestFixture, at: string): string {
-  const delivered = sentinelRuns.get(j) === undefined ? undefined : quoteLinks.get(r.job);
-  if (sentinelRuns.get(j) !== undefined && delivered === undefined) throw new Error("sentinel: no delivered quote link for the job");
-  if (delivered !== undefined) return delivered;
-  const token = randomBytes(32).toString("hex");
+async function quoteFrom(j: J4, r: RequestFixture): Promise<void> {
+  const at = await j.control.now(), token = randomBytes(32).toString("hex");
   const hash = sha256(`action:quote:${r.job}:${token}`);
   psql(`INSERT INTO portals.login_link (token_sha256, member_id, business_id, created_at, expires_at)
     SELECT decode('${hash}', 'hex'), id, business_id, '${at}'::timestamptz - interval '1 day', '${at}'::timestamptz + interval '2 hours' FROM businesses.team_member WHERE business_id = '${r.business}' AND is_owner`);
-  return `/b/a/quote/${r.job}/${token}`;
-}
-async function quoteFrom(j: J4, r: RequestFixture): Promise<void> {
-  const at = await j.control.now(), path = quotePath(j, r, at);
   const context = await j.page.context().browser()?.newContext();
   if (context === undefined) throw new Error("no browser");
   try {
     const page = await context.newPage();
-    await page.goto(BASE + path);
+    await page.goto(`${BASE}/b/a/quote/${r.job}/${token}`);
     j.businessPages.push(await page.content());
+    // Sentinel (D-6973): the link is the unchanged journey's setup row above; the evidence is this served page, never the token.
     sentinelRuns.get(j)?.page("card", "business", r.business, r.job, await page.content());
     await j.drive.type(page.getByLabel("Visit fee ($)"), "89");
     await j.drive.type(page.getByLabel(/^Note for the homeowner/), "Diagnostic visit, sample wording");
@@ -227,10 +219,11 @@ export async function step1Retries(j: J4): Promise<void> {
   j.web = { gas, chat };
   const requests = [await homeowner(j, canary(0)?.phone ?? first, email, slot(0)), await homeowner(j, canary(1)?.phone ?? second, undefined, slot(1))];
   j.later = await homeowner(j, canary(2)?.phone ?? later, undefined, slot(2));
-  if (run !== undefined) await deliveredQuoteLinks(j, [...requests, j.later]);
   await j.control.setFaults({ twilio: "suspended" });
   for (const r of requests) j.retries.push(await firstQuote(j, r));
   await failFourTimes(j);
+  // TXT-015: her refused first-quote text falls back to one email, to the request with her email only.
+  if (run !== undefined && requests[0] !== undefined) run.homeowner(0, requests[0].contact, requests[0].job, [{ surface: "email", template: "text_failed", subjects: [] }]);
   const [withEmail, noEmail] = j.retries; if (withEmail === undefined || noEmail === undefined) throw new Error("no retry homeowners");
   await expect.poll(() => retryRow(withEmail), { timeout: 30_000 }).toBe("4|emailed");
   await expect.poll(() => retryRow(noEmail), { timeout: 30_000 }).toBe("4|call_back");
@@ -597,19 +590,10 @@ export async function closingChecks(j: J4): Promise<void> {
   await sentinels(j);
 }
 
-/** TD-PRIV-02 (T970): the sentinel run's inventory and delivered quote links; absent, every step runs exactly as before. */
+/** TD-PRIV-02 (T970): the sentinel run's inventory; absent, every step runs exactly as before. */
 const sentinelRuns = new WeakMap<J4, Inventory>();
-const quoteLinks = new Map<string, string>();
-/** Each request's quote link from the business's actual open-cards email (CARD-022), read before the carrier fault. */
-async function deliveredQuoteLinks(j: J4, requests: readonly RequestFixture[]): Promise<void> {
-  await digestSlot(j.control);
-  for (const r of requests) {
-    const pattern = new RegExp(`/b/a/quote/${r.job}/[0-9a-f]+`);
-    const link = async (): Promise<string | undefined> => (await j.control.sentEmails({ to: j.businessMail })).map((m) => pattern.exec(`${m.text} ${m.html}`)?.[0]).find((v) => v !== undefined);
-    await expect.poll(async () => (await link()) !== undefined, { timeout: 90_000, message: "the job's delivered quote link" }).toBe(true);
-    quoteLinks.set(r.job, (await link()) ?? "");
-  }
-}
+/** The texts `homeowner`'s eleven replies draw (one trade question per answer), then her card and request. */
+const J4_INTAKE = ["consent", "zip_question", "how_soon", "coverage_count_one", ...Array<string>(5).fill("trade_question"), "photo_ask", "name_address", "card_shown", "request_out"];
 /** The stripe-down pick's Confirm page: its first press is the pre-release checkpoint, a later one a closing page. */
 async function sentinelPress(j: J4, seeded: Seeded, content: string, n: number): Promise<void> {
   const run = sentinelRuns.get(j);
@@ -624,11 +608,10 @@ export async function runSentinelJourney(options: JourneyOptions): Promise<void>
   sentinelRuns.set(j, inventory);
   try {
     for (const step of [step1Retries, step2Suspension, step3Stripe, step4Ai, step5Recover, closingChecks]) await step(j);
-    for (const phone of Object.values(j.web)) inventory.bystander(contactByPhone(phone));
+    for (const phone of Object.values(j.web)) inventory.bystander(contactByPhone(phone), []);
     await inventory.checkpoint("closing");
   } finally {
     sentinelRuns.delete(j);
-    quoteLinks.clear();
     await restore(options.browser, was);
   }
 }

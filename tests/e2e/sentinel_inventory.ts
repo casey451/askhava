@@ -60,6 +60,24 @@ export function contactByPhone(phone: string): string {
 export function contactOfJob(job: string): string {
   return id(dbRows("SELECT h.contact_id FROM intake.conversation c JOIN intake.homeowner h ON h.id=c.homeowner_id WHERE c.job_id=:'job'::uuid;", [["job", id(job)]]));
 }
+/** The SMS conversation that became `job`: the subject of each intake reply before the job exists. */
+function conversationOf(job: string): string {
+  return id(dbRows("SELECT id FROM intake.conversation WHERE job_id=:'job'::uuid;", [["job", id(job)]]));
+}
+/** The texts that name the job itself rather than her conversation. */
+const BY_JOB = new Set(["card_shown", "card_link", "request_out", "first_quote", "quote_update", "feedback_request"]);
+/**
+ * Declares, in step order, the texts a journey's own SMS intake and later steps send her about
+ * `job` (D-6967): each names her conversation, or the job once it exists (`BY_JOB`).
+ */
+export function textsAbout(job: string, templates: readonly string[]): Declared[] {
+  const conversation = conversationOf(job);
+  return templates.map((template): Declared => ({ surface: "sms", template, subjects: [BY_JOB.has(template) ? job : conversation] }));
+}
+/** The business's new-card email about `job` (CARD-021): it names the business and the job. */
+export function cardNotice(business: string, job: string): Declared {
+  return { surface: "email", template: "job_card_notice", subjects: [id(business), id(job)] };
+}
 /** Releases of `jobs` read from the real `picks.release` row and its pick, never synthesized. */
 export function releasesOf(jobs: readonly string[]): Release[] {
   return jobs.flatMap((job) => dbRows(`SELECT r.pick_id || '|' || r.business_id || '|' || r.basis || '|' || r.mail_chosen || '|' || p.status
@@ -96,8 +114,10 @@ export function ownerAuthorization(proof: Disclosure["proof"], contact: string, 
   if (proof !== "help-request" && proof !== "callback-alert" && proof !== "released-pick") return false;
   return Number(dbRows(OWNER_SQL[proof], [["contact", id(contact)], ["job", id(job)]])) > 0;
 }
-/** A recipient the journey's own steps message, with the templates those steps assert were queued; a business's rows may name it, a member, a mailbox or a texting line. */
-export interface Recipient { kind: "homeowner" | "business"; id: string; job: string; required: readonly string[] }
+/** One message a journey's own step sends a recipient: its channel, template and the subject IDs the journey holds that its row names (D-6967, D-6934). */
+export interface Declared { surface: "sms" | "email"; template: string; subjects: readonly string[] }
+/** A recipient the journey's own steps message, with every message those steps send it; a business's rows may name it, a member, a mailbox or a texting line. */
+export interface Recipient { kind: "homeowner" | "business"; id: string; job: string; messages: readonly Declared[] }
 const ROWS_SQL = {
   sms: `SELECT o.template_id || '|' || o.status || '|' || coalesce(o.provider_sid, '') || '|' || o.idempotency_key || '|' || array_to_string(o.subject_ids, ',')
     FROM messaging.outbox o WHERE o.recipient_kind=:'kind' AND o.recipient_id IN (SELECT :'owner'::uuid UNION SELECT id FROM businesses.team_member WHERE business_id=:'owner'::uuid
@@ -128,16 +148,31 @@ function address(surface: "sms" | "email", r: Recipient): string {
   const [row = "", hex = ""] = (found[0] ?? "").split("|");
   return surface === "sms" ? unseal("privacy.staff_phone", "number", row, hex) : unseal("privacy.business_mailbox", "address", row, hex);
 }
+interface Sent { surface: "sms" | "email"; row: Row }
 /**
- * The expected carrier records of the declared recipients: every sent outbox row becomes one
- * wanted record, bound to its provider ID, key, template and subjects; a template a step asserts
- * must have a row. A message to an undeclared recipient, or with no sent row, fails closure.
+ * Matches a recipient's sent rows one to one with the messages its journey declares: same channel
+ * and template, the row naming every declared subject; the most specific declarations match first.
+ */
+function matchDeclared(r: Recipient, sent: readonly Sent[]): void {
+  const left = [...sent];
+  for (const m of [...r.messages].sort((a, b) => b.subjects.length - a.subjects.length)) {
+    const i = left.findIndex(({ surface, row }) => surface === m.surface && row.template === m.template && m.subjects.every((s) => row.subjects.includes(s)));
+    requireThat(i >= 0, "a declared message never sent");
+    left.splice(i, 1);
+  }
+  requireThat(left.length === 0, "a sent message the journey's steps do not declare");
+}
+/**
+ * D-6967 (1): the expected carrier records come from the messages each journey declares from its
+ * own steps. The recipient's sent outbox rows must match that list one to one (`matchDeclared`):
+ * a sent row the steps do not declare, or a declared message with no sent row, fails closure.
+ * Each match is then bound to its row's provider ID and key, which only the send creates.
  */
 export function expectedDeliveries(recipients: readonly Recipient[]): RecordWanted[] {
   return recipients.flatMap((r) => {
-    const all = (["sms", "email"] as const).flatMap((surface) => rows(surface, r).map((row) => ({ surface, row })));
-    requireThat(r.required.every((t) => all.some(({ row }) => row.template === t)), "a template the journey's step asserts has no outbox row");
-    return all.filter(({ row }) => row.status === "sent").map(({ surface, row }): RecordWanted => {
+    const sent = (["sms", "email"] as const).flatMap((surface) => rows(surface, r).filter((row) => row.status === "sent").map((row): Sent => ({ surface, row })));
+    matchDeclared(r, sent);
+    return sent.map(({ surface, row }): RecordWanted => {
       requireThat(row.provider.length > 0 && /^[0-9a-f]{64}$/.test(row.key), "sent outbox row without provider binding");
       // A sent row keeps no subject or body (`email_outbox_cleared_check`), so the marker is the quoted provider ID.
       return { id: row.provider, surface, job: r.job, actor: r.kind, actorId: r.id, recipients: [address(surface, r)], contentMarker: JSON.stringify(row.provider),
@@ -149,12 +184,13 @@ export function expectedDeliveries(recipients: readonly Recipient[]): RecordWant
 function checkOutbox(seen: RecordSeen, want: RecordWanted): void {
   const row = want.outbox;
   requireThat(row !== undefined, "direct provider delivery has no outbox binding");
-  const r: Recipient = { kind: want.actor === "homeowner" ? "homeowner" : "business", id: row.recipientId, job: want.job, required: [] };
+  const r: Recipient = { kind: want.actor === "homeowner" ? "homeowner" : "business", id: row.recipientId, job: want.job, messages: [] };
   const found = rows(seen.surface === "sms" ? "sms" : "email", r).filter((x) => x.provider === seen.id && x.key === row.key && x.template === row.template && x.status === "sent");
   requireThat(found.length === 1 && sameInventory(found[0]?.subjects ?? [], row.subjectIds), "expected sent outbox record missing or changed");
 }
 /** The business messages that carry a released pick's details (PICK-024: first name, address, email if shared; never her phone). */
 const RELEASE_TEMPLATES = ["release_notice", "release_text"];
+const PENDING = "released view of a job still pending", NO_PROOF = "disclosure without persisted authorization";
 /** One exact authorized field: the vault holds it, and its persisted proof fits actor, surface and job (never a pending one). */
 function authorized(want: RecordWanted, item: Disclosure, cp: Checkpoint, fixture: Canary): boolean {
   const c = cp.contacts.find((x) => x.fixture === item.fixture && x.job === want.job);
@@ -165,7 +201,8 @@ function authorized(want: RecordWanted, item: Disclosure, cp: Checkpoint, fixtur
     || (item.proof === "homeowner-delivery" && want.surface === "email" && sameInventory(want.recipients, [fixture.email]));
   if (want.actor === "owner") return want.surface === "owner-view" && ownerAuthorization(item.proof, c.contact, c.job);
   const view = want.surface === "released-view" || RELEASE_TEMPLATES.includes(want.outbox?.template ?? "");
-  if (want.actor !== "business" || !view || item.proof !== "released-pick" || cp.pendingJobs.includes(want.job)) return false;
+  if (want.actor !== "business" || !view || item.proof !== "released-pick") return false;
+  requireThat(!cp.pendingJobs.includes(want.job), PENDING);
   return cp.releases.some((r) => r.job === want.job && r.business === want.actorId
     && (item.field === "first" || item.field === "address" || (item.field === "email" && r.sharedEmail)) && releaseProven(r, c.contact));
 }
@@ -195,22 +232,32 @@ export const verifyCheckpoint: CheckpointVerifier = (cp, actual, fixtures) => {
     if (record.surface === "sms" || record.surface === "email") checkOutbox(record, want);
     for (const item of want.disclosure ?? []) {
       const fixture = fixtures[item.fixture];
-      requireThat(fixture !== undefined && authorized(want, item, cp, fixture), "disclosure without persisted authorization");
+      requireThat(fixture !== undefined && authorized(want, item, cp, fixture), NO_PROOF);
     }
   }
 };
-/** The verifier must reject this planted variant of a real checkpoint. */
-async function mustFail(cp: Checkpoint, actual: readonly RecordSeen[], fixtures: readonly Canary[], what: string): Promise<void> {
+/** The verifier must reject this planted variant of a real checkpoint, with `reason` when given. */
+async function mustFail(cp: Checkpoint, actual: readonly RecordSeen[], fixtures: readonly Canary[], what: string, reason?: string): Promise<void> {
   let failed = false;
-  try { await verifyCheckpoint(cp, actual, fixtures); } catch { failed = true; }
-  requireThat(failed, `planted ${what} passed the verifier`);
+  try { await verifyCheckpoint(cp, actual, fixtures); } catch (error) { failed = reason === undefined || (error instanceof Error && error.message === `TD-PRIV-02: ${reason}`); }
+  requireThat(failed, `planted ${what} passed the verifier or failed for another reason`);
+}
+/** A fixture's job and one of the journey's own businesses with no release on it, for the planted release control. */
+function unreleased(cp: Checkpoint, businesses: readonly string[]): { contact: Contact; business: string } {
+  for (const contact of cp.contacts) {
+    const business = businesses.find((b) => !cp.releases.some((r) => r.job === contact.job && r.business === b));
+    if (business !== undefined) return { contact, business };
+  }
+  throw new Error("TD-PRIV-02: no unreleased business and job for the planted release control");
 }
 /**
  * Negative controls on each real checkpoint: with the expected deliveries as the carrier the verifier
  * passes, and a planted missing or extra record, a wrong recipient or a release-view disclosure with
- * no persisted release each fails it, so no assertion here is unable to fail.
+ * no persisted release each fails it, so no assertion here is unable to fail. D-6967 (2): the last
+ * shows one of the journey's own businesses, on a job no longer pending, a released view with no
+ * release row, and must fail in the release-proof check itself, not earlier as pending.
  */
-async function plantedControls(cp: Checkpoint, fixtures: readonly Canary[]): Promise<void> {
+async function plantedControls(cp: Checkpoint, fixtures: readonly Canary[], businesses: readonly string[]): Promise<void> {
   const actual = cp.expected.filter((w) => w.surface === "sms" || w.surface === "email")
     .map((w): RecordSeen => ({ id: w.id, surface: w.surface, recipients: w.recipients, text: w.contentMarker }));
   await verifyCheckpoint(cp, actual, fixtures);
@@ -219,10 +266,14 @@ async function plantedControls(cp: Checkpoint, fixtures: readonly Canary[]): Pro
   await mustFail({ ...cp, pages: rest }, actual, fixtures, "missing record");
   await mustFail(cp, [...actual, { id: `SM${"0".repeat(32)}`, surface: "sms", recipients: [fixture.phone], text: "planted" }], fixtures, "extra record");
   await mustFail({ ...cp, pages: [{ ...first, recipients: [fixture.email] }, ...rest] }, actual, fixtures, "wrong recipient");
-  const text = `Released: ${fixture.first}`, page: RecordSeen = { id: "planted-release", surface: "released-view", recipients: [], text, job: c.job, actorId: "00000000-0000-4000-8000-000000000000" };
-  const want: RecordWanted = { id: page.id, surface: page.surface, job: c.job, actor: "business", actorId: page.actorId ?? "", recipients: [], contentMarker: text,
-    disclosure: [{ fixture: c.fixture, field: "first", literal: fixture.first, proof: "released-pick", exactText: text }] };
-  await mustFail({ ...cp, phase: "closing", pages: [...cp.pages, page], expected: [...cp.expected, want] }, actual, fixtures, "release without persisted proof");
+  const own = unreleased(cp, businesses), value = fixtures[own.contact.fixture];
+  requireThat(value !== undefined, "no fixture for the planted release control");
+  const text = `Released: ${value.first}`, page: RecordSeen = { id: "planted-release", surface: "released-view", recipients: [], text, job: own.contact.job, actorId: own.business };
+  const want: RecordWanted = { id: page.id, surface: page.surface, job: own.contact.job, actor: "business", actorId: own.business, recipients: [], contentMarker: text,
+    disclosure: [{ fixture: own.contact.fixture, field: "first", literal: value.first, proof: "released-pick", exactText: text }] };
+  const planted = { ...cp, phase: "closing" as const, pendingJobs: [], pages: [...cp.pages, page], expected: [...cp.expected, want] };
+  if (cp.pendingJobs.includes(own.contact.job)) await mustFail({ ...planted, phase: cp.phase, pendingJobs: cp.pendingJobs }, actual, fixtures, "released view of a pending job", PENDING);
+  await mustFail(planted, actual, fixtures, "release without persisted proof", NO_PROOF);
 }
 interface Page { seen: RecordSeen; want: RecordWanted }
 interface Linked { fixture: number; contact: string; job: string }
@@ -245,6 +296,16 @@ function deliveryDisclosures(want: RecordWanted, text: string | undefined, linke
   const fields: readonly Field[] = own === undefined ? ["first", "address", "email"] : ["first", "last", "phone", "email", "address"];
   return { ...want, job: c.job, disclosure: occurrences(text, c.fixture, value, fields, own === undefined ? "released-pick" : "homeowner-delivery") };
 }
+/** D-6967 (1) controls: dropping one declared message, or declaring one more, must fail `expectedDeliveries`. */
+function declaredControls(recipients: readonly Recipient[]): void {
+  const r = recipients.find((x) => x.messages.length > 0);
+  if (r === undefined) return;
+  for (const messages of [r.messages.slice(1), r.messages.concat(r.messages.slice(0, 1))]) {
+    let failed = false;
+    try { expectedDeliveries([{ ...r, messages }]); } catch { failed = true; }
+    requireThat(failed, "a planted missing or extra declared message passed");
+  }
+}
 /** Collects one journey's contacts, recipients and served pages, and hands each checkpoint to the helper. */
 export class Inventory {
   private readonly linked: Linked[] = [];
@@ -252,27 +313,29 @@ export class Inventory {
   private pages: Page[] = [];
   private pageCount = 0;
   constructor(readonly options: JourneyOptions) {}
-  /** Fixture `fixture` is the homeowner of `job`; `required` are the templates her steps assert. */
-  homeowner(fixture: number, contact: string, job: string, required: readonly string[] = []): void {
+  /** Fixture `fixture` is the homeowner of `job`; `messages` are those the journey's steps send her. */
+  homeowner(fixture: number, contact: string, job: string, messages: readonly Declared[] = []): void {
     if (!this.has(job)) this.linked.push({ fixture, contact: id(contact), job: id(job) });
-    this.recipient({ kind: "homeowner", id: contact, job, required });
+    this.recipient({ kind: "homeowner", id: contact, job, messages });
   }
-  /** A homeowner the journey messages who is no sentinel fixture (J3's STOP number, J4's web-chat numbers); "" has no contact, so no row. */
-  bystander(contact: string): void {
-    if (contact !== "") this.recipient({ kind: "homeowner", id: contact, job: contact, required: [] });
+  /** A homeowner the journey messages who is no sentinel fixture (J3's STOP number, J4's web-chat numbers), with the messages its steps send. */
+  bystander(contact: string, messages: readonly Declared[]): void {
+    if (contact === "") requireThat(messages.length === 0, "a declared bystander message has no contact");
+    else this.recipient({ kind: "homeowner", id: contact, job: contact, messages });
   }
   /** Whether a checkpoint already holds `job`'s fixture. */
   has(job: string): boolean {
     return this.linked.some((c) => c.job === job);
   }
-  /** A business the journey's steps message about `job`. */
-  business(business: string, job: string, required: readonly string[] = []): void {
-    this.recipient({ kind: "business", id: business, job, required });
+  /** A business the journey's steps message about `job`, with the messages those steps send it. */
+  business(business: string, job: string, messages: readonly Declared[] = []): void {
+    this.recipient({ kind: "business", id: business, job, messages });
   }
+  /** Adds a recipient, or appends the messages a later step sends one already declared. */
   private recipient(r: Recipient): void {
     const prior = this.recipients.findIndex((x) => x.kind === r.kind && x.id === id(r.id));
     if (prior < 0) this.recipients.push(r);
-    else this.recipients[prior] = { ...r, required: [...new Set([...(this.recipients[prior]?.required ?? []), ...r.required])] };
+    else this.recipients[prior] = { ...r, job: this.recipients[prior]?.job ?? r.job, messages: [...(this.recipients[prior]?.messages ?? []), ...r.messages] };
   }
   /** A served page: `released` names the fixture whose released first name and address it may show. */
   page(surface: Surface, actor: Role, actorId: string, job: string, text: string, released?: number): void {
@@ -299,7 +362,8 @@ export class Inventory {
     const deliveries = expectedDeliveries(this.recipients).map((w) => deliveryDisclosures(w, carrier.get(w.id), this.linked, fixtures));
     const cp: Checkpoint = { phase, activeWeb: "keyed-web", pendingJobs, contacts, pages: pages.map((p) => p.seen),
       expected: [...pages.map((p) => p.want), ...deliveries], releases: releasesOf(contacts.map((c) => c.job)) };
-    await plantedControls(cp, this.options.fixtures);
+    declaredControls(this.recipients);
+    await plantedControls(cp, this.options.fixtures, this.recipients.filter((r) => r.kind === "business").map((r) => r.id));
     await this.options.checkpoint(cp);
   }
 }

@@ -505,7 +505,7 @@ export async function runSentinelJourney(options: JourneyOptions): Promise<void>
   sentinels.set(j, inventory);
   try {
     for (const step of [step1SignIn, webAndEmail, step2Pause, step3Refund, step4FeeMode, step5SafeMode, step6AuditLog, closingChecks, byText]) await step(j);
-    inventory.bystander(contactByPhone(STOP_PHONE));
+    inventory.bystander(contactByPhone(STOP_PHONE), []);
     inventory.page("owner-view", "owner", "owner", j.picks[0]?.job ?? "", await j.page.content());
     await inventory.checkpoint("closing");
   } finally {

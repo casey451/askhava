@@ -10,7 +10,7 @@ import { callsTo, closing, STAND_IN, standInCode, storeRocList, boundBusiness, R
 import { allProviderRows, captureLog, logBoundary, proveJourney, type Audit, type Capture, type Expected, type Money, type Notice, type Sentinel, type Stage } from "./journey_proof";
 import { keyedSecrets } from "./webserver";
 import { fixtureAt, type JourneyOptions } from "./sentinel_helpers";
-import { Inventory } from "./sentinel_inventory";
+import { cardNotice, Inventory, textsAbout, type Declared } from "./sentinel_inventory";
 import { TWILIO_SMS_PATH, twilioSignature } from "./twilio_signature";
 
 const BASE = keyedUrl();
@@ -665,14 +665,24 @@ export async function closingNoCharge(j: Journey, _drive: Driver = MOUSE): Promi
 
 /** TD-PRIV-02 (T970): the sentinel run's inventory and fixture; absent, every step runs exactly as before. */
 const sentinels = new WeakMap<Journey, { inventory: Inventory; fixture: number }>();
-/** The templates J2's own steps assert her faucet request queued (`start`, `say`, `notice`). */
-const J2_TEMPLATES = ["consent", "zip_question", "coverage_count_one", "how_soon", "trade_question", "photo_ask", "name_address", "card_link", "request_out", "first_quote"];
-/** A pre-release checkpoint on the business Confirm review page, before the press or Can't take it. */
+/** Her faucet request's texts up to the Confirm review page (`faucet`'s replies, `firmQuote`, her page pick). */
+const J2_TEXTS = ["consent", "zip_question", "how_soon", "coverage_count_one", ...Array<string>(5).fill("trade_question"), "photo_ask", "name_address", "card_shown", "request_out", "first_quote"];
+/** One business email `template` naming `subjects` (D-6967). */
+function mailTo(template: string, subjects: readonly string[]): Declared {
+  return { surface: "email", template, subjects };
+}
+/**
+ * A pre-release checkpoint on the business Confirm review page, before the press or Can't take it,
+ * declaring what the steps sent: her texts; the business's card notice, open-cards digest and pick
+ * notice for this job, and on the first request also `signup`'s and `activate`'s mailbox code,
+ * welcome and two sign-in emails.
+ */
 async function sentinelPreRelease(j: Journey, p: Page): Promise<void> {
   const run = sentinels.get(j);
   if (run === undefined) return;
-  run.inventory.homeowner(run.fixture, j.contact, j.job, J2_TEMPLATES);
-  for (const b of j.businesses) run.inventory.business(b.id, j.job);
+  run.inventory.homeowner(run.fixture, j.contact, j.job, [...textsAbout(j.job, J2_TEXTS), { surface: "sms", template: "page_pick_done", subjects: [j.job, j.pick] }]);
+  const account = (b: string): Declared[] => run.fixture === 0 ? [mailTo("business_mailbox_code", []), mailTo("business_welcome", [b]), mailTo("business_signin_link", []), mailTo("business_signin_link", [])] : [];
+  for (const b of j.businesses) run.inventory.business(b.id, j.job, [...account(b.id), cardNotice(b.id, j.job), mailTo("picks.open_cards_email", [b.id]), mailTo("pick_notice", [b.id, j.pick])]);
   run.inventory.page("card", "business", selected(j).id, j.job, await p.content());
   await run.inventory.checkpoint("pre-release", [j.job]);
 }
@@ -691,10 +701,13 @@ export async function runSentinelJourney(options: JourneyOptions): Promise<void>
     await firmQuote(j);
     await pickFirm(j);
     await pay(j);
+    inventory.homeowner(0, j.contact, j.job, [{ surface: "sms", template: "whos_calling", subjects: [j.job, j.pick] }]);
+    inventory.business(selected(j).id, j.job, [mailTo("charge_receipt", [j.pick]), mailTo("release_notice", [selected(j).id, j.pick])]);
     await statement(j);
     await closingChecks(j);
     await decline(other, j);
     await closingNoCharge(other);
+    inventory.page("released-view", "business", selected(j).id, j.job, await options.page.content(), 0);
     await inventory.checkpoint("closing");
   } finally {
     sentinels.delete(j);

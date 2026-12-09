@@ -12,7 +12,7 @@ import { keyedUrl, psql, seal, blindIndex, serve, stripeCalls, stripeDelivery, W
 import { callsTo, closing, standInCharges, STAND_IN, standInCode } from "./j2";
 import { keyedSecrets } from "./webserver";
 import { fixtureAt, type JourneyOptions } from "./sentinel_helpers";
-import { Inventory } from "./sentinel_inventory";
+import { cardNotice, Inventory, textsAbout, type Declared } from "./sentinel_inventory";
 import { TWILIO_SMS_PATH, twilioSignature } from "./twilio_signature";
 
 /** Tab/arrow navigation only; native editing is permitted by M07/Q4. */
@@ -906,16 +906,40 @@ export async function closingChecks(j: Journey, _drive: Driver = MOUSE): Promise
 
 /** TD-PRIV-02 (T970): the sentinel run's inventory; absent, every step runs exactly as before. */
 const sentinels = new WeakMap<Journey, Inventory>();
-/** The templates J1's own steps assert her request queued (`start`, `say`, `notice`). */
-const J1_TEMPLATES = ["consent", "zip_question", "coverage_count_many", "how_soon", "trade_question", "photo_ask", "photo_check", "name_address", "card_shown", "request_out", "first_quote", "quote_update"];
-/** The pre-release checkpoint on the business Confirm page before the press, over every recipient the steps messaged. */
+/** Her texts up to the Confirm page (`start`, `say`, step 3's five answers and photo, `notice`, step 6's page pick). */
+const J1_TEXTS = ["consent", "zip_question", "how_soon", "coverage_count_many", ...Array<string>(5).fill("trade_question"), "photo_ask", "photo_check", "name_address", "card_shown", "request_out", "first_quote", "quote_update"];
+/** One business email `template` naming `subjects` (D-6967). */
+function mailTo(template: string, subjects: readonly string[]): Declared {
+  return { surface: "email", template, subjects };
+}
+/**
+ * The pre-release checkpoint on the business Confirm page before the press, over every recipient
+ * the steps messaged: her texts; each of the two eligible quoters' sign-in email, card notice and
+ * open-cards digest (`openBusiness`, `step4Card`, `digestSlot`); the picked business's two pick notices.
+ */
 async function sentinelPreRelease(j: Journey, b: Candidate, p: Page): Promise<void> {
   const inventory = sentinels.get(j);
   if (inventory === undefined) return;
-  inventory.homeowner(0, j.contact, j.job, J1_TEMPLATES);
-  for (const c of j.businesses) inventory.business(c.id, j.job);
+  inventory.homeowner(0, j.contact, j.job, [...textsAbout(j.job, J1_TEXTS), { surface: "sms", template: "page_pick_done", subjects: [j.job, j.pick] }]);
+  for (const [i, c] of j.businesses.entries()) {
+    const quoter = i < 2 ? [mailTo("business_signin_link", []), cardNotice(c.id, j.job), mailTo("picks.open_cards_email", [c.id])] : [];
+    inventory.business(c.id, j.job, [...quoter, ...(c.id === b.id ? [mailTo("pick_notice", [c.id, j.pick]), mailTo("pick_notice", [c.id, j.pick])] : [])]);
+  }
   inventory.page("card", "business", b.id, j.job, await p.content());
   await inventory.checkpoint("pre-release", [j.job]);
+}
+/**
+ * The messages after the press: her masked-call text, the picked business's receipt and release
+ * notice, the other quoter's PICK-026 notice, and day three's license-change email to every
+ * business `seedHvac` made active (the fourth is paused).
+ */
+function sentinelClosing(j: Journey, inventory: Inventory): void {
+  inventory.homeowner(0, j.contact, j.job, [{ surface: "sms", template: "whos_calling", subjects: [j.job, j.pick] }]);
+  for (const [i, c] of j.businesses.entries()) {
+    const picked = c.id === j.selected?.id ? [mailTo("charge_receipt", [j.pick]), mailTo("release_notice", [c.id, j.pick])] : [];
+    const lost = i === 0 ? [mailTo("pick_lost", [c.id, j.job])] : [];
+    inventory.business(c.id, j.job, [...picked, ...lost, ...(i === 3 ? [] : [mailTo("business_license_change", [c.id])])]);
+  }
 }
 /** The J1 spec's steps for the sentinel fixture, then the closing checkpoint after its closing checks. */
 export async function runSentinelJourney(options: JourneyOptions): Promise<void> {
@@ -935,6 +959,7 @@ export async function runSentinelJourney(options: JourneyOptions): Promise<void>
     await maskedCall(j);
     await dayThree(j);
     await closingChecks(j);
+    sentinelClosing(j, inventory);
     await inventory.checkpoint("closing");
   } finally {
     sentinels.delete(j);
