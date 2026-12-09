@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T10:25:46Z by runner 158a6c7e946e (manual).
+Updated 2026-12-09T10:26:03Z by runner 158a6c7e946e (manual).
 
 **Building: T969 in progress since 10:07Z; 830 of 967 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -28,24 +28,6 @@ Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keybo
   1 failed
     [late] › tests/a11y/j3_keyboard.spec.ts:142:1 › A11Y-005 A11Y-021 J3 keyboard-only: sign-in, pause, refund, fee mode, safe mode, audit log, closing checks; axe at three widths on each page 
   1616 passed (21.6m)
-##[error]Process completed with exit code 1.
-- BLOCKED T637: Ci: failure; E2e: failure
-E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)
-NOTICE:  database "askhava_ci_late_1" does not exist, skipping
-late 1: j1_full.spec.ts exit 0 in 83s
-passed 1
-NOTICE:  database "askhava_ci_late_2" does not exist, skipping
-late 2: j1_homeowner.spec.ts exit 0 in 29s
-passed 11
-NOTICE:  database "askhava_ci_late_3" does not exist, skipping
-late 3: j2_full.spec.ts exit 0 in 443s
-passed 1
-NOTICE:  database "askhava_ci_late_4" does not exist, skipping
-late 4: j3_operator.spec.ts exit 0 in 181s
-passed 1
-NOTICE:  database "askhava_ci_late_5" does not exist, skipping
-Ci failed at step: All five jobs passed
-Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 10 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
