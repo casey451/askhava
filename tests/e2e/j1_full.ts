@@ -11,6 +11,8 @@ export { MOUSE, type Driver };
 import { keyedUrl, psql, seal, blindIndex, serve, stripeCalls, stripeDelivery, WAITING } from "./keyed";
 import { callsTo, closing, standInCharges, STAND_IN, standInCode } from "./j2";
 import { keyedSecrets } from "./webserver";
+import { fixtureAt, type JourneyOptions } from "./sentinel_helpers";
+import { cardNotice, Inventory, textsAbout, type Declared } from "./sentinel_inventory";
 import { TWILIO_SMS_PATH, twilioSignature } from "./twilio_signature";
 
 /** Tab/arrow navigation only; native editing is permitted by M07/Q4. */
@@ -88,7 +90,7 @@ export interface Journey {
   businesses: Candidate[]; selected: Candidate | undefined; fee: number; seen: Set<string>;
 }
 type Boundary = ReturnType<typeof logBoundary>;
-interface ProofState { web: Boundary; worker: Boundary; captures: Capture[]; trace: string; first: (string | null)[] }
+interface ProofState { web: Boundary; worker: Boundary; captures: Capture[]; trace: string; first: (string | null)[]; webActivity?: { marker: string | undefined } }
 const proofStates = new WeakMap<Journey, ProofState>();
 function proofState(j: Journey): ProofState {
   const state = proofStates.get(j);
@@ -371,12 +373,21 @@ export async function mail(j: Journey, email: string, matches: (m: SentEmail) =>
   if (!result) throw new Error("expected email absent after 20 drain runs");
   return result;
 }
+/** Verify starts the stand-in recorded for `to` (T956's code-free attempt log). */
+async function verifyStarts(to: string): Promise<number> {
+  const reply = await fetch(`${STAND_IN}/_stand_in/twilio/verify/attempts?to=${encodeURIComponent(to)}`);
+  expect(reply.status).toBe(200);
+  return (await reply.json() as { attempts: { operation: string }[] }).attempts.filter((a) => a.operation === "start").length;
+}
 /** Sign in via a delivered card's notice link and the subsequent delivered sign-in email. */
 export async function openBusiness(j: Journey, b: Candidate, m: SentEmail, drive: Driver = MOUSE): Promise<void> {
   await j.page.context().clearCookies();
   const link = pathFrom(m.text + " " + m.html, /\/b\/(?:jobs\/\d+|sign-in\?[^\s"<>]+|a\/[a-z_-]+\/[a-z0-9/-]+)/);
   await j.page.goto(BASE + link);
   const p = j.page;
+  // A business that signed up already holds a used sign-in email and a used Verify code: use only this visit's.
+  const earlier = new Set((await j.control.sentEmails({ to: b.email })).map((e) => e.id));
+  const starts = [await verifyStarts(b.phone), await verifyStarts(b.email)];
   if (await p.getByRole("button", { name: "Sign in", exact: true }).isVisible()) {
     await drive.press(p.getByRole("button", { name: "Sign in", exact: true }));
   } else if (!(await p.getByRole("heading", { name: "Job card" }).isVisible())) {
@@ -384,16 +395,20 @@ export async function openBusiness(j: Journey, b: Candidate, m: SentEmail, drive
     await drive.type(p.locator("#email"), b.email);
     await drive.press(p.getByRole("button", { name: "Email me a sign-in link" }));
   } else { return; }
-  const sign = await mail(j, b.email, (e) => /\/b\/sign-in\/[a-zA-Z0-9_-]+/.test(e.text + e.html));
+  const sign = await mail(j, b.email, (e) => !earlier.has(e.id) && /\/b\/sign-in\/[a-zA-Z0-9_-]+/.test(e.text + e.html));
   await p.goto(BASE + pathFrom(sign.text + sign.html, /\/b\/sign-in\/[a-zA-Z0-9_-]+(?:\?job=\d+)?/));
   await drive.press(p.getByRole("button", { name: "Sign in", exact: true }));
   const codeField = p.getByLabel("Sign-in code");
   if (await codeField.isVisible()) {
-    const phoneCode = await fetch(`${STAND_IN}/_stand_in/twilio/code?to=${encodeURIComponent(b.phone)}`);
-    const sentCode = (await phoneCode.json() as { code?: string }).code;
-    let code = sentCode;
+    // The code Verify sent on this visit: to the member's texting line, else by Verify's email channel.
+    let code: string | undefined;
+    for (const [i, to] of [b.phone, b.email].entries()) {
+      if (code === undefined && await verifyStarts(to) > (starts[i] ?? 0)) {
+        code = (await (await fetch(`${STAND_IN}/_stand_in/twilio/code?to=${encodeURIComponent(to)}`)).json() as { code?: string }).code;
+      }
+    }
     if (!code) {
-      const codeMail = await mail(j, b.email, (e) => /sign.in code/i.test(e.subject));
+      const codeMail = await mail(j, b.email, (e) => !earlier.has(e.id) && /sign.in code/i.test(e.subject));
       code = /\b\d{6}\b/.exec(codeMail.text)?.[0];
     }
     if (!code) throw new Error("PLAN GAP: delivered sign-in code missing (business_signin.rs:314)");
@@ -558,6 +573,7 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   expect(shown).toMatch(/^I authorize /);
   expect(psql(`SELECT count(*) FROM payments.card_authorization WHERE business_id='${b.id}'`)).toBe("0");
   await capturePreRelease(j);
+  await sentinelPreRelease(j, b, p);
   await drive.press(p.getByRole("button", { name: `Confirm and pay $${String(j.fee / 100)}` }));
   await expect(p.locator("#confirm-status")).toHaveText(WAITING);
   expect(closing(b.id, j.pick, j.job).releases).toBe(0);
@@ -578,6 +594,7 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   for (const part of rest) expect((await p.locator("main").innerText()).includes(part)).toBe(false);
   expect((await p.locator("main").innerText()).includes(j.from)).toBe(false);
   expect((await p.locator("main").innerText()).replace(/[^0-9]/g, "").includes(j.from.slice(2))).toBe(false);
+  sentinels.get(j)?.page("released-view", "business", b.id, j.job, await p.locator("main").innerText(), 0);
 }
 const CONFIRM_LINK = /\/b\/a\/confirm\/[a-z0-9/-]+/;
 // PICK-037: only the first reminder (confirm_reminders.rs:246), never "Last reminder" (:251).
@@ -711,8 +728,17 @@ function vaultValue(j: Journey, column: "name" | "address" | "phone"): string {
   cipher.setAuthTag(bytes.subarray(-16));
   return Buffer.concat([cipher.update(bytes.subarray(14, -16)), cipher.final()]).toString("utf8");
 }
-/** The keyed-web log's journey marker: the request span carrying this journey's own request ID. */
-function webMarker(j: Journey): string { return `"request_id":"${proofState(j).trace}"`; }
+/** The keyed-web log's journey marker: by default the request span carrying this journey's own request ID. */
+function webMarker(j: Journey): string | undefined {
+  const state = proofState(j);
+  return state.webActivity ? state.webActivity.marker : `"request_id":"${state.trace}"`;
+}
+/**
+ * D-6922: a web-and-email journey posts no signed Twilio form, and the keyed web binary logs no line in a
+ * web page's request span, so its caller names the keyed-web activity marker, or `undefined` to skip that
+ * one log capture (residual T958, as j2_full's PAID). The default stays the SMS request-ID marker.
+ */
+export function webActivity(j: Journey, marker: string | undefined): void { proofState(j).webActivity = { marker }; }
 /** The worker log's journey marker: the run line of this job's one task matching `where`. */
 function taskMarker(j: Journey, where: string): string {
   const row = psql(`SELECT id || '|' || kind FROM core.task WHERE payload->>'job'='${j.job}' AND ${where} AND done_at IS NOT NULL`);
@@ -741,10 +767,15 @@ async function capturePreRelease(j: Journey): Promise<void> {
     if (texts.length > 0) state.captures.push(evidence(j, "businessMessage", "preRelease", JSON.stringify(texts), b.phone));
   }
   // Fail closed if the actual Rust logs do not expose a journey-specific non-PII marker.
-  const web = captureLog("keyed-web", state.web, "preRelease", webMarker(j));
+  const marker = webMarker(j);
+  if (marker !== undefined) {
+    const web = captureLog("keyed-web", state.web, "preRelease", marker);
+    state.captures.push(web);
+    state.web = { ...state.web, end: web.end };
+  }
   const worker = captureLog("worker", state.worker, "preRelease", taskMarker(j, "kind='intake.cards_approved'"));
-  state.captures.push(web, worker);
-  state.web = { ...state.web, end: web.end }; state.worker = { ...state.worker, end: worker.end };
+  state.captures.push(worker);
+  state.worker = { ...state.worker, end: worker.end };
 }
 /** Page exhaustively instead of silently missing a duplicate charge beyond the first 100. */
 async function providerMoney(j: Journey): Promise<Observed["provider"]> {
@@ -843,7 +874,8 @@ async function paidProof(j: Journey, m: Message[]): Promise<void> {
     ledger: [{ kind: "charge", cents: j.fee, reference: j.job }], releases: [selected.id], audits: audits.expected };
   state.captures.push(databaseEvidence(j, "postRelease"));
   state.captures.push(...await releaseMessages(j, selected, other));
-  state.captures.push(captureLog("keyed-web", state.web, "postRelease", webMarker(j)));
+  const marker = webMarker(j);
+  if (marker !== undefined) state.captures.push(captureLog("keyed-web", state.web, "postRelease", marker));
   state.captures.push(captureLog("worker", state.worker, "postRelease", taskMarker(j, "kind='jobs.check_in' AND payload->>'template'='check_in_day3'")));
   const got: Observed = { outcome: closing(selected.id, j.pick, j.job).basis === "paid" ? "paid" : "notReached",
     notices: actualNotices, provider: await providerMoney(j), ledger, releases, audits: audits.observed,
@@ -870,4 +902,67 @@ export async function closingChecks(j: Journey, _drive: Driver = MOUSE): Promise
   expect(psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`)).toBe("done");
   await paidProof(j, m);
   expect(await callsTo(j.page.request, j.businesses.map((b) => b.phone))).toEqual([]);
+}
+
+/** TD-PRIV-02 (T970): the sentinel run's inventory; absent, every step runs exactly as before. */
+const sentinels = new WeakMap<Journey, Inventory>();
+/** Her texts up to the Confirm page (`start`, `say`, step 3's five answers and photo, `notice`, step 6's page pick). */
+const J1_TEXTS = ["consent", "zip_question", "how_soon", "coverage_count_many", ...Array<string>(5).fill("trade_question"), "photo_ask", "photo_check", "name_address", "card_shown", "request_out", "first_quote", "quote_update"];
+/** One business email `template` naming `subjects` (D-6967). */
+function mailTo(template: string, subjects: readonly string[]): Declared {
+  return { surface: "email", template, subjects };
+}
+/**
+ * The pre-release checkpoint on the business Confirm page before the press, over every recipient
+ * the steps messaged: her texts; each of the two eligible quoters' sign-in email, card notice and
+ * open-cards digest (`openBusiness`, `step4Card`, `digestSlot`); the picked business's two pick notices.
+ */
+async function sentinelPreRelease(j: Journey, b: Candidate, p: Page): Promise<void> {
+  const inventory = sentinels.get(j);
+  if (inventory === undefined) return;
+  inventory.homeowner(0, j.contact, j.job, [...textsAbout(j.job, J1_TEXTS), { surface: "sms", template: "page_pick_done", subjects: [j.job, j.pick] }]);
+  for (const [i, c] of j.businesses.entries()) {
+    const quoter = i < 2 ? [mailTo("business_signin_link", []), cardNotice(c.id, j.job), mailTo("picks.open_cards_email", [c.id])] : [];
+    inventory.business(c.id, j.job, [...quoter, ...(c.id === b.id ? [mailTo("pick_notice", [c.id, j.pick]), mailTo("pick_notice", [c.id, j.pick])] : [])]);
+  }
+  inventory.page("card", "business", b.id, j.job, await p.content());
+  await inventory.checkpoint("pre-release", [j.job]);
+}
+/**
+ * The messages after the press: her masked-call text, the picked business's receipt and release
+ * notice, the other quoter's PICK-026 notice, and day three's license-change email to every
+ * business `seedHvac` made active (the fourth is paused).
+ */
+function sentinelClosing(j: Journey, inventory: Inventory): void {
+  inventory.homeowner(0, j.contact, j.job, [{ surface: "sms", template: "whos_calling", subjects: [j.job, j.pick] }]);
+  for (const [i, c] of j.businesses.entries()) {
+    const picked = c.id === j.selected?.id ? [mailTo("charge_receipt", [j.pick]), mailTo("release_notice", [c.id, j.pick])] : [];
+    const lost = i === 0 ? [mailTo("pick_lost", [c.id, j.job])] : [];
+    inventory.business(c.id, j.job, [...picked, ...lost, ...(i === 3 ? [] : [mailTo("business_license_change", [c.id])])]);
+  }
+}
+/** The J1 spec's steps for the sentinel fixture, then the closing checkpoint after its closing checks. */
+export async function runSentinelJourney(options: JourneyOptions): Promise<void> {
+  const c = fixtureAt(options.fixtures, 0);
+  const j = journey(options.page, options.control, c.phone, `${c.first} ${c.last}`, c.address);
+  const inventory = new Inventory(options);
+  sentinels.set(j, inventory);
+  try {
+    await seedHvac(j);
+    await start(j, "AC blowing warm air");
+    await step2Zip(j);
+    await step3Questions(j);
+    await step4Card(j);
+    await step5Quotes(j);
+    await step6Pick(j);
+    await pay(j);
+    await maskedCall(j);
+    await dayThree(j);
+    await closingChecks(j);
+    sentinelClosing(j, inventory);
+    await inventory.checkpoint("closing");
+  } finally {
+    sentinels.delete(j);
+    dropHvac(j);
+  }
 }

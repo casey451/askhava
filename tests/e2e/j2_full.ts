@@ -9,6 +9,8 @@ import { keyedUrl, psql, serve, stripeCalls, stripeDelivery, WAITING } from "./k
 import { callsTo, closing, STAND_IN, standInCode, storeRocList, boundBusiness, RECORD_PHONE, plumbingOnBeforeLaunch } from "./j2";
 import { allProviderRows, captureLog, logBoundary, proveJourney, type Audit, type Capture, type Expected, type Money, type Notice, type Sentinel, type Stage } from "./journey_proof";
 import { keyedSecrets } from "./webserver";
+import { fixtureAt, type JourneyOptions } from "./sentinel_helpers";
+import { cardNotice, Inventory, textsAbout, type Declared } from "./sentinel_inventory";
 import { TWILIO_SMS_PATH, twilioSignature } from "./twilio_signature";
 
 const BASE = keyedUrl();
@@ -251,7 +253,7 @@ async function confirmReview(j: Journey, drive: Driver): Promise<void> {
   expect(unused()).toBe("f");
 }
 /** Paid confirm from actual notice, no authorization fixture. */
-export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
+export async function pay(j: Journey, drive: Driver = MOUSE, picked: Activity = PICKED): Promise<void> {
   const b = selected(j), p = j.page;
   await confirmReview(j, drive);
   j.fee = 7500;
@@ -262,7 +264,8 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   const authorization = (await p.locator("#save-card-text").textContent() ?? "").replace(/^Next time it's one tap\. /, "");
   expect(authorization.length).toBeGreaterThan(0);
   expect(psql(`SELECT count(*) FROM payments.card_authorization WHERE business_id='${b.id}'`)).toBe("0");
-  await captureStage(j, "preRelease", PICKED);
+  await captureStage(j, "preRelease", picked);
+  await sentinelPreRelease(j, p);
   await drive.choose(p.locator("#save-card"));
   await drive.press(p.getByRole("button", { name: "Confirm and pay $75" }));
   await expect(p.locator("#confirm-status")).toHaveText(WAITING);
@@ -279,6 +282,8 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   const shown = await p.locator("main").innerText();
   expect(shown.replace(/\D/g, "").includes(j.from.slice(2))).toBe(false);
   expect(shown.includes(j.name.split(" ").slice(1).join(" "))).toBe(false);
+  const run = sentinels.get(j);
+  run?.inventory.page("released-view", "business", b.id, j.job, shown, run.fixture);
 }
 /** Identical Stripe event bytes and signature replay (SEC-017). */
 async function replayPayment(j: Journey): Promise<void> {
@@ -502,6 +507,7 @@ export async function decline(j: Journey, prior: Journey, drive: Driver = MOUSE)
   await captureStage(j, "preRelease", PICKED);
   // PICK-050: the Confirm review step's link; the emailed sign-in link's cap counts real time (D-6485).
   await confirmReview(j, drive);
+  await sentinelPreRelease(j, j.page);
   const link = j.page.getByRole("main").getByRole("link", { name: "Can't take it" });
   expect(await link.getAttribute("href")).toBe(cant);
   await drive.press(link);
@@ -530,11 +536,17 @@ function vault(j: Journey): Sentinel {
   return { name: read("name"), phone: read("phone"), address: read("address") };
 }
 /** Real activity each log shows in a window: no log line names a job, so these are stage markers (T958). */
+type Activity = readonly [string | undefined, string | undefined];
 const PICKED = ['"route":"/webhooks/twilio/sms"', '"kind":"picks.pick_made"'] as const;
+/**
+ * D-6922: a pick made on the quote page posts no Twilio form and the keyed web binary logs no line for
+ * it, so a web-and-email journey passes this to `pay` (no keyed-web capture, residual T958, as PAID).
+ */
+export const PICKED_ON_PAGE: Activity = [undefined, '"kind":"picks.pick_made"'];
 /** After the press the keyed web binary logs no line at all for this journey (residual, T958). */
 const PAID = [undefined, '"kind":"picks.accepted_quote"'] as const;
 const DECLINED = [undefined, '"kind":"jobs.homeowner_text"'] as const;
-async function captureStage(j: Journey, stage: Stage, activity: readonly [string | undefined, string | undefined]): Promise<void> {
+async function captureStage(j: Journey, stage: Stage, activity: Activity): Promise<void> {
   const evidence = state(j), run = process.env.E2E_PROOF_RUN ?? "";
   expect(run).toMatch(/^[0-9a-f]{32}$/);
   const dump = spawnSync("pg_dump", [process.env.DATABASE_URL ?? "", "--data-only"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -649,4 +661,56 @@ export async function closingChecks(j: Journey, _drive: Driver = MOUSE): Promise
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- a page-free step keeps the Driver so T532 calls every step alike (D-5979)
 export async function closingNoCharge(j: Journey, _drive: Driver = MOUSE): Promise<void> {
   await closeOutcome(j, false);
+}
+
+/** TD-PRIV-02 (T970): the sentinel run's inventory and fixture; absent, every step runs exactly as before. */
+const sentinels = new WeakMap<Journey, { inventory: Inventory; fixture: number }>();
+/** Her faucet request's texts up to the Confirm review page (`faucet`'s replies, `firmQuote`, her page pick). */
+const J2_TEXTS = ["consent", "zip_question", "how_soon", "coverage_count_one", ...Array<string>(5).fill("trade_question"), "photo_ask", "name_address", "card_shown", "request_out", "first_quote"];
+/** One business email `template` naming `subjects` (D-6967). */
+function mailTo(template: string, subjects: readonly string[]): Declared {
+  return { surface: "email", template, subjects };
+}
+/**
+ * A pre-release checkpoint on the business Confirm review page, before the press or Can't take it,
+ * declaring what the steps sent: her texts; the business's card notice, open-cards digest and pick
+ * notice for this job, and on the first request also `signup`'s and `activate`'s mailbox code,
+ * welcome and two sign-in emails.
+ */
+async function sentinelPreRelease(j: Journey, p: Page): Promise<void> {
+  const run = sentinels.get(j);
+  if (run === undefined) return;
+  run.inventory.homeowner(run.fixture, j.contact, j.job, [...textsAbout(j.job, J2_TEXTS), { surface: "sms", template: "page_pick_done", subjects: [j.job, j.pick] }]);
+  const account = (b: string): Declared[] => run.fixture === 0 ? [mailTo("business_mailbox_code", []), mailTo("business_welcome", [b]), mailTo("business_signin_link", []), mailTo("business_signin_link", [])] : [];
+  for (const b of j.businesses) run.inventory.business(b.id, j.job, [...account(b.id), cardNotice(b.id, j.job), mailTo("picks.open_cards_email", [b.id]), mailTo("pick_notice", [b.id, j.pick])]);
+  run.inventory.page("card", "business", selected(j).id, j.job, await p.content());
+  await run.inventory.checkpoint("pre-release", [j.job]);
+}
+/** The J2 spec's paid and declined paths for the two sentinel fixtures, then the closing checkpoint. */
+export async function runSentinelJourney(options: JourneyOptions): Promise<void> {
+  const [c, d] = [fixtureAt(options.fixtures, 0), fixtureAt(options.fixtures, 1)];
+  const inventory = new Inventory(options);
+  const j = journey(options.page, options.control, c.phone, `${c.first} ${c.last}`, c.address);
+  const other = journey(options.page, options.control, d.phone, `${d.first} ${d.last}`, d.address);
+  sentinels.set(j, { inventory, fixture: 0 });
+  sentinels.set(other, { inventory, fixture: 1 });
+  try {
+    await signup(j);
+    await activate(j);
+    await faucet(j);
+    await firmQuote(j);
+    await pickFirm(j);
+    await pay(j);
+    inventory.homeowner(0, j.contact, j.job, [{ surface: "sms", template: "whos_calling", subjects: [j.job, j.pick] }]);
+    inventory.business(selected(j).id, j.job, [mailTo("charge_receipt", [j.pick]), mailTo("release_notice", [selected(j).id, j.pick])]);
+    await statement(j);
+    await closingChecks(j);
+    await decline(other, j);
+    await closingNoCharge(other);
+    inventory.page("released-view", "business", selected(j).id, j.job, await options.page.content(), 0);
+    await inventory.checkpoint("closing");
+  } finally {
+    sentinels.delete(j);
+    sentinels.delete(other);
+  }
 }
