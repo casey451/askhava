@@ -27313,7 +27313,8 @@
     "T970",
     "T973",
     "T696",
-    "T697"
+    "T697",
+    "T699"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -150020,7 +150021,8 @@
     "T539",
     "T546",
     "T560",
-    "T636"
+    "T636",
+    "T699"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -157910,6 +157912,17 @@
    "status": "QUEUED",
    "attempts": 0,
    "slug": "cleanup-cross-shard",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T699",
+   "deps": [
+    "T532"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "j1-keyboard-roc-first",
    "type": "harness",
    "stage": "5"
   }
@@ -168411,7 +168424,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T16:49:16Z",
+ "updated_at": "2026-12-09T17:46:18Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

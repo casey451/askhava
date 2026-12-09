@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T16:49:16Z by runner f9f87f5b2466 (actions).
+Updated 2026-12-09T17:46:18Z by runner f9f87f5b2466 (actions).
 
-**Idle since 16:42Z; 835 of 970 done; week 61% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 16:42Z; 835 of 971 done; week 61% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 835 of 970 build tasks (owner gates not counted)
+- **Tasks done:** 835 of 971 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 16:42Z (no task in progress)
 - **Week:** 61% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:47Z, 1 min before this update
+- **Last run:** 16:50Z, 56 min before this update
 - **Keeper:** last ran 16:35Z, next wake 22:15Z
 
 ## Needs attention
@@ -55,8 +55,6 @@ Updated 2026-12-09T16:49:16Z by runner f9f87f5b2466 (actions).
 | T967 | Sentinel primitives: detectors, controls, log capture and fi | QUEUED | 1 | 56 min | 19:10Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | QUEUED | 1 | 15 min | 18:47Z |  |
 | T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | done | 2 | 65 min | 18:11Z | Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab. / 1. tests/integration/tests/browse |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | done | 14 | 47 min | 17:22Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
-| T853 | Journey J2 variants: both channels, reminder and lapse, the  | BLOCKED | 3 | 27 min | 17:07Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -100,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 478 of 491 done
+- stage 5: 478 of 492 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
