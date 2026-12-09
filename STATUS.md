@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T19:18:41Z by runner 1ad0c186bde3 (actions).
+Updated 2026-12-09T19:31:06Z by runner 8ced1697f508 (actions).
 
 **Idle since 19:11Z; 837 of 971 done; week 63% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,13 @@ Updated 2026-12-09T19:18:41Z by runner 1ad0c186bde3 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 19:11Z (no task in progress)
 - **Week:** 63% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:54Z, 23 min before this update
+- **Last run:** 19:19Z, 11 min before this update
 - **Keeper:** last ran 18:54Z, next wake 19:14Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+64 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- PLAN GAP T699 (since 2026-12-09T19:23:41Z, no attempt used; a plan change fixes it): T699: dependency T532 is DONE but its owned file tests/a11y/j_full_keyboard.spec.ts is not on main
+- Strict plan check red: 10 problem(s) on tasks still to run (+63 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -51,7 +52,6 @@ Updated 2026-12-09T19:18:41Z by runner 1ad0c186bde3 (actions).
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 4 | 89 min | 21:17Z |  |
 | T967 | Sentinel primitives: detectors, controls, log capture and fi | done | 2 | 59 min | 20:23Z | Reviewer 2 (head 57689585fb77b04f3c03449144c2ce4336804bd6) still FINDINGS after the fix round. Both round-1 findings fix |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 2 | 32 min | 19:37Z | PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/tw |
-| T532 | Journeys J1 and J2 full variants, keyboard-only | QUEUED | 1 | 24 min | 19:31Z |  |
 
 ### Plan and harness merges on main
 - none
