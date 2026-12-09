@@ -154078,7 +154078,13 @@
     6936,
     6937
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-09T01:34:06Z",
+     "attempt": 2,
+     "note": "design; done: D-6922 helper patch applied, drafts read; next: write sentinel_inventory.ts then journey seams; tests: not run; turns: 22"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it.\nre-queued after plan fix D-6948: D-6948 merged (#1971): J3 has no masked-call step by the spec; T970 attempt 2 re-applies the D-6922 helper patch and proceeds",
    "history": [
@@ -165789,7 +165795,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T01:28:46Z",
+ "updated_at": "2026-12-09T01:34:06Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
