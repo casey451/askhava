@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T03:57:53Z by runner 1e4e5088f760 (actions).
+Updated 2026-12-09T03:58:26Z by runner 97c6f69e3a0c (actions).
 
 **Building: T692 in progress since 03:35Z; 825 of 966 done; week 54% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -16,7 +16,7 @@ Updated 2026-12-09T03:57:53Z by runner 1e4e5088f760 (actions).
 1. tests/e2e/sentinel_inventory.ts:136-147 expectedDeliveries derives expected outbox records from DB sent rows, not from the journey's own steps; businesses and all J3/J4 messages have no required templates, so an extra or missing message passes closure. Needs per-journey template/recipient/subject lists built from the steps.
 2. sentinel_inventory.ts:222-225 plantedControls: the "release without persisted proof" control is rejected as pending before reaching the release-proof branch at pre-release; at closing it only tests a ; split the task or fix the plan, then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+55 on DONE tasks); first: T598: stored context_pct 15% but it measures 26%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+55 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
