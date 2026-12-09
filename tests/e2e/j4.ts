@@ -126,8 +126,10 @@ async function seedCooling(control: Control): Promise<string> {
   const license = `ROC${String(100_000 + Math.floor(Math.random() * 899_999))}`;
   psql(`UPDATE businesses.business SET status = 'removed', status_changed_at = now()
     WHERE status <> 'removed' AND id IN (SELECT business_id FROM businesses.business_name WHERE business_name LIKE 'Sample E2E Cooling %')`);
+  // D-6981: the daily list run may insert the same (source, list_date) first; the seed then yields to it.
   psql(`INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
-    SELECT 'roc', '${day}'::date, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc' AND list_date >= '${day}'::date)`);
+    SELECT 'roc', '${day}'::date, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc' AND list_date >= '${day}'::date)
+    ON CONFLICT (source, list_date) DO NOTHING`);
   psql(`WITH x AS (INSERT INTO privacy.business_mailbox (id, address) VALUES ('${mailbox}', decode('${seal("privacy.business_mailbox", "address", mailbox, address).toString("hex")}', 'hex'))),
     b AS (INSERT INTO businesses.business (id, status, created_at, status_changed_at) VALUES ('${randomUUID()}', 'active', now(), now()) RETURNING id),
     m AS (INSERT INTO businesses.team_member (business_id, mailbox_id, is_owner, cards_and_quotes, confirm_and_billing, added_at) SELECT id, '${mailbox}', true, true, true, now() FROM b),

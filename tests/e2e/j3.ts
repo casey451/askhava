@@ -215,7 +215,7 @@ async function businessPage(j: J3): Promise<Page> {
 
 /** Pays a new $25 pick through the Confirm page with a good card until the server waits for Stripe. */
 async function paidPick(j: J3, page: Page): Promise<Seeded> {
-  const seeded = seedFor(j);
+  const seeded = seedFor(j, await j.control.now());
   j.picks.push(seeded);
   await openAsOwner(page, seeded, "pm_card_visa");
   await sentinelConfirm(j, page, seeded);
@@ -314,7 +314,7 @@ async function newPickRecordsAuthorization(j: J3, seeded: Seeded, version: strin
 export async function step4FeeMode(j: J3): Promise<void> {
   const [, stored = "1"] = feeTerms().split("|");
   const old = String(Math.max(Number(stored), AUTHORIZATION_VERSION));
-  const before = seedFor(j);
+  const before = seedFor(j, await j.control.now());
   j.picks.push(before);
   await feeMode(j, "One flat fee for each job type");
   const [mode, version = "0"] = feeTerms().split("|");
@@ -322,7 +322,7 @@ export async function step4FeeMode(j: J3): Promise<void> {
   expect(Number(version), "FEE-007: the switch needs a new authorization").toBeGreaterThan(Number(old));
   expect(psql(`SELECT count(*) FROM ops.audit_log WHERE id >= ${String(j.auditFrom)} AND action = 'payments.fee_mode_switched'`)).toBe("1");
   await oldPickRefused(j, before);
-  const after = seedFor(j);
+  const after = seedFor(j, await j.control.now());
   j.picks.push(after);
   await newPickRecordsAuthorization(j, after, version);
   await signInOwner(j.page, keyedUrl());
