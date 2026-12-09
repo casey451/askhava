@@ -13,6 +13,8 @@ import type { Control } from "./fixtures";
 import { deliverSuccess, standInCharges, STAND_IN } from "./j2";
 import { confirmPath, keyedUrl, openAsOwner, psql, seedPick, serve, signIn, stripeCalls, type Seeded, WAITING } from "./keyed";
 import { ownerCode, signInOwner } from "./owner_session";
+import { fixtureAt, seedContact, type JourneyOptions } from "./sentinel_helpers";
+import { contactByPhone, contactOfJob, Inventory } from "./sentinel_inventory";
 import { keyedTextIn } from "./twilio_signature";
 
 /** How a spec works the page: the mouse (`MOUSE`) or the keyboard alone (the a11y spec's). */
@@ -213,9 +215,10 @@ async function businessPage(j: J3): Promise<Page> {
 
 /** Pays a new $25 pick through the Confirm page with a good card until the server waits for Stripe. */
 async function paidPick(j: J3, page: Page): Promise<Seeded> {
-  const seeded = seedPick();
+  const seeded = seedFor(j, await j.control.now());
   j.picks.push(seeded);
   await openAsOwner(page, seeded, "pm_card_visa");
+  await sentinelConfirm(j, page, seeded);
   await page.getByRole("button", { name: "Confirm and pay $25" }).click();
   await expect(page.locator("#confirm-status")).toHaveText(WAITING);
   return seeded;
@@ -262,6 +265,7 @@ async function confirmPage(j: J3, seeded: Seeded): Promise<Page> {
   await serve(page, "pm_card_visa");
   await signIn(page, seeded.owner);
   await page.goto(keyedUrl() + confirmPath(seeded.pick));
+  await sentinelConfirm(j, page, seeded);
   return page;
 }
 
@@ -310,7 +314,7 @@ async function newPickRecordsAuthorization(j: J3, seeded: Seeded, version: strin
 export async function step4FeeMode(j: J3): Promise<void> {
   const [, stored = "1"] = feeTerms().split("|");
   const old = String(Math.max(Number(stored), AUTHORIZATION_VERSION));
-  const before = seedPick();
+  const before = seedFor(j, await j.control.now());
   j.picks.push(before);
   await feeMode(j, "One flat fee for each job type");
   const [mode, version = "0"] = feeTerms().split("|");
@@ -318,7 +322,7 @@ export async function step4FeeMode(j: J3): Promise<void> {
   expect(Number(version), "FEE-007: the switch needs a new authorization").toBeGreaterThan(Number(old));
   expect(psql(`SELECT count(*) FROM ops.audit_log WHERE id >= ${String(j.auditFrom)} AND action = 'payments.fee_mode_switched'`)).toBe("1");
   await oldPickRefused(j, before);
-  const after = seedPick();
+  const after = seedFor(j, await j.control.now());
   j.picks.push(after);
   await newPickRecordsAuthorization(j, after, version);
   await signInOwner(j.page, keyedUrl());
@@ -375,6 +379,7 @@ async function textsStillGo(j: J3): Promise<void> {
 async function pressRefused(j: J3, seeded: Seeded): Promise<Page> {
   const page = await businessPage(j);
   await openAsOwner(page, seeded, "pm_card_visa");
+  await sentinelConfirm(j, page, seeded);
   await j.drive.press(page.getByRole("button", { name: "Confirm and pay $25" }));
   await expect(page.locator("#confirm-status")).toHaveText("We can't take payments right now. Nothing was charged. Try again in a few minutes.");
   expect(await standInCharges(j.page.request, seeded.pick)).toEqual([]);
@@ -402,7 +407,7 @@ export async function step5SafeMode(j: J3): Promise<void> {
   expect(psql(`SELECT count(*) FROM picks.release WHERE pick_id = '${held.pick}'`)).toBe("0");
   expect(psql(`SELECT count(*) FROM core.task WHERE kind = 'payments.held_release' AND payload::text LIKE '%${held.pick}%'`)).not.toBe("0");
   await textsStillGo(j);
-  const refused = seedPick({ at: await j.control.now() });
+  const refused = seedFor(j, await j.control.now());
   j.picks.push(refused);
   const confirm = await pressRefused(j, refused);
   await ageOwnerSession(j.page, 31, "idle");
@@ -473,4 +478,38 @@ export async function byText(j: J3): Promise<void> {
   await submit(j, "Turn homeowner texting on");
   await expect(j.page.locator("#homeowner-texting")).toContainText("Texting to homeowners is on.");
   expect(modeState()).toMatch(/^true\|sms\|/);
+}
+
+/** TD-PRIV-02 (T970): the sentinel run's inventory; absent, every step runs exactly as before. */
+const sentinels = new WeakMap<J3, Inventory>();
+/** `seedPick`'s precondition, with the next distinct fake fixture as its homeowner in a sentinel run. */
+function seedFor(j: J3, at?: string): Seeded {
+  const date = at === undefined ? {} : { at };
+  const run = sentinels.get(j);
+  return run === undefined ? seedPick(date) : seedPick({ ...date, homeowner: seedContact(fixtureAt(run.options.fixtures, j.picks.length)) });
+}
+/** The pre-release checkpoint on a seeded pick's Confirm page, before any press. */
+async function sentinelConfirm(j: J3, page: Page, seeded: Seeded): Promise<void> {
+  const run = sentinels.get(j);
+  if (run === undefined || run.has(seeded.job)) return;
+  run.homeowner(j.picks.indexOf(seeded), contactOfJob(seeded.job), seeded.job);
+  run.business(seeded.business, seeded.job);
+  run.page("card", "business", seeded.business, seeded.job, await page.content());
+  await run.checkpoint("pre-release", [seeded.job]);
+}
+/** The J3 spec's steps with five seeded fake homeowners, then the closing checkpoint after By text. */
+export async function runSentinelJourney(options: JourneyOptions): Promise<void> {
+  const was = before();
+  const j = await begin(options.page, options.control, MOUSE);
+  const inventory = new Inventory(options);
+  sentinels.set(j, inventory);
+  try {
+    for (const step of [step1SignIn, webAndEmail, step2Pause, step3Refund, step4FeeMode, step5SafeMode, step6AuditLog, closingChecks, byText]) await step(j);
+    inventory.bystander(contactByPhone(STOP_PHONE), []);
+    inventory.page("owner-view", "owner", "owner", j.picks[0]?.job ?? "", await j.page.content());
+    await inventory.checkpoint("closing");
+  } finally {
+    sentinels.delete(j);
+    restore(was, j.alert);
+  }
 }
