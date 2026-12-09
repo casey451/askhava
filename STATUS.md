@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T13:46:31Z by runner 0c8c487bf2b3 (actions).
+Updated 2026-12-09T13:47:20Z by runner 0c8c487bf2b3 (actions).
 
 **Building: T532 in progress since 13:33Z; 832 of 968 done; week 60% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 832 of 968 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T532 claimed 13:33Z, lease until 16:38Z; lane 2: T637 claimed 12:52Z, lease until 16:35Z; lane 3: T696 claimed 12:55Z, lease until 16:25Z
+- **Lane:** lane 1: T532 claimed 13:33Z, lease until 16:38Z; lane 3: T696 claimed 12:55Z, lease until 16:25Z
 - **Week:** 60% used, 74.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:39Z, 7 min before this update
+- **Last run:** 13:39Z, 8 min before this update
 - **Keeper:** last ran 13:36Z, next wake 16:27Z
 
 ## Needs attention
@@ -18,9 +18,10 @@ Updated 2026-12-09T13:46:31Z by runner 0c8c487bf2b3 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T637 | site: the /request transcript reflows at 320px (a long link  | MERGE_PENDING | 5 | 54 min | 13:46Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | MERGE_PENDING | 3 | 104 min | 12:28Z | PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs / Spanish lapse t |
 | T695 | E2e seeds (harness): J3's picks dated by the app clock, psql | done | 1 | 52 min | 11:30Z |  |
-| T637 | site: the /request transcript reflows at 320px (a long link  | BLOCKED | 4 | 42 min | 11:15Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
+| T637 | site: the /request transcript reflows at 320px (a long link  | BLOCKED | 4 | 42 min | 11:15Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 1 | 37 min | 10:44Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:362 (T967) / tests/e2e/sentinel_inventory.ts:363 (T970): closing checkpoint scan |
 | T969 | Privacy sentinel: full J3 and J4 journeys | BLOCKED | 1 | 18 min | 10:26Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192- |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | BLOCKED | 2 | 3 min | 09:39Z |  |
@@ -108,8 +109,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T532 (lease until 2026-12-09T16:38:25Z)
-- lane 2: T637 (lease until 2026-12-09T16:35:11Z)
 - lane 3: T696 (lease until 2026-12-09T16:25:25Z)
 
 ## Last usage reading
-- {"task": "T636", "at": "2026-12-09T12:28:22Z", "output_tokens": 23276, "input_tokens": 122, "cache_read_input_tokens": 3356886, "cache_creation_input_tokens": 135033}
+- {"task": "T637", "at": "2026-12-09T13:46:29Z", "cache_creation_input_tokens": 62559, "input_tokens": 29, "cache_read_input_tokens": 330828, "output_tokens": 4681}
