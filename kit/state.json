@@ -154165,6 +154165,11 @@
      "at": "2026-12-09T07:31:43Z",
      "attempt": 5,
      "note": "declare messages per journey; done: j4 fix, verifier redesign, J1/J4 declarations from probe runs; next: J3/J2 probes, decisions, scripts; tests: probes J4 J1 ran (exploratory); turns: 55"
+    },
+    {
+     "at": "2026-12-09T07:42:48Z",
+     "attempt": 5,
+     "note": "validate; done: committed c28945059f, J1 sentinel run green; next: J4/J2 sentinel + e2e_late j4/j1/j2, prehandin; tests: J1 sentinel 1/1 pass; turns: 85"
     }
    ],
    "reason": null,
@@ -166825,7 +166830,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T07:35:59Z",
+ "updated_at": "2026-12-09T07:42:48Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -166923,7 +166928,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "f041c240178bcdc7b4e536c3b02892ccf398d47c",
+ "runner_sha": "c28945059f26d73d9dfbf8dc42a346ca8c05611a",
  "starter": "actions",
  "smoke_runs": [
   {
