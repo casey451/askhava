@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T699",
+ "current": "T968",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -149900,12 +149900,12 @@
     "T696",
     "T697"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "sentinel-j2",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-09T10:06:08Z",
+   "attempt_started_at": "2026-12-09T20:51:22Z",
    "lane": "2",
    "decision_ids": [
     6985,
@@ -149914,33 +149914,7 @@
     6988,
     6989
    ],
-   "progress": [
-    {
-     "at": "2026-12-09T10:09:14Z",
-     "attempt": 1,
-     "note": "spec written; done: sentinel_j2.spec.ts tsc+eslint clean; next: run spec; tests: not run; turns: 16"
-    },
-    {
-     "at": "2026-12-09T10:15:31Z",
-     "attempt": 1,
-     "note": "run spec; done: spec + decision D-6985; next: fix failures, commit, prehandin; tests: 2 pass 1 fail (dirty local DB, rerunning on fresh DB); turns: 40"
-    },
-    {
-     "at": "2026-12-09T10:23:12Z",
-     "attempt": 1,
-     "note": "run spec; done: spec, D-6985, found local build gap (npm run build); next: rerun spec, commit, prehandin; tests: controls 2 pass, journey rerunning; turns: 60"
-    },
-    {
-     "at": "2026-12-09T10:39:20Z",
-     "attempt": 1,
-     "note": "prehandin; done: spec committed, journey passes to closing, closing checkpoint fails in shared helper (keyed-web idle); next: prehandin, report plan gap; tests: 2 pass 1 fail; turns: 80"
-    },
-    {
-     "at": "2026-12-09T10:41:41Z",
-     "attempt": 1,
-     "note": "worker returned PLAN GAP; done: worker; next: reviewer check of gap; tests: not run; turns: 1"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "PLAN GAP: tests/e2e/sentinel_helpers.ts:362 (T967) / tests/e2e/sentinel_inventory.ts:363 (T970): closing checkpoint scanProcesses requires fresh keyed-web log output (sentinel_helpers.ts:197-199, journey_proof.ts:259 \"expected log activity missing\"), but J2 makes no keyed-web request after the last pre-release checkpoint (j2_full.ts:510-546). Fix: let the closing checkpoint accept an idle keyed-web log (allowIdle, as the post-closing scan at sentinel_helpers.ts:371 does), then re-run T968 unchanged. Reviewer confirmed with file:line evidence.\nre-queued after plan fix D-6983: D-6982: T696 lets a checkpoint find keyed-web idle; resume 6ea3851e spec unchanged",
    "history": [
@@ -158175,7 +158149,7 @@
    "input_tokens": 204,
    "cache_creation_input_tokens": 204604
   },
-  "source": "session_reading 2026-12-09T20:16:35Z (week)",
+  "source": "session_reading 2026-12-09T20:48:40Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -168552,8 +168526,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T968": {
-    "estimated_bytes": 711478,
-    "estimated_tokens": 2043358,
+    "estimated_bytes": 714988,
+    "estimated_tokens": 2056007,
     "usage_counting": "message_id",
     "cache_read_input_tokens": 5264108,
     "cache_creation_input_tokens": 128496,
@@ -168644,7 +168618,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T20:49:37Z",
+ "updated_at": "2026-12-09T20:51:35Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -168745,14 +168719,6 @@
  "runner_sha": "8ced1697f508768021823903bdfa342a88e97812",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "5a36aa777ec7b0e1af0e4872d04a35a815c65b2b",
-   "ok": true,
-   "at": "2026-12-09T08:22:42Z",
-   "why": "start routine (ancestry reuse of c7a36e0e71af, 2026-12-09T06:26:28Z)",
-   "reused": "2026-12-09T06:26:28Z",
-   "base": "c7a36e0e71afd5b0678ac63094ed19651cf34f85"
-  },
   {
    "sha": "5a36aa777ec7b0e1af0e4872d04a35a815c65b2b",
    "ok": true,
@@ -168899,24 +168865,31 @@
    "at": "2026-12-09T20:46:02Z",
    "why": "start routine (pre-session)",
    "seconds": 1446
+  },
+  {
+   "sha": "1ad0c186bde36f4438e6eb9bd2032753dc4735ad",
+   "ok": true,
+   "at": "2026-12-09T20:51:22Z",
+   "why": "start routine (background)",
+   "seconds": 2070
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T699 estimated 56k tokens (calibrated); week has 64.9M left (no five-hour budget, D-3056) after 1.1M still running in another lane (session_reading 2026-12-09T20:16:35Z (week)); claimed",
-  "at": "2026-12-09T20:46:02Z",
+  "last": "T968 estimated 2.1M tokens (calibrated); week has 65.9M left (no five-hour budget, D-3056) after 56k still running in another lane (session_reading 2026-12-09T20:48:40Z (week)); claimed",
+  "at": "2026-12-09T20:51:22Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 129092946,
+    "used": 128055527,
     "budget": 194000000,
-    "left": 64907054,
+    "left": 65944473,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 467501042,
-  "projected_finish": "2026-12-26T17:36:49Z"
+  "remaining_estimate": 467483290,
+  "projected_finish": "2026-12-26T17:41:13Z"
  },
  "main_red_history": [
   {
