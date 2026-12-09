@@ -16489,3 +16489,4 @@
 - 2026-12-09T01:27:33Z runner 57b48040a0f7 (actions): {}
 - 2026-12-09T01:27:42Z runner 57b48040a0f7 (manual): {}
 - 2026-12-09T01:28:11Z runner 57b48040a0f7 (actions): {}
+- 2026-12-09T01:28:41Z runner 57b48040a0f7 (actions): {"T970": "QUEUED -> IN_PROGRESS"}; T970 estimated 2.5M tokens (calibrated); week has 89.5M left (no five-hour budget, D-3056) after 466k still running in another lane (session_reading 2026-12-09T01:26:35Z (week)); claimed
