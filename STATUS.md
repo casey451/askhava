@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T13:25:25Z by runner c54721603e6e (actions).
+Updated 2026-12-09T13:30:27Z by runner b004eb0882b4 (actions).
 
-**Building: T637 in progress since 12:52Z; 831 of 968 done; week 59% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T637 in progress since 12:52Z; 832 of 968 done; week 59% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 831 of 968 build tasks (owner gates not counted)
+- **Tasks done:** 832 of 968 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T637 claimed 12:52Z, lease until 16:08Z; lane 3: T696 claimed 12:55Z, lease until 16:25Z
 - **Week:** 59% used, 77.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:23Z, 1 min before this update
+- **Last run:** 13:26Z, 4 min before this update
 - **Keeper:** last ran 13:22Z, next wake 16:11Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-09T13:25:25Z by runner c54721603e6e (actions).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | MERGE_PENDING | 3 | 104 min | 12:28Z | PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs / Spanish lapse t |
-| T695 | E2e seeds (harness): J3's picks dated by the app clock, psql | MERGE_PENDING | 1 | 52 min | 11:30Z |  |
+| T695 | E2e seeds (harness): J3's picks dated by the app clock, psql | done | 1 | 52 min | 11:30Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | BLOCKED | 4 | 42 min | 11:15Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 1 | 37 min | 10:44Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:362 (T967) / tests/e2e/sentinel_inventory.ts:363 (T970): closing checkpoint scan |
 | T969 | Privacy sentinel: full J3 and J4 journeys | BLOCKED | 1 | 18 min | 10:26Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192- |
@@ -65,7 +65,7 @@ Updated 2026-12-09T13:25:25Z by runner c54721603e6e (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 831 of 968
+**Tasks merged (throughput only):** 832 of 968
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -101,7 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 474 of 489 done
+- stage 5: 475 of 489 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
