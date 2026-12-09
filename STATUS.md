@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T07:16:50Z by runner bc6b995aea7b (actions).
+Updated 2026-12-09T07:17:58Z by runner f041c240178b (actions).
 
 **Building: T853 in progress since 06:26Z; 828 of 966 done; week 55% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,10 +8,28 @@ Updated 2026-12-09T07:16:50Z by runner bc6b995aea7b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T853 claimed 06:26Z, lease until 09:57Z; lane 4: T532 claimed 06:49Z, lease until 10:15Z; lane 5: T852 claimed 06:53Z, lease until 10:16Z
 - **Week:** 55% used, 82.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:15Z, 1 min before this update
+- **Last run:** 07:17Z, 0 min before this update
 - **Keeper:** last ran 07:09Z, next wake 10:00Z
 
 ## Needs attention
+- BLOCKED T637: Ci: failure; E2e: failure
+E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)
+NOTICE:  database "askhava_ci_late_1" does not exist, skipping
+late 1: j1_full.spec.ts exit 0 in 83s
+passed 1
+NOTICE:  database "askhava_ci_late_2" does not exist, skipping
+late 2: j1_homeowner.spec.ts exit 0 in 29s
+passed 11
+NOTICE:  database "askhava_ci_late_3" does not exist, skipping
+late 3: j2_full.spec.ts exit 0 in 443s
+passed 1
+NOTICE:  database "askhava_ci_late_4" does not exist, skipping
+late 4: j3_operator.spec.ts exit 0 in 181s
+passed 1
+NOTICE:  database "askhava_ci_late_5" does not exist, skipping
+Ci failed at step: All five jobs passed
+Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure
+##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 9 problem(s) on tasks still to run (+57 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
@@ -19,7 +37,7 @@ Updated 2026-12-09T07:16:50Z by runner bc6b995aea7b (actions).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 4 | 3 min | 06:36Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
-| T637 | site: the /request transcript reflows at 320px (a long link  | MERGE_PENDING | 3 | 56 min | 05:05Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
+| T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 3 | 56 min | 05:05Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T598 | Browser-tamper test, part 4: the three remaining link routes | done | 1 | 81 min | 05:01Z |  |
 | T692 | server and site: the web chat stamps its turns on the compos | done | 1 | 78 min | 04:54Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 3 | 31 min | 03:54Z |  |
