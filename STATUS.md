@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T21:24:58Z by runner 7debe7e69b15 (actions).
+Updated 2026-12-09T21:25:43Z by runner 7debe7e69b15 (actions).
 
 **Building: T968 in progress since 20:51Z; 837 of 971 done; week 65% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 837 of 971 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T968 claimed 20:51Z, lease until 00:09Z; lane 3: T699 claimed 20:46Z, lease until 23:59Z; lane 4: T969 claimed 20:56Z, lease until 00:10Z
+- **Lane:** lane 2: T968 claimed 20:51Z, lease until 00:09Z; lane 4: T969 claimed 20:56Z, lease until 00:10Z
 - **Week:** 65% used, 63.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:22Z, 2 min before this update
+- **Last run:** 21:22Z, 3 min before this update
 - **Keeper:** last ran 21:21Z, next wake 00:01Z
 
 ## Needs attention
@@ -20,6 +20,7 @@ Updated 2026-12-09T21:24:58Z by runner 7debe7e69b15 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T699 | J1 keyboard journey imports the ROC list before its request, | MERGE_PENDING | 1 | 38 min | 21:24Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 3 | 39 min | 20:46Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 | T697 | Ci's E2e job gets 120 minutes, so the sentinel and web-and-e | done | 1 | 44 min | 14:47Z |  |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | done | 4 | 71 min | 14:44Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
@@ -102,8 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T968 (lease until 2026-12-10T00:09:24Z)
-- lane 3: T699 (lease until 2026-12-09T23:59:31Z)
 - lane 4: T969 (lease until 2026-12-10T00:10:46Z)
 
 ## Last usage reading
-- {"task": "T533", "at": "2026-12-09T20:46:02Z", "output_tokens": 53945, "cache_read_input_tokens": 9559763, "input_tokens": 204, "cache_creation_input_tokens": 204604}
+- {"task": "T699", "at": "2026-12-09T21:24:56Z", "cache_read_input_tokens": 375369, "cache_creation_input_tokens": 50962, "output_tokens": 6631, "input_tokens": 34}
