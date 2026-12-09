@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T10:29:01Z by runner 05238113df2b (actions).
+Updated 2026-12-09T10:29:25Z by runner 05238113df2b (actions).
 
 **Building: T968 in progress since 10:06Z; 830 of 967 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-09T10:29:01Z by runner 05238113df2b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T968 claimed 10:06Z, lease until 13:23Z
 - **Week:** 57% used, 78.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:27Z, 1 min before this update
-- **Keeper:** last ran 09:51Z, next wake 15:31Z
+- **Last run:** 10:29Z, 0 min before this update
+- **Keeper:** last ran 10:29Z, next wake 10:49Z
 
 ## Needs attention
 - BLOCKED T969: plan gap reported: PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192-199) requires new log bytes from the active keyed-web process (and worker) at every checkpoint with no allowIdle; sentinel_inventory.ts:363 (T970) always names keyed-web active, which writes no new log lines at many journey steps (D-6923, D-6934). J3 fails at step 4 Confirm-page checkpoint (j3.ts:498), J4 at end of step 1 (j4.ts:251), with "journey proof: expected log activity missing", role=keyed-web active=keyed-web grew=0. No workaround in T969's two spec files without nar; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T969 --plan-fix D-### --reason "..."` (D-2859)
