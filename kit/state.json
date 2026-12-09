@@ -83082,11 +83082,6 @@
    ],
    "progress": [
     {
-     "at": "2026-12-09T20:15:02Z",
-     "attempt": 3,
-     "note": "start; done: applied REPRO spec patch; next: check e2e env, J2 ROC, quote link, keyed-web scan; tests: not run; turns: 10"
-    },
-    {
      "at": "2026-12-09T20:17:51Z",
      "attempt": 3,
      "note": "edit; done: REPRO patch, J2 morning, newest quote link, keyed-web scan; next: e2e_late web spec run; tests: tsc eslint clean; turns: 35"
@@ -83110,6 +83105,11 @@
      "at": "2026-12-09T20:41:46Z",
      "attempt": 3,
      "note": "worker returned PLAN GAP; done: worker; next: reviewer confirms gap; tests: not run; turns: 1"
+    },
+    {
+     "at": "2026-12-09T20:44:59Z",
+     "attempt": 3,
+     "note": "T533 review: webLog gap confirmed; licensing half has a possible owned fix (run J2 before J1)"
     }
    ],
    "last_failure": "PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /request, and request sent before SEND after email-updates answer (unconfirmed whether app or spec is wrong).\nre-queued after plan fix D-6927: D-6922..D-6931 merged (#1968): T533 attempt 3 after T970, T637, T692, T693; resumes a2 WIP",
@@ -168592,7 +168592,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T20:42:41Z",
+ "updated_at": "2026-12-09T20:44:59Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
