@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T01:56:50Z by runner 57b48040a0f7 (actions).
+Updated 2026-12-09T02:04:41Z by runner 57b48040a0f7 (actions).
 
 **Building: T637 in progress since 01:48Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-09T01:56:50Z by runner 57b48040a0f7 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T637 claimed 01:48Z, lease until 04:54Z
 - **Week:** 52% used, 90.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:56Z, 0 min before this update
+- **Last run:** 01:57Z, 7 min before this update
 - **Keeper:** last ran 01:56Z, next wake 04:57Z
 
 ## Needs attention
@@ -21,7 +21,7 @@ Updated 2026-12-09T01:56:50Z by runner 57b48040a0f7 (actions).
 |---|---|---|---|---|---|---|
 | T693 | calls, picks, intake: the who's-calling and missed-call text | MERGE_PENDING | 1 | 92 min | 01:45Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 2 | 9 min | 01:38Z | T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests |
-| T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | MERGE_PENDING | 1 | 52 min | 01:24Z |  |
+| T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | check_failed | 1 | 52 min | 01:24Z | Ci: failure; Checks: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │   │       ├──  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 1 | 68 min | 00:43Z | Ci: failure; Checks: failure; E2e: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 1 | 5 min | 23:37Z |  |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | BLOCKED | 2 | 84 min | 21:17Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
