@@ -4,18 +4,13 @@
   "1": null,
   "2": null,
   "3": null,
-  "4": {
-   "task": "T969",
-   "session": "actions-48393948337",
-   "expires": "2026-12-10T00:10:46Z",
-   "lane": "4"
-  },
+  "4": null,
   "5": null,
   "6": null,
   "7": null,
   "fix": null
  },
- "seq": 16924,
- "runner_sha": "2766ff83b1ff1da4cf0abcda1b17ca2579f87e1b",
+ "seq": 16925,
+ "runner_sha": "0bbc61bd5fed1ff7b1483db0a4639b1f879b00a7",
  "starter": "actions"
 }
