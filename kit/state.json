@@ -154084,7 +154084,7 @@
     "T973",
     "T413"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 4,
    "slug": "sentinel-journey-inventory",
    "type": "harness",
@@ -154098,8 +154098,8 @@
     6937
    ],
    "progress": [],
-   "reason": "plan gap reported: PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link before the carrier fault. The only Quote link source is the 5 p.m. open-cards digest (DigestLink::Quote, app/picks/src/open_cards_run.rs:231; app/server/src/lib.rs:2062), which J4 does not reach without a clock move D-6967 forbids. The card notice (app/quotes/src/card_notices.rs) and pick email (app/messaging/src/business_notices.rs) carry no Quote link; the business portal needs a sign-in J4 never does. Reviewer confirmed (PLAN GAP: CONFIRMED). Findings 1 and 2 are still op; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T970 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link before the carrier fault. The only Quote link source is the 5 p.m. open-cards digest (DigestLink::Quote, app/picks/src/open_cards_run.rs:231; app/server/src/lib.rs:2062), which J4 does not reach without a clock move D-6967 forbids. The card notice (app/quotes/src/card_notices.rs) and pick email (app/messaging/src/business_notices.rs) carry no Quote link; the business portal needs a sign-in J4 never does. Reviewer confirmed (PLAN GAP: CONFIRMED). Findings 1 and 2 are still open. Smallest fix: let J4 wait for the real digest slot in every run, or let sentinel J4 sign the business in and use its portal quote links, with a docs/decisions.md entry, then confirm with scripts/e2e_late.sh j4.spec.ts.",
+   "reason": null,
+   "last_failure": "PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link before the carrier fault. The only Quote link source is the 5 p.m. open-cards digest (DigestLink::Quote, app/picks/src/open_cards_run.rs:231; app/server/src/lib.rs:2062), which J4 does not reach without a clock move D-6967 forbids. The card notice (app/quotes/src/card_notices.rs) and pick email (app/messaging/src/business_notices.rs) carry no Quote link; the business portal needs a sign-in J4 never does. Reviewer confirmed (PLAN GAP: CONFIRMED). Findings 1 and 2 are still open. Smallest fix: let J4 wait for the real digest slot in every run, or let sentinel J4 sign the business in and use its portal quote links, with a docs/decisions.md entry, then confirm with scripts/e2e_late.sh j4.spec.ts.\nre-queued after plan fix D-6973: D-6973 merged (#1989): T970 attempt 5 uses J4's own quote-link setup row and fixes D-6967 findings 1 and 2",
    "history": [
     {
      "attempt": 1,
@@ -154237,6 +154237,19 @@
      "plan_head": "1ca122e36f0525b70b3d35f7242497dd4049c608",
      "plan_then": "d3d6cd52d89449332bff4edcff30795ec82f130498c417f4f31fb762c323dfa6",
      "plan_now": "514ba3239f33e1968a0e545dc00452ac28fd8ce18ec55d2e588a905eb49cc4b1"
+    },
+    {
+     "at": "2026-12-09T07:10:20Z",
+     "reason": "D-6973 merged (#1989): T970 attempt 5 uses J4's own quote-link setup row and fixes D-6967 findings 1 and 2",
+     "by": "manual-02b6b07a67ff",
+     "was": "plan gap reported: PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link before the carrier fault. The only Quote link source is the 5 p.m. open-cards digest (DigestLink::Quote, app/picks/src/open_cards_run.rs:231; app/server/src/lib.rs:2062), which J4 does not reach without a clock move D-6967 forbids. The card notice (app/quotes/src/card_notices.rs) and pick email (app/messaging/src/business_notices.rs) carry no Quote link; the business portal needs a sign-in J4 never does. Reviewer confirmed (PLAN GAP: CONFIRMED). Findings 1 and 2 are still op; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T970 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 4,
+     "plan_fix": "D-6973",
+     "plan_since": "2026-12-09T06:33:18Z",
+     "plan_base": "c7a36e0e71afd5b0678ac63094ed19651cf34f85",
+     "plan_head": "f041c240178bcdc7b4e536c3b02892ccf398d47c",
+     "plan_then": "514ba3239f33e1968a0e545dc00452ac28fd8ce18ec55d2e588a905eb49cc4b1",
+     "plan_now": "c368ff7749cdcac27d6f87b831f0c24d76d8434727d187864a642f127f733d60"
     }
    ],
    "lane": "4",
@@ -166692,7 +166705,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T07:09:29Z",
+ "updated_at": "2026-12-09T07:10:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -166790,8 +166803,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "f24a7ad9191386e832f9adead6cd0faf540d8147",
- "starter": "actions",
+ "runner_sha": "f041c240178bcdc7b4e536c3b02892ccf398d47c",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "944de3d6c5a91398cfa1c385bf4948f870f6d87f",
