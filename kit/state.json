@@ -154088,6 +154088,11 @@
      "at": "2026-12-09T01:36:22Z",
      "attempt": 2,
      "note": "wrap_up; done: D-6922 helper patch committed e8c8742a9a, prehandin green, ally not needed; next: sentinel_inventory.ts and four journey seams (not started); tests: tsc 0 errors, eslint clean; turns: 3"
+    },
+    {
+     "at": "2026-12-09T01:37:23Z",
+     "attempt": 2,
+     "note": "worker returned; done: D-6922 patch committed; next: hand in; tests: prehandin green; turns: 1"
     }
    ],
    "reason": null,
@@ -165800,7 +165805,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T01:36:22Z",
+ "updated_at": "2026-12-09T01:37:23Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
