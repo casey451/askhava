@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T10:47:20Z by runner 6ea3851e2811 (actions).
+Updated 2026-12-09T10:47:42Z by runner 05238113df2b (actions).
 
 **Building: T695 in progress since 10:37Z; 830 of 967 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-09T10:47:20Z by runner 6ea3851e2811 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T695 claimed 10:37Z, lease until 13:37Z; lane 3: T637 claimed 10:33Z, lease until 13:38Z; lane 4: T636 claimed 10:44Z, lease until 13:44Z
 - **Week:** 57% used, 77.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:46Z, 0 min before this update
-- **Keeper:** last ran 10:29Z, next wake 10:49Z
+- **Last run:** 10:47Z, 0 min before this update
+- **Keeper:** last ran 10:47Z, next wake 13:39Z
 
 ## Needs attention
 - BLOCKED T968: plan gap reported: PLAN GAP: tests/e2e/sentinel_helpers.ts:362 (T967) / tests/e2e/sentinel_inventory.ts:363 (T970): closing checkpoint scanProcesses requires fresh keyed-web log output (sentinel_helpers.ts:197-199, journey_proof.ts:259 "expected log activity missing"), but J2 makes no keyed-web request after the last pre-release checkpoint (j2_full.ts:510-546). Fix: let the closing checkpoint accept an idle keyed-web log (allowIdle, as the post-closing scan at sentinel_helpers.ts:371 does), then re-run T968 unchanged. Reviewer confirmed with file:line evidence.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T968 --plan-fix D-### --reason "..."` (D-2859)
