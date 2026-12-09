@@ -1,25 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-09T18:54:02Z by runner cca0ecd96f7b (actions).
+Updated 2026-12-09T19:18:41Z by runner 1ad0c186bde3 (actions).
 
-**Idle since 18:38Z; 836 of 971 done; week 63% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 19:11Z; 837 of 971 done; week 63% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 836 of 971 build tasks (owner gates not counted)
+- **Tasks done:** 837 of 971 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 18:38Z (no task in progress)
+- **Lane:** idle since 19:11Z (no task in progress)
 - **Week:** 63% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:53Z, 0 min before this update
+- **Last run:** 18:54Z, 23 min before this update
 - **Keeper:** last ran 18:54Z, next wake 19:14Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+63 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+64 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T697 | Ci's E2e job gets 120 minutes, so the sentinel and web-and-e | done | 1 | 44 min | 14:47Z |  |
-| T532 | Journeys J1 and J2 full variants, keyboard-only | MERGE_PENDING | 4 | 71 min | 14:44Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
+| T532 | Journeys J1 and J2 full variants, keyboard-only | done | 4 | 71 min | 14:44Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T696 | Sentinel helper (harness): a checkpoint accepts an idle keye | done | 1 | 68 min | 14:04Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | done | 5 | 54 min | 13:46Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | done | 3 | 104 min | 12:28Z | PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs / Spanish lapse t |
@@ -52,7 +52,6 @@ Updated 2026-12-09T18:54:02Z by runner cca0ecd96f7b (actions).
 | T967 | Sentinel primitives: detectors, controls, log capture and fi | done | 2 | 59 min | 20:23Z | Reviewer 2 (head 57689585fb77b04f3c03449144c2ce4336804bd6) still FINDINGS after the fix round. Both round-1 findings fix |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 2 | 32 min | 19:37Z | PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/tw |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | QUEUED | 1 | 24 min | 19:31Z |  |
-| T967 | Sentinel primitives: detectors, controls, log capture and fi | QUEUED | 1 | 56 min | 19:10Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -60,7 +59,7 @@ Updated 2026-12-09T18:54:02Z by runner cca0ecd96f7b (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 466 of 736 (63.3%) · partial 263 · unstarted 7
-**Tasks merged (throughput only):** 836 of 971
+**Tasks merged (throughput only):** 837 of 971
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -96,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 479 of 492 done
+- stage 5: 480 of 492 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
