@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T15:33:43Z by runner 13853856ff30 (actions).
+Updated 2026-12-09T15:43:38Z by runner 13853856ff30 (actions).
 
 **Idle since 15:21Z; 833 of 970 done; week 61% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-09T15:33:43Z by runner 13853856ff30 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 15:21Z (no task in progress)
 - **Week:** 61% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:33Z, 0 min before this update
+- **Last run:** 15:43Z, 0 min before this update
 - **Keeper:** last ran 15:33Z, next wake 21:13Z
 
 ## Needs attention
@@ -57,7 +57,6 @@ Updated 2026-12-09T15:33:43Z by runner 13853856ff30 (actions).
 | T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | done | 2 | 65 min | 18:11Z | Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab. / 1. tests/integration/tests/browse |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | done | 14 | 47 min | 17:22Z | STUCK: j1_full still fails at step 6 ("We can't place the call right now. Calls stop at night and after a daily limit.") |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | BLOCKED | 3 | 27 min | 17:07Z |  |
-| T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | BLOCKED | 1 | 33 min | 15:38Z |  |
 
 ### Plan and harness merges on main
 - none
