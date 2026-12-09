@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T13:38:25Z by runner e7536ff38088 (actions).
+Updated 2026-12-09T13:46:31Z by runner 0c8c487bf2b3 (actions).
 
 **Building: T532 in progress since 13:33Z; 832 of 968 done; week 60% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,12 @@ Updated 2026-12-09T13:38:25Z by runner e7536ff38088 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T532 claimed 13:33Z, lease until 16:38Z; lane 2: T637 claimed 12:52Z, lease until 16:35Z; lane 3: T696 claimed 12:55Z, lease until 16:25Z
 - **Week:** 60% used, 74.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:37Z, 1 min before this update
+- **Last run:** 13:39Z, 7 min before this update
 - **Keeper:** last ran 13:36Z, next wake 16:27Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+61 on DONE tasks); first: T532: stored context_pct 22% but it measures 26%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -57,7 +57,6 @@ Updated 2026-12-09T13:38:25Z by runner e7536ff38088 (actions).
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 2 | 57 min | 15:26Z |  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 13 | 40 min | 15:05Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | QUEUED | 1 | 22 min | 14:13Z |  |
-| T633 | Browser-tamper test, part 2: link-token, homeowner and compl | done | 6 | 62 min | 13:45Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
 
 ### Plan and harness merges on main
 - none
