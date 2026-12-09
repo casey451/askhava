@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T05:06:44Z by runner 97c6f69e3a0c (actions).
+Updated 2026-12-09T05:07:13Z by runner 0e7bec22db73 (actions).
 
-**Building: T637 in progress since 04:09Z; 825 of 966 done; week 55% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 05:05Z; 825 of 966 done; week 55% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 825 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T637 claimed 04:09Z, lease until 07:26Z
+- **Lane:** idle since 05:05Z (no task in progress)
 - **Week:** 55% used, 84.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:05Z, 1 min before this update
+- **Last run:** 05:06Z, 0 min before this update
 - **Keeper:** last ran 05:05Z, next wake 05:25Z
 
 ## Needs attention
@@ -18,11 +18,12 @@ Updated 2026-12-09T05:06:44Z by runner 97c6f69e3a0c (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T637 | site: the /request transcript reflows at 320px (a long link  | MERGE_PENDING | 3 | 56 min | 05:05Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T598 | Browser-tamper test, part 4: the three remaining link routes | MERGE_PENDING | 1 | 81 min | 05:01Z |  |
 | T692 | server and site: the web chat stamps its turns on the compos | MERGE_PENDING | 1 | 78 min | 04:54Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 3 | 31 min | 03:54Z | Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9: / 1. tests/e2e/sentinel_inventory.ts:136-147 expecte |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | MERGE_PENDING | 2 | 53 min | 03:09Z | Ci: failure; Checks: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │   │       ├──  |
-| T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 2 | 57 min | 02:46Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
+| T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 2 | 57 min | 02:46Z |  |
 | T693 | calls, picks, intake: the who's-calling and missed-call text | done | 1 | 92 min | 01:45Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 2 | 9 min | 01:38Z |  |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | check_failed | 1 | 52 min | 01:24Z |  |
@@ -105,7 +106,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T637 (lease until 2026-12-09T07:26:45Z)
 
 ## Last usage reading
-- {"task": "T598", "at": "2026-12-09T05:01:42Z", "input_tokens": 221, "cache_read_input_tokens": 8429024, "output_tokens": 74064, "cache_creation_input_tokens": 278477}
+- {"task": "T637", "at": "2026-12-09T05:05:47Z", "cache_read_input_tokens": 482812, "output_tokens": 4969, "cache_creation_input_tokens": 59989, "input_tokens": 35}
