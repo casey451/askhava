@@ -149914,7 +149914,13 @@
     6988,
     6989
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-09T20:52:56Z",
+     "attempt": 2,
+     "note": "run spec; done: branch has attempt-1 spec and D-6985; next: e2e_late sentinel_j2; tests: not run; turns: 5"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: tests/e2e/sentinel_helpers.ts:362 (T967) / tests/e2e/sentinel_inventory.ts:363 (T970): closing checkpoint scanProcesses requires fresh keyed-web log output (sentinel_helpers.ts:197-199, journey_proof.ts:259 \"expected log activity missing\"), but J2 makes no keyed-web request after the last pre-release checkpoint (j2_full.ts:510-546). Fix: let the closing checkpoint accept an idle keyed-web log (allowIdle, as the post-closing scan at sentinel_helpers.ts:371 does), then re-run T968 unchanged. Reviewer confirmed with file:line evidence.\nre-queued after plan fix D-6983: D-6982: T696 lets a checkpoint find keyed-web idle; resume 6ea3851e spec unchanged",
    "history": [
@@ -168618,7 +168624,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T20:52:14Z",
+ "updated_at": "2026-12-09T20:52:56Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -168716,7 +168722,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "8ced1697f508768021823903bdfa342a88e97812",
+ "runner_sha": "bedca68ef2b69a1b2be1ec52265d294507597596",
  "starter": "actions",
  "smoke_runs": [
   {
