@@ -12,7 +12,8 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { axeScan, expect, open, test, WIDTHS } from "./fixtures";
 
-const DOMAIN = (JSON.parse(readFileSync("app/core/data/brand.json", "utf8")) as { domain: string }).domain;
+const BRAND = JSON.parse(readFileSync("app/core/data/brand.json", "utf8")) as { display_name: string; domain: string };
+const DOMAIN = BRAND.domain;
 const LINK = `https://${DOMAIN}/q/${"0123456789abcdef".repeat(4)}`;
 const WORD = "m".repeat(90);
 
@@ -22,11 +23,11 @@ const OLD_RULE = `ol:has(> .said-ours, > .said-hers) { grid-template-columns: no
 
 /** Puts the transcript in the page as request.html writes it, before the chat form. */
 async function addTranscript(page: Page): Promise<void> {
-  await page.locator("form.form-card").evaluate((form, [link, word]: [string, string]) => {
+  await page.locator("form.form-card").evaluate((form, [name, link, word]: [string, string, string]) => {
     const ol = document.createElement("ol");
     ol.id = "transcript";
     const lines: [string, string][] = [
-      ["said-ours", `Laftly: Reply anytime. Your quote link: ${link}`],
+      ["said-ours", `${name}: Reply anytime. Your quote link: ${link}`],
       ["said-hers", `You: ${word}`],
     ];
     for (const [cls, text] of lines) {
@@ -36,7 +37,7 @@ async function addTranscript(page: Page): Promise<void> {
       ol.append(li);
     }
     form.before(ol);
-  }, [LINK, WORD]);
+  }, [BRAND.display_name, LINK, WORD]);
 }
 
 /** The page's sideways overflow and the widest item's overflow past its list, in pixels. */
