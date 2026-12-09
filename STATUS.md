@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T05:57:54Z by runner 1ca122e36f05 (actions).
+Updated 2026-12-09T06:22:25Z by runner 1ca122e36f05 (actions).
 
 **Idle since 05:55Z; 827 of 966 done; week 55% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-09T05:57:54Z by runner 1ca122e36f05 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 05:55Z (no task in progress)
 - **Week:** 55% used, 84.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:57Z, 0 min before this update
+- **Last run:** 06:18Z, 3 min before this update
 - **Keeper:** last ran 05:57Z, next wake 06:17Z
 
 ## Needs attention
@@ -54,7 +54,6 @@ Updated 2026-12-09T05:57:54Z by runner 1ca122e36f05 (actions).
 | T974 | The runner's WIP guard matches tamper only as a whole word,  | done | 1 | 45 min | 09:53Z |  |
 | T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 1 | 52 min | 09:10Z |  |
 | T973 | Each late e2e journey runs on its own database and clock in  | done | 3 | 49 min | 07:59Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
-| T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 2 | 49 min | 06:17Z |  |
 
 ### Plan and harness merges on main
 - none
