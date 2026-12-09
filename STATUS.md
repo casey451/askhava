@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T21:10:46Z by runner 0bbc61bd5fed (actions).
+Updated 2026-12-09T21:20:52Z by runner 1ad0c186bde3 (actions).
 
-**Building: T968 in progress since 20:51Z; 837 of 971 done; week 64% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T968 in progress since 20:51Z; 837 of 971 done; week 65% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 837 of 971 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T968 claimed 20:51Z, lease until 00:09Z; lane 3: T699 claimed 20:46Z, lease until 23:59Z; lane 4: T969 claimed 20:56Z, lease until 00:10Z
-- **Week:** 64% used, 63.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:10Z, 0 min before this update
+- **Week:** 65% used, 63.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 21:18Z, 2 min before this update
 - **Keeper:** last ran 20:49Z, next wake 21:09Z
 
 ## Needs attention
@@ -50,8 +50,6 @@ Updated 2026-12-09T21:10:46Z by runner 0bbc61bd5fed (actions).
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | check_failed | 1 | 52 min | 01:24Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 1 | 68 min | 00:43Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 1 | 5 min | 23:37Z |  |
-| T532 | Journeys J1 and J2 full variants, keyboard-only | BLOCKED | 2 | 84 min | 21:17Z |  |
-| T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 4 | 89 min | 21:17Z |  |
 
 ### Plan and harness merges on main
 - none
