@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T697",
+ "current": "T533",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -83067,12 +83067,12 @@
     "T694",
     "T697"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "journeys-web-email",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-08T19:04:45Z",
+   "attempt_started_at": "2026-12-09T20:06:58Z",
    "decision_ids": [
     6910,
     6911,
@@ -83080,28 +83080,7 @@
     6913,
     6914
    ],
-   "progress": [
-    {
-     "at": "2026-12-08T19:07:54Z",
-     "attempt": 2,
-     "note": "fix round; done: findings 1 and 4 fixed in spec, tsc/eslint clean; next: run spec, decisions, commit, PLAN GAP for 2 and 3; tests: not run; turns: 12"
-    },
-    {
-     "at": "2026-12-08T19:32:09Z",
-     "attempt": 2,
-     "note": "hand-in; done: findings 1 and 4 fixed, transcript corrections, D-6912, committed d13e1899ac, prehandin green; next: report PLAN GAP j1_full.ts j2_full.ts; tests: spec 7 pass 2 fail (journeys); turns: "
-    },
-    {
-     "at": "2026-12-08T19:34:14Z",
-     "attempt": 2,
-     "note": "worker returned PLAN GAP; done: spec fixes 1 and 4 committed d13e1899ac; next: reviewer confirms gap, then --after plan_gap; tests: spec 7 pass 2 fail; turns: n/a"
-    },
-    {
-     "at": "2026-12-08T19:36:07Z",
-     "attempt": 2,
-     "note": "reviewing T533 plan gap claim on j1_full/j2_full private proof markers"
-    }
-   ],
+   "progress": [],
    "last_failure": "PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /request, and request sent before SEND after email-updates answer (unconfirmed whether app or spec is wrong).\nre-queued after plan fix D-6927: D-6922..D-6931 merged (#1968): T533 attempt 3 after T970, T637, T692, T693; resumes a2 WIP",
    "history": [
     {
@@ -83175,7 +83154,8 @@
      "plan_then": "c050f0383e46f77476ce9a7951349185de17f740ae817e63a59604e999d954cd",
      "plan_now": "3c743abfbac3d759233f8d89e83bb88ba58fcc1084cfb84c20d5c0f92e991fb9"
     }
-   ]
+   ],
+   "lane": "4"
   },
   {
    "id": "T532",
@@ -158117,7 +158097,7 @@
    "output_tokens": 5192,
    "cache_creation_input_tokens": 40173
   },
-  "source": "session_reading 2026-12-09T13:59:27Z (week)",
+  "source": "session_reading 2026-12-09T20:00:00Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -168354,8 +168334,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T533": {
-    "estimated_bytes": 923318,
-    "estimated_tokens": 1083277,
+    "estimated_bytes": 939781,
+    "estimated_tokens": 1092946,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 381749,
     "input_tokens": 301,
@@ -168582,7 +168562,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T20:01:56Z",
+ "updated_at": "2026-12-09T20:12:38Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -168683,14 +168663,6 @@
  "runner_sha": "8ced1697f508768021823903bdfa342a88e97812",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "f24a7ad9191386e832f9adead6cd0faf540d8147",
-   "ok": true,
-   "at": "2026-12-09T06:49:23Z",
-   "why": "start routine (ancestry reuse of c7a36e0e71af, 2026-12-09T06:26:28Z)",
-   "reused": "2026-12-09T06:26:28Z",
-   "base": "c7a36e0e71afd5b0678ac63094ed19651cf34f85"
-  },
   {
    "sha": "f24a7ad9191386e832f9adead6cd0faf540d8147",
    "ok": true,
@@ -168839,24 +168811,31 @@
    "why": "start routine (background)",
    "seconds": 2100,
    "timed_out": true
+  },
+  {
+   "sha": "1ad0c186bde36f4438e6eb9bd2032753dc4735ad",
+   "ok": true,
+   "at": "2026-12-09T20:06:58Z",
+   "why": "start routine (background)",
+   "seconds": 1669
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T697 estimated 222k tokens (calibrated); week has 71.3M left (no five-hour budget, D-3056) after 2.7M still running in another lane (session_reading 2026-12-09T13:59:27Z (week)); claimed",
-  "at": "2026-12-09T14:03:29Z",
+  "last": "T533 estimated 1.1M tokens (calibrated); week has 68.0M left (no five-hour budget, D-3056) (session_reading 2026-12-09T20:00:00Z (week)); claimed",
+  "at": "2026-12-09T20:06:58Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 122688260,
+    "used": 126000000,
     "budget": 194000000,
-    "left": 71311740,
+    "left": 68000000,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 471312220,
-  "projected_finish": "2026-12-26T14:12:17Z"
+  "remaining_estimate": 467483290,
+  "projected_finish": "2026-12-26T16:56:49Z"
  },
  "main_red_history": [
   {
