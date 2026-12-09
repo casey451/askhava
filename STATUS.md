@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-09T07:23:45Z by runner 585a1c2ee82a (actions).
+Updated 2026-12-09T07:23:57Z by runner 585a1c2ee82a (actions).
 
 **Building: T970 in progress since 07:17Z; 828 of 966 done; week 56% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 828 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T970 claimed 07:17Z, lease until 10:22Z; lane 2: T853 claimed 06:26Z, lease until 09:57Z; lane 4: T532 claimed 06:49Z, lease until 10:15Z
+- **Lane:** lane 1: T970 claimed 07:17Z, lease until 10:22Z; lane 4: T532 claimed 06:49Z, lease until 10:15Z
 - **Week:** 56% used, 81.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 07:23Z, 0 min before this update
 - **Keeper:** last ran 07:21Z, next wake 07:41Z
@@ -36,6 +36,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T853 | Journey J2 variants: both channels, reminder and lapse, the  | MERGE_PENDING | 5 | 56 min | 07:23Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 1 | 24 min | 07:18Z | Reviewer after fix round (head bc6b995aea7bc975d34f47106b33e5bd572f08d5) still FINDINGS: / A. tests/e2e/j1_full_variants |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 4 | 3 min | 06:36Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 3 | 56 min | 05:05Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
@@ -50,7 +51,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 1 | 68 min | 00:43Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 1 | 5 min | 23:37Z |  |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | BLOCKED | 2 | 84 min | 21:17Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
-| T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 4 | 89 min | 21:17Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
+| T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 4 | 89 min | 21:17Z |  |
 | T967 | Sentinel primitives: detectors, controls, log capture and fi | done | 2 | 59 min | 20:23Z | Reviewer 2 (head 57689585fb77b04f3c03449144c2ce4336804bd6) still FINDINGS after the fix round. Both round-1 findings fix |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 2 | 32 min | 19:37Z | PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/tw |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | QUEUED | 1 | 24 min | 19:31Z |  |
@@ -125,8 +126,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T970 (lease until 2026-12-09T10:22:38Z)
-- lane 2: T853 (lease until 2026-12-09T09:57:37Z)
 - lane 4: T532 (lease until 2026-12-09T10:15:03Z)
 
 ## Last usage reading
-- {"task": "T852", "at": "2026-12-09T07:18:09Z", "input_tokens": 288, "cache_creation_input_tokens": 309012, "cache_read_input_tokens": 10239803, "output_tokens": 79546}
+- {"task": "T853", "at": "2026-12-09T07:23:02Z", "cache_creation_input_tokens": 95971, "input_tokens": 63, "output_tokens": 12581, "cache_read_input_tokens": 1260306}
