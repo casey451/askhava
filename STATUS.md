@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T11:18:28Z by runner 00007bec8445 (actions).
+Updated 2026-12-09T11:19:26Z by runner 158a6c7e946e (actions).
 
 **Building: T695 in progress since 10:37Z; 830 of 968 done; week 58% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-09T11:18:28Z by runner 00007bec8445 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T695 claimed 10:37Z, lease until 13:52Z; lane 4: T636 claimed 10:44Z, lease until 14:04Z
 - **Week:** 58% used, 77.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:18Z, 0 min before this update
-- **Keeper:** last ran 10:57Z, next wake 13:41Z
+- **Last run:** 11:19Z, 0 min before this update
+- **Keeper:** last ran 11:19Z, next wake 11:39Z
 
 ## Needs attention
 - BLOCKED T637: no model evidence found; a run without evidence fails
