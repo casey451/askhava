@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T01:41:09Z by runner 57b48040a0f7 (actions).
+Updated 2026-12-09T01:45:06Z by runner ed0e99413950 (actions).
 
 **Building: T693 in progress since 00:12Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-09T01:41:09Z by runner 57b48040a0f7 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T693 claimed 00:12Z, lease until 04:07Z
 - **Week:** 52% used, 89.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:40Z, 0 min before this update
+- **Last run:** 01:41Z, 3 min before this update
 - **Keeper:** last ran 01:41Z, next wake 02:01Z
 
 ## Needs attention
 - BLOCKED T970: over budget: T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests/e2e/sentinel_inventory.ts, sentinel seams in j1_full/j2_full/j3/j4, pre-release and closing checkpoints. Notes: runSentinel lists every SMS/email since journey start per checkpoint, so each checkpoint must list all of them; J2 needs two pre-release checkpoints (pay, decline) plus closing; closing contacts must cover every fixture (J1 1, J2 2, J3 5, J4 4); zip_question/trade_question are intake outbox template IDs (app/intake/src/order.rs); release_notice emails need a releas; split the task or fix the plan, then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -55,7 +55,6 @@ Updated 2026-12-09T01:41:09Z by runner 57b48040a0f7 (actions).
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 3 | 37 min | 03:29Z |  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 10 | 44 min | 02:38Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | QUEUED | 2 | 15 min | 02:38Z |  |
-| T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 1 | 33 min | 01:41Z |  |
 
 ### Plan and harness merges on main
 - none
