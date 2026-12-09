@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T10:10:42Z by runner 05238113df2b (actions).
+Updated 2026-12-09T10:15:31Z by runner 05238113df2b (actions).
 
 **Building: T969 in progress since 10:07Z; 830 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 830 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T969 claimed 10:07Z, lease until 13:09Z; lane 2: T968 claimed 10:06Z, lease until 13:09Z
+- **Lane:** lane 1: T969 claimed 10:07Z, lease until 13:09Z; lane 2: T968 claimed 10:06Z, lease until 13:15Z
 - **Week:** 57% used, 78.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:09Z, 0 min before this update
+- **Last run:** 10:10Z, 4 min before this update
 - **Keeper:** last ran 09:51Z, next wake 15:31Z
 
 ## Needs attention
@@ -96,7 +96,6 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 | T413 | J4 waits for its own call-back before checking the digest, a | done | 3 | 47 min | 11:33Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
 | T851 | Journey J2 full core: business sign-up through charge and st | done | 9 | 72 min | 11:27Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 11 | 22 min | 10:30Z |  |
-| T560 | The pick code step never puts the typed code back in the pag | done | 1 | 64 min | 10:11Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -148,7 +147,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T969 (lease until 2026-12-09T13:09:54Z)
-- lane 2: T968 (lease until 2026-12-09T13:09:14Z)
+- lane 2: T968 (lease until 2026-12-09T13:15:31Z)
 
 ## Last usage reading
 - {"task": "T636", "at": "2026-12-09T09:39:23Z", "cache_read_input_tokens": 272262, "output_tokens": 7081, "cache_creation_input_tokens": 47368, "input_tokens": 24}
