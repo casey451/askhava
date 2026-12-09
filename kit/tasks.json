@@ -16992,7 +16992,12 @@
     "T840",
     "T863",
     "T956",
-    "T973"
+    "T973",
+    "T970",
+    "T637",
+    "T692",
+    "T693",
+    "T694"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -17042,13 +17047,20 @@
     "D-6772",
     "D-6794",
     "D-6827",
-    "D-6861"
+    "D-6861",
+    "D-6922",
+    "D-6923",
+    "D-6924",
+    "D-6925",
+    "D-6926",
+    "D-6927",
+    "D-6932"
    ],
    "cites": [],
    "budget": {
     "files": 1,
     "lines": 500,
-    "context_pct": 8
+    "context_pct": 24
    },
    "checks": [
     "Ci",
@@ -17057,7 +17069,7 @@
    ],
    "branch": "claude/task/T533-journeys-web-email",
    "prompt": "kit/prompts/T533.md",
-   "acceptance": "D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-17/j1_j2_web_email.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-17/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M11: require T956 email-capable stand-in; read the actual email code for the stored conversation address, prove positive email Verify start and successful check and wrong-code refusal, zero new homeowner Verify SMS for this pick, scoped separately from earlier phone ownership and J2 record-phone checks, zero carrier texts. Keep T863\u2019s no extra email ask and channel/digest binding. M12: no additional keyboard-only full run in T533; T532 owns keyboard parity. Rendered main after every navigation/form answer and transcript after each homeowner turn, exact D-4258 copied list and source equality check, all planted fail/pass controls; fetched HTML alone is insufficient. Drain earlier due sends deterministically before baseline; capture queued and delivered global and journey-scoped deltas, prove worker active by actual expected fake emails/quotes, assert no new relevant queued or delivered carrier texts and preserve global no-text delta. Axe at all three widths; no duplicate core or driver. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6827: start from ChatGPT's `docs/handoff/drafts/IMPL-BL/j1_j2_web_email.spec.ts.txt` instead of the TESTS-17 draft; read `NOTES.md.txt` and `run-results.md` first. It typechecks and lints clean against the IMPL-BG and IMPL-BF cores. Its T955 closing proof for the web-and-email channel is partial: complete it from the landed core helpers, and report a PLAN GAP if a needed helper is private."
+   "acceptance": "D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-17/j1_j2_web_email.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-17/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M11: require T956 email-capable stand-in; read the actual email code for the stored conversation address, prove positive email Verify start and successful check and wrong-code refusal, zero new homeowner Verify SMS for this pick, scoped separately from earlier phone ownership and J2 record-phone checks, zero carrier texts. Keep T863\u2019s no extra email ask and channel/digest binding. M12: no additional keyboard-only full run in T533; T532 owns keyboard parity. Rendered main after every navigation/form answer and transcript after each homeowner turn, exact D-4258 copied list and source equality check, all planted fail/pass controls; fetched HTML alone is insufficient. Drain earlier due sends deterministically before baseline; capture queued and delivered global and journey-scoped deltas, prove worker active by actual expected fake emails/quotes, assert no new relevant queued or delivered carrier texts and preserve global no-text delta. Axe at all three widths; no duplicate core or driver. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6827: start from ChatGPT's `docs/handoff/drafts/IMPL-BL/j1_j2_web_email.spec.ts.txt` instead of the TESTS-17 draft; read `NOTES.md.txt` and `run-results.md` first. It typechecks and lints clean against the IMPL-BG and IMPL-BF cores. Its T955 closing proof for the web-and-email channel is partial: complete it from the landed core helpers, and report a PLAN GAP if a needed helper is private. D-6927 (attempt 3, after the local repro in Ci's order, `docs/handoff/drafts/T533-REPRO/NOTES.md`; read it first): attempts 1 and 2 failed on causes outside this spec, now fixed by predecessors: the shared helpers (T970, D-6922), the 320px reflow on `/request` (T637, D-6924), the web chat's clock (T692, D-6925) and the who's-calling text queued for a web-only request (T693, D-6926). Continue from attempt 2's spec: if the branch the runner prepared does not hold it, run `git fetch origin claude/wip/T533-a2` and `git checkout d13e1899ac7364da56046cb84d875c929aabbddf -- tests/e2e/j1_j2_web_email.spec.ts` before anything else. Then apply `docs/handoff/drafts/T533-REPRO/T533-spec.patch.txt` (+17 -6: `j1.webActivity(j, undefined)`, `j2.pay(j, DRIVE, j2.PICKED_ON_PAGE)`, the worker-only `logs()`, the name-and-address answer with no comma, `dropClientIp(page)` before `j1.pay`), writing D-6923 where it says `D-####`. This spec's own remaining work: (d) J2's Confirm needs the business's latest ROC check under 24 hours old at the app clock (`app/picks/src/confirm.rs:195` to `:219`) and the journey moves the clock about 27 hours past sign-up: keep the journey inside 24 hours, or let the real daily ROC run refresh the check before Confirm as `j1_full.importRoc` does; never rewind the clock and never write a licensing row by SQL. (e) a quote link can be issued again, which revokes the older token (`app/jobs/src/quote_token.rs:1` to `:9`): read the newest delivered `/q/` link just before each use. D-6923: the keyed-web log has no line inside these journeys' request spans, so its positive capture is narrowed (residual T958); in its place, at each journey's end, read the keyed-web log from the journey's start boundary to its end (same file and run as `logBoundary`) and assert it holds none of her name, address, phone (digits, with and without +1) or email, with one planted line proving the scan fails; log the residual in `docs/decisions.md` naming T958. The J2 HOLD, Away, BUSY and PAUSE links were not reached in the repro: drive them now under M02's narrowing rule. Keep every assertion that failed in the repro exactly as it is: the axe `incomplete` check at 320px, no card sent before SEND, zero queued and zero delivered carrier texts. Prove it with `scripts/e2e_late.sh j1_j2_web_email.spec.ts`, then `scripts/e2e_late.sh j1_full.spec.ts j2_full.spec.ts`. If any of T637's, T692's or T693's defects still shows, stop with a `PLAN GAP:` naming the file and line; never relax the check."
   },
   {
    "id": "T532",
@@ -17072,7 +17084,8 @@
     "T222",
     "T536",
     "T851",
-    "T973"
+    "T973",
+    "T694"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -17112,13 +17125,15 @@
     "D-6440",
     "D-6771",
     "D-6827",
-    "D-6861"
+    "D-6861",
+    "D-6931",
+    "D-6932"
    ],
    "cites": [],
    "budget": {
     "files": 1,
     "lines": 600,
-    "context_pct": 7
+    "context_pct": 22
    },
    "checks": [
     "Ci",
@@ -17127,7 +17142,7 @@
    ],
    "branch": "claude/task/T532-journeys-full-keyboard",
    "prompt": "kit/prompts/T532.md",
-   "acceptance": "D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-16/j_full_keyboard.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-16/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M13: use T222\u2019s exported keyboard Driver; Q4 permits real editing/native-control keys solely to enter or correct values. Enumerate retained, prefilled and native fields on landed forms, navigate by keyboard, assert focus and exact final replacement values, wrong then correct code and rejected then corrected quote. No locator.fill, direct focus, JS assignment, mouse fallback or dropped parity case. M06: close the separate decline/HOLD job with T851\u2019s no-charge closer, preserving paid close; no cross-job reconciliation. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6827: start from ChatGPT's `docs/handoff/drafts/IMPL-BL/j_full_keyboard.spec.ts.txt` instead of the TESTS-16 draft; read `NOTES.md.txt` and `run-results.md` first. It typechecks and lints clean against the IMPL-BG and IMPL-BF cores, and delegates to the core keyboard `Driver`."
+   "acceptance": "D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-16/j_full_keyboard.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-16/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M13: use T222\u2019s exported keyboard Driver; Q4 permits real editing/native-control keys solely to enter or correct values. Enumerate retained, prefilled and native fields on landed forms, navigate by keyboard, assert focus and exact final replacement values, wrong then correct code and rejected then corrected quote. No locator.fill, direct focus, JS assignment, mouse fallback or dropped parity case. M06: close the separate decline/HOLD job with T851\u2019s no-charge closer, preserving paid close; no cross-job reconciliation. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6827: start from ChatGPT's `docs/handoff/drafts/IMPL-BL/j_full_keyboard.spec.ts.txt` instead of the TESTS-16 draft; read `NOTES.md.txt` and `run-results.md` first. It typechecks and lints clean against the IMPL-BG and IMPL-BF cores, and delegates to the core keyboard `Driver`. D-6931 (attempt 3, overseer): attempt 2's work is done except reviewer 2's two findings on head b21c5500a5. Continue from it: if the branch the runner prepared does not hold it, run `git fetch origin claude/wip/T532-a2` and `git checkout b21c5500a58061cb2445c85428d49546b4a289b1 -- tests/a11y/j_full_keyboard.spec.ts docs/decisions.md` first. Then: (1) in `tests/a11y/j_full_keyboard.spec.ts` (about :204-216) drop the `agency_record` insert, because J1's `importRoc` already imports ROC100001 (`tests/fixtures/license_source/roc` line 2), unless a run shows it is needed, in which case keep it and say why in the doc comment with the failing line; remove the doc comment's claim that J1's newer list lacks ROC100001; keep only the Active check dated by the app clock. (2) Make D-6921's entry in `docs/decisions.md` describe only that app-clock check (drop the clause about J1's ROC list). Run it as Ally does (`npx playwright test --config tests/a11y/playwright.config.ts`, one invocation, so its journeys share one database and clock), then prehandin and prehandin --ally (attempt 2 stopped on budget before --ally). Change nothing else."
   },
   {
    "id": "T104",
@@ -40604,7 +40619,8 @@
    "tests": [],
    "decisions": [
     "D-6333",
-    "D-6794"
+    "D-6794",
+    "D-6923"
    ],
    "cites": [],
    "budget": {
@@ -40619,7 +40635,7 @@
    ],
    "branch": "claude/task/T958-journey-sentry-ai-capture",
    "prompt": "kit/prompts/T958.md",
-   "acceptance": "Both positive captures and planted leaks fail/pass correctly; missing/truncated capture fails, no real network; rerun full journeys and close recorded residuals. Fake data only; all existing assertions and Ci/Twin/Ally stay intact."
+   "acceptance": "Both positive captures and planted leaks fail/pass correctly; missing/truncated capture fails, no real network; rerun full journeys and close recorded residuals. Fake data only; all existing assertions and Ci/Twin/Ally stay intact. D-6923: T533's web-and-email J1 and J2 have no positive keyed-web log marker (the web binary logs no line inside a web chat, quote page, pick or portal request span) and scan that log negatively only; close it here with a real journey-attributable web-log line (a probe carrying the journey's request ID, or one request-scoped line with no personal data) and the positive-first capture, or keep Gate C blocked."
   },
   {
    "id": "T959",
@@ -40993,7 +41009,8 @@
     "D-6239",
     "D-6433",
     "D-6440",
-    "D-6693"
+    "D-6693",
+    "D-6930"
    ],
    "cites": [],
    "budget": {
@@ -41008,14 +41025,14 @@
    ],
    "branch": "claude/task/T975-web-chat-challenge-generation",
    "prompt": "kit/prompts/T975.md",
-   "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w01_identity_race.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w01_identity_race.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w02_try_reservation.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w02_try_reservation.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w03_challenge_lifecycle.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w03_challenge_lifecycle.rs`; all assertions and controls remain, including exact counts. D-6239: unchanged copied lines excluded from budget.lines; all corrections/new test and product lines count. If signatures or fixtures changed upstream, adapt only plumbing, never expected safe outcomes; obtain explicit plan ruling for a real spec conflict. W01\u2013W03: all 15 original cases pass (10 previously red, 5 controls); run barrier races at least three times. Test failed/ambiguous send, provider error, retry after expiry, same-number resend, final correct try/replay, exact expiry boundary and no mixed contact/request state or unauthorized suppression/consent/vault/outbox effects. Prove no new text consent or ordinary SMS on web-only flow; preserve T901 age bar and retention/deletion behavior. Refresh SQLx metadata by repo workflow; migrate populated old rows fail-closed (invalidate unverified legacy challenges; never infer proof). Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded). Run the copied tests unchanged before the fix and record the reds; record any changed baseline result honestly (main 3cb8aef is historical, before T801); do not manufacture a red. If an upstream interface prevents compilation, record that and obtain a bounded plumbing-only adaptation, retaining all safety assertions and controls. D-6342: authoritative migration filename is `migrations/0226_intake_web_chat_challenge.sql`; any other number in this entry is history."
+   "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w01_identity_race.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w01_identity_race.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w02_try_reservation.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w02_try_reservation.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w03_challenge_lifecycle.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w03_challenge_lifecycle.rs`; all assertions and controls remain, including exact counts. D-6239: unchanged copied lines excluded from budget.lines; all corrections/new test and product lines count. If signatures or fixtures changed upstream, adapt only plumbing, never expected safe outcomes; obtain explicit plan ruling for a real spec conflict. W01\u2013W03: all 15 original cases pass (10 previously red, 5 controls); run barrier races at least three times. Test failed/ambiguous send, provider error, retry after expiry, same-number resend, final correct try/replay, exact expiry boundary and no mixed contact/request state or unauthorized suppression/consent/vault/outbox effects. Prove no new text consent or ordinary SMS on web-only flow; preserve T901 age bar and retention/deletion behavior. Refresh SQLx metadata by repo workflow; migrate populated old rows fail-closed (invalidate unverified legacy challenges; never infer proof). Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded). Run the copied tests unchanged before the fix and record the reds; record any changed baseline result honestly (main 3cb8aef is historical, before T801); do not manufacture a red. If an upstream interface prevents compilation, record that and obtain a bounded plumbing-only adaptation, retaining all safety assertions and controls. D-6342: authoritative migration filename is `migrations/0226_intake_web_chat_challenge.sql`; any other number in this entry is history. D-6930 (Fable, PF10E T975-1; D-6758's rule): carry the SID through a new `CodeStep` method with a provided default body (for example `send_sid`: call `send`, answer `None`), overridden only by `ChatCodes` in `app/server/src/chat_codes.rs`; never change the signature of `CodeStep::send` or of `send_code` (26 fakes implement them)."
   },
   {
    "id": "T976",
    "slug": "web-chat-browser-admission",
    "title": "Web chat: browser ownership and pre-code admission (W04\u2013W05)",
    "goal": "Plan change D-6342 (CR-WEBCHAT, confirmed on main 3cb8aef): Bind each route-created chat on its first admitted POST to a digest of the trusted guard's stable browser proof (ChatCsrf derived from cookie, never posted token alone); compare before lookup side effects, read/scrub, code, opt-out, vault or dispatch. Missing proof/unknown or mismatched existing session refuses without effects; first message may create a new independently bound session, but number/check must not create one. Same-browser tabs work; copied identifier is not portable; expire the unverified binding after 1h from first admission and verified binding after 24h from verification (no sliding renewal; expiry starts a new chat), revoke on close/purge; do not reset T901 bars or delete required retention records. Keep identifier stable within live binding (W04 controls); the pre-session cookie has no Max-Age, and loss of that cookie or a portal-session cookie changing ChatCsrf starts a fresh chat. Never transfer ownership on mismatch. Store digest only; unbound legacy route rows require fresh verification, no silent claim. Use durable separate trusted-IP 10 new sessions per clock hour and 10 pre-code message turns per session lifetime; atomically reserve before scrub/expensive work or creation, no GET debit; count duplicate delivery only once if safe and no extra work; refuse absent trusted IP in Environment::Live; in every non-live environment use one shared missing-IP bucket (never trust posted IP). Use separate namespaces from SEC-014 and T950 send caps; enforce across workers and concurrent last permits. Preserve emergency/age/STOP safety and valid verified opt-out independently of pre-code cap; no bypass to expensive work. Leave field-size work to T980; keep existing 64 KiB guard. Use the owned site API file only for any necessary admission interface exports; keep existing ChatKeys test seam compatible. Maintain existing home carry, CSRF and no-store. No raw input in errors/logs. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim.",
-   "type": "build",
+   "type": "harness",
    "phase": 2,
    "stage": "6",
    "module": null,
@@ -41066,7 +41083,9 @@
     "migrations/0227_intake_web_chat_browser_admission.sql",
     "tests/integration/tests/webchat_w04_bearer_binding.rs",
     "tests/integration/tests/webchat_w05_admission.rs",
-    "app/site/src/api.rs"
+    "app/site/src/api.rs",
+    "app/server/tests/home_request_box.rs",
+    "tests/integration/tests/web_chat_photos.rs"
    ],
    "reads": [
     "app/portals/src/session.rs",
@@ -41083,13 +41102,14 @@
     "D-6342",
     "D-6239",
     "D-6433",
-    "D-6440"
+    "D-6440",
+    "D-6929"
    ],
    "cites": [],
    "budget": {
-    "files": 8,
+    "files": 10,
     "lines": 600,
-    "context_pct": 30
+    "context_pct": 43
    },
    "checks": [
     "Ci",
@@ -41098,7 +41118,7 @@
    ],
    "branch": "claude/task/T976-web-chat-browser-admission",
    "prompt": "kit/prompts/T976.md",
-   "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w04_bearer_binding.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w04_bearer_binding.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w05_admission.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w05_admission.rs`; all assertions and controls remain, including exact counts. D-6239: unchanged copied lines excluded from budget.lines; all corrections/new test and product lines count. If signatures or fixtures changed upstream, adapt only plumbing, never expected safe outcomes; obtain explicit plan ruling for a real spec conflict. All 8 W04\u2013W05 cases pass (3 formerly red, 5 controls); W04 cross-cookie and W05 trusted-IP assembled route proof is additionally required in T979. Verify no side effect for mismatch, independent IP, concurrency, 1h/24h expiry, cookie loss and portal-session token rotation, restart/multi-tab, GET with no debit, 10/11 sessions per trusted IP per clock hour, 10/11 pre-code lifetime turns, hour rollover, non-live shared missing-IP bucket and live refusal; preserve independent 64 KiB guard. Existing CSRF, no-store, keyboard/accessibility and age/opt-out tests pass. Do not use a posted token as browser proof. Tests injecting trusted extensions remain site-boundary tests, not full HTTP proof. Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded). Run the copied tests unchanged before the fix and record the reds; record any changed baseline result honestly (main 3cb8aef is historical, before T801); do not manufacture a red. If an upstream interface prevents compilation, record that and obtain a bounded plumbing-only adaptation, retaining all safety assertions and controls. D-6342: authoritative migration filename is `migrations/0227_intake_web_chat_browser_admission.sql`; any other number in this entry is history."
+   "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w04_bearer_binding.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w04_bearer_binding.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w05_admission.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w05_admission.rs`; all assertions and controls remain, including exact counts. D-6239: unchanged copied lines excluded from budget.lines; all corrections/new test and product lines count. If signatures or fixtures changed upstream, adapt only plumbing, never expected safe outcomes; obtain explicit plan ruling for a real spec conflict. All 8 W04\u2013W05 cases pass (3 formerly red, 5 controls); W04 cross-cookie and W05 trusted-IP assembled route proof is additionally required in T979. Verify no side effect for mismatch, independent IP, concurrency, 1h/24h expiry, cookie loss and portal-session token rotation, restart/multi-tab, GET with no debit, 10/11 sessions per trusted IP per clock hour, 10/11 pre-code lifetime turns, hour rollover, non-live shared missing-IP bucket and live refusal; preserve independent 64 KiB guard. Existing CSRF, no-store, keyboard/accessibility and age/opt-out tests pass. Do not use a posted token as browser proof. Tests injecting trusted extensions remain site-boundary tests, not full HTTP proof. Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded). Run the copied tests unchanged before the fix and record the reds; record any changed baseline result honestly (main 3cb8aef is historical, before T801); do not manufacture a red. If an upstream interface prevents compilation, record that and obtain a bounded plumbing-only adaptation, retaining all safety assertions and controls. D-6342: authoritative migration filename is `migrations/0227_intake_web_chat_browser_admission.sql`; any other number in this entry is history. D-6929 (Fable, PF10E T976-1 and T976-2): this task is `harness` and also owns `app/server/tests/home_request_box.rs` and `tests/integration/tests/web_chat_photos.rs`, only to bind each fixture's chat to its browser before the existing steps: `verified_then_live` posts the chat's first message through `app` with its `cookie` and `token` before `start_chat`, `send_code` and `check_code`; `photo_kit` posts a first message through the kit's page route before `step_nine`. No assertion, count or control in either file changes; `/request/photos` is inside the binding check."
   },
   {
    "id": "T980",
@@ -41142,7 +41162,8 @@
     "D-6342",
     "D-6239",
     "D-6433",
-    "D-6440"
+    "D-6440",
+    "D-6928"
    ],
    "cites": [],
    "budget": {
@@ -41157,7 +41178,7 @@
    ],
    "branch": "claude/task/T980-web-chat-field-limits",
    "prompt": "kit/prompts/T980.md",
-   "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w06_field_limits.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w06_field_limits.rs`; keep all assertions and controls. D-6239 excludes only unchanged copied lines from budget.lines. All six W06 cases pass (3 historical reds, 3 controls); prove 1000 accepted and 1001 refused for ASCII and Unicode, large below-body-cap input refused before scrub/DB, bounded transcript output and parser memory, independent 64 KiB guard, accessible errors and no side effects. Preserve all W04/W05, age/consent, CSRF and home-carry proofs. Fake data/providers only; no raw input in logs; no weakened tests. Full Ci, Twin and Ally pass. Run the copied tests unchanged before the fix and record the reds; record any changed baseline result honestly (main 3cb8aef is historical, before T801); do not manufacture a red. If an upstream interface prevents compilation, record that and obtain a bounded plumbing-only adaptation, retaining all safety assertions and controls."
+   "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w06_field_limits.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w06_field_limits.rs`; keep all assertions and controls. D-6239 excludes only unchanged copied lines from budget.lines. All six W06 cases pass (3 historical reds, 3 controls); prove 1000 accepted and 1001 refused for ASCII and Unicode, large below-body-cap input refused before scrub/DB, bounded transcript output and parser memory, independent 64 KiB guard, accessible errors and no side effects. Preserve all W04/W05, age/consent, CSRF and home-carry proofs. Fake data/providers only; no raw input in logs; no weakened tests. Full Ci, Twin and Ally pass. Run the copied tests unchanged before the fix and record the reds; record any changed baseline result honestly (main 3cb8aef is historical, before T801); do not manufacture a red. If an upstream interface prevents compilation, record that and obtain a bounded plumbing-only adaptation, retaining all safety assertions and controls. D-6928 (Fable, PF10E T980-1): an over-limit message or home carry is refused before scrub, database or provider work with the accessible error (A11Y-030), and the chat box is refilled with its first 1,000 characters, escaped, as `refill` does today (`app/site/src/chat.rs:572` to `:580`); nothing is stored, logged or added to the transcript, and she must send again. That is neither silent truncation (the error says it was too long and nothing was accepted) nor an echo of the raw oversized input (at most 1,000 characters go back). `app/server/tests/home_request_box.rs:250` to `:262` stays unchanged and green; this task does not own it."
   },
   {
    "id": "T977",
@@ -59849,7 +59870,8 @@
    "module": null,
    "deps": [
     "T222",
-    "T973"
+    "T973",
+    "T694"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -59890,13 +59912,14 @@
     "D-6575",
     "D-6763",
     "D-6826",
-    "D-6861"
+    "D-6861",
+    "D-6932"
    ],
    "cites": [],
    "budget": {
     "files": 1,
     "lines": 450,
-    "context_pct": 6
+    "context_pct": 17
    },
    "checks": [
     "Ci",
@@ -60030,7 +60053,8 @@
     "T547",
     "T567",
     "T579",
-    "T973"
+    "T973",
+    "T694"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -60084,7 +60108,8 @@
     "D-6826",
     "D-6861",
     "D-6915",
-    "D-6916"
+    "D-6916",
+    "D-6932"
    ],
    "cites": [],
    "budget": {
@@ -60099,7 +60124,7 @@
    ],
    "branch": "claude/task/T853-journey-j2-variants",
    "prompt": "kit/prompts/T853.md",
-   "acceptance": "`docs/handoff/drafts/T853.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (853-01): T920 gives the keyed binary and worker a fake business sending number; business texting is turned on only through the served owner control and restored after. D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-16/j2_full_variants.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-16/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M08: two legitimate eligible businesses submit actual distinct quotes; drive first pick and lapse worker, observe remaining quote notice/number, send signed inbound 1 YES, assert actual new pick\u2019s business/status and first pick expired/unreleased, close both outcomes. M09: verify landed T301/T164 form exposes legitimate handyman certification; if present, exercise it on every quote and prove unchecked refusal. If absent, narrow only LIC-036 certification, log residual in docs/decisions.md and name T959. D-6650 (Fable): the served form has no certification box and `check_quote` refuses an unticked handyman quote before the cap, and `handyman` is the only no-license construction-type category, so in stage 5 prove only that a handyman $1,000.00 quote through the served form is refused and zero quotes are stored (do not assert the reason), and log a residual naming T959 for LIC-036 certification and the handyman cap pair ($1,000.00 refused naming the limit, $999.99 accepted); never direct POST of invisible field or seeded certification. M10: pin actual notice start on app clock with at least one business hour left, assert exact due and no reminder one tick before, then real single reminder to expected recipient and Confirm; cover business-hours rollover when needed. Read actual launch/category activation and join dates, assert eligible waived ledger and one release, late $75 charge and release; retain FEE-036 no-card Confirm and respect landed T929 fingerprint rules without forcing a card or claiming shared-card regression. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6575 (AUDIT-1): the TESTS-16 `j2_full_variants.spec.ts` draft seeds one candidate and throws an unconditional `PLAN GAP` after the lapse checks; use the landed multi-candidate helper for two real quotes, the actual lapse and `1 YES` repick (D-6333); if the helper is still absent, that is a `PLAN GAP:` with the owner, never an invented quote. D-6772: the draft's anchors drifted; locate by name (`acceptAuthorization` `tests/e2e/j2.ts:131`, `callsTo` `:194`, `deliverSuccess` `:184`; `in_free_win_window`, `app/payments/src/free_wins.rs`; `lapse`, `app/picks/src/confirm_reminders.rs`). D-6826: start from ChatGPT's `docs/handoff/drafts/IMPL-BK/j2_full_variants.spec.ts.txt` instead of the TESTS-16 draft; read `NOTES.md.txt` and `run-results.md` first. It typechecks and lints clean against T851's IMPL-BF core. For the seed-only variants, use the proof `baseline` that T851 exports from `tests/e2e/j2_full.ts`, and judge each of the NOTES gaps by the goal. D-6915: attempt 3 (16.1M tokens, WIP `claude/wip/T853-a3` 17143af) stopped at the budget before re-running its fixes. The overseer reproduced the spec locally through `scripts/e2e_late.sh j2_full_variants.spec.ts` and wrote `docs/handoff/drafts/T853-a3/T853-fix.patch.txt` (only `tests/e2e/j2_full_variants.spec.ts`). With it, TXT-035/036, PICK-037, LIC-019, FEE-012 and FEE-010 pass. The causes it fixes: `seed()`'s missing comma after `v AS (...)`; the Confirm code goes by email (SEC-004, D-3562), so `confirmReview` reads it for `b.email`; a `seedTime()` that moves the clock into 8 a.m. to 4 p.m. Arizona before each seed, so the license check is fresh; the fake surname renamed so it doesn't match a column name in the dump; `closeMail` waits for the \"is confirmed\" email; FEE-012 asserts the optional card hint and an unticked save box (the $0 Confirm offers a card save on purpose; log this in D-6895); PICK-046's quote numbering. Attempt 4 continues from the WIP, applies the patch as its own commit (`git apply --exclude=docs/decisions.md`), and leaves the PICK-046 cell out: D-6916 moves it to T636 (a product bug), and the file header names it so. Then it runs the whole spec through `scripts/e2e_late.sh`, prehandin and `--ally`, and hands in. The reviewer makes no commits (D-6892)."
+   "acceptance": "`docs/handoff/drafts/T853.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (853-01): T920 gives the keyed binary and worker a fake business sending number; business texting is turned on only through the served owner control and restored after. D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-16/j2_full_variants.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-16/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M08: two legitimate eligible businesses submit actual distinct quotes; drive first pick and lapse worker, observe remaining quote notice/number, send signed inbound 1 YES, assert actual new pick\u2019s business/status and first pick expired/unreleased, close both outcomes. M09: verify landed T301/T164 form exposes legitimate handyman certification; if present, exercise it on every quote and prove unchecked refusal. If absent, narrow only LIC-036 certification, log residual in docs/decisions.md and name T959. D-6650 (Fable): the served form has no certification box and `check_quote` refuses an unticked handyman quote before the cap, and `handyman` is the only no-license construction-type category, so in stage 5 prove only that a handyman $1,000.00 quote through the served form is refused and zero quotes are stored (do not assert the reason), and log a residual naming T959 for LIC-036 certification and the handyman cap pair ($1,000.00 refused naming the limit, $999.99 accepted); never direct POST of invisible field or seeded certification. M10: pin actual notice start on app clock with at least one business hour left, assert exact due and no reminder one tick before, then real single reminder to expected recipient and Confirm; cover business-hours rollover when needed. Read actual launch/category activation and join dates, assert eligible waived ledger and one release, late $75 charge and release; retain FEE-036 no-card Confirm and respect landed T929 fingerprint rules without forcing a card or claiming shared-card regression. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6575 (AUDIT-1): the TESTS-16 `j2_full_variants.spec.ts` draft seeds one candidate and throws an unconditional `PLAN GAP` after the lapse checks; use the landed multi-candidate helper for two real quotes, the actual lapse and `1 YES` repick (D-6333); if the helper is still absent, that is a `PLAN GAP:` with the owner, never an invented quote. D-6772: the draft's anchors drifted; locate by name (`acceptAuthorization` `tests/e2e/j2.ts:131`, `callsTo` `:194`, `deliverSuccess` `:184`; `in_free_win_window`, `app/payments/src/free_wins.rs`; `lapse`, `app/picks/src/confirm_reminders.rs`). D-6826: start from ChatGPT's `docs/handoff/drafts/IMPL-BK/j2_full_variants.spec.ts.txt` instead of the TESTS-16 draft; read `NOTES.md.txt` and `run-results.md` first. It typechecks and lints clean against T851's IMPL-BF core. For the seed-only variants, use the proof `baseline` that T851 exports from `tests/e2e/j2_full.ts`, and judge each of the NOTES gaps by the goal. D-6915: attempt 3 (16.1M tokens, WIP `claude/wip/T853-a3` 17143af) stopped at the budget before re-running its fixes. The overseer reproduced the spec locally through `scripts/e2e_late.sh j2_full_variants.spec.ts` and wrote `docs/handoff/drafts/T853-a3/T853-fix.patch.txt` (only `tests/e2e/j2_full_variants.spec.ts`). With it, TXT-035/036, PICK-037, LIC-019, FEE-012 and FEE-010 pass. The causes it fixes: `seed()`'s missing comma after `v AS (...)`; the Confirm code goes by email (SEC-004, D-3562), so `confirmReview` reads it for `b.email`; a `seedTime()` that moves the clock into 8 a.m. to 4 p.m. Arizona before each seed, so the license check is fresh; the fake surname renamed so it doesn't match a column name in the dump; `closeMail` waits for the \"is confirmed\" email; FEE-012 asserts the optional card hint and an unticked save box (the $0 Confirm offers a card save on purpose; log this in D-6895); PICK-046's quote numbering. Attempt 4 continues from the WIP, applies the patch as its own commit (`git apply --exclude=docs/decisions.md`), and leaves the PICK-046 cell out: D-6916 moves it to T636 (a product bug), and the file header names it so. Then it runs the whole spec through `scripts/e2e_late.sh`, prehandin and `--ally`, and hands in. The reviewer makes no commits (D-6892). D-6932 (attempt 5, overseer): attempt 4's work is complete and was handed in as PR #1966 (head e7fe1ae47d90ae27e059f5ce4d3e69a3b561ccc8); Ci's E2e job was cancelled only by its 30-minute limit, with 4 of 5 `j2_full_variants` tests passed and none failed (run 48163695452). T694 raised the limit. Continue on the same task branch: merge `main` into it, change no test, run `scripts/e2e_late.sh j2_full_variants.spec.ts` once to confirm all 5 pass, then hand in. If a test fails, report it with its failing line; never loosen a check."
   },
   {
    "id": "T636",
@@ -68427,7 +68452,7 @@
    "id": "T970",
    "slug": "sentinel-journey-inventory",
    "title": "Sentinel journey seams and strict checkpoint inventory",
-   "goal": "Add minimal test-only sentinel seams to the four core journey helpers (`tests/e2e/j1_full.ts`, `j2_full.ts`, `j3.ts`, `j4.ts`), keeping every existing default, call and assertion unchanged. Add `tests/e2e/sentinel_inventory.ts` with the strict per-checkpoint inventory that T967's `sentinel_helpers.ts` requires before closure: pending jobs at the no-release boundary; contacts with authorized readback of each fake field; expected outbox records by template, recipient and subject, derived from the journey's own steps and never from observed messages; releases read from the real release record; and a reader for persisted owner-disclosure authorization (the release row, or the help or callback record), never a caller callback. All checkpoint queries are read-only fixed SQL with validated ID variables, and never print a canary, secret or query output. Never fake a journey step, mint a token or rewind the clock.",
+   "goal": "Add minimal test-only sentinel seams to the four core journey helpers (`tests/e2e/j1_full.ts`, `j2_full.ts`, `j3.ts`, `j4.ts`), keeping every existing default, call and assertion unchanged. Add `tests/e2e/sentinel_inventory.ts` with the strict per-checkpoint inventory that T967's `sentinel_helpers.ts` requires before closure: pending jobs at the no-release boundary; contacts with authorized readback of each fake field; expected outbox records by template, recipient and subject, derived from the journey's own steps and never from observed messages; releases read from the real release record; and a reader for persisted owner-disclosure authorization (the release row, or the help or callback record), never a caller callback. All checkpoint queries are read-only fixed SQL with validated ID variables, and never print a canary, secret or query output. Never fake a journey step, mint a token or rewind the clock. Plan change D-6922 (Fable, from T533's local repro): this task also applies `docs/handoff/drafts/T533-REPRO/T533-helpers.patch.txt` to `tests/e2e/j1_full.ts` and `tests/e2e/j2_full.ts` (49 added lines, every default unchanged; read `docs/handoff/drafts/T533-REPRO/NOTES.md` first): `webActivity(j, marker | undefined)` with the keyed-web log capture in `capturePreRelease` and `paidProof` skipped only when the marker is `undefined`; `openBusiness` reads only the sign-in email and the Verify code sent on this visit (the member's texting line, else Verify's email channel); `pay(j, drive, picked = PICKED)` and the exported `PICKED_ON_PAGE`. Write D-6922 where the patch says `D-####`. The SMS journeys call none of it and run as before.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -68477,13 +68502,19 @@
     "D-6828",
     "D-6829",
     "D-6831",
-    "D-6861"
+    "D-6861",
+    "D-6922",
+    "D-6948",
+    "D-6955",
+    "D-6967"
    ],
    "cites": [],
    "budget": {
     "files": 5,
-    "lines": 600,
-    "context_pct": 18
+    "lines": 660,
+    "context_pct": 31,
+    "attempt_turns": 150,
+    "attempt_tokens": 16000000
    },
    "checks": [
     "Ci",
@@ -68492,7 +68523,7 @@
    ],
    "branch": "claude/task/T970-sentinel-journey-inventory",
    "prompt": "kit/prompts/T970.md",
-   "acceptance": "D-6829: T968, T969 and T120 build on this task. Each core journey runs unchanged without the sentinel, and full main and late e2e plus a11y late pass unchanged. With the sentinel, each journey supplies a pre-release and a closing `Checkpoint` whose inventory matches the actual records one to one; a planted missing or extra record, a wrong recipient, or a release without persisted proof fails closure. If J3 has no served masked-call step on the claim base for T941's event deltas, stop with a PLAN GAP; never fabricate one. Start from the journey-file hunks of `docs/handoff/drafts/IMPL-BM/T967.patch.txt` and `docs/handoff/drafts/IMPL-BN/T967-round2.patch.txt`, and read both folders' `run-results.md` and `NOTES.md.txt` first. Fake numbers only in `+192855501xx`, unused by any other spec (D-6799). D-6831: also start from `docs/handoff/drafts/IMPL-BN2/sentinel_inventory.draft.ts.txt`, the journey-specific checkpoint code moved out of T967, for `sentinel_inventory.ts`."
+   "acceptance": "D-6829: T968, T969 and T120 build on this task. Each core journey runs unchanged without the sentinel, and full main and late e2e plus a11y late pass unchanged. With the sentinel, each journey supplies a pre-release and a closing `Checkpoint` whose inventory matches the actual records one to one; a planted missing or extra record, a wrong recipient, or a release without persisted proof fails closure. If J3 has no served masked-call step on the claim base for T941's event deltas, stop with a PLAN GAP; never fabricate one. Start from the journey-file hunks of `docs/handoff/drafts/IMPL-BM/T967.patch.txt` and `docs/handoff/drafts/IMPL-BN/T967-round2.patch.txt`, and read both folders' `run-results.md` and `NOTES.md.txt` first. Fake numbers only in `+192855501xx`, unused by any other spec (D-6799). D-6831: also start from `docs/handoff/drafts/IMPL-BN2/sentinel_inventory.draft.ts.txt`, the journey-specific checkpoint code moved out of T967, for `sentinel_inventory.ts`. D-6922: with the helper patch in, `scripts/e2e_late.sh j1_full.spec.ts j2_full.spec.ts` passes (the overseer's helper ran both green with it on main dc28d19); T533 imports `webActivity` and `PICKED_ON_PAGE` from this task's merged helpers. D-6948 (overseer, attempt 2; attempt 1's confirmed PLAN GAP): J3 has no masked-call step by the spec (`docs/test-design.md:97` to `:103`, J3 steps 1 to 6: sign-in, trade pause, refund, fee mode, safe mode, audit log), so the masked-call stop condition above does not apply and is not a gap: J3's checkpoints carry no masked-call record and T941's deltas are only J3's STOP opt-out and confirmation counts. Masked-call evidence comes only from the journeys that serve a call. Never add or fake a call step in J3. Attempt 1 applied D-6922's helper patch but left no WIP: apply it again first. D-6955 (overseer, attempt 3; attempt 2 stopped over budget): attempt 2's worker started two Explore subagents, and their turns count toward the attempt's worker budget (`runner/budget.py`, D-6110), so the reading reached wrap_up at 100 turns six minutes in, with only the D-6922 helper patch committed (e8c8742a9a, the a2 WIP). Attempt 3 resumes from that WIP with the helper patch already in, starts no subagents of its own (it reads the drafts and the journey files itself; the facts attempt 2 gathered are in its last failure), and has `budget.attempt_turns` 150. Scope, ownership and acceptance are otherwise unchanged. D-6967 (overseer, attempt 4; attempt 3 stopped over budget at 19.2M worker tokens with reviewer findings on head 58a5b722b2, the a3 WIP): attempt 4 resumes that WIP and fixes exactly the reviewer's three findings, nothing else. (1) `expectedDeliveries` (`sentinel_inventory.ts:136-147`) no longer turns observed sent outbox rows into expectations: each journey declares, from its own steps, the exact list of messages it sends (template, recipient kind and ID, subjects) for every homeowner and business recipient in J1 to J4, and closure fails on any sent row not in that list or any listed message with no sent row. (2) `plantedControls` adds a control in which the journey's own business, on a job that is not pending, carries a released-view disclosure with no persisted release proof, and it must fail in the release-proof check, not earlier as pending. (3) `j4.ts` `deliveredQuoteLinks` moves no clock: it takes each quote link from a delivery or page the unchanged J4 already produces before the carrier fault; if none exists, stop with a PLAN GAP naming the step rather than advance the clock in sentinel runs only. The worker starts no subagents (D-6955), and `budget.attempt_tokens` is 16M."
   },
   {
    "id": "T968",
@@ -68609,7 +68640,8 @@
     "D-6693",
     "D-6828",
     "D-6829",
-    "D-6861"
+    "D-6861",
+    "D-6948"
    ],
    "cites": [],
    "budget": {
@@ -68624,7 +68656,7 @@
    ],
    "branch": "claude/task/T969-sentinel-j3-j4",
    "prompt": "kit/prompts/T969.md",
-   "acceptance": "Complete J3 and J4 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J3/J4 coverage, aggregate closure is T120. Actual operator portal session, safe mode/STOP, recovery and authorized owner views, with T941 event deltas; run full J3 including required masking and closing checks. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. Actual served J4 outage/fallback, vendor faults and retry/late refund as the landed J4 requires; use the unchanged helper, preserve recovery and ledger assertions, scan exact recipient boundaries, no manufactured state. A leak or failing journey assertion is reported as Critical for a plan change; never narrow a scan or change code here. Ahead-written tests (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_j3.spec.ts.txt` and `docs/handoff/drafts/TESTS-23/sentinel_j4.spec.ts.txt` are ChatGPT's TESTS-23 drafts of the two owned specs; red on main only on the missing T967/T119 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). Check them against the goal and correct only toward the spec. D-6693 (GROK-PF2): \"relevant logs/Sentry ... clean\" means the server logs. Sentry envelope and AI-input capture is T958's (`tests/e2e/journey_proof.ts:5`), and T958 runs after this task; name it as the residual and add no Sentry stub. D-6828: start from ChatGPT's `docs/handoff/drafts/IMPL-BM/sentinel_j3.spec.ts.txt` and `sentinel_j4.spec.ts.txt` on T967's landed seams; read `docs/handoff/drafts/IMPL-BM/run-results.md` first. If J3 has no served masked-call step for the T941 deltas, report a PLAN GAP; never fabricate one."
+   "acceptance": "Complete J3 and J4 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J3/J4 coverage, aggregate closure is T120. Actual operator portal session, safe mode/STOP, recovery and authorized owner views, with T941 event deltas; run full J3 including required masking and closing checks. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. Actual served J4 outage/fallback, vendor faults and retry/late refund as the landed J4 requires; use the unchanged helper, preserve recovery and ledger assertions, scan exact recipient boundaries, no manufactured state. A leak or failing journey assertion is reported as Critical for a plan change; never narrow a scan or change code here. Ahead-written tests (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_j3.spec.ts.txt` and `docs/handoff/drafts/TESTS-23/sentinel_j4.spec.ts.txt` are ChatGPT's TESTS-23 drafts of the two owned specs; red on main only on the missing T967/T119 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). Check them against the goal and correct only toward the spec. D-6693 (GROK-PF2): \"relevant logs/Sentry ... clean\" means the server logs. Sentry envelope and AI-input capture is T958's (`tests/e2e/journey_proof.ts:5`), and T958 runs after this task; name it as the residual and add no Sentry stub. D-6828: start from ChatGPT's `docs/handoff/drafts/IMPL-BM/sentinel_j3.spec.ts.txt` and `sentinel_j4.spec.ts.txt` on T967's landed seams; read `docs/handoff/drafts/IMPL-BM/run-results.md` first. If J3 has no served masked-call step for the T941 deltas, report a PLAN GAP; never fabricate one. D-6948: J3 has no masked-call step by the spec (`docs/test-design.md:97` to `:103`); its sentinel spec scans no masked-call surface and T941's deltas are its STOP counts only. That is not a PLAN GAP."
   },
   {
    "id": "T971",
@@ -68929,6 +68961,227 @@
    "branch": "claude/task/T994-pick-email-confirm-link",
    "prompt": "kit/prompts/T994.md",
    "acceptance": "New cases in `business_notices.rs`: two Confirm-and-billing members of one business get different Confirm links in their pick-notice emails, and a backup address gets its member's link; member A's link is refused for member B, for another pick and after the \"Accept by\" end; the emergency template carries the link the same way; a send whose link cannot be minted sends no email; no log line holds the link or its token; the text path is unchanged; the body's fee sentence shows the right introduction fee for each job size, from the fee source, English in production, with Spanish proven at template render for each fee tier and with no fee, and \"tap Confirm\" alone when no fee is due; `notice_recipients` pairs each mailbox with its member in `notice_addresses`' order (D-3176's first place) and `notice_addresses` returns identical lists; an unmatched mailbox gets no email; \"Can't take it\" is still in the email; in `business_notices.rs` and `confirm_reminders_sent.rs` only setup changes plus the single PICK-037 subject-and-opening assertion (stricter, never looser), every other existing test passing unchanged (D-6440); two Opus review rounds. D-6517: an UNTESTED implementation draft written ahead (ChatGPT IMPL-S2): `docs/handoff/drafts/IMPL-S/S2/T994.patch.txt` (notes `NOTES-S2.md.txt`); never run here; the goal and acceptance win over it; a starting point, not proof. D-6575 (AUDIT-1): the IMPL-S2 patch creates `tests/integration/tests/pick_email_confirm.rs`, which D-6517 dropped; port those cases into the owned `business_notices.rs` and never create the separate file. D-6683 (attempt 1 plan gap, reviewer-confirmed): T994 also owns `app/messaging/src/tests/template_registry.rs` solely to add `(\"job_type\", \"Plumbing\")`, `(\"town\", \"Lake Havasu City\")` and `(\"fee\", \"75\")` to its fixed `VALUES` list (fake data) so `every_kind_has_both_languages_and_begins_ask_hava` renders `pick_notice_email` and `pick_notice_email_free`; nothing else there changes. Continue from `claude/wip/T994-a1` (f833056fa8: code and owned tests green); then run clippy, the crate tests and docs. D-6692 (attempt 2 plan gap, reviewer-confirmed): `app/intake/src/tests/intake_timeouts.rs` keeps a second copy of the registry's fixed `VALUES` list (lines 64 to 75, used by `td_int_08_no_template_is_a_hold_text`); T994 also owns it solely to add the same three fake values there, nothing else. The overseer ran every other test that renders all templates on attempt 2's head (`claude/wip/T994-a2` 3c15e522e1): intake, picks, quotes and messaging libs, `signup_screens`, `help_start`, `update_email_sends` and security `notice_addresses` all pass, and only this list was missing them. Continue from that head."
+  },
+  {
+   "id": "T637",
+   "slug": "request-transcript-reflow",
+   "title": "site: the /request transcript reflows at 320px (a long link no longer widens the page)",
+   "goal": "Plan change D-6924 (Fable; found by T533's local repro, `docs/handoff/drafts/T533-REPRO/NOTES.md`, finding (a)). At 320px the `/request` page scrolls sideways once the transcript holds an unbreakable token (WCAG 1.4.10, A11Y-008): the transcript `ol` is a grid (`app/site/static/site.css:721`) whose one track grows to its widest item's min-content, and the TXT-032 web line shows the full quote link as text (`https://<domain>/q/<64 hex>`), so every `li` is about 852px wide in a 280px list and axe reports color-contrast `incomplete` on every `.said-ours` (A11Y-001). Fix it in `site.css` only, on the transcript's own selectors (`:721` and `:722`): the track may not grow past the list (`grid-template-columns: minmax(0, 1fr)` or `min-width: 0` on the items) and a long token wraps (`overflow-wrap: anywhere`). No template, wording or other page changes; the stylesheet stays inside WEB-030's size caps. The doubled \"<brand>: <brand_short>:\" at the start of each reply (`app/site/templates/request.html:60`) is not this task's: D-6924 defers it to stage 6.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T990",
+    "T801",
+    "T973"
+   ],
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-sonnet-5-5",
+   "review_areas": [
+    "accessibility"
+   ],
+   "owns": [
+    "app/site/static/site.css",
+    "tests/a11y/request_transcript_reflow.spec.ts"
+   ],
+   "reads": [
+    "docs/spec/accessibility.md",
+    "docs/spec/website.md",
+    "docs/code-docs.md",
+    "tests/a11y/request_first_screen.spec.ts",
+    "tests/a11y/reflow_spacing.spec.ts"
+   ],
+   "requirements": [
+    "A11Y-008",
+    "A11Y-001"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6924"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 120,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T637-request-transcript-reflow",
+   "prompt": "kit/prompts/T637.md",
+   "acceptance": "New `tests/a11y/request_transcript_reflow.spec.ts`, fake data only: on the served `/request` page at 320, 768 and 1280px, with a transcript put into the page in the browser exactly as `request.html:57` to `:62` writes it (`ol` with `.said-ours` and `.said-hers` items; one of ours holding `https://laftly.com/q/` plus 64 hex characters read from the brand file's domain, one of hers holding a 90-letter word), `document.documentElement.scrollWidth` equals `clientWidth`, no transcript item is wider than the list, and axe reports no violation and no `incomplete` color-contrast node. Run it on main before the fix and record the red at 320px in the hand-in (must fail first); a planted control (the old rule restored in the page) fails. `tests/a11y/reflow_spacing.spec.ts` and every other Ally test pass unchanged. Full Ci, Twin and Ally pass."
+  },
+  {
+   "id": "T692",
+   "slug": "chat-clock-composition",
+   "title": "server and site: the web chat stamps its turns on the composed clock (D-5836 follow-up)",
+   "goal": "Plan change D-6925 (Fable; found by T533's local repro, `docs/handoff/drafts/T533-REPRO/NOTES.md`, finding (b)). T849 put the pick flow, quote page and webhooks on the web binary's composed clock, but the web chat still reads system time: `app/site/src/chat.rs:718`, `:768`, `:851`, `:934`, `:964` and `app/server/src/chat_codes.rs:273` and `:287` (the page turn's `received_at` and the card's render instant). The worker judges `intake.page_card_timer` on the composed clock, so in a journey whose clock has moved forward the 30-minute auto-send is already overdue when the card shows and the request goes out before SEND (INT-050: the card's 30-minute wait starts at its render). Production has one clock and is unaffected. Fix: `site::api::ChatKeys` gains a provided method `now(&self) -> Timestamp` whose default is `Timestamp::now()`; `chat.rs` reads it at those five places when keys are set (system time with no keys); `ChatParts` holds an `Arc<dyn Clock>` (system clock unless set) and answers `now()` from it, and `chat_codes.rs:273` and `:287` read it; `build_router_with_clock` hands its clock to the chat parts in `link_and_site_pages` (`app/server/src/lib.rs`). `chat_routes`, `chat_photo_fixture`, `with_chat_codes`, `with_live_texting` and every required `ChatKeys` method keep their signatures, so no existing test or fake changes. Left on system time and said so in `docs/decisions.md`: the launch-date read (`chat_codes.rs:87`, `app/site/src/pages.rs:831`), the security event (`chat_codes.rs:748`) and the photo turn (`app/intake/src/web_dispatch.rs:357`, not this task's file). Update `docs/architecture.md`'s clock composition entry.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T849",
+    "T801",
+    "T999",
+    "T996",
+    "T539"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security"
+   ],
+   "owns": [
+    "app/site/src/chat.rs",
+    "app/server/src/chat_codes.rs",
+    "app/server/tests/chat_clock.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/intake.md",
+    "app/core/src/clock.rs",
+    "app/server/tests/clock_composition.rs",
+    "app/server/tests/web_chat_after_code.rs"
+   ],
+   "requirements": [
+    "INT-050"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5836",
+    "D-6925"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 260,
+    "context_pct": 23
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T692-chat-clock-composition",
+   "prompt": "kit/prompts/T692.md",
+   "acceptance": "New `app/server/tests/chat_clock.rs`, fake data only, through `build_router_with_clock` on a clock set 3 days ahead of system time: a verified web chat driven to its card stores the turn's inbox time and queues `intake.page_card_timer` due at the composed clock's render instant plus 30 minutes (not system time plus 30 minutes); the number and code steps pass the composed instant to the keys. Run it on main before the fix and record the red (must fail first). Through `build_router` (system clock) the same chat stamps system time: the release build is unchanged. `cargo test --workspace` passes with no existing test edited; `scripts/e2e_late.sh j1_full.spec.ts` and the `main` e2e web chat specs pass. Full Ci, Twin and Ally pass. Opus review (the instant written on the `web_chat` consent record and the code limits)."
+  },
+  {
+   "id": "T693",
+   "slug": "call-texts-need-sms-consent",
+   "title": "calls, picks, intake: the who's-calling and missed-call texts go only to a request with its own sms consent (D-5848)",
+   "goal": "Plan change D-6926 (Fable; found by T533's local repro, `docs/handoff/drafts/T533-REPRO/NOTES.md`, finding (c)). D-5848 made one predicate, an `sms` consent record of the request's own, decide every request text, and CON-005 and CON-021 say a web-chat number is texted only after it texts in. Two producers outside `intake` never ask it: `calls`' who's-calling text (`app/calls/src/whos_calling.rs:193` to `:245`, only `send_window`) and `picks`' missed-call text (`app/picks/src/unreachable_steps.rs:505` to `:521` into `missed_call_text`). A web-chat-only request therefore gets a homeowner text queued at release, and once texting is live it would be sent to a number that never texted in. `calls` and `picks` may not call `intake` (`kit/layers.json`), so do it as T590 did the language: (1) new `app/intake/src/job_consent.rs` with `intake::api::job_sms_consented(db, job) -> Result<bool, IntakeError>`: the request holding the job has an `sms` record (`models::sms_consented`), read whether or not that conversation is still open; a job no request holds answers `false`. (2) `calls` gets a `JobSms` fn-pointer type (like `JobLanguage`, answering `Option<bool>`) and a new entry point taking both sources; `false` queues nothing, reads no phone (the check comes before `send_window`) and finishes the task as `NotTextable`; a failed read (`None`) fails the task so it runs again (fail closed, unlike the language). (3) `picks` gets the same source on a new `run_unreachable_step_*` entry point: without `sms` consent the missed-call notice treats her as not textable without reading her phone, so TXT-030's email copy goes when an email is on file and FEE-022's mark follows the existing rule. (4) `app/server/src/lib.rs` (`register_whos_calling`, `register_unreachable_step`) passes `intake::api::job_sms_consented`. `run_whos_calling`, `run_whos_calling_in`, `send_whos_calling`, `run_unreachable_step`, `run_unreachable_step_in`, `StepParts` and `WhosCallingSent` keep their signatures, fields and variants and their no-source behaviour, so `tests/integration/tests/whos_calling.rs`, `call_texts_language.rs` and `unreachable_steps.rs` pass unchanged. No new wording, template or email. Log in `docs/decisions.md` and `docs/for-casey-review.md` that a web-and-email homeowner gets no who's-calling message at all (TXT-027 has no email form): a stage-6 question for Casey, not built here.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T590",
+    "T856",
+    "T535",
+    "T865",
+    "T801"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy"
+   ],
+   "owns": [
+    "app/calls/src/whos_calling.rs",
+    "app/picks/src/unreachable_steps.rs",
+    "app/intake/src/job_consent.rs",
+    "tests/integration/tests/call_texts_consent.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/consent.md",
+    "docs/spec/messaging.md",
+    "app/intake/src/job_language.rs",
+    "app/intake/src/consent_guard.rs",
+    "tests/integration/tests/call_texts_language.rs"
+   ],
+   "requirements": [
+    "CON-005",
+    "CON-021",
+    "TXT-027",
+    "TXT-030"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5848",
+    "D-4052",
+    "D-6926"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 320,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T693-call-texts-need-sms-consent",
+   "prompt": "kit/prompts/T693.md",
+   "acceptance": "New `tests/integration/tests/call_texts_consent.rs`, fake data only (phones in +192855501xx): through the new entry points with the real `intake::api::job_sms_consented`, a released pick on a request with only a `web_chat` consent record queues no `whos_calling` and no missed-call outbox row and audits no vault phone read, and the missed-call email copy goes when an email is on file; the same pick on a request with an `sms` record queues both as today; a failed consent read queues nothing and fails the task; a job no request holds queues nothing. Run the web-only cases against main's registered entry points before the fix and record the red (must fail first). `whos_calling.rs`, `call_texts_language.rs`, `unreachable_steps.rs` and `unreachable_refund.rs` integration tests pass unchanged; `scripts/e2e_late.sh j1_full.spec.ts` still shows her who's-calling text on the SMS journey. Branch coverage of the changed privacy code stays at or above 95%. Full Ci, Twin and Ally pass. Opus review (consent)."
+  },
+  {
+   "id": "T694",
+   "slug": "e2e-ally-job-time",
+   "title": "Ci's E2e job and the Ally job get 60 minutes, so the growing late journeys finish (D-6932)",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T973"
+   ],
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security"
+   ],
+   "owns": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/a11y.yml"
+   ],
+   "reads": [
+    "scripts/e2e_late.sh",
+    "docs/architecture.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-6860",
+    "D-6932"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 20,
+    "context_pct": 15
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T694-e2e-ally-job-time",
+   "goal": "Plan change D-6932 (overseer, from T853's merge run 48163695452). Ci's `E2e` job (`.github/workflows/ci.yml:745`, `timeout-minutes: 30`) was cancelled at 30 minutes on T853's head e7fe1ae with every test so far passing: build and setup about 6 minutes, `main` 3.2 minutes, then `scripts/e2e_late.sh` ran each late spec on its own database (T973): `j1_full` 1.5 minutes, the J3/J4 file 11 s, `j2_full` 7.5 minutes, and `j2_full_variants` passed 4 of its 5 tests in 15 minutes before the cancel. More late journeys are coming (T533, T852, T968, T969). The `Ally` job (`.github/workflows/a11y.yml:36`, also 30) took 17 minutes on the same head and T532 adds the keyboard journeys. Raise both jobs' `timeout-minutes` from 30 to 60, each with a one-line comment naming D-6932 and the measured times above, and change nothing else: no test, step, spec list, retry or parallelism changes, and no other job's limit. Note the new limits in `docs/architecture.md` where the E2e job and the late script are described, and add the `docs/decisions.md` entry. If the late suite later approaches 50 minutes, the next step is splitting it across jobs; that is not this task.",
+   "acceptance": "Both jobs read `timeout-minutes: 60` with the D-6932 comment; `git diff` touches only those two lines (plus comments) in the two workflow files, `docs/architecture.md` and `docs/decisions.md`; `Ci`, `Twin` and `Ally` pass on the merged commit. The reviewer checks that nothing else in either workflow changed.",
+   "prompt": "kit/prompts/T694.md"
   }
  ]
 }

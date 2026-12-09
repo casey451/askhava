@@ -18,11 +18,15 @@
 //! [`run_unreachable_step_in`] reads it through a `calls::api::JobLanguage` the composition passes
 //! in (`picks` may not read `intake`), so the missed-call text, its email copy and the other
 //! `ReleasedPick` texts follow her request's language; [`run_unreachable_step`] reads none and
-//! stays English (D-3489), and a failed read is English.
+//! stays English (D-3489), and a failed read is English. Her consent (CON-005, CON-021, D-5848,
+//! D-6926, T693): [`run_unreachable_step_consented`] also takes a `calls::api::JobSms` (the
+//! request's own `sms` record): without one the missed-call notice treats her as not textable
+//! without reading her phone, so TXT-030's email copy goes when an email is on file and the
+//! FEE-022 mark follows the existing rule; a failed read fails the step so it runs again.
 
 use askhava_adapters::api::PaymentsAdapter;
 use askhava_businesses::api::{NoticePurpose, notice_addresses, public_names};
-use askhava_calls::api::{JobLanguage, call_log, her_language, job_line};
+use askhava_calls::api::{JobLanguage, JobSms, call_log, her_language, her_sms, job_line};
 use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
 use askhava_jobs::api::{JobStatus, TEXT_KIND, current};
 use askhava_messaging::api::{
@@ -193,6 +197,8 @@ struct Gathered {
     calls: Vec<CallRecord>,
     /// Her `(language, spanish_on)`: English unless a [`JobLanguage`] read says Spanish (TXT-039).
     language: (Language, bool),
+    /// Her consent source (CON-005, D-6926): `None` reads none and keeps today's behaviour.
+    consent: Option<JobSms>,
 }
 
 impl Gathered {
@@ -249,6 +255,7 @@ async fn released(db: &mut PgConnection, pick: Uuid) -> Result<Option<Gathered>,
         line: None,
         calls: Vec::new(),
         language: (Language::En, false),
+        consent: None,
     }))
 }
 
@@ -286,7 +293,7 @@ pub async fn run_unreachable_step<P: PaymentsAdapter>(
     task: Claimed,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
-    run_step(pool, (&parts, None), task, now).await
+    run_step(pool, (&parts, (None, None)), task, now).await
 }
 
 /// TXT-030, TXT-039, D-4052 (B22): [`run_unreachable_step`] with her texts and the missed-call
@@ -301,12 +308,29 @@ pub async fn run_unreachable_step_in<P: PaymentsAdapter>(
     task: Claimed,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
-    run_step(pool, (&parts, Some(language)), task, now).await
+    run_step(pool, (&parts, (Some(language), None)), task, now).await
+}
+
+/// CON-005, CON-021, D-5848, D-6926, TXT-030: [`run_unreachable_step_in`] whose missed-call
+/// notice first asks `sms` whether her request has its own `sms` consent record; without one she
+/// is not textable and no phone is read (the email copy when an email is on file).
+///
+/// # Errors
+/// A fixed sentence for a malformed payload, a missing setting, a failed consent read or a failed
+/// step (retried).
+pub async fn run_unreachable_step_consented<P: PaymentsAdapter>(
+    pool: PgPool,
+    parts: std::sync::Arc<StepParts<P>>,
+    (language, sms): (JobLanguage, JobSms),
+    task: Claimed,
+    now: Timestamp,
+) -> Result<(), HandlerError> {
+    run_step(pool, (&parts, (Some(language), Some(sms))), task, now).await
 }
 
 async fn run_step<P: PaymentsAdapter>(
     pool: PgPool,
-    (parts, source): (&StepParts<P>, Option<JobLanguage>),
+    (parts, (source, consent)): (&StepParts<P>, (Option<JobLanguage>, Option<JobSms>)),
     task: Claimed,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
@@ -316,6 +340,7 @@ async fn run_step<P: PaymentsAdapter>(
         return Ok(());
     };
     facts.language = her_language(&mut db, source, facts.job).await;
+    facts.consent = consent;
     let refunded =
         refund_state(&mut db, pick).await.map_err(|_| FAILED)? == PickRefundState::Succeeded;
     let finishing = step == Step::NinetySix && refunded && refund_finishes(facts.status);
@@ -501,10 +526,7 @@ async fn missed_call<P>(
         return Ok(Missed::Done(false));
     };
     let vault = parts.vault.as_ref().ok_or(MISSING)?;
-    let reach = send_window(db, vault, facts.homeowner, now)
-        .await
-        .map_err(|_| FAILED)?;
-    let reach = match reach {
+    let reach = match her_reach(db, vault, facts, now).await? {
         SendWindow::Hold { .. } if facts.emergency => SendWindow::Now,
         SendWindow::Hold { until } => return Ok(Missed::Held(until)),
         other => other,
@@ -522,6 +544,22 @@ async fn missed_call<P>(
     let queued = queue_notice(&mut tx, parts, facts, reach, now).await?;
     tx.commit().await.map_err(|_| FAILED)?;
     Ok(Missed::Done(queued))
+}
+
+/// CON-005, CON-021, D-5848, D-6926, QH-001: her send window, or `NotTextable` without reading
+/// her phone when her request has no `sms` consent record of its own; a failed consent read fails.
+async fn her_reach(
+    db: &mut PgConnection,
+    vault: &Vault,
+    facts: &Gathered,
+    now: Timestamp,
+) -> Result<SendWindow, HandlerError> {
+    if !her_sms(db, facts.consent, facts.job).await.ok_or(FAILED)? {
+        return Ok(SendWindow::NotTextable);
+    }
+    send_window(db, vault, facts.homeowner, now)
+        .await
+        .map_err(|_| FAILED)
 }
 
 /// TXT-030, FEE-022, D-3490: queues the text, or else its email copy when `emailable` (an email
