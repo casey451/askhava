@@ -1,27 +1,31 @@
 # Ask Hava build status
 
-Updated 2026-12-09T03:55:22Z by runner 58a5b722b240 (actions).
+Updated 2026-12-09T03:56:09Z by runner 58a5b722b240 (actions).
 
-**Building: T970 in progress since 03:22Z; 825 of 966 done; week 53% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T692 in progress since 03:35Z; 825 of 966 done; week 53% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 825 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T970 claimed 03:22Z, lease until 06:52Z; lane 4: T692 claimed 03:35Z, lease until 06:42Z; lane 5: T598 claimed 03:39Z, lease until 06:48Z
+- **Lane:** lane 4: T692 claimed 03:35Z, lease until 06:42Z; lane 5: T598 claimed 03:39Z, lease until 06:48Z
 - **Week:** 53% used, 84.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:53Z, 1 min before this update
+- **Last run:** 03:53Z, 2 min before this update
 - **Keeper:** last ran 03:25Z, next wake 06:25Z
 
 ## Needs attention
+- BLOCKED T970: over budget: Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9:
+1. tests/e2e/sentinel_inventory.ts:136-147 expectedDeliveries derives expected outbox records from DB sent rows, not from the journey's own steps; businesses and all J3/J4 messages have no required templates, so an extra or missing message passes closure. Needs per-journey template/recipient/subject lists built from the steps.
+2. sentinel_inventory.ts:222-225 plantedControls: the "release without persisted proof" control is rejected as pending before reaching the release-proof branch at pre-release; at closing it only tests a ; split the task or fix the plan, then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 11 problem(s) on tasks still to run (+56 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 3 | 31 min | 03:54Z | Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9: / 1. tests/e2e/sentinel_inventory.ts:136-147 expecte |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | MERGE_PENDING | 2 | 53 min | 03:09Z | Ci: failure; Checks: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │   │       ├──  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | MERGE_PENDING | 2 | 57 min | 02:46Z | Ci: failure; Checks: failure; E2e: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │  |
 | T693 | calls, picks, intake: the who's-calling and missed-call text | done | 1 | 92 min | 01:45Z |  |
-| T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 2 | 9 min | 01:38Z | T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests |
+| T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 2 | 9 min | 01:38Z |  |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | check_failed | 1 | 52 min | 01:24Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 1 | 68 min | 00:43Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 1 | 5 min | 23:37Z |  |
@@ -104,9 +108,8 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T970 (lease until 2026-12-09T06:52:56Z)
 - lane 4: T692 (lease until 2026-12-09T06:42:34Z)
 - lane 5: T598 (lease until 2026-12-09T06:48:56Z)
 
 ## Last usage reading
-- {"task": "T694", "at": "2026-12-09T03:09:07Z", "input_tokens": 28, "cache_creation_input_tokens": 42285, "cache_read_input_tokens": 313170, "output_tokens": 4620}
+- {"task": "T970", "at": "2026-12-09T03:54:40Z", "cache_creation_input_tokens": 358544, "input_tokens": 247, "cache_read_input_tokens": 20554435, "output_tokens": 125322}

@@ -154065,8 +154065,8 @@
     "T973",
     "T413"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 2,
+   "status": "BLOCKED",
+   "attempts": 3,
    "slug": "sentinel-journey-inventory",
    "type": "harness",
    "stage": "5",
@@ -154105,8 +154105,8 @@
      "note": "review diff; done: read all 7 files, helpers, specs; next: verify patch+ownership, decide; tests: not run; turns: 22"
     }
    ],
-   "reason": null,
-   "last_failure": "T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests/e2e/sentinel_inventory.ts, sentinel seams in j1_full/j2_full/j3/j4, pre-release and closing checkpoints. Notes: runSentinel lists every SMS/email since journey start per checkpoint, so each checkpoint must list all of them; J2 needs two pre-release checkpoints (pay, decline) plus closing; closing contacts must cover every fixture (J1 1, J2 2, J3 5, J4 4); zip_question/trade_question are intake outbox template IDs (app/intake/src/order.rs); release_notice emails need a released-pick rule; vault readback can reuse openVault in j4.ts; owner disclosure proof from ops.help_request, ops.alert or picks.release.\nre-queued after plan fix D-6955: D-6955 merged (#1980): T970 attempt 3 resumes the a2 WIP with no subagents and a 150-turn cap",
+   "reason": "over budget: Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9:\n1. tests/e2e/sentinel_inventory.ts:136-147 expectedDeliveries derives expected outbox records from DB sent rows, not from the journey's own steps; businesses and all J3/J4 messages have no required templates, so an extra or missing message passes closure. Needs per-journey template/recipient/subject lists built from the steps.\n2. sentinel_inventory.ts:222-225 plantedControls: the \"release without persisted proof\" control is rejected as pending before reaching the release-proof branch at pre-release; at closing it only tests a ; split the task or fix the plan, then run `python3 -m runner --requeue T970 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "last_failure": "Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9:\n1. tests/e2e/sentinel_inventory.ts:136-147 expectedDeliveries derives expected outbox records from DB sent rows, not from the journey's own steps; businesses and all J3/J4 messages have no required templates, so an extra or missing message passes closure. Needs per-journey template/recipient/subject lists built from the steps.\n2. sentinel_inventory.ts:222-225 plantedControls: the \"release without persisted proof\" control is rejected as pending before reaching the release-proof branch at pre-release; at closing it only tests a mismatched business. Need a control for the right business lacking proof.\n3. Risk: tests/e2e/j4.ts:255-262 deliveredQuoteLinks calls digestSlot, moving the clock forward in sentinel runs only; effect on retry/expiry timing unknown.",
    "history": [
     {
      "attempt": 1,
@@ -154154,6 +154154,31 @@
       }
      },
      "over_budget": true
+    },
+    {
+     "attempt": 3,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 189,
+     "head_sha": "58a5b722b240a5b19762fcdd0207131ab9a500c9",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-09T03:22:58Z",
+     "ended_at": "2026-12-09T03:54:40Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 19232984,
+       "turns": 103
+      },
+      "reviewer": {
+       "tokens": 1805564,
+       "turns": 26
+      }
+     },
+     "over_budget": true,
+     "continued_from": "claude/wip/T970-a2"
     }
    ],
    "requeues": [
@@ -154185,12 +154210,6 @@
     }
    ],
    "lane": "3",
-   "wip_claim": {
-    "attempt": 3,
-    "remote_sha": "",
-    "continued_sha": "e8c8742a9aab97435a1dd6ef0ef59c3e83b2b676",
-    "continued_from": "claude/wip/T970-a2"
-   },
    "wip_used": true,
    "wip": {
     "ref": "claude/wip/T970-a3",
@@ -155844,12 +155863,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T694",
-   "at": "2026-12-09T03:09:07Z",
-   "input_tokens": 28,
-   "cache_creation_input_tokens": 42285,
-   "cache_read_input_tokens": 313170,
-   "output_tokens": 4620
+   "task": "T970",
+   "at": "2026-12-09T03:54:40Z",
+   "cache_creation_input_tokens": 358544,
+   "input_tokens": 247,
+   "cache_read_input_tokens": 20554435,
+   "output_tokens": 125322
   },
   "source": "session_reading 2026-12-09T03:24:37Z (week)",
   "by_task": {
@@ -166119,14 +166138,14 @@
     "estimated_bytes": 890490,
     "estimated_tokens": 2553744,
     "usage_counting": "message_id",
-    "input_tokens": 107,
-    "cache_creation_input_tokens": 200132,
-    "cache_read_input_tokens": 3354755,
-    "output_tokens": 27342,
-    "worker_tokens": 3489875,
-    "worker_turns": 52,
-    "reviewer_tokens": 92461,
-    "reviewer_turns": 4,
+    "input_tokens": 354,
+    "cache_creation_input_tokens": 558676,
+    "cache_read_input_tokens": 23909190,
+    "output_tokens": 152664,
+    "worker_tokens": 22722859,
+    "worker_turns": 155,
+    "reviewer_tokens": 1898025,
+    "reviewer_turns": 30,
     "last_model": "claude-opus-5-5"
    },
    "T637": {
@@ -166183,11 +166202,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-09T00:43:34Z",
-    "tokens": 1866728
+    "tokens": 4406284
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 111275336
+    "tokens": 113814892
    }
   },
   "session_reading": {
@@ -166198,7 +166217,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T03:55:22Z",
+ "updated_at": "2026-12-09T03:56:09Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
