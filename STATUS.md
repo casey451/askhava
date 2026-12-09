@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T04:07:21Z by runner 44cb8a4adf4a (actions).
+Updated 2026-12-09T04:09:46Z by runner 97c6f69e3a0c (actions).
 
 **Building: T692 in progress since 03:35Z; 825 of 966 done; week 54% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-09T04:07:21Z by runner 44cb8a4adf4a (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 4: T692 claimed 03:35Z, lease until 06:42Z; lane 5: T598 claimed 03:39Z, lease until 07:07Z
 - **Week:** 54% used, 84.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:06Z, 0 min before this update
+- **Last run:** 04:08Z, 1 min before this update
 - **Keeper:** last ran 03:58Z, next wake 06:44Z
 
 ## Needs attention
@@ -16,14 +16,14 @@ Updated 2026-12-09T04:07:21Z by runner 44cb8a4adf4a (actions).
 1. tests/e2e/sentinel_inventory.ts:136-147 expectedDeliveries derives expected outbox records from DB sent rows, not from the journey's own steps; businesses and all J3/J4 messages have no required templates, so an extra or missing message passes closure. Needs per-journey template/recipient/subject lists built from the steps.
 2. sentinel_inventory.ts:222-225 plantedControls: the "release without persisted proof" control is rejected as pending before reaching the release-proof branch at pre-release; at closing it only tests a ; split the task or fix the plan, then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+55 on DONE tasks); first: T598: stored context_pct 15% but it measures 26%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+55 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 3 | 31 min | 03:54Z | Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9: / 1. tests/e2e/sentinel_inventory.ts:136-147 expecte |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | MERGE_PENDING | 2 | 53 min | 03:09Z | Ci: failure; Checks: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │   │       ├──  |
-| T637 | site: the /request transcript reflows at 320px (a long link  | MERGE_PENDING | 2 | 57 min | 02:46Z | Ci: failure; Checks: failure; E2e: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │  |
+| T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 2 | 57 min | 02:46Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T693 | calls, picks, intake: the who's-calling and missed-call text | done | 1 | 92 min | 01:45Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 2 | 9 min | 01:38Z |  |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | check_failed | 1 | 52 min | 01:24Z |  |
