@@ -3,8 +3,9 @@
 //! composition's entry points (`run_whos_calling_consented`, `run_unreachable_step_consented`)
 //! with the real `intake::api::job_sms_consented`: a released pick on a web-chat-only request
 //! (only a `web_chat` record) queues no text and reads no phone, and the missed-call email copy
-//! goes when an email is on file; the same pick on a texted-in request queues both as today; a
-//! failed consent read queues nothing and fails the task; a job no request holds queues nothing.
+//! goes when an email is on file; the same pick on a texted-in request queues both as today,
+//! also once that request is closed (INT-038); a failed consent read queues nothing and fails
+//! the task; a job no request holds queues nothing.
 //! Fake numbers (+192855501xx), names, words and IDs only.
 
 use std::future::Future;
@@ -53,6 +54,8 @@ static NEXT: AtomicUsize = AtomicUsize::new(0);
 enum Request {
     /// By her first text: an `sms` consent record.
     Texted,
+    /// By her first text, then closed (INT-038) before the business calls.
+    TextedClosed,
     /// By the web chat only: a `web_chat` consent record and no `sms` one.
     WebOnly,
     /// No request holds the job.
@@ -185,7 +188,7 @@ async fn web_request(db: &mut PgConnection) -> Uuid {
 /// A Connected job held by a request of kind `request` (none for [`Request::Unheld`]).
 async fn connected_job(db: &mut PgConnection, request: Request) -> Uuid {
     let conversation = match request {
-        Request::Texted => Some(texted_request(db).await),
+        Request::Texted | Request::TextedClosed => Some(texted_request(db).await),
         Request::WebOnly => Some(web_request(db).await),
         Request::Unheld => None,
     };
@@ -208,7 +211,27 @@ async fn connected_job(db: &mut PgConnection, request: Request) -> Uuid {
             .expect("job"),
     };
     connect(db, job).await;
+    if let (Request::TextedClosed, Some(conversation)) = (request, conversation) {
+        close(db, conversation).await;
+    }
     job
+}
+
+/// Closes request `conversation` as `models::close_request` does (INT-038): its close time set
+/// and its `job.%` links dropped; its `intake.request_job` rows stay (D-4748).
+async fn close(db: &mut PgConnection, conversation: Uuid) {
+    sqlx::query("UPDATE intake.conversation SET closed_at = opened_at WHERE id = $1")
+        .bind(conversation)
+        .execute(&mut *db)
+        .await
+        .expect("close");
+    sqlx::query(
+        "DELETE FROM intake.intake_answer WHERE conversation_id = $1 AND question_id LIKE 'job.%'",
+    )
+    .bind(conversation)
+    .execute(&mut *db)
+    .await
+    .expect("links");
 }
 
 /// Moves `job` through its arrows to Connected.
@@ -453,6 +476,18 @@ async fn a_texted_request_gets_both_texts(pool: PgPool) {
     let after = left(&pool, homeowner, pick).await;
     assert_eq!((after.emails, after.notice_marks), (0, 1));
     assert!(after.phone_reads > 0, "her send window read her phone");
+}
+
+/// CON-005, D-6926, D-6949: a texted-in request closed (INT-038) before the business calls
+/// still gets both texts; its own `sms` consent is read whether or not it is still open.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_closed_texted_request_still_gets_both_texts(pool: PgPool) {
+    let (ran, homeowner, _) = whos_calling(&pool, Request::TextedClosed, REAL).await;
+    assert_eq!(ran, Ok(()));
+    assert_eq!(templates(&pool, homeowner).await, ["whos_calling"]);
+    let (ran, homeowner, _) = missed_call(&pool, Request::TextedClosed, REAL).await;
+    assert_eq!(ran, Ok(()));
+    assert_eq!(templates(&pool, homeowner).await, ["caller_missed"]);
 }
 
 /// D-6926: a failed consent read queues nothing, reads no phone and fails the task (fail closed).
