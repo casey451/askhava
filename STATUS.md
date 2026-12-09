@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T10:26:03Z by runner 158a6c7e946e (manual).
+Updated 2026-12-09T10:26:28Z by runner 158a6c7e946e (manual).
 
 **Building: T969 in progress since 10:07Z; 830 of 967 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,27 +8,10 @@ Updated 2026-12-09T10:26:03Z by runner 158a6c7e946e (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T969 claimed 10:07Z, lease until 13:24Z; lane 2: T968 claimed 10:06Z, lease until 13:23Z
 - **Week:** 57% used, 78.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:25Z, 0 min before this update
+- **Last run:** 10:26Z, 0 min before this update
 - **Keeper:** last ran 09:51Z, next wake 15:31Z
 
 ## Needs attention
-- BLOCKED T532: Ally: failure
-Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)
-          |                                                 ^
-      221 |   return seeded;
-      222 | }
-      223 |
-        at paidPick (/home/runner/work/askhava/askhava/tests/e2e/j3.ts:220:49)
-        at step3Refund (/home/runner/work/askhava/askhava/tests/e2e/j3.ts:226:16)
-        at /home/runner/work/askhava/askhava/tests/a11y/j3_keyboard.spec.ts:150:3
-    Error Context: test-results/a11y/j3_keyboard-A11Y-005-A11Y--0a910-t-three-widths-on-each-page-late/error-context.md
-    Error Context: test-results/a11y/j3_keyboard-A11Y-005-A11Y--0a910-t-three-widths-on-each-page-late/error-context.md
-  Slow test file: [late] › tests/a11y/j_full_keyboard.spec.ts (9.4m)
-  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
-  1 failed
-    [late] › tests/a11y/j3_keyboard.spec.ts:142:1 › A11Y-005 A11Y-021 J3 keyboard-only: sign-in, pause, refund, fee mode, safe mode, audit log, closing checks; axe at three widths on each page 
-  1616 passed (21.6m)
-##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 10 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 

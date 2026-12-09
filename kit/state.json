@@ -83182,7 +83182,7 @@
     "T973",
     "T694"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "journeys-full-keyboard",
    "type": "build",
@@ -83228,7 +83228,7 @@
      "note": "Delta review of T532: both prior findings verified fixed, lint clean."
     }
    ],
-   "last_failure": "Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed by reading (rocCheckedNow records an Active check at the app clock); not run by the reviewer. Remaining:\n1. tests/a11y/j_full_keyboard.spec.ts:204-205 and :212-216: drop the agency_record insert (J1's importRoc already imports ROC100001, tests/fixtures/license_source/roc line 2; j2_full.ts:349 would fail first otherwise), or show it is needed. Remove from the doc comment the false claim \"J1's newer list also lacks ROC100001, which j2.ts storeRocList adds only when no list exists\". Keep only the app-clock check.\n2. docs/decisions.md:3651 (D-6921): remove the clause \"and J1's newer ROC list lacks ROC100001, which j2.ts storeRocList adds only when no list exists\"; describe only the Active check dated by the app clock.\nNot run: prehandin --ally (budget stop).\nre-queued after plan fix D-6931: D-6931/D-6932 merged (#1968, #1969): T532 attempt 3 applies reviewer 2's two findings from its a2 WIP, after T694",
+   "last_failure": "Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed by reading (rocCheckedNow records an Active check at the app clock); not run by the reviewer. Remaining:\n1. tests/a11y/j_full_keyboard.spec.ts:204-205 and :212-216: drop the agency_record insert (J1's importRoc already imports ROC100001, tests/fixtures/license_source/roc line 2; j2_full.ts:349 would fail first otherwise), or show it is needed. Remove from the doc comment the false claim \"J1's newer list also lacks ROC100001, which j2.ts storeRocList adds only when no list exists\". Keep only the app-clock check.\n2. docs/decisions.md:3651 (D-6921): remove the clause \"and J1's newer ROC list lacks ROC100001, which j2.ts storeRocList adds only when no list exists\"; describe only the Active check dated by the app clock.\nNot run: prehandin --ally (budget stop).\nre-queued after plan fix D-6931: D-6931/D-6932 merged (#1968, #1969): T532 attempt 3 applies reviewer 2's two findings from its a2 WIP, after T694\nre-queued after plan fix D-6979: D-6979: waits on T695 (j3 seeds by app clock); then merge main, hand in bdf638e unchanged",
    "history": [
     {
      "attempt": 1,
@@ -83349,7 +83349,7 @@
     }
    ],
    "wip_used": true,
-   "reason": "Ally: failure\nAlly failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)\n          |                                                 ^\n      221 |   return seeded;\n      222 | }\n      223 |\n        at paidPick (/home/runner/work/askhava/askhava/tests/e2e/j3.ts:220:49)\n        at step3Refund (/home/runner/work/askhava/askhava/tests/e2e/j3.ts:226:16)\n        at /home/runner/work/askhava/askhava/tests/a11y/j3_keyboard.spec.ts:150:3\n    Error Context: test-results/a11y/j3_keyboard-A11Y-005-A11Y--0a910-t-three-widths-on-each-page-late/error-context.md\n    Error Context: test-results/a11y/j3_keyboard-A11Y-005-A11Y--0a910-t-three-widths-on-each-page-late/error-context.md\n  Slow test file: [late] \u203a tests/a11y/j_full_keyboard.spec.ts (9.4m)\n  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel\n  1 failed\n    [late] \u203a tests/a11y/j3_keyboard.spec.ts:142:1 \u203a A11Y-005 A11Y-021 J3 keyboard-only: sign-in, pause, refund, fee mode, safe mode, audit log, closing checks; axe at three widths on each page \n  1616 passed (21.6m)\n##[error]Process completed with exit code 1.",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-12-08T22:28:41Z",
@@ -83363,6 +83363,19 @@
      "plan_head": "8b854cf94058e2686505ff08813cad98bca8e8b0",
      "plan_then": "12bbb3874f67b29a6cae3ce1cdbb1a4f80bc18b74434dcfbdb7938e42c63fa1a",
      "plan_now": "1c3e120d3e979c81e6f0723cbe49a73fb83e7f70e4c875c69a82d2e87f7c9c8e"
+    },
+    {
+     "at": "2026-12-09T10:26:28Z",
+     "reason": "D-6979: waits on T695 (j3 seeds by app clock); then merge main, hand in bdf638e unchanged",
+     "by": "manual-3c37451f5b12",
+     "was": "Ally: failure\nAlly failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)\n          |                                                 ^\n      221 |   return seeded;\n      222 | }\n      223 |\n        at paidPick (/home/runner/work/askhava/askhava/tests/e2e/j3.ts:220:49)\n        at step3Refund (/home/runner/work/askhava/askhava/tests/e2e/j3.ts:226:16)\n        at /home/runner/work/askhava/askhava/tests/a11y/j3_keyboard.spec.ts:150:3\n    Error Context: test-results/a11y/j3_keyboard-A11Y-005-A11Y--0a910-t-three-widths-on-each-page-late/error-context.md\n    Error Context: test-results/a11y/j3_keyboard-A11Y-005-A11Y--0a910-t-three-widths-on-each-page-late/error-context.md\n  Slow test file: [late] \u203a tests/a11y/j_full_keyboard.spec.ts (9.4m)\n  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel\n  1 failed\n    [late] \u203a tests/a11y/j3_keyboard.spec.ts:142:1 \u203a A11Y-005 A11Y-021 J3 keyboard-only: sign-in, pause, refund, fee mode, safe mode, audit log, closing checks; axe at three widths on each page \n  1616 passed (21.6m)\n##[error]Process completed with exit code 1.",
+     "attempts": 3,
+     "plan_fix": "D-6979",
+     "plan_since": "2026-12-09T06:49:23Z",
+     "plan_base": "f24a7ad9191386e832f9adead6cd0faf540d8147",
+     "plan_head": "158a6c7e946ed168840861750539c09084227f4f",
+     "plan_then": "1c3e120d3e979c81e6f0723cbe49a73fb83e7f70e4c875c69a82d2e87f7c9c8e",
+     "plan_now": "755b64250289604c16207cd1a1b160d22de9cc48f99720ead365b8e009a98952"
     }
    ],
    "reviewed_sha": "bdf638eadce0a47362aebfea5b693e1c8c4b0818",
@@ -167376,7 +167389,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T10:26:03Z",
+ "updated_at": "2026-12-09T10:26:28Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
