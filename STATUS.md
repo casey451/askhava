@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T23:39:43Z by runner f4512739f7eb (actions).
+Updated 2026-12-09T23:45:15Z by runner b61f99f9ad1e (actions).
 
 **Idle since 23:37Z; 838 of 973 done; week 66% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-09T23:39:43Z by runner f4512739f7eb (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 23:37Z (no task in progress)
 - **Week:** 66% used, 62.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:39Z, 0 min before this update
+- **Last run:** 23:40Z, 4 min before this update
 - **Keeper:** last ran 23:39Z, next wake 23:59Z
 
 ## Needs attention
@@ -63,7 +63,7 @@ tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 st
 ## Progress (requirements verified)
 
 **Requirements verified:** 466 of 736 (63.3%) · partial 263 · unstarted 7
-**Tasks merged (throughput only):** 838 of 971
+**Tasks merged (throughput only):** 838 of 973
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -99,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 481 of 492 done
+- stage 5: 481 of 494 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
