@@ -83198,7 +83198,13 @@
     6920,
     6921
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-09T13:35:36Z",
+     "attempt": 4,
+     "note": "start; done: branch at bdf638e+main, spec diff empty; next: late project run on empty DB; tests: not run; turns: 4"
+    }
+   ],
    "last_failure": "Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed by reading (rocCheckedNow records an Active check at the app clock); not run by the reviewer. Remaining:\n1. tests/a11y/j_full_keyboard.spec.ts:204-205 and :212-216: drop the agency_record insert (J1's importRoc already imports ROC100001, tests/fixtures/license_source/roc line 2; j2_full.ts:349 would fail first otherwise), or show it is needed. Remove from the doc comment the false claim \"J1's newer list also lacks ROC100001, which j2.ts storeRocList adds only when no list exists\". Keep only the app-clock check.\n2. docs/decisions.md:3651 (D-6921): remove the clause \"and J1's newer ROC list lacks ROC100001, which j2.ts storeRocList adds only when no list exists\"; describe only the Active check dated by the app clock.\nNot run: prehandin --ally (budget stop).\nre-queued after plan fix D-6931: D-6931/D-6932 merged (#1968, #1969): T532 attempt 3 applies reviewer 2's two findings from its a2 WIP, after T694\nre-queued after plan fix D-6979: D-6979: waits on T695 (j3 seeds by app clock); then merge main, hand in bdf638e unchanged",
    "history": [
     {
@@ -167937,7 +167943,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T13:35:21Z",
+ "updated_at": "2026-12-09T13:35:39Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -168035,7 +168041,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "0c8c487bf2b382a5c559266765b37568948dc3af",
+ "runner_sha": "e7536ff380880a640915432c2189550ffbcd7822",
  "starter": "actions",
  "smoke_runs": [
   {
