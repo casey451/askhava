@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T07:56:21Z by runner 1586eeb1893f (actions).
+Updated 2026-12-09T08:00:54Z by runner 7f458e9f67fb (actions).
 
 **Building: T970 in progress since 07:17Z; 828 of 966 done; week 56% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 828 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T970 claimed 07:17Z, lease until 10:42Z; lane 3: T852 claimed 07:30Z, lease until 10:56Z; lane 4: T532 claimed 06:49Z, lease until 10:31Z
+- **Lane:** lane 1: T970 claimed 07:17Z, lease until 10:42Z; lane 3: T852 claimed 07:30Z, lease until 11:00Z; lane 4: T532 claimed 06:49Z, lease until 10:31Z
 - **Week:** 56% used, 78.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:55Z, 0 min before this update
+- **Last run:** 07:57Z, 3 min before this update
 - **Keeper:** last ran 07:35Z, next wake 10:33Z
 
 ## Needs attention
@@ -74,7 +74,6 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 | T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 2 | 38 min | 09:58Z |  |
 | T974 | The runner's WIP guard matches tamper only as a whole word,  | done | 1 | 45 min | 09:53Z |  |
 | T413 | J4 waits for its own call-back before checking the digest, a | QUEUED | 1 | 52 min | 09:10Z |  |
-| T973 | Each late e2e journey runs on its own database and clock in  | done | 3 | 49 min | 07:59Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 
 ### Plan and harness merges on main
 - none
@@ -126,7 +125,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T970 (lease until 2026-12-09T10:42:48Z)
-- lane 3: T852 (lease until 2026-12-09T10:56:21Z)
+- lane 3: T852 (lease until 2026-12-09T11:00:54Z)
 - lane 4: T532 (lease until 2026-12-09T10:31:28Z)
 
 ## Last usage reading
