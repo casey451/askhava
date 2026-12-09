@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T10:01:45Z by runner 05238113df2b (manual).
+Updated 2026-12-09T10:02:56Z by runner 05238113df2b (actions).
 
-**Idle since 09:39Z; 829 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 09:57Z; 830 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 829 of 966 build tasks (owner gates not counted)
+- **Tasks done:** 830 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 09:39Z (no task in progress)
+- **Lane:** idle since 09:57Z (no task in progress)
 - **Week:** 57% used, 80.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:01Z, 0 min before this update
+- **Last run:** 10:02Z, 0 min before this update
 - **Keeper:** last ran 09:51Z, next wake 15:31Z
 
 ## Needs attention
@@ -51,7 +51,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T636 (since 2026-12-09T09:39:23Z, no attempt used; a plan change fixes it): outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs
-- Strict plan check red: 12 problem(s) on tasks still to run (+59 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -59,7 +59,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | BLOCKED | 2 | 3 min | 09:39Z | PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs / Spanish lapse t |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | QUEUED | 1 | 63 min | 09:27Z |  |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | MERGE_PENDING | 3 | 58 min | 09:21Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
-| T970 | Sentinel journey seams and strict checkpoint inventory | MERGE_PENDING | 5 | 113 min | 09:11Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
+| T970 | Sentinel journey seams and strict checkpoint inventory | done | 5 | 113 min | 09:11Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | check_failed | 3 | 79 min | 08:08Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 2 | 37 min | 08:07Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | done | 5 | 56 min | 07:23Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
@@ -104,7 +104,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ## Progress (requirements verified)
 
 **Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 829 of 966
+**Tasks merged (throughput only):** 830 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -140,7 +140,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 472 of 487 done
+- stage 5: 473 of 487 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
