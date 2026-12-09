@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T22:54:57Z by runner f4512739f7eb (manual).
+Updated 2026-12-09T23:19:12Z by runner f4512739f7eb (actions).
 
 **Idle since 22:15Z; 838 of 971 done; week 66% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-09T22:54:57Z by runner f4512739f7eb (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 22:15Z (no task in progress)
 - **Week:** 66% used, 63.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:50Z, 4 min before this update
+- **Last run:** 22:55Z, 24 min before this update
 - **Keeper:** last ran 22:50Z, next wake 04:30Z
 
 ## Needs attention
@@ -21,7 +21,7 @@ Updated 2026-12-09T22:54:57Z by runner f4512739f7eb (manual).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T969 | Privacy sentinel: full J3 and J4 journeys | MERGE_PENDING | 2 | 51 min | 21:48Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192- |
-| T968 | Privacy sentinel: full J2 journey | MERGE_PENDING | 2 | 55 min | 21:47Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:362 (T967) / tests/e2e/sentinel_inventory.ts:363 (T970): closing checkpoint scan |
+| T968 | Privacy sentinel: full J2 journey | check_failed | 2 | 55 min | 21:47Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T699 | J1 keyboard journey imports the ROC list before its request, | done | 1 | 38 min | 21:24Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 3 | 39 min | 20:46Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 | T697 | Ci's E2e job gets 120 minutes, so the sentinel and web-and-e | done | 1 | 44 min | 14:47Z |  |

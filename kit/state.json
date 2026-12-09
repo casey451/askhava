@@ -149900,8 +149900,8 @@
     "T696",
     "T697"
    ],
-   "status": "MERGE_PENDING",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "sentinel-j2",
    "type": "harness",
    "stage": "5",
@@ -149937,7 +149937,7 @@
     }
    ],
    "reason": null,
-   "last_failure": "PLAN GAP: tests/e2e/sentinel_helpers.ts:362 (T967) / tests/e2e/sentinel_inventory.ts:363 (T970): closing checkpoint scanProcesses requires fresh keyed-web log output (sentinel_helpers.ts:197-199, journey_proof.ts:259 \"expected log activity missing\"), but J2 makes no keyed-web request after the last pre-release checkpoint (j2_full.ts:510-546). Fix: let the closing checkpoint accept an idle keyed-web log (allowIdle, as the post-closing scan at sentinel_helpers.ts:371 does), then re-run T968 unchanged. Reviewer confirmed with file:line evidence.\nre-queued after plan fix D-6983: D-6982: T696 lets a checkpoint find keyed-web idle; resume 6ea3851e spec unchanged",
+   "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nlate 3: j1_homeowner.spec.ts exit 0 in 14s\npassed 11\nNOTICE:  database \"askhava_ci_late_4\" does not exist, skipping\nlate 4: j2_full.spec.ts exit 0 in 448s\npassed 1\nNOTICE:  database \"askhava_ci_late_5\" does not exist, skipping\nlate 5: j2_full_variants.spec.ts exit 0 in 1327s\npassed 6\nNOTICE:  database \"askhava_ci_late_6\" does not exist, skipping\nlate 6: j3_operator.spec.ts exit 0 in 158s\npassed 1\nNOTICE:  database \"askhava_ci_late_7\" does not exist, skipping\nlate 7: j4_outage.spec.ts exit 0 in 97s\npassed 1\nNOTICE:  database \"askhava_ci_late_8\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
    "history": [
     {
      "attempt": 1,
@@ -149967,13 +149967,58 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 32,
      "head_sha": "bedca68ef2b69a1b2be1ec52265d294507597596",
-     "pr": null,
-     "checks": null,
+     "pr": 2013,
+     "checks": [
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "failure"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "failure"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-09T20:51:22Z",
      "ended_at": "2026-12-09T21:47:03Z",
-     "result": "MERGE_PENDING",
+     "result": "check_failed",
      "usage": {
       "worker": {
        "tokens": 737381,
@@ -150147,7 +150192,7 @@
     }
    ],
    "lane": "4",
-   "reviewed_sha": "fd81369b4e2067ab4c9edf375178ec189cf6cf7f",
+   "reviewed_sha": "acadd5d707c3958ca1f727d57f95d7011976a582",
    "review_lease": {
     "task": "T969",
     "session": "actions-48393948337",
@@ -150167,10 +150212,23 @@
      "main": "2766ff83b1ff1da4cf0abcda1b17ca2579f87e1b",
      "how": "hand-in",
      "at": "2026-12-09T21:49:37Z"
+    },
+    {
+     "from": "fd81369b4e2067ab4c9edf375178ec189cf6cf7f",
+     "to": "acadd5d707c3958ca1f727d57f95d7011976a582",
+     "main": "f4512739f7eb17070f140d444f052b697987ef44",
+     "how": "runner",
+     "checks": {
+      "Ci": "success",
+      "Ally": "success",
+      "Twin": "success"
+     },
+     "at": "2026-12-09T23:18:58Z"
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "merge_turn_since": "2026-12-09T23:18:58Z"
   },
   {
    "id": "T971",
@@ -168866,7 +168924,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T22:54:57Z",
+ "updated_at": "2026-12-09T23:19:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -168965,7 +169023,7 @@
   ]
  },
  "runner_sha": "f4512739f7eb17070f140d444f052b697987ef44",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "5a36aa777ec7b0e1af0e4872d04a35a815c65b2b",
