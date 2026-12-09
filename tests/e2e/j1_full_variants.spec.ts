@@ -25,6 +25,8 @@ test.setTimeout(300_000);
 const BRAND = JSON.parse(readFileSync("app/core/data/brand.json", "utf8")) as { display_name: string; domain: string; es: { short_name: string } };
 const REGISTRY = JSON.parse(readFileSync("app/messaging/templates/es.json", "utf8")) as Record<string, { text: string }>;
 const SHORT = BRAND.es.short_name;
+/** Her first text: golden line hvac_repair-08 (docs/catalog/intake_golden.yaml:35); "el", "aire" and "casa" make it read as Spanish (rules.rs reads_spanish, D-065). */
+const SPANISH_FIRST = "El aire acondicionado no enfría y hace mucho calor en la casa";
 
 function escapeRegex(value: string): string { return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 /** One exact line: literal words (any run of spaces or line breaks may vary) with each `{name}` its value, else any text. */
@@ -50,6 +52,7 @@ const LOCAL: Record<string, string> = {
   photo_ask: "Una o dos fotos ayudan a los negocios a cotizar. Si no tiene foto, está bien. {asks} Mande las fotos aquí, o súbalas en su página: {link} Por favor no incluya personas, números de casa ni placas en las fotos.",
   photo_check: "Así verán su foto los negocios: {link} Revise que no muestre personas, números de casa ni placas. Responda SI para mandarla, o QUITAR para quitarla.",
 };
+// Her first text already says "no enfría", so the bank skips "¿Qué está pasando?" (index 1): ASKED.
 const QUESTIONS: readonly (readonly [string, readonly string[]])[] = [
   ["¿Qué tipo de sistema es?", ["Aire central con unidad afuera", "Unidad paquete en el techo o el suelo", "Enfriador evaporativo (swamp cooler)", "Mini-split", "Calefactor o bomba de calor"]],
   ["¿Qué está pasando?", ["No enfría", "No calienta", "No prende", "Gotea agua", "Ruido u olor raro", "Termostato apagado o con error"]],
@@ -57,17 +60,28 @@ const QUESTIONS: readonly (readonly [string, readonly string[]])[] = [
   ["¿Hay un código de error o una luz parpadeando?", ["Sí", "No"]],
   ["¿Algo más? La marca o el código ayudan. (Sin nombres ni teléfonos.)", []],
 ];
+const ASKED = [QUESTIONS[0], QUESTIONS[2], QUESTIONS[3], QUESTIONS[4]];
 /** The numbered prompt as the intake bank renders it: "<short>: <question> 1) <option> ... N) No sé". */
 function prompt([question, options]: readonly [string, readonly string[]]): RegExp {
   const numbered = options.length === 0 ? [] : [...options, "No sé"].map((option, i) => `${String(i + 1)}) ${option}`);
   return fixed([`${SHORT}: ${question}`, ...numbered].join(" "), {});
 }
+/** One registry template's words after its "{brand_short}: " opening, as a pattern source to join. */
+function part(key: string, values: Record<string, string>): string {
+  const source = registry(key, values).source.slice(1, -1);
+  const opening = `${escapeRegex(SHORT)}:\\s+`;
+  if (!source.startsWith(opening)) throw new Error(`es.json ${key} does not open with the short name`);
+  return source.slice(opening.length);
+}
+/** TXT-032, TXT-033 (quotes notify.rs cards_out_text): request_out, the quiet-hours line when the clock holds the cards, and the slow line for two businesses. */
+const CARDS_OUT = new RegExp(`^${escapeRegex(SHORT)}:\\s+${part("request_out", { count: "2" })}(?:\\s+${part("request_out_held", {})})?\\s+${part("request_out_slow", { count: "2" })}$`);
 /** Exact Spanish line of a queued template, with the values this journey fixes (two eligible businesses, the 30-minute card wait). */
 function expected(template: string): RegExp {
   const words = LOCAL[template];
   if (words !== undefined) return fixed(`{brand_short}: ${words}`, { brand_short: SHORT, asks: "" });
+  if (template === "request_out") return CARDS_OUT;
   return registry(template, { ...(template === "card_link" ? { time: "30 minutos" } : {}),
-    ...(/^(coverage_count_many|request_out)$/.test(template) ? { count: "2" } : {}) });
+    ...(template === "coverage_count_many" ? { count: "2" } : {}) });
 }
 
 /** Her Spanish vectors for T222's locale-neutral steps; the quote and pick pages are English apart from the Terms line and the code page's call words (pick_flow.rs:139-147, pick_code.html). */
@@ -75,7 +89,7 @@ const SPANISH: Locale = { ...ENGLISH,
   consent: registry("consent"), noConfirmation: /(?:responda|envíe)\s+(?:SÍ|ACEPTO|CONFIRMO)\b/i,
   zipQuestion: fixed(`${SHORT}: ${LOCAL.zip_question ?? ""}`, {}),
   coverage: registry("coverage_count_many", { count: "2" }), urgency: registry("how_soon"),
-  questions: [["2", prompt(QUESTIONS[0] ?? ["", []])], ["1", prompt(QUESTIONS[1] ?? ["", []])], ["1", prompt(QUESTIONS[2] ?? ["", []])],
+  questions: [["2", prompt(QUESTIONS[0] ?? ["", []])], ["1", prompt(QUESTIONS[2] ?? ["", []])],
     ["1", prompt(QUESTIONS[3] ?? ["", []])], ["2", prompt(QUESTIONS[4] ?? ["", []])]],
   details: "Nada más", photoAsk: expected("photo_ask"), photoCheck: expected("photo_check"), photoYes: "SI",
   nameAddress: registry("name_address"), card: expected("card_link"), send: "ENVIAR", cardsOut: expected("request_out"),
@@ -138,9 +152,11 @@ async function spanishCard(j: Journey): Promise<void> {
 async function spanishEvidence(j: Journey): Promise<void> {
   const rows = await messages(j);
   const asked = rows.filter((m) => m.template === "trade_question");
-  expect(asked, "every question of the Spanish hvac set").toHaveLength(QUESTIONS.length);
-  for (const [i, m] of asked.entries()) expect(m.body, `question ${String(i + 1)}`).toMatch(prompt(QUESTIONS[i] ?? ["", []]));
-  for (const m of rows.filter((row) => row.template !== "trade_question")) expect(m.body, m.template).toMatch(expected(m.template));
+  expect(asked, "every question of the Spanish hvac set her first text left open").toHaveLength(ASKED.length);
+  for (const [i, m] of asked.entries()) expect(m.body, `question ${String(i + 1)}`).toMatch(prompt(ASKED[i] ?? ["", []]));
+  // D-4764: DONE closes the job and expires the queued day-3 check-in, dropping its body; dayThree matched its Spanish body while queued.
+  expect(rows.filter((m) => m.body === null).map((m) => `${m.template}:${m.status}`), "only the expired check-in has no body").toEqual(["check_in_day3:expired"]);
+  for (const m of rows.filter((row) => row.template !== "trade_question" && row.body !== null)) expect(m.body, m.template).toMatch(expected(m.template));
   const seen = new Set(rows.map((m) => m.template));
   for (const template of ["consent", "zip_question", "coverage_count_many", "how_soon", "photo_ask", "photo_check", "name_address", "card_link", "request_out", "first_quote", "check_in_day3", "feedback_request"]) {
     expect(seen.has(template), `Spanish ${template} reached`).toBe(true);
@@ -203,11 +219,18 @@ function vaultPhone(j: Journey): string {
   cipher.setAuthTag(bytes.subarray(-16));
   return Buffer.concat([cipher.update(bytes.subarray(14, -16)), cipher.final()]).toString("utf8");
 }
-/** Her answer as a signed text carrying this test's own request ID, the web log's non-PII marker (T955, D-6795). */
+/**
+ * Her answer as a signed text carrying this test's own request ID, then the carrier's retry of the
+ * same message (SEC-017): one inbox row, and the retry's "twilio webhook ended" repeat line is the
+ * web log's non-PII marker (T955, D-6795), as j1_full.ts's DONE retry is; a fresh step logs nothing.
+ */
 async function tracedText(j: Journey, body: string): Promise<string> {
   const trace = randomUUID();
-  const form = { AccountSid: `AC${"0".repeat(32)}`, Body: body, From: j.from, MessageSid: `SM${randomBytes(16).toString("hex")}`, NumMedia: "0", To: "+15005550006" };
+  const sid = `SM${randomBytes(16).toString("hex")}`;
+  const form = { AccountSid: `AC${"0".repeat(32)}`, Body: body, From: j.from, MessageSid: sid, NumMedia: "0", To: "+15005550006" };
   expect((await postForm(TWILIO_SMS_PATH, form, undefined, trace)).status).toBe(200);
+  expect((await postForm(TWILIO_SMS_PATH, form, undefined, trace)).status, "the carrier's retry").toBe(200);
+  expect(psql(`SELECT count(*) FROM messaging.inbox WHERE message_sid='${sid}'`), "the retry is one inbox row").toBe("1");
   return `"request_id":"${trace}"`;
 }
 /** The four closing checks for a journey that stops at the urgent answer, each asserting positive evidence first (D-5848, D-6333 M04). */
@@ -238,15 +261,16 @@ async function closeUrgent(j: Journey, coverage: string, logs: { web: ReturnType
   expect(holds(dump.stdout), "no sentinel outside the vault").toBe(false);
   expect(holds(`${dump.stdout}${j.from}`), "planted control").toBe(true);
   const web = captureLog("keyed-web", logs.web, "preRelease", marker);
-  for (const capture of [web, captureLog("worker", logs.worker, "preRelease", workerMarker(taskFloor))]) {
+  for (const capture of [web, captureLog("worker", logs.worker, "preRelease", await workerMarker(taskFloor))]) {
     expect(holds(capture.text), "no sentinel in the log").toBe(false);
     expect(holds(`${capture.text}${j.from}`), "planted control").toBe(true);
   }
 }
-/** Activity marker for the worker window: any task finished since the floor; none is a PLAN GAP, never a narrowed vector. */
-function workerMarker(floor: string): string {
-  const [id = "", kind = ""] = psql(`SELECT id || '|' || kind FROM core.task WHERE id > ${floor} AND done_at IS NOT NULL ORDER BY id LIMIT 1`).split("|");
-  if (id === "") throw new Error("PLAN GAP: no worker task finished in the window, so the worker log proves nothing");
+/** Activity marker for the worker window: the first task finished since the floor, waited for; none is a PLAN GAP, never a narrowed vector. */
+async function workerMarker(floor: string): Promise<string> {
+  const first = (): string => psql(`SELECT id || '|' || kind FROM core.task WHERE id > ${floor} AND done_at IS NOT NULL ORDER BY id LIMIT 1`);
+  await expect.poll(first, { timeout: 60_000, message: "PLAN GAP: no worker task finished in the window, so the worker log proves nothing" }).not.toBe("");
+  const [id = "", kind = ""] = first().split("|");
   return `"task":${id},"kind":"${kind}"`;
 }
 
@@ -284,7 +308,7 @@ test("TXT-002 TXT-039 Spanish homeowner: served switch, every text from the Span
       wasOn = (await p.locator("#spanish-state").innerText()).includes("are on");
       if (!wasOn) await spanishOn(p, await control.now());
     });
-    await test.step("CON-005 first consent in Spanish", () => start(j, "Mi aire acondicionado no enfría", MOUSE, SPANISH));
+    await test.step("CON-005 first consent in Spanish", () => start(j, SPANISH_FIRST, MOUSE, SPANISH));
     await test.step("INT-016/017 ZIP and eligible coverage", () => step2Zip(j, MOUSE, SPANISH));
     await test.step("INT-030/039/044 urgency, questions, signed picture", () => step3Questions(j, MOUSE, SPANISH));
     await test.step("INT-027/041 CARD-001/013 summary by link and ENVIAR", () => spanishCard(j));
