@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-09T06:54:18Z by runner c7a36e0e71af (actions).
+Updated 2026-12-09T06:54:41Z by runner 585a1c2ee82a (actions).
 
 **Building: T853 in progress since 06:26Z; 828 of 966 done; week 55% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 828 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T853 claimed 06:26Z, lease until 09:51Z; lane 4: T532 claimed 06:49Z, lease until 09:52Z; lane 5: T852 claimed 06:53Z, lease until 09:53Z
+- **Lane:** lane 2: T853 claimed 06:26Z, lease until 09:54Z; lane 4: T532 claimed 06:49Z, lease until 09:52Z; lane 5: T852 claimed 06:53Z, lease until 09:53Z
 - **Week:** 55% used, 82.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:53Z, 0 min before this update
+- **Last run:** 06:54Z, 0 min before this update
 - **Keeper:** last ran 06:39Z, next wake 06:59Z
 
 ## Needs attention
 - BLOCKED T970: plan gap reported: PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link before the carrier fault. The only Quote link source is the 5 p.m. open-cards digest (DigestLink::Quote, app/picks/src/open_cards_run.rs:231; app/server/src/lib.rs:2062), which J4 does not reach without a clock move D-6967 forbids. The card notice (app/quotes/src/card_notices.rs) and pick email (app/messaging/src/business_notices.rs) carry no Quote link; the business portal needs a sign-in J4 never does. Reviewer confirmed (PLAN GAP: CONFIRMED). Findings 1 and 2 are still op; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 9 problem(s) on tasks still to run (+57 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 12 problem(s) on tasks still to run (+57 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -107,7 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T853 (lease until 2026-12-09T09:51:09Z)
+- lane 2: T853 (lease until 2026-12-09T09:54:41Z)
 - lane 4: T532 (lease until 2026-12-09T09:52:08Z)
 - lane 5: T852 (lease until 2026-12-09T09:53:15Z)
 
