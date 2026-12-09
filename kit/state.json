@@ -155069,11 +155069,6 @@
    },
    "progress": [
     {
-     "at": "2026-12-09T03:57:53Z",
-     "attempt": 1,
-     "note": "prehandin; done: route cells and SEC-033 scan committed 1e4e508; next: prehandin, ally; tests: browser_tamper 69/69 pass; turns: 55"
-    },
-    {
      "at": "2026-12-09T04:02:12Z",
      "attempt": 1,
      "note": "hand-in; done: committed 44cb8a4, prehandin and --ally green; next: report; tests: browser_tamper 69/69 pass; turns: 62"
@@ -155097,6 +155092,11 @@
      "at": "2026-12-09T04:20:07Z",
      "attempt": 1,
      "note": "fix round done; done: review findings fixed, committed 0a2a89e69a; next: suites check, new reviewer; tests: browser_tamper 70 pass; turns: 2"
+    },
+    {
+     "at": "2026-12-09T04:23:03Z",
+     "attempt": 1,
+     "note": "T598 review: suite green at 0a2a89e, running mutations on leak and confirm field"
     }
    ]
   },
@@ -166318,7 +166318,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T04:21:12Z",
+ "updated_at": "2026-12-09T04:23:03Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
