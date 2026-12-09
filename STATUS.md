@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-09T03:26:41Z by runner 382dab27bf2c (actions).
+Updated 2026-12-09T03:35:10Z by runner 382dab27bf2c (actions).
 
 **Building: T970 in progress since 03:22Z; 825 of 966 done; week 53% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 825 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T970 claimed 03:22Z, lease until 06:26Z
+- **Lane:** lane 3: T970 claimed 03:22Z, lease until 06:35Z
 - **Week:** 53% used, 88.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:26Z, 0 min before this update
+- **Last run:** 03:26Z, 8 min before this update
 - **Keeper:** last ran 03:25Z, next wake 06:25Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+55 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+55 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -54,7 +54,6 @@ Updated 2026-12-09T03:26:41Z by runner 382dab27bf2c (actions).
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 4 | 35 min | 04:57Z |  |
 | T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 1 | 46 min | 04:46Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 8 | 42 min | 03:35Z |  |
-| T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 3 | 37 min | 03:29Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -106,7 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T970 (lease until 2026-12-09T06:26:41Z)
+- lane 3: T970 (lease until 2026-12-09T06:35:10Z)
 
 ## Last usage reading
 - {"task": "T694", "at": "2026-12-09T03:09:07Z", "input_tokens": 28, "cache_creation_input_tokens": 42285, "cache_read_input_tokens": 313170, "output_tokens": 4620}

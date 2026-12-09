@@ -154083,6 +154083,11 @@
      "at": "2026-12-09T03:26:41Z",
      "attempt": 3,
      "note": "reading drafts and journeys; done: read T970 prompt, IMPL-BN2 draft, sentinel_helpers, IMPL-BM journey hunks; next: write sentinel_inventory.ts and seams; tests: not run; turns: 17"
+    },
+    {
+     "at": "2026-12-09T03:35:10Z",
+     "attempt": 3,
+     "note": "seams and inventory written; done: sentinel_inventory.ts, runSentinelJourney in j1_full/j2_full/j3/j4, tsc and eslint clean; next: review, decisions entry, commit, prehandin; tests: tsc 0 errors, esli"
     }
    ],
    "reason": null,
@@ -166107,7 +166112,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T03:26:41Z",
+ "updated_at": "2026-12-09T03:35:10Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
