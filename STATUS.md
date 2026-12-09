@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T21:50:13Z by runner 2766ff83b1ff (actions).
+Updated 2026-12-09T21:50:24Z by runner 0bbc61bd5fed (actions).
 
-**Building: T969 in progress since 20:56Z; 837 of 971 done; week 65% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 21:48Z; 837 of 971 done; week 65% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 837 of 971 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 4: T969 claimed 20:56Z, lease until 00:10Z
+- **Lane:** idle since 21:48Z (no task in progress)
 - **Week:** 65% used, 63.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:49Z, 0 min before this update
+- **Last run:** 21:50Z, 0 min before this update
 - **Keeper:** last ran 21:40Z, next wake 00:12Z
 
 ## Needs attention
@@ -20,6 +20,7 @@ Updated 2026-12-09T21:50:13Z by runner 2766ff83b1ff (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T969 | Privacy sentinel: full J3 and J4 journeys | MERGE_PENDING | 2 | 51 min | 21:48Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192- |
 | T968 | Privacy sentinel: full J2 journey | MERGE_PENDING | 2 | 55 min | 21:47Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:362 (T967) / tests/e2e/sentinel_inventory.ts:363 (T970): closing checkpoint scan |
 | T699 | J1 keyboard journey imports the ROC list before its request, | MERGE_PENDING | 1 | 38 min | 21:24Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 3 | 39 min | 20:46Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
@@ -31,7 +32,7 @@ Updated 2026-12-09T21:50:13Z by runner 2766ff83b1ff (actions).
 | T695 | E2e seeds (harness): J3's picks dated by the app clock, psql | done | 1 | 52 min | 11:30Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | BLOCKED | 4 | 42 min | 11:15Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 1 | 37 min | 10:44Z |  |
-| T969 | Privacy sentinel: full J3 and J4 journeys | BLOCKED | 1 | 18 min | 10:26Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192- |
+| T969 | Privacy sentinel: full J3 and J4 journeys | BLOCKED | 1 | 18 min | 10:26Z |  |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | BLOCKED | 2 | 3 min | 09:39Z |  |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | QUEUED | 1 | 63 min | 09:27Z |  |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | done | 3 | 58 min | 09:21Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
@@ -103,7 +104,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 4: T969 (lease until 2026-12-10T00:10:46Z)
 
 ## Last usage reading
-- {"task": "T968", "at": "2026-12-09T21:47:03Z", "cache_read_input_tokens": 1209582, "input_tokens": 69, "output_tokens": 12429, "cache_creation_input_tokens": 69126}
+- {"task": "T969", "at": "2026-12-09T21:48:24Z", "cache_read_input_tokens": 2154030, "cache_creation_input_tokens": 92329, "output_tokens": 14450, "input_tokens": 97}
