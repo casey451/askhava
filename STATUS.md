@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T14:47:43Z by runner 14487a743777 (actions).
+Updated 2026-12-09T14:48:37Z by runner e7536ff38088 (actions).
 
 **Building: T697 in progress since 14:03Z; 832 of 970 done; week 60% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,12 @@ Updated 2026-12-09T14:47:43Z by runner 14487a743777 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 5: T697 claimed 14:03Z, lease until 17:10Z
 - **Week:** 60% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:46Z, 1 min before this update
+- **Last run:** 14:46Z, 2 min before this update
 - **Keeper:** last ran 14:39Z, next wake 17:12Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+61 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+61 on DONE tasks); first: T532: stored context_pct 22% but it measures 26%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -66,7 +66,7 @@ Updated 2026-12-09T14:47:43Z by runner 14487a743777 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 832 of 970
+**Tasks merged (throughput only):** 832 of 968
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
