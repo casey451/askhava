@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T00:13:44Z by runner 8b854cf94058 (actions).
+Updated 2026-12-09T00:14:32Z by runner 8b854cf94058 (actions).
 
 **Building: T694 in progress since 23:47Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-09T00:13:44Z by runner 8b854cf94058 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T694 claimed 23:47Z, lease until 03:03Z; lane 2: T637 claimed 23:35Z, lease until 02:56Z; lane 3: T693 claimed 00:12Z, lease until 03:12Z
 - **Week:** 52% used, 91.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:13Z, 0 min before this update
-- **Keeper:** last ran 23:39Z, next wake 23:59Z
+- **Last run:** 00:14Z, 0 min before this update
+- **Keeper:** last ran 00:14Z, next wake 02:59Z
 
 ## Needs attention
 - BLOCKED T970: plan gap reported: PLAN GAP: outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop condition). Evidence: grep -ciE 'mask|voice|/webhooks/twilio/voice|call_relay' tests/e2e/j3.ts tests/e2e/j3_operator.spec.ts gives 0 and 0; docs/test-design.md:97-103 J3 steps 1-6 have no masked call; the reviewer confirmed it.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-2859)
