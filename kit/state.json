@@ -154060,8 +154060,8 @@
     "T973",
     "T413"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 3,
+   "status": "BLOCKED",
+   "attempts": 4,
    "slug": "sentinel-journey-inventory",
    "type": "harness",
    "stage": "5",
@@ -154074,8 +154074,8 @@
     6937
    ],
    "progress": [],
-   "reason": null,
-   "last_failure": "Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9:\n1. tests/e2e/sentinel_inventory.ts:136-147 expectedDeliveries derives expected outbox records from DB sent rows, not from the journey's own steps; businesses and all J3/J4 messages have no required templates, so an extra or missing message passes closure. Needs per-journey template/recipient/subject lists built from the steps.\n2. sentinel_inventory.ts:222-225 plantedControls: the \"release without persisted proof\" control is rejected as pending before reaching the release-proof branch at pre-release; at closing it only tests a mismatched business. Need a control for the right business lacking proof.\n3. Risk: tests/e2e/j4.ts:255-262 deliveredQuoteLinks calls digestSlot, moving the clock forward in sentinel runs only; effect on retry/expiry timing unknown.\nre-queued after plan fix D-6967: D-6967 merged (#1985): T970 attempt 4 fixes the reviewer's three findings from the a3 WIP",
+   "reason": "plan gap reported: PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link before the carrier fault. The only Quote link source is the 5 p.m. open-cards digest (DigestLink::Quote, app/picks/src/open_cards_run.rs:231; app/server/src/lib.rs:2062), which J4 does not reach without a clock move D-6967 forbids. The card notice (app/quotes/src/card_notices.rs) and pick email (app/messaging/src/business_notices.rs) carry no Quote link; the business portal needs a sign-in J4 never does. Reviewer confirmed (PLAN GAP: CONFIRMED). Findings 1 and 2 are still op; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T970 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "last_failure": "PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link before the carrier fault. The only Quote link source is the 5 p.m. open-cards digest (DigestLink::Quote, app/picks/src/open_cards_run.rs:231; app/server/src/lib.rs:2062), which J4 does not reach without a clock move D-6967 forbids. The card notice (app/quotes/src/card_notices.rs) and pick email (app/messaging/src/business_notices.rs) carry no Quote link; the business portal needs a sign-in J4 never does. Reviewer confirmed (PLAN GAP: CONFIRMED). Findings 1 and 2 are still open. Smallest fix: let J4 wait for the real digest slot in every run, or let sentinel J4 sign the business in and use its portal quote links, with a docs/decisions.md entry, then confirm with scripts/e2e_late.sh j4.spec.ts.",
    "history": [
     {
      "attempt": 1,
@@ -154148,6 +154148,30 @@
      },
      "over_budget": true,
      "continued_from": "claude/wip/T970-a2"
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 28,
+     "head_sha": "917231897e249a9d875288971fb51627369c9ee5",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-09T06:33:18Z",
+     "ended_at": "2026-12-09T06:36:40Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 736656,
+       "turns": 14
+      },
+      "reviewer": {
+       "tokens": 393600,
+       "turns": 12
+      }
+     },
+     "continued_from": "claude/wip/T970-a3"
     }
    ],
    "requeues": [
@@ -154193,12 +154217,6 @@
    ],
    "lane": "4",
    "wip_used": true,
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": "",
-    "continued_sha": "58a5b722b240a5b19762fcdd0207131ab9a500c9",
-    "continued_from": "claude/wip/T970-a3"
-   },
    "wip": {
     "ref": "claude/wip/T970-a4",
     "sha": "917231897e249a9d875288971fb51627369c9ee5",
@@ -156196,12 +156214,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T637",
-   "at": "2026-12-09T05:05:47Z",
-   "cache_read_input_tokens": 482812,
-   "output_tokens": 4969,
-   "cache_creation_input_tokens": 59989,
-   "input_tokens": 35
+   "task": "T970",
+   "at": "2026-12-09T06:36:40Z",
+   "cache_read_input_tokens": 1023965,
+   "cache_creation_input_tokens": 95316,
+   "input_tokens": 54,
+   "output_tokens": 10921
   },
   "source": "session_reading 2026-12-09T06:22:41Z (week)",
   "by_task": {
@@ -166471,14 +166489,14 @@
     "estimated_bytes": 892464,
     "estimated_tokens": 2559405,
     "usage_counting": "message_id",
-    "input_tokens": 354,
-    "cache_creation_input_tokens": 558676,
-    "cache_read_input_tokens": 23909190,
-    "output_tokens": 152664,
-    "worker_tokens": 22722859,
-    "worker_turns": 155,
-    "reviewer_tokens": 1898025,
-    "reviewer_turns": 30,
+    "input_tokens": 408,
+    "cache_creation_input_tokens": 653992,
+    "cache_read_input_tokens": 24933155,
+    "output_tokens": 163585,
+    "worker_tokens": 23459515,
+    "worker_turns": 169,
+    "reviewer_tokens": 2291625,
+    "reviewer_turns": 42,
     "last_model": "claude-opus-5-5"
    },
    "T637": {
@@ -166554,12 +166572,12 @@
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-09T00:43:34Z",
-    "tokens": 6366452
+    "start": "2026-12-09T06:36:40Z",
+    "tokens": 208687
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 115775060
+    "tokens": 115983747
    }
   },
   "session_reading": {
@@ -166570,7 +166588,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T06:37:18Z",
+ "updated_at": "2026-12-09T06:38:01Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

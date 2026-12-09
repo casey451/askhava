@@ -1,27 +1,29 @@
 # Ask Hava build status
 
-Updated 2026-12-09T06:37:18Z by runner 917231897e24 (actions).
+Updated 2026-12-09T06:38:01Z by runner 917231897e24 (actions).
 
 **Building: T853 in progress since 06:26Z; 827 of 966 done; week 55% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 827 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T853 claimed 06:26Z, lease until 09:32Z; lane 4: T970 claimed 06:33Z, lease until 09:35Z
+- **Lane:** lane 2: T853 claimed 06:26Z, lease until 09:32Z
 - **Week:** 55% used, 83.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:35Z, 1 min before this update
+- **Last run:** 06:35Z, 2 min before this update
 - **Keeper:** last ran 06:23Z, next wake 06:43Z
 
 ## Needs attention
+- BLOCKED T970: plan gap reported: PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link before the carrier fault. The only Quote link source is the 5 p.m. open-cards digest (DigestLink::Quote, app/picks/src/open_cards_run.rs:231; app/server/src/lib.rs:2062), which J4 does not reach without a clock move D-6967 forbids. The card notice (app/quotes/src/card_notices.rs) and pick email (app/messaging/src/business_notices.rs) carry no Quote link; the business portal needs a sign-in J4 never does. Reviewer confirmed (PLAN GAP: CONFIRMED). Findings 1 and 2 are still op; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 11 problem(s) on tasks still to run (+57 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 4 | 3 min | 06:36Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
 | T637 | site: the /request transcript reflows at 320px (a long link  | MERGE_PENDING | 3 | 56 min | 05:05Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T598 | Browser-tamper test, part 4: the three remaining link routes | MERGE_PENDING | 1 | 81 min | 05:01Z |  |
 | T692 | server and site: the web chat stamps its turns on the compos | done | 1 | 78 min | 04:54Z |  |
-| T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 3 | 31 min | 03:54Z | Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9: / 1. tests/e2e/sentinel_inventory.ts:136-147 expecte |
+| T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 3 | 31 min | 03:54Z |  |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | done | 2 | 53 min | 03:09Z | Ci: failure; Checks: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │   │       ├──  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 2 | 57 min | 02:46Z |  |
 | T693 | calls, picks, intake: the who's-calling and missed-call text | done | 1 | 92 min | 01:45Z |  |
@@ -106,7 +108,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T853 (lease until 2026-12-09T09:32:01Z)
-- lane 4: T970 (lease until 2026-12-09T09:35:09Z)
 
 ## Last usage reading
-- {"task": "T637", "at": "2026-12-09T05:05:47Z", "cache_read_input_tokens": 482812, "output_tokens": 4969, "cache_creation_input_tokens": 59989, "input_tokens": 35}
+- {"task": "T970", "at": "2026-12-09T06:36:40Z", "cache_read_input_tokens": 1023965, "cache_creation_input_tokens": 95316, "input_tokens": 54, "output_tokens": 10921}
