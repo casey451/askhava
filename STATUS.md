@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T22:02:38Z by runner 2766ff83b1ff (actions).
+Updated 2026-12-09T22:20:57Z by runner f4512739f7eb (actions).
 
-**Idle since 21:48Z; 837 of 971 done; week 65% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 22:15Z; 838 of 971 done; week 65% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 837 of 971 build tasks (owner gates not counted)
+- **Tasks done:** 838 of 971 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 21:48Z (no task in progress)
+- **Lane:** idle since 22:15Z (no task in progress)
 - **Week:** 65% used, 63.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:02Z, 0 min before this update
+- **Last run:** 22:03Z, 17 min before this update
 - **Keeper:** last ran 22:02Z, next wake 22:22Z
 
 ## Needs attention
@@ -22,7 +22,7 @@ Updated 2026-12-09T22:02:38Z by runner 2766ff83b1ff (actions).
 |---|---|---|---|---|---|---|
 | T969 | Privacy sentinel: full J3 and J4 journeys | MERGE_PENDING | 2 | 51 min | 21:48Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192- |
 | T968 | Privacy sentinel: full J2 journey | MERGE_PENDING | 2 | 55 min | 21:47Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:362 (T967) / tests/e2e/sentinel_inventory.ts:363 (T970): closing checkpoint scan |
-| T699 | J1 keyboard journey imports the ROC list before its request, | MERGE_PENDING | 1 | 38 min | 21:24Z |  |
+| T699 | J1 keyboard journey imports the ROC list before its request, | done | 1 | 38 min | 21:24Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 3 | 39 min | 20:46Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 | T697 | Ci's E2e job gets 120 minutes, so the sentinel and web-and-e | done | 1 | 44 min | 14:47Z |  |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | done | 4 | 71 min | 14:44Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
@@ -60,7 +60,7 @@ Updated 2026-12-09T22:02:38Z by runner 2766ff83b1ff (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 466 of 736 (63.3%) · partial 263 · unstarted 7
-**Tasks merged (throughput only):** 837 of 971
+**Tasks merged (throughput only):** 838 of 971
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -96,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 480 of 492 done
+- stage 5: 481 of 492 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
