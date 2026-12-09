@@ -121,9 +121,10 @@ async function spanishCard(j: Journey): Promise<void> {
   expect(card.body).toMatch(SPANISH.card);
   const token = /: (\S+) Sale en /.exec(card.body ?? "")?.[1];
   if (!token) throw new Error("PLAN GAP: the card_link text carries no link before 'Sale en'");
-  const link = new URL(token, keyedUrl());
-  expect(link.origin, "her card link stays on the served origin").toBe(new URL(keyedUrl()).origin);
-  expect((await j.page.request.get(link.href)).status(), "her card page opens").toBe(200);
+  const link = new URL(token);
+  expect(link.host, "her card link names the brand domain (replies.rs:831)").toBe(BRAND.domain);
+  expect(link.pathname).toMatch(/^\/q\/[0-9A-Za-z_-]+$/);
+  expect((await j.page.request.get(keyedUrl() + link.pathname)).status(), "her card page opens on the served app").toBe(200);
   for (const detail of [j.name, j.address, j.from]) expect((card.body ?? "").includes(detail)).toBe(false);
   expect(psql(`SELECT count(*) FROM quotes.job_card WHERE job_id='${j.job}'`)).toBe("0");
   await text(j, SPANISH.send);
@@ -212,7 +213,12 @@ async function tracedText(j: Journey, body: string): Promise<string> {
 /** The four closing checks for a journey that stops at the urgent answer, each asserting positive evidence first (D-5848, D-6333 M04). */
 async function closeUrgent(j: Journey, coverage: string, logs: { web: ReturnType<typeof logBoundary>; worker: ReturnType<typeof logBoundary> }, marker: string, before: string[], taskFloor: string): Promise<void> {
   const rows = await messages(j);
-  expect(rows.map((m) => m.template)).toEqual(["consent", "zip_question", coverage, "how_soon", "emergency_choice"]);
+  const sent = rows.map((m) => m.template);
+  // INT-006, INT-033 (emergency_count.rs:44-51): by day the choice alone; at night the count text
+  // first (this test's after-hours candidate makes the count at least one), then the choice.
+  const urgent = sent.length === 6 ? [sent[4] ?? "", "emergency_choice"] : ["emergency_choice"];
+  expect(urgent.length === 1 || /^night_count_(one|many)$/.test(urgent[0] ?? ""), `urgent texts ${sent.join(",")}`).toBe(true);
+  expect(sent).toEqual(["consent", "zip_question", coverage, "how_soon", ...urgent]);
   expect(rows.every((m) => typeof m.key === "string" && m.key.length > 0), "every message has a key").toBe(true);
   expect(new Set(rows.map((m) => m.key)).size, "no duplicate message").toBe(rows.length);
   expect(psql(`SELECT count(*) FROM (SELECT template_id,recipient_id,subject_ids FROM messaging.outbox WHERE recipient_id='${j.contact}' GROUP BY 1,2,3 HAVING count(*)>1) d`)).toBe("0");
