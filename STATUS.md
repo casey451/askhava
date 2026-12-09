@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T09:38:03Z by runner d73d30f6a84e (actions).
+Updated 2026-12-09T09:40:02Z by runner d73d30f6a84e (actions).
 
-**Building: T636 in progress since 09:36Z; 829 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 09:39Z; 829 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 829 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T636 claimed 09:36Z, lease until 12:38Z
+- **Lane:** idle since 09:39Z (no task in progress)
 - **Week:** 57% used, 80.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:37Z, 0 min before this update
+- **Last run:** 09:39Z, 0 min before this update
 - **Keeper:** last ran 09:31Z, next wake 09:51Z
 
 ## Needs attention
@@ -29,6 +29,8 @@ Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keybo
     [late] › tests/a11y/j3_keyboard.spec.ts:142:1 › A11Y-005 A11Y-021 J3 keyboard-only: sign-in, pause, refund, fee mode, safe mode, audit log, closing checks; axe at three widths on each page 
   1616 passed (21.6m)
 ##[error]Process completed with exit code 1.
+- BLOCKED T636: plan gap reported: PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs
+Spanish lapse text (confirm_reminders.rs:357) ends "Al elegir, acepta los Términos" but app/intake/src/service.rs:1778 stores assent_line terms_line(Es) = "Al elegir, usted acepta los Términos" (TERMS-033). Smallest plan change: let T636 change the Spanish lapse sentence to "usted acepta" (and pick_ended.rs:383), or add app/intake/src/service.rs to T636 so assent_line stores the sent line. Also DOC-ONLY: app/picks/NOTES.md:369 wording per D-6976. Reviewer confirmed: PLAN-GAP: CONFIRMED.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T636 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T637: Ci: failure; E2e: failure
 E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)
 NOTICE:  database "askhava_ci_late_1" does not exist, skipping
@@ -48,12 +50,14 @@ Ci failed at step: All five jobs passed
 Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T636 (since 2026-12-09T09:39:23Z, no attempt used; a plan change fixes it): outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs
 - Strict plan check red: 11 problem(s) on tasks still to run (+59 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | QUEUED | 1 | 63 min | 09:27Z | Reviewer 2 on head d73d30f6a84e6edf932a91d712836aa49797312c ended FINDINGS. / Finding 1 (consent, TERMS-033): Spanish la |
+| T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | BLOCKED | 2 | 3 min | 09:39Z | PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs / Spanish lapse t |
+| T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | QUEUED | 1 | 63 min | 09:27Z |  |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | MERGE_PENDING | 3 | 58 min | 09:21Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
 | T970 | Sentinel journey seams and strict checkpoint inventory | MERGE_PENDING | 5 | 113 min | 09:11Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | check_failed | 3 | 79 min | 08:08Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
@@ -146,7 +150,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T636 (lease until 2026-12-09T12:38:03Z)
 
 ## Last usage reading
-- {"task": "T636", "at": "2026-12-09T09:27:50Z", "output_tokens": 55437, "cache_read_input_tokens": 9092747, "cache_creation_input_tokens": 250206, "input_tokens": 240}
+- {"task": "T636", "at": "2026-12-09T09:39:23Z", "cache_read_input_tokens": 272262, "output_tokens": 7081, "cache_creation_input_tokens": 47368, "input_tokens": 24}

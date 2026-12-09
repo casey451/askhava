@@ -16741,3 +16741,4 @@
 - 2026-12-09T09:36:20Z runner 5a36aa777ec7 (actions): {"T636": "QUEUED -> IN_PROGRESS"}; T636 estimated 1.1M tokens (calibrated); week has 80.0M left (no five-hour budget, D-3056) (session_reading 2026-12-09T09:30:21Z (week)); claimed
 - 2026-12-09T09:37:00Z runner 5a36aa777ec7 (actions): {}
 - 2026-12-09T09:38:03Z runner d73d30f6a84e (actions): {}
+- 2026-12-09T09:40:02Z runner d73d30f6a84e (actions): {"T636": "IN_PROGRESS -> BLOCKED"}
