@@ -130121,7 +130121,7 @@
     }
    ],
    "wip_used": true,
-   "reviewed_sha": "8654e2208524de97b5909d89289db96c82f2c0bf",
+   "reviewed_sha": "858ee189c3b93bad46b9bae0810afbaf902bf223",
    "review_lease": {
     "task": "T852",
     "session": "actions-48257548735",
@@ -130134,7 +130134,7 @@
     "why": "auto-merge on #1994 (gh pr merge)",
     "head": "1d157f6c78d05941211fbc0050f2176156f2cd19"
    },
-   "merge_turn_since": "2026-12-09T10:02:46Z",
+   "merge_turn_since": "2026-12-09T12:10:47Z",
    "update_merges": [
     {
      "from": "1d157f6c78d05941211fbc0050f2176156f2cd19",
@@ -130157,6 +130157,18 @@
       "Ally": "success"
      },
      "at": "2026-12-09T10:33:15Z"
+    },
+    {
+     "from": "8654e2208524de97b5909d89289db96c82f2c0bf",
+     "to": "858ee189c3b93bad46b9bae0810afbaf902bf223",
+     "main": "5b8b2c944b7dac5c10b2f8e1670ece4f4870fa06",
+     "how": "runner",
+     "checks": {
+      "Ci": "success",
+      "Twin": "success",
+      "Ally": "success"
+     },
+     "at": "2026-12-09T12:10:47Z"
     }
    ],
    "update_waiting_since": null,
@@ -167688,7 +167700,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T12:10:50Z",
+ "updated_at": "2026-12-09T12:11:43Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
