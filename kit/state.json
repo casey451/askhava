@@ -129916,6 +129916,11 @@
      "at": "2026-12-09T07:31:59Z",
      "attempt": 2,
      "note": "fix round; done: findings A and B fixed, committed 8462adc; next: run spec, prehandin; tests: tsc/eslint pass; turns: 10"
+    },
+    {
+     "at": "2026-12-09T07:48:56Z",
+     "attempt": 2,
+     "note": "hand-in; done: A and B fixed plus 4 run-found fixes, committed 1586eeb; next: hand in; tests: e2e_late 3 passed, prehandin green, ally not needed; turns: 45"
     }
    ],
    "last_failure": "Reviewer after fix round (head bc6b995aea7bc975d34f47106b33e5bd572f08d5) still FINDINGS:\nA. tests/e2e/j1_full_variants.spec.ts:128-132: card link is https://laftly.com/q/<token> (app/intake/src/replies.rs:831), so the origin check at line 131 always fails; fix: check host is BRAND.domain, then GET keyedUrl() + new URL(token).pathname as tests/e2e/j1_full.ts:473-475 does.\nB. tests/e2e/j1_full_variants.spec.ts:221 with 164-166 and docs/decisions.md:3670 item (7): at night the count text precedes emergency_choice (app/intake/src/emergency_count.rs:44-51) so the exact list fails; by day the after_hours/emergency_switch setup has no effect, so the logged reason is wrong; fix: accept the night count text as intake_order_paths.spec.ts:123 does, or move the clock to daytime, and correct D-6968.",
@@ -166830,7 +166835,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T07:42:48Z",
+ "updated_at": "2026-12-09T07:48:56Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -166928,7 +166933,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c28945059f26d73d9dfbf8dc42a346ca8c05611a",
+ "runner_sha": "1586eeb1893f1192a46151865e6a0bbbb5e5ff37",
  "starter": "actions",
  "smoke_runs": [
   {
