@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T19:31:06Z by runner 8ced1697f508 (actions).
+Updated 2026-12-09T19:59:42Z by runner 8ced1697f508 (actions).
 
 **Idle since 19:11Z; 837 of 971 done; week 63% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-09T19:31:06Z by runner 8ced1697f508 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 19:11Z (no task in progress)
 - **Week:** 63% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:19Z, 11 min before this update
+- **Last run:** 19:59Z, 0 min before this update
 - **Keeper:** last ran 18:54Z, next wake 19:14Z
 
 ## Needs attention
@@ -51,7 +51,6 @@ Updated 2026-12-09T19:31:06Z by runner 8ced1697f508 (actions).
 | T532 | Journeys J1 and J2 full variants, keyboard-only | BLOCKED | 2 | 84 min | 21:17Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 4 | 89 min | 21:17Z |  |
 | T967 | Sentinel primitives: detectors, controls, log capture and fi | done | 2 | 59 min | 20:23Z | Reviewer 2 (head 57689585fb77b04f3c03449144c2ce4336804bd6) still FINDINGS after the fix round. Both round-1 findings fix |
-| T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 2 | 32 min | 19:37Z | PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/tw |
 
 ### Plan and harness merges on main
 - none
