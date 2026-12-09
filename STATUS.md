@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T01:46:44Z by runner ed0e99413950 (actions).
+Updated 2026-12-09T01:47:42Z by runner 8b854cf94058 (actions).
 
 **Idle since 01:45Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-09T01:46:44Z by runner ed0e99413950 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 01:45Z (no task in progress)
 - **Week:** 52% used, 89.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:46Z, 0 min before this update
-- **Keeper:** last ran 01:41Z, next wake 02:01Z
+- **Last run:** 01:47Z, 0 min before this update
+- **Keeper:** last ran 01:47Z, next wake 02:07Z
 
 ## Needs attention
 - BLOCKED T970: over budget: T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests/e2e/sentinel_inventory.ts, sentinel seams in j1_full/j2_full/j3/j4, pre-release and closing checkpoints. Notes: runSentinel lists every SMS/email since journey start per checkpoint, so each checkpoint must list all of them; J2 needs two pre-release checkpoints (pay, decline) plus closing; closing contacts must cover every fixture (J1 1, J2 2, J3 5, J4 4); zip_question/trade_question are intake outbox template IDs (app/intake/src/order.rs); release_notice emails need a releas; split the task or fix the plan, then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
