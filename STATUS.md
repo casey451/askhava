@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T11:30:09Z by runner 209c4891007c (actions).
+Updated 2026-12-09T11:30:57Z by runner 209c4891007c (actions).
 
-**Building: T695 in progress since 10:37Z; 830 of 968 done; week 58% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T636 in progress since 10:44Z; 830 of 968 done; week 58% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 830 of 968 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T695 claimed 10:37Z, lease until 13:52Z; lane 4: T636 claimed 10:44Z, lease until 14:28Z
+- **Lane:** lane 4: T636 claimed 10:44Z, lease until 14:28Z
 - **Week:** 58% used, 77.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:29Z, 0 min before this update
+- **Last run:** 11:29Z, 1 min before this update
 - **Keeper:** last ran 11:19Z, next wake 11:39Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-09T11:30:09Z by runner 209c4891007c (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T695 | E2e seeds (harness): J3's picks dated by the app clock, psql | MERGE_PENDING | 1 | 52 min | 11:30Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | BLOCKED | 4 | 42 min | 11:15Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 1 | 37 min | 10:44Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:362 (T967) / tests/e2e/sentinel_inventory.ts:363 (T970): closing checkpoint scan |
 | T969 | Privacy sentinel: full J3 and J4 journeys | BLOCKED | 1 | 18 min | 10:26Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192- |
@@ -110,8 +111,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T695 (lease until 2026-12-09T13:52:37Z)
+- nothing
 - lane 4: T636 (lease until 2026-12-09T14:28:35Z)
 
 ## Last usage reading
-- {"task": "T637", "at": "2026-12-09T11:15:53Z", "cache_read_input_tokens": 86114, "output_tokens": 2302, "cache_creation_input_tokens": 26764, "input_tokens": 10}
+- {"task": "T695", "at": "2026-12-09T11:30:05Z", "output_tokens": 7701, "cache_read_input_tokens": 621771, "input_tokens": 48, "cache_creation_input_tokens": 40499}
