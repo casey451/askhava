@@ -86,7 +86,7 @@ function expected(template: string): RegExp {
 
 /** Her Spanish vectors for T222's locale-neutral steps; the quote and pick pages are English apart from the Terms line and the code page's call words (pick_flow.rs:139-147, pick_code.html). */
 const SPANISH: Locale = { ...ENGLISH,
-  consent: registry("consent"), noConfirmation: /(?:responda|envíe)\s+(?:SÍ|ACEPTO|CONFIRMO)\b/i,
+  consent: registry("consent"), noConfirmation: /(?:responda|envíe)\s+(?:S[IÍ]|ACEPTO|CONFIRMO)(?![\p{L}\p{N}_])/iu,
   zipQuestion: fixed(`${SHORT}: ${LOCAL.zip_question ?? ""}`, {}),
   coverage: registry("coverage_count_many", { count: "2" }), urgency: registry("how_soon"),
   questions: [["2", prompt(QUESTIONS[0] ?? ["", []])], ["1", prompt(QUESTIONS[2] ?? ["", []])],
@@ -234,14 +234,20 @@ async function tracedText(j: Journey, body: string): Promise<string> {
   return `"request_id":"${trace}"`;
 }
 /** The four closing checks for a journey that stops at the urgent answer, each asserting positive evidence first (D-5848, D-6333 M04). */
-async function closeUrgent(j: Journey, coverage: string, logs: { web: ReturnType<typeof logBoundary>; worker: ReturnType<typeof logBoundary> }, marker: string, before: string[], taskFloor: string): Promise<void> {
+async function closeUrgent(j: Journey, coverage: string, logs: { web: ReturnType<typeof logBoundary>; worker: ReturnType<typeof logBoundary> }, marker: string, before: string[], taskFloor: string, night: boolean): Promise<void> {
   const rows = await messages(j);
   const sent = rows.map((m) => m.template);
-  // INT-006, INT-033 (emergency_count.rs:44-51): by day the choice alone; at night the count text
-  // first (this test's after-hours candidate makes the count at least one), then the choice.
-  const urgent = sent.length === 6 ? [sent[4] ?? "", "emergency_choice"] : ["emergency_choice"];
-  expect(urgent.length === 1 || /^night_count_(one|many)$/.test(urgent[0] ?? ""), `urgent texts ${sent.join(",")}`).toBe(true);
-  expect(sent).toEqual(["consent", "zip_question", coverage, "how_soon", ...urgent]);
+  // INT-006, INT-033 (emergency_count.rs:44-51, clock.rs:16-18): the answer's Arizona hour alone decides;
+  // by day the choice alone, at night the count text first (this test's after-hours candidate makes the
+  // count at least one), then the choice.
+  expect(sent.slice(0, 4)).toEqual(["consent", "zip_question", coverage, "how_soon"]);
+  if (night) {
+    expect(sent, `urgent texts at night ${sent.join(",")}`).toHaveLength(6);
+    expect(sent[4] ?? "", "the night count text").toMatch(/^night_count_(one|many)$/);
+    expect(sent[5], "the urgent choice").toBe("emergency_choice");
+  } else {
+    expect(sent.slice(4), "by day the urgent choice alone").toEqual(["emergency_choice"]);
+  }
   expect(rows.every((m) => typeof m.key === "string" && m.key.length > 0), "every message has a key").toBe(true);
   expect(new Set(rows.map((m) => m.key)).size, "no duplicate message").toBe(rows.length);
   expect(psql(`SELECT count(*) FROM (SELECT template_id,recipient_id,subject_ids FROM messaging.outbox WHERE recipient_id='${j.contact}' GROUP BY 1,2,3 HAVING count(*)>1) d`)).toBe("0");
@@ -288,10 +294,12 @@ for (const v of [
       await start(j, v.phrase);
       const coverage = await zip(j);
       expect(psql(`SELECT count(*) FROM intake.intake_answer WHERE conversation_id='${j.conversation}' AND question_id='job_type.${v.category}'`), "the phrase reads as this trade").toBe("1");
+      const arizonaHour = (new Date(await control.now()).getUTCHours() + 17) % 24;
+      const night = arizonaHour < 8 || arizonaHour >= 20;
       const marker = await tracedText(j, "1");
       await expect.poll(async () => (await messages(j)).some((m) => m.template === "emergency_choice"), { timeout: 30_000 }).toBe(true);
       expect(psql(`SELECT count(*) FROM intake.emergency_event WHERE conversation_id='${j.conversation}'`), "no safety text").toBe("0");
-      await closeUrgent(j, coverage, logs, marker, before, taskFloor);
+      await closeUrgent(j, coverage, logs, marker, before, taskFloor, night);
     } finally { retire(id); }
   });
 }
