@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T13:12:55Z by runner 9b0f65f77f4b (actions).
+Updated 2026-12-09T13:16:21Z by runner 9b0f65f77f4b (manual).
 
 **Building: T637 in progress since 12:52Z; 831 of 968 done; week 59% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-09T13:12:55Z by runner 9b0f65f77f4b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T637 claimed 12:52Z, lease until 16:08Z; lane 3: T696 claimed 12:55Z, lease until 16:09Z
 - **Week:** 59% used, 77.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:12Z, 0 min before this update
+- **Last run:** 13:13Z, 2 min before this update
 - **Keeper:** last ran 13:12Z, next wake 16:10Z
 
 ## Needs attention
@@ -58,7 +58,6 @@ Updated 2026-12-09T13:12:55Z by runner 9b0f65f77f4b (actions).
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 13 | 40 min | 15:05Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | QUEUED | 1 | 22 min | 14:13Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | done | 6 | 62 min | 13:45Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 12 | 36 min | 13:14Z |  |
 
 ### Plan and harness merges on main
 - none
