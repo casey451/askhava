@@ -129974,6 +129974,11 @@
      "at": "2026-12-09T08:32:09Z",
      "attempt": 3,
      "note": "worker returned; done: findings fixed, head 9ee8582; next: suites then reviewer; tests: touched spec 3 pass; turns: 1"
+    },
+    {
+     "at": "2026-12-09T08:35:33Z",
+     "attempt": 3,
+     "note": "reviewer found 1 finding; done: review 1; next: fix round worker then new reviewer; tests: not run; turns: 2"
     }
    ],
    "last_failure": "Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS:\n1. tests/e2e/j1_full_variants.spec.ts:243 and 246-247: the test assumes message order the app does not guarantee. messages() (tests/e2e/j1_full.ts:130) orders only by created_at, which is the transaction start time (migrations/0042_messaging_outbox.sql:32), id is a random uuid, so rows queued together tie. Coverage line and how_soon are queued together (zip() already compares them sorted); at night night_count_* and emergency_choice come from the same offer() and may swap. Local run: pipe burst failed, expected [consent, zip_question, coverage_count_one, how_soon], got [consent, zip_question, how_soon, coverage_count_one]. Fix: compare slice(0,4) as a sorted set (consent and zip_question first), at night compare slice(4) sorted; keep which texts and how many exact.\n2. Minor: j1_full_variants.spec.ts:298-299 night computed from control.now() before the answer; near 08:00 or 20:00 Arizona the server may judge differently; take the hour from the emergency_choice row's created_at.\nNote: the Spanish journey failure at j1_full.ts:555 seen by the fix worker was environmental (compiled browser scripts missing; run npm run build first); with the build the Spanish and AC tests passed.",
@@ -167024,7 +167029,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T08:33:52Z",
+ "updated_at": "2026-12-09T08:35:34Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
