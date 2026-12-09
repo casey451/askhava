@@ -76,7 +76,7 @@ export function stripeDelivery(payload: string, timestamp: number): Record<strin
 export function psql(sql: string): string {
   const done = spawnSync("psql", [process.env.DATABASE_URL ?? "", "-v", "ON_ERROR_STOP=1", "-qtA", "-c", sql], { encoding: "utf8" });
   if (done.status !== 0) throw new Error(`seeding failed with status ${String(done.status)}`);
-  return done.stdout.trim();
+  if (done.status !== 0) throw new Error(`seeding failed with status ${String(done.status)}: ${String(done.stderr).trim().slice(-600)}`);
 }
 
 /**
