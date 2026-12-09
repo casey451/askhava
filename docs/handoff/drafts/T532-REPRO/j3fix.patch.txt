@@ -1,0 +1,31 @@
+diff --git a/tests/e2e/j3.ts b/tests/e2e/j3.ts
+index 35f2c25..7a9353a 100644
+--- a/tests/e2e/j3.ts
++++ b/tests/e2e/j3.ts
+@@ -213,7 +213,7 @@ async function businessPage(j: J3): Promise<Page> {
+ 
+ /** Pays a new $25 pick through the Confirm page with a good card until the server waits for Stripe. */
+ async function paidPick(j: J3, page: Page): Promise<Seeded> {
+-  const seeded = seedPick();
++  const seeded = seedPick({ at: await j.control.now() });
+   j.picks.push(seeded);
+   await openAsOwner(page, seeded, "pm_card_visa");
+   await page.getByRole("button", { name: "Confirm and pay $25" }).click();
+@@ -310,7 +310,7 @@ async function newPickRecordsAuthorization(j: J3, seeded: Seeded, version: strin
+ export async function step4FeeMode(j: J3): Promise<void> {
+   const [, stored = "1"] = feeTerms().split("|");
+   const old = String(Math.max(Number(stored), AUTHORIZATION_VERSION));
+-  const before = seedPick();
++  const before = seedPick({ at: await j.control.now() });
+   j.picks.push(before);
+   await feeMode(j, "One flat fee for each job type");
+   const [mode, version = "0"] = feeTerms().split("|");
+@@ -318,7 +318,7 @@ export async function step4FeeMode(j: J3): Promise<void> {
+   expect(Number(version), "FEE-007: the switch needs a new authorization").toBeGreaterThan(Number(old));
+   expect(psql(`SELECT count(*) FROM ops.audit_log WHERE id >= ${String(j.auditFrom)} AND action = 'payments.fee_mode_switched'`)).toBe("1");
+   await oldPickRefused(j, before);
+-  const after = seedPick();
++  const after = seedPick({ at: await j.control.now() });
+   j.picks.push(after);
+   await newPickRecordsAuthorization(j, after, version);
+   await signInOwner(j.page, keyedUrl());
