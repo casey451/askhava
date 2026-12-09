@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T09:27:44Z by runner 5a36aa777ec7 (actions).
+Updated 2026-12-09T09:28:32Z by runner 5a36aa777ec7 (actions).
 
 **Building: T636 in progress since 08:24Z; 829 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-09T09:27:44Z by runner 5a36aa777ec7 (actions).
 - **Lane:** lane 2: T636 claimed 08:24Z, lease until 12:26Z
 - **Week:** 57% used, 78.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 09:27Z, 0 min before this update
-- **Keeper:** last ran 09:24Z, next wake 12:14Z
+- **Keeper:** last ran 09:27Z, next wake 12:28Z
 
 ## Needs attention
 - BLOCKED T532: Ally: failure
