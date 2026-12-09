@@ -154088,6 +154088,11 @@
      "at": "2026-12-09T03:35:10Z",
      "attempt": 3,
      "note": "seams and inventory written; done: sentinel_inventory.ts, runSentinelJourney in j1_full/j2_full/j3/j4, tsc and eslint clean; next: review, decisions entry, commit, prehandin; tests: tsc 0 errors, esli"
+    },
+    {
+     "at": "2026-12-09T03:45:29Z",
+     "attempt": 3,
+     "note": "hand-in checks; done: inventory, seams, planted controls, scratch DB runs, D-6933; next: prehandin both modes, report; tests: tsc 0, eslint 0, 17/17 queries, scratch specs pass; turns: 112"
     }
    ],
    "reason": null,
@@ -166171,7 +166176,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T03:43:13Z",
+ "updated_at": "2026-12-09T03:45:29Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -166269,7 +166274,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "97c6f69e3a0c0e7e8952cf9aab1013fc722d2fd7",
+ "runner_sha": "58a5b722b240a5b19762fcdd0207131ab9a500c9",
  "starter": "actions",
  "smoke_runs": [
   {
