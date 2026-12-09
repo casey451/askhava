@@ -155120,7 +155120,7 @@
      }
     }
    ],
-   "reviewed_sha": "d6f19f7f2d0cdc67b3b5ed579a62508895b87fab",
+   "reviewed_sha": "f2cdfd0e625f6ebc8468db969ba86975bcf83428",
    "review_lease": {
     "task": "T598",
     "session": "actions-48221347759",
@@ -155140,10 +155140,23 @@
      "main": "1ca122e36f0525b70b3d35f7242497dd4049c608",
      "how": "hand-in",
      "at": "2026-12-09T05:01:45Z"
+    },
+    {
+     "from": "d6f19f7f2d0cdc67b3b5ed579a62508895b87fab",
+     "to": "f2cdfd0e625f6ebc8468db969ba86975bcf83428",
+     "main": "c7a36e0e71afd5b0678ac63094ed19651cf34f85",
+     "how": "runner",
+     "checks": {
+      "Ci": "success",
+      "Twin": "success",
+      "Ally": "success"
+     },
+     "at": "2026-12-09T05:55:28Z"
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "merge_turn_since": "2026-12-09T05:55:28Z"
   },
   {
    "id": "T413",
@@ -155938,7 +155951,7 @@
    "deps": [
     "T973"
    ],
-   "status": "MERGE_PENDING",
+   "status": "DONE",
    "attempts": 1,
    "slug": "e2e-ally-job-time",
    "type": "harness",
@@ -156039,13 +156052,66 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 14,
      "head_sha": "786f49ff87df71ac7774961afdb4476fa0615874",
-     "pr": null,
-     "checks": null,
+     "pr": 1983,
+     "checks": [
+      {
+       "name": "keeper",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "gate",
+       "conclusion": null
+      },
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-09T02:15:54Z",
      "ended_at": "2026-12-09T03:09:07Z",
-     "result": "MERGE_PENDING",
+     "result": "done",
      "usage": {
       "worker": {
        "tokens": 194476,
@@ -156119,7 +156185,15 @@
    ],
    "update_waiting_since": null,
    "update_push_failures": null,
-   "merge_turn_since": "2026-12-09T05:17:09Z"
+   "merge_turn_since": "2026-12-09T05:17:09Z",
+   "merged_sha": "c7a36e0e71afd5b0678ac63094ed19651cf34f85",
+   "merged_at": "2026-12-09T05:55:20Z",
+   "files": [
+    ".github/workflows/a11y.yml",
+    ".github/workflows/ci.yml",
+    "docs/architecture.md",
+    "docs/decisions.md"
+   ]
   }
  ],
  "owner_waits": [],
@@ -166521,7 +166595,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T05:44:34Z",
+ "updated_at": "2026-12-09T05:55:44Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
