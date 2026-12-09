@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-09T11:32:43Z by runner 158a6c7e946e (actions).
+Updated 2026-12-09T11:40:56Z by runner 13d2d722366b (actions).
 
 **Building: T636 in progress since 10:44Z; 830 of 968 done; week 58% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 830 of 968 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 4: T636 claimed 10:44Z, lease until 14:28Z
+- **Lane:** lane 4: T636 claimed 10:44Z, lease until 14:40Z
 - **Week:** 58% used, 77.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:32Z, 0 min before this update
+- **Last run:** 11:33Z, 7 min before this update
 - **Keeper:** last ran 11:32Z, next wake 11:52Z
 
 ## Needs attention
 - BLOCKED T637: no model evidence found; a run without evidence fails
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+61 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -59,8 +59,6 @@ Updated 2026-12-09T11:32:43Z by runner 158a6c7e946e (actions).
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | QUEUED | 1 | 22 min | 14:13Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | done | 6 | 62 min | 13:45Z | T633 attempt 5 added 14 browser-tamper tests for the link, homeowner and complaint routes (browser_tamper 58/58, clippy  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 12 | 36 min | 13:14Z |  |
-| T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 5 | 38 min | 11:33Z |  |
-| T413 | J4 waits for its own call-back before checking the digest, a | done | 3 | 47 min | 11:33Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
 
 ### Plan and harness merges on main
 - none
@@ -112,7 +110,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 4: T636 (lease until 2026-12-09T14:28:35Z)
+- lane 4: T636 (lease until 2026-12-09T14:40:56Z)
 
 ## Last usage reading
 - {"task": "T695", "at": "2026-12-09T11:30:05Z", "output_tokens": 7701, "cache_read_input_tokens": 621771, "input_tokens": 48, "cache_creation_input_tokens": 40499}
