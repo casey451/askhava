@@ -646,7 +646,7 @@ fn vault_pages(
 /// [`chat_codes::guard`]'s request checks (D-3882). Its fallback, `site::api::not_found`, answers
 /// every path no route serves with the styled 404 page (T615, D-4252). `GET /help` gets the help
 /// form's pre-session token from [`help_forms::guard`] (T309, D-3890). The feedback, check-in and
-/// action-link pages run on `clock` (D-5836).
+/// action-link pages and the web chat run on `clock` (D-5836, D-6925).
 fn link_and_site_pages(
     pool: &PgPool,
     statics: &StaticRoot,
@@ -666,7 +666,10 @@ fn link_and_site_pages(
     let chat = askhava_site::api::chat_routes(
         pool.clone(),
         (environment, intake),
-        (chat_codes::scrubbed, chat),
+        (
+            chat_codes::scrubbed,
+            chat.map(|c| c.with_clock(Arc::clone(&clock))),
+        ),
     );
     feedback_routes(pool.clone(), Arc::clone(&clock))
         .merge(checkin::routes(pool.clone(), Arc::clone(&clock)))
@@ -816,7 +819,7 @@ pub fn build_router(pool: PgPool, test_control: Router, parts: impl Into<RouterP
 
 /// [`build_router`] on `clock` (D-5836): the web binary passes `TestControl::clock()`, the
 /// system clock in the release build (SEC-035). The pick flow, quote page, feedback, check-in,
-/// action-link and "Can't take it" pages read it (D-6837); the webhooks and Stripe hooks carry their own (built with
+/// action-link and "Can't take it" pages and the web chat read it (D-6837, D-6925); the webhooks and Stripe hooks carry their own (built with
 /// [`webhooks_with_clock`] and [`release_sink::stripe_webhook_with_clock`]). The business
 /// portal, owner pages, help, digest, job page, sign-in, sign-up and the refusal log stay on the
 /// system clock.
