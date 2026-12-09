@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T970",
+ "current": "T532",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -83182,13 +83182,13 @@
     "T973",
     "T694"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "journeys-full-keyboard",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-08T19:53:00Z",
-   "lane": "1",
+   "attempt_started_at": "2026-12-09T06:49:23Z",
+   "lane": "4",
    "decision_ids": [
     6917,
     6918,
@@ -83196,38 +83196,7 @@
     6920,
     6921
    ],
-   "progress": [
-    {
-     "at": "2026-12-08T20:48:11Z",
-     "attempt": 2,
-     "note": "Reviewing T532 spec: checking Ally CI ordering of J1 then J2 in one database"
-    },
-    {
-     "at": "2026-12-08T20:49:38Z",
-     "attempt": 2,
-     "note": "reviewer 1 FINDINGS (J2 after J1 order); done: review; next: fix round worker; tests: not run; turns: n/a"
-    },
-    {
-     "at": "2026-12-08T20:52:10Z",
-     "attempt": 2,
-     "note": "fix round; done: found J1-then-J2 cause (ROC100001 not on latest ROC list), seeded in spec; next: late-project run, D-6921, checks; tests: running; turns: 20"
-    },
-    {
-     "at": "2026-12-08T21:11:59Z",
-     "attempt": 2,
-     "note": "fix round; done: J2 after J1 fixed (ROC check at app clock), spec 3/3 pass on one DB, committed; next: prehandin --ally; tests: 3 pass; turns: 40"
-    },
-    {
-     "at": "2026-12-08T21:13:05Z",
-     "attempt": 2,
-     "note": "fix round returned; done: J2-after-J1 fix; next: suites, reviewer 2; tests: 3 pass in order; turns: n/a"
-    },
-    {
-     "at": "2026-12-08T21:15:55Z",
-     "attempt": 2,
-     "note": "reviewing T532 fix round: ROC seed helper against fixture list and check_license"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed by reading (rocCheckedNow records an Active check at the app clock); not run by the reviewer. Remaining:\n1. tests/a11y/j_full_keyboard.spec.ts:204-205 and :212-216: drop the agency_record insert (J1's importRoc already imports ROC100001, tests/fixtures/license_source/roc line 2; j2_full.ts:349 would fail first otherwise), or show it is needed. Remove from the doc comment the false claim \"J1's newer list also lacks ROC100001, which j2.ts storeRocList adds only when no list exists\". Keep only the app-clock check.\n2. docs/decisions.md:3651 (D-6921): remove the clause \"and J1's newer ROC list lacks ROC100001, which j2.ts storeRocList adds only when no list exists\"; describe only the Active check dated by the app clock.\nNot run: prehandin --ally (budget stop).\nre-queued after plan fix D-6931: D-6931/D-6932 merged (#1968, #1969): T532 attempt 3 applies reviewer 2's two findings from its a2 WIP, after T694",
    "history": [
     {
@@ -156297,7 +156266,7 @@
    "input_tokens": 54,
    "output_tokens": 10921
   },
-  "source": "session_reading 2026-12-09T06:22:41Z (week)",
+  "source": "session_reading 2026-12-09T06:38:52Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -166548,8 +166517,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T532": {
-    "estimated_bytes": 813570,
-    "estimated_tokens": 954516,
+    "estimated_bytes": 816238,
+    "estimated_tokens": 957646,
     "usage_counting": "message_id",
     "cache_read_input_tokens": 11883076,
     "input_tokens": 425,
@@ -166664,7 +166633,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T06:47:01Z",
+ "updated_at": "2026-12-09T06:49:39Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -166765,14 +166734,6 @@
  "runner_sha": "f24a7ad9191386e832f9adead6cd0faf540d8147",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "97be7aadeb1f3e8ce6b7a41533f7431df0748bc2",
-   "ok": true,
-   "at": "2026-12-08T19:48:07Z",
-   "why": "start routine (ancestry reuse of 276ce79e5ff3, 2026-12-08T16:35:20Z)",
-   "reused": "2026-12-08T16:35:20Z",
-   "base": "276ce79e5ff34d594d3db867b1b8a0a620bf6c8b"
-  },
   {
    "sha": "dc28d1910a6e7a97b41f7b513bfa2868ec40eb73",
    "ok": true,
@@ -166918,12 +166879,20 @@
    "at": "2026-12-09T06:33:18Z",
    "why": "start routine (reused 2026-12-09T06:26:28Z)",
    "reused": "2026-12-09T06:26:28Z"
+  },
+  {
+   "sha": "f24a7ad9191386e832f9adead6cd0faf540d8147",
+   "ok": true,
+   "at": "2026-12-09T06:49:23Z",
+   "why": "start routine (ancestry reuse of c7a36e0e71af, 2026-12-09T06:26:28Z)",
+   "reused": "2026-12-09T06:26:28Z",
+   "base": "c7a36e0e71afd5b0678ac63094ed19651cf34f85"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T970 estimated 2.6M tokens (calibrated); week has 83.1M left (no five-hour budget, D-3056) after 933k still running in another lane (session_reading 2026-12-09T06:22:41Z (week)); claimed",
-  "at": "2026-12-09T06:33:18Z",
+  "last": "T532 estimated 958k tokens (calibrated); week has 83.1M left (no five-hour budget, D-3056) after 933k still running in another lane (session_reading 2026-12-09T06:38:52Z (week)); claimed",
+  "at": "2026-12-09T06:49:23Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
@@ -166934,8 +166903,8 @@
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 434734785,
-  "projected_finish": "2026-12-24T23:01:35Z"
+  "remaining_estimate": 434023112,
+  "projected_finish": "2026-12-24T22:40:41Z"
  },
  "main_red_history": [
   {
