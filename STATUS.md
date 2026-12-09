@@ -1,26 +1,26 @@
 # Ask Hava build status
 
-Updated 2026-12-09T03:13:24Z by runner 57b48040a0f7 (actions).
+Updated 2026-12-09T03:17:43Z by runner d73159393cd2 (actions).
 
-**Idle since 03:09Z; 824 of 966 done; week 53% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 03:11Z; 825 of 966 done; week 53% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 824 of 966 build tasks (owner gates not counted)
+- **Tasks done:** 825 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 03:09Z (no task in progress)
+- **Lane:** idle since 03:11Z (no task in progress)
 - **Week:** 53% used, 89.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:13Z, 0 min before this update
+- **Last run:** 03:14Z, 3 min before this update
 - **Keeper:** last ran 03:13Z, next wake 03:33Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+54 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+55 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | MERGE_PENDING | 2 | 53 min | 03:09Z | Ci: failure; Checks: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │   │       ├──  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | MERGE_PENDING | 2 | 57 min | 02:46Z | Ci: failure; Checks: failure; E2e: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │  |
-| T693 | calls, picks, intake: the who's-calling and missed-call text | MERGE_PENDING | 1 | 92 min | 01:45Z |  |
+| T693 | calls, picks, intake: the who's-calling and missed-call text | done | 1 | 92 min | 01:45Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 2 | 9 min | 01:38Z | T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | check_failed | 1 | 52 min | 01:24Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 1 | 68 min | 00:43Z |  |
@@ -62,7 +62,7 @@ Updated 2026-12-09T03:13:24Z by runner 57b48040a0f7 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 824 of 966
+**Tasks merged (throughput only):** 825 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -98,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 467 of 487 done
+- stage 5: 468 of 487 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
