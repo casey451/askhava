@@ -2471,11 +2471,11 @@ async fn dead_tokens(pool: &PgPool, side: &LinkSide, old: &str) -> [String; 5] {
     ]
 }
 
-/// The status `job` is in now.
-async fn status_now(pool: &PgPool, job: Uuid) -> JobStatus {
+/// Whether `job` is Done now, the one status taking feedback (JOB-017).
+async fn is_done(pool: &PgPool, job: Uuid) -> bool {
     let mut db = pool.acquire().await.expect("db");
     let row = askhava_jobs::api::current(&mut db, job).await;
-    row.expect("job").status
+    row.expect("job").status.takes_feedback()
 }
 
 /// TD-SEC-14, SEC-026 (D-6871): `/c/{token}/{answer}` with another person's token, an unknown, a
@@ -2514,11 +2514,7 @@ async fn td_sec_14_check_in_link_foreign_unknown_used_and_expired(pool: PgPool) 
         sent.status == 200 && sent.text.contains("Thanks."),
         "answer control"
     );
-    assert_eq!(
-        status_now(&pool, job).await,
-        JobStatus::Done,
-        "answer recorded"
-    );
+    assert!(is_done(&pool, job).await, "answer recorded Done");
     let again = format!("/c/{token}/14-no");
     let used = route_refuses(&c, &pool, (&Method::POST, &again), (&jar, ""), (200, None)).await;
     assert!(
