@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T02:46:15Z by runner 23c3b6ed990f (actions).
+Updated 2026-12-09T02:47:03Z by runner 23c3b6ed990f (actions).
 
 **Building: T694 in progress since 02:15Z; 824 of 966 done; week 53% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 824 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T694 claimed 02:15Z, lease until 05:31Z; lane 2: T637 claimed 01:48Z, lease until 05:08Z
+- **Lane:** lane 1: T694 claimed 02:15Z, lease until 05:31Z
 - **Week:** 53% used, 89.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:33Z, 12 min before this update
+- **Last run:** 02:33Z, 13 min before this update
 - **Keeper:** last ran 02:32Z, next wake 05:11Z
 
 ## Needs attention
@@ -18,10 +18,11 @@ Updated 2026-12-09T02:46:15Z by runner 23c3b6ed990f (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T637 | site: the /request transcript reflows at 320px (a long link  | MERGE_PENDING | 2 | 57 min | 02:46Z | Ci: failure; Checks: failure; E2e: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │  |
 | T693 | calls, picks, intake: the who's-calling and missed-call text | MERGE_PENDING | 1 | 92 min | 01:45Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 2 | 9 min | 01:38Z | T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | check_failed | 1 | 52 min | 01:24Z | Ci: failure; Checks: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │   │       ├──  |
-| T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 1 | 68 min | 00:43Z | Ci: failure; Checks: failure; E2e: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │  |
+| T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 1 | 68 min | 00:43Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 1 | 5 min | 23:37Z |  |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | BLOCKED | 2 | 84 min | 21:17Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 4 | 89 min | 21:17Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
@@ -104,7 +105,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T694 (lease until 2026-12-09T05:31:58Z)
-- lane 2: T637 (lease until 2026-12-09T05:08:57Z)
 
 ## Last usage reading
-- {"task": "T693", "at": "2026-12-09T01:45:02Z", "cache_creation_input_tokens": 235199, "output_tokens": 55712, "input_tokens": 227, "cache_read_input_tokens": 7423333}
+- {"task": "T637", "at": "2026-12-09T02:46:12Z", "output_tokens": 9140, "cache_read_input_tokens": 875368, "input_tokens": 56, "cache_creation_input_tokens": 59121}
