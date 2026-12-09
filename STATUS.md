@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T01:40:49Z by runner e8c8742a9aab (actions).
+Updated 2026-12-09T01:41:09Z by runner 57b48040a0f7 (actions).
 
 **Building: T693 in progress since 00:12Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-09T01:40:49Z by runner e8c8742a9aab (actions).
 - **Lane:** lane 3: T693 claimed 00:12Z, lease until 04:07Z
 - **Week:** 52% used, 89.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 01:40Z, 0 min before this update
-- **Keeper:** last ran 01:27Z, next wake 01:47Z
+- **Keeper:** last ran 01:41Z, next wake 02:01Z
 
 ## Needs attention
 - BLOCKED T970: over budget: T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests/e2e/sentinel_inventory.ts, sentinel seams in j1_full/j2_full/j3/j4, pre-release and closing checkpoints. Notes: runSentinel lists every SMS/email since journey start per checkpoint, so each checkpoint must list all of them; J2 needs two pre-release checkpoints (pay, decline) plus closing; closing contacts must cover every fixture (J1 1, J2 2, J3 5, J4 4); zip_question/trade_question are intake outbox template IDs (app/intake/src/order.rs); release_notice emails need a releas; split the task or fix the plan, then run `python3 -m runner --requeue T970 --plan-fix D-### --reason "..."` (D-6028)
