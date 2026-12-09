@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T09:41:13Z by runner 5a36aa777ec7 (actions).
+Updated 2026-12-09T09:42:00Z by runner 5a36aa777ec7 (actions).
 
 **Idle since 09:39Z; 829 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-09T09:41:13Z by runner 5a36aa777ec7 (actions).
 - **Lane:** idle since 09:39Z (no task in progress)
 - **Week:** 57% used, 80.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 09:41Z, 0 min before this update
-- **Keeper:** last ran 09:41Z, next wake 10:01Z
+- **Keeper:** last ran 09:41Z, next wake 15:21Z
 
 ## Needs attention
 - BLOCKED T532: Ally: failure
