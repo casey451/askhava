@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-09T07:10:20Z by runner f041c240178b (manual).
+Updated 2026-12-09T07:11:01Z by runner 72d332a7765d (actions).
 
 **Building: T853 in progress since 06:26Z; 828 of 966 done; week 55% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 828 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T853 claimed 06:26Z, lease until 09:57Z; lane 4: T532 claimed 06:49Z, lease until 10:03Z; lane 5: T852 claimed 06:53Z, lease until 10:07Z
+- **Lane:** lane 2: T853 claimed 06:26Z, lease until 09:57Z; lane 4: T532 claimed 06:49Z, lease until 10:03Z; lane 5: T852 claimed 06:53Z, lease until 10:10Z
 - **Week:** 55% used, 82.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 07:10Z, 0 min before this update
 - **Keeper:** last ran 07:09Z, next wake 10:00Z
@@ -61,7 +61,7 @@ Updated 2026-12-09T07:10:20Z by runner f041c240178b (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 459 of 736 (62.4%) · partial 270 · unstarted 7
+**Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
 **Tasks merged (throughput only):** 828 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -69,7 +69,7 @@ Updated 2026-12-09T07:10:20Z by runner f041c240178b (manual).
 | accessibility | 28 | 7 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
-| calls | 17 | 8 | 0 | 25 |
+| calls | 19 | 6 | 0 | 25 |
 | consent | 26 | 9 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 24 | 20 | 0 | 44 |
@@ -78,11 +78,11 @@ Updated 2026-12-09T07:10:20Z by runner f041c240178b (manual).
 | lifecycle | 26 | 2 | 0 | 28 |
 | messaging | 28 | 17 | 0 | 45 |
 | ops-recovery | 29 | 24 | 1 | 54 |
-| privacy | 8 | 23 | 0 | 31 |
+| privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 23 | 30 | 2 | 55 |
+| security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
@@ -108,7 +108,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - nothing
 - lane 2: T853 (lease until 2026-12-09T09:57:37Z)
 - lane 4: T532 (lease until 2026-12-09T10:03:50Z)
-- lane 5: T852 (lease until 2026-12-09T10:07:21Z)
+- lane 5: T852 (lease until 2026-12-09T10:10:25Z)
 
 ## Last usage reading
 - {"task": "T970", "at": "2026-12-09T06:36:40Z", "cache_read_input_tokens": 1023965, "cache_creation_input_tokens": 95316, "input_tokens": 54, "output_tokens": 10921}
