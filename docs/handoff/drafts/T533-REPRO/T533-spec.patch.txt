@@ -1,0 +1,74 @@
+diff --git a/tests/e2e/j1_j2_web_email.spec.ts b/tests/e2e/j1_j2_web_email.spec.ts
+index 63dc36f..d4da7e7 100644
+--- a/tests/e2e/j1_j2_web_email.spec.ts
++++ b/tests/e2e/j1_j2_web_email.spec.ts
+@@ -88,6 +88,13 @@ const DRIVE: Driver = {
+   async type(target, value) { await axePage(target.page()); await j1.MOUSE.type(target, value); },
+ };
+ 
++/** SEC-049: the shared Stripe replay posts through the page's request context; its client address is not the stand-in's. */
++async function dropClientIp(page: Page): Promise<void> {
++  const kept = Object.fromEntries(Object.entries(contextHeaders.get(page.context()) ?? {}).filter(([name]) => name !== "x-real-ip"));
++  contextHeaders.set(page.context(), kept);
++  await page.context().setExtraHTTPHeaders(kept);
++}
++
+ /** Owner controls only, with the shared owner authentication helper. */
+ async function channel(browser: Browser, web: boolean): Promise<void> {
+   const context = await browser.newContext();
+@@ -175,7 +182,7 @@ async function webIntake(j: Journey, hvac: boolean, email: string): Promise<void
+   await turn(j, "Nothing else", /photo/i);
+   await turn(j, "No photo", /name|address/i);
+   // AI-003, INT-027 (D-3705, D-4294): her name-and-address answer shows only as the scrubber's mark.
+-  await turn(j, `${j.name}, ${j.address}`, undefined, "[removed]");
++  await turn(j, `${j.name} ${j.address}`, undefined, "[removed]");
+   for (const part of [j.name, j.address]) await expect(j.page.locator(".said-hers").last()).not.toContainText(part);
+   await expect(j.page.locator("main ol")).toContainText(/SEND/);
+   // Use the existing web-update choice, not an extra pick-code email prompt (D-5997).
+@@ -303,15 +310,17 @@ function dump(p: Proof, j: Journey, stage: Stage): Capture {
+   expect(out.status).toBe(0);
+   return bytes(p, "database", stage, out.stdout, j.job);
+ }
+-/** Real log ranges for both binaries; the worker marker is the run line of a finished task of this job. */
++/**
++ * The worker log's real range; its marker is the run line of a finished task of this job. D-6923: the keyed
++ * web binary logs no line in a web page's request span, so that log has no journey marker (residual T958).
++ */
+ function logs(p: Proof, j: Journey, stage: Stage, kind: string): Capture[] {
+   const row = psql(`SELECT id || '|' || kind FROM core.task WHERE payload->>'job'='${j.job}' AND kind='${kind}' AND done_at IS NOT NULL ORDER BY id DESC LIMIT 1`);
+   const [id = "", k = ""] = row.split("|");
+   expect(id, "the journey's task ran").toMatch(/^\d+$/);
+-  const web = captureLog("keyed-web", p.web, stage, `"request_id":"${p.trace}"`);
+   const worker = captureLog("worker", p.worker, stage, `"task":${id},"kind":"${k}"`);
+-  p.web = { ...p.web, end: web.end }; p.worker = { ...p.worker, end: worker.end };
+-  return [web, worker];
++  p.worker = { ...p.worker, end: worker.end };
++  return [worker];
+ }
+ /** Before payment: database, job cards, every eligible business's mail and both logs hold no homeowner detail. */
+ async function preProof(j: Journey): Promise<void> {
+@@ -474,6 +483,7 @@ test("TD-TXT-15 J1 web chat safety, consent, intake, portal quote, email pick an
+   await channel(browser, true);
+   const scan = await scanDocuments(page);
+   const j = j1.journey(page, control, "+19285550194", "Kestrel Fernwick", "12 Example Lane");
++  j1.webActivity(j, undefined);
+   await startProof(j, "j1-web@example.invalid", "192.0.2.236");
+   await j1.daytime(control);
+   const before = await startCount(j);
+@@ -487,6 +497,7 @@ test("TD-TXT-15 J1 web chat safety, consent, intake, portal quote, email pick an
+     await quoteByPortal(j, "j1-web@example.invalid", true);
+     await emailPick(j, "j1-web@example.invalid", 2);
+     await preProof(j);
++    await dropClientIp(page);
+     await j1.pay(j, DRIVE);
+     expect(j.fee).toBe(2500);
+     await axePage(page);
+@@ -519,7 +530,7 @@ test("TD-TXT-15 J2 Verify identity, email signup and portal quote, email pick an
+   await emailPick(j, "j2-web@example.invalid", 1);
+   await hold(j);
+   await preProof(j);
+-  await j2.pay(j, DRIVE);
++  await j2.pay(j, DRIVE, j2.PICKED_ON_PAGE);
+   expect(j.fee).toBe(7500);
+   await axePage(page);
+   await j2.statement(j, DRIVE);

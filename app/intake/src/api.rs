@@ -78,6 +78,7 @@ pub use crate::handlers::{
 };
 pub use crate::handlers::{PageReply, page_reply};
 pub use crate::job_answers::{JobAnswer, job_answers};
+pub use crate::job_consent::job_sms_consented;
 pub use crate::job_language::job_language;
 pub use crate::job_texts::run_job_text_at;
 pub use crate::job_texts::{

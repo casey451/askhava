@@ -31,6 +31,7 @@ const LATE = [
   "**/j1_j2_web_email*.spec.ts",
   "**/j3_*.spec.ts",
   "**/j4_*.spec.ts",
+  "**/sentinel*.spec.ts",
 ];
 
 export default defineConfig<ControlOptions>({

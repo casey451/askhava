@@ -21,6 +21,12 @@
 //! `intake::api::job_language`); the text and [`generic_name`] then follow her request's language.
 //! [`run_whos_calling`] and [`send_whos_calling`] read none and stay English, and a failed read
 //! sends English rather than holding a time-critical call text.
+//!
+//! Her consent (CON-005, CON-021, D-5848, D-6926, T693): [`run_whos_calling_consented`] also
+//! takes a [`JobSms`] (`server` gives it `intake::api::job_sms_consented`, the request's own
+//! `sms` record) and asks it before her send window: a request without one queues nothing, reads
+//! no phone and finishes as [`WhosCallingSent::NotTextable`]; a failed read fails the task so it
+//! runs again (fail closed). The entry points without a [`JobSms`] keep their behaviour.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -59,6 +65,24 @@ pub type JobLanguage = for<'a> fn(
     &'a mut PgConnection,
     Uuid,
 ) -> Pin<Box<dyn Future<Output = Option<Language>> + Send + 'a>>;
+
+/// CON-005, CON-021, D-5848, D-6926: reads whether job `job`'s request has an `sms` consent
+/// record of its own (`Some(false)` for none or no request), `None` when the read fails. Passed in
+/// by the composition because `calls` and `picks` may not call `intake`.
+pub type JobSms = for<'a> fn(
+    &'a mut PgConnection,
+    Uuid,
+) -> Pin<Box<dyn Future<Output = Option<bool>> + Send + 'a>>;
+
+/// CON-005, CON-021, D-5848, D-6926: whether job `job`'s homeowner may be texted per `source`:
+/// `Some(true)` with no source (the entry points that read none), else `source`'s read, `None`
+/// when it fails (the caller fails closed).
+pub async fn her_sms(db: &mut PgConnection, source: Option<JobSms>, job: Uuid) -> Option<bool> {
+    match source {
+        Some(read) => read(db, job).await,
+        None => Some(true),
+    }
+}
 
 /// TXT-039, D-4052 (B22): the `(language, spanish_on)` pair for `render` from `source`'s read of
 /// job `job`: English with no source or a failed read.
@@ -272,7 +296,7 @@ pub async fn run_whos_calling(
     task: Claimed,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
-    run(pool, keys, None, task, now).await
+    run(pool, keys, (None, None), task, now).await
 }
 
 /// TXT-027, TXT-039, D-4052 (B22): [`run_whos_calling`] with the text in her request's language,
@@ -287,13 +311,30 @@ pub async fn run_whos_calling_in(
     task: Claimed,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
-    run(pool, keys, Some(language), task, now).await
+    run(pool, keys, (Some(language), None), task, now).await
+}
+
+/// CON-005, CON-021, D-5848, D-6926, TXT-027, TXT-039: [`run_whos_calling_in`] that first asks
+/// `sms` whether her request has its own `sms` consent record: without one nothing is queued and
+/// no phone is read (the task finishes); a failed read fails the task so it runs again.
+///
+/// # Errors
+/// [`HandlerError`] for a bad payload, a failed consent read, a failed send or a line not open
+/// yet.
+pub async fn run_whos_calling_consented(
+    pool: PgPool,
+    keys: (&Vault, &SecretString),
+    (language, sms): (JobLanguage, JobSms),
+    task: Claimed,
+    now: Timestamp,
+) -> Result<(), HandlerError> {
+    run(pool, keys, (Some(language), Some(sms)), task, now).await
 }
 
 async fn run(
     pool: PgPool,
     keys: (&Vault, &SecretString),
-    source: Option<JobLanguage>,
+    (source, sms): (Option<JobLanguage>, Option<JobSms>),
     task: Claimed,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
@@ -303,6 +344,11 @@ async fn run(
         .acquire()
         .await
         .map_err(|_| HandlerError("who's-calling text failed"))?;
+    match her_sms(&mut db, sms, call.job).await {
+        Some(true) => {}
+        Some(false) => return Ok(()),
+        None => return Err(HandlerError("who's-calling consent read failed")),
+    }
     let language = her_language(&mut db, source, call.job).await;
     match send_in(&mut db, keys, &call, language, now).await {
         Ok(WhosCallingSent::NoLine) => Err(HandlerError("who's-calling line is not open yet")),
