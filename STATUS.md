@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-09T04:19:10Z by runner 1ca122e36f05 (manual).
+Updated 2026-12-09T04:20:07Z by runner 0a2a89e69afc (actions).
 
 **Building: T637 in progress since 04:09Z; 825 of 966 done; week 54% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 825 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T637 claimed 04:09Z, lease until 07:14Z; lane 4: T692 claimed 03:35Z, lease until 07:16Z; lane 5: T598 claimed 03:39Z, lease until 07:11Z
+- **Lane:** lane 3: T637 claimed 04:09Z, lease until 07:14Z; lane 4: T692 claimed 03:35Z, lease until 07:16Z; lane 5: T598 claimed 03:39Z, lease until 07:20Z
 - **Week:** 54% used, 84.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:17Z, 1 min before this update
+- **Last run:** 04:19Z, 0 min before this update
 - **Keeper:** last ran 03:58Z, next wake 06:44Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+55 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+55 on DONE tasks); first: T598: stored context_pct 15% but it measures 27%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -60,7 +60,7 @@ Updated 2026-12-09T04:19:10Z by runner 1ca122e36f05 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 459 of 736 (62.4%) · partial 270 · unstarted 7
+**Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
 **Tasks merged (throughput only):** 825 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -68,7 +68,7 @@ Updated 2026-12-09T04:19:10Z by runner 1ca122e36f05 (manual).
 | accessibility | 28 | 7 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
-| calls | 17 | 8 | 0 | 25 |
+| calls | 19 | 6 | 0 | 25 |
 | consent | 26 | 9 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 24 | 20 | 0 | 44 |
@@ -77,11 +77,11 @@ Updated 2026-12-09T04:19:10Z by runner 1ca122e36f05 (manual).
 | lifecycle | 26 | 2 | 0 | 28 |
 | messaging | 28 | 17 | 0 | 45 |
 | ops-recovery | 29 | 24 | 1 | 54 |
-| privacy | 8 | 23 | 0 | 31 |
+| privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 23 | 30 | 2 | 55 |
+| security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
@@ -107,7 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - nothing
 - lane 3: T637 (lease until 2026-12-09T07:14:43Z)
 - lane 4: T692 (lease until 2026-12-09T07:16:48Z)
-- lane 5: T598 (lease until 2026-12-09T07:11:54Z)
+- lane 5: T598 (lease until 2026-12-09T07:20:07Z)
 
 ## Last usage reading
 - {"task": "T970", "at": "2026-12-09T03:54:40Z", "cache_creation_input_tokens": 358544, "input_tokens": 247, "cache_read_input_tokens": 20554435, "output_tokens": 125322}
