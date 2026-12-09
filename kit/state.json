@@ -129950,13 +129950,13 @@
     "T973",
     "T694"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "journey-j1-variants",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-09T07:30:18Z",
-   "lane": "3",
+   "attempt_started_at": "2026-12-09T08:22:42Z",
+   "lane": "5",
    "decision_ids": [
     6968,
     6969,
@@ -129964,38 +129964,7 @@
     6971,
     6972
    ],
-   "progress": [
-    {
-     "at": "2026-12-09T07:53:32Z",
-     "attempt": 2,
-     "note": "reviewing T852 spec urgent day/night branch"
-    },
-    {
-     "at": "2026-12-09T07:54:46Z",
-     "attempt": 2,
-     "note": "review findings; done: worker+suites; next: fix round; tests: local 3 pass; turns: 2"
-    },
-    {
-     "at": "2026-12-09T07:56:21Z",
-     "attempt": 2,
-     "note": "fix-round edits; done: urgent day/night expectation from clock, Spanish noConfirmation; next: e2e run; tests: tsc eslint pass; turns: 8"
-    },
-    {
-     "at": "2026-12-09T08:00:54Z",
-     "attempt": 2,
-     "note": "committed 7f458e9f67; done: findings 1 and 2 fixed, prehandin green; next: hand in; tests: e2e 2 pass 1 fail (Spanish pay-page stripe mount, also fails at prior head); turns: 14"
-    },
-    {
-     "at": "2026-12-09T08:01:51Z",
-     "attempt": 2,
-     "note": "fix round done; done: urgent fix; next: reviewer; tests: spanish pay step failing locally maybe env; turns: 3"
-    },
-    {
-     "at": "2026-12-09T08:04:55Z",
-     "attempt": 2,
-     "note": "reviewer: diff read, browser scripts built, running the late variants spec locally"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS:\n1. tests/e2e/j1_full_variants.spec.ts:243 and 246-247: the test assumes message order the app does not guarantee. messages() (tests/e2e/j1_full.ts:130) orders only by created_at, which is the transaction start time (migrations/0042_messaging_outbox.sql:32), id is a random uuid, so rows queued together tie. Coverage line and how_soon are queued together (zip() already compares them sorted); at night night_count_* and emergency_choice come from the same offer() and may swap. Local run: pipe burst failed, expected [consent, zip_question, coverage_count_one, how_soon], got [consent, zip_question, how_soon, coverage_count_one]. Fix: compare slice(0,4) as a sorted set (consent and zip_question first), at night compare slice(4) sorted; keep which texts and how many exact.\n2. Minor: j1_full_variants.spec.ts:298-299 night computed from control.now() before the answer; near 08:00 or 20:00 Arizona the server may judge differently; take the hour from the emergency_choice row's created_at.\nNote: the Spanish journey failure at j1_full.ts:555 seen by the fix worker was environmental (compiled browser scripts missing; run npm run build first); with the build the Spanish and AC tests passed.",
    "history": [
     {
@@ -156630,7 +156599,7 @@
    "cache_read_input_tokens": 1290773,
    "output_tokens": 13582
   },
-  "source": "session_reading 2026-12-09T07:24:47Z (week)",
+  "source": "session_reading 2026-12-09T08:13:11Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -167011,7 +166980,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T08:21:08Z",
+ "updated_at": "2026-12-09T08:23:06Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -167109,16 +167078,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c28945059f26d73d9dfbf8dc42a346ca8c05611a",
+ "runner_sha": "5a36aa777ec7b0e1af0e4872d04a35a815c65b2b",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "8b854cf94058e2686505ff08813cad98bca8e8b0",
-   "ok": true,
-   "at": "2026-12-08T23:31:38Z",
-   "why": "start routine (background)",
-   "seconds": 2044
-  },
   {
    "sha": "8b854cf94058e2686505ff08813cad98bca8e8b0",
    "ok": true,
@@ -167265,24 +167227,32 @@
    "why": "start routine (ancestry reuse of c7a36e0e71af, 2026-12-09T06:26:28Z)",
    "reused": "2026-12-09T06:26:28Z",
    "base": "c7a36e0e71afd5b0678ac63094ed19651cf34f85"
+  },
+  {
+   "sha": "5a36aa777ec7b0e1af0e4872d04a35a815c65b2b",
+   "ok": true,
+   "at": "2026-12-09T08:22:42Z",
+   "why": "start routine (ancestry reuse of c7a36e0e71af, 2026-12-09T06:26:28Z)",
+   "reused": "2026-12-09T06:26:28Z",
+   "base": "c7a36e0e71afd5b0678ac63094ed19651cf34f85"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T852 estimated 849k tokens (calibrated); week has 78.5M left (no five-hour budget, D-3056) after 3.5M still running in another lane (session_reading 2026-12-09T07:24:47Z (week)); claimed",
-  "at": "2026-12-09T07:30:18Z",
+  "last": "T852 estimated 849k tokens (calibrated); week has 79.4M left (no five-hour budget, D-3056) after 2.6M still running in another lane (session_reading 2026-12-09T08:13:11Z (week)); claimed",
+  "at": "2026-12-09T08:22:42Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 115523127,
+    "used": 114565481,
     "budget": 194000000,
-    "left": 78476872,
+    "left": 79434518,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 434037912,
-  "projected_finish": "2026-12-24T23:22:23Z"
+  "remaining_estimate": 433721123,
+  "projected_finish": "2026-12-24T23:58:18Z"
  },
  "main_red_history": [
   {
