@@ -54,7 +54,8 @@
 //!
 //! Left out here, with why: a card attached to another Stripe customer is refused by Stripe and
 //! cannot be modelled by the stand-in, so it is unproved here (D-6341); the update confirm token
-//! rides in `?confirm=` by design (D-5340), so the scan only proves no scanned page shows it;
+//! rides in `?confirm=` by design (D-5340), so the scan sends that confirm link and proves the
+//! token sits only in its page's hidden field, in no other page, script, map or log line;
 //! `/b/quote/{job}/auto-confirm` and `auto_confirm` are not served before T731; the
 //! owner's `/owner/refunds/{pick}` routes sit behind the Owner door, whose refusal of a business
 //! is `door_matrix.rs`'s. Fake data only.
@@ -2650,20 +2651,50 @@ type Page = (String, String);
 
 /// SEC-033 (D-6891): every copy of `sentinel` in `pages` outside its one authorized place.
 /// `allowed` pairs the link prefix a token sits after (`/q/`) with the link path of the one page
-/// it may appear on (`/q/<token>` and its own steps); a copy on any other page, in a log, or not
-/// right after its prefix (a query string, page text) is a leak. `None` allows no copy at all.
+/// it may appear on (`/q/<token>` and its own steps); a copy on any other page, in a log, not
+/// right after its prefix (page text), or after a prefix that follows a `?`, `=` or `&` earlier in
+/// the same URL (`/q/T?next=/q/T`, see [`in_path`]) is a leak. `None` allows no copy at all.
 fn leak(sentinel: &str, allowed: Option<(&str, &str)>, pages: &[Page]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in pages {
         for (at, _) in text.match_indices(sentinel) {
             let lawful = allowed
-                .is_some_and(|(prefix, own)| path.starts_with(own) && text[..at].ends_with(prefix));
+                .is_some_and(|(prefix, own)| path.starts_with(own) && in_path(text, at, prefix));
             if !lawful {
                 found.push(format!("{}@{at}", path.replace(sentinel, "<sentinel>")));
             }
         }
     }
     found
+}
+
+/// SEC-033: whether the copy at `at` in `text` sits right after `prefix`, and that prefix starts
+/// the URL or attribute it is in, rather than following a `?`, `=` or `&` of the same URL (a URL
+/// runs back to the last ASCII space, quote, `<`, `>`, `(` or `)`).
+fn in_path(text: &str, at: usize, prefix: &str) -> bool {
+    let Some(head) = text[..at].strip_suffix(prefix) else {
+        return false;
+    };
+    let stop = |ch: char| ch.is_ascii_whitespace() || "\"'<>()".contains(ch);
+    let start = head.rfind(stop).map_or(0, |i| i + 1);
+    !head[start..].contains(['?', '=', '&'])
+}
+
+/// SEC-033: `leak` refuses a link token carried in a query string on its own page, and allows
+/// the same token as the URL's own path there (the rule's positive control).
+#[test]
+fn leak_refuses_a_token_in_a_query_string_on_its_own_page() {
+    let rule = Some(("/q/", "/q/T598"));
+    let page = |text: &str| vec![("/q/T598".to_owned(), text.to_owned())];
+    assert!(leak("T598", rule, &page("<a href=\"/q/T598/pick\">")).is_empty());
+    for bad in [
+        "/q/T598?next=/q/T598",
+        "/x?a=1&b=/q/T598",
+        "/x?to=/q/T598",
+        "T598",
+    ] {
+        assert_eq!(leak("T598", rule, &page(bad)).len(), 1, "{bad}");
+    }
 }
 
 /// Sends a same-site request and keeps its answer in `pages`; its status.
@@ -2673,7 +2704,12 @@ async fn kept(
     (method, path): (&Method, &str),
     (jar, body): (&CookieJar, &str),
 ) -> u16 {
-    let reply = send(app, (method, path), jar, body).await;
+    keep(app, pages, path, request((method, path), jar, body)).await
+}
+
+/// Sends the built `sent` for `path` and keeps its body and `Location` in `pages`; its status.
+async fn keep(app: &Router, pages: &mut Vec<Page>, path: &str, sent: Request<Body>) -> u16 {
+    let reply = send_request(app, sent).await;
     let location = reply.location.unwrap_or_default();
     pages.push((path.to_owned(), format!("{}\n{location}", reply.text)));
     reply.status
@@ -2838,25 +2874,46 @@ async fn fetch_scripts(c: &Counted, names: &[String]) -> Vec<Page> {
     pages
 }
 
-/// A `GET` of `path` carrying `marked` as its request ID, so the log scan's control finds it.
-async fn marked_get(c: &Counted, path: &str, marked: &str) {
-    let mut sent = request((&Method::GET, path), &CookieJar::new(), "");
+/// SEC-033, D-5340: her update email's confirm link `/q/{token}?confirm=<confirm>`, the one
+/// request that carries the confirm token, sent with `marked` as its request ID and kept in
+/// `pages`; its path.
+async fn marked_confirm_page(
+    c: &Counted,
+    pages: &mut Vec<Page>,
+    token: &str,
+    confirm: &str,
+    marked: &str,
+) -> String {
+    let path = format!("/q/{token}?confirm={confirm}");
+    let mut sent = request((&Method::GET, &path), &CookieJar::new(), "");
     let id = header::HeaderValue::from_str(marked).expect("request id");
     sent.headers_mut().insert("x-request-id", id);
-    send_request(&c.app, sent).await;
+    assert_eq!(keep(&c.app, pages, &path, sent).await, 200, "confirm page");
+    path
 }
 
+/// Where the confirm token may sit: the hidden field of its own confirm page (`quote_page.html`).
+const CONFIRM_FIELD: &str = "name=\"confirm\" value=\"";
+
 /// SEC-033's positive controls: each scan finds what it must, so a clean result means something.
-/// The token sits on its own page, the control marker in its script and map and nowhere else, and
-/// the marked request's log line holds the route template.
+/// The token sits on its own page, the confirm token in its page's hidden field, the control
+/// marker in its script and map and nowhere else, and the marked request's log line holds the
+/// route template.
 fn scans_see(
-    token: &str,
+    (token, confirm): (&str, &str),
     (pages, scripts, log): (&[Page], &[Page], &str),
     (marker, marked): (&str, &str),
 ) {
     assert!(
         !leak(token, None, pages).is_empty(),
         "control: token on its own page"
+    );
+    let field = format!("{CONFIRM_FIELD}{confirm}\"");
+    assert!(
+        pages
+            .iter()
+            .any(|(p, text)| p.contains("?confirm=") && text.contains(&field)),
+        "control: confirm token in its page's hidden field"
     );
     let hits = leak(marker, None, scripts);
     assert_eq!(hits.len(), 2, "control: marker in control.js and its map");
@@ -2871,7 +2928,8 @@ fn scans_see(
     assert!(served, "control: the marked request logged");
 }
 
-/// The sentinel secrets, keys, contact details and codes that may appear nowhere (fake).
+/// The sentinel secrets, keys, contact details and codes that may appear nowhere (fake); the
+/// confirm token has its own rule.
 fn nowhere(planted: &Planted) -> Vec<String> {
     let mut all: Vec<String> = [ID_SECRET, CLIENT_SECRET, VERIFY_CODE, WRONG_CODE]
         .map(str::to_owned)
@@ -2886,7 +2944,7 @@ fn nowhere(planted: &Planted) -> Vec<String> {
         ]
         .map(str::to_owned),
     );
-    all.extend([planted.update_email.clone(), planted.confirm.clone()]);
+    all.push(planted.update_email.clone());
     all
 }
 
@@ -2894,7 +2952,8 @@ fn nowhere(planted: &Planted) -> Vec<String> {
 /// with its code, her update address, a phone number and address typed into her feedback) with
 /// the configured secrets and keys appear in no rendered page, served script, source map,
 /// `Location` or logged line of any thread; each link token appears only in its own link path on
-/// its own page. Each scan first passes its positive control.
+/// its own page, and the confirm token only in its confirm page's hidden field. Each scan first
+/// passes its positive control.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn sec_033_planted_sentinels_appear_only_on_their_one_page(pool: PgPool) {
     let capture = log_capture::start_all_threads();
@@ -2907,11 +2966,15 @@ async fn sec_033_planted_sentinels_appear_only_on_their_one_page(pool: PgPool) {
     let planted = plant_contacts(&c, &pool, &mut pages, &token).await;
     let scripts = fetch_scripts(&c, &names).await;
     let marked = Uuid::new_v4().hyphenated().to_string();
-    marked_get(&c, &format!("/q/{token}"), &marked).await;
+    let confirm_page = marked_confirm_page(&c, &mut pages, &token, &planted.confirm, &marked).await;
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     let log = capture.all();
     drop(capture);
-    scans_see(&token, (&pages, &scripts, &log), (&marker, &marked));
+    scans_see(
+        (&token, &planted.confirm),
+        (&pages, &scripts, &log),
+        (&marker, &marked),
+    );
     let mut all = pages;
     all.extend(scripts);
     all.push(("log".to_owned(), log));
@@ -2935,4 +2998,10 @@ async fn sec_033_planted_sentinels_appear_only_on_their_one_page(pool: PgPool) {
             "token leaked"
         );
     }
+    let field = Some((CONFIRM_FIELD, confirm_page.as_str()));
+    assert_eq!(
+        leak(&planted.confirm, field, &all),
+        Vec::<String>::new(),
+        "confirm token outside its page's hidden field"
+    );
 }
