@@ -22,11 +22,11 @@ use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{JobStart, JobTextKeys, Opened, TextIn, begin_job, receive_text};
 use askhava_jobs::api::{JobStatus, TEXT_KIND, move_to, record_job_facts};
 use askhava_messaging::api::{
-    RevokeChannel, SpanishRecords, spanish_template_versions, suppress, turn_spanish_on,
+    Language, RevokeChannel, SpanishRecords, spanish_template_versions, suppress, turn_spanish_on,
 };
 use askhava_ops::api::Actor;
 use askhava_payments::api::PICK_ENDED_KIND;
-use askhava_picks::api::{ConfirmSettings, PagePick, page_pick};
+use askhava_picks::api::{ConfirmSettings, PagePick, page_pick, terms_line};
 use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -379,11 +379,7 @@ async fn td_pick_54_a_spanish_request_gets_the_spanish_text(pool: PgPool) {
         "{}",
         sent[0]
     );
-    assert!(
-        sent[0].contains("Al elegir, acepta los Términos"),
-        "{}",
-        sent[0]
-    );
+    assert!(sent[0].ends_with(terms_line(Language::Es)), "{}", sent[0]);
 }
 
 /// TD-PICK-54 (PICK-046, PICK-035, D-3571): two ended picks on one job each get their own text;
