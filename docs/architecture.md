@@ -161,7 +161,10 @@ tests/               the Rust test-layer crates integration, security and recove
                      clock-advancing journeys run last in each config's `late` project, D-4649; since T967 it
                      writes each captured child's role, PID and run ID beside its log and no longer echoes the
                      raw output, and `tests/e2e/sentinel_helpers.ts` holds the TD-PRIV-02 sentinel detectors,
-                     canary fixtures and fail-closed checkpoint lifecycle, D-6905);
+                     canary fixtures and fail-closed checkpoint lifecycle, D-6905; since T970
+                     `tests/e2e/sentinel_inventory.ts` builds each checkpoint's strict inventory and holds the
+                     verifier, and `j1_full.ts`, `j2_full.ts`, `j3.ts` and `j4.ts` export `runSentinelJourney`,
+                     D-6933);
                      `tests/a11y/` (T053, D-1238 to D-1241) reuses that `globalSetup`, reads its page list from
                      the GET routes in app/*/src (a route with no seeded state fails), takes each route's states
                      and seed function from the shared data file `tests/a11y/page_states.ts` (T267, D-1788,

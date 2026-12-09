@@ -50,11 +50,11 @@ export function readback(contact: string): { authorizedReadback: Partial<Canary>
   };
   return { authorizedReadback: read, absent: (["first", "last", "phone", "email", "address"] as const).filter((f) => read[f] === undefined) };
 }
-/** The homeowner contact the vault indexes for a fake phone (the `homeowner-phone` blind index). */
+/** The homeowner contact the vault indexes for a fake phone (the `homeowner-phone` blind index), or "" when none. */
 export function contactByPhone(phone: string): string {
   const digest = blindIndex("homeowner-phone", phone).toString("hex");
   const contact = dbRows("SELECT contact_id FROM privacy.contact_index WHERE purpose='homeowner-phone' AND digest=decode(:'digest', 'hex');", [["digest", digest]]);
-  return id(contact);
+  return contact === "" ? "" : id(contact);
 }
 /** The homeowner contact of a seeded or texted job's conversation. */
 export function contactOfJob(job: string): string {
@@ -183,7 +183,9 @@ function checkContacts(cp: Checkpoint): void {
 export const verifyCheckpoint: CheckpointVerifier = (cp, actual, fixtures) => {
   requireThat(cp.contacts.length > 0 && cp.expected.length > 0 && cp.pages.length > 0, "missing fixture, page or expected activity");
   checkContacts(cp);
-  for (const record of [...cp.pages, ...actual]) {
+  const records = [...cp.pages, ...actual];
+  requireThat(sameInventory(records.map((r) => r.id), cp.expected.map((r) => r.id)), "a missing or extra record");
+  for (const record of records) {
     const want = cp.expected.find((r) => r.id === record.id);
     requireThat(want?.surface === record.surface && sameInventory(record.recipients, want.recipients), "unexpected record, surface or recipient");
     if (record.surface === "sms" || record.surface === "email") checkOutbox(record, want);
@@ -193,6 +195,31 @@ export const verifyCheckpoint: CheckpointVerifier = (cp, actual, fixtures) => {
     }
   }
 };
+/** The verifier must reject this planted variant of a real checkpoint. */
+async function mustFail(cp: Checkpoint, actual: readonly RecordSeen[], fixtures: readonly Canary[], what: string): Promise<void> {
+  let failed = false;
+  try { await verifyCheckpoint(cp, actual, fixtures); } catch { failed = true; }
+  requireThat(failed, `planted ${what} passed the verifier`);
+}
+/**
+ * Negative controls on each real checkpoint: with the expected deliveries as the carrier the verifier
+ * passes, and a planted missing or extra record, a wrong recipient or a release-view disclosure with
+ * no persisted release each fails it, so no assertion here is unable to fail.
+ */
+async function plantedControls(cp: Checkpoint, fixtures: readonly Canary[]): Promise<void> {
+  const actual = cp.expected.filter((w) => w.surface === "sms" || w.surface === "email")
+    .map((w): RecordSeen => ({ id: w.id, surface: w.surface, recipients: w.recipients, text: w.contentMarker }));
+  await verifyCheckpoint(cp, actual, fixtures);
+  const [first, ...rest] = cp.pages, c = cp.contacts[0], fixture = fixtures[c?.fixture ?? -1];
+  requireThat(first !== undefined && c !== undefined && fixture !== undefined, "no page or contact for the planted controls");
+  await mustFail({ ...cp, pages: rest }, actual, fixtures, "missing record");
+  await mustFail(cp, [...actual, { id: `SM${"0".repeat(32)}`, surface: "sms", recipients: [fixture.phone], text: "planted" }], fixtures, "extra record");
+  await mustFail({ ...cp, pages: [{ ...first, recipients: [fixture.email] }, ...rest] }, actual, fixtures, "wrong recipient");
+  const text = `Released: ${fixture.first}`, page: RecordSeen = { id: "planted-release", surface: "released-view", recipients: [], text, job: c.job, actorId: "00000000-0000-4000-8000-000000000000" };
+  const want: RecordWanted = { id: page.id, surface: page.surface, job: c.job, actor: "business", actorId: page.actorId ?? "", recipients: [], contentMarker: text,
+    disclosure: [{ fixture: c.fixture, field: "first", literal: fixture.first, proof: "released-pick", exactText: text }] };
+  await mustFail({ ...cp, phase: "closing", pages: [...cp.pages, page], expected: [...cp.expected, want] }, actual, fixtures, "release without persisted proof");
+}
 interface Page { seen: RecordSeen; want: RecordWanted; released: boolean }
 /** Collects one journey's contacts, recipients and served pages, and hands each checkpoint to the helper. */
 export class Inventory {
@@ -203,12 +230,12 @@ export class Inventory {
   constructor(readonly options: JourneyOptions) {}
   /** Fixture `fixture` is the homeowner of `job`; `required` are the templates her steps assert. */
   homeowner(fixture: number, contact: string, job: string, required: readonly string[] = []): void {
-    this.linked.push({ fixture, contact: id(contact), job: id(job) });
+    if (!this.has(job)) this.linked.push({ fixture, contact: id(contact), job: id(job) });
     this.recipient({ kind: "homeowner", id: contact, job, required });
   }
-  /** A homeowner the journey messages who is no sentinel fixture (J3's STOP number, J4's web-chat numbers). */
+  /** A homeowner the journey messages who is no sentinel fixture (J3's STOP number, J4's web-chat numbers); "" has no contact, so no row. */
   bystander(contact: string): void {
-    this.recipient({ kind: "homeowner", id: contact, job: contact, required: [] });
+    if (contact !== "") this.recipient({ kind: "homeowner", id: contact, job: contact, required: [] });
   }
   /** Whether a checkpoint already holds `job`'s fixture. */
   has(job: string): boolean {
@@ -243,6 +270,7 @@ export class Inventory {
     this.pages = this.pages.filter((p) => !pages.includes(p));
     const cp: Checkpoint = { phase, activeWeb: "keyed-web", pendingJobs, contacts, pages: pages.map((p) => p.seen),
       expected: [...pages.map((p) => p.want), ...expectedDeliveries(this.recipients)], releases: releasesOf(contacts.map((c) => c.job)) };
+    await plantedControls(cp, this.options.fixtures);
     await this.options.checkpoint(cp);
   }
 }
