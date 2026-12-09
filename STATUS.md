@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T11:25:07Z by runner 13d2d722366b (actions).
+Updated 2026-12-09T11:27:18Z by runner 13d2d722366b (actions).
 
 **Building: T695 in progress since 10:37Z; 830 of 968 done; week 58% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 830 of 968 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T695 claimed 10:37Z, lease until 13:52Z; lane 4: T636 claimed 10:44Z, lease until 14:25Z
+- **Lane:** lane 1: T695 claimed 10:37Z, lease until 13:52Z; lane 4: T636 claimed 10:44Z, lease until 14:27Z
 - **Week:** 58% used, 77.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:24Z, 0 min before this update
+- **Last run:** 11:25Z, 1 min before this update
 - **Keeper:** last ran 11:19Z, next wake 11:39Z
 
 ## Needs attention
@@ -60,7 +60,6 @@ Updated 2026-12-09T11:25:07Z by runner 13d2d722366b (actions).
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 12 | 36 min | 13:14Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 5 | 38 min | 11:33Z |  |
 | T413 | J4 waits for its own call-back before checking the digest, a | done | 3 | 47 min | 11:33Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
-| T851 | Journey J2 full core: business sign-up through charge and st | done | 9 | 72 min | 11:27Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
 
 ### Plan and harness merges on main
 - none
@@ -112,7 +111,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T695 (lease until 2026-12-09T13:52:37Z)
-- lane 4: T636 (lease until 2026-12-09T14:25:07Z)
+- lane 4: T636 (lease until 2026-12-09T14:27:17Z)
 
 ## Last usage reading
 - {"task": "T637", "at": "2026-12-09T11:15:53Z", "cache_read_input_tokens": 86114, "output_tokens": 2302, "cache_creation_input_tokens": 26764, "input_tokens": 10}
