@@ -251,7 +251,7 @@ async function confirmReview(j: Journey, drive: Driver): Promise<void> {
   expect(unused()).toBe("f");
 }
 /** Paid confirm from actual notice, no authorization fixture. */
-export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
+export async function pay(j: Journey, drive: Driver = MOUSE, picked: Activity = PICKED): Promise<void> {
   const b = selected(j), p = j.page;
   await confirmReview(j, drive);
   j.fee = 7500;
@@ -262,7 +262,7 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   const authorization = (await p.locator("#save-card-text").textContent() ?? "").replace(/^Next time it's one tap\. /, "");
   expect(authorization.length).toBeGreaterThan(0);
   expect(psql(`SELECT count(*) FROM payments.card_authorization WHERE business_id='${b.id}'`)).toBe("0");
-  await captureStage(j, "preRelease", PICKED);
+  await captureStage(j, "preRelease", picked);
   await drive.choose(p.locator("#save-card"));
   await drive.press(p.getByRole("button", { name: "Confirm and pay $75" }));
   await expect(p.locator("#confirm-status")).toHaveText(WAITING);
@@ -530,11 +530,17 @@ function vault(j: Journey): Sentinel {
   return { name: read("name"), phone: read("phone"), address: read("address") };
 }
 /** Real activity each log shows in a window: no log line names a job, so these are stage markers (T958). */
+type Activity = readonly [string | undefined, string | undefined];
 const PICKED = ['"route":"/webhooks/twilio/sms"', '"kind":"picks.pick_made"'] as const;
+/**
+ * D-6922: a pick made on the quote page posts no Twilio form and the keyed web binary logs no line for
+ * it, so a web-and-email journey passes this to `pay` (no keyed-web capture, residual T958, as PAID).
+ */
+export const PICKED_ON_PAGE: Activity = [undefined, '"kind":"picks.pick_made"'];
 /** After the press the keyed web binary logs no line at all for this journey (residual, T958). */
 const PAID = [undefined, '"kind":"picks.accepted_quote"'] as const;
 const DECLINED = [undefined, '"kind":"jobs.homeowner_text"'] as const;
-async function captureStage(j: Journey, stage: Stage, activity: readonly [string | undefined, string | undefined]): Promise<void> {
+async function captureStage(j: Journey, stage: Stage, activity: Activity): Promise<void> {
   const evidence = state(j), run = process.env.E2E_PROOF_RUN ?? "";
   expect(run).toMatch(/^[0-9a-f]{32}$/);
   const dump = spawnSync("pg_dump", [process.env.DATABASE_URL ?? "", "--data-only"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
