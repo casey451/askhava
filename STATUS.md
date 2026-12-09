@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T13:30:27Z by runner b004eb0882b4 (actions).
+Updated 2026-12-09T13:33:36Z by runner b004eb0882b4 (actions).
 
-**Building: T637 in progress since 12:52Z; 832 of 968 done; week 59% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T532 in progress since 13:33Z; 832 of 968 done; week 59% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 832 of 968 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T637 claimed 12:52Z, lease until 16:08Z; lane 3: T696 claimed 12:55Z, lease until 16:25Z
-- **Week:** 59% used, 77.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:26Z, 4 min before this update
+- **Lane:** lane 1: T532 claimed 13:33Z, lease until 16:33Z; lane 2: T637 claimed 12:52Z, lease until 16:08Z; lane 3: T696 claimed 12:55Z, lease until 16:25Z
+- **Week:** 59% used, 74.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 13:31Z, 1 min before this update
 - **Keeper:** last ran 13:22Z, next wake 16:11Z
 
 ## Needs attention
@@ -93,7 +93,7 @@ Updated 2026-12-09T13:30:27Z by runner b004eb0882b4 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-09T12:35:36Z (week)): week: 116.1M used, 77.9M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-25T05:00:52Z.
+- Pacing (session_reading 2026-12-09T13:21:23Z (week)): week: 119.9M used, 74.1M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-25T05:24:01Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -108,7 +108,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T532 (lease until 2026-12-09T16:33:14Z)
 - lane 2: T637 (lease until 2026-12-09T16:08:48Z)
 - lane 3: T696 (lease until 2026-12-09T16:25:25Z)
 
