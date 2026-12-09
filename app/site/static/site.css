@@ -718,8 +718,8 @@ p.note-911 { max-width: 640px; box-sizing: border-box; }
 .form-card > p:last-child { margin-bottom: 0; }
 .form-card textarea, .form-card input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) { width: 100%; }
 .form-card .button { width: 100%; }
-ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid; gap: 8px; max-width: 640px; }
-.said-ours, .said-hers { padding: 12px 16px; border-radius: var(--radius-inner); max-width: none; }
+ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-width: 640px; }
+.said-ours, .said-hers { padding: 12px 16px; border-radius: var(--radius-inner); max-width: none; min-width: 0; overflow-wrap: anywhere; }
 .said-ours { background: var(--surface); border: 1px solid var(--line); }
 .said-hers { background: var(--band); }
 
