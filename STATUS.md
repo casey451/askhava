@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T00:44:44Z by runner 5ef9992caa21 (actions).
+Updated 2026-12-09T00:45:27Z by runner 0e1687ee6df3 (actions).
 
 **Building: T694 in progress since 00:32Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 824 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T694 claimed 00:32Z, lease until 03:44Z; lane 2: T637 claimed 23:35Z, lease until 02:56Z; lane 3: T693 claimed 00:12Z, lease until 03:25Z
+- **Lane:** lane 1: T694 claimed 00:32Z, lease until 03:44Z; lane 3: T693 claimed 00:12Z, lease until 03:25Z
 - **Week:** 52% used, 89.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:34Z, 10 min before this update
+- **Last run:** 00:45Z, 0 min before this update
 - **Keeper:** last ran 00:14Z, next wake 02:59Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-09T00:44:44Z by runner 5ef9992caa21 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T637 | site: the /request transcript reflows at 320px (a long link  | MERGE_PENDING | 1 | 68 min | 00:43Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 1 | 5 min | 23:37Z | PLAN GAP: outside ownership: tests/e2e/j3.ts:134-468 (J3 has no served masked-call step; kit/prompts/T970.md:11 stop con |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | BLOCKED | 2 | 84 min | 21:17Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 4 | 89 min | 21:17Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
@@ -104,8 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T694 (lease until 2026-12-09T03:44:44Z)
-- lane 2: T637 (lease until 2026-12-09T02:56:55Z)
 - lane 3: T693 (lease until 2026-12-09T03:25:11Z)
 
 ## Last usage reading
-- {"task": "T970", "at": "2026-12-08T23:37:03Z", "input_tokens": 42, "cache_creation_input_tokens": 103294, "cache_read_input_tokens": 1071145, "output_tokens": 8727}
+- {"task": "T637", "at": "2026-12-09T00:43:34Z", "cache_creation_input_tokens": 62908, "input_tokens": 60, "cache_read_input_tokens": 979662, "output_tokens": 10239}
