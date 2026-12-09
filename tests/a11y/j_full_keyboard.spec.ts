@@ -202,18 +202,13 @@ function keyboard(phone: string, ip: string, diagnostic?: j1.Journey): Driver {
  * J2's business checked Active on the latest ROC list at the app clock, as the daily ROC run would record it
  * (CARD-015, LIC-008). After J1 in one database the forward-only test clock is days past the database's
  * `now()`, which `check_license` stamps, and no daily run falls between J2's signup and its card, so the
- * business would have no check within 72 hours and no card. J1's newer list also lacks ROC100001, which
- * j2.ts `storeRocList` adds only when no list exists. As j4.ts `seedCooling` (D-3889). Fake data only.
+ * business would have no check within 72 hours and no card. As j4.ts `seedCooling` (D-3889). Fake data only.
  */
 async function rocCheckedNow(j: j2.Journey): Promise<void> {
   const b = j.businesses[0];
   if (!b) throw new Error("missing signed-up business");
   const at = await j.control.now();
   const latest = "SELECT id, list_date FROM licensing.list_import WHERE source='roc' ORDER BY list_date DESC LIMIT 1";
-  psql(`WITH li AS (${latest})
-    INSERT INTO licensing.agency_record (import_id, source, list_date, license_number, class_code, status, issued_on)
-    SELECT li.id, 'roc', li.list_date, 'ROC100001', 'R-37', 'active', '2015-06-01' FROM li
-    WHERE NOT EXISTS (SELECT 1 FROM licensing.agency_record a WHERE a.import_id=li.id AND a.license_number='ROC100001')`);
   psql(`WITH li AS (${latest})
     INSERT INTO licensing.license_check (business_id, source, license_number, list_date, status, checked_at)
     SELECT '${b.id}', 'roc', 'ROC100001', li.list_date, 'active', '${at}'::timestamptz FROM li`);
