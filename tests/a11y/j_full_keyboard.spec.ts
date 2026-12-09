@@ -253,6 +253,9 @@ test("A11Y-005 A11Y-021 J1 full keyboard-only, axe and closing checks", async ({
   const drive = keyboard(j.from, "192.0.2.233", j);
   await page.context().setExtraHTTPHeaders({ "x-real-ip": "192.0.2.233" });
   try {
+    // The ROC import's clock jump (up to a day when main's j2 seed took today's list day) lands before
+    // J1's request exists, so it cannot fire her 24-hour INT-019 reminder; seedHvac's call is then a no-op.
+    await j1.importRoc(control);
     await j1.start(j, "AC blowing warm air", drive);
     await j1.seedHvac(j, drive);
     await j1.step2Zip(j, drive);
