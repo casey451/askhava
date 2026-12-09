@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T08:31:20Z by runner 5a36aa777ec7 (actions).
+Updated 2026-12-09T08:32:09Z by runner 9ee858288eae (actions).
 
 **Building: T970 in progress since 07:17Z; 829 of 966 done; week 56% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 829 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T970 claimed 07:17Z, lease until 11:30Z; lane 2: T636 claimed 08:24Z, lease until 11:30Z; lane 5: T852 claimed 08:22Z, lease until 11:25Z
+- **Lane:** lane 1: T970 claimed 07:17Z, lease until 11:30Z; lane 2: T636 claimed 08:24Z, lease until 11:30Z; lane 5: T852 claimed 08:22Z, lease until 11:32Z
 - **Week:** 56% used, 78.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:30Z, 0 min before this update
+- **Last run:** 08:31Z, 0 min before this update
 - **Keeper:** last ran 08:26Z, next wake 11:23Z
 
 ## Needs attention
@@ -31,7 +31,7 @@ Ci failed at step: All five jobs passed
 Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+59 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+58 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -128,7 +128,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T970 (lease until 2026-12-09T11:30:05Z)
 - lane 2: T636 (lease until 2026-12-09T11:30:40Z)
-- lane 5: T852 (lease until 2026-12-09T11:25:56Z)
+- lane 5: T852 (lease until 2026-12-09T11:32:09Z)
 
 ## Last usage reading
 - {"task": "T532", "at": "2026-12-09T08:08:32Z", "cache_creation_input_tokens": 69288, "input_tokens": 76, "cache_read_input_tokens": 1290773, "output_tokens": 13582}
