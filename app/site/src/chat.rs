@@ -100,6 +100,12 @@ pub trait ChatKeys: Send + Sync + 'static {
         true
     }
 
+    /// INT-050, D-6925: the instant the chat stamps its turns, its number and code steps and the
+    /// card's render with: the web binary's composed clock (system time unless the keys hold one).
+    fn now(&self) -> Timestamp {
+        Timestamp::now()
+    }
+
     /// CON-025, D-5989: the current public number; errors must not admit a web turn.
     fn live_number(
         &self,
@@ -611,6 +617,13 @@ async fn carry<C: ChatKeys>(
 type Step = Result<(Ask, Option<Notice>), ChatError>;
 
 impl<C: ChatKeys> Chat<C> {
+    /// INT-050, D-6925: the keys' composed instant; system time with no keys.
+    fn now(&self) -> Timestamp {
+        self.keys
+            .as_ref()
+            .map_or_else(Timestamp::now, |keys| keys.now())
+    }
+
     /// INT-041: prepare the actual page before taking the request locks; return precisely the HTML
     /// whose successful render allows the card/notice commit, not a second later render.
     async fn try_rendered(&self, turn: &Turn, form: &Posted, id: Uuid) -> Option<Response> {
@@ -715,7 +728,7 @@ impl<C: ChatKeys> Chat<C> {
                 &ChatIn {
                     message_id: id,
                     words: &form.words,
-                    received_at: Timestamp::now(),
+                    received_at: self.now(),
                 },
             )
             .await
@@ -765,7 +778,7 @@ impl<C: ChatKeys> Chat<C> {
         let msg = ChatIn {
             message_id: id,
             words: &words,
-            received_at: Timestamp::now(),
+            received_at: self.now(),
         };
         let answer = if let Some(keys) = &self.keys
             && chat_contact(db, &key).await?.is_some()
@@ -848,7 +861,7 @@ impl<C: ChatKeys> Chat<C> {
     /// INT-002, PRIV-008, AI-003, D-4294: her words, scrubbed by the keys' [`ChatKeys::read`]
     /// (with no keys by [`Scrub`]), as T103's chat message under message ID `id`.
     async fn message(&self, db: &mut PgConnection, turn: &mut Turn, id: Uuid, raw: &str) -> Step {
-        let (key, now) = (turn.key(), Timestamp::now());
+        let (key, now) = (turn.key(), self.now());
         let raw = SecretString::from(raw.to_owned());
         let keys = self
             .keys
@@ -931,7 +944,7 @@ impl<C: ChatKeys> Chat<C> {
             return Ok((Ask::Number, Some(NO_CODES)));
         };
         let number = SecretString::from(turn.number.clone());
-        match keys.send(db, &turn.key(), &number, Timestamp::now()).await {
+        match keys.send(db, &turn.key(), &number, keys.now()).await {
             Ok(true) => Ok((Ask::Code, None)),
             Ok(false) => Ok((Ask::Message, None)),
             Err(ChatError::BadNumber) => Ok((Ask::Number, Some(BAD_NUMBER))),
@@ -961,7 +974,7 @@ impl<C: ChatKeys> Chat<C> {
         let said = replay_said(said);
         let both = (&number, typed.trim(), &said);
         match keys
-            .check_replay(db, &turn.key(), both, (settings, Timestamp::now()))
+            .check_replay(db, &turn.key(), both, (settings, keys.now()))
             .await
         {
             Ok((checked, replies)) => {
