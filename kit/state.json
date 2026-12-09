@@ -155310,11 +155310,11 @@
      }
     }
    ],
-   "reviewed_sha": "d72ef81d39f8cf86ff5af97572954b30448b7d13",
+   "reviewed_sha": "9000421ec0ed1311ba13f4d27eb5dd191fd2c721",
    "review_lease": {
     "task": "T637",
-    "session": "actions-48165802792",
-    "expires": "2026-12-09T02:56:55Z",
+    "session": "actions-48206752061",
+    "expires": "2026-12-09T05:08:57Z",
     "lane": "2"
    },
    "branch": "claude/task/T637-request-transcript-reflow",
@@ -155323,18 +155323,6 @@
     "why": "auto-merge on #1972 (gh pr merge)",
     "head": "d72ef81d39f8cf86ff5af97572954b30448b7d13"
    },
-   "update_merges": [
-    {
-     "from": "0e1687ee6df3b86b339d71a47f5dddbacf47ed2c",
-     "to": "d72ef81d39f8cf86ff5af97572954b30448b7d13",
-     "main": "57b48040a0f7dc6d940da8507a36286c8c1661da",
-     "how": "hand-in",
-     "at": "2026-12-09T00:43:37Z"
-    }
-   ],
-   "update_waiting_since": null,
-   "update_push_failures": null,
-   "merge_turn_since": "2026-12-09T00:55:29Z",
    "last_failure": "Ci: failure; Checks: failure; E2e: failure\nChecks failed at step: Rust dependency audit (cargo-audit, cargo-deny)\n      \u2502   \u2502       \u251c\u2500\u2500 i18n-embed-fl v0.9.4 (*)\n      \u2502   \u2502       \u251c\u2500\u2500 intl-memoizer v0.5.3\n      \u2502   \u2502       \u2502   \u251c\u2500\u2500 fluent-bundle v0.15.3 (*)\n      \u2502   \u2502       \u2502   \u2514\u2500\u2500 i18n-embed v0.15.4 (*)\n      \u2502   \u2502       \u2514\u2500\u2500 intl_pluralrules v7.0.2\n      \u2502   \u2502           \u2514\u2500\u2500 fluent-bundle v0.15.3 (*)\n      \u2502   \u251c\u2500\u2500 url v2.5.9 (*)\n      \u2502   \u251c\u2500\u2500 webauthn-attestation-ca v0.5.5 (*)\n      \u2502   \u251c\u2500\u2500 webauthn-rs v0.5.5 (*)\n      \u2502   \u251c\u2500\u2500 webauthn-rs-core v0.5.5 (*)\n      \u2502   \u2514\u2500\u2500 webauthn-rs-proto v0.5.5 (*)\n      \u251c\u2500\u2500 trybuild v1.0.122 (*)\n      \u2514\u2500\u2500 url v2.5.9 (*)\nadvisories FAILED, bans ok, licenses ok, sources ok\n##[error]Process completed with exit code 1.\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nNOTICE:  database \"askhava_ci_late_1\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: failure, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
    "wip_claim": {
     "attempt": 2,
@@ -155342,7 +155330,19 @@
    },
    "runner_closed_prs": [
     1972
-   ]
+   ],
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "23c3b6ed990fee60a820581985ceb7c42eff7e9c",
+     "to": "9000421ec0ed1311ba13f4d27eb5dd191fd2c721",
+     "main": "4eb63a7b8a00ab1551d9196e133f95135bcbc370",
+     "how": "hand-in",
+     "at": "2026-12-09T02:46:15Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T692",
@@ -165982,7 +165982,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T02:32:54Z",
+ "updated_at": "2026-12-09T02:46:15Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -166080,7 +166080,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "4eb63a7b8a00ab1551d9196e133f95135bcbc370",
+ "runner_sha": "23c3b6ed990fee60a820581985ceb7c42eff7e9c",
  "starter": "actions",
  "smoke_runs": [
   {
