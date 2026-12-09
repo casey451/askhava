@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T03:35:10Z by runner 382dab27bf2c (actions).
+Updated 2026-12-09T03:36:14Z by runner 97c6f69e3a0c (actions).
 
 **Building: T970 in progress since 03:22Z; 825 of 966 done; week 53% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,12 @@ Updated 2026-12-09T03:35:10Z by runner 382dab27bf2c (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T970 claimed 03:22Z, lease until 06:35Z
 - **Week:** 53% used, 88.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:26Z, 8 min before this update
+- **Last run:** 03:35Z, 0 min before this update
 - **Keeper:** last ran 03:25Z, next wake 06:25Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+55 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+55 on DONE tasks); first: T598: stored context_pct 15% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -53,7 +53,6 @@ Updated 2026-12-09T03:35:10Z by runner 382dab27bf2c (actions).
 | T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 2 | 49 min | 06:17Z |  |
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 4 | 35 min | 04:57Z |  |
 | T973 | Each late e2e journey runs on its own database and clock in  | check_failed | 1 | 46 min | 04:46Z |  |
-| T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 8 | 42 min | 03:35Z |  |
 
 ### Plan and harness merges on main
 - none
