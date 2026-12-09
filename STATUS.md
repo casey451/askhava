@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-09T20:15:03Z by runner 2bd2f112d7f5 (actions).
+Updated 2026-12-09T20:15:49Z by runner 8ced1697f508 (actions).
 
-**Building: T533 in progress since 20:06Z; 837 of 971 done; week 63% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T533 in progress since 20:06Z; 837 of 971 done; week 64% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 837 of 971 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 4: T533 claimed 20:06Z, lease until 23:15Z
-- **Week:** 63% used, 68.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:14Z, 0 min before this update
+- **Week:** 64% used, 68.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 20:15Z, 0 min before this update
 - **Keeper:** last ran 20:01Z, next wake 20:21Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T699 (since 2026-12-09T19:23:41Z, no attempt used; a plan change fixes it): T699: dependency T532 is DONE but its owned file tests/a11y/j_full_keyboard.spec.ts is not on main
-- Strict plan check red: 11 problem(s) on tasks still to run (+64 on DONE tasks); first: T533: stored context_pct 24% but it measures 29%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+63 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
