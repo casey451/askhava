@@ -153,15 +153,19 @@ function checkOutbox(seen: RecordSeen, want: RecordWanted): void {
   const found = rows(seen.surface === "sms" ? "sms" : "email", r).filter((x) => x.provider === seen.id && x.key === row.key && x.template === row.template && x.status === "sent");
   requireThat(found.length === 1 && sameInventory(found[0]?.subjects ?? [], row.subjectIds), "expected sent outbox record missing or changed");
 }
-/** One exact authorized field: the vault holds it, and its persisted proof fits actor, surface and phase. */
+/** The business messages that carry a released pick's details (PICK-024: first name, address, email if shared; never her phone). */
+const RELEASE_TEMPLATES = ["release_notice", "release_text"];
+/** One exact authorized field: the vault holds it, and its persisted proof fits actor, surface and job (never a pending one). */
 function authorized(want: RecordWanted, item: Disclosure, cp: Checkpoint, fixture: Canary): boolean {
   const c = cp.contacts.find((x) => x.fixture === item.fixture && x.job === want.job);
   if (c?.authorizedReadback[item.field] !== item.literal || item.literal !== fixture[item.field]) return false;
+  // Her own details in a delivery to her own vault phone or email are hers, not a leak.
   if (want.actor === "homeowner") return (item.proof === "own-record" && want.surface === "homeowner-view")
-    || (item.proof === "homeowner-delivery" && want.surface === "sms" && item.field === "phone" && sameInventory(want.recipients, [fixture.phone]))
-    || (item.proof === "homeowner-delivery" && want.surface === "email" && item.field === "email" && sameInventory(want.recipients, [fixture.email]));
+    || (item.proof === "homeowner-delivery" && want.surface === "sms" && sameInventory(want.recipients, [fixture.phone]))
+    || (item.proof === "homeowner-delivery" && want.surface === "email" && sameInventory(want.recipients, [fixture.email]));
   if (want.actor === "owner") return want.surface === "owner-view" && ownerAuthorization(item.proof, c.contact, c.job);
-  if (want.actor !== "business" || want.surface !== "released-view" || item.proof !== "released-pick" || cp.phase !== "closing") return false;
+  const view = want.surface === "released-view" || RELEASE_TEMPLATES.includes(want.outbox?.template ?? "");
+  if (want.actor !== "business" || !view || item.proof !== "released-pick" || cp.pendingJobs.includes(want.job)) return false;
   return cp.releases.some((r) => r.job === want.job && r.business === want.actorId
     && (item.field === "first" || item.field === "address" || (item.field === "email" && r.sharedEmail)) && releaseProven(r, c.contact));
 }
@@ -220,10 +224,30 @@ async function plantedControls(cp: Checkpoint, fixtures: readonly Canary[]): Pro
     disclosure: [{ fixture: c.fixture, field: "first", literal: fixture.first, proof: "released-pick", exactText: text }] };
   await mustFail({ ...cp, phase: "closing", pages: [...cp.pages, page], expected: [...cp.expected, want] }, actual, fixtures, "release without persisted proof");
 }
-interface Page { seen: RecordSeen; want: RecordWanted; released: boolean }
+interface Page { seen: RecordSeen; want: RecordWanted }
+interface Linked { fixture: number; contact: string; job: string }
+/** One exact item per occurrence of each fixture field in a record's exact text. */
+function occurrences(text: string, fixture: number, value: Canary, fields: readonly Field[], proof: Disclosure["proof"]): Disclosure[] {
+  return fields.flatMap((field) => Array.from({ length: text.split(value[field]).length - 1 }, (): Disclosure => ({ fixture, field, literal: value[field], proof, exactText: text })));
+}
+/**
+ * The disclosures a delivery may carry, each later checked against persisted proof: her own details
+ * to her own number or email, or a released pick's first name, address and email to its business.
+ * The exact text binds each item to that one carrier record; it authorizes nothing by itself.
+ */
+function deliveryDisclosures(want: RecordWanted, text: string | undefined, linked: readonly Linked[], fixtures: readonly Canary[]): RecordWanted {
+  const subjects = want.outbox?.subjectIds ?? [];
+  const own = want.actor === "homeowner" ? linked.find((c) => c.contact === want.actorId) : undefined;
+  const released = want.actor === "business" && RELEASE_TEMPLATES.includes(want.outbox?.template ?? "")
+    ? linked.find((c) => subjects.includes(c.job) || releasesOf([c.job]).some((r) => subjects.includes(r.pick))) : undefined;
+  const c = own ?? released, value = fixtures[c?.fixture ?? -1];
+  if (text === undefined || c === undefined || value === undefined) return want;
+  const fields: readonly Field[] = own === undefined ? ["first", "address", "email"] : ["first", "last", "phone", "email", "address"];
+  return { ...want, job: c.job, disclosure: occurrences(text, c.fixture, value, fields, own === undefined ? "released-pick" : "homeowner-delivery") };
+}
 /** Collects one journey's contacts, recipients and served pages, and hands each checkpoint to the helper. */
 export class Inventory {
-  private readonly linked: { fixture: number; contact: string; job: string }[] = [];
+  private readonly linked: Linked[] = [];
   private readonly recipients: Recipient[] = [];
   private pages: Page[] = [];
   private pageCount = 0;
@@ -250,26 +274,31 @@ export class Inventory {
     if (prior < 0) this.recipients.push(r);
     else this.recipients[prior] = { ...r, required: [...new Set([...(this.recipients[prior]?.required ?? []), ...r.required])] };
   }
-  /** A served page: `released` names the fixture whose released first name and address it may show (closing only). */
+  /** A served page: `released` names the fixture whose released first name and address it may show. */
   page(surface: Surface, actor: Role, actorId: string, job: string, text: string, released?: number): void {
     const seen: RecordSeen = { id: `page-${String(this.pageCount++)}`, surface, recipients: [], text, job, actorId };
-    const fixture = released === undefined ? undefined : this.options.fixtures[released];
-    const disclosure = fixture === undefined || released === undefined ? [] : (["first", "address"] as const).flatMap((field) =>
-      Array.from({ length: text.split(fixture[field]).length - 1 }, (): Disclosure => ({ fixture: released, field, literal: fixture[field], proof: "released-pick", exactText: text })));
+    const fixture = this.options.fixtures[released ?? -1];
+    const disclosure = released === undefined || fixture === undefined ? [] : occurrences(text, released, fixture, ["first", "address"], "released-pick");
     requireThat(text.length > 0, "empty served page");
-    this.pages.push({ seen, want: { id: seen.id, surface, job, actor, actorId, recipients: [], contentMarker: text.slice(0, 64), disclosure }, released: released !== undefined });
+    this.pages.push({ seen, want: { id: seen.id, surface, job, actor, actorId, recipients: [], contentMarker: text.slice(0, 64), disclosure } });
   }
-  /** Builds and runs one checkpoint: pre-release names its pending jobs, closing covers every fixture. */
+  /** The exact carrier text of each provider record, as `runSentinel` serializes it. */
+  private async carrierText(): Promise<Map<string, string>> {
+    const [texts, emails] = await Promise.all([this.options.control.sentTexts(), this.options.control.sentEmails()]);
+    return new Map([...texts.map((m): [string, string] => [m.sid, JSON.stringify(m)]), ...emails.map((m): [string, string] => [m.id, JSON.stringify(m)])]);
+  }
+  /** Builds and runs one checkpoint over every fixture so far: pre-release names its pending jobs. */
   async checkpoint(phase: Phase, pendingJobs: readonly string[] = []): Promise<void> {
-    const linked = phase === "closing" ? this.linked : this.linked.filter((c) => pendingJobs.includes(c.job));
-    const contacts: Contact[] = linked.map((c) => {
+    const contacts: Contact[] = this.linked.map((c) => {
       const read = readback(c.contact);
       return { ...c, authorizedReadback: read.authorizedReadback, absent: read.absent };
     });
-    const pages = this.pages.filter((p) => phase === "closing" || !p.released);
-    this.pages = this.pages.filter((p) => !pages.includes(p));
+    const pages = this.pages;
+    this.pages = [];
+    const carrier = await this.carrierText(), fixtures = this.options.fixtures;
+    const deliveries = expectedDeliveries(this.recipients).map((w) => deliveryDisclosures(w, carrier.get(w.id), this.linked, fixtures));
     const cp: Checkpoint = { phase, activeWeb: "keyed-web", pendingJobs, contacts, pages: pages.map((p) => p.seen),
-      expected: [...pages.map((p) => p.want), ...expectedDeliveries(this.recipients)], releases: releasesOf(contacts.map((c) => c.job)) };
+      expected: [...pages.map((p) => p.want), ...deliveries], releases: releasesOf(contacts.map((c) => c.job)) };
     await plantedControls(cp, this.options.fixtures);
     await this.options.checkpoint(cp);
   }
