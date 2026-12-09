@@ -88,6 +88,13 @@ const DRIVE: Driver = {
   async type(target, value) { await axePage(target.page()); await j1.MOUSE.type(target, value); },
 };
 
+/** SEC-049: the shared Stripe replay posts through the page's request context; its client address is not the stand-in's. */
+async function dropClientIp(page: Page): Promise<void> {
+  const kept = Object.fromEntries(Object.entries(contextHeaders.get(page.context()) ?? {}).filter(([name]) => name !== "x-real-ip"));
+  contextHeaders.set(page.context(), kept);
+  await page.context().setExtraHTTPHeaders(kept);
+}
+
 /** Owner controls only, with the shared owner authentication helper. */
 async function channel(browser: Browser, web: boolean): Promise<void> {
   const context = await browser.newContext();
@@ -175,7 +182,7 @@ async function webIntake(j: Journey, hvac: boolean, email: string): Promise<void
   await turn(j, "Nothing else", /photo/i);
   await turn(j, "No photo", /name|address/i);
   // AI-003, INT-027 (D-3705, D-4294): her name-and-address answer shows only as the scrubber's mark.
-  await turn(j, `${j.name}, ${j.address}`, undefined, "[removed]");
+  await turn(j, `${j.name} ${j.address}`, undefined, "[removed]");
   for (const part of [j.name, j.address]) await expect(j.page.locator(".said-hers").last()).not.toContainText(part);
   await expect(j.page.locator("main ol")).toContainText(/SEND/);
   // Use the existing web-update choice, not an extra pick-code email prompt (D-5997).
@@ -228,11 +235,27 @@ async function attempts(to: string): Promise<Attempt[]> {
   return result.attempts;
 }
 
+/** D-6927 (e): issuing a quote link revokes the older one (`app/jobs/src/quote_token.rs:5`): her newest delivered link, read just before use. */
+async function newestQuoteLink(j: Journey, email: string): Promise<string> {
+  const pending = `SELECT count(*) FROM messaging.email_outbox WHERE status IN ('queued','sending') AND '${j.job}'=ANY(subject_ids)`;
+  for (let round = 0; round < 20 && psql(pending) !== "0"; round += 1) {
+    const now = await j.control.advanceClock(61);
+    await expect.poll(() => psql(`SELECT count(*) FROM core.task WHERE kind='messaging.email_due' AND done_at IS NULL AND dead_at IS NULL AND run_at <= '${now}'`), { timeout: 60_000 }).toBe("0");
+  }
+  expect(psql(pending), "her queued emails for this job are drained").toBe("0");
+  const number = psql(`SELECT number FROM jobs.job_number WHERE job_id='${j.job}'`);
+  const sent = (await j.control.sentEmails({ to: email })).filter((m) => /\/q\/[0-9a-f]+/.test(m.text + m.html) && new RegExp(`(?:job|request) ${number}\\b`, "i").test(m.subject + m.text));
+  const newest = sent.at(-1);
+  if (!newest) throw new Error("no delivered quote link");
+  return pathFrom(newest.text + " " + newest.html, /\/q\/[0-9a-f]+/);
+}
+
 /** PICK-029: a new email Verify start, wrong code refused, right code binds the actual pick. */
 async function emailPick(j: Journey, email: string, n: number): Promise<void> {
   const p = j.page;
   const phoneBefore = await attempts(j.from), emailBefore = await attempts(email);
   await p.context().clearCookies();
+  j.path = await newestQuoteLink(j, email);
   await p.goto(BASE + j.path);
   const button = p.getByRole("button", { name: `Pick #${String(n)}` });
   await DRIVE.press(button);
@@ -303,15 +326,17 @@ function dump(p: Proof, j: Journey, stage: Stage): Capture {
   expect(out.status).toBe(0);
   return bytes(p, "database", stage, out.stdout, j.job);
 }
-/** Real log ranges for both binaries; the worker marker is the run line of a finished task of this job. */
+/**
+ * The worker log's real range; its marker is the run line of a finished task of this job. D-6923: the keyed
+ * web binary logs no line in a web page's request span, so that log has no journey marker (residual T958).
+ */
 function logs(p: Proof, j: Journey, stage: Stage, kind: string): Capture[] {
   const row = psql(`SELECT id || '|' || kind FROM core.task WHERE payload->>'job'='${j.job}' AND kind='${kind}' AND done_at IS NOT NULL ORDER BY id DESC LIMIT 1`);
   const [id = "", k = ""] = row.split("|");
   expect(id, "the journey's task ran").toMatch(/^\d+$/);
-  const web = captureLog("keyed-web", p.web, stage, `"request_id":"${p.trace}"`);
   const worker = captureLog("worker", p.worker, stage, `"task":${id},"kind":"${k}"`);
-  p.web = { ...p.web, end: web.end }; p.worker = { ...p.worker, end: worker.end };
-  return [web, worker];
+  p.worker = { ...p.worker, end: worker.end };
+  return [worker];
 }
 /** Before payment: database, job cards, every eligible business's mail and both logs hold no homeowner detail. */
 async function preProof(j: Journey): Promise<void> {
@@ -324,6 +349,19 @@ async function preProof(j: Journey): Promise<void> {
     if (sent.length > 0) p.captures.push(bytes(p, "businessMessage", "preRelease", JSON.stringify(sent), b.email));
   }
   p.captures.push(...logs(p, j, "preRelease", "intake.cards_approved"));
+}
+/**
+ * D-6923: the keyed web log has no journey marker (residual T958), so its whole range from the journey's start
+ * boundary to now (same file and run) must hold none of her details; one planted line proves the scan fails.
+ */
+function webLogClean(j: Journey): void {
+  const p = proofOf(j), end = logBoundary("keyed-web");
+  expect(end.path === p.web.path && end.run === p.web.run, "the same keyed-web log and run").toBe(true);
+  const text = readFileSync(end.path).subarray(p.web.end, end.end).toString("utf8");
+  const details = [j.name, ...j.name.split(" "), j.address, j.from, j.from.slice(2), p.email];
+  const leaks = (log: string): string[] => details.filter((d) => log.toLowerCase().includes(d.toLowerCase()));
+  expect(leaks(text), "keyed-web log holds no homeowner detail").toEqual([]);
+  expect(leaks(`${text}\n{"msg":"planted","detail":"${details.join(" ")}"}`), "planted line").toEqual(details);
 }
 /** Positive first, then the planted controls: each collected surface must fail when a phone or email is planted. */
 function planted(fake: Sentinel, run: string, want: Expected, got: Observed): void {
@@ -339,15 +377,17 @@ function planted(fake: Sentinel, run: string, want: Expected, got: Observed): vo
 }
 /** After payment: exact paid outcome, release, ledger, provider, audits and notices, then the full scan. */
 async function webProof(j: Journey, selected: Candidate, stage: Stage): Promise<void> {
-  const p = proofOf(j), other = j.businesses.find((b) => b.id !== selected.id);
-  if (!other) throw new Error("missing other quoter");
+  // J1 has a second quoter, who gets the other-quoter notice; J2's faucet job has one quoter only.
+  const p = proofOf(j), others = j.businesses.filter((b) => b.id !== selected.id).slice(0, 1);
   const confirmed = "is confirmed. Sign in to see the homeowner's details", lost = "went to another business this time";
-  await expect.poll(async () => (await j.control.sentEmails({ to: selected.email })).filter((e) => e.text.includes(confirmed)).length, { timeout: 30_000 }).toBe(1);
-  await expect.poll(async () => (await j.control.sentEmails({ to: other.email })).filter((e) => e.text.includes(lost)).length, { timeout: 30_000 }).toBe(1);
+  for (const [to, words] of [[selected.email, confirmed], ...others.map((o) => [o.email, lost] as const)] as const) {
+    await mail(j, to, (e) => e.text.includes(words));
+    expect((await j.control.sentEmails({ to })).filter((e) => e.text.includes(words)).length).toBe(1);
+  }
   const mails = JSON.stringify(await j.control.sentEmails({ to: selected.email }));
   p.captures.push(dump(p, j, stage));
   p.captures.push(bytes(p, "businessMessage", stage, mails, confirmed, { authorizedRelease: true, recipient: selected.id }));
-  p.captures.push(bytes(p, "businessMessage", stage, JSON.stringify(await j.control.sentEmails({ to: other.email })), lost, { recipient: other.id }));
+  for (const o of others) p.captures.push(bytes(p, "businessMessage", stage, JSON.stringify(await j.control.sentEmails({ to: o.email })), lost, { recipient: o.id }));
   await expect.poll(() => psql(`SELECT count(*) FROM core.task WHERE payload->>'job'='${j.job}' AND kind='messaging.business_notice' AND done_at IS NOT NULL`)).not.toBe("0");
   p.captures.push(...logs(p, j, stage, "messaging.business_notice"));
   const moves = psql(`SELECT from_status || '|' || to_status FROM jobs.status_history WHERE job_id='${j.job}' ORDER BY id`).split("\n");
@@ -356,7 +396,7 @@ async function webProof(j: Journey, selected: Candidate, stage: Stage): Promise<
   const ledger = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('kind',kind,'cents',amount_cents,'reference','${j.job}')), '[]') FROM payments.ledger_entry WHERE job_id='${j.job}' AND kind IN ('charge','refund')`)) as Observed["ledger"];
   const releases = psql(`SELECT business_id FROM picks.release WHERE pick_id='${j.pick}' ORDER BY business_id`).split("\n").filter(Boolean);
   const provider = (await standInCharges(j.page.request, j.pick)).map((cents) => ({ kind: "charge" as const, cents, reference: j.pick }));
-  const notices = [{ kind: "confirmed", recipient: selected.id }, { kind: "other_quoter", recipient: other.id }];
+  const notices = [{ kind: "confirmed", recipient: selected.id }, ...others.map((o) => ({ kind: "other_quoter", recipient: o.id }))];
   const want: Expected = { outcome: "paid", notices, provider: [{ kind: "charge", cents: j.fee, reference: j.pick }],
     ledger: [{ kind: "charge", cents: j.fee, reference: j.job }], releases: [selected.id], audits: audits(moves) };
   const mine = (await j.control.sentEmails({ to: p.email })).length;
@@ -382,13 +422,14 @@ async function closingChecks(j: Journey): Promise<void> {
   // FEE-028: the processing-fee row stripe-mock implies may follow the charge (as in J1's own closing).
   expect(paid.ledger).toMatch(new RegExp(`^charge:${String(j.fee)}(,processing-fee:\\d+)?$`));
   const moves = psql(`SELECT from_status || '|' || to_status FROM jobs.status_history WHERE job_id='${j.job}' ORDER BY id`);
-  expect(moves).toContain("awaiting_confirm|connected");
+  expect(moves.split("\n")).toEqual(["intake|open", "open|quotes_ready", "quotes_ready|awaiting_confirm", "awaiting_confirm|payment_pending", "payment_pending|connected"]);
   expect(psql(`SELECT from_status || '|' || to_status FROM ops.audit_log WHERE subject_kind='jobs.job' AND subject_id='${j.job}' AND action='status_changed' ORDER BY id`)).toBe(moves);
   const dump = spawnSync("pg_dump", [process.env.DATABASE_URL ?? "", "--data-only", "--exclude-schema=privacy"], { encoding: "utf8", maxBuffer: 1 << 28 });
   expect(dump.status).toBe(0);
   expect(dump.stdout.includes(j.job)).toBe(true);
   for (const sentinel of [j.from, j.address, j.name, ...j.name.split(" ")]) expect(dump.stdout.includes(sentinel), "sentinel outside vault").toBe(false);
   await webProof(j, b, "postRelease");
+  webLogClean(j);
 }
 
 /** BIZ-038: use emitted action links, never fabricate an authorization token. */
@@ -446,6 +487,26 @@ async function zeroTexts(j: Journey, before: TextBaseline, callsBefore: string[]
   expect(await callsTo(j.page.request, j.businesses.map((b) => b.phone))).toEqual(callsBefore);
 }
 
+/**
+ * D-6927 (d): Confirm needs the latest ROC check under 24 hours old (`app/picks/src/confirm.rs:195`). The worker's
+ * own next daily ROC run (6 a.m. Arizona, clock only forward) checks the new business on that day's list; then the
+ * clock goes to 8:30 a.m., so cards go out that morning and Confirm comes the same day. No licensing row by SQL.
+ */
+async function freshRoc(j: Journey): Promise<void> {
+  const b = j.businesses[0];
+  if (!b) throw new Error("signup did not bind a business");
+  const [task = "", runAt = ""] = psql(`SELECT id || '|' || run_at FROM core.task WHERE kind='licensing.daily_lists' AND dedupe_key LIKE 'licensing.daily_lists.roc.%' AND done_at IS NULL AND dead_at IS NULL ORDER BY run_at LIMIT 1`).split("|");
+  expect(task, "a queued daily ROC run").not.toBe("");
+  const wait = Math.ceil((Date.parse(runAt) - Date.parse(await j.control.now())) / 1000);
+  if (wait > 0) await j.control.advanceClock(wait + 1);
+  await expect.poll(() => psql(`SELECT done_at IS NOT NULL FROM core.task WHERE id=${task}`), { timeout: 60_000 }).toBe("t");
+  const day = psql("SELECT max(list_date) FROM licensing.list_import WHERE source='roc'");
+  await expect.poll(() => psql(`SELECT count(*) FROM licensing.license_check WHERE business_id='${b.id}' AND list_date='${day}' AND status='active'`), { timeout: 60_000 }).toBe("1");
+  const date = new Date(await j.control.now());
+  const morning = (510 - ((date.getUTCHours() + 17) % 24) * 60 - date.getUTCMinutes() + 1440) % 1440;
+  if (morning > 0 && morning < 180) await j.control.advanceClock(morning * 60);
+}
+
 /** Start count only after prior in-flight sends settle. */
 async function startCount(j: Journey): Promise<TextBaseline> {
   await expect.poll(() => psql("SELECT count(*) FROM messaging.outbox WHERE status::text IN ('queued','pending','sending')"), { timeout: 90_000 }).toBe("0");
@@ -474,6 +535,7 @@ test("TD-TXT-15 J1 web chat safety, consent, intake, portal quote, email pick an
   await channel(browser, true);
   const scan = await scanDocuments(page);
   const j = j1.journey(page, control, "+19285550194", "Kestrel Fernwick", "12 Example Lane");
+  j1.webActivity(j, undefined);
   await startProof(j, "j1-web@example.invalid", "192.0.2.236");
   await j1.daytime(control);
   const before = await startCount(j);
@@ -487,6 +549,7 @@ test("TD-TXT-15 J1 web chat safety, consent, intake, portal quote, email pick an
     await quoteByPortal(j, "j1-web@example.invalid", true);
     await emailPick(j, "j1-web@example.invalid", 2);
     await preProof(j);
+    await dropClientIp(page);
     await j1.pay(j, DRIVE);
     expect(j.fee).toBe(2500);
     await axePage(page);
@@ -511,6 +574,7 @@ test("TD-TXT-15 J2 Verify identity, email signup and portal quote, email pick an
   await addHeaders(page, {});
   expect((await attempts(RECORD_PHONE)).slice(identityBefore.length).filter((a) => a.operation === "start").map((a) => a.channel)).toEqual(["sms"]);
   await j2.activate(j, DRIVE);
+  await freshRoc(j);
   await page.context().clearCookies();
   await page.goto(BASE + "/request");
   await turn(j, "I smell gas in the kitchen", /911/);
@@ -519,7 +583,7 @@ test("TD-TXT-15 J2 Verify identity, email signup and portal quote, email pick an
   await emailPick(j, "j2-web@example.invalid", 1);
   await hold(j);
   await preProof(j);
-  await j2.pay(j, DRIVE);
+  await j2.pay(j, DRIVE, j2.PICKED_ON_PAGE);
   expect(j.fee).toBe(7500);
   await axePage(page);
   await j2.statement(j, DRIVE);
