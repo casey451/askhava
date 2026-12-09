@@ -2,7 +2,7 @@
 // T967; TD-PRIV-02, PRIV-005/006/016/017/019/020/028; D-3891, D-3892, D-6334.
 // Fake data only. Test-only capture and scan contracts. Never print a capture, destination or token.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { Browser, Page } from "@playwright/test";
@@ -189,12 +189,17 @@ export function processMarks(): ProcessMark[] {
   requireThat(new Set(marks.map((m) => m.pid)).size === marks.length, "duplicate process identity");
   return marks;
 }
-function scanProcesses(marks: readonly ProcessMark[], fixtures: readonly Canary[], active: "web" | "keyed-web", phase: Phase, allowIdle = false): LogSource[] {
+/**
+ * Scan every process's bytes since its mark (TD-PRIV-02). After the identity check, a process with no
+ * new bytes is skipped and not observed, whichever role (D-6982: keyed-web writes nothing inside web
+ * request spans, the worker only when a task runs); grown bytes are captured, checked and observed.
+ */
+function scanProcesses(marks: readonly ProcessMark[], fixtures: readonly Canary[], phase: Phase): LogSource[] {
   const observed: LogSource[] = [];
   for (const mark of marks) {
     const current = processMark(mark.role);
     requireThat(current.pid === mark.pid && current.inode === mark.inode && current.boundary.run === mark.boundary.run && current.boundary.end >= mark.boundary.end, "capture replaced or truncated");
-    if (current.boundary.end === mark.boundary.end && (allowIdle || (mark.role !== active && mark.role !== "worker"))) continue;
+    if (current.boundary.end === mark.boundary.end) continue;
     // JSON log shape is only a transport activity marker; journey-specific activity remains required by the core proofs.
     const captured = captureLog(mark.role, mark.boundary, phase === "closing" ? "postRelease" : "preRelease", '"level"');
     const after = processMark(mark.role);
@@ -206,6 +211,10 @@ function scanProcesses(marks: readonly ProcessMark[], fixtures: readonly Canary[
     observed.push(mark.role);
   }
   return observed;
+}
+/** Journey floor (D-6982): the worker log was captured at some checkpoint; none for web or keyed-web (D-6923, T958). */
+function requireWorkerObserved(observed: ReadonlySet<LogSource>): void {
+  requireThat(observed.has("worker"), "worker log never captured in journey");
 }
 /** Convert the distinct fake fixture into the existing sealed precondition shape. */
 export function seedContact(c: Canary, withEmail = true): SeedContact {
@@ -228,6 +237,7 @@ export interface RecordWanted {
 }
 export interface Checkpoint {
   phase: Phase;
+  /** The serving web binary, kept for T958's positive per-checkpoint capture; no scan reads it (D-6982). */
   activeWeb: "web" | "keyed-web";
   /** Jobs at the actual no-release boundary; closing has none. */
   pendingJobs: readonly string[];
@@ -326,6 +336,7 @@ export async function runSentinel(name: JourneyName, page: Page, browser: Browse
   const initial = await carrier(control);
   const marks = processMarks(), preliminaryMarks = processMarks();
   const pre = new Map<string, { contact: string; fixture: number }>();
+  const observedRoles = new Set<LogSource>();
   let closed = false, busy = false as boolean, failed = false as boolean;
   let closingCarrier: readonly RecordSeen[] = [];
   // Even if a journey catches a rejection, or starts overlapping calls, closure must fail.
@@ -338,7 +349,7 @@ export async function runSentinel(name: JourneyName, page: Page, browser: Browse
   await journey({ page, browser, control, fixtures, observe: (phase, forbidden) => guarded(() => {
     for (const entry of forbidden) scan(entry.text, fixtures, entry.surface);
     scan(databaseDump(), fixtures, `database ${phase}`);
-    scanProcesses(preliminaryMarks, fixtures, "keyed-web", phase, true);
+    scanProcesses(preliminaryMarks, fixtures, phase);
     return Promise.resolve();
   }), checkpoint: (cp) => guarded(async () => {
     requireThat(verify !== undefined, "strict inventory verifier not installed (T970)");
@@ -359,13 +370,14 @@ export async function runSentinel(name: JourneyName, page: Page, browser: Browse
     checkShape(cp, actual, fixtures);
     await verify(cp, actual, fixtures);
     scan(databaseDump(), fixtures, `database ${cp.phase}`);
-    scanProcesses(marks, fixtures, cp.activeWeb, cp.phase);
+    for (const role of scanProcesses(marks, fixtures, cp.phase)) observedRoles.add(role);
+    if (cp.phase === "closing") requireWorkerObserved(observedRoles);
     if (cp.phase === "closing") { closingCarrier = [...initial, ...actual]; closed = true; }
     else for (const c of cp.contacts) if (cp.pendingJobs.includes(c.job)) pre.set(c.job, { contact: c.contact, fixture: c.fixture });
   }) });
   requireThat(!failed && !busy && pre.size > 0 && closed, "missing or failed pre-release or closing checkpoint");
   requireThat(delta(closingCarrier, await carrier(control)).length === 0, "delivery after closing checkpoint");
-  scanProcesses(marks, fixtures, "keyed-web", "closing", true);
+  scanProcesses(marks, fixtures, "closing");
   // T958 owns Sentry and AI-input transport capture; no stub here.
 }
 
@@ -395,6 +407,32 @@ function rejects(action: () => unknown): void {
   try { action(); } catch { rejected = true; }
   requireThat(rejected, "negative capture control unexpectedly passed");
 }
+/** One control: a fresh log and identity, a mark, `change`, then a checkpoint scan (D-6982). */
+function scanAfter(dir: string, role: LogSource, change: (path: string) => void): LogSource[] {
+  const path = join(dir, `${role}.log`);
+  writeFileSync(path, '{"level":"INFO","message":"start"}\n');
+  writeFileSync(`${path}.identity`, JSON.stringify({ role, pid: process.pid, run: "control" }));
+  const mark = processMark(role);
+  change(path);
+  const observed = scanProcesses([mark], canaries("J2"), "pre-release");
+  requireThat(mark.boundary.end === statSync(path).size, "scan mark not at checked end");
+  return observed;
+}
+/** D-6982 controls: idle logs pass unobserved; grown bytes are checked; identity and journey floor hold. */
+function logScanControls(dir: string): void {
+  const grow = (bytes: string) => (path: string): void => { appendFileSync(path, bytes); };
+  const leak = fixtureAt(canaries("J2"), 0).phone;
+  requireThat(scanAfter(dir, "worker", () => undefined).length === 0 && scanAfter(dir, "keyed-web", () => undefined).length === 0, "idle log control");
+  requireThat(scanAfter(dir, "worker", grow('{"level":"INFO","message":"kitchen faucet"}\n')).join() === "worker", "grown log control");
+  rejects(() => scanAfter(dir, "keyed-web", grow(`{"level":"INFO","message":"${leak}"}\n`)));
+  rejects(() => scanAfter(dir, "worker", grow("kitchen faucet\n")));
+  rejects(() => scanAfter(dir, "worker", grow('{"level":"INFO"}')));
+  rejects(() => scanAfter(dir, "worker", (path) => { writeFileSync(`${path}.new`, "{\"level\":\"INFO\"}\n".repeat(4)); renameSync(`${path}.new`, path); }));
+  rejects(() => scanAfter(dir, "worker", (path) => { truncateSync(path, 1); }));
+  rejects(() => scanAfter(dir, "worker", (path) => { writeFileSync(`${path}.identity`, JSON.stringify({ role: "worker", pid: process.ppid, run: "control" })); appendFileSync(path, '{"level":"INFO"}\n'); }));
+  requireWorkerObserved(new Set(["worker"]));
+  rejects(() => { requireWorkerObserved(new Set(["web", "keyed-web"])); });
+}
 /** Exercise T955's real boundary and capture API against a disposable file, not a second tee. */
 export function captureControls(): void {
   const dir = mkdtempSync(join(tmpdir(), "sentinel-controls-"));
@@ -413,6 +451,7 @@ export function captureControls(): void {
     writeFileSync(`${path}.identity`, JSON.stringify({ role: "web", pid: process.pid, run: "control" }));
     rejects(() => processMark("worker"));
     writeFileSync(`${path}.identity`, JSON.stringify({ role: "worker", pid: process.pid, run: "control" }));
+    logScanControls(dir);
     truncateSync(path, LOG_LIMIT + 1);
     rejects(() => logBoundary("worker"));
     truncateSync(path, 0);
