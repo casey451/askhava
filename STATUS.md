@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-09T14:05:44Z by runner c54721603e6e (actions).
+Updated 2026-12-09T14:05:55Z by runner c54721603e6e (actions).
 
 **Building: T532 in progress since 13:33Z; 832 of 968 done; week 60% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 832 of 968 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T532 claimed 13:33Z, lease until 17:04Z; lane 3: T696 claimed 12:55Z, lease until 16:25Z; lane 5: T697 claimed 14:03Z, lease until 17:03Z
+- **Lane:** lane 1: T532 claimed 13:33Z, lease until 17:04Z; lane 5: T697 claimed 14:03Z, lease until 17:03Z
 - **Week:** 60% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 14:05Z, 0 min before this update
 - **Keeper:** last ran 14:00Z, next wake 14:20Z
@@ -18,6 +18,7 @@ Updated 2026-12-09T14:05:44Z by runner c54721603e6e (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T696 | Sentinel helper (harness): a checkpoint accepts an idle keye | MERGE_PENDING | 1 | 68 min | 14:04Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | MERGE_PENDING | 5 | 54 min | 13:46Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | MERGE_PENDING | 3 | 104 min | 12:28Z | PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs / Spanish lapse t |
 | T695 | E2e seeds (harness): J3's picks dated by the app clock, psql | done | 1 | 52 min | 11:30Z |  |
@@ -109,8 +110,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T532 (lease until 2026-12-09T17:04:32Z)
-- lane 3: T696 (lease until 2026-12-09T16:25:25Z)
 - lane 5: T697 (lease until 2026-12-09T17:03:29Z)
 
 ## Last usage reading
-- {"task": "T637", "at": "2026-12-09T13:46:29Z", "cache_creation_input_tokens": 62559, "input_tokens": 29, "cache_read_input_tokens": 330828, "output_tokens": 4681}
+- {"task": "T696", "at": "2026-12-09T14:04:05Z", "output_tokens": 30195, "cache_creation_input_tokens": 89686, "cache_read_input_tokens": 2228098, "input_tokens": 100}
