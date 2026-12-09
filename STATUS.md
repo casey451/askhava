@@ -1,23 +1,24 @@
 # Ask Hava build status
 
-Updated 2026-12-09T14:48:37Z by runner e7536ff38088 (actions).
+Updated 2026-12-09T14:49:09Z by runner 14487a743777 (actions).
 
-**Building: T697 in progress since 14:03Z; 832 of 970 done; week 60% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 14:47Z; 832 of 970 done; week 60% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 832 of 970 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 5: T697 claimed 14:03Z, lease until 17:10Z
+- **Lane:** idle since 14:47Z (no task in progress)
 - **Week:** 60% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:46Z, 2 min before this update
+- **Last run:** 14:48Z, 0 min before this update
 - **Keeper:** last ran 14:39Z, next wake 17:12Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+61 on DONE tasks); first: T532: stored context_pct 22% but it measures 26%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+61 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T697 | Ci's E2e job gets 120 minutes, so the sentinel and web-and-e | MERGE_PENDING | 1 | 44 min | 14:47Z |  |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | MERGE_PENDING | 4 | 71 min | 14:44Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T696 | Sentinel helper (harness): a checkpoint accepts an idle keye | MERGE_PENDING | 1 | 68 min | 14:04Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | MERGE_PENDING | 5 | 54 min | 13:46Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
@@ -66,7 +67,7 @@ Updated 2026-12-09T14:48:37Z by runner e7536ff38088 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 832 of 968
+**Tasks merged (throughput only):** 832 of 970
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -110,7 +111,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 5: T697 (lease until 2026-12-09T17:10:16Z)
 
 ## Last usage reading
-- {"task": "T532", "at": "2026-12-09T14:44:49Z", "output_tokens": 10529, "input_tokens": 65, "cache_creation_input_tokens": 79182, "cache_read_input_tokens": 1287699}
+- {"task": "T697", "at": "2026-12-09T14:47:41Z", "cache_read_input_tokens": 399378, "input_tokens": 34, "output_tokens": 5192, "cache_creation_input_tokens": 40173}
