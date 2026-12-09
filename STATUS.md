@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T00:00:15Z by runner 2c35247f876d (actions).
+Updated 2026-12-09T00:02:17Z by runner 8b854cf94058 (manual).
 
 **Building: T694 in progress since 23:47Z; 824 of 966 done; week 51% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-09T00:00:15Z by runner 2c35247f876d (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T694 claimed 23:47Z, lease until 03:00Z; lane 2: T637 claimed 23:35Z, lease until 02:56Z
 - **Week:** 51% used, 91.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:59Z, 1 min before this update
+- **Last run:** 00:00Z, 1 min before this update
 - **Keeper:** last ran 23:39Z, next wake 23:59Z
 
 ## Needs attention
@@ -62,15 +62,15 @@ Updated 2026-12-09T00:00:15Z by runner 2c35247f876d (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
+**Requirements verified:** 457 of 736 (62.1%) · partial 272 · unstarted 7
 **Tasks merged (throughput only):** 824 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 28 | 7 | 0 | 35 |
+| accessibility | 27 | 8 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
-| businesses | 39 | 18 | 1 | 58 |
-| calls | 19 | 6 | 0 | 25 |
+| businesses | 38 | 19 | 1 | 58 |
+| calls | 16 | 9 | 0 | 25 |
 | consent | 26 | 9 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 24 | 20 | 0 | 44 |
@@ -85,7 +85,7 @@ Updated 2026-12-09T00:00:15Z by runner 2c35247f876d (actions).
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
+| website | 28 | 2 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
