@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T17:49:51Z by runner f9f87f5b2466 (actions).
+Updated 2026-12-09T18:44:40Z by runner 8ced1697f508 (actions).
 
-**Idle since 16:42Z; 835 of 971 done; week 62% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 18:38Z; 836 of 971 done; week 62% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 835 of 971 build tasks (owner gates not counted)
+- **Tasks done:** 836 of 971 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 16:42Z (no task in progress)
+- **Lane:** idle since 18:38Z (no task in progress)
 - **Week:** 62% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:49Z, 0 min before this update
+- **Last run:** 17:49Z, 54 min before this update
 - **Keeper:** last ran 17:49Z, next wake 23:29Z
 
 ## Needs attention
@@ -18,7 +18,7 @@ Updated 2026-12-09T17:49:51Z by runner f9f87f5b2466 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T697 | Ci's E2e job gets 120 minutes, so the sentinel and web-and-e | MERGE_PENDING | 1 | 44 min | 14:47Z |  |
+| T697 | Ci's E2e job gets 120 minutes, so the sentinel and web-and-e | done | 1 | 44 min | 14:47Z |  |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | MERGE_PENDING | 4 | 71 min | 14:44Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T696 | Sentinel helper (harness): a checkpoint accepts an idle keye | done | 1 | 68 min | 14:04Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | done | 5 | 54 min | 13:46Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
@@ -54,7 +54,6 @@ Updated 2026-12-09T17:49:51Z by runner f9f87f5b2466 (actions).
 | T532 | Journeys J1 and J2 full variants, keyboard-only | QUEUED | 1 | 24 min | 19:31Z |  |
 | T967 | Sentinel primitives: detectors, controls, log capture and fi | QUEUED | 1 | 56 min | 19:10Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | QUEUED | 1 | 15 min | 18:47Z |  |
-| T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | done | 2 | 65 min | 18:11Z | Budget stop with reviewer FINDINGS on head 9fb1c8fd4b7d145043c5bc8a492a50d157b180ab. / 1. tests/integration/tests/browse |
 
 ### Plan and harness merges on main
 - none
@@ -62,7 +61,7 @@ Updated 2026-12-09T17:49:51Z by runner f9f87f5b2466 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 466 of 736 (63.3%) · partial 263 · unstarted 7
-**Tasks merged (throughput only):** 835 of 970
+**Tasks merged (throughput only):** 836 of 971
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -98,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 478 of 492 done
+- stage 5: 479 of 492 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
