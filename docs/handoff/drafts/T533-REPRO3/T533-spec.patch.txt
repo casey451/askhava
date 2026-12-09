@@ -1,0 +1,74 @@
+diff --git a/tests/e2e/j1_j2_web_email.spec.ts b/tests/e2e/j1_j2_web_email.spec.ts
+index 89bc746..c126d7d 100644
+--- a/tests/e2e/j1_j2_web_email.spec.ts
++++ b/tests/e2e/j1_j2_web_email.spec.ts
+@@ -11,7 +11,7 @@ import * as j2 from "./j2_full";
+ import { mail, openBusiness, fillQuote, pathFrom, jobOf, type Candidate, type Journey, type Driver } from "./j1_full";
+ import { AxeBuilder } from "@axe-core/playwright";
+ import { createDecipheriv, randomUUID } from "node:crypto";
+-import { captureLog, logBoundary, proveJourney, type Capture, type Expected, type Observed, type Sentinel, type Stage, type Surface } from "./journey_proof";
++import { captureLog, logBoundary, proveJourney, type Capture, type Expected, type Observed, type ProofOptions, type Sentinel, type Stage, type Surface } from "./journey_proof";
+ import { keyedSecrets } from "./webserver";
+ import { callsTo, closing, standInCharges, RECORD_PHONE, STAND_IN } from "./j2";
+ 
+@@ -44,7 +44,7 @@ async function scanDocuments(page: Page): Promise<() => Promise<void>> {
+     });
+   });
+   page.on("response", (r) => {
+-    if (r.url().startsWith(BASE) && r.request().isNavigationRequest() && r.request().frame() === page.mainFrame() && r.status() === 200 && (r.headers()["content-type"] ?? "").includes("text/html")) navigations += 1;
++    if (r.url().startsWith(BASE) && r.request().isNavigationRequest() && r.request().frame() === page.mainFrame() && (r.status() < 300 || r.status() >= 400) && (r.headers()["content-type"] ?? "").includes("text/html")) navigations += 1;
+   });
+   return async () => {
+     expect(navigations).toBeGreaterThan(0);
+@@ -326,12 +326,14 @@ function dump(p: Proof, j: Journey, stage: Stage): Capture {
+   expect(out.status).toBe(0);
+   return bytes(p, "database", stage, out.stdout, j.job);
+ }
++/** A task of this journey: the job's own tasks, or the pick's (the release notice names the pick, not the job). */
++function ofJob(j: Journey): string { return `(payload->>'job'='${j.job}' OR payload->>'pick'='${j.pick}')`; }
+ /**
+  * The worker log's real range; its marker is the run line of a finished task of this job. D-6923: the keyed
+  * web binary logs no line in a web page's request span, so that log has no journey marker (residual T958).
+  */
+ function logs(p: Proof, j: Journey, stage: Stage, kind: string): Capture[] {
+-  const row = psql(`SELECT id || '|' || kind FROM core.task WHERE payload->>'job'='${j.job}' AND kind='${kind}' AND done_at IS NOT NULL ORDER BY id DESC LIMIT 1`);
++  const row = psql(`SELECT id || '|' || kind FROM core.task WHERE ${ofJob(j)} AND kind='${kind}' AND done_at IS NOT NULL ORDER BY id DESC LIMIT 1`);
+   const [id = "", k = ""] = row.split("|");
+   expect(id, "the journey's task ran").toMatch(/^\d+$/);
+   const worker = captureLog("worker", p.worker, stage, `"task":${id},"kind":"${k}"`);
+@@ -363,6 +365,8 @@ function webLogClean(j: Journey): void {
+   expect(leaks(text), "keyed-web log holds no homeowner detail").toEqual([]);
+   expect(leaks(`${text}\n{"msg":"planted","detail":"${details.join(" ")}"}`), "planted line").toEqual(details);
+ }
++/** D-6923: the keyed-web log has no journey marker in web-and-email journeys; its positive capture is narrowed (residual T958). */
++const WEB_EMAIL: ProofOptions = { narrowed: ["webLog"] };
+ /** Positive first, then the planted controls: each collected surface must fail when a phone or email is planted. */
+ function planted(fake: Sentinel, run: string, want: Expected, got: Observed): void {
+   const local = fake.phone.slice(2);
+@@ -371,7 +375,7 @@ function planted(fake: Sentinel, run: string, want: Expected, got: Observed): vo
+     for (const target of got.captures.filter((c) => c.stage === "preRelease")) {
+       const text = `${target.text}\n${value}`;
+       const bad = { ...target, text, end: target.start + Buffer.byteLength(text) };
+-      expect(() => { proveJourney(fake, run, want, { ...got, captures: got.captures.map((c) => c === target ? bad : c) }); }).toThrow(`sentinel leak on ${target.surface}`);
++      expect(() => { proveJourney(fake, run, want, { ...got, captures: got.captures.map((c) => c === target ? bad : c) }, WEB_EMAIL); }).toThrow(`sentinel leak on ${target.surface}`);
+     }
+   }
+ }
+@@ -388,7 +392,7 @@ async function webProof(j: Journey, selected: Candidate, stage: Stage): Promise<
+   p.captures.push(dump(p, j, stage));
+   p.captures.push(bytes(p, "businessMessage", stage, mails, confirmed, { authorizedRelease: true, recipient: selected.id }));
+   for (const o of others) p.captures.push(bytes(p, "businessMessage", stage, JSON.stringify(await j.control.sentEmails({ to: o.email })), lost, { recipient: o.id }));
+-  await expect.poll(() => psql(`SELECT count(*) FROM core.task WHERE payload->>'job'='${j.job}' AND kind='messaging.business_notice' AND done_at IS NOT NULL`)).not.toBe("0");
++  await expect.poll(() => psql(`SELECT count(*) FROM core.task WHERE payload->>'pick'='${j.pick}' AND kind='messaging.business_notice' AND done_at IS NOT NULL`)).not.toBe("0");
+   p.captures.push(...logs(p, j, stage, "messaging.business_notice"));
+   const moves = psql(`SELECT from_status || '|' || to_status FROM jobs.status_history WHERE job_id='${j.job}' ORDER BY id`).split("\n");
+   const audited = psql(`SELECT from_status || '|' || to_status FROM ops.audit_log WHERE subject_kind='jobs.job' AND subject_id='${j.job}' AND action='status_changed' ORDER BY id`).split("\n");
+@@ -405,7 +409,7 @@ async function webProof(j: Journey, selected: Candidate, stage: Stage): Promise<
+   const vault: Sentinel = { name: vaultValue(j, "name"), phone: vaultValue(j, "phone"), address: vaultValue(j, "address"), email: p.email };
+   const got: Observed = { outcome: psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`) === "connected" ? "paid" : "notReached",
+     notices, provider, ledger, releases, audits: audits(audited), run: p.web.run, vault, captures: p.captures };
+-  proveJourney(fake, p.web.run, want, got);
++  proveJourney(fake, p.web.run, want, got, WEB_EMAIL);
+   planted(fake, p.web.run, want, got);
+ }
+ 
