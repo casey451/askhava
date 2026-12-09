@@ -28,7 +28,7 @@ use askhava_adapters::api::{
     twilio_clients,
 };
 use askhava_businesses::api::{homeowner_texting_number, public_names};
-use askhava_core::api::{IdSecret, Settings, SystemClock};
+use askhava_core::api::{Clock, IdSecret, Settings, SystemClock};
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, PagePhotoAction,
@@ -115,11 +115,20 @@ pub struct ChatParts {
     secret: SecretString,
     photos: Option<ChatPhotoStore>,
     texting: Texting,
+    /// D-6925: the clock the chat stamps its turns on; system time unless [`Self::with_clock`].
+    clock: Arc<dyn Clock>,
 }
 
 impl ChatParts {
     fn vault(&self) -> Result<&Vault, ChatError> {
         self.vault.as_ref().ok_or(ChatError::Vault)
+    }
+
+    /// INT-050, D-6925: these parts on the web binary's composed `clock`
+    /// (`crate::build_router_with_clock`), so a turn, the code steps and the card's render share it.
+    #[must_use]
+    pub(crate) fn with_clock(self, clock: Arc<dyn Clock>) -> Self {
+        Self { clock, ..self }
     }
 }
 
@@ -138,6 +147,7 @@ pub fn with_live_texting(
         secret: SecretString::from(String::new()),
         photos: None,
         texting: (None, None),
+        clock: Arc::new(SystemClock),
     });
     if let Some(code) = &mut parts.code {
         code.texting = texting.clone();
@@ -157,6 +167,10 @@ impl ChatKeys for ChatParts {
 
     fn secret(&self) -> &SecretString {
         &self.secret
+    }
+
+    fn now(&self) -> Timestamp {
+        self.clock.now()
     }
 
     async fn page_turn(
@@ -270,7 +284,7 @@ impl ChatKeys for ChatParts {
         if !read.go_on || read.words.trim().is_empty() {
             return Err(ChatError::Vault);
         }
-        let now = Timestamp::now();
+        let now = self.clock.now();
         let msg = TextIn {
             inbox_id: id,
             contact,
@@ -284,7 +298,7 @@ impl ChatKeys for ChatParts {
             received_at: now,
         };
         let input = (&msg, RawReply { raw, vault }, &self.secret);
-        let render_page = |page: &WebTurn| Ok((render(&read.words, page)?, Timestamp::now()));
+        let render_page = |page: &WebTurn| Ok((render(&read.words, page)?, self.clock.now()));
         let (_, html) = web_dispatch_rendered_with_number(
             &mut tx,
             (session, request),
@@ -362,6 +376,7 @@ pub fn photo_fixture_parts(
         secret,
         photos: Some(photos),
         texting: (None, None),
+        clock: Arc::new(SystemClock),
     };
     chat_photo_fixture(pool, intake, scrubbed, keys)
 }
@@ -502,6 +517,7 @@ where
         secret,
         photos,
         texting: (None, None),
+        clock: Arc::new(SystemClock),
     }))
 }
 
