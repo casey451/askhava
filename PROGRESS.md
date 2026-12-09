@@ -16459,3 +16459,4 @@
 - 2026-12-09T00:24:31Z runner 57b48040a0f7 (manual): {"T970": "BLOCKED -> QUEUED"}
 - 2026-12-09T00:25:11Z runner 2fd9d62f367c (actions): {}
 - 2026-12-09T00:32:53Z runner 57b48040a0f7 (actions): {"T694": "IN_PROGRESS -> QUEUED"}
+- 2026-12-09T00:33:43Z runner 57b48040a0f7 (actions): {"T694": "QUEUED -> IN_PROGRESS"}; T694 estimated 234k tokens (calibrated); week has 89.4M left (no five-hour budget, D-3056) after 611k still running in another lane (session_reading 2026-12-09T00:13:02Z (week)); claimed
