@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T12:57:29Z by runner 5b8b2c944b7d (actions).
+Updated 2026-12-09T13:04:40Z by runner 9b0f65f77f4b (actions).
 
-**Building: T637 in progress since 12:52Z; 830 of 968 done; week 58% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T637 in progress since 12:52Z; 831 of 968 done; week 58% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 830 of 968 build tasks (owner gates not counted)
+- **Tasks done:** 831 of 968 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T637 claimed 12:52Z, lease until 15:54Z; lane 3: T696 claimed 12:55Z, lease until 15:57Z
 - **Week:** 58% used, 77.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:55Z, 1 min before this update
+- **Last run:** 12:58Z, 6 min before this update
 - **Keeper:** last ran 12:36Z, next wake 12:56Z
 
 ## Needs attention
@@ -25,7 +25,7 @@ Updated 2026-12-09T12:57:29Z by runner 5b8b2c944b7d (actions).
 | T969 | Privacy sentinel: full J3 and J4 journeys | BLOCKED | 1 | 18 min | 10:26Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192- |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | BLOCKED | 2 | 3 min | 09:39Z |  |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | QUEUED | 1 | 63 min | 09:27Z |  |
-| T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | MERGE_PENDING | 3 | 58 min | 09:21Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
+| T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | done | 3 | 58 min | 09:21Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
 | T970 | Sentinel journey seams and strict checkpoint inventory | done | 5 | 113 min | 09:11Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | check_failed | 3 | 79 min | 08:08Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 2 | 37 min | 08:07Z |  |
@@ -66,7 +66,7 @@ Updated 2026-12-09T12:57:29Z by runner 5b8b2c944b7d (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 830 of 968
+**Tasks merged (throughput only):** 831 of 968
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -102,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 473 of 489 done
+- stage 5: 474 of 489 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
