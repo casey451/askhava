@@ -83216,6 +83216,11 @@
      "at": "2026-12-09T07:25:30Z",
      "attempt": 3,
      "note": "hand-in; done: fix committed, prehandin green, j_full_keyboard 3/3 pass in one run on a fresh db; next: report; tests: 3 passed, Ally full run 2 failed in unowned j2_keyboard; turns: 26"
+    },
+    {
+     "at": "2026-12-09T07:26:40Z",
+     "attempt": 3,
+     "note": "worker returned; done: two reviewer findings fixed; next: suites then reviewer; tests: prehandin green, ally 2 flakes in j2_keyboard; turns: 3"
     }
    ],
    "last_failure": "Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed by reading (rocCheckedNow records an Active check at the app clock); not run by the reviewer. Remaining:\n1. tests/a11y/j_full_keyboard.spec.ts:204-205 and :212-216: drop the agency_record insert (J1's importRoc already imports ROC100001, tests/fixtures/license_source/roc line 2; j2_full.ts:349 would fail first otherwise), or show it is needed. Remove from the doc comment the false claim \"J1's newer list also lacks ROC100001, which j2.ts storeRocList adds only when no list exists\". Keep only the app-clock check.\n2. docs/decisions.md:3651 (D-6921): remove the clause \"and J1's newer ROC list lacks ROC100001, which j2.ts storeRocList adds only when no list exists\"; describe only the Active check dated by the app clock.\nNot run: prehandin --ally (budget stop).\nre-queued after plan fix D-6931: D-6931/D-6932 merged (#1968, #1969): T532 attempt 3 applies reviewer 2's two findings from its a2 WIP, after T694",
@@ -166834,7 +166839,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T07:26:27Z",
+ "updated_at": "2026-12-09T07:26:40Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -166932,7 +166937,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1ca122e36f0525b70b3d35f7242497dd4049c608",
+ "runner_sha": "adbef49e28b4be875896ca0f61ddd1b54668f32c",
  "starter": "actions",
  "smoke_runs": [
   {
