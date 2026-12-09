@@ -241,7 +241,7 @@ async function closeUrgent(j: Journey, coverage: string, logs: { web: ReturnType
   // by day the choice alone, at night the count text first (this test's after-hours candidate makes the
   // count at least one), then the choice.
   // Rows queued in one transaction share created_at (0042_messaging_outbox.sql:32), so each burst is compared sorted.
-  expect(sent.slice(0, 2)).toEqual(["consent", "zip_question"]);
+  expect(sent.slice(0, 2).sort(), "the consent text and ZIP question").toEqual(["consent", "zip_question"]);
   expect(sent.slice(2, 4).sort(), "the coverage line and how-soon question").toEqual([coverage, "how_soon"].sort());
   if (night) {
     expect(sent, `urgent texts at night ${sent.join(",")}`).toHaveLength(6);
