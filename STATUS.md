@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T07:19:23Z by runner bc6b995aea7b (actions).
+Updated 2026-12-09T07:20:03Z by runner bc6b995aea7b (actions).
 
 **Building: T970 in progress since 07:17Z; 828 of 966 done; week 55% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 828 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T970 claimed 07:17Z, lease until 10:17Z; lane 2: T853 claimed 06:26Z, lease until 09:57Z; lane 4: T532 claimed 06:49Z, lease until 10:15Z; lane 5: T852 claimed 06:53Z, lease until 10:16Z
+- **Lane:** lane 1: T970 claimed 07:17Z, lease until 10:17Z; lane 2: T853 claimed 06:26Z, lease until 09:57Z; lane 4: T532 claimed 06:49Z, lease until 10:15Z
 - **Week:** 55% used, 81.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:19Z, 0 min before this update
+- **Last run:** 07:19Z, 1 min before this update
 - **Keeper:** last ran 07:09Z, next wake 10:00Z
 
 ## Needs attention
@@ -36,6 +36,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 1 | 24 min | 07:18Z | Reviewer after fix round (head bc6b995aea7bc975d34f47106b33e5bd572f08d5) still FINDINGS: / A. tests/e2e/j1_full_variants |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 4 | 3 min | 06:36Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 3 | 56 min | 05:05Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 | T598 | Browser-tamper test, part 4: the three remaining link routes | done | 1 | 81 min | 05:01Z |  |
@@ -126,7 +127,6 @@ A requirement is verified only when every task naming it merged green, every tes
 - T970 (lease until 2026-12-09T10:17:46Z)
 - lane 2: T853 (lease until 2026-12-09T09:57:37Z)
 - lane 4: T532 (lease until 2026-12-09T10:15:03Z)
-- lane 5: T852 (lease until 2026-12-09T10:16:50Z)
 
 ## Last usage reading
-- {"task": "T970", "at": "2026-12-09T06:36:40Z", "cache_read_input_tokens": 1023965, "cache_creation_input_tokens": 95316, "input_tokens": 54, "output_tokens": 10921}
+- {"task": "T852", "at": "2026-12-09T07:18:09Z", "input_tokens": 288, "cache_creation_input_tokens": 309012, "cache_read_input_tokens": 10239803, "output_tokens": 79546}

@@ -129882,8 +129882,8 @@
     "T973",
     "T694"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "journey-j1-variants",
    "type": "build",
    "stage": "5",
@@ -129896,10 +129896,6 @@
     6971,
     6972
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-09T06:57:17Z",
@@ -129930,6 +129926,32 @@
      "at": "2026-12-09T07:16:50Z",
      "attempt": 1,
      "note": "reviewing T852: card link origin and night-clock checks"
+    }
+   ],
+   "last_failure": "Reviewer after fix round (head bc6b995aea7bc975d34f47106b33e5bd572f08d5) still FINDINGS:\nA. tests/e2e/j1_full_variants.spec.ts:128-132: card link is https://laftly.com/q/<token> (app/intake/src/replies.rs:831), so the origin check at line 131 always fails; fix: check host is BRAND.domain, then GET keyedUrl() + new URL(token).pathname as tests/e2e/j1_full.ts:473-475 does.\nB. tests/e2e/j1_full_variants.spec.ts:221 with 164-166 and docs/decisions.md:3670 item (7): at night the count text precedes emergency_choice (app/intake/src/emergency_count.rs:44-51) so the exact list fails; by day the after_hours/emergency_switch setup has no effect, so the logged reason is wrong; fix: accept the night count text as intake_order_paths.spec.ts:123 does, or move the clock to daytime, and correct D-6968.",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-sonnet-5-5",
+     "model_evidence_count": 142,
+     "head_sha": "bc6b995aea7bc975d34f47106b33e5bd572f08d5",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-09T06:53:15Z",
+     "ended_at": "2026-12-09T07:18:09Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 6904066,
+       "turns": 82
+      },
+      "reviewer": {
+       "tokens": 3724583,
+       "turns": 67
+      }
+     }
     }
    ],
    "wip": {
@@ -156395,12 +156417,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T970",
-   "at": "2026-12-09T06:36:40Z",
-   "cache_read_input_tokens": 1023965,
-   "cache_creation_input_tokens": 95316,
-   "input_tokens": 54,
-   "output_tokens": 10921
+   "task": "T852",
+   "at": "2026-12-09T07:18:09Z",
+   "input_tokens": 288,
+   "cache_creation_input_tokens": 309012,
+   "cache_read_input_tokens": 10239803,
+   "output_tokens": 79546
   },
   "source": "session_reading 2026-12-09T07:08:28Z (week)",
   "by_task": {
@@ -166752,17 +166774,27 @@
    },
    "T852": {
     "estimated_bytes": 723807,
-    "estimated_tokens": 849202
+    "estimated_tokens": 849202,
+    "usage_counting": "message_id",
+    "input_tokens": 288,
+    "cache_creation_input_tokens": 309012,
+    "cache_read_input_tokens": 10239803,
+    "output_tokens": 79546,
+    "worker_tokens": 6904066,
+    "worker_turns": 82,
+    "reviewer_tokens": 3724583,
+    "reviewer_turns": 67,
+    "last_model": "claude-sonnet-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-09T06:36:40Z",
-    "tokens": 208687
+    "tokens": 1621513
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 115983747
+    "tokens": 117396573
    }
   },
   "session_reading": {
@@ -166773,7 +166805,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T07:19:23Z",
+ "updated_at": "2026-12-09T07:20:03Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
