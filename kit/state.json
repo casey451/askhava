@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T703",
+ "current": "T709",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -158498,11 +158498,19 @@
     "T180",
     "T849"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 0,
    "slug": "license-check-app-clock",
    "type": "build",
-   "stage": "5"
+   "stage": "5",
+   "attempt_started_at": "2026-12-09T23:58:03Z",
+   "decision_ids": [
+    7027,
+    7028,
+    7029,
+    7030,
+    7031
+   ]
   }
  ],
  "owner_waits": [],
@@ -169000,6 +169008,10 @@
    "T703": {
     "estimated_bytes": 79873,
     "estimated_tokens": 229681
+   },
+   "T709": {
+    "estimated_bytes": 195478,
+    "estimated_tokens": 562113
    }
   },
   "windows": {
@@ -169020,7 +169032,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T23:55:30Z",
+ "updated_at": "2026-12-09T23:58:29Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -169118,17 +169130,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "d60ded7899300b8ef9b96f5ad4f334ffe339b326",
+ "runner_sha": "b61f99f9ad1ed6da3626becae8c134c3aa6c9821",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "05238113df2b3ebc781a3b508ec98c98acf9a21e",
-   "ok": true,
-   "at": "2026-12-09T10:07:35Z",
-   "why": "start routine (ancestry reuse of c7a36e0e71af, 2026-12-09T06:26:28Z)",
-   "reused": "2026-12-09T06:26:28Z",
-   "base": "c7a36e0e71afd5b0678ac63094ed19651cf34f85"
-  },
   {
    "sha": "158a6c7e946ed168840861750539c09084227f4f",
    "ok": true,
@@ -169273,24 +169277,32 @@
    "why": "start routine (ancestry reuse of 1ad0c186bde3, 2026-12-09T20:51:22Z)",
    "reused": "2026-12-09T20:51:22Z",
    "base": "1ad0c186bde36f4438e6eb9bd2032753dc4735ad"
+  },
+  {
+   "sha": "b61f99f9ad1ed6da3626becae8c134c3aa6c9821",
+   "ok": true,
+   "at": "2026-12-09T23:58:03Z",
+   "why": "start routine (ancestry reuse of 1ad0c186bde3, 2026-12-09T20:51:22Z)",
+   "reused": "2026-12-09T20:51:22Z",
+   "base": "1ad0c186bde36f4438e6eb9bd2032753dc4735ad"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T703 estimated 230k tokens (calibrated); week has 62.0M left (no five-hour budget, D-3056) (session_reading 2026-12-09T23:38:43Z (week)); claimed",
-  "at": "2026-12-09T23:45:12Z",
+  "last": "T709 estimated 562k tokens (calibrated); week has 61.8M left (no five-hour budget, D-3056) after 230k still running in another lane (session_reading 2026-12-09T23:38:43Z (week)); claimed",
+  "at": "2026-12-09T23:58:03Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 132000000,
+    "used": 132229681,
     "budget": 194000000,
-    "left": 62000000,
+    "left": 61770319,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
   "remaining_estimate": 468358646,
-  "projected_finish": "2026-12-26T21:20:32Z"
+  "projected_finish": "2026-12-26T21:33:23Z"
  },
  "main_red_history": [
   {
@@ -169408,7 +169420,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 7027,
+ "next_decision": 7032,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
