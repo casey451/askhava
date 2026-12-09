@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T10:29:25Z by runner 05238113df2b (actions).
+Updated 2026-12-09T10:33:19Z by runner 158a6c7e946e (actions).
 
 **Building: T968 in progress since 10:06Z; 830 of 967 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-09T10:29:25Z by runner 05238113df2b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T968 claimed 10:06Z, lease until 13:23Z
 - **Week:** 57% used, 78.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:29Z, 0 min before this update
+- **Last run:** 10:30Z, 3 min before this update
 - **Keeper:** last ran 10:29Z, next wake 10:49Z
 
 ## Needs attention
 - BLOCKED T969: plan gap reported: PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192-199) requires new log bytes from the active keyed-web process (and worker) at every checkpoint with no allowIdle; sentinel_inventory.ts:363 (T970) always names keyed-web active, which writes no new log lines at many journey steps (D-6923, D-6934). J3 fails at step 4 Confirm-page checkpoint (j3.ts:498), J4 at end of step 1 (j4.ts:251), with "journey proof: expected log activity missing", role=keyed-web active=keyed-web grew=0. No workaround in T969's two spec files without nar; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T969 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -59,7 +59,6 @@ Updated 2026-12-09T10:29:25Z by runner 05238113df2b (actions).
 | T633 | Browser-tamper test, part 2: link-token, homeowner and compl | BLOCKED | 5 | 38 min | 11:33Z |  |
 | T413 | J4 waits for its own call-back before checking the digest, a | done | 3 | 47 min | 11:33Z | Reviewer 2 on head f425878c5e349253f115331f02eb585354f893a0: FINDINGS. tests/e2e/journey_proof.ts:85-107,150-153: a 7-di |
 | T851 | Journey J2 full core: business sign-up through charge and st | done | 9 | 72 min | 11:27Z | T851 attempt 7: open-cards run skips unknown business (D-6850) with test; five j2_full full-run fixes committed (D-6486) |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 11 | 22 min | 10:30Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -67,7 +66,7 @@ Updated 2026-12-09T10:29:25Z by runner 05238113df2b (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 830 of 966
+**Tasks merged (throughput only):** 830 of 967
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -103,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 473 of 487 done
+- stage 5: 473 of 488 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
