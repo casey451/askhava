@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T01:27:33Z by runner 57b48040a0f7 (actions).
+Updated 2026-12-09T01:27:42Z by runner 57b48040a0f7 (manual).
 
 **Building: T693 in progress since 00:12Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -60,15 +60,15 @@ Updated 2026-12-09T01:27:33Z by runner 57b48040a0f7 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
+**Requirements verified:** 457 of 736 (62.1%) · partial 272 · unstarted 7
 **Tasks merged (throughput only):** 824 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 28 | 7 | 0 | 35 |
+| accessibility | 27 | 8 | 0 | 35 |
 | ai | 12 | 14 | 3 | 29 |
-| businesses | 39 | 18 | 1 | 58 |
-| calls | 19 | 6 | 0 | 25 |
+| businesses | 38 | 19 | 1 | 58 |
+| calls | 16 | 9 | 0 | 25 |
 | consent | 26 | 9 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
 | intake | 24 | 20 | 0 | 44 |
@@ -83,7 +83,7 @@ Updated 2026-12-09T01:27:33Z by runner 57b48040a0f7 (actions).
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
+| website | 28 | 2 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
