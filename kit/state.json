@@ -154065,7 +154065,7 @@
     "T973",
     "T413"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "sentinel-journey-inventory",
    "type": "harness",
@@ -154105,8 +154105,8 @@
      "note": "review diff; done: read all 7 files, helpers, specs; next: verify patch+ownership, decide; tests: not run; turns: 22"
     }
    ],
-   "reason": "over budget: Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9:\n1. tests/e2e/sentinel_inventory.ts:136-147 expectedDeliveries derives expected outbox records from DB sent rows, not from the journey's own steps; businesses and all J3/J4 messages have no required templates, so an extra or missing message passes closure. Needs per-journey template/recipient/subject lists built from the steps.\n2. sentinel_inventory.ts:222-225 plantedControls: the \"release without persisted proof\" control is rejected as pending before reaching the release-proof branch at pre-release; at closing it only tests a ; split the task or fix the plan, then run `python3 -m runner --requeue T970 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9:\n1. tests/e2e/sentinel_inventory.ts:136-147 expectedDeliveries derives expected outbox records from DB sent rows, not from the journey's own steps; businesses and all J3/J4 messages have no required templates, so an extra or missing message passes closure. Needs per-journey template/recipient/subject lists built from the steps.\n2. sentinel_inventory.ts:222-225 plantedControls: the \"release without persisted proof\" control is rejected as pending before reaching the release-proof branch at pre-release; at closing it only tests a mismatched business. Need a control for the right business lacking proof.\n3. Risk: tests/e2e/j4.ts:255-262 deliveredQuoteLinks calls digestSlot, moving the clock forward in sentinel runs only; effect on retry/expiry timing unknown.",
+   "reason": null,
+   "last_failure": "Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9:\n1. tests/e2e/sentinel_inventory.ts:136-147 expectedDeliveries derives expected outbox records from DB sent rows, not from the journey's own steps; businesses and all J3/J4 messages have no required templates, so an extra or missing message passes closure. Needs per-journey template/recipient/subject lists built from the steps.\n2. sentinel_inventory.ts:222-225 plantedControls: the \"release without persisted proof\" control is rejected as pending before reaching the release-proof branch at pre-release; at closing it only tests a mismatched business. Need a control for the right business lacking proof.\n3. Risk: tests/e2e/j4.ts:255-262 deliveredQuoteLinks calls digestSlot, moving the clock forward in sentinel runs only; effect on retry/expiry timing unknown.\nre-queued after plan fix D-6967: D-6967 merged (#1985): T970 attempt 4 fixes the reviewer's three findings from the a3 WIP",
    "history": [
     {
      "attempt": 1,
@@ -154207,6 +154207,19 @@
      "plan_head": "4eb63a7b8a00ab1551d9196e133f95135bcbc370",
      "plan_then": "f62b875e6b139e06ef5512a3c22c9d22617b2a551af9162414258459431864a6",
      "plan_now": "d3d6cd52d89449332bff4edcff30795ec82f130498c417f4f31fb762c323dfa6"
+    },
+    {
+     "at": "2026-12-09T04:19:09Z",
+     "reason": "D-6967 merged (#1985): T970 attempt 4 fixes the reviewer's three findings from the a3 WIP",
+     "by": "manual-c62779e660f3",
+     "was": "over budget: Reviewer findings on head 58a5b722b240a5b19762fcdd0207131ab9a500c9:\n1. tests/e2e/sentinel_inventory.ts:136-147 expectedDeliveries derives expected outbox records from DB sent rows, not from the journey's own steps; businesses and all J3/J4 messages have no required templates, so an extra or missing message passes closure. Needs per-journey template/recipient/subject lists built from the steps.\n2. sentinel_inventory.ts:222-225 plantedControls: the \"release without persisted proof\" control is rejected as pending before reaching the release-proof branch at pre-release; at closing it only tests a ; split the task or fix the plan, then run `python3 -m runner --requeue T970 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 3,
+     "plan_fix": "D-6967",
+     "plan_since": "2026-12-09T03:22:58Z",
+     "plan_base": "d73159393cd21a996af8cae312349ab0d2affab4",
+     "plan_head": "1ca122e36f0525b70b3d35f7242497dd4049c608",
+     "plan_then": "d3d6cd52d89449332bff4edcff30795ec82f130498c417f4f31fb762c323dfa6",
+     "plan_now": "514ba3239f33e1968a0e545dc00452ac28fd8ce18ec55d2e588a905eb49cc4b1"
     }
    ],
    "lane": "3",
@@ -166305,7 +166318,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T04:16:48Z",
+ "updated_at": "2026-12-09T04:19:10Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -166403,8 +166416,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "aa21973abfcb3cee9958210229656a792548c556",
- "starter": "actions",
+ "runner_sha": "1ca122e36f0525b70b3d35f7242497dd4049c608",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "54f498627c65f2b16efd7eb3c9f827fb4e40cef7",
