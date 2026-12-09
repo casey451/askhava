@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-09T08:10:23Z by runner 7f458e9f67fb (actions).
+Updated 2026-12-09T08:11:11Z by runner adbef49e28b4 (actions).
 
 **Building: T970 in progress since 07:17Z; 828 of 966 done; week 56% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 828 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T970 claimed 07:17Z, lease until 11:09Z; lane 4: T532 claimed 06:49Z, lease until 10:31Z
+- **Lane:** lane 1: T970 claimed 07:17Z, lease until 11:09Z
 - **Week:** 56% used, 78.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 08:10Z, 0 min before this update
 - **Keeper:** last ran 07:35Z, next wake 10:33Z
@@ -36,6 +36,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T532 | Journeys J1 and J2 full variants, keyboard-only | MERGE_PENDING | 3 | 79 min | 08:08Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 2 | 37 min | 08:07Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | MERGE_PENDING | 5 | 56 min | 07:23Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 1 | 24 min | 07:18Z |  |
@@ -51,7 +52,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | check_failed | 1 | 52 min | 01:24Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 1 | 68 min | 00:43Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 1 | 5 min | 23:37Z |  |
-| T532 | Journeys J1 and J2 full variants, keyboard-only | BLOCKED | 2 | 84 min | 21:17Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
+| T532 | Journeys J1 and J2 full variants, keyboard-only | BLOCKED | 2 | 84 min | 21:17Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 4 | 89 min | 21:17Z |  |
 | T967 | Sentinel primitives: detectors, controls, log capture and fi | done | 2 | 59 min | 20:23Z | Reviewer 2 (head 57689585fb77b04f3c03449144c2ce4336804bd6) still FINDINGS after the fix round. Both round-1 findings fix |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 2 | 32 min | 19:37Z | PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/tw |
@@ -126,7 +127,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T970 (lease until 2026-12-09T11:09:34Z)
-- lane 4: T532 (lease until 2026-12-09T10:31:28Z)
 
 ## Last usage reading
-- {"task": "T852", "at": "2026-12-09T08:07:21Z", "output_tokens": 50849, "cache_creation_input_tokens": 215927, "cache_read_input_tokens": 7012289, "input_tokens": 235}
+- {"task": "T532", "at": "2026-12-09T08:08:32Z", "cache_creation_input_tokens": 69288, "input_tokens": 76, "cache_read_input_tokens": 1290773, "output_tokens": 13582}
