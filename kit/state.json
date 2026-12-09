@@ -83182,8 +83182,8 @@
     "T973",
     "T694"
    ],
-   "status": "MERGE_PENDING",
-   "attempts": 2,
+   "status": "BLOCKED",
+   "attempts": 3,
    "slug": "journeys-full-keyboard",
    "type": "build",
    "stage": "5",
@@ -83283,13 +83283,58 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 46,
      "head_sha": "adbef49e28b4be875896ca0f61ddd1b54668f32c",
-     "pr": null,
-     "checks": null,
+     "pr": 1992,
+     "checks": [
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "failure"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-09T06:49:23Z",
      "ended_at": "2026-12-09T08:08:32Z",
-     "result": "MERGE_PENDING",
+     "result": "check_failed",
      "usage": {
       "worker": {
        "tokens": 1061921,
@@ -83304,7 +83349,7 @@
     }
    ],
    "wip_used": true,
-   "reason": null,
+   "reason": "Ally: failure\nAlly failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)\n          |                                                 ^\n      221 |   return seeded;\n      222 | }\n      223 |\n        at paidPick (/home/runner/work/askhava/askhava/tests/e2e/j3.ts:220:49)\n        at step3Refund (/home/runner/work/askhava/askhava/tests/e2e/j3.ts:226:16)\n        at /home/runner/work/askhava/askhava/tests/a11y/j3_keyboard.spec.ts:150:3\n    Error Context: test-results/a11y/j3_keyboard-A11Y-005-A11Y--0a910-t-three-widths-on-each-page-late/error-context.md\n    Error Context: test-results/a11y/j3_keyboard-A11Y-005-A11Y--0a910-t-three-widths-on-each-page-late/error-context.md\n  Slow test file: [late] \u203a tests/a11y/j_full_keyboard.spec.ts (9.4m)\n  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel\n  1 failed\n    [late] \u203a tests/a11y/j3_keyboard.spec.ts:142:1 \u203a A11Y-005 A11Y-021 J3 keyboard-only: sign-in, pause, refund, fee mode, safe mode, audit log, closing checks; axe at three widths on each page \n  1616 passed (21.6m)\n##[error]Process completed with exit code 1.",
    "requeues": [
     {
      "at": "2026-12-08T22:28:41Z",
@@ -154575,7 +154620,8 @@
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "merge_turn_since": "2026-12-09T09:25:59Z"
   },
   {
    "id": "T965",
@@ -167121,7 +167167,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T09:25:49Z",
+ "updated_at": "2026-12-09T09:26:14Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -167219,7 +167265,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "d73d30f6a84e6edf932a91d712836aa49797312c",
+ "runner_sha": "5a36aa777ec7b0e1af0e4872d04a35a815c65b2b",
  "starter": "actions",
  "smoke_runs": [
   {

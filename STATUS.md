@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T09:25:49Z by runner d73d30f6a84e (actions).
+Updated 2026-12-09T09:26:14Z by runner 5a36aa777ec7 (actions).
 
 **Building: T636 in progress since 08:24Z; 829 of 966 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -12,6 +12,23 @@ Updated 2026-12-09T09:25:49Z by runner d73d30f6a84e (actions).
 - **Keeper:** last ran 09:24Z, next wake 12:14Z
 
 ## Needs attention
+- BLOCKED T532: Ally: failure
+Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)
+          |                                                 ^
+      221 |   return seeded;
+      222 | }
+      223 |
+        at paidPick (/home/runner/work/askhava/askhava/tests/e2e/j3.ts:220:49)
+        at step3Refund (/home/runner/work/askhava/askhava/tests/e2e/j3.ts:226:16)
+        at /home/runner/work/askhava/askhava/tests/a11y/j3_keyboard.spec.ts:150:3
+    Error Context: test-results/a11y/j3_keyboard-A11Y-005-A11Y--0a910-t-three-widths-on-each-page-late/error-context.md
+    Error Context: test-results/a11y/j3_keyboard-A11Y-005-A11Y--0a910-t-three-widths-on-each-page-late/error-context.md
+  Slow test file: [late] › tests/a11y/j_full_keyboard.spec.ts (9.4m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  1 failed
+    [late] › tests/a11y/j3_keyboard.spec.ts:142:1 › A11Y-005 A11Y-021 J3 keyboard-only: sign-in, pause, refund, fee mode, safe mode, audit log, closing checks; axe at three widths on each page 
+  1616 passed (21.6m)
+##[error]Process completed with exit code 1.
 - BLOCKED T637: Ci: failure; E2e: failure
 E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)
 NOTICE:  database "askhava_ci_late_1" does not exist, skipping
@@ -31,14 +48,14 @@ Ci failed at step: All five jobs passed
 Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+59 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+58 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | MERGE_PENDING | 3 | 58 min | 09:21Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
 | T970 | Sentinel journey seams and strict checkpoint inventory | MERGE_PENDING | 5 | 113 min | 09:11Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
-| T532 | Journeys J1 and J2 full variants, keyboard-only | MERGE_PENDING | 3 | 79 min | 08:08Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
+| T532 | Journeys J1 and J2 full variants, keyboard-only | check_failed | 3 | 79 min | 08:08Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 2 | 37 min | 08:07Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | done | 5 | 56 min | 07:23Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 1 | 24 min | 07:18Z |  |
