@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T02:57:18Z by runner 4eb63a7b8a00 (manual).
+Updated 2026-12-09T02:57:59Z by runner 4eb63a7b8a00 (actions).
 
 **Building: T694 in progress since 02:15Z; 824 of 966 done; week 53% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -60,31 +60,31 @@ Updated 2026-12-09T02:57:18Z by runner 4eb63a7b8a00 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 423 of 736 (57.5%) · partial 306 · unstarted 7
+**Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
 **Tasks merged (throughput only):** 824 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 27 | 8 | 0 | 35 |
-| ai | 11 | 15 | 3 | 29 |
-| businesses | 38 | 19 | 1 | 58 |
-| calls | 16 | 9 | 0 | 25 |
-| consent | 24 | 11 | 0 | 35 |
-| fees | 19 | 33 | 0 | 52 |
-| intake | 12 | 32 | 0 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
-| licensing | 24 | 24 | 0 | 48 |
-| lifecycle | 25 | 3 | 0 | 28 |
-| messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 28 | 25 | 1 | 54 |
-| privacy | 6 | 25 | 0 | 31 |
+| accessibility | 28 | 7 | 0 | 35 |
+| ai | 12 | 14 | 3 | 29 |
+| businesses | 39 | 18 | 1 | 58 |
+| calls | 19 | 6 | 0 | 25 |
+| consent | 26 | 9 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 24 | 20 | 0 | 44 |
+| job-cards | 17 | 7 | 0 | 24 |
+| licensing | 25 | 23 | 0 | 48 |
+| lifecycle | 26 | 2 | 0 | 28 |
+| messaging | 28 | 17 | 0 | 45 |
+| ops-recovery | 29 | 24 | 1 | 54 |
+| privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 25 | 31 | 0 | 56 |
+| quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 21 | 32 | 2 | 55 |
+| security | 24 | 29 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
-| wording | 29 | 3 | 0 | 32 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
