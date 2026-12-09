@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T10:45:05Z by runner 158a6c7e946e (actions).
+Updated 2026-12-09T10:45:48Z by runner 6ea3851e2811 (actions).
 
 **Building: T695 in progress since 10:37Z; 830 of 967 done; week 57% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-09T10:45:05Z by runner 158a6c7e946e (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T695 claimed 10:37Z, lease until 13:37Z; lane 2: T968 claimed 10:06Z, lease until 13:42Z; lane 3: T637 claimed 10:33Z, lease until 13:38Z; lane 4: T636 claimed 10:44Z, lease until 13:44Z
 - **Week:** 57% used, 77.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:43Z, 1 min before this update
+- **Last run:** 10:45Z, 0 min before this update
 - **Keeper:** last ran 10:29Z, next wake 10:49Z
 
 ## Needs attention
 - BLOCKED T969: plan gap reported: PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192-199) requires new log bytes from the active keyed-web process (and worker) at every checkpoint with no allowIdle; sentinel_inventory.ts:363 (T970) always names keyed-web active, which writes no new log lines at many journey steps (D-6923, D-6934). J3 fails at step 4 Confirm-page checkpoint (j3.ts:498), J4 at end of step 1 (j4.ts:251), with "journey proof: expected log activity missing", role=keyed-web active=keyed-web grew=0. No workaround in T969's two spec files without nar; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T969 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 10 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+60 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -66,7 +66,7 @@ Updated 2026-12-09T10:45:05Z by runner 158a6c7e946e (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 830 of 967
+**Tasks merged (throughput only):** 830 of 966
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
