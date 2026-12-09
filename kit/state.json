@@ -129931,6 +129931,11 @@
      "at": "2026-12-09T07:53:32Z",
      "attempt": 2,
      "note": "reviewing T852 spec urgent day/night branch"
+    },
+    {
+     "at": "2026-12-09T07:54:46Z",
+     "attempt": 2,
+     "note": "review findings; done: worker+suites; next: fix round; tests: local 3 pass; turns: 2"
     }
    ],
    "last_failure": "Reviewer after fix round (head bc6b995aea7bc975d34f47106b33e5bd572f08d5) still FINDINGS:\nA. tests/e2e/j1_full_variants.spec.ts:128-132: card link is https://laftly.com/q/<token> (app/intake/src/replies.rs:831), so the origin check at line 131 always fails; fix: check host is BRAND.domain, then GET keyedUrl() + new URL(token).pathname as tests/e2e/j1_full.ts:473-475 does.\nB. tests/e2e/j1_full_variants.spec.ts:221 with 164-166 and docs/decisions.md:3670 item (7): at night the count text precedes emergency_choice (app/intake/src/emergency_count.rs:44-51) so the exact list fails; by day the after_hours/emergency_switch setup has no effect, so the logged reason is wrong; fix: accept the night count text as intake_order_paths.spec.ts:123 does, or move the clock to daytime, and correct D-6968.",
@@ -166845,7 +166850,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T07:53:33Z",
+ "updated_at": "2026-12-09T07:54:47Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
