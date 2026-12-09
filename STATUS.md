@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T14:00:34Z by runner b004eb0882b4 (actions).
+Updated 2026-12-09T14:03:48Z by runner 9feb749e0df5 (actions).
 
 **Building: T532 in progress since 13:33Z; 832 of 970 done; week 60% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 832 of 970 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T532 claimed 13:33Z, lease until 16:54Z; lane 3: T696 claimed 12:55Z, lease until 16:25Z
-- **Week:** 60% used, 74.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:00Z, 0 min before this update
+- **Lane:** lane 1: T532 claimed 13:33Z, lease until 16:54Z; lane 3: T696 claimed 12:55Z, lease until 16:25Z; lane 5: T697 claimed 14:03Z, lease until 17:03Z
+- **Week:** 60% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 14:01Z, 2 min before this update
 - **Keeper:** last ran 14:00Z, next wake 14:20Z
 
 ## Needs attention
@@ -65,7 +65,7 @@ Updated 2026-12-09T14:00:34Z by runner b004eb0882b4 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 463 of 736 (62.9%) · partial 266 · unstarted 7
-**Tasks merged (throughput only):** 832 of 968
+**Tasks merged (throughput only):** 832 of 970
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@ Updated 2026-12-09T14:00:34Z by runner b004eb0882b4 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-09T13:21:23Z (week)): week: 119.9M used, 74.1M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-25T05:24:01Z.
+- Pacing (session_reading 2026-12-09T13:59:27Z (week)): week: 122.7M used, 71.3M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-26T14:12:17Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -110,6 +110,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T532 (lease until 2026-12-09T16:54:44Z)
 - lane 3: T696 (lease until 2026-12-09T16:25:25Z)
+- lane 5: T697 (lease until 2026-12-09T17:03:29Z)
 
 ## Last usage reading
 - {"task": "T637", "at": "2026-12-09T13:46:29Z", "cache_creation_input_tokens": 62559, "input_tokens": 29, "cache_read_input_tokens": 330828, "output_tokens": 4681}
