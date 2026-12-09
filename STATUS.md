@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T01:45:06Z by runner ed0e99413950 (actions).
+Updated 2026-12-09T01:45:52Z by runner ed0e99413950 (actions).
 
-**Building: T693 in progress since 00:12Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 01:45Z; 824 of 966 done; week 52% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 824 of 966 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T693 claimed 00:12Z, lease until 04:07Z
+- **Lane:** idle since 01:45Z (no task in progress)
 - **Week:** 52% used, 89.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:41Z, 3 min before this update
+- **Last run:** 01:41Z, 4 min before this update
 - **Keeper:** last ran 01:41Z, next wake 02:01Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-09T01:45:06Z by runner ed0e99413950 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T693 | calls, picks, intake: the who's-calling and missed-call text | MERGE_PENDING | 1 | 92 min | 01:45Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 2 | 9 min | 01:38Z | T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | MERGE_PENDING | 1 | 52 min | 01:24Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 1 | 68 min | 00:43Z | Ci: failure; Checks: failure; E2e: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │  |
@@ -106,7 +107,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T693 (lease until 2026-12-09T04:07:08Z)
 
 ## Last usage reading
-- {"task": "T970", "at": "2026-12-09T01:38:11Z", "input_tokens": 65, "output_tokens": 18615, "cache_creation_input_tokens": 96838, "cache_read_input_tokens": 2283610}
+- {"task": "T693", "at": "2026-12-09T01:45:02Z", "cache_creation_input_tokens": 235199, "output_tokens": 55712, "input_tokens": 227, "cache_read_input_tokens": 7423333}
