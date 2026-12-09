@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-09T15:00:53Z by runner 7d98a7eb5349 (actions).
+Updated 2026-12-09T15:05:59Z by runner 7d98a7eb5349 (actions).
 
 **Idle since 14:47Z; 832 of 970 done; week 60% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-09T15:00:53Z by runner 7d98a7eb5349 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 14:47Z (no task in progress)
 - **Week:** 60% used, 71.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:00Z, 0 min before this update
+- **Last run:** 15:01Z, 4 min before this update
 - **Keeper:** last ran 15:00Z, next wake 15:20Z
 
 ## Needs attention
@@ -59,7 +59,6 @@ Updated 2026-12-09T15:00:53Z by runner 7d98a7eb5349 (actions).
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | BLOCKED | 3 | 27 min | 17:07Z |  |
 | T965 | Browser-tamper test, part 3: the remaining TD-SEC-14 cells a | BLOCKED | 1 | 33 min | 15:38Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | check_failed | 2 | 57 min | 15:26Z |  |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 13 | 40 min | 15:05Z |  |
 
 ### Plan and harness merges on main
 - none
