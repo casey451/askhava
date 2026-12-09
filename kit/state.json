@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T694",
+ "current": "T970",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -154065,12 +154065,12 @@
     "T973",
     "T413"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "sentinel-journey-inventory",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-09T01:28:26Z",
+   "attempt_started_at": "2026-12-09T03:22:58Z",
    "decision_ids": [
     6933,
     6934,
@@ -154078,23 +154078,7 @@
     6936,
     6937
    ],
-   "progress": [
-    {
-     "at": "2026-12-09T01:34:06Z",
-     "attempt": 2,
-     "note": "design; done: D-6922 helper patch applied, drafts read; next: write sentinel_inventory.ts then journey seams; tests: not run; turns: 22"
-    },
-    {
-     "at": "2026-12-09T01:36:22Z",
-     "attempt": 2,
-     "note": "wrap_up; done: D-6922 helper patch committed e8c8742a9a, prehandin green, ally not needed; next: sentinel_inventory.ts and four journey seams (not started); tests: tsc 0 errors, eslint clean; turns: 3"
-    },
-    {
-     "at": "2026-12-09T01:37:23Z",
-     "attempt": 2,
-     "note": "worker returned; done: D-6922 patch committed; next: hand in; tests: prehandin green; turns: 1"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "T970 attempt 2: D-6922 helper patch re-applied and committed (e8c8742a9a); stopped on budget wrap_up. Still to do: tests/e2e/sentinel_inventory.ts, sentinel seams in j1_full/j2_full/j3/j4, pre-release and closing checkpoints. Notes: runSentinel lists every SMS/email since journey start per checkpoint, so each checkpoint must list all of them; J2 needs two pre-release checkpoints (pay, decline) plus closing; closing contacts must cover every fixture (J1 1, J2 2, J3 5, J4 4); zip_question/trade_question are intake outbox template IDs (app/intake/src/order.rs); release_notice emails need a released-pick rule; vault readback can reuse openVault in j4.ts; owner disclosure proof from ops.help_request, ops.alert or picks.release.\nre-queued after plan fix D-6955: D-6955 merged (#1980): T970 attempt 3 resumes the a2 WIP with no subagents and a 150-turn cap",
    "history": [
@@ -154174,7 +154158,7 @@
      "plan_now": "d3d6cd52d89449332bff4edcff30795ec82f130498c417f4f31fb762c323dfa6"
     }
    ],
-   "lane": "2",
+   "lane": "3",
    "wip": {
     "ref": "claude/wip/T970-a2",
     "sha": "e8c8742a9aab97435a1dd6ef0ef59c3e83b2b676",
@@ -155778,7 +155762,7 @@
    "cache_read_input_tokens": 313170,
    "output_tokens": 4620
   },
-  "source": "session_reading 2026-12-09T02:05:35Z (week)",
+  "source": "session_reading 2026-12-09T03:12:23Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -166043,8 +166027,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T970": {
-    "estimated_bytes": 889454,
-    "estimated_tokens": 2544810,
+    "estimated_bytes": 890490,
+    "estimated_tokens": 2553744,
     "usage_counting": "message_id",
     "input_tokens": 107,
     "cache_creation_input_tokens": 200132,
@@ -166117,7 +166101,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T03:17:43Z",
+ "updated_at": "2026-12-09T03:23:28Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -166218,13 +166202,6 @@
  "runner_sha": "d73159393cd21a996af8cae312349ab0d2affab4",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "276ce79e5ff34d594d3db867b1b8a0a620bf6c8b",
-   "ok": true,
-   "at": "2026-12-08T16:35:20Z",
-   "why": "start routine (pre-session)",
-   "seconds": 1467
-  },
   {
    "sha": "276ce79e5ff34d594d3db867b1b8a0a620bf6c8b",
    "ok": true,
@@ -166371,24 +166348,32 @@
    "why": "start routine (ancestry reuse of 8b854cf94058, 2026-12-08T23:31:38Z)",
    "reused": "2026-12-08T23:31:38Z",
    "base": "8b854cf94058e2686505ff08813cad98bca8e8b0"
+  },
+  {
+   "sha": "d73159393cd21a996af8cae312349ab0d2affab4",
+   "ok": true,
+   "at": "2026-12-09T03:22:58Z",
+   "why": "start routine (ancestry reuse of 8b854cf94058, 2026-12-08T23:31:38Z)",
+   "reused": "2026-12-08T23:31:38Z",
+   "base": "8b854cf94058e2686505ff08813cad98bca8e8b0"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T694 estimated 234k tokens (calibrated); week has 89.9M left (no five-hour budget, D-3056) after 145k still running in another lane (session_reading 2026-12-09T02:05:35Z (week)); claimed",
-  "at": "2026-12-09T02:15:54Z",
+  "last": "T970 estimated 2.6M tokens (calibrated); week has 88.0M left (no five-hour budget, D-3056) (session_reading 2026-12-09T03:12:23Z (week)); claimed",
+  "at": "2026-12-09T03:22:58Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 104144563,
+    "used": 106000000,
     "budget": 194000000,
-    "left": 89855437,
+    "left": 88000000,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 434420082,
-  "projected_finish": "2026-12-24T18:27:49Z"
+  "remaining_estimate": 435262759,
+  "projected_finish": "2026-12-24T20:18:41Z"
  },
  "main_red_history": [
   {
