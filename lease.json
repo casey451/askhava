@@ -11,12 +11,7 @@
    "expires": "2026-12-09T13:37:18Z",
    "lane": "1"
   },
-  "2": {
-   "task": "T968",
-   "session": "actions-48275433877",
-   "expires": "2026-12-09T13:42:34Z",
-   "lane": "2"
-  },
+  "2": null,
   "3": {
    "task": "T637",
    "session": "actions-48280953499",
@@ -34,7 +29,7 @@
   "7": null,
   "fix": null
  },
- "seq": 16730,
+ "seq": 16731,
  "runner_sha": "6ea3851e2811e9ecdd94ba7996d6298484976172",
  "starter": "actions"
 }
