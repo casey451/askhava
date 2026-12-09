@@ -155806,13 +155806,13 @@
     "T568",
     "T863"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "terms-line-recorded",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-09T08:24:06Z",
-   "lane": "2",
+   "attempt_started_at": "2026-12-09T09:36:02Z",
+   "lane": "3",
    "decision_ids": [
     6974,
     6975,
@@ -155820,38 +155820,7 @@
     6977,
     6978
    ],
-   "progress": [
-    {
-     "at": "2026-12-09T09:03:58Z",
-     "attempt": 1,
-     "note": "hand-in; done: committed, prehandin green, ally not needed; next: report; tests: integration 4/4, e2e new cell pass, 2 paid-confirm cells red locally; turns: 75"
-    },
-    {
-     "at": "2026-12-09T09:05:05Z",
-     "attempt": 1,
-     "note": "worker returned; done: T636 commit 5ce81bf6c1; next: suites then review; tests: worker green; turns: 1"
-    },
-    {
-     "at": "2026-12-09T09:08:45Z",
-     "attempt": 1,
-     "note": "T636 review: diff read, checking tests and Spanish lapse wording"
-    },
-    {
-     "at": "2026-12-09T09:11:15Z",
-     "attempt": 1,
-     "note": "fix round; done: Spanish lapse Terms check + test + D-6976; next: fmt/clippy/tests; tests: not run; turns: 14"
-    },
-    {
-     "at": "2026-12-09T09:24:08Z",
-     "attempt": 1,
-     "note": "fix round done d73d30f6a8; next: suites then new reviewer; tests: worker green; turns: 2"
-    },
-    {
-     "at": "2026-12-09T09:26:34Z",
-     "attempt": 1,
-     "note": "T636 review: checking Spanish lapse assent-line record vs shown line"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer 2 on head d73d30f6a84e6edf932a91d712836aa49797312c ended FINDINGS.\nFinding 1 (consent, TERMS-033): Spanish lapse text ends \"Al elegir, acepta los T\u00e9rminos: .../terms\" but app/intake/src/service.rs:1778 stores assent_line: terms_line(Es) = \"Al elegir, usted acepta los T\u00e9rminos: ...\" so after the fix a Spanish \"1 S\u00cd\" pick records an assent line the homeowner never saw. Fix: align the Spanish lapse sentence in app/picks/src/confirm_reminders.rs:357 with terms_line(Es) (and pick_ended.rs:383 test, plan gap: outside T636 ownership), or store the exact sent line as assent_line (app/intake/src/service.rs, outside ownership); add a test that assent_line equals the last line of the Spanish lapse text sent.\nFinding 2 (DOC-ONLY): app/picks/NOTES.md:369 replace \"job_texts::queue for a pick_lapsed text ending with terms_line(language)\" with \"job_texts::queue for a pick_lapsed text ending with the lapse text's own Terms line (lapse_terms_line, D-6976)\".",
    "history": [
     {
@@ -156811,7 +156780,7 @@
    "cache_creation_input_tokens": 250206,
    "input_tokens": 240
   },
-  "source": "session_reading 2026-12-09T08:13:11Z (week)",
+  "source": "session_reading 2026-12-09T09:30:21Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -167206,7 +167175,7 @@
    }
   }
  },
- "updated_at": "2026-12-09T09:31:25Z",
+ "updated_at": "2026-12-09T09:36:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -167307,13 +167276,6 @@
  "runner_sha": "5a36aa777ec7b0e1af0e4872d04a35a815c65b2b",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "8b854cf94058e2686505ff08813cad98bca8e8b0",
-   "ok": true,
-   "at": "2026-12-08T23:47:10Z",
-   "why": "start routine (reused 2026-12-08T23:31:38Z)",
-   "reused": "2026-12-08T23:31:38Z"
-  },
   {
    "sha": "8b854cf94058e2686505ff08813cad98bca8e8b0",
    "ok": true,
@@ -167462,24 +167424,32 @@
    "why": "start routine (ancestry reuse of c7a36e0e71af, 2026-12-09T06:26:28Z)",
    "reused": "2026-12-09T06:26:28Z",
    "base": "c7a36e0e71afd5b0678ac63094ed19651cf34f85"
+  },
+  {
+   "sha": "5a36aa777ec7b0e1af0e4872d04a35a815c65b2b",
+   "ok": true,
+   "at": "2026-12-09T09:36:02Z",
+   "why": "start routine (ancestry reuse of c7a36e0e71af, 2026-12-09T06:26:28Z)",
+   "reused": "2026-12-09T06:26:28Z",
+   "base": "c7a36e0e71afd5b0678ac63094ed19651cf34f85"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T636 estimated 1.1M tokens (calibrated); week has 78.6M left (no five-hour budget, D-3056) after 3.4M still running in another lane (session_reading 2026-12-09T08:13:11Z (week)); claimed",
-  "at": "2026-12-09T08:24:06Z",
+  "last": "T636 estimated 1.1M tokens (calibrated); week has 80.0M left (no five-hour budget, D-3056) (session_reading 2026-12-09T09:30:21Z (week)); claimed",
+  "at": "2026-12-09T09:36:02Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 115414683,
+    "used": 113999999,
     "budget": 194000000,
-    "left": 78585316,
+    "left": 80000000,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
   "remaining_estimate": 433721123,
-  "projected_finish": "2026-12-24T23:59:43Z"
+  "projected_finish": "2026-12-25T01:11:39Z"
  },
  "main_red_history": [
   {
