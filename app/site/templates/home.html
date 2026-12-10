@@ -17,7 +17,8 @@
     T725 (WEB-017, CON-005, D-4709, D-5279): only while `texting` holds the homeowner number (from
     Gate C, texting live) does the hero show it in place of the request box, the consent line
     word for word directly after it in the same block, and the steps' start line point to it;
-    otherwise the page is as before. -#}
+    otherwise the page is as before. T808 (D-7035, BIZ-030): "For businesses" shows
+    business.html's fee card, same markup and words, in place of the fee sentence. -#}
 {% block title %}Local quotes for {{ market.short_name }} homes{% endblock %}
 {% block content %}
 <div class="hero">
@@ -96,7 +97,7 @@
 <section class="night home-band fair">
 <h2 class="section-title">How we keep it fair</h2>
 <ul class="fair-list">
-<li><p>Your number stays with us. Businesses see the job, not you. Your number is never shared. Your first name and address go only to the business you pick.</p></li>
+<li><p>Businesses see the job, not you. Your number is never shared. Your first name and address go only to the business you pick.</p></li>
 <li><p>Nobody pays to be first. Quotes show in the order they came in.
 {{ askhava_core::api::brand().display_name() }} doesn't rank or rate businesses, and no business can pay for a better spot.</p></li>
 <li><p>Asking costs you nothing. {{ askhava_core::api::brand().display_name() }} is a quote-request service; the business you choose pays {{ askhava_core::api::brand().display_name() }} a set introduction fee. That's ${{ fees.small }}, ${{ fees.medium }} or ${{ fees.large }}, by quote size. You pay {{ askhava_core::api::brand().display_name() }} nothing. If no quote fits, close the request.</p></li>
@@ -105,11 +106,21 @@
 
 <section class="section biz-text">
 <h2 class="section-title">For businesses</h2>
-<p>Quote for free. Pay only if a homeowner picks you.</p>
+<p>Quote for free. Pay only when you confirm a pick.</p>
 <p>When a homeowner sends a job you do, we email you the details and you decide whether to quote. Every card says how many businesses got it. You quote once. No bidding rounds, no paid placement.</p>
 <p>If the homeowner picks you, you pay a fixed introduction fee by job size,
 never a share of the job.</p>
-<p>${{ fees.small }} for a quote under $500. ${{ fees.medium }} for $500 to $1,500. ${{ fees.large }} for over $1,500.</p>
+<div class="card fee-table" role="region" tabindex="0" aria-label="Fees by job size">
+<table>
+<caption>The introduction fee for each job size</caption>
+<thead><tr><th scope="col">Your quote</th><th scope="col">Introduction fee</th></tr></thead>
+<tbody>
+<tr><td>Under $500</td><td>${{ fees.small }}</td></tr>
+<tr><td>$500 to $1,500. Example: a $150-a-month pool service counts as $600.</td><td>${{ fees.medium }}</td></tr>
+<tr><td>Over $1,500</td><td>${{ fees.large }}</td></tr>
+</tbody>
+</table>
+</div>
 <p data-fixed="WEB-005">Launch offer: your first win is free, on any job size, when you join in the first 90 days or within 90 days after your trade opens.</p>
 </section>
 
