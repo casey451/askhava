@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-10T08:56:39Z by runner 769142f7ac07 (actions).
+Updated 2026-12-10T08:56:49Z by runner 769142f7ac07 (actions).
 
-**Building: T982 in progress since 07:50Z; 841 of 979 done; week 76% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 08:56Z; 841 of 979 done; week 76% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 841 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T982 claimed 07:50Z, lease until 11:17Z
+- **Lane:** idle since 08:56Z (no task in progress)
 - **Week:** 76% used, 41.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 08:56Z, 0 min before this update
 - **Keeper:** last ran 08:52Z, next wake 11:19Z
@@ -22,6 +22,7 @@ Updated 2026-12-10T08:56:39Z by runner 769142f7ac07 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T982 | Owner CSV: fresh factor before export (O01) | MERGE_PENDING | 1 | 65 min | 08:56Z |  |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | MERGE_PENDING | 3 | 99 min | 08:56Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T806 | site.css: portal and shared-chrome polish from the UI audit  | MERGE_PENDING | 2 | 74 min | 08:41Z | PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own)  |
 | T296 | ai: a 3-second reply budget for AI calls a homeowner's reply | MERGE_PENDING | 2 | 45 min | 08:15Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
@@ -106,7 +107,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T982 (lease until 2026-12-10T11:17:00Z)
 
 ## Last usage reading
-- {"task": "T709", "at": "2026-12-10T08:56:10Z", "cache_read_input_tokens": 2127387, "output_tokens": 18892, "cache_creation_input_tokens": 105013, "input_tokens": 98}
+- {"task": "T982", "at": "2026-12-10T08:56:27Z", "cache_read_input_tokens": 1462235, "output_tokens": 12540, "input_tokens": 73, "cache_creation_input_tokens": 91024}
