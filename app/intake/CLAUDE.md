@@ -37,7 +37,7 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - Trade questions at most twice: `intake_order_trade_questions.rs`. More: `(never 110)` in NOTES.md.
 - Under-13 purge keeps no words: `under_13_purge_complete.rs`. More: `(never 111)` in NOTES.md.
 - Request texts reach the outbox only via T856's guard, own homeowner, own `sms` record: `guarded_enqueue.rs`, `recipient_guard.rs`, `guarded_direct_callers`. More: `(never 112)`, `(never 113)`, `(never 114)` in NOTES.md.
-- INT-038 age and school forms, no panic, corrections only lower: `td_int_61_*`, `td_int_66_*`. More: `(never 115)`, `(never 116)`, `(never 117)`, `(never 118)` in NOTES.md.
+- INT-038 age and school forms, no panic, corrections only lower, relaxations only closed end-anchored tails: `td_int_61_*`, `td_int_66_*`. More: `(never 115)`, `(never 116)`, `(never 117)`, `(never 118)`, `(never 132)` in NOTES.md.
 - Page ZIP and close steps check session and request: `page_zip_auth.rs`, `page_close_auth.rs`. More: `(never 119)`, `(never 120)` in NOTES.md.
 - Code POST replays only on a fresh open: `web_dispatch_zip.rs`. More: `(never 121)` in NOTES.md.
 - A page hold queues nothing: `page_timing_safety`. More: `(never 122)` in NOTES.md.
