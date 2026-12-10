@@ -158633,6 +158633,11 @@
      "at": "2026-12-10T00:59:01Z",
      "attempt": 1,
      "note": "T709 plan-gap review: tests reproduced failing; checking in-scope fix (GREATEST of now and clock_timestamp)"
+    },
+    {
+     "at": "2026-12-10T00:59:34Z",
+     "attempt": 1,
+     "note": "worker returned PLAN GAP claim; reviewer not confirmed; done: fix written uncommitted; next: after tests_failed; tests: 2 old tests fail; turns: 2"
     }
    ]
   }
@@ -169166,7 +169171,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T00:59:02Z",
+ "updated_at": "2026-12-10T00:59:34Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
