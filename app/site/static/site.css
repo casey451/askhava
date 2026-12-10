@@ -1036,6 +1036,16 @@ main:not(:has(.site-footer)) ul:has(> li > form:only-child) button:is(:hover, :a
   :where(main:not(:has(.site-footer)) form:not(li form, td form) button) { width: 100%; min-height: 44px; }
 }
 
+/* B4 (D-7035, T807): the job page's "Not a fit" reasons are quiet buttons (`.button-quiet`'s colours)
+   in a list without bullets; the rule names the fieldset because the reason buttons' markup is pinned.
+   S3: the footer's mark sits left of the brand name, which keeps `.footer-brand`'s type. */
+#not-a-fit ul { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 12px; }
+#not-a-fit button { background: var(--surface); color: var(--ink); border-color: var(--field-edge); font-weight: 500; box-shadow: none; }
+#not-a-fit button:is(:hover, :active) { background: var(--band); border-color: var(--ink); }
+.site-footer > .mark:has(+ .footer-brand) { float: left; margin: 0 9px 0 0; }
+.site-footer > .footer-brand { margin: 0 0 16px; }
+.site-footer > .footer-brand + * { clear: left; }
+
 /* The three sign-in forms share the same readable, single-column controls. */
 :where(form[action="/h/sign-in"], form[action="/b/sign-in"], form#owner-signin) input:not([type="hidden"]) { display: block; width: 100%; max-width: 100%; }
 form[action="/h/sign-in"] > button { margin-top: 12px; }
