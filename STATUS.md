@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T02:43:28Z by runner 337bba6a8c9c (actions).
+Updated 2026-12-10T03:04:00Z by runner 337bba6a8c9c (actions).
 
 **Building: T709 in progress since 01:55Z; 839 of 973 done; week 70% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 839 of 973 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T709 claimed 01:55Z, lease until 05:43Z
+- **Lane:** lane 1: T709 claimed 01:55Z, lease until 06:04Z
 - **Week:** 70% used, 55.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:40Z, 2 min before this update
+- **Last run:** 02:43Z, 20 min before this update
 - **Keeper:** last ran 02:40Z, next wake 05:15Z
 
 ## Needs attention
@@ -52,7 +52,6 @@ Updated 2026-12-10T02:43:28Z by runner 337bba6a8c9c (actions).
 | T692 | server and site: the web chat stamps its turns on the compos | done | 1 | 78 min | 04:54Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 3 | 31 min | 03:54Z |  |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | done | 2 | 53 min | 03:09Z | Ci: failure; Checks: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │   │       ├──  |
-| T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 2 | 57 min | 02:46Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -103,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T709 (lease until 2026-12-10T05:43:28Z)
+- T709 (lease until 2026-12-10T06:04:00Z)
 
 ## Last usage reading
 - {"task": "T703", "at": "2026-12-10T02:33:20Z", "output_tokens": 11773, "cache_creation_input_tokens": 58561, "input_tokens": 71, "cache_read_input_tokens": 1238123}
