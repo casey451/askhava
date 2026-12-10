@@ -172158,7 +172158,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T19:18:14Z",
+ "updated_at": "2026-12-10T19:25:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -172256,17 +172256,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "0f7ded1c8d339bd0a35e73cede8cd76fc630c802",
+ "runner_sha": "bd43e9037c71fb3a4b995cee49e64e75e656b0e3",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "3d2f85826f2e2d03257c5883eb878a9c9a11f5dc",
-   "ok": true,
-   "at": "2026-12-10T04:35:37Z",
-   "why": "start routine (ancestry reuse of 215005ff8931, 2026-12-10T01:47:56Z)",
-   "reused": "2026-12-10T01:47:56Z",
-   "base": "215005ff8931eb47440df3a10c3e3fe3be93969d"
-  },
   {
    "sha": "2acbeddc6c61ad1432bddc9d409d982d9446a106",
    "ok": true,
@@ -172411,6 +172403,14 @@
    "why": "start routine (ancestry reuse of 3ef42d9c5ca0, 2026-12-10T13:55:18Z)",
    "reused": "2026-12-10T13:55:18Z",
    "base": "3ef42d9c5ca03da37f22cc398ca3397cbdbf634b"
+  },
+  {
+   "sha": "bd43e9037c71fb3a4b995cee49e64e75e656b0e3",
+   "ok": false,
+   "at": "2026-12-10T19:25:02Z",
+   "why": "start routine (pre-session, ancestor of be992c565909)",
+   "seconds": 2100,
+   "timed_out": true
   }
  ],
  "main_red": null,
