@@ -113,29 +113,6 @@ const NOT_GERUNDS: &[&str] = &["cuando", "ando", "mando", "entiendo", "atiendo",
 const CLITICS: &[&str] = &[
     "los", "las", "les", "nos", "me", "te", "se", "lo", "la", "le",
 ];
-/// The roles a joined possessive (`-year-old's`, `yo's`) may name before the end (D-6237), folded.
-#[rustfmt::skip]
-const ROLES: &[&str] = &[
-    "parent", "mom", "mother", "dad", "father", "guardian", "teacher", "coach", "babysitter",
-    "nanny", "aunt", "uncle", "grandma", "grandpa",
-];
-/// The comparisons a closed tail reads after a bare year unit or `menor` (D-6237), folded.
-const COMPARE: &[&str] = &["older than", "younger than", "mayor que", "menor que"];
-/// The words that may come before a compared person (D-6237), folded.
-#[rustfmt::skip]
-const DETERMINERS: &[&str] = &[
-    "my", "his", "her", "our", "their", "the", "mi", "mis", "su", "sus", "el", "la",
-];
-/// The people a comparison tail may name before the end (D-6237), folded.
-#[rustfmt::skip]
-const PEOPLE: &[&str] = &[
-    "wife", "husband", "brother", "sister", "mom", "mother", "dad", "father", "son", "daughter",
-    "cousin", "friend", "neighbor", "partner", "boyfriend", "girlfriend", "boss", "roommate",
-    "esposa", "esposo", "hermano", "hermana", "mama", "papa", "hijo", "hija", "primo", "prima",
-    "amigo", "amiga", "vecino", "vecina", "novio", "novia", "jefe", "jefa",
-];
-/// The marks a range tail starts with, any spacing (D-6149, D-6237).
-const DASHES: &[&str] = &["-", "–", "—", "~", "/"];
 
 /// An age unit's reading.
 #[derive(Debug, Clone, Copy)]
@@ -503,10 +480,9 @@ fn under_forms(t: &Text, j: usize, cut: bool, out: &mut Vec<AgeStop>) -> Option<
     Some(end)
 }
 
-/// The N of an `under`, `not ... yet` or `menor de` form at `k`: a non-age unit or a closed tail
-/// ([`closed_tail`], D-6237) drops it; with no
-/// age unit (or after a cut) it needs the strict boundary. `yet`: `Some(true)` needs it,
-/// `Some(false)` skips it, `None` reads none. Returns N and the end of the form.
+/// The N of an `under`, `not ... yet` or `menor de` form at `k`: a non-age unit or [`closed_tail`]
+/// (D-6237) drops it; with no age unit (or after a cut) it needs the strict boundary. `yet`:
+/// `Some(true)` needs it, `Some(false)` skips it, `None` reads none. Returns N and the form's end.
 fn under_claim(t: &Text, k: usize, yet: Option<bool>, cut: bool) -> Option<(u32, usize)> {
     let n = number(t, k).filter(|n| !closed_tail(t, n.next))?;
     let (unit, mut end) = read_unit(t, n.next);
@@ -612,8 +588,7 @@ fn after_soy(t: &Text, j: usize, out: &mut Vec<AgeStop>) {
 }
 
 /// `menor de edad`, `un|una menor` (optional `de edad`), a bare `menor` at a boundary: Under18;
-/// `menor de N` (also after `un|una`, D-6237) is `under N`, its end returned first; no `menor que`;
-/// a closed tail after `menor` ([`menor_tail`]) drops every reading (D-6237)
+/// `menor de N` (also `un|una`) is `under N`, end first; no `menor que`; [`menor_tail`] drops all
 fn menor_forms(t: &Text, j: usize, cut: bool, out: &mut Vec<AgeStop>) -> Option<usize> {
     let k = if t.is(j, "un") || t.is(j, "una") {
         j + 1
@@ -1060,6 +1035,30 @@ fn en_allowed(t: &Text, k: usize) -> bool {
         || t.is(k, "casa")
         || ((t.is(k, "la") || t.is(k, "mi")) && t.is(k + 1, "casa") && alone())
 }
+
+/// The roles a joined possessive (`-year-old's`, `yo's`) may name before the end (D-6237), folded.
+#[rustfmt::skip]
+const ROLES: &[&str] = &[
+    "parent", "mom", "mother", "dad", "father", "guardian", "teacher", "coach", "babysitter",
+    "nanny", "aunt", "uncle", "grandma", "grandpa",
+];
+/// The comparisons a closed tail reads after a bare year unit or `menor` (D-6237), folded.
+const COMPARE: &[&str] = &["older than", "younger than", "mayor que", "menor que"];
+/// The words that may come before a compared person (D-6237), folded.
+#[rustfmt::skip]
+const DETERMINERS: &[&str] = &[
+    "my", "his", "her", "our", "their", "the", "mi", "mis", "su", "sus", "el", "la",
+];
+/// The people a comparison tail may name before the end (D-6237), folded.
+#[rustfmt::skip]
+const PEOPLE: &[&str] = &[
+    "wife", "husband", "brother", "sister", "mom", "mother", "dad", "father", "son", "daughter",
+    "cousin", "friend", "neighbor", "partner", "boyfriend", "girlfriend", "boss", "roommate",
+    "esposa", "esposo", "hermano", "hermana", "mama", "papa", "hijo", "hija", "primo", "prima",
+    "amigo", "amiga", "vecino", "vecina", "novio", "novia", "jefe", "jefa",
+];
+/// The marks a range tail starts with, any spacing (D-6149, D-6237).
+const DASHES: &[&str] = &["-", "–", "—", "~", "/"];
 
 /// Whether the whole rest of the text after a number at `k` is one closed non-age tail, which
 /// drops the candidate (INT-038, D-6237): a non-age unit ([`unit_tail`]), a range with a non-age
