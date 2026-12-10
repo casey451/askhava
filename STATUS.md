@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T23:02:56Z by runner 565abf119816 (actions).
+Updated 2026-12-10T23:03:12Z by runner 565abf119816 (actions).
 
-**Building: T809 in progress since 21:54Z; 853 of 981 done; week 11% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 23:02Z; 853 of 981 done; week 11% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 853 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T809 claimed 21:54Z, lease until 01:56Z
+- **Lane:** idle since 23:02Z (no task in progress)
 - **Week:** 11% used, 176.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:57Z, 5 min before this update
+- **Last run:** 22:57Z, 6 min before this update
 - **Keeper:** last ran 22:56Z, next wake 01:28Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-10T23:02:56Z by runner 565abf119816 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T809 | English /request shows the English consent first, the Spanis | MERGE_PENDING | 2 | 68 min | 23:02Z | PLAN GAP: outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CO |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 4 | 47 min | 21:18Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | MERGE_PENDING | 4 | 61 min | 21:09Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | done | 2 | 59 min | 20:50Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
@@ -42,7 +43,7 @@ Updated 2026-12-10T23:02:56Z by runner 565abf119816 (actions).
 | T842 | j1_full: J2's cardDay guard before importRoc so the open-car | check_failed | 1 | 47 min | 05:52Z |  |
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | check_failed | 1 | 72 min | 05:47Z |  |
 | T806 | site.css: portal and shared-chrome polish from the UI audit  | BLOCKED | 1 | 44 min | 05:09Z |  |
-| T809 | English /request shows the English consent first, the Spanis | BLOCKED | 1 | 1 min | 04:37Z | PLAN GAP: outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CO |
+| T809 | English /request shows the English consent first, the Spanis | BLOCKED | 1 | 1 min | 04:37Z |  |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | check_failed | 2 | 2 h 22 min | 04:18Z |  |
 | T703 | journey_proof: proveJourney takes an explicit webLog narrowi | done | 2 | 45 min | 02:33Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T969 | Privacy sentinel: full J3 and J4 journeys | done | 3 | 49 min | 01:29Z | Ci: failure; E2e: failure; Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, ke |
@@ -100,7 +101,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T809 (lease until 2026-12-11T01:56:56Z)
 
 ## Last usage reading
-- {"task": "T968", "at": "2026-12-10T21:18:17Z", "cache_creation_input_tokens": 163651, "input_tokens": 168, "output_tokens": 39414, "cache_read_input_tokens": 3294694}
+- {"task": "T809", "at": "2026-12-10T23:02:54Z", "cache_read_input_tokens": 2338428, "output_tokens": 21434, "input_tokens": 121, "cache_creation_input_tokens": 141999}
