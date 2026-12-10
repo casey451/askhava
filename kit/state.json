@@ -159161,6 +159161,11 @@
      "at": "2026-12-10T08:13:07Z",
      "attempt": 3,
      "note": "worker returned; done: no new commits; next: suites then review; tests: not run; turns: 1"
+    },
+    {
+     "at": "2026-12-10T08:15:29Z",
+     "attempt": 3,
+     "note": "reviewing T709 e2e seed interaction with daily run checked_at"
     }
    ],
    "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nNOTICE:  database \"askhava_ci_late_1\" does not exist, skipping\nlate 1: j1_full.spec.ts exit 0 in 90s\npassed 1\nNOTICE:  database \"askhava_ci_late_2\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
@@ -170434,7 +170439,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T08:15:12Z",
+ "updated_at": "2026-12-10T08:15:29Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -170532,7 +170537,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "cdeae65c06f9ea38a6cfd5fe7a111f3f343e8a09",
+ "runner_sha": "5f9eb11eb1246c8d16124f6628b00b407da5faf3",
  "starter": "actions",
  "smoke_runs": [
   {
