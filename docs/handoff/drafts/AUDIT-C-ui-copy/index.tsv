@@ -1,0 +1,192 @@
+OK	/q/{token}	no quotes yet	q-token-no-quotes-yet-390.png
+OK	/q/{token}	no quotes yet	q-token-no-quotes-yet-1440.png
+OK	/q/{token}	three quotes, #2 gone	q-token-three-quotes-2-gone-390.png
+OK	/q/{token}	three quotes, #2 gone	q-token-three-quotes-2-gone-1440.png
+OK	/q/{token}	paused by CANCEL	q-token-paused-by-cancel-390.png
+OK	/q/{token}	paused by CANCEL	q-token-paused-by-cancel-1440.png
+OK	/q/{token}	with the close button	q-token-with-the-close-button-390.png
+OK	/q/{token}	with the close button	q-token-with-the-close-button-1440.png
+OK	/q/{token}	after a pick	q-token-after-a-pick-390.png
+OK	/q/{token}	after a pick	q-token-after-a-pick-1440.png
+OK	/q/{token}	after the business confirmed	q-token-after-the-business-confirmed-390.png
+OK	/q/{token}	after the business confirmed	q-token-after-the-business-confirmed-1440.png
+OK	/q/{token}	closed	q-token-closed-390.png
+OK	/q/{token}	closed	q-token-closed-1440.png
+OK	/q/{token}	eight quotes	q-token-eight-quotes-390.png
+OK	/q/{token}	eight quotes	q-token-eight-quotes-1440.png
+OK	/q/{token}	update address waiting	q-token-update-address-waiting-390.png
+OK	/q/{token}	update address waiting	q-token-update-address-waiting-1440.png
+OK	/q/{token}	update address with its confirm link	q-token-update-address-with-its-confirm-link-390.png
+OK	/q/{token}	update address with its confirm link	q-token-update-address-with-its-confirm-link-1440.png
+OK	/q/{token}	update email bounced	q-token-update-email-bounced-390.png
+OK	/q/{token}	update email bounced	q-token-update-email-bounced-1440.png
+OK	/f/{token}	feedback form	f-token-feedback-form-390.png
+OK	/f/{token}	feedback form	f-token-feedback-form-1440.png
+OK	/f/{token}	feedback sent	f-token-feedback-sent-390.png
+OK	/f/{token}	feedback sent	f-token-feedback-sent-1440.png
+OK	/c/{token}/{answer}	check-in answer	c-token-answer-check-in-answer-390.png
+OK	/c/{token}/{answer}	check-in answer	c-token-answer-check-in-answer-1440.png
+OK	/c/{token}/{answer}	check-in closed	c-token-answer-check-in-closed-390.png
+OK	/c/{token}/{answer}	check-in closed	c-token-answer-check-in-closed-1440.png
+OK	/b/sign-in	business sign-in form	b-sign-in-business-sign-in-form-390.png
+OK	/b/sign-in	business sign-in form	b-sign-in-business-sign-in-form-1440.png
+OK	/b/sign-in/{token}	business sign-in link open	b-sign-in-token-business-sign-in-link-open-390.png
+OK	/b/sign-in/{token}	business sign-in link open	b-sign-in-token-business-sign-in-link-open-1440.png
+OK	/b/sign-in/{token}	business sign-in link ended	b-sign-in-token-business-sign-in-link-ended-390.png
+OK	/b/sign-in/{token}	business sign-in link ended	b-sign-in-token-business-sign-in-link-ended-1440.png
+OK	/b/signup	business sign-up form	b-signup-business-sign-up-form-390.png
+OK	/b/signup	business sign-up form	b-signup-business-sign-up-form-1440.png
+OK	/b/a/{kind}/{object}/{token}	action page: pause job cards	b-a-kind-object-token-action-page-pause-job-cards-390.png
+OK	/b/a/{kind}/{object}/{token}	action page: pause job cards	b-a-kind-object-token-action-page-pause-job-cards-1440.png
+OK	/b/a/{kind}/{object}/{token}	action page: away	b-a-kind-object-token-action-page-away-390.png
+OK	/b/a/{kind}/{object}/{token}	action page: away	b-a-kind-object-token-action-page-away-1440.png
+OK	/b/a/{kind}/{object}/{token}	quote form from a card's Quote link	b-a-kind-object-token-quote-form-from-a-card-s-quote-link-390.png
+OK	/b/a/{kind}/{object}/{token}	quote form from a card's Quote link	b-a-kind-object-token-quote-form-from-a-card-s-quote-link-1440.png
+OK	/b	business portal home	b-business-portal-home-390.png
+OK	/b	business portal home	b-business-portal-home-1440.png
+OK	/b/picks/{pick}	released job, details removed	b-picks-pick-released-job-details-removed-390.png
+OK	/b/picks/{pick}	released job, details removed	b-picks-pick-released-job-details-removed-1440.png
+OK	/b/billing	billing, empty statement	b-billing-billing-empty-statement-390.png
+OK	/b/billing	billing, empty statement	b-billing-billing-empty-statement-1440.png
+OK	/b/notices	notice settings, owner	b-notices-notice-settings-owner-390.png
+OK	/b/notices	notice settings, owner	b-notices-notice-settings-owner-1440.png
+OK	/b/picks/{pick}/confirm	confirm page, fee terms changed	b-picks-pick-confirm-confirm-page-fee-terms-changed-390.png
+OK	/b/picks/{pick}/confirm	confirm page, fee terms changed	b-picks-pick-confirm-confirm-page-fee-terms-changed-1440.png
+OK	/b/picks/{pick}/confirm	confirm page, card section	b-picks-pick-confirm-confirm-page-card-section-390.png
+OK	/b/picks/{pick}/confirm	confirm page, card section	b-picks-pick-confirm-confirm-page-card-section-1440.png
+OK	/b/picks/{pick}/confirm	confirm page, shared-inbox code step	b-picks-pick-confirm-confirm-page-shared-inbox-code-step-390.png
+OK	/b/picks/{pick}/confirm	confirm page, shared-inbox code step	b-picks-pick-confirm-confirm-page-shared-inbox-code-step-1440.png
+OK	/b/picks/{pick}/cant-take	can't take it, waiting pick	b-picks-pick-cant-take-can-t-take-it-waiting-pick-390.png
+OK	/b/picks/{pick}/cant-take	can't take it, waiting pick	b-picks-pick-cant-take-can-t-take-it-waiting-pick-1440.png
+OK	/b/jobs/{j}	job page, no quote yet	b-jobs-j-job-page-no-quote-yet-390.png
+OK	/b/jobs/{j}	job page, no quote yet	b-jobs-j-job-page-no-quote-yet-1440.png
+OK	/b/signup/inbox	inbox check, nothing sent	b-signup-inbox-inbox-check-nothing-sent-390.png
+OK	/b/signup/inbox	inbox check, nothing sent	b-signup-inbox-inbox-check-nothing-sent-1440.png
+OK	/b/signup/inbox	inbox check, sample in spam	b-signup-inbox-inbox-check-sample-in-spam-390.png
+OK	/b/signup/inbox	inbox check, sample in spam	b-signup-inbox-inbox-check-sample-in-spam-1440.png
+OK	/b/signup/capability	capability step, one-page form	b-signup-capability-capability-step-one-page-form-390.png
+OK	/b/signup/capability	capability step, one-page form	b-signup-capability-capability-step-one-page-form-1440.png
+OK	/	home page	home-page-390.png
+OK	/	home page	home-page-1440.png
+OK	/categories	old categories path, home page	categories-old-categories-path-home-page-390.png
+OK	/categories	old categories path, home page	categories-old-categories-path-home-page-1440.png
+OK	/events	old events path, home page	events-old-events-path-home-page-390.png
+OK	/events	old events path, home page	events-old-events-path-home-page-1440.png
+OK	/how-it-works	how it works	how-it-works-how-it-works-390.png
+OK	/how-it-works	how it works	how-it-works-how-it-works-1440.png
+OK	/es/how-it-works	how it works in Spanish	es-how-it-works-how-it-works-in-spanish-390.png
+OK	/es/how-it-works	how it works in Spanish	es-how-it-works-how-it-works-in-spanish-1440.png
+OK	/terms	terms, homeowner then business	terms-terms-homeowner-then-business-390.png
+OK	/terms	terms, homeowner then business	terms-terms-homeowner-then-business-1440.png
+OK	/privacy	privacy policy	privacy-privacy-policy-390.png
+OK	/privacy	privacy policy	privacy-privacy-policy-1440.png
+OK	/sms-terms	SMS terms	sms-terms-sms-terms-390.png
+OK	/sms-terms	SMS terms	sms-terms-sms-terms-1440.png
+OK	/your-data	homeowner data page	your-data-homeowner-data-page-390.png
+OK	/your-data	homeowner data page	your-data-homeowner-data-page-1440.png
+OK	/es/your-data	homeowner data page in Spanish	es-your-data-homeowner-data-page-in-spanish-390.png
+OK	/es/your-data	homeowner data page in Spanish	es-your-data-homeowner-data-page-in-spanish-1440.png
+OK	/business-data	business data page	business-data-business-data-page-390.png
+OK	/business-data	business data page	business-data-business-data-page-1440.png
+OK	/es/business-data	business data page in Spanish	es-business-data-business-data-page-in-spanish-390.png
+OK	/es/business-data	business data page in Spanish	es-business-data-business-data-page-in-spanish-1440.png
+OK	/services	services, licensed trades	services-services-licensed-trades-390.png
+OK	/services	services, licensed trades	services-services-licensed-trades-1440.png
+OK	/coverage	what we cover now	coverage-what-we-cover-now-390.png
+OK	/coverage	what we cover now	coverage-what-we-cover-now-1440.png
+OK	/help	help page	help-help-page-390.png
+OK	/help	help page	help-help-page-1440.png
+OK	/help/roc-complaint	ROC complaint page	help-roc-complaint-roc-complaint-page-390.png
+OK	/help/roc-complaint	ROC complaint page	help-roc-complaint-roc-complaint-page-1440.png
+OK	/accessibility	accessibility statement	accessibility-accessibility-statement-390.png
+OK	/accessibility	accessibility statement	accessibility-accessibility-statement-1440.png
+OK	/es	home page in Spanish	es-home-page-in-spanish-390.png
+OK	/es	home page in Spanish	es-home-page-in-spanish-1440.png
+OK	/business	business page	business-business-page-390.png
+OK	/business	business page	business-business-page-1440.png
+OK	/es/business	business page in Spanish	es-business-business-page-in-spanish-390.png
+OK	/es/business	business page in Spanish	es-business-business-page-in-spanish-1440.png
+OK	/business/help	business help page	business-help-business-help-page-390.png
+OK	/business/help	business help page	business-help-business-help-page-1440.png
+OK	/request	request page and web chat, first question	request-request-page-and-web-chat-first-question-390.png
+OK	/request	request page and web chat, first question	request-request-page-and-web-chat-first-question-1440.png
+OK	/owner/sign-in	owner sign-in form	owner-sign-in-owner-sign-in-form-390.png
+OK	/owner/sign-in	owner sign-in form	owner-sign-in-owner-sign-in-form-1440.png
+OK	/owner/step-up	owner step-up form	owner-step-up-owner-step-up-form-390.png
+OK	/owner/step-up	owner step-up form	owner-step-up-owner-step-up-form-1440.png
+OK	/b/complaints	complaints, reply box open	b-complaints-complaints-reply-box-open-390.png
+OK	/b/complaints	complaints, reply box open	b-complaints-complaints-reply-box-open-1440.png
+OK	/b/emergency-emails	emergency emails, switch off	b-emergency-emails-emergency-emails-switch-off-390.png
+OK	/b/emergency-emails	emergency emails, switch off	b-emergency-emails-emergency-emails-switch-off-1440.png
+OK	/b/picks/{pick}/notices	notice log, nothing sent yet	b-picks-pick-notices-notice-log-nothing-sent-yet-390.png
+OK	/b/picks/{pick}/notices	notice log, nothing sent yet	b-picks-pick-notices-notice-log-nothing-sent-yet-1440.png
+OK	/b/charges/{pick}	why charged, basis shown	b-charges-pick-why-charged-basis-shown-390.png
+OK	/b/charges/{pick}	why charged, basis shown	b-charges-pick-why-charged-basis-shown-1440.png
+OK	/b/step-up	business step-up, send a code	b-step-up-business-step-up-send-a-code-390.png
+OK	/b/step-up	business step-up, send a code	b-step-up-business-step-up-send-a-code-1440.png
+OK	/owner/home	owner home	owner-home-owner-home-390.png
+OK	/owner/home	owner home	owner-home-owner-home-1440.png
+OK	/owner/home	owner home, an alert not sent to the phone	owner-home-owner-home-an-alert-not-sent-to-the-phone-390.png
+OK	/owner/home	owner home, an alert not sent to the phone	owner-home-owner-home-an-alert-not-sent-to-the-phone-1440.png
+OK	/owner/settings	owner settings	owner-settings-owner-settings-390.png
+OK	/owner/settings	owner settings	owner-settings-owner-settings-1440.png
+OK	/owner/release	owner release button	owner-release-owner-release-button-390.png
+OK	/owner/release	owner release button	owner-release-owner-release-button-1440.png
+OK	/owner/help	owner help requests	owner-help-owner-help-requests-390.png
+OK	/owner/help	owner help requests	owner-help-owner-help-requests-1440.png
+OK	/owner/digest	owner weekly digest	owner-digest-owner-weekly-digest-390.png
+OK	/owner/digest	owner weekly digest	owner-digest-owner-weekly-digest-1440.png
+OK	/owner/problem-reports	owner problem reports, one to count	owner-problem-reports-owner-problem-reports-one-to-count-390.png
+OK	/owner/problem-reports	owner problem reports, one to count	owner-problem-reports-owner-problem-reports-one-to-count-1440.png
+OK	/owner/scorecard	owner pilot scorecard	owner-scorecard-owner-pilot-scorecard-390.png
+OK	/owner/scorecard	owner pilot scorecard	owner-scorecard-owner-pilot-scorecard-1440.png
+OK	/owner/intake-report	owner intake report	owner-intake-report-owner-intake-report-390.png
+OK	/owner/intake-report	owner intake report	owner-intake-report-owner-intake-report-1440.png
+OK	/owner/money	owner money view, an expense	owner-money-owner-money-view-an-expense-390.png
+OK	/owner/money	owner money view, an expense	owner-money-owner-money-view-an-expense-1440.png
+OK	/owner/refunds/{pick}	owner refund review	owner-refunds-pick-owner-refund-review-390.png
+OK	/owner/refunds/{pick}	owner refund review	owner-refunds-pick-owner-refund-review-1440.png
+OK	/owner/audit-log	owner audit log, rows	owner-audit-log-owner-audit-log-rows-390.png
+OK	/owner/audit-log	owner audit log, rows	owner-audit-log-owner-audit-log-rows-1440.png
+OK	/owner/health	owner health page, a card to check	owner-health-owner-health-page-a-card-to-check-390.png
+OK	/owner/health	owner health page, a card to check	owner-health-owner-health-page-a-card-to-check-1440.png
+OK	/b/job-types	job types, nothing saved yet	b-job-types-job-types-nothing-saved-yet-390.png
+OK	/b/job-types	job types, nothing saved yet	b-job-types-job-types-nothing-saved-yet-1440.png
+OK	/h/sign-in	homeowner sign-in form	h-sign-in-homeowner-sign-in-form-390.png
+OK	/h/sign-in	homeowner sign-in form	h-sign-in-homeowner-sign-in-form-1440.png
+OK	/h	homeowner portal home, texts on	h-homeowner-portal-home-texts-on-390.png
+OK	/h	homeowner portal home, texts on	h-homeowner-portal-home-texts-on-1440.png
+OK	/h/requests/{job}/photos	homeowner photo upload form	h-requests-job-photos-homeowner-photo-upload-form-390.png
+OK	/h/requests/{job}/photos	homeowner photo upload form	h-requests-job-photos-homeowner-photo-upload-form-1440.png
+OK	fallback(not_found)	unknown path, 404 page	fallback-not-found-unknown-path-404-page-390.png
+OK	fallback(not_found)	unknown path, 404 page	fallback-not-found-unknown-path-404-page-1440.png
+OK	/b/addresses	notice and backup address forms	b-addresses-notice-and-backup-address-forms-390.png
+OK	/b/addresses	notice and backup address forms	b-addresses-notice-and-backup-address-forms-1440.png
+OK	/b/phones	phones to approve, none waiting	b-phones-phones-to-approve-none-waiting-390.png
+OK	/b/phones	phones to approve, none waiting	b-phones-phones-to-approve-none-waiting-1440.png
+OK	/b/phones	phones to approve, one waiting	b-phones-phones-to-approve-one-waiting-390.png
+OK	/b/phones	phones to approve, one waiting	b-phones-phones-to-approve-one-waiting-1440.png
+OK	/owner/ai	owner ai switch, nothing recorded	owner-ai-owner-ai-switch-nothing-recorded-390.png
+OK	/owner/ai	owner ai switch, nothing recorded	owner-ai-owner-ai-switch-nothing-recorded-1440.png
+OK	/b/team	business team, owner with one member	b-team-business-team-owner-with-one-member-390.png
+OK	/b/team	business team, owner with one member	b-team-business-team-owner-with-one-member-1440.png
+OK	/b/help	get help, empty form	b-help-get-help-empty-form-390.png
+OK	/b/help	get help, empty form	b-help-get-help-empty-form-1440.png
+OK	/help/my-data/{object}/{token}	live link, confirm page	help-my-data-object-token-live-link-confirm-page-390.png
+OK	/help/my-data/{object}/{token}	live link, confirm page	help-my-data-object-token-live-link-confirm-page-1440.png
+OK	/help/my-data/{object}/{token}	expired link, generic page	help-my-data-object-token-expired-link-generic-page-390.png
+OK	/help/my-data/{object}/{token}	expired link, generic page	help-my-data-object-token-expired-link-generic-page-1440.png
+OK	/b/settings/service-area	service area settings, nothing stored	b-settings-service-area-service-area-settings-nothing-stored-390.png
+OK	/b/settings/service-area	service area settings, nothing stored	b-settings-service-area-service-area-settings-nothing-stored-1440.png
+OK	/b/texts	text consent, a phone waiting for the box	b-texts-text-consent-a-phone-waiting-for-the-box-390.png
+OK	/b/texts	text consent, a phone waiting for the box	b-texts-text-consent-a-phone-waiting-for-the-box-1440.png
+OK	/b/texts	text consent, texts on	b-texts-text-consent-texts-on-390.png
+OK	/b/texts	text consent, texts on	b-texts-text-consent-texts-on-1440.png
+OK	/b/texts	text consent, texting off	b-texts-text-consent-texting-off-390.png
+OK	/b/texts	text consent, texting off	b-texts-text-consent-texting-off-1440.png
+OK	/b/leave	leave screen with the reason question	b-leave-leave-screen-with-the-reason-question-390.png
+OK	/b/leave	leave screen with the reason question	b-leave-leave-screen-with-the-reason-question-1440.png
+OK	/b/leave	leave screen, reason already asked	b-leave-leave-screen-reason-already-asked-390.png
+OK	/b/leave	leave screen, reason already asked	b-leave-leave-screen-reason-already-asked-1440.png
+OK	/b/pause-reason	pause question after a 15-day pause	b-pause-reason-pause-question-after-a-15-day-pause-390.png
+OK	/b/pause-reason	pause question after a 15-day pause	b-pause-reason-pause-question-after-a-15-day-pause-1440.png
