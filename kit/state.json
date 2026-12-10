@@ -159726,7 +159726,13 @@
     7046,
     7047
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-10T10:12:27Z",
+     "attempt": 2,
+     "note": "verify prior work; done: late-2 failure traced to j1_full_variants SMS coverage (unrelated), casey-review merge order fixed, copy checks 0, cold read done; next: copy panel, home_first_screen, screens"
+    }
+   ],
    "history": [
     {
      "attempt": 1,
@@ -170786,7 +170792,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T10:12:06Z",
+ "updated_at": "2026-12-10T10:12:27Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -170884,7 +170890,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "200c201b88bf4af91e84f69d3d4a84d79a59e3bf",
+ "runner_sha": "6c92962cbb813360c2371bb765381026bb8e93e6",
  "starter": "actions",
  "smoke_runs": [
   {
