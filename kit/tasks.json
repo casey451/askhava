@@ -40508,7 +40508,8 @@
     "T968",
     "T969",
     "T703",
-    "T960"
+    "T960",
+    "T845"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -40541,7 +40542,8 @@
     "D-6923",
     "D-6982",
     "D-7008",
-    "D-7021"
+    "D-7021",
+    "D-7087"
    ],
    "cites": [],
    "budget": {
@@ -68615,7 +68617,8 @@
     "T987",
     "T982",
     "T842",
-    "T844"
+    "T844",
+    "T845"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -68652,7 +68655,8 @@
     "D-7036",
     "D-7037",
     "D-7053",
-    "D-7070"
+    "D-7070",
+    "D-7087"
    ],
    "cites": [],
    "budget": {
@@ -70063,6 +70067,59 @@
    "branch": "claude/task/T844-j1-variants-daytime-seed",
    "prompt": "kit/prompts/T844.md",
    "acceptance": "The patch applied as is; tsc and eslint clean; `scripts/e2e_late.sh j1_full_variants.spec.ts` passes; no other line, assertion or timeout changed. Reviewer checks the diff is exactly the patch."
+  },
+  {
+   "id": "T845",
+   "slug": "journey-proof-bare-seven",
+   "title": "journey_proof: bare 7 digits only on digit boundaries, so request-log nanoseconds stop failing Ally (D-7087)",
+   "goal": "Plan change D-7087 (Fable; cause found by a helper, `docs/handoff/drafts/ALLY-LEAK/NOTES.md`). Ally's late J2 no-charge closing check (`tests/a11y/j_full_keyboard.spec.ts:275` via `tests/e2e/j2_full.ts:649`) and once J4 (`j4.ts:543`) fail \"journey proof: sentinel leak on database\" on unrelated PRs (T969, T703, T982) by chance, not by a leak: `sevenForms` (`tests/e2e/journey_proof.ts:83-86`) includes the bare 7 digits `phone.slice(5)`, matched as an unbounded substring of the whole dump (:159-160), and every `ops.offdb_stream` request row in `core.task.payload` carries a 9-digit nanosecond `at` (`app/ops/src/api.rs:112`), about 0.5% per fake number per run. Change exactly: (1) `sevenForms` drops `phone.slice(5)` (keep the separated forms; doc comment as in `docs/handoff/drafts/ALLY-LEAK/journey_proof-bare7.patch.txt`); (2) in `scan`, beside `!sevens.some(plain)`, add `&& !text.includes(Buffer.from(fake.phone.slice(5)).toString(\"hex\"))` so the hex of the bare digits is still caught; (3) `sevenDigitsAt` (:100-116): both regexes also accept the phone's own preceding digits, still on a digit boundary, `(?<![0-9])(?:28|8)?${prefix}...`, built from `phone.slice(3, 5)` and `phone.slice(4, 5)`, so the phone's own 8- and 9-digit suffixes are still leaks; (4) `tests/e2e/journey_proof.spec.ts`: the patch's control (a `core.task` row whose nanoseconds are `.555019931` passes; `5550199`, `555-0199`, a tab-separated `5550199` and `x5550199y` still fail) plus three more that must fail: the hex of `5550199`, `85550199` and `285550199` (for the test's fake +19285550199); add no control asserting a glued form passes. Must-fail-first: show the new control failing on the unpatched helper. Given up, by decision: the 7 digits glued to unrelated digits inside one value (the boundary D-6873 accepted). No other line, assertion or timeout changes. Run `npx tsc --noEmit -p .`, eslint on both files and `tests/e2e/journey_proof.spec.ts` with `--project=main` on an empty database. Fake data only.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T955",
+    "T413",
+    "T703"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "privacy"
+   ],
+   "owns": [
+    "tests/e2e/journey_proof.ts",
+    "tests/e2e/journey_proof.spec.ts"
+   ],
+   "reads": [
+    "docs/handoff/drafts/ALLY-LEAK/NOTES.md",
+    "docs/code-docs.md",
+    "docs/spec/privacy.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-7087",
+    "D-6873",
+    "D-6875",
+    "D-6876"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 45,
+    "context_pct": 9
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T845-journey-proof-bare-seven",
+   "prompt": "kit/prompts/T845.md",
+   "acceptance": "Items 1-4 applied and nothing else; the new controls fail before the change and pass after; every existing `journey_proof.spec.ts` test passes unchanged; tsc and eslint clean. The Opus reviewer explicitly confirms the one given-up form (bare 7 digits glued to unrelated digits inside one value) and that every other detection D-6873 to D-6876 recorded still holds."
   }
  ]
 }
