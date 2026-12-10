@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T10:25:54Z by runner a845e2b96085 (actions).
+Updated 2026-12-10T10:27:10Z by runner feb5b67cd22a (actions).
 
 **Building: T982 in progress since 09:37Z; 843 of 979 done; week 76% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 843 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T982 claimed 09:37Z, lease until 12:59Z; lane 2: T987 claimed 09:45Z, lease until 13:25Z; lane 5: T808 claimed 10:10Z, lease until 13:24Z
+- **Lane:** lane 1: T982 claimed 09:37Z, lease until 13:27Z; lane 2: T987 claimed 09:45Z, lease until 13:25Z; lane 5: T808 claimed 10:10Z, lease until 13:24Z
 - **Week:** 76% used, 40.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:25Z, 0 min before this update
+- **Last run:** 10:26Z, 1 min before this update
 - **Keeper:** last ran 09:58Z, next wake 12:52Z
 
 ## Needs attention
@@ -51,7 +51,6 @@ Updated 2026-12-10T10:25:54Z by runner a845e2b96085 (actions).
 | T695 | E2e seeds (harness): J3's picks dated by the app clock, psql | done | 1 | 52 min | 11:30Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | BLOCKED | 4 | 42 min | 11:15Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 1 | 37 min | 10:44Z |  |
-| T969 | Privacy sentinel: full J3 and J4 journeys | BLOCKED | 1 | 18 min | 10:26Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -102,7 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T982 (lease until 2026-12-10T12:59:54Z)
+- T982 (lease until 2026-12-10T13:27:10Z)
 - lane 2: T987 (lease until 2026-12-10T13:25:54Z)
 - lane 5: T808 (lease until 2026-12-10T13:24:57Z)
 
