@@ -1022,9 +1022,10 @@ main:not(:has(.site-footer)) ul:has(> li > form:only-child) button { background:
 main:not(:has(.site-footer)) ul:has(> li > form:only-child) button:is(:hover, :active) { background: var(--band); border-color: var(--ink); }
 
 /* B3 (D-7035): from 768 px a fact list is label and value side by side, ruled across both cells;
-   a long value wraps in its own half rather than squeezing the label. */
+   a long value wraps in its own half rather than squeezing the label; the value column's
+   0 minimum lets an unbroken word (an account id, a URL) break instead of overflowing the card. */
 @media (min-width: 768px) {
-  :where(main:not(:has(.site-footer)) dl) { display: grid; grid-template-columns: minmax(40%, 1fr) auto; }
+  :where(main:not(:has(.site-footer)) dl) { display: grid; grid-template-columns: minmax(40%, 1fr) minmax(0, auto); }
   :where(main:not(:has(.site-footer)) dd) { margin: 0; padding: 0 0 12px 24px; text-align: right; }
   :where(main:not(:has(.site-footer)) dt) { padding-bottom: 12px; }
   :where(main:not(:has(.site-footer)) dd + dt + dd) { padding-top: 12px; border-top: 1px solid var(--line); }
