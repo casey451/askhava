@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T12:45:50Z by runner c4800c16d40e (actions).
+Updated 2026-12-10T13:13:41Z by runner 3ef42d9c5ca0 (actions).
 
-**Idle since 12:23Z; 845 of 981 done; week 78% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 13:07Z; 846 of 981 done; week 78% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 845 of 981 build tasks (owner gates not counted)
+- **Tasks done:** 846 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 12:23Z (no task in progress)
+- **Lane:** idle since 13:07Z (no task in progress)
 - **Week:** 78% used, 39.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:45Z, 0 min before this update
+- **Last run:** 12:45Z, 27 min before this update
 - **Keeper:** last ran 12:45Z, next wake 13:05Z
 
 ## Needs attention
@@ -27,7 +27,7 @@ Updated 2026-12-10T12:45:50Z by runner c4800c16d40e (actions).
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | BLOCKED | 1 | 1 min | 11:56Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | MERGE_PENDING | 2 | 63 min | 11:13Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T987 | Owner digest: prevent unintended acknowledgment (O07) | MERGE_PENDING | 1 | 78 min | 11:04Z |  |
-| T982 | Owner CSV: fresh factor before export (O01) | MERGE_PENDING | 2 | 62 min | 10:40Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
+| T982 | Owner CSV: fresh factor before export (O01) | done | 2 | 62 min | 10:40Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T982 | Owner CSV: fresh factor before export (O01) | check_failed | 1 | 65 min | 08:56Z |  |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | done | 3 | 99 min | 08:56Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T806 | site.css: portal and shared-chrome polish from the UI audit  | done | 2 | 74 min | 08:41Z | PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own)  |
@@ -60,7 +60,7 @@ Updated 2026-12-10T12:45:50Z by runner c4800c16d40e (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 729 · unstarted 7
-**Tasks merged (throughput only):** 845 of 979
+**Tasks merged (throughput only):** 846 of 981
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -96,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 488 of 506 done
+- stage 5: 489 of 506 done
 - stage 6: 0 of 123 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
