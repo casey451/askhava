@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T533",
+ "current": "T968",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -150448,13 +150448,13 @@
     "T697",
     "T709"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 3,
    "slug": "sentinel-j2",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-09T23:18:58Z",
-   "lane": "1",
+   "attempt_started_at": "2026-12-10T20:31:15Z",
+   "lane": "3",
    "decision_ids": [
     6985,
     6986,
@@ -150462,18 +150462,7 @@
     6988,
     6989
    ],
-   "progress": [
-    {
-     "at": "2026-12-09T23:21:14Z",
-     "attempt": 3,
-     "note": "start; done: branch switched, spec present from attempt 1; next: run e2e_late sentinel_j2; tests: not run; turns: 4"
-    },
-    {
-     "at": "2026-12-09T23:27:48Z",
-     "attempt": 3,
-     "note": "debug; done: local e2e_late run fails at j2_full.ts:271 (Confirm answers MovedOn); next: find refusal reason on kept db; tests: sentinel 2 pass 1 fail; turns: 40"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: tests/e2e/j2_full.ts\ntests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 starts after 16:00 Arizona, cardDay jumps to 8:30 next day and digestSlot to 17:00, so Confirm lands about 24.6h after signup's ROC check. app/picks/src/confirm.rs check_at_confirm (DAILY_FRESH 24h, lines 203-220) then ends the pick as ineligible: \"This pick can't be confirmed anymore.\" Unchanged main j2_full.spec.ts fails the same way at about 16:25 AZ. T968 prompt forbids clock moves or waits in the sentinel spec. Fix needs a harness task on j2_full.ts (renew the ROC check before Confirm, as D-7015 did for J1). Reviewer confirmed the ownership and the code behaviour; it did not re-run the spec.\nre-queued after plan fix D-7032: D-7032: T968 waits on T709 (license check on app clock); resume 7b13c1c spec unchanged",
    "history": [
@@ -171899,8 +171888,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T968": {
-    "estimated_bytes": 714988,
-    "estimated_tokens": 2056007,
+    "estimated_bytes": 717126,
+    "estimated_tokens": 2056787,
     "usage_counting": "message_id",
     "cache_read_input_tokens": 9417391,
     "cache_creation_input_tokens": 316646,
@@ -172225,7 +172214,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T20:30:37Z",
+ "updated_at": "2026-12-10T20:31:34Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -172323,17 +172312,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "7e09c188672fe0436a9f9b0e60d97d76adc645fd",
+ "runner_sha": "be992c565909fd90574644d4752698ae04ca9127",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "2acbeddc6c61ad1432bddc9d409d982d9446a106",
-   "ok": true,
-   "at": "2026-12-10T05:21:58Z",
-   "why": "start routine (ancestry reuse of 215005ff8931, 2026-12-10T01:47:56Z)",
-   "reused": "2026-12-10T01:47:56Z",
-   "base": "215005ff8931eb47440df3a10c3e3fe3be93969d"
-  },
   {
    "sha": "4b4ff50092c14cb9c518483eacfcc2397c731e41",
    "ok": true,
@@ -172477,24 +172458,32 @@
    "why": "start routine (ancestry reuse of be992c565909, 2026-12-10T19:51:12Z)",
    "reused": "2026-12-10T19:51:12Z",
    "base": "be992c565909fd90574644d4752698ae04ca9127"
+  },
+  {
+   "sha": "b3d450c3f5ae44e3b86365b4eb59f5ea397247aa",
+   "ok": true,
+   "at": "2026-12-10T20:31:15Z",
+   "why": "start routine (ancestry reuse of be992c565909, 2026-12-10T19:51:12Z)",
+   "reused": "2026-12-10T19:51:12Z",
+   "base": "be992c565909fd90574644d4752698ae04ca9127"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T533 estimated 1.1M tokens (calibrated); week has 183.4M left (no five-hour budget, D-3056) after 617k still running in another lane (session_reading 2026-12-10T19:26:13Z (week)); claimed",
-  "at": "2026-12-10T20:08:00Z",
+  "last": "T968 estimated 2.1M tokens (calibrated); week has 182.3M left (no five-hour budget, D-3056) after 1.7M still running in another lane (session_reading 2026-12-10T19:26:13Z (week)); claimed",
+  "at": "2026-12-10T20:31:15Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 10617127,
+    "used": 11720961,
     "budget": 194000000,
-    "left": 183382873,
+    "left": 182279039,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   },
-  "remaining_estimate": 465212898,
-  "projected_finish": "2026-12-27T14:59:53Z"
+  "remaining_estimate": 465209654,
+  "projected_finish": "2026-12-27T15:22:58Z"
  },
  "main_red_history": [
   {
