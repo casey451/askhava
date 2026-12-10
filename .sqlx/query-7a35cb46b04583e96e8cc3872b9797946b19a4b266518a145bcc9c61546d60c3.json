@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO licensing.license_check (business_id, source, license_number, list_date, status, checked_at) SELECT $1, 'roc', $2, list_date, $3, GREATEST($5::timestamptz, clock_timestamp()) FROM licensing.list_import WHERE id = $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7a35cb46b04583e96e8cc3872b9797946b19a4b266518a145bcc9c61546d60c3"
+}
