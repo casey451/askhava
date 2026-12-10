@@ -151022,7 +151022,16 @@
      "attempt": 1,
      "note": "T982 review: tests 45/45 green, checking route test and fmt"
     }
-   ]
+   ],
+   "reviewed_sha": "769142f7ac07112ae0206a46121597926064fc66",
+   "review_lease": {
+    "task": "T982",
+    "session": "actions-48497243419",
+    "expires": "2026-12-10T11:17:00Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T982-owner-csv-step-up",
+   "head_check_since": null
   },
   {
    "id": "T983",
@@ -170516,7 +170525,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T08:56:29Z",
+ "updated_at": "2026-12-10T08:56:39Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -170614,7 +170623,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "5f9eb11eb1246c8d16124f6628b00b407da5faf3",
+ "runner_sha": "769142f7ac07112ae0206a46121597926064fc66",
  "starter": "actions",
  "smoke_runs": [
   {
