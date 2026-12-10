@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T23:27:51Z by runner 1cd3051f7bf1 (actions).
+Updated 2026-12-10T23:57:15Z by runner 1cd3051f7bf1 (actions).
 
 **Idle since 23:19Z; 854 of 981 done; week 12% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-10T23:27:51Z by runner 1cd3051f7bf1 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 23:19Z (no task in progress)
 - **Week:** 12% used, 176.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:27Z, 0 min before this update
+- **Last run:** 23:27Z, 29 min before this update
 - **Keeper:** last ran 23:27Z, next wake 05:07Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-10T23:27:51Z by runner 1cd3051f7bf1 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T809 | English /request shows the English consent first, the Spanis | MERGE_PENDING | 2 | 68 min | 23:02Z | PLAN GAP: outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CO |
+| T809 | English /request shows the English consent first, the Spanis | check_failed | 2 | 68 min | 23:02Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 4 | 47 min | 21:18Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | done | 4 | 61 min | 21:09Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | done | 2 | 59 min | 20:50Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
@@ -49,7 +49,6 @@ Updated 2026-12-10T23:27:51Z by runner 1cd3051f7bf1 (actions).
 | T969 | Privacy sentinel: full J3 and J4 journeys | done | 3 | 49 min | 01:29Z | Ci: failure; E2e: failure; Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, ke |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | QUEUED | 1 | 61 min | 00:59Z |  |
 | T703 | journey_proof: proveJourney takes an explicit webLog narrowi | check_failed | 1 | 49 min | 00:35Z |  |
-| T968 | Privacy sentinel: full J2 journey | BLOCKED | 3 | 18 min | 23:37Z |  |
 
 ### Plan and harness merges on main
 - none

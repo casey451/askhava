@@ -161247,8 +161247,8 @@
     "T763",
     "T116"
    ],
-   "status": "MERGE_PENDING",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "request-consent-order",
    "type": "harness",
    "stage": "5",
@@ -161262,7 +161262,7 @@
     7052
    ],
    "reason": null,
-   "last_failure": "PLAN GAP: outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CON-025 WEB-006 WEB-014 AI-026, owner T594), so the reorder T809 asks for fails it. Smallest plan change: give T809 that file and change only that check to english < spanish < adult (title: English consent text, Spanish draft, ...), logged under D-7035. Reviewer confirmed: tests/e2e/web_chat.spec.ts:117-122, app/site/templates/request.html:48 and :52; T809 owns only request.html in kit/tasks.json.\nre-queued after plan fix D-7088: Casey: English first; T809 un-parked and owns the old-order checks",
+   "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nlate 4: j2_full.spec.ts exit 0 in 444s\npassed 1\nNOTICE:  database \"askhava_ci_late_5\" does not exist, skipping\nlate 5: j2_full_variants.spec.ts exit 0 in 1332s\npassed 6\nNOTICE:  database \"askhava_ci_late_6\" does not exist, skipping\nlate 6: j3_operator.spec.ts exit 0 in 178s\npassed 1\nNOTICE:  database \"askhava_ci_late_7\" does not exist, skipping\nlate 7: j4_outage.spec.ts exit 0 in 90s\npassed 1\nNOTICE:  database \"askhava_ci_late_8\" does not exist, skipping\nlate 8: sentinel_j3.spec.ts exit 0 in 182s\npassed 3\nNOTICE:  database \"askhava_ci_late_9\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
    "history": [
     {
      "attempt": 1,
@@ -161292,13 +161292,58 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 63,
      "head_sha": "565abf11981649d62b07cf9f02f48acb0b5213df",
-     "pr": null,
-     "checks": null,
+     "pr": 2053,
+     "checks": [
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "failure"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "failure"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-10T21:54:05Z",
      "ended_at": "2026-12-10T23:02:54Z",
-     "result": "MERGE_PENDING",
+     "result": "check_failed",
      "usage": {
       "worker": {
        "tokens": 1299226,
@@ -172686,7 +172731,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T23:27:51Z",
+ "updated_at": "2026-12-10T23:57:15Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
