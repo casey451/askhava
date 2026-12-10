@@ -17063,12 +17063,13 @@
     "D-7005",
     "D-7021",
     "D-7037",
-    "D-7070"
+    "D-7070",
+    "D-7094"
    ],
    "cites": [],
    "budget": {
     "files": 1,
-    "lines": 500,
+    "lines": 600,
     "context_pct": 24
    },
    "checks": [
@@ -17078,7 +17079,7 @@
    ],
    "branch": "claude/task/T533-journeys-web-email",
    "prompt": "kit/prompts/T533.md",
-   "acceptance": "D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-17/j1_j2_web_email.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-17/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M11: require T956 email-capable stand-in; read the actual email code for the stored conversation address, prove positive email Verify start and successful check and wrong-code refusal, zero new homeowner Verify SMS for this pick, scoped separately from earlier phone ownership and J2 record-phone checks, zero carrier texts. Keep T863\u2019s no extra email ask and channel/digest binding. M12: no additional keyboard-only full run in T533; T532 owns keyboard parity. Rendered main after every navigation/form answer and transcript after each homeowner turn, exact D-4258 copied list and source equality check, all planted fail/pass controls; fetched HTML alone is insufficient. Drain earlier due sends deterministically before baseline; capture queued and delivered global and journey-scoped deltas, prove worker active by actual expected fake emails/quotes, assert no new relevant queued or delivered carrier texts and preserve global no-text delta. Axe at all three widths; no duplicate core or driver. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6827: start from ChatGPT's `docs/handoff/drafts/IMPL-BL/j1_j2_web_email.spec.ts.txt` instead of the TESTS-17 draft; read `NOTES.md.txt` and `run-results.md` first. It typechecks and lints clean against the IMPL-BG and IMPL-BF cores. Its T955 closing proof for the web-and-email channel is partial: complete it from the landed core helpers, and report a PLAN GAP if a needed helper is private. D-6927 (attempt 3, after the local repro in Ci's order, `docs/handoff/drafts/T533-REPRO/NOTES.md`; read it first): attempts 1 and 2 failed on causes outside this spec, now fixed by predecessors: the shared helpers (T970, D-6922), the 320px reflow on `/request` (T637, D-6924), the web chat's clock (T692, D-6925) and the who's-calling text queued for a web-only request (T693, D-6926). Continue from attempt 2's spec: if the branch the runner prepared does not hold it, run `git fetch origin claude/wip/T533-a2` and `git checkout d13e1899ac7364da56046cb84d875c929aabbddf -- tests/e2e/j1_j2_web_email.spec.ts` before anything else. Then apply `docs/handoff/drafts/T533-REPRO/T533-spec.patch.txt` (+17 -6: `j1.webActivity(j, undefined)`, `j2.pay(j, DRIVE, j2.PICKED_ON_PAGE)`, the worker-only `logs()`, the name-and-address answer with no comma, `dropClientIp(page)` before `j1.pay`), writing D-6923 where it says `D-####`. This spec's own remaining work: (d) J2's Confirm needs the business's latest ROC check under 24 hours old at the app clock (`app/picks/src/confirm.rs:195` to `:219`) and the journey moves the clock about 27 hours past sign-up: keep the journey inside 24 hours, or let the real daily ROC run refresh the check before Confirm as `j1_full.importRoc` does; never rewind the clock and never write a licensing row by SQL. (e) a quote link can be issued again, which revokes the older token (`app/jobs/src/quote_token.rs:1` to `:9`): read the newest delivered `/q/` link just before each use. D-6923: the keyed-web log has no line inside these journeys' request spans, so its positive capture is narrowed (residual T958); in its place, at each journey's end, read the keyed-web log from the journey's start boundary to its end (same file and run as `logBoundary`) and assert it holds none of her name, address, phone (digits, with and without +1) or email, with one planted line proving the scan fails; log the residual in `docs/decisions.md` naming T958. The J2 HOLD, Away, BUSY and PAUSE links were not reached in the repro: drive them now under M02's narrowing rule. Keep every assertion that failed in the repro exactly as it is: the axe `incomplete` check at 320px, no card sent before SEND, zero queued and zero delivered carrier texts. Prove it with `scripts/e2e_late.sh j1_j2_web_email.spec.ts`, then `scripts/e2e_late.sh j1_full.spec.ts j2_full.spec.ts`. If any of T637's, T692's or T693's defects still shows, stop with a `PLAN GAP:` naming the file and line; never relax the check. D-7005: waits for T697, which raises Ci's E2e limit to 120 minutes (the job took 42.4 of 60 before this spec's J1 and J2). D-7021: attempt 4 waits on T703 and T709, resumes 747645058d91294702102845e96d88007093c1bc (fetch by full sha; the WIP branch may be gone), merges main and applies `docs/handoff/drafts/T533-REPRO3/T533-spec.patch.txt` (J1 stays first; `T533-spec-reordered.patch.txt` is reference only): both `proveJourney` calls opt in with `{ narrowed: [\"webLog\"] }` (D-6923), `scanDocuments` counts every non-redirect HTML page, and `logs()` matches the release task by job or pick. Do not use Explore subagents, edit `journey_proof.ts` or any app file, write `license_check` by SQL, rewind the clock, or drop an assertion. A step with no code change still runs the worker (D-6984). Prove it with `scripts/e2e_late.sh j1_j2_web_email.spec.ts j1_full.spec.ts j2_full.spec.ts`."
+   "acceptance": "D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-17/j1_j2_web_email.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-17/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M11: require T956 email-capable stand-in; read the actual email code for the stored conversation address, prove positive email Verify start and successful check and wrong-code refusal, zero new homeowner Verify SMS for this pick, scoped separately from earlier phone ownership and J2 record-phone checks, zero carrier texts. Keep T863\u2019s no extra email ask and channel/digest binding. M12: no additional keyboard-only full run in T533; T532 owns keyboard parity. Rendered main after every navigation/form answer and transcript after each homeowner turn, exact D-4258 copied list and source equality check, all planted fail/pass controls; fetched HTML alone is insufficient. Drain earlier due sends deterministically before baseline; capture queued and delivered global and journey-scoped deltas, prove worker active by actual expected fake emails/quotes, assert no new relevant queued or delivered carrier texts and preserve global no-text delta. Axe at all three widths; no duplicate core or driver. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6827: start from ChatGPT's `docs/handoff/drafts/IMPL-BL/j1_j2_web_email.spec.ts.txt` instead of the TESTS-17 draft; read `NOTES.md.txt` and `run-results.md` first. It typechecks and lints clean against the IMPL-BG and IMPL-BF cores. Its T955 closing proof for the web-and-email channel is partial: complete it from the landed core helpers, and report a PLAN GAP if a needed helper is private. D-6927 (attempt 3, after the local repro in Ci's order, `docs/handoff/drafts/T533-REPRO/NOTES.md`; read it first): attempts 1 and 2 failed on causes outside this spec, now fixed by predecessors: the shared helpers (T970, D-6922), the 320px reflow on `/request` (T637, D-6924), the web chat's clock (T692, D-6925) and the who's-calling text queued for a web-only request (T693, D-6926). Continue from attempt 2's spec: if the branch the runner prepared does not hold it, run `git fetch origin claude/wip/T533-a2` and `git checkout d13e1899ac7364da56046cb84d875c929aabbddf -- tests/e2e/j1_j2_web_email.spec.ts` before anything else. Then apply `docs/handoff/drafts/T533-REPRO/T533-spec.patch.txt` (+17 -6: `j1.webActivity(j, undefined)`, `j2.pay(j, DRIVE, j2.PICKED_ON_PAGE)`, the worker-only `logs()`, the name-and-address answer with no comma, `dropClientIp(page)` before `j1.pay`), writing D-6923 where it says `D-####`. This spec's own remaining work: (d) J2's Confirm needs the business's latest ROC check under 24 hours old at the app clock (`app/picks/src/confirm.rs:195` to `:219`) and the journey moves the clock about 27 hours past sign-up: keep the journey inside 24 hours, or let the real daily ROC run refresh the check before Confirm as `j1_full.importRoc` does; never rewind the clock and never write a licensing row by SQL. (e) a quote link can be issued again, which revokes the older token (`app/jobs/src/quote_token.rs:1` to `:9`): read the newest delivered `/q/` link just before each use. D-6923: the keyed-web log has no line inside these journeys' request spans, so its positive capture is narrowed (residual T958); in its place, at each journey's end, read the keyed-web log from the journey's start boundary to its end (same file and run as `logBoundary`) and assert it holds none of her name, address, phone (digits, with and without +1) or email, with one planted line proving the scan fails; log the residual in `docs/decisions.md` naming T958. The J2 HOLD, Away, BUSY and PAUSE links were not reached in the repro: drive them now under M02's narrowing rule. Keep every assertion that failed in the repro exactly as it is: the axe `incomplete` check at 320px, no card sent before SEND, zero queued and zero delivered carrier texts. Prove it with `scripts/e2e_late.sh j1_j2_web_email.spec.ts`, then `scripts/e2e_late.sh j1_full.spec.ts j2_full.spec.ts`. If any of T637's, T692's or T693's defects still shows, stop with a `PLAN GAP:` naming the file and line; never relax the check. D-7005: waits for T697, which raises Ci's E2e limit to 120 minutes (the job took 42.4 of 60 before this spec's J1 and J2). D-7021: attempt 4 waits on T703 and T709, resumes 747645058d91294702102845e96d88007093c1bc (fetch by full sha; the WIP branch may be gone), merges main and applies `docs/handoff/drafts/T533-REPRO3/T533-spec.patch.txt` (J1 stays first; `T533-spec-reordered.patch.txt` is reference only): both `proveJourney` calls opt in with `{ narrowed: [\"webLog\"] }` (D-6923), `scanDocuments` counts every non-redirect HTML page, and `logs()` matches the release task by job or pick. Do not use Explore subagents, edit `journey_proof.ts` or any app file, write `license_check` by SQL, rewind the clock, or drop an assertion. A step with no code change still runs the worker (D-6984). Prove it with `scripts/e2e_late.sh j1_j2_web_email.spec.ts j1_full.spec.ts j2_full.spec.ts`. D-7094 (local run on 747645058d merged with main c4800c1 plus that patch, `docs/handoff/drafts/T533-REPRO4/NOTES.md`): tsc and eslint clean; j1_full 1/1 and j2_full 1/1 pass; `j1_j2_web_email` passed 9/9 in four runs but failed once in five, J2's first key press after `goto(newestQuoteLink(...))` found no `main` (spec :30 via :58, :85, :261): a quote link re-issued while the emails drain (issuers `app/intake/src/job_texts.rs:554`, `:818`, `app/intake/src/replies.rs:828`, `app/picks/src/service.rs:492`) revokes the one read, and a revoked token gets a bare 404 with no `main` (`app/portals/src/quote_page.rs:555-573`, SEC-037). Fix it in the spec only: before reading the link, wait until the job has no due unfinished task that can issue one, or re-read the newest delivered link when the page answers 404 (bounded retries, each retry logged); never accept a 404 as a pass. Run `j1_j2_web_email.spec.ts` three times in a row, all green, before hand-in. The line budget is 600, the plan maximum (the merged spec is 599 changed lines): stay within it by compacting setup or helper lines (prefer imports from `tests/e2e/j1_full.ts`, `j2_full.ts`, `keyed.ts`); no assertion is removed or weakened."
   },
   {
    "id": "T532",
@@ -37709,91 +37710,6 @@
    "acceptance": "`docs/phase2/e2e-test-site.md` records, for each of J1 to J3, the test-site variant that was run: the release binary has no test-control router, so no clock is advanced (timers shortened only through settings), delivered messages and charges are read from the vendors' sandbox records (their IDs recorded), and steps that need the stand-ins are marked as covered by the `Ci` run instead; J4 is recorded from its stand-in run; every failure is filed, none fixed here (D-491, D-493)."
   },
   {
-   "id": "T298",
-   "slug": "ai-endpoint-client",
-   "title": "adapters: the AI endpoint settings and the real Claude client, the stand-in by default",
-   "goal": "IC-23's first half (D-2065): the app has no AI endpoint setting (the only AI keys are `ASKHAVA_AI_MODEL`, `ASKHAVA_AI_TIMEOUT_SECONDS` and `ASKHAVA_AI_DAILY_CAP`, `app/core/src/settings.rs:159` to `:161`) and its only AI client, `StandInAi` (`app/adapters/src/ai.rs:35`), takes only an `http` base URL on a loopback IP literal and sends the fixed non-key `stand-in`, so the Railway test project cannot reach the real Claude API (AI-009, `BUILD_BRIEF.md:194`). In `app/adapters/src/ai.rs` add, beside `StandInAi`, the AI endpoint settings and one client for the real Claude Messages API, behind the existing `AiAdapter` trait so `ai::api::AdapterTransport` wraps either client unchanged. Settings, read from the same pairs `Settings::from_pairs` took, each key added to `KEYS` in `app/core/src/settings.rs` (shared): `ASKHAVA_ADAPTER_MODE_AI` (`stand_in` or `api`; default `stand_in` in dev, ci and test, `api` in live), `ASKHAVA_AI_BASE_URL` (default `http://127.0.0.1:4010/anthropic`, the stand-in server, in `stand_in` mode and `https://api.anthropic.com` in `api` mode) and `ASKHAVA_AI_API_KEY`. Rules: `stand_in` is refused in live (SEC-032) and takes only an `http` base URL on a loopback IP literal, as `StandInAi::new` does, so T297's fault proxy on a loopback port can stand in front of the stand-in; `api` is refused in dev and ci (AI-009: no real AI key before the Phase 2 Railway test project) and takes only `https://api.anthropic.com` (that scheme and host, port 443, no userinfo, path or query), so no setting can send scrubbed text to another host (AI-001); `api` needs the key and `stand_in` refuses one, except that in live a missing key never stops start-up: the settings then give an AI-off endpoint that names `ASKHAVA_AI_API_KEY` (no client, never a value), so an AI-off launch at Gate C starts and T299 runs every step on the AI-off path with a high alert (overseer's decision, D-2065); so a real key is never configured where only the stand-in may be reached (the stand-in also rejects any `sk-ant-` key, `auth_problem`, `stand_ins/server.py:118`). The key is a `SecretString` read from the app host's secret variables (SEC-001, `BUILD_BRIEF.md:64`): it is sent only as the `x-api-key` header to that one host through `VendorHttp` (no redirects, no proxy from the environment) and never appears in `Debug`, `Display`, an error, a log line, a span or Sentry; every error names the key, never the value. The real client posts only to `/v1/messages`, with the same `anthropic-version` header and idempotency key as `StandInAi` (AI-001, SEC-018). Keep `StandInAi::new` and the tests that call it (`app/adapters/src/tests/ssrf_guard.rs`, not this task's) working unchanged. No test reaches the real API or any non-loopback host (AI-009): the `api` mode is tested through its settings rules, the request it would send checked without leaving the machine (with a fake key sentinel that matches no secret-scanner rule), and the key's redaction. Nothing in the app calls the new client yet: T299 builds it at start-up and calls it from intake (IC-23's second half, D-2065). Update `app/adapters/CLAUDE.md` and the `ai` row of the adapter table in `docs/architecture.md` (`grep -n '(Claude API)' docs/architecture.md`; both shared). The schema it sends is T376's (D-2760). Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): the AI settings-key cite is refreshed (`KEYS`, `app/core/src/settings.rs:159` to `:161`).",
-   "type": "build",
-   "phase": 2,
-   "stage": "6",
-   "module": "adapters",
-   "deps": [
-    "T376",
-    "T127",
-    "T966",
-    "T982"
-   ],
-   "model": "claude-opus-5-5",
-   "effort": "medium",
-   "reviewer_model": "claude-opus-5-5",
-   "review_areas": [
-    "security",
-    "privacy"
-   ],
-   "owns": [
-    "app/adapters/src/ai.rs",
-    "app/adapters/src/tests/ai_endpoint.rs",
-    "app/adapters/src/api.rs",
-    "app/adapters/src/tests/mod.rs",
-    "app/adapters/Cargo.toml",
-    "app/core/src/settings.rs",
-    "Cargo.lock"
-   ],
-   "reads": [
-    "docs/architecture.md",
-    "docs/architecture/02-adapters.md",
-    "docs/architecture/07-adapters.md",
-    "docs/code-docs.md",
-    "docs/spec/ai.md",
-    "docs/spec/security.md",
-    "docs/brains/rust-production.md"
-   ],
-   "requirements": [
-    "AI-001",
-    "AI-009",
-    "SEC-001",
-    "SEC-002",
-    "SEC-032"
-   ],
-   "tests": [
-    "TD-AI-23"
-   ],
-   "decisions": [
-    "D-040",
-    "D-453",
-    "D-2054",
-    "D-2065",
-    "D-2760",
-    "D-5676",
-    "D-6398",
-    "D-6239",
-    "D-6433",
-    "D-6440",
-    "D-6516",
-    "D-6594",
-    "D-6833",
-    "D-7036",
-    "D-7071"
-   ],
-   "cites": [
-    "BUILD_BRIEF.md:194",
-    "BUILD_BRIEF.md:64"
-   ],
-   "budget": {
-    "files": 7,
-    "lines": 400,
-    "context_pct": 35
-   },
-   "checks": [
-    "Ci",
-    "Twin",
-    "Ally"
-   ],
-   "branch": "claude/task/T298-ai-endpoint-client",
-   "prompt": "kit/prompts/T298.md",
-   "acceptance": "TD-AI-23 passes; with no AI keys set, the dev settings give the stand-in client at `http://127.0.0.1:4010/anthropic`; `ASKHAVA_ADAPTER_MODE_AI=api` stops start-up in dev and ci naming the key; live with no key set gives the AI-off endpoint naming `ASKHAVA_AI_API_KEY`, not an error; no test opens a connection to a non-loopback host; every existing `adapters` and `ai` test passes unchanged. D-6398: implementation draft written ahead by ChatGPT (IMPL-F part 1) against main e5a88a5: `docs/handoff/drafts/IMPL-F/T298.patch.txt` (notes `docs/handoff/drafts/IMPL-F/NOTES-part1.md.txt`). The overseer applied T296's and T298's patches together on main 1eaaf54: `askhava-ai` 39, `askhava-adapters` 80 and `askhava-core` 56 tests pass (the new `ai_endpoint` cases among them) and clippy `-D warnings` is clean; `cargo fmt` is still needed (`docs/handoff/drafts/IMPL-F/run-results.txt`). It also needs `app/adapters/src/api.rs` (exports), `app/adapters/src/tests/mod.rs`, `app/adapters/Cargo.toml` plus `Cargo.lock` (`tracing-subscriber`, already a workspace dependency, as a dev-dependency) and the three new setting names in `app/core/src/settings.rs` (`ASKHAVA_ADAPTER_MODE_AI`, `ASKHAVA_AI_BASE_URL`, `ASKHAVA_AI_API_KEY`), now owned; no real network call and no key anywhere. The overseer changed one userinfo test vector in the filed draft from an address-shaped `user@` the API host to `https://api.anthropic.com@example.com`, because `scripts/pii_scan.py` fails any email-shaped string on a non-example domain; keep test vectors pii_scan-clean. A starting point, not proof: confirm the new tests fail on main first, then run every check yourself. D-6516: implementation draft written ahead: `docs/handoff/drafts/STAGE6-A/T298.patch.txt` (notes `NOTES-T298.md.txt`; it adds the dev-dependency `tracing-subscriber` to `Cargo.lock`). Overseer run on main 90ceb774d: askhava-adapters lib 80/80, askhava-core lib 56/56, clippy and fmt clean (`docs/handoff/drafts/IMPL-S/run-results.md`). The goal, acceptance and TD rows win over the draft; correct a test only toward the spec and change only setup, every assertion unchanged (D-6440); a starting point, not proof. D-6594 (ChatGPT AUDIT-3, `docs/handoff/drafts/AUDIT-3/`): current anchors on main: the AI setting keys in `app/core/src/settings.rs` and the real-key guard in `stand_ins/server.py`, by name."
-  },
-  {
    "id": "T137",
    "slug": "real-ai-test",
    "title": "Real AI from the Railway test project, fake data only",
@@ -40875,7 +40791,7 @@
    "id": "T975",
    "slug": "web-chat-challenge-generation",
    "title": "Web chat: atomic identity and code challenge lifecycle (W01\u2013W03)",
-   "goal": "Plan change D-6342 (CR-WEBCHAT, confirmed on main 3cb8aef): Replace timestamp-only pending state with durable per-session purpose/contact/generation, first-successful-send time, expiry, reserved tries and consumed marker, via an additive migration. A live same-contact resend preserves generation, expiry and tries; a new contact or expired/used generation requires a new successful send, never inheriting tries or proof. Claim send state conditionally before provider HTTP; stale send completion must not overwrite a newer challenge, age stop or verified identity; failed/ambiguous first send cannot enable a check. For live resend, preserve prior valid challenge only if it remains valid; serialize competing starts/checks logically without a transaction/row lock across HTTP. Use generation-specific idempotency and fence every completion. Before provider check, atomically reserve one of five tries on the exact unused unexpired successfully-sent challenge, including provider errors and valid final try; keep existing no-provider wrong destination/missing-code behavior and bounded invalid attempts. Use injected clock, ten-minute life (SEC-055/D-2348; W03 vector); store the SID that `send_code` returns on the challenge (a nullable column in this task's `0226` migration); the provider-side TTL and the check-side SID comparison are not checked here (D-6693: there is no TTL setting, and `check_code` in `app/adapters/src/verify.rs` drops the SID; T939 owns the check side, and the real code life goes on the Gate C account checklist); a provider approval for a different purpose/session must never be treated as this generation proof (check same-phone concurrent sessions and upstream purpose binding). Revalidate generation/contact/expiry/age/suppression and consume once in the same transaction as request attachment/open, consent and any effects; failed commit cannot authorize a stale result. Reject or safely return existing coherent result for duplicate checks, never open or attach a second request. Guard all post-code vault reads/writes, opt-out and dispatch against the exact session contact/request identity before effects, including start_again and T901 detached marker; preserve privacy deletion fences and T801/T866 page-only consent. Do not hold row locks across network. Add concurrent checks of last permit and independent sessions; stale responses cannot change the winning contact. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim.",
+   "goal": "Plan change D-6342 (CR-WEBCHAT, confirmed on main 3cb8aef): Replace timestamp-only pending state with durable per-session purpose/contact/generation, first-successful-send time, expiry, reserved tries and consumed marker, via an additive migration. A live same-contact resend preserves generation, expiry and tries; a new contact or expired/used generation requires a new successful send, never inheriting tries or proof. Claim send state conditionally before provider HTTP; stale send completion must not overwrite a newer challenge, age stop or verified identity; failed/ambiguous first send cannot enable a check. For live resend, preserve prior valid challenge only if it remains valid; serialize competing starts/checks logically without a transaction/row lock across HTTP. Use generation-specific idempotency and fence every completion. Before provider check, atomically reserve one of five tries on the exact unused unexpired successfully-sent challenge, including provider errors and valid final try; keep existing no-provider wrong destination/missing-code behavior and bounded invalid attempts. Use injected clock, ten-minute life (SEC-055/D-2348; W03 vector); store the SID that `send_code` returns on the challenge (a nullable column in this task's `0226` migration); the provider-side TTL and the check-side SID comparison are not checked here (D-6693: there is no TTL setting, and `check_code` in `app/adapters/src/verify.rs` drops the SID; T939 owns the check side, and the real code life goes on the Gate C account checklist); a provider approval for a different purpose/session must never be treated as this generation proof (check same-phone concurrent sessions and upstream purpose binding). Revalidate generation/contact/expiry/age/suppression and consume once in the same transaction as request attachment/open, consent and any effects; failed commit cannot authorize a stale result. Reject or safely return existing coherent result for duplicate checks, never open or attach a second request. Guard all post-code vault reads/writes, opt-out and dispatch against the exact session contact/request identity before effects, including start_again and T901 detached marker; preserve privacy deletion fences and T801/T866 page-only consent. Do not hold row locks across network. Add concurrent checks of last permit and independent sessions; stale responses cannot change the winning contact. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim. D-7096 (Fable): generation, contact, expiry, age and consume-once are revalidated in the opening transaction. Suppression is re-read on the bare connection after Verify and before that transaction, because vault reads refuse a transaction (`app/privacy/src/vault.rs:580-587`) and `still_unlisted` must be its first statement (`app/messaging/src/optout.rs:738-740`) while the opener locks homeowner then session (`web_chat.rs:1043-1045`); record the residual window in `docs/decisions.md` and `docs/for-casey-review.md`; do not reorder locks. T975 enforces only local fences (generation, contact, expiry, reservation, stored SID); same-number cross-session or cross-purpose approval closes with T939's SID comparison (D-6693); say so in the decision entry. An unclear send result is a failed send (nothing becomes checkable). Ahead-written draft: `docs/handoff/drafts/IMPL-T975/T975.patch.txt` (notes `NOTES.md` there), written on main 6e4594e: the 15 W01-W03 tests and 3 added W03 tests pass, age_stop_races 20/20, chat_clock 2/2, intake 1037, server 500, clippy, fmt, docs and pii clean; smoke, `cargo sqlx prepare --check`, Twin and Ally not run. A starting point, not proof: re-run every check on the claim's main; its decision placeholder `D-XXXX` takes your own number.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -40941,7 +40857,8 @@
     "D-6440",
     "D-6693",
     "D-6930",
-    "D-7071"
+    "D-7071",
+    "D-7096"
    ],
    "cites": [],
    "budget": {
@@ -40956,7 +40873,7 @@
    ],
    "branch": "claude/task/T975-web-chat-challenge-generation",
    "prompt": "kit/prompts/T975.md",
-   "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w01_identity_race.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w01_identity_race.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w02_try_reservation.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w02_try_reservation.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w03_challenge_lifecycle.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w03_challenge_lifecycle.rs`; all assertions and controls remain, including exact counts. D-6239: unchanged copied lines excluded from budget.lines; all corrections/new test and product lines count. If signatures or fixtures changed upstream, adapt only plumbing, never expected safe outcomes; obtain explicit plan ruling for a real spec conflict. W01\u2013W03: all 15 original cases pass (10 previously red, 5 controls); run barrier races at least three times. Test failed/ambiguous send, provider error, retry after expiry, same-number resend, final correct try/replay, exact expiry boundary and no mixed contact/request state or unauthorized suppression/consent/vault/outbox effects. Prove no new text consent or ordinary SMS on web-only flow; preserve T901 age bar and retention/deletion behavior. Refresh SQLx metadata by repo workflow; migrate populated old rows fail-closed (invalidate unverified legacy challenges; never infer proof). Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded). Run the copied tests unchanged before the fix and record the reds; record any changed baseline result honestly (main 3cb8aef is historical, before T801); do not manufacture a red. If an upstream interface prevents compilation, record that and obtain a bounded plumbing-only adaptation, retaining all safety assertions and controls. D-6342: authoritative migration filename is `migrations/0226_intake_web_chat_challenge.sql`; any other number in this entry is history. D-6930 (Fable, PF10E T975-1; D-6758's rule): carry the SID through a new `CodeStep` method with a provided default body (for example `send_sid`: call `send`, answer `None`), overridden only by `ChatCodes` in `app/server/src/chat_codes.rs`; never change the signature of `CodeStep::send` or of `send_code` (26 fakes implement them). D-7071 (Fable, PF10E T975-2/-3 and unowned tests): (1) Keep the reserved-try count in `intake.web_chat_session.wrong_tries` if the design allows it, so W02/W03 copy unchanged. Only if the count the five-try cap enforces lives elsewhere may the SQL literal inside `tries()` (line 72 of the W02 and W03 drafts) change, to read that same count for the session's current challenge; that query is plumbing. Every `assert_eq!(tries(..), N)`, its N and `no_effects` stay. (2) W01's lock fixture (`waiting` and `w01_send_paused_then_check`, draft lines 136-155) may change which lock it holds and observes only if the unchanged copy fails with 'send did not block' or 'check stalled' after the fix. The replacement must still pause B's send inside `send_code` before its completion write, observed through `pg_blocking_pids` and never a sleep. The `Checked::Verified` assertion, the 10-second watchdogs, `invariant()` and its assertion stay. Record the change and the reason in `docs/decisions.md`. (3) `code_sent_at` stays: NULL until a send succeeds, then the injected `now` of that `send_code` call. New challenge columns are nullable or defaulted. A session with `verified_at`, `contact_id` and `conversation_id` set stays verified for post-code turns, with no consumed marker needed. `app/server/tests/chat_clock.rs` and `tests/integration/tests/age_stop_races.rs` pass unchanged."
+   "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w01_identity_race.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w01_identity_race.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w02_try_reservation.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w02_try_reservation.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w03_challenge_lifecycle.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w03_challenge_lifecycle.rs`; all assertions and controls remain, including exact counts. D-6239: unchanged copied lines excluded from budget.lines; all corrections/new test and product lines count. If signatures or fixtures changed upstream, adapt only plumbing, never expected safe outcomes; obtain explicit plan ruling for a real spec conflict. W01\u2013W03: all 15 original cases pass (historical 3cb8aef: 10 red, 5 controls. On main 6e4594e the unchanged copies give 6 green, 8 red and 1 hang: `w01_check_paused_then_other_send` hangs because a refused relock returns without ending its transaction (`app/intake/src/web_chat.rs:976-979`); a hang counts as red, and `w01_send_paused_then_check` is already green. Run each baseline under a timeout and record the actual result on the claim's main; do not manufacture a red.); run barrier races at least three times. Test failed/ambiguous send, provider error, retry after expiry, same-number resend, final correct try/replay, exact expiry boundary and no mixed contact/request state or unauthorized suppression/consent/vault/outbox effects. Prove no new text consent or ordinary SMS on web-only flow; preserve T901 age bar and retention/deletion behavior. Refresh SQLx metadata by repo workflow; migrate populated old rows fail-closed (invalidate unverified legacy challenges; never infer proof). Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded). Run the copied tests unchanged before the fix and record the reds; record any changed baseline result honestly (main 3cb8aef is historical, before T801); do not manufacture a red. If an upstream interface prevents compilation, record that and obtain a bounded plumbing-only adaptation, retaining all safety assertions and controls. D-6342: authoritative migration filename is `migrations/0226_intake_web_chat_challenge.sql`; any other number in this entry is history. D-6930 (Fable, PF10E T975-1; D-6758's rule): carry the SID through a new `CodeStep` method with a provided default body (for example `send_sid`: call `send`, answer `None`), overridden only by `ChatCodes` in `app/server/src/chat_codes.rs`; never change the signature of `CodeStep::send` or of `send_code` (26 fakes implement them). D-7071 (Fable, PF10E T975-2/-3 and unowned tests): (1) Keep the reserved-try count in `intake.web_chat_session.wrong_tries` if the design allows it, so W02/W03 copy unchanged. Only if the count the five-try cap enforces lives elsewhere may the SQL literal inside `tries()` (line 72 of the W02 and W03 drafts) change, to read that same count for the session's current challenge; that query is plumbing. Every `assert_eq!(tries(..), N)`, its N and `no_effects` stay. (2) W01's lock fixture (`waiting` and `w01_send_paused_then_check`, draft lines 136-155) may change which lock it holds and observes only if the unchanged copy fails with 'send did not block' or 'check stalled' after the fix. The replacement must still pause B's send inside `send_code` before its completion write, observed through `pg_blocking_pids` and never a sleep. The `Checked::Verified` assertion, the 10-second watchdogs, `invariant()` and its assertion stay. Record the change and the reason in `docs/decisions.md`. (3) `code_sent_at` stays: NULL until a send succeeds, then the injected `now` of that `send_code` call. New challenge columns are nullable or defaulted. A session with `verified_at`, `contact_id` and `conversation_id` set stays verified for post-code turns, with no consumed marker needed. `app/server/tests/chat_clock.rs` and `tests/integration/tests/age_stop_races.rs` pass unchanged. D-7096: a test shows an opt-out committed after send and before check is refused, with no request, consent or outbox row."
   },
   {
    "id": "T976",
@@ -66446,61 +66363,6 @@
    "acceptance": "`tests/integration/tests/line_close_generation.rs` (TD-CALL-05, TD-CALL-27) passes against PostgreSQL: a close queued for line A, run after A closed another way and line B opened for the same job, leaves B open and sends B's business no notice; the close queued for B closes B exactly once; a line assigned at `queued_at` or at `queued_at + 5 s` closes and one at `+ 6 s` stays open; a payload with no `queued_at` still closes the job's open line once and a malformed one closes nothing; `tests/integration/tests/line_close_paths.rs` passes unchanged; C08 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6304: ChatGPT wrote this test file ahead (`docs/handoff/drafts/TESTS-CALLS/line_close_generation.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-CALLS/run-results-on-main.txt`: it compiles unchanged, every red fails on its assertion). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T933.md`; read it first; this goal, acceptance and the TD rows win over it. D-6343 (PF-NEXT8N): N10 \u2014 Clarify the existing stale-close assertion, not a new tolerance: B assigned strictly after `queued_at + 5 s` must remain open with no B notice when A's queued close runs; a replacement at or inside the inclusive five-second grace may close under the expressly accepted D-6295 residual (pin a replacement within grace, equality, +5 s and +6 s), with notice only for the row actually closed and dedupe on replay. A genuine B close closes B once; no closed row means no notice. Absent `queued_at` alone retains legacy behavior; explicit null, wrong type, unparseable timestamp and cutoff overflow fail closed as BAD_PAYLOAD with no close/notice. Preserve the existing queue timestamp, dedupe key, public close_line signature and other caller behavior; only the queued handler uses the bounded private-within-crate helper. Keep existing line_close_paths unchanged, no jobs\u2194calls dependency, no direct outbound notice. Evidence: `docs/decisions.md:3188`; `docs/handoff/drafts/TESTS-CALLS/line_close_generation.rs.txt:353\u2013416,421\u2013499`; `tests/integration/tests/line_close_paths.rs:210\u2013220,340\u2013373,400\u2013418,520\u2013546`. Keep all existing assertions and gates; this amendment adds proof and removes none; D-6239 applies to unchanged ahead-test copies. Implementation draft (D-6370, D-6209, D-6239): `docs/handoff/drafts/IMPL-D/T933.patch.txt` is ChatGPT's IMPL-D patch for this task (notes `docs/handoff/drafts/IMPL-D/NOTES-part1.md.txt`), written against main plus T862's branch and the IMPL drafts of its dependencies, so rebase it onto the real dependency code; write your own decision number. Overseer run: line_close_generation 12 passed; clippy clean; run cargo fmt (`docs/handoff/drafts/IMPL-D/run-results-part1.txt`). Check it against the goal, spec and TD rows; the goal and acceptance win over the draft, and correct a test only toward the spec."
   },
   {
-   "id": "T631",
-   "slug": "auto-confirm-fixture-eligible",
-   "title": "tests (harness): auto-confirm's signed-in business gets an Active account and a fresh Active ROC check, before T942's full Confirm check",
-   "goal": "Plan change D-6777 (Fable's GROK-PF8 ruling 2, on the T767 pattern, D-4897): T942 makes auto-confirm run the full Confirm check (`account_confirms`, D-4897's stored ROC check) before `charge_off_session`, and `tests/integration/tests/auto_confirm.rs` makes its `signed_in` business through `create(db, false, ..)` (Pending) with no `licensing.license_check` row on a `plumbing_repair` (ROC) job, so after T942 no charge would be tried and the TD-FEE-30 charge, decline and rerun assertions would fail. This task changes only that fixture: the `signed_in` business gets an Active account and one fresh Active `roc` `licensing.license_check` row: the check comes from `import_roc_list` dated today in Arizona with the fake number Active in `CR-37` (not door_matrix's `R-39`), then `check_license`; `checked_at` is the database clock (D-6798, D-6799); no assertion changes; passes on main. No test name or expected value changes, no test is added or removed, and no file under `app/*/src/` changes. Fake data only.",
-   "type": "harness",
-   "phase": 2,
-   "stage": "6",
-   "module": null,
-   "deps": [
-    "T126",
-    "T127",
-    "T813"
-   ],
-   "model": "claude-opus-5-5",
-   "effort": "medium",
-   "reviewer_model": "claude-opus-5-5",
-   "review_areas": [
-    "harness"
-   ],
-   "owns": [
-    "tests/integration/tests/auto_confirm.rs"
-   ],
-   "reads": [
-    "docs/code-docs.md",
-    "docs/spec/quotes-pick.md",
-    "app/picks/src/confirm.rs",
-    "app/licensing/src/own_record.rs"
-   ],
-   "requirements": [
-    "PICK-020"
-   ],
-   "tests": [],
-   "decisions": [
-    "D-6777",
-    "D-4897",
-    "D-6798",
-    "D-6799",
-    "D-6808"
-   ],
-   "cites": [],
-   "budget": {
-    "files": 1,
-    "lines": 80,
-    "context_pct": 12
-   },
-   "checks": [
-    "Ci",
-    "Twin",
-    "Ally"
-   ],
-   "branch": "claude/task/T631-auto-confirm-fixture-eligible",
-   "prompt": "kit/prompts/T631.md",
-   "acceptance": "`cargo test -p askhava-integration --test auto_confirm` passes on `main` with no assertion changed (the diff shows fixture lines only); the `signed_in` business has an Active account and one fresh Active `roc` `licensing.license_check` row; the latest ROC list holds a class covering the job (D-6798); full Ci, Twin and Ally pass. T942 depends on this task. D-6808: start from ChatGPT's IMPL-BH patch (`docs/handoff/drafts/IMPL-BH/T631.patch.txt`). On main 4267231 all 14 `auto_confirm` cases pass with it, and fmt and clippy are clean (`docs/handoff/drafts/IMPL-BH/run-results.md`). Check that the class comes from an imported ROC list and that no assertion changed, then run the hand-in checks."
-  },
-  {
    "id": "T942",
    "slug": "current-quote-eligibility",
    "title": "quotes and picks: current trade eligibility and lawful handyman Confirm",
@@ -68563,7 +68425,9 @@
     "T842",
     "T844",
     "T845",
-    "T809"
+    "T809",
+    "T631",
+    "T298"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -68602,7 +68466,8 @@
     "D-7053",
     "D-7070",
     "D-7087",
-    "D-7088"
+    "D-7088",
+    "D-7095"
    ],
    "cites": [],
    "budget": {
@@ -69579,7 +69444,7 @@
    "id": "T818",
    "slug": "biz-046-article",
    "title": "BIZ-046 consent text: \"a Laftly masked number\", not \"an\" (rename leftover, D-7035)",
-   "goal": "Plan change D-7035 (Fable, from `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`, item B6). The business consent and portal text read \"calling on an Laftly masked number\": `an {name}` in `app/businesses/src/consent.rs:438` and the portal copy at `app/server/src/business_portal.rs:405`, pinned by `tests/integration/tests/business_consent.rs:395`, with the same wording in `docs/spec/businesses.md` (BIZ-046, and check BIZ-039, BIZ-047). It is a leftover of the brand rename (D-3347), not a legal choice. First grep the whole repo for \"an Laftly\" and `an {name}`/`an {brand` outside `sources/`, `kit/` and `docs/handoff/` and list every hit in the decision. Change the article only (\"an\" to \"a\") in those files; the only assertion change is that one word, by this spec decision (CLAUDE.md rule 6). If the consent text carries a stored version or hash that a word change must bump, follow the spec's versioning rule within these files, else stop with a `PLAN GAP:`. Leave WEB-012's \"an Laftly page\" in `docs/spec/website.md` for stage 6 and log it. Update `docs/decisions.md`. Fake data only.",
+   "goal": "Plan change D-7035 (Fable, from `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`, item B6). The business consent and portal text read \"calling on an Laftly masked number\": `an {name}` in `app/businesses/src/consent.rs:438` and the portal copy at `app/portals/src/business_portal.rs:405`, pinned by `tests/integration/tests/business_consent.rs:395`, with the same wording in `docs/spec/businesses.md` (BIZ-046, and check BIZ-039, BIZ-047). It is a leftover of the brand rename (D-3347), not a legal choice. First grep the whole repo for \"an Laftly\" and `an {name}`/`an {brand` outside `sources/`, `kit/` and `docs/handoff/` and list every hit in the decision. Change the article only (\"an\" to \"a\") in those files; the only assertion change is that one word, by this spec decision (CLAUDE.md rule 6). If the consent text carries a stored version or hash that a word change must bump, follow the spec's versioning rule within these files, else stop with a `PLAN GAP:`. Leave WEB-012's \"an Laftly page\" in `docs/spec/website.md` for stage 6 and log it. Update `docs/decisions.md`. Fake data only.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -69590,7 +69455,12 @@
     "T668",
     "T782",
     "T896",
-    "T930"
+    "T930",
+    "T813",
+    "T483",
+    "T812",
+    "T199",
+    "T423"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -69601,9 +69471,10 @@
    ],
    "owns": [
     "app/businesses/src/consent.rs",
-    "app/server/src/business_portal.rs",
+    "app/portals/src/business_portal.rs",
     "tests/integration/tests/business_consent.rs",
-    "docs/spec/businesses.md"
+    "docs/spec/businesses.md",
+    "tests/integration/tests/no_business_calls.rs"
    ],
    "reads": [
     "docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md",
@@ -69615,11 +69486,12 @@
    ],
    "tests": [],
    "decisions": [
-    "D-7035"
+    "D-7035",
+    "D-7095"
    ],
    "cites": [],
    "budget": {
-    "files": 4,
+    "files": 5,
     "lines": 30,
     "context_pct": 28
    },
@@ -69630,7 +69502,7 @@
    ],
    "branch": "claude/task/T818-biz-046-article",
    "prompt": "kit/prompts/T818.md",
-   "acceptance": "Zero \"an Laftly\" hits in the owned files; the only test change is the article; cargo tests for businesses, server and integration green; clippy and fmt clean; decision logged with the grep list."
+   "acceptance": "Zero \"an Laftly\" hits in the owned files; the only test change is the article; cargo tests for businesses, server and integration green; clippy and fmt clean; decision logged with the grep list. D-7095 (attempt 1 PLAN GAP, reviewer-confirmed, re-checked by a pre-claim audit): the portal copy \"calling on an {name}\" is at `app/portals/src/business_portal.rs:405` (now owned, in place of `app/server/src/business_portal.rs`, which has no such text) and the vCard NOTE pins it at `tests/integration/tests/no_business_calls.rs:219` (now owned; change only that string to the new article). No other line changes in either file."
   },
   {
    "id": "T842",
@@ -70050,7 +69922,8 @@
     "D-7087",
     "D-6873",
     "D-6875",
-    "D-6876"
+    "D-6876",
+    "D-7095"
    ],
    "cites": [],
    "budget": {
@@ -70065,7 +69938,7 @@
    ],
    "branch": "claude/task/T845-journey-proof-bare-seven",
    "prompt": "kit/prompts/T845.md",
-   "acceptance": "Items 1-4 applied and nothing else; the new controls fail before the change and pass after; every existing `journey_proof.spec.ts` test passes unchanged; tsc and eslint clean. The Opus reviewer explicitly confirms the one given-up form (bare 7 digits glued to unrelated digits inside one value) and that every other detection D-6873 to D-6876 recorded still holds."
+   "acceptance": "Items 1-4 applied and nothing else; the nanosecond control fails on the unpatched helper and passes after; the hex, `85550199` and `285550199` controls fail with item 1 alone and pass with items 1-4 (they already throw on main through the plain match) - show both; every existing `journey_proof.spec.ts` test passes unchanged; tsc and eslint clean. The Opus reviewer explicitly confirms the one given-up form (bare 7 digits glued to unrelated digits inside one value) and that every other detection D-6873 to D-6876 recorded still holds."
   },
   {
    "id": "T809",
@@ -70093,7 +69966,8 @@
     "T594",
     "T609",
     "T644",
-    "T763"
+    "T763",
+    "T116"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -70106,7 +69980,8 @@
    "owns": [
     "app/site/templates/request.html",
     "app/site/src/chat.rs",
-    "tests/e2e/web_chat.spec.ts"
+    "tests/e2e/web_chat.spec.ts",
+    "scripts/build_stage05.py"
    ],
    "reads": [
     "docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md",
@@ -70123,11 +69998,12 @@
    "decisions": [
     "D-7035",
     "D-7053",
-    "D-7088"
+    "D-7088",
+    "D-7095"
    ],
    "cites": [],
    "budget": {
-    "files": 3,
+    "files": 4,
     "lines": 40,
     "context_pct": 17
    },
@@ -70138,7 +70014,146 @@
    ],
    "branch": "claude/task/T809-request-consent-order",
    "prompt": "kit/prompts/T809.md",
-   "acceptance": "Diff is a pure move of the two blocks; both consent strings byte-identical; listed specs and Ally green with no test changed; decision and for-casey-review lines added. D-7088: only the two named order checks change, each to the new order with every other assertion intact; both consent strings byte-identical; the Opus reviewer checks consent text is unchanged and still above the chat box (CON-025)."
+   "acceptance": "Diff is a pure move of the two blocks; both consent strings byte-identical; listed specs and Ally green with no test changed; decision and for-casey-review lines added. D-7088: only the two named order checks change, each to the new order with every other assertion intact; both consent strings byte-identical; the Opus reviewer checks consent text is unchanged and still above the chat box (CON-025). D-7095: read \"no test changed\" as \"no test changed beyond the two D-7088 order checks\". `scripts/build_stage05.py:156-157` rebuilds the Stage 0.5 `/request` page with the Spanish block first; swap those two `keep` entries so it also puts English first (a locked file: rewrite `kit/plan.lock` with your decision entry) and run `python3 -m pytest tests/docs/test_stage05.py`."
+  },
+  {
+   "id": "T631",
+   "slug": "auto-confirm-fixture-eligible",
+   "title": "tests (harness): auto-confirm's signed-in business gets an Active account and a fresh Active ROC check, before T942's full Confirm check",
+   "goal": "Plan change D-6777 (Fable's GROK-PF8 ruling 2, on the T767 pattern, D-4897): T942 makes auto-confirm run the full Confirm check (`account_confirms`, D-4897's stored ROC check) before `charge_off_session`, and `tests/integration/tests/auto_confirm.rs` makes its `signed_in` business through `create(db, false, ..)` (Pending) with no `licensing.license_check` row on a `plumbing_repair` (ROC) job, so after T942 no charge would be tried and the TD-FEE-30 charge, decline and rerun assertions would fail. This task changes only that fixture: the `signed_in` business gets an Active account and one fresh Active `roc` `licensing.license_check` row: the check comes from `import_roc_list` dated today in Arizona with the fake number Active in `CR-37` (not door_matrix's `R-39`), then `check_license`; `checked_at` is the database clock (D-6798, D-6799); no assertion changes; passes on main. No test name or expected value changes, no test is added or removed, and no file under `app/*/src/` changes. Fake data only.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T813"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "tests/integration/tests/auto_confirm.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/quotes-pick.md",
+    "app/picks/src/confirm.rs",
+    "app/licensing/src/own_record.rs"
+   ],
+   "requirements": [
+    "PICK-020"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6777",
+    "D-4897",
+    "D-6798",
+    "D-6799",
+    "D-6808",
+    "D-7095"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 1,
+    "lines": 80,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T631-auto-confirm-fixture-eligible",
+   "prompt": "kit/prompts/T631.md",
+   "acceptance": "`cargo test -p askhava-integration --test auto_confirm` passes on `main` with no assertion changed (the diff shows fixture lines only); the `signed_in` business has an Active account and one fresh Active `roc` `licensing.license_check` row; the latest ROC list holds a class covering the job (D-6798); full Ci, Twin and Ally pass. T942 depends on this task. D-6808: start from ChatGPT's IMPL-BH patch (`docs/handoff/drafts/IMPL-BH/T631.patch.txt`). On main 4267231 all 14 `auto_confirm` cases pass with it, and fmt and clippy are clean (`docs/handoff/drafts/IMPL-BH/run-results.md`). Check that the class comes from an imported ROC list and that no assertion changed, then run the hand-in checks."
+  },
+  {
+   "id": "T298",
+   "slug": "ai-endpoint-client",
+   "title": "adapters: the AI endpoint settings and the real Claude client, the stand-in by default",
+   "goal": "IC-23's first half (D-2065): the app has no AI endpoint setting (the only AI keys are `ASKHAVA_AI_MODEL`, `ASKHAVA_AI_TIMEOUT_SECONDS` and `ASKHAVA_AI_DAILY_CAP`, `app/core/src/settings.rs:159` to `:161`) and its only AI client, `StandInAi` (`app/adapters/src/ai.rs:35`), takes only an `http` base URL on a loopback IP literal and sends the fixed non-key `stand-in`, so the Railway test project cannot reach the real Claude API (AI-009, `BUILD_BRIEF.md:194`). In `app/adapters/src/ai.rs` add, beside `StandInAi`, the AI endpoint settings and one client for the real Claude Messages API, behind the existing `AiAdapter` trait so `ai::api::AdapterTransport` wraps either client unchanged. Settings, read from the same pairs `Settings::from_pairs` took, each key added to `KEYS` in `app/core/src/settings.rs` (shared): `ASKHAVA_ADAPTER_MODE_AI` (`stand_in` or `api`; default `stand_in` in dev, ci and test, `api` in live), `ASKHAVA_AI_BASE_URL` (default `http://127.0.0.1:4010/anthropic`, the stand-in server, in `stand_in` mode and `https://api.anthropic.com` in `api` mode) and `ASKHAVA_AI_API_KEY`. Rules: `stand_in` is refused in live (SEC-032) and takes only an `http` base URL on a loopback IP literal, as `StandInAi::new` does, so T297's fault proxy on a loopback port can stand in front of the stand-in; `api` is refused in dev and ci (AI-009: no real AI key before the Phase 2 Railway test project) and takes only `https://api.anthropic.com` (that scheme and host, port 443, no userinfo, path or query), so no setting can send scrubbed text to another host (AI-001); `api` needs the key and `stand_in` refuses one, except that in live a missing key never stops start-up: the settings then give an AI-off endpoint that names `ASKHAVA_AI_API_KEY` (no client, never a value), so an AI-off launch at Gate C starts and T299 runs every step on the AI-off path with a high alert (overseer's decision, D-2065); so a real key is never configured where only the stand-in may be reached (the stand-in also rejects any `sk-ant-` key, `auth_problem`, `stand_ins/server.py:118`). The key is a `SecretString` read from the app host's secret variables (SEC-001, `BUILD_BRIEF.md:64`): it is sent only as the `x-api-key` header to that one host through `VendorHttp` (no redirects, no proxy from the environment) and never appears in `Debug`, `Display`, an error, a log line, a span or Sentry; every error names the key, never the value. The real client posts only to `/v1/messages`, with the same `anthropic-version` header and idempotency key as `StandInAi` (AI-001, SEC-018). Keep `StandInAi::new` and the tests that call it (`app/adapters/src/tests/ssrf_guard.rs`, not this task's) working unchanged. No test reaches the real API or any non-loopback host (AI-009): the `api` mode is tested through its settings rules, the request it would send checked without leaving the machine (with a fake key sentinel that matches no secret-scanner rule), and the key's redaction. Nothing in the app calls the new client yet: T299 builds it at start-up and calls it from intake (IC-23's second half, D-2065). Update `app/adapters/CLAUDE.md` and the `ai` row of the adapter table in `docs/architecture.md` (`grep -n '(Claude API)' docs/architecture.md`; both shared). The schema it sends is T376's (D-2760). Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): the AI settings-key cite is refreshed (`KEYS`, `app/core/src/settings.rs:159` to `:161`).",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "adapters",
+   "deps": [
+    "T376",
+    "T966",
+    "T982"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security",
+    "privacy"
+   ],
+   "owns": [
+    "app/adapters/src/ai.rs",
+    "app/adapters/src/tests/ai_endpoint.rs",
+    "app/adapters/src/api.rs",
+    "app/adapters/src/tests/mod.rs",
+    "app/adapters/Cargo.toml",
+    "app/core/src/settings.rs",
+    "Cargo.lock"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/07-adapters.md",
+    "docs/code-docs.md",
+    "docs/spec/ai.md",
+    "docs/spec/security.md",
+    "docs/brains/rust-production.md"
+   ],
+   "requirements": [
+    "AI-001",
+    "AI-009",
+    "SEC-001",
+    "SEC-002",
+    "SEC-032"
+   ],
+   "tests": [
+    "TD-AI-23"
+   ],
+   "decisions": [
+    "D-040",
+    "D-453",
+    "D-2054",
+    "D-2065",
+    "D-2760",
+    "D-5676",
+    "D-6398",
+    "D-6239",
+    "D-6433",
+    "D-6440",
+    "D-6516",
+    "D-6594",
+    "D-6833",
+    "D-7036",
+    "D-7071",
+    "D-7095"
+   ],
+   "cites": [
+    "BUILD_BRIEF.md:194",
+    "BUILD_BRIEF.md:64"
+   ],
+   "budget": {
+    "files": 7,
+    "lines": 400,
+    "context_pct": 35
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T298-ai-endpoint-client",
+   "prompt": "kit/prompts/T298.md",
+   "acceptance": "TD-AI-23 passes; with no AI keys set, the dev settings give the stand-in client at `http://127.0.0.1:4010/anthropic`; `ASKHAVA_ADAPTER_MODE_AI=api` stops start-up in dev and ci naming the key; live with no key set gives the AI-off endpoint naming `ASKHAVA_AI_API_KEY`, not an error; no test opens a connection to a non-loopback host; every existing `adapters` and `ai` test passes unchanged. D-6398: implementation draft written ahead by ChatGPT (IMPL-F part 1) against main e5a88a5: `docs/handoff/drafts/IMPL-F/T298.patch.txt` (notes `docs/handoff/drafts/IMPL-F/NOTES-part1.md.txt`). The overseer applied T296's and T298's patches together on main 1eaaf54: `askhava-ai` 39, `askhava-adapters` 80 and `askhava-core` 56 tests pass (the new `ai_endpoint` cases among them) and clippy `-D warnings` is clean; `cargo fmt` is still needed (`docs/handoff/drafts/IMPL-F/run-results.txt`). It also needs `app/adapters/src/api.rs` (exports), `app/adapters/src/tests/mod.rs`, `app/adapters/Cargo.toml` plus `Cargo.lock` (`tracing-subscriber`, already a workspace dependency, as a dev-dependency) and the three new setting names in `app/core/src/settings.rs` (`ASKHAVA_ADAPTER_MODE_AI`, `ASKHAVA_AI_BASE_URL`, `ASKHAVA_AI_API_KEY`), now owned; no real network call and no key anywhere. The overseer changed one userinfo test vector in the filed draft from an address-shaped `user@` the API host to `https://api.anthropic.com@example.com`, because `scripts/pii_scan.py` fails any email-shaped string on a non-example domain; keep test vectors pii_scan-clean. A starting point, not proof: confirm the new tests fail on main first, then run every check yourself. D-6516: implementation draft written ahead: `docs/handoff/drafts/STAGE6-A/T298.patch.txt` (notes `NOTES-T298.md.txt`; it adds the dev-dependency `tracing-subscriber` to `Cargo.lock`). Overseer run on main 90ceb774d: askhava-adapters lib 80/80, askhava-core lib 56/56, clippy and fmt clean (`docs/handoff/drafts/IMPL-S/run-results.md`). The goal, acceptance and TD rows win over the draft; correct a test only toward the spec and change only setup, every assertion unchanged (D-6440); a starting point, not proof. D-6594 (ChatGPT AUDIT-3, `docs/handoff/drafts/AUDIT-3/`): current anchors on main: the AI setting keys in `app/core/src/settings.rs` and the real-key guard in `stand_ins/server.py`, by name."
   }
  ]
 }

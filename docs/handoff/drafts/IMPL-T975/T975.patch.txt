@@ -1,0 +1,1813 @@
+diff --git a/.sqlx/query-118c94fe611a6af6e313bedced11500e81aa408e734bc8da9107565df665a658.json b/.sqlx/query-118c94fe611a6af6e313bedced11500e81aa408e734bc8da9107565df665a658.json
+new file mode 100644
+index 00000000..890e2e2d
+--- /dev/null
++++ b/.sqlx/query-118c94fe611a6af6e313bedced11500e81aa408e734bc8da9107565df665a658.json
+@@ -0,0 +1,25 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT EXISTS (SELECT 1 FROM intake.web_chat_session WHERE id = $1 AND code_generation = $2 AND code_sent_at IS NOT NULL AND code_used_at IS NULL AND code_expires_at > $3) AS \"live!\"",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "live!",
++        "type_info": "Bool",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid",
++        "Int4",
++        "Timestamptz"
++      ]
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "118c94fe611a6af6e313bedced11500e81aa408e734bc8da9107565df665a658"
++}
+diff --git a/.sqlx/query-13c1dc9fe3f9f9b1f2b0f8288159f84b3a1fc1870dff99ad64312c9498b01828.json b/.sqlx/query-13c1dc9fe3f9f9b1f2b0f8288159f84b3a1fc1870dff99ad64312c9498b01828.json
+new file mode 100644
+index 00000000..59a4675e
+--- /dev/null
++++ b/.sqlx/query-13c1dc9fe3f9f9b1f2b0f8288159f84b3a1fc1870dff99ad64312c9498b01828.json
+@@ -0,0 +1,37 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT code_generation, (contact_id = $2 AND code_sent_at IS NOT NULL AND code_used_at IS NULL AND code_expires_at > $3) IS TRUE AS \"live!\" FROM intake.web_chat_session WHERE id = $1 AND NOT age_stopped AND conversation_id IS NULL AND verified_at IS NULL FOR UPDATE",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "code_generation",
++        "type_info": "Int4",
++        "origin": {
++          "Table": {
++            "table": "intake.web_chat_session",
++            "name": "code_generation"
++          }
++        }
++      },
++      {
++        "ordinal": 1,
++        "name": "live!",
++        "type_info": "Bool",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid",
++        "Uuid",
++        "Timestamptz"
++      ]
++    },
++    "nullable": [
++      false,
++      null
++    ]
++  },
++  "hash": "13c1dc9fe3f9f9b1f2b0f8288159f84b3a1fc1870dff99ad64312c9498b01828"
++}
+diff --git a/.sqlx/query-026d449fe6e742fd6f4b979f875cc2797e56febd6b20f5e658a166d1ef0af354.json b/.sqlx/query-3157f86e08942612b76111f8661cd2d7666620f14bd19334e69fffe14a581b03.json
+similarity index 82%
+rename from .sqlx/query-026d449fe6e742fd6f4b979f875cc2797e56febd6b20f5e658a166d1ef0af354.json
+rename to .sqlx/query-3157f86e08942612b76111f8661cd2d7666620f14bd19334e69fffe14a581b03.json
+index ff9ccc30..688e4480 100644
+--- a/.sqlx/query-026d449fe6e742fd6f4b979f875cc2797e56febd6b20f5e658a166d1ef0af354.json
++++ b/.sqlx/query-3157f86e08942612b76111f8661cd2d7666620f14bd19334e69fffe14a581b03.json
+@@ -1,6 +1,6 @@
+ {
+   "db_name": "PostgreSQL",
+-  "query": "SELECT id, request_source, first_message_id, contact_id, wrong_tries, conversation_id, language, age_stopped, code_sent_at IS NOT NULL AS \"sent!\" FROM intake.web_chat_session WHERE key_digest = $1",
++  "query": "SELECT id, request_source, first_message_id, contact_id, wrong_tries, conversation_id, language, age_stopped, code_generation, code_sent_at IS NOT NULL AS \"sent!\" FROM intake.web_chat_session WHERE key_digest = $1",
+   "describe": {
+     "columns": [
+       {
+@@ -93,6 +93,17 @@
+       },
+       {
+         "ordinal": 8,
++        "name": "code_generation",
++        "type_info": "Int4",
++        "origin": {
++          "Table": {
++            "table": "intake.web_chat_session",
++            "name": "code_generation"
++          }
++        }
++      },
++      {
++        "ordinal": 9,
+         "name": "sent!",
+         "type_info": "Bool",
+         "origin": "Expression"
+@@ -112,8 +123,9 @@
+       true,
+       true,
+       false,
++      false,
+       null
+     ]
+   },
+-  "hash": "026d449fe6e742fd6f4b979f875cc2797e56febd6b20f5e658a166d1ef0af354"
++  "hash": "3157f86e08942612b76111f8661cd2d7666620f14bd19334e69fffe14a581b03"
+ }
+diff --git a/.sqlx/query-5fe1fa2dd01ed9aebd4f299f32e94d35179d104110b3c0586271c209a990c57d.json b/.sqlx/query-5fe1fa2dd01ed9aebd4f299f32e94d35179d104110b3c0586271c209a990c57d.json
+deleted file mode 100644
+index f89d6f84..00000000
+--- a/.sqlx/query-5fe1fa2dd01ed9aebd4f299f32e94d35179d104110b3c0586271c209a990c57d.json
++++ /dev/null
+@@ -1,16 +0,0 @@
+-{
+-  "db_name": "PostgreSQL",
+-  "query": "UPDATE intake.web_chat_session SET contact_id = $2, code_sent_at = $3 WHERE id = $1 AND NOT age_stopped AND conversation_id IS NULL",
+-  "describe": {
+-    "columns": [],
+-    "parameters": {
+-      "Left": [
+-        "Uuid",
+-        "Uuid",
+-        "Timestamptz"
+-      ]
+-    },
+-    "nullable": []
+-  },
+-  "hash": "5fe1fa2dd01ed9aebd4f299f32e94d35179d104110b3c0586271c209a990c57d"
+-}
+diff --git a/.sqlx/query-627fc587f300df00cda2a0835a04a6669995d8b06a96fb027ce5265eb377cf2b.json b/.sqlx/query-627fc587f300df00cda2a0835a04a6669995d8b06a96fb027ce5265eb377cf2b.json
+new file mode 100644
+index 00000000..68371859
+--- /dev/null
++++ b/.sqlx/query-627fc587f300df00cda2a0835a04a6669995d8b06a96fb027ce5265eb377cf2b.json
+@@ -0,0 +1,29 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "UPDATE intake.web_chat_session SET contact_id = $2, code_generation = code_generation + 1, code_sent_at = NULL, code_expires_at = NULL, code_sid = NULL, code_used_at = NULL, wrong_tries = 0 WHERE id = $1 RETURNING code_generation",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "code_generation",
++        "type_info": "Int4",
++        "origin": {
++          "Table": {
++            "table": "intake.web_chat_session",
++            "name": "code_generation"
++          }
++        }
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid",
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      false
++    ]
++  },
++  "hash": "627fc587f300df00cda2a0835a04a6669995d8b06a96fb027ce5265eb377cf2b"
++}
+diff --git a/.sqlx/query-73c191c099f5e60d41a09fc3d9c476797c4e4c5ad5fecf88c397fdbaf6e879ba.json b/.sqlx/query-73c191c099f5e60d41a09fc3d9c476797c4e4c5ad5fecf88c397fdbaf6e879ba.json
+new file mode 100644
+index 00000000..2af157f8
+--- /dev/null
++++ b/.sqlx/query-73c191c099f5e60d41a09fc3d9c476797c4e4c5ad5fecf88c397fdbaf6e879ba.json
+@@ -0,0 +1,19 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "UPDATE intake.web_chat_session SET code_sent_at = COALESCE(code_sent_at, $4), code_expires_at = COALESCE(code_expires_at, $5), code_sid = COALESCE($6, code_sid) WHERE id = $1 AND code_generation = $2 AND contact_id = $3 AND code_used_at IS NULL AND NOT age_stopped AND conversation_id IS NULL AND verified_at IS NULL",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Uuid",
++        "Int4",
++        "Uuid",
++        "Timestamptz",
++        "Timestamptz",
++        "Text"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "73c191c099f5e60d41a09fc3d9c476797c4e4c5ad5fecf88c397fdbaf6e879ba"
++}
+diff --git a/.sqlx/query-b720a8957d4e45bd09f74c6a553818a57b1a496edc33e5152b8e4cb17e5314f7.json b/.sqlx/query-7764c574dbe011e87ca2e3a00ee3cae1fd5ee078e22119e796debf5b534820a8.json
+similarity index 52%
+rename from .sqlx/query-b720a8957d4e45bd09f74c6a553818a57b1a496edc33e5152b8e4cb17e5314f7.json
+rename to .sqlx/query-7764c574dbe011e87ca2e3a00ee3cae1fd5ee078e22119e796debf5b534820a8.json
+index 7e11c936..342e52d6 100644
+--- a/.sqlx/query-b720a8957d4e45bd09f74c6a553818a57b1a496edc33e5152b8e4cb17e5314f7.json
++++ b/.sqlx/query-7764c574dbe011e87ca2e3a00ee3cae1fd5ee078e22119e796debf5b534820a8.json
+@@ -1,6 +1,6 @@
+ {
+   "db_name": "PostgreSQL",
+-  "query": "UPDATE intake.web_chat_session SET age_stopped = true, contact_id = NULL, conversation_id = NULL, first_message_id = NULL, code_sent_at = NULL, verified_at = NULL, wrong_tries = 0 WHERE id = $1",
++  "query": "UPDATE intake.web_chat_session SET age_stopped = true, contact_id = NULL, conversation_id = NULL, first_message_id = NULL, code_sent_at = NULL, verified_at = NULL, wrong_tries = 0, code_generation = code_generation + 1, code_expires_at = NULL, code_sid = NULL, code_used_at = NULL WHERE id = $1",
+   "describe": {
+     "columns": [],
+     "parameters": {
+@@ -10,5 +10,5 @@
+     },
+     "nullable": []
+   },
+-  "hash": "b720a8957d4e45bd09f74c6a553818a57b1a496edc33e5152b8e4cb17e5314f7"
++  "hash": "7764c574dbe011e87ca2e3a00ee3cae1fd5ee078e22119e796debf5b534820a8"
+ }
+diff --git a/.sqlx/query-92212f1a3c396b4ac2a9caad75c4270363873440f6b30892b870181f97a8a138.json b/.sqlx/query-92212f1a3c396b4ac2a9caad75c4270363873440f6b30892b870181f97a8a138.json
+new file mode 100644
+index 00000000..ff249111
+--- /dev/null
++++ b/.sqlx/query-92212f1a3c396b4ac2a9caad75c4270363873440f6b30892b870181f97a8a138.json
+@@ -0,0 +1,18 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "UPDATE intake.web_chat_session SET wrong_tries = wrong_tries + 1 WHERE id = $1 AND code_generation = $2 AND contact_id = $3 AND code_sent_at IS NOT NULL AND code_used_at IS NULL AND code_expires_at > $4 AND wrong_tries < $5 AND NOT age_stopped AND conversation_id IS NULL",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Uuid",
++        "Int4",
++        "Uuid",
++        "Timestamptz",
++        "Int4"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "92212f1a3c396b4ac2a9caad75c4270363873440f6b30892b870181f97a8a138"
++}
+diff --git a/.sqlx/query-3f3d9801b0090b1320e161cf7956914fefd59a5e819052f64ac1a5384085306b.json b/.sqlx/query-b9ab145064371170a98263fef24d07bfb34cbe43f20797bc1b52e5301ca7fffd.json
+similarity index 53%
+rename from .sqlx/query-3f3d9801b0090b1320e161cf7956914fefd59a5e819052f64ac1a5384085306b.json
+rename to .sqlx/query-b9ab145064371170a98263fef24d07bfb34cbe43f20797bc1b52e5301ca7fffd.json
+index 725ea04b..963d67cf 100644
+--- a/.sqlx/query-3f3d9801b0090b1320e161cf7956914fefd59a5e819052f64ac1a5384085306b.json
++++ b/.sqlx/query-b9ab145064371170a98263fef24d07bfb34cbe43f20797bc1b52e5301ca7fffd.json
+@@ -1,16 +1,17 @@
+ {
+   "db_name": "PostgreSQL",
+-  "query": "UPDATE intake.web_chat_session SET verified_at = $2, conversation_id = $3 WHERE id = $1",
++  "query": "UPDATE intake.web_chat_session SET verified_at = $2, conversation_id = $3, code_used_at = $2 WHERE id = $1 AND code_generation = $4 AND code_used_at IS NULL",
+   "describe": {
+     "columns": [],
+     "parameters": {
+       "Left": [
+         "Uuid",
+         "Timestamptz",
+-        "Uuid"
++        "Uuid",
++        "Int4"
+       ]
+     },
+     "nullable": []
+   },
+-  "hash": "3f3d9801b0090b1320e161cf7956914fefd59a5e819052f64ac1a5384085306b"
++  "hash": "b9ab145064371170a98263fef24d07bfb34cbe43f20797bc1b52e5301ca7fffd"
+ }
+diff --git a/.sqlx/query-1ca5432383ec2be17af4fa19496bcf899a53a1e2d258cf268e72f70ea653b6f3.json b/.sqlx/query-bdf69dd06b2202e0cd62d58dca9e8e645b408925729fb6d8726299ea5b570fb0.json
+similarity index 53%
+rename from .sqlx/query-1ca5432383ec2be17af4fa19496bcf899a53a1e2d258cf268e72f70ea653b6f3.json
+rename to .sqlx/query-bdf69dd06b2202e0cd62d58dca9e8e645b408925729fb6d8726299ea5b570fb0.json
+index 86aabd54..382bdc6d 100644
+--- a/.sqlx/query-1ca5432383ec2be17af4fa19496bcf899a53a1e2d258cf268e72f70ea653b6f3.json
++++ b/.sqlx/query-bdf69dd06b2202e0cd62d58dca9e8e645b408925729fb6d8726299ea5b570fb0.json
+@@ -1,14 +1,15 @@
+ {
+   "db_name": "PostgreSQL",
+-  "query": "UPDATE intake.web_chat_session SET wrong_tries = wrong_tries + 1 WHERE id = $1 AND NOT age_stopped",
++  "query": "UPDATE intake.web_chat_session SET wrong_tries = wrong_tries + 1 WHERE id = $1 AND NOT age_stopped AND wrong_tries < $2",
+   "describe": {
+     "columns": [],
+     "parameters": {
+       "Left": [
+-        "Uuid"
++        "Uuid",
++        "Int4"
+       ]
+     },
+     "nullable": []
+   },
+-  "hash": "1ca5432383ec2be17af4fa19496bcf899a53a1e2d258cf268e72f70ea653b6f3"
++  "hash": "bdf69dd06b2202e0cd62d58dca9e8e645b408925729fb6d8726299ea5b570fb0"
+ }
+diff --git a/.sqlx/query-fc02b5eb5a4420602a4fa4f4c7873c1e49c89c2b883153858a3980b28dbcffc6.json b/.sqlx/query-f1349134ceecab0e4d2b19022953bddd599471ec576d021d647eb6bbf88cac6d.json
+similarity index 55%
+rename from .sqlx/query-fc02b5eb5a4420602a4fa4f4c7873c1e49c89c2b883153858a3980b28dbcffc6.json
+rename to .sqlx/query-f1349134ceecab0e4d2b19022953bddd599471ec576d021d647eb6bbf88cac6d.json
+index d416c8f8..ea719c0b 100644
+--- a/.sqlx/query-fc02b5eb5a4420602a4fa4f4c7873c1e49c89c2b883153858a3980b28dbcffc6.json
++++ b/.sqlx/query-f1349134ceecab0e4d2b19022953bddd599471ec576d021d647eb6bbf88cac6d.json
+@@ -1,6 +1,6 @@
+ {
+   "db_name": "PostgreSQL",
+-  "query": "UPDATE intake.web_chat_session SET first_message_id = $2, contact_id = NULL, code_sent_at = NULL, wrong_tries = 0, verified_at = NULL, conversation_id = NULL, language = $3 WHERE id = $1",
++  "query": "UPDATE intake.web_chat_session SET first_message_id = $2, contact_id = NULL, code_sent_at = NULL, wrong_tries = 0, verified_at = NULL, conversation_id = NULL, language = $3, code_generation = code_generation + 1, code_expires_at = NULL, code_sid = NULL, code_used_at = NULL WHERE id = $1",
+   "describe": {
+     "columns": [],
+     "parameters": {
+@@ -12,5 +12,5 @@
+     },
+     "nullable": []
+   },
+-  "hash": "fc02b5eb5a4420602a4fa4f4c7873c1e49c89c2b883153858a3980b28dbcffc6"
++  "hash": "f1349134ceecab0e4d2b19022953bddd599471ec576d021d647eb6bbf88cac6d"
+ }
+diff --git a/app/intake/NOTES.md b/app/intake/NOTES.md
+index fcafa1f2..d50a67d5 100644
+--- a/app/intake/NOTES.md
++++ b/app/intake/NOTES.md
+@@ -603,3 +603,4 @@
+ - [PICK-016 PICK-046 TXT-031] (task 636) D-6916: `answer_list` records each queued `quote_list` page in `picks.terms_line` (`record_list_terms`, in the caller's savepoint, version from `picks::api::template_version`, time the inbound's `received_at`); `job_texts::queue` records a new `pick_lapsed` row whose body ends with the Terms line before commit (`record_lapse_terms`); an already-queued row, the which-request, no-quote lapse and other texts record nothing.
+ - [INT-038] (task 934) D-6237, D-6847, D-7064: `age.rs::closed_tail` drops a candidate only when the rest of the text is one closed form: non-age unit + `away` (or comma + unit alone), dash range + non-age unit + `away`, or after a year unit a `-year-old's`/`yo's` role, `de experiencia` (Spanish unit), or after an English bare unit `older|younger than` a person (never `mayor|menor que` after `años`, a child's own age, D-7064); only . ? ! may follow.
+ - [INT-038] (never 132) A false-stop relaxation is a closed tail of `age.rs::closed_tail` or `menor_tail` ending the text (only . ? ! after it); any other tail keeps main's stop (D-6237, D-6847): `tests::age_stop_review_false_stops::td_int_61_t934_*`.
++- [SEC-055 CON-025] (task 975) Code challenge on `intake.web_chat_session` (0226): `send_code` claims before Verify (`claim_send`, live same-contact keeps generation/expiry/tries, else new generation) and completes only its generation (`sent`); `check_code` reserves a try (`reserve`, `wrong_tries < 5`, unexpired) before Verify and `verified()` uses it once in the opening transaction. Ten-minute life from the first successful send. Tests: `webchat_w01_*`, `webchat_w02_*`, `webchat_w03_*`.
+diff --git a/app/intake/src/web_chat.rs b/app/intake/src/web_chat.rs
+index 6c5ebba8..8fa3d066 100644
+--- a/app/intake/src/web_chat.rs
++++ b/app/intake/src/web_chat.rs
+@@ -33,6 +33,13 @@
+ //! lands on her vault contact and never in the kept description. [`chat_contact`] gives the
+ //! composition the verified session's contact for its vault-name scrub, and [`chat_opt_out`] is
+ //! the turn after a vault read that failed (D-2088).
++//!
++//! T975 (SEC-055, D-2348, D-6342, D-6930, D-7071): the session holds one code challenge at a time
++//! (purpose, contact, generation, first successful send, ten-minute expiry, Verify SID, used
++//! time; `wrong_tries` is its reserved-try count). [`send_code`] claims it before Verify and a
++//! successful send completes only its own generation; [`check_code`] reserves one of five tries
++//! on the exact live challenge before Verify, then revalidates and uses it once in the opening
++//! transaction. No row lock is held across Verify.
+ 
+ use std::net::IpAddr;
+ 
+@@ -66,9 +73,12 @@ use crate::rules::{
+ use crate::service::{Queued, TextIn, audit_action, consent_version};
+ use crate::web_dispatch::{Replay, replay, unrendered_turn, web_dispatch_with_secret};
+ 
+-/// Wrong code tries one session may make; past it [`check_code`] calls nothing (CON-025).
++/// Code tries one challenge may reserve; past it [`check_code`] calls nothing (CON-025, SEC-055).
+ pub const MAX_CODE_TRIES: i32 = 5;
+ 
++/// SEC-055, D-2348: a challenge lives ten minutes from its first successful send.
++const CODE_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
++
+ /// The page's two calls to Twilio Verify, implemented by T489's composition over
+ /// `adapters::api::VerifyAdapter` (D-3144, D-4044); a full number is never logged.
+ pub trait CodeStep: Sync {
+@@ -87,6 +97,15 @@ pub trait CodeStep: Sync {
+         number: &SecretString,
+         key: &str,
+     ) -> impl Future<Output = Result<(), ChatError>> + Send;
++    /// SEC-055, D-6930: [`CodeStep::send`], answering the Verify SID when the step has one
++    /// ([`send_code`] stores it on the challenge); by default `send` and no SID.
++    fn send_sid(
++        &self,
++        number: &SecretString,
++        key: &str,
++    ) -> impl Future<Output = Result<Option<String>, ChatError>> + Send {
++        async move { self.send(number, key).await.map(|()| None) }
++    }
+     /// Whether `code` is the one sent to `number`.
+     fn check(
+         &self,
+@@ -192,6 +211,8 @@ struct Session {
+     sent: bool,
+     age_stopped: bool,
+     tries: i32,
++    /// SEC-055: the current challenge's generation; every completion is fenced on it.
++    generation: i32,
+     conversation: Option<Uuid>,
+     /// The first message's language code (`en` or `es`), never its words (PRIV-008, D-4292).
+     language: Option<String>,
+@@ -267,8 +288,8 @@ fn digest(key: &SecretString) -> Vec<u8> {
+ async fn session(db: &mut PgConnection, key: &SecretString) -> Result<Session, ChatError> {
+     let row = sqlx::query!(
+         "SELECT id, request_source, first_message_id, contact_id, wrong_tries, conversation_id, \
+-         language, age_stopped, code_sent_at IS NOT NULL AS \"sent!\" FROM intake.web_chat_session \
+-         WHERE key_digest = $1",
++         language, age_stopped, code_generation, code_sent_at IS NOT NULL AS \"sent!\" \
++         FROM intake.web_chat_session WHERE key_digest = $1",
+         digest(key)
+     )
+     .fetch_optional(db)
+@@ -283,6 +304,7 @@ async fn session(db: &mut PgConnection, key: &SecretString) -> Result<Session, C
+         sent: row.sent,
+         age_stopped: row.age_stopped,
+         tries: row.wrong_tries,
++        generation: row.code_generation,
+         conversation: row.conversation_id,
+         language: row.language,
+     })
+@@ -685,7 +707,8 @@ pub(crate) async fn forget_session(tx: &mut PgConnection, id: Uuid) -> Result<()
+     sqlx::query!(
+         "UPDATE intake.web_chat_session SET age_stopped = true, contact_id = NULL, \
+          conversation_id = NULL, first_message_id = NULL, code_sent_at = NULL, \
+-         verified_at = NULL, wrong_tries = 0 WHERE id = $1",
++         verified_at = NULL, wrong_tries = 0, code_generation = code_generation + 1, \
++         code_expires_at = NULL, code_sid = NULL, code_used_at = NULL WHERE id = $1",
+         id
+     )
+     .execute(tx)
+@@ -791,7 +814,8 @@ async fn start_again(db: &mut PgConnection, id: Uuid, msg: &ChatIn<'_>) -> Resul
+     sqlx::query!(
+         "UPDATE intake.web_chat_session SET first_message_id = $2, contact_id = NULL, \
+          code_sent_at = NULL, wrong_tries = 0, verified_at = NULL, conversation_id = NULL, \
+-         language = $3 WHERE id = $1",
++         language = $3, code_generation = code_generation + 1, code_expires_at = NULL, \
++         code_sid = NULL, code_used_at = NULL WHERE id = $1",
+         id,
+         msg.message_id,
+         language_code(wanted_language(msg.words, None))
+@@ -848,9 +872,10 @@ async fn first_message(
+     .map_err(|_| IntakeError::Database)
+ }
+ 
+-/// CON-025, TXT-038, PRIV-001: the typed `number` goes into the vault (or is found there by its
+-/// blind index) and gets only the Verify code; the session keeps the contact ID alone. A
+-/// verified session sends nothing more.
++/// CON-025, TXT-038, PRIV-001, SEC-055: the typed `number` goes into the vault (or is found there
++/// by its blind index) and gets only the Verify code; the session keeps the contact ID alone. A
++/// verified session sends nothing more. The challenge is claimed before Verify ([`claim_send`])
++/// and only a successful send of that generation makes it checkable ([`sent`]).
+ ///
+ /// # Errors
+ ///
+@@ -874,26 +899,94 @@ pub async fn send_code<C: CodeStep>(
+     if opted_out(db, vault, contact, now).await? {
+         return Err(ChatError::OptedOut);
+     }
+-    let updated = sqlx::query!(
+-        "UPDATE intake.web_chat_session SET contact_id = $2, code_sent_at = $3 \
+-         WHERE id = $1 AND NOT age_stopped AND conversation_id IS NULL",
+-        s.id,
+-        contact,
+-        now.to_sqlx() as _
+-    )
+-    .execute(&mut *db)
+-    .await
+-    .map_err(|_| IntakeError::Database)?;
+-    if updated.rows_affected() != 1 {
++    let Some(generation) = claim_send(db, s.id, contact, now).await? else {
+         return Ok(false);
+-    }
+-    let idempotency = format!("web-chat-{}-{}", s.id.simple(), now.as_second());
++    };
++    let idempotency = format!(
++        "web-chat-{}-{generation}-{}",
++        s.id.simple(),
++        now.as_second()
++    );
+     require_web(db, code).await?;
+     if session(db, key).await?.age_stopped {
+         return Ok(false);
+     }
+-    code.send(number, &idempotency).await?;
+-    Ok(true)
++    let sid = code.send_sid(number, &idempotency).await?;
++    Ok(sent(db, (s.id, generation, contact), sid.as_deref(), now).await?)
++}
++
++/// SEC-055, D-6342: claims the session's challenge for `contact` before Verify is called, in a
++/// short transaction (no lock held across the network). A live challenge (same contact, sent,
++/// unused, unexpired at `now`) keeps its generation, expiry and tries; anything else opens a new
++/// generation with no send, no tries and no proof. `None` once verified or age-stopped.
++async fn claim_send(
++    db: &mut PgConnection,
++    id: Uuid,
++    contact: Uuid,
++    now: Timestamp,
++) -> Result<Option<i32>, IntakeError> {
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    let Some(row) = sqlx::query!(
++        "SELECT code_generation, (contact_id = $2 AND code_sent_at IS NOT NULL \
++         AND code_used_at IS NULL AND code_expires_at > $3) IS TRUE AS \"live!\" \
++         FROM intake.web_chat_session WHERE id = $1 AND NOT age_stopped \
++         AND conversation_id IS NULL AND verified_at IS NULL FOR UPDATE",
++        id,
++        contact,
++        now.to_sqlx() as _
++    )
++    .fetch_optional(&mut *tx)
++    .await
++    .map_err(|_| IntakeError::Database)?
++    else {
++        return Ok(None);
++    };
++    let generation = if row.live {
++        row.code_generation
++    } else {
++        sqlx::query_scalar!(
++            "UPDATE intake.web_chat_session SET contact_id = $2, code_generation = \
++             code_generation + 1, code_sent_at = NULL, code_expires_at = NULL, code_sid = NULL, \
++             code_used_at = NULL, wrong_tries = 0 WHERE id = $1 RETURNING code_generation",
++            id,
++            contact
++        )
++        .fetch_one(&mut *tx)
++        .await
++        .map_err(|_| IntakeError::Database)?
++    };
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    Ok(Some(generation))
++}
++
++/// SEC-055, D-6930, D-7071: a successful send completes only its own generation (fenced on
++/// generation, contact, unused, not verified, not age-stopped): the first sets `code_sent_at` to
++/// `now` and the expiry ten minutes on; a live resend keeps both. `false` for a stale completion.
++async fn sent(
++    db: &mut PgConnection,
++    (id, generation, contact): (Uuid, i32, Uuid),
++    sid: Option<&str>,
++    now: Timestamp,
++) -> Result<bool, IntakeError> {
++    let expires = now
++        .checked_add(CODE_LIFE)
++        .map_err(|_| IntakeError::Database)?;
++    sqlx::query!(
++        "UPDATE intake.web_chat_session SET code_sent_at = COALESCE(code_sent_at, $4), \
++         code_expires_at = COALESCE(code_expires_at, $5), code_sid = COALESCE($6, code_sid) \
++         WHERE id = $1 AND code_generation = $2 AND contact_id = $3 AND code_used_at IS NULL \
++         AND NOT age_stopped AND conversation_id IS NULL AND verified_at IS NULL",
++        id,
++        generation,
++        contact,
++        now.to_sqlx() as _,
++        expires.to_sqlx() as _,
++        sid
++    )
++    .execute(db)
++    .await
++    .map(|done| done.rows_affected() == 1)
++    .map_err(|_| IntakeError::Database)
+ }
+ 
+ async fn contact_of(
+@@ -973,9 +1066,9 @@ async fn check_code_inner<C: CodeStep>(
+     };
+     let raw = capped(said);
+     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+-    let s = match relock(&mut tx, key, s, chat.settings).await? {
++    let s = match relock(&mut tx, key, s, (chat.settings, now)).await? {
+         Ok(s) => s,
+-        Err(done) => return Ok((done, Vec::new())),
++        Err(done) => return rolled_back(tx, done).await,
+     };
+     require_web(&mut tx, code).await?;
+     // D-6036: an attaching browser must not replay forged age or opt-out words.
+@@ -1009,6 +1102,15 @@ async fn check_code_inner<C: CodeStep>(
+     }
+ }
+ 
++/// D-6091: ends the opening transaction (and its row locks) at once when the relock refuses.
++async fn rolled_back(
++    tx: sqlx::Transaction<'_, sqlx::Postgres>,
++    done: Checked,
++) -> Result<(Checked, Vec<PageReply>), ChatError> {
++    tx.rollback().await.map_err(|_| IntakeError::Database)?;
++    Ok((done, Vec::new()))
++}
++
+ /// D-6036: the precheck saw her open request but the open made a fresh one (it closed in
+ /// between), so the fresh open is rolled back and the replayed stop runs on its own.
+ async fn stop_alone(
+@@ -1031,13 +1133,14 @@ fn capped(said: Option<&SecretString>) -> &str {
+     if fits { raw } else { "" }
+ }
+ 
+-/// D-6091: locks the session row so two code POSTs at once serialise, then rereads it; a changed
+-/// contact or unsent code is `Wrong` and an already verified session returns at once (no replay).
++/// D-6091, SEC-055: locks the session row so two code POSTs at once serialise, then rereads it; a
++/// changed contact, unsent code, other generation or used or expired challenge is `Wrong` and an
++/// already verified session returns at once (no replay).
+ async fn relock(
+     tx: &mut PgConnection,
+     key: &SecretString,
+     checked: Session,
+-    settings: Settings,
++    (settings, now): (Settings, Timestamp),
+ ) -> Result<Result<Session, Checked>, ChatError> {
+     if let Some(contact) = checked.contact {
+         lock_homeowner_of(tx, contact).await?;
+@@ -1049,10 +1152,28 @@ async fn relock(
+     if s.contact != checked.contact || !s.sent {
+         return Ok(Err(Checked::Wrong));
+     }
+-    Ok(match s.conversation {
+-        Some(id) => Err(Checked::Verified(id, Vec::new())),
+-        None => Ok(s),
+-    })
++    if let Some(id) = s.conversation {
++        return Ok(Err(Checked::Verified(id, Vec::new())));
++    }
++    if s.generation != checked.generation || !live(tx, &s, now).await? {
++        return Ok(Err(Checked::Wrong));
++    }
++    Ok(Ok(s))
++}
++
++/// SEC-055: whether the session's challenge of `s`'s generation is sent, unused and unexpired.
++async fn live(tx: &mut PgConnection, s: &Session, now: Timestamp) -> Result<bool, IntakeError> {
++    sqlx::query_scalar!(
++        "SELECT EXISTS (SELECT 1 FROM intake.web_chat_session WHERE id = $1 \
++         AND code_generation = $2 AND code_sent_at IS NOT NULL AND code_used_at IS NULL \
++         AND code_expires_at > $3) AS \"live!\"",
++        s.id,
++        s.generation,
++        now.to_sqlx() as _
++    )
++    .fetch_one(tx)
++    .await
++    .map_err(|_| IntakeError::Database)
+ }
+ 
+ /// D-6036: whether `open_verified` would attach this session to the contact's open request. The
+@@ -1169,29 +1290,74 @@ async fn right_code<C: CodeStep>(
+         return Err(ChatError::OptedOut);
+     }
+     let typed = typed.trim();
+-    let same = match find_by_phone(db, vault, number.expose_secret()).await {
+-        Ok(found) => found.is_some() && found == s.contact,
+-        Err(VaultError::BadPhone) => false,
+-        Err(_) => return Err(ChatError::Vault),
+-    };
+-    let accepted = if s.sent && !typed.is_empty() && same {
+-        let checked = code.check(number, typed).await;
+-        require_web(db, code).await?;
+-        checked?
+-    } else {
+-        false
+-    };
++    if !(s.sent && !typed.is_empty() && same_contact(db, vault, number, s.contact).await?) {
++        wrong_try(db, s.id).await?;
++        return Ok(Err(Checked::Wrong));
++    }
++    if !reserve(db, &s, now).await? {
++        return Ok(Err(refused(&session(db, key).await?)));
++    }
++    let checked = code.check(number, typed).await;
++    require_web(db, code).await?;
++    let accepted = checked?;
+     let current = session(db, key).await?;
+     if current.age_stopped {
+         return Ok(Err(stopped_checked(&current, chat.settings)?));
+     }
+     if !accepted {
+-        wrong_try(db, s.id).await?;
+         return Ok(Err(Checked::Wrong));
+     }
++    // CON-013: vault reads refuse a transaction, so the list is read again here, after Verify.
++    if opted_out(db, vault, s.contact.ok_or(IntakeError::Database)?, now).await? {
++        return Err(ChatError::OptedOut);
++    }
+     Ok(Ok(s))
+ }
+ 
++/// CON-025: whether `number`'s blind index is the session's `contact`.
++async fn same_contact(
++    db: &mut PgConnection,
++    vault: &Vault,
++    number: &SecretString,
++    contact: Option<Uuid>,
++) -> Result<bool, ChatError> {
++    match find_by_phone(db, vault, number.expose_secret()).await {
++        Ok(found) => Ok(found.is_some() && found == contact),
++        Err(VaultError::BadPhone) => Ok(false),
++        Err(_) => Err(ChatError::Vault),
++    }
++}
++
++/// SEC-055, D-2348: reserves one of [`MAX_CODE_TRIES`] on the session's exact challenge (its
++/// generation and contact, sent, unused, unexpired at `now`) before Verify is called; the try
++/// stays spent whatever Verify answers, an error or a right final code included.
++async fn reserve(db: &mut PgConnection, s: &Session, now: Timestamp) -> Result<bool, IntakeError> {
++    sqlx::query!(
++        "UPDATE intake.web_chat_session SET wrong_tries = wrong_tries + 1 WHERE id = $1 \
++         AND code_generation = $2 AND contact_id = $3 AND code_sent_at IS NOT NULL \
++         AND code_used_at IS NULL AND code_expires_at > $4 AND wrong_tries < $5 \
++         AND NOT age_stopped AND conversation_id IS NULL",
++        s.id,
++        s.generation,
++        s.contact,
++        now.to_sqlx() as _,
++        MAX_CODE_TRIES
++    )
++    .execute(db)
++    .await
++    .map(|done| done.rows_affected() == 1)
++    .map_err(|_| IntakeError::Database)
++}
++
++/// SEC-055: the answer when no try could be reserved: an existing result, the cap, or `Wrong`.
++fn refused(current: &Session) -> Checked {
++    match current.conversation {
++        Some(id) => Checked::Verified(id, Vec::new()),
++        None if current.tries >= MAX_CODE_TRIES => Checked::TooManyTries,
++        None => Checked::Wrong,
++    }
++}
++
+ /// CON-025, D-5989: a live or unreadable switch is never permission to use web Verify.
+ async fn require_web<C: CodeStep>(db: &mut PgConnection, code: &C) -> Result<(), ChatError> {
+     if code.live_number(db).await?.is_some() {
+@@ -1215,8 +1381,10 @@ async fn opted_out(
+ 
+ async fn wrong_try(db: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
+     sqlx::query!(
+-        "UPDATE intake.web_chat_session SET wrong_tries = wrong_tries + 1 WHERE id = $1 AND NOT age_stopped",
+-        id
++        "UPDATE intake.web_chat_session SET wrong_tries = wrong_tries + 1 WHERE id = $1 \
++         AND NOT age_stopped AND wrong_tries < $2",
++        id,
++        MAX_CODE_TRIES
+     )
+     .execute(db)
+     .await
+@@ -1276,7 +1444,7 @@ async fn open_verified(
+         set_source(tx, id, &s.source).await?;
+     }
+     record(tx, (homeowner, id, s), &version, now).await?;
+-    verified(tx, s.id, id, now).await?;
++    verified(tx, s, id, now).await?;
+     Ok((Checked::Verified(id, Vec::new()), fresh))
+ }
+ 
+@@ -1378,22 +1546,29 @@ async fn record(
+     Ok(())
+ }
+ 
++/// SEC-055: marks the session verified and uses its challenge, once, in the opening transaction;
++/// a used or replaced challenge fails the open.
+ async fn verified(
+     tx: &mut PgConnection,
+-    s: Uuid,
++    s: &Session,
+     id: Uuid,
+     now: Timestamp,
+ ) -> Result<(), IntakeError> {
+-    sqlx::query!(
+-        "UPDATE intake.web_chat_session SET verified_at = $2, conversation_id = $3 WHERE id = $1",
+-        s,
++    let done = sqlx::query!(
++        "UPDATE intake.web_chat_session SET verified_at = $2, conversation_id = $3, \
++         code_used_at = $2 WHERE id = $1 AND code_generation = $4 AND code_used_at IS NULL",
++        s.id,
+         now.to_sqlx() as _,
+-        id
++        id,
++        s.generation
+     )
+     .execute(tx)
+     .await
+-    .map(|_| ())
+-    .map_err(|_| IntakeError::Database)
++    .map_err(|_| IntakeError::Database)?;
++    if done.rows_affected() != 1 {
++        return Err(IntakeError::Database);
++    }
++    Ok(())
+ }
+ 
+ /// One step of INT-043's web-chat column: steps 1 to 3 shown on the page, CON-025's code, then
+diff --git a/app/server/src/chat_codes.rs b/app/server/src/chat_codes.rs
+index 99119c0a..db461165 100644
+--- a/app/server/src/chat_codes.rs
++++ b/app/server/src/chat_codes.rs
+@@ -1,6 +1,9 @@
+ //! The web chat's code step and its request checks (T489; CON-025, SEC-042, SEC-048; D-963,
+ //! D-3144, D-3744, D-3882, D-4044).
+ //!
++//! [`ChatCodes`] answers the Verify SID through `CodeStep::send_sid`, which T975's `send_code`
++//! keeps on the session's challenge (SEC-055, D-6930).
++//!
+ //! [`ChatCodes`] implements T103's `intake::api::CodeStep` over `adapters`' Twilio Verify client,
+ //! [`ChatParts`] implements `site::api::ChatKeys` with T103's `send_code` and `check_code` over the
+ //! vault and [`ChatCodes`] (D-963), and after the code scrubs the chat's words with her vault
+@@ -95,10 +98,19 @@ impl CodeStep for ChatCodes {
+     }
+ 
+     async fn send(&self, number: &SecretString, key: &str) -> Result<(), ChatError> {
++        self.send_sid(number, key).await.map(|_| ())
++    }
++
++    /// SEC-055, D-6930: the Verify SID `send_code` returns, kept on T975's challenge; never logged.
++    async fn send_sid(
++        &self,
++        number: &SecretString,
++        key: &str,
++    ) -> Result<Option<String>, ChatError> {
+         let key = IdempotencyKey::derive(&self.secret, "verify.web_chat", &[key]);
+         let to = number.expose_secret();
+         let sent = self.verify.send_code(&key, to, CodeChannel::Sms).await;
+-        sent.map(|_| ()).map_err(|_| ChatError::CodeStep)
++        sent.map(Some).map_err(|_| ChatError::CodeStep)
+     }
+ 
+     async fn check(&self, number: &SecretString, code: &str) -> Result<bool, ChatError> {
+diff --git a/docs/architecture.md b/docs/architecture.md
+index f98c443c..648f7c17 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -346,6 +346,7 @@ Moved verbatim to `docs/architecture/08-contact-vault.md` (D-6022). New notes fo
+ 
+ - D-6715 (T901, D-6047, D-6683; INT-038, PRIV-007, PRIV-008, CON-025): `migrations/0223_intake_web_chat_age_stop.sql` adds `intake.web_chat_session.age_stopped` (boolean, default false; no words, no age). Any stated age under 18 or school form on a web chat session sets it, before or after the code; `web_chat::send_code`, `check_code` and every chat turn read it first (before the Verified shortcut, again under the session lock that opens a request) and answer INT-038's line (a post-code opt-out is still handled first, and on a 911 match INT-004's words come before the line, D-6716), with no Verify call, request or outbox row. An under-13 stop keeps the current row as a detached marker (`web_chat::forget_session`: contact, request and code cleared, flag set, the first message's language code kept, D-6716) and `age_purge::purge_sender` deletes every other session of her contact, on the web and SMS paths alike; on the verified page paths (`web_dispatch`, `replies::page_address_turn`) `web_chat::bar_for_stop` detaches or marks the session in the turn's transaction before `conversation::stop_if_under_18_for_page` runs the purge. The mark lasts the session's normal expiry; a new session starts clean.
+ - D-6745 to D-6747 (T863; PICK-029, PICK-013, PICK-055, TXT-034, D-6325): the pick code reads her conversation address only through `privacy::api::read_conversation_for_pick_code` (in `picks::email_code`); `picks.code_attempt.channel` is `sms`, `call` or `email` and an email attempt stores `dest_digest`, an HMAC-SHA256 under `ID_SECRET` (label `picks.code_dest`, attempt id, lowercased address), never the address (`migrations/0222_picks_code_email.sql`); a check compares channel and digest under the attempt lock. `portals::pick_flow::route_code` picks SMS, email or a tapped Verify call from `businesses::api::homeowner_texting_number` with the keys `server::pick_code_keys` builds from `ASKHAVA_HOMEOWNER_NUMBER` and `ASKHAVA_LAUNCH_DATE`.
++- D-XXXX (T975, D-6342, D-6930, D-7071; SEC-055, CON-025): `migrations/0226_intake_web_chat_challenge.sql` adds the web chat's code challenge to `intake.web_chat_session` (`code_purpose`, `code_generation`, `code_expires_at`, `code_sid`, `code_used_at`; IDs, a SID and times only). `intake::web_chat::send_code` claims it before Verify and completes only its generation; `check_code` reserves one of five tries (`wrong_tries`) on the live challenge before Verify and uses it once in the opening transaction. `intake::api::CodeStep::send_sid` (default: `send`, no SID) carries the Verify SID; only `server::chat_codes::ChatCodes` overrides it. No row lock is held across Verify.
+ 
+ ## 9. Environments and deployment shape
+ 
+diff --git a/docs/decisions.md b/docs/decisions.md
+index b88ac0b1..0ce33dae 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3721,3 +3721,4 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-7071** Choice (Fable, December 10, 2026; stage-6 first-wave pre-claim audit by a helper on main 4b4ff50, evidence checked by the overseer): T631 passes. T298: the anthropic key guard is cited as `auth_problem`, `stand_ins/server.py:118` (was `:92`). T975: PF10E T975-2 and T975-3 are ruled (acceptance text): the reserved-try count stays in `intake.web_chat_session.wrong_tries` where possible (`app/intake/src/web_chat.rs:1218`) and only the `tries()` query literal may change, never the asserted counts; W01's lock fixture (draft lines 136-155) may change only after a proven scheduling failure, keeping the `Verified` assertion, watchdogs and `invariant()`; `code_sent_at` stays (NULL until a send succeeds, then the injected `now`) and a session with `verified_at`, `contact_id` and `conversation_id` stays verified, so the unowned `app/server/tests/chat_clock.rs:280` and `tests/integration/tests/age_stop_races.rs:976` pass unchanged. T498: 1,064 of 1,181 in-scope `docs/` files are in `docs/handoff/`, so per-file rows cannot fit D-6767's 24 KB; files no task changes may share a folder row, and `docs/handoff/` gets three rows (dated hand-offs that T514 archives by its own rule, `drafts/`, undated files); no consumer among T499-T629 needs per-file hand-off rows.
+ - **D-7087** Choice (Fable, December 10, 2026; cause found by a helper, `docs/handoff/drafts/ALLY-LEAK/NOTES.md`, evidence checked by the overseer at `tests/e2e/journey_proof.ts:83-86`, `:159-160` and `app/ops/src/api.rs:112`): Ally's late "journey proof: sentinel leak on database" (T969, T703 and T982 on unrelated PRs) is a chance match, not a leak. `sevenForms` included the bare 7 digits, matched as an unbounded substring of the whole dump, and each `ops.offdb_stream` request row carries a 9-digit nanosecond `at`, about 0.5% per fake number per run (49,473 distinct 7-digit windows in a 4.4 MB local dump, 85% from those fields). New harness task **T845** (Opus review, privacy): the bare plain form is removed; bare digits are matched only per value on digit boundaries by `sevenDigitsAt` (D-6873, D-6876), widened to the phone's own 8- and 9-digit suffixes; the hex of the bare digits and the separated plain forms (D-6875) are kept. Given up: the 7 digits glued to unrelated digits inside one value, the boundary D-6873 already accepted for the compacted dump. Rejected: stripping timestamp fractions (still about 0.45% of Ally runs red), coarsening `at` in the app (out of scope), dropping the 7-digit forms (weakens TD-PRIV-02). T958 and T971 wait on T845.
+ - **D-7088** Choice (Casey, live December 10, 2026, about 4:40 am MST, answering D-7053's question: "English first."): on `/request` the English consent text comes first, then the Spanish consent draft with its native-speaker review mark; both stay above the chat box with no agree button (CON-025, WEB-014). Spec change: WEB-006 (`docs/spec/website.md:10`) and TD-WEB-01 (`docs/test-design.md:692`) now say English first; the source line `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:146` only adds the draft, and the revision note's "above the English one" (`sources/03_business_and_design/Ask_Hava_Prototype_Revision_Notes_for_ChatGPT.md:53`) is superseded by Casey's ruling. T809 is un-parked (back to stage 5, phase 1, ahead of T971), becomes a harness task with an Opus review (consent area) and also owns the two checks that pinned the old order, changing only those: `app/site/src/chat.rs` test `ai_line_follows_the_switch_and_consent_comes_first` and `tests/e2e/web_chat.spec.ts:111-122`; every other assertion stays and both consent strings stay byte-identical. The stage-6 owners of `chat.rs` T635, T976, T977 and T980 wait on T809; T299 and T950 follow it by stage order. Requeued with `--plan-fix D-7088` after merge. Twilio: Casey will create the account another time, so the account-checkpoint batch stays open.
++- **D-XXXX** Choice (T975, from the claim's decision block; D-6342, D-6930, D-7071, SEC-055, D-2348): the web chat's code challenge lives on `intake.web_chat_session` (migration `0226_intake_web_chat_challenge.sql`: `code_purpose`, `code_generation`, `code_expires_at`, `code_sid`, `code_used_at`, all defaulted or nullable); `wrong_tries` stays the reserved-try count so W02/W03 copy unchanged (D-7071 (1)) and `code_sent_at` is the generation's first successful send (D-7071 (3)). `send_code` claims the challenge in a short `FOR UPDATE` transaction before Verify (same contact, sent, unused and unexpired keeps generation, expiry and tries; anything else bumps the generation and clears tries, send, SID and use), sends under a generation-specific idempotency key through the new `CodeStep::send_sid` (default: `send`, no SID; only `ChatCodes` overrides, D-6930), and completes only its own generation. `check_code` reserves a try with one conditional `UPDATE` (exact generation and contact, sent, unused, `code_expires_at > now`, `wrong_tries < 5`) before Verify; a provider error keeps the try. The opening transaction relocks, rechecks generation, liveness and suppression, and `verified()` sets `code_used_at` fenced on the generation; a refused relock now rolls back at once (on main it dropped the transaction, leaving the session row locked on the connection, which hung W01 `w01_check_paused_then_other_send`). `start_again` and the under-13 marker bump the generation. Old rows fail closed: none has an expiry, so no unverified legacy challenge can be checked. W01's lock fixture is unchanged (D-7071 (2) not needed). Not covered here: Verify checks by number only, so a code from another session or purpose sent to the same number at the same time is still accepted by the provider; the local generation and contact fences stop a stale result, and the SID comparison is T939's (D-6693).
+diff --git a/migrations/0226_intake_web_chat_challenge.sql b/migrations/0226_intake_web_chat_challenge.sql
+new file mode 100644
+index 00000000..6ce5261f
+--- /dev/null
++++ b/migrations/0226_intake_web_chat_challenge.sql
+@@ -0,0 +1,16 @@
++-- intake (T975): the web chat's one-time code challenge (SEC-055, CON-025, D-2348, D-6342, D-6930,
++-- D-7071). One challenge per session at a time: its purpose, its generation (bumped whenever a new
++-- challenge replaces the old one, so a stale send or check completion is fenced out), the contact
++-- it was sent to (`contact_id`), the first successful send (`code_sent_at`), its expiry ten
++-- minutes after that send, the Verify SID the send returned, and when a right code used it.
++-- `wrong_tries` stays the reserved-try count (D-7071): each check reserves one before Verify.
++-- Old rows fail closed: no row has an expiry, so no unverified legacy challenge can be checked
++-- and its next send opens a new generation; verified rows stay verified (D-7071 (3)).
++-- IDs, a SID, a counter and times only (PRIV-001).
++ALTER TABLE intake.web_chat_session
++  ADD COLUMN code_purpose text NOT NULL DEFAULT 'web_chat_verify'
++    CHECK (code_purpose = 'web_chat_verify'),
++  ADD COLUMN code_generation integer NOT NULL DEFAULT 0 CHECK (code_generation >= 0),
++  ADD COLUMN code_expires_at timestamptz,
++  ADD COLUMN code_sid text CHECK (code_sid IS NULL OR length(code_sid) <= 64),
++  ADD COLUMN code_used_at timestamptz;
+diff --git a/tests/integration/tests/webchat_w01_identity_race.rs b/tests/integration/tests/webchat_w01_identity_race.rs
+new file mode 100644
+index 00000000..d212fb78
+--- /dev/null
++++ b/tests/integration/tests/webchat_w01_identity_race.rs
+@@ -0,0 +1,287 @@
++//! CR-WEBCHAT W01_IDENTITY_RACE; SEC-055, TD-CON-10, TD-INT-43; D-2348, D-4294. Fake data only.
++//! Tests-first against main 3cb8aef; no implementation changes.
++
++use askhava_intake::api::rules::Settings;
++use askhava_intake::api::{
++    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, chat_message, check_code,
++    send_code, start_chat,
++};
++use askhava_messaging::api::Language;
++use askhava_privacy::api::Vault;
++use base64::{Engine as _, engine::general_purpose::STANDARD};
++use jiff::Timestamp;
++use secrecy::SecretString;
++use sqlx::{PgConnection, PgPool, types::Uuid};
++use std::sync::atomic::{AtomicUsize, Ordering};
++
++const RIGHT: &str = "246810";
++const A: &str = "928-555-0121";
++
++/// Recording Verify stand-in; no network.
++#[derive(Default)]
++struct Verify {
++    sends: AtomicUsize,
++    checks: AtomicUsize,
++    fail_send: bool,
++    fail_check: bool,
++}
++impl CodeStep for Verify {
++    /// Record a send, optionally failing definitively.
++    async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
++        self.sends.fetch_add(1, Ordering::SeqCst);
++        if self.fail_send {
++            Err(ChatError::CodeStep)
++        } else {
++            Ok(())
++        }
++    }
++    /// Record a check, independent of the local challenge lifetime.
++    async fn check(&self, _: &SecretString, code: &str) -> Result<bool, ChatError> {
++        self.checks.fetch_add(1, Ordering::SeqCst);
++        if self.fail_check {
++            Err(ChatError::CodeStep)
++        } else {
++            Ok(code == RIGHT)
++        }
++    }
++}
++/// Fixed fixture secret.
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key")
++}
++/// Fixed synthetic session key.
++fn key(n: u8) -> SecretString {
++    SecretString::from(format!("{:032x}", 0xabc0 + u32::from(n)))
++}
++/// The existing vault fixture with fake keys.
++fn vault() -> Vault {
++    let k = |b| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    Vault::new(
++        &k(0x31),
++        &k(0x32),
++        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
++    )
++    .expect("vault")
++}
++/// Explicit clock, minutes since fixture start.
++fn at(n: i64) -> Timestamp {
++    let start: Timestamp = "2026-11-02T17:00:00Z".parse().expect("instant");
++    start + jiff::SignedDuration::from_mins(n)
++}
++/// The serial integration fixture settings.
++fn settings() -> ChatSettings {
++    ChatSettings {
++        language: Language::En,
++        settings: Settings::default(),
++        ip: None,
++    }
++}
++/// Start a pending chat with ordinary job words.
++async fn start(db: &mut PgConnection, n: u8, source: Option<&str>) -> Uuid {
++    let id = start_chat(db, &key(n), source, at(0)).await.expect("start");
++    let msg = ChatIn {
++        message_id: Uuid::from_u128(u128::from(n)),
++        words: "my sink leaks",
++        received_at: at(0),
++    };
++    assert_eq!(
++        chat_message(db, &secret(), &key(n), &msg, Settings::default())
++            .await
++            .expect("message"),
++        ChatAnswer::AskNumber
++    );
++    id
++}
++/// Send through the actual intake service.
++async fn send<C: CodeStep>(
++    db: &mut PgConnection,
++    f: &C,
++    n: u8,
++    phone: &str,
++    minute: i64,
++) -> Result<bool, ChatError> {
++    send_code(
++        db,
++        (&vault(), f),
++        &key(n),
++        &SecretString::from(phone),
++        at(minute),
++    )
++    .await
++}
++/// Check through the actual intake service.
++async fn check<C: CodeStep>(
++    db: &mut PgConnection,
++    f: &C,
++    n: u8,
++    phone: &str,
++    code: &str,
++    minute: i64,
++) -> Result<Checked, ChatError> {
++    check_code(
++        db,
++        (&secret(), &vault(), f),
++        &key(n),
++        (&SecretString::from(phone), code),
++        (settings(), at(minute)),
++    )
++    .await
++}
++/// Count only with a fixed SQL literal.
++async fn count(db: &mut PgConnection, sql: &'static str) -> i64 {
++    sqlx::query_scalar(sql).fetch_one(db).await.expect("count")
++}
++
++use std::time::Duration;
++use tokio::sync::Notify;
++/// Pause a check after the service reaches the external adapter.
++#[derive(Default)]
++struct Gate {
++    entered: Notify,
++    release: Notify,
++    checks: AtomicUsize,
++}
++impl CodeStep for Gate {
++    /// No external sends.
++    async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
++        Ok(())
++    }
++    /// Signal the entry and wait for the test's release.
++    async fn check(&self, _: &SecretString, code: &str) -> Result<bool, ChatError> {
++        self.checks.fetch_add(1, Ordering::SeqCst);
++        self.entered.notify_one();
++        self.release.notified().await;
++        Ok(code == RIGHT)
++    }
++}
++
++use askhava_intake::api::chat_contact;
++use askhava_messaging::api::{SendWindow, send_window};
++use askhava_privacy::api::find_by_phone;
++use sqlx::Connection;
++const B: &str = "928-555-0122";
++/// A verified session must never resolve to another contact; STOP must never list B.
++async fn invariant(db: &mut PgConnection) {
++    let b = find_by_phone(db, &vault(), B).await.expect("lookup");
++    let a = find_by_phone(db, &vault(), A).await.expect("lookup");
++    let trusted = chat_contact(db, &key(1)).await.expect("contact");
++    let mismatch = count(db, "SELECT count(*) FROM intake.web_chat_session s JOIN intake.conversation c ON c.id=s.conversation_id JOIN intake.homeowner h ON h.id=c.homeowner_id WHERE s.contact_id IS DISTINCT FROM h.contact_id").await;
++    let stop = ChatIn {
++        message_id: Uuid::from_u128(90),
++        words: "STOP",
++        received_at: at(4),
++    };
++    let _result = chat_message(db, &secret(), &key(1), &stop, Settings::default()).await;
++    let opted = if let Some(b) = b {
++        send_window(db, &vault(), b, at(5)).await.expect("window") == SendWindow::OptedOut
++    } else {
++        false
++    };
++    assert!(
++        mismatch == 0 && (trusted.is_none() || trusted == a) && !opted,
++        "cross-contact verification or suppression"
++    );
++}
++/// Same-phone resend retains the binding.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w01_same_number_resend(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let f = Verify::default();
++    start(&mut db, 1, None).await;
++    assert!(send(&mut db, &f, 1, A, 1).await.expect("send"));
++    send(&mut db, &f, 1, A, 2).await.expect("resend");
++    assert!(matches!(
++        check(&mut db, &f, 1, A, RIGHT, 3).await,
++        Ok(Checked::Verified(..))
++    ));
++    invariant(&mut db).await;
++}
++/// Independent sessions verify independently.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w01_independent_sessions(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let f = Verify::default();
++    for (n, phone) in [(1, A), (2, B)] {
++        start(&mut db, n, None).await;
++        send(&mut db, &f, n, phone, 1).await.expect("send");
++        assert!(matches!(
++            check(&mut db, &f, n, phone, RIGHT, 2).await,
++            Ok(Checked::Verified(..))
++        ));
++    }
++    let a = chat_contact(&mut db, &key(1)).await.expect("a");
++    let b = chat_contact(&mut db, &key(2)).await.expect("b");
++    assert!(a.is_some() && b.is_some() && a != b);
++    invariant(&mut db).await;
++}
++/// A's check enters Verify, then B's send completes before A returns.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w01_check_paused_then_other_send(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let mut other = pool.acquire().await.expect("other");
++    let f = Verify::default();
++    let gate = Gate::default();
++    start(&mut db, 1, None).await;
++    send(&mut db, &f, 1, A, 1).await.expect("send");
++    let checking = check(&mut db, &gate, 1, A, RIGHT, 2);
++    tokio::pin!(checking);
++    tokio::select! { () = gate.entered.notified() => {}, _ = &mut checking => panic!("check did not reach adapter") }
++    let _sent = tokio::time::timeout(Duration::from_secs(10), send(&mut other, &f, 1, B, 3))
++        .await
++        .expect("send stalled");
++    gate.release.notify_one();
++    let _checked = checking.await;
++    invariant(&mut other).await;
++}
++/// Observe the sender blocked on the fixture's index table lock, not a sleep.
++async fn waiting(db: &mut PgConnection, pid: i32, holder: i32) {
++    tokio::time::timeout(Duration::from_secs(10), async {
++        loop {
++            let blocked: bool = sqlx::query_scalar("SELECT $2 = ANY(pg_blocking_pids($1))")
++                .bind(pid)
++                .bind(holder)
++                .fetch_one(&mut *db)
++                .await
++                .expect("lock");
++            if blocked {
++                break;
++            }
++            tokio::task::yield_now().await;
++        }
++    })
++    .await
++    .expect("sender did not wait");
++}
++/// B's send starts before A's check commits, then finishes after the check.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w01_send_paused_then_check(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let mut sender = pool.acquire().await.expect("sender");
++    let mut lock = pool.acquire().await.expect("lock");
++    let f = Verify::default();
++    start(&mut db, 1, None).await;
++    send(&mut db, &f, 1, A, 1).await.expect("send");
++    let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
++        .fetch_one(&mut *sender)
++        .await
++        .expect("pid");
++    let holder: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
++        .fetch_one(&mut *lock)
++        .await
++        .expect("pid");
++    let mut tx = lock.begin().await.expect("tx");
++    sqlx::query("LOCK TABLE privacy.contact_index IN SHARE MODE")
++        .execute(&mut *tx)
++        .await
++        .expect("lock");
++    let sending = send(&mut sender, &f, 1, B, 2);
++    tokio::pin!(sending);
++    tokio::select! { () = waiting(&mut db, pid, holder) => {}, _ = &mut sending => panic!("send did not block") }
++    let got = tokio::time::timeout(Duration::from_secs(10), check(&mut db, &f, 1, A, RIGHT, 3))
++        .await
++        .expect("check stalled");
++    assert!(matches!(got, Ok(Checked::Verified(..))));
++    tx.commit().await.expect("unlock");
++    let _sent = sending.await;
++    invariant(&mut db).await;
++}
+diff --git a/tests/integration/tests/webchat_w02_try_reservation.rs b/tests/integration/tests/webchat_w02_try_reservation.rs
+new file mode 100644
+index 00000000..6531de45
+--- /dev/null
++++ b/tests/integration/tests/webchat_w02_try_reservation.rs
+@@ -0,0 +1,317 @@
++//! CR-WEBCHAT W02_TRY_RESERVATION; SEC-055, TD-SEC-60, TD-CON-10; D-2348. Fake data only.
++//! Tests-first against main 3cb8aef; no implementation changes.
++
++use askhava_intake::api::rules::Settings;
++use askhava_intake::api::{
++    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, chat_message, check_code,
++    send_code, start_chat,
++};
++use askhava_messaging::api::Language;
++use askhava_privacy::api::Vault;
++use base64::{Engine as _, engine::general_purpose::STANDARD};
++use jiff::Timestamp;
++use secrecy::SecretString;
++use sqlx::{PgConnection, PgPool, types::Uuid};
++use std::sync::atomic::{AtomicUsize, Ordering};
++
++const RIGHT: &str = "246810";
++const A: &str = "928-555-0121";
++
++/// Recording Verify stand-in; no network.
++#[derive(Default)]
++struct Verify {
++    sends: AtomicUsize,
++    checks: AtomicUsize,
++    fail_send: bool,
++    fail_check: bool,
++}
++impl CodeStep for Verify {
++    /// Record a send, optionally failing definitively.
++    async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
++        self.sends.fetch_add(1, Ordering::SeqCst);
++        if self.fail_send {
++            Err(ChatError::CodeStep)
++        } else {
++            Ok(())
++        }
++    }
++    /// Record a check, independent of the local challenge lifetime.
++    async fn check(&self, _: &SecretString, code: &str) -> Result<bool, ChatError> {
++        self.checks.fetch_add(1, Ordering::SeqCst);
++        if self.fail_check {
++            Err(ChatError::CodeStep)
++        } else {
++            Ok(code == RIGHT)
++        }
++    }
++}
++/// Fixed fixture secret.
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key")
++}
++/// Fixed synthetic session key.
++fn key(n: u8) -> SecretString {
++    SecretString::from(format!("{:032x}", 0xabc0 + u32::from(n)))
++}
++/// The existing vault fixture with fake keys.
++fn vault() -> Vault {
++    let k = |b| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    Vault::new(
++        &k(0x31),
++        &k(0x32),
++        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
++    )
++    .expect("vault")
++}
++/// Explicit clock, minutes since fixture start.
++fn at(n: i64) -> Timestamp {
++    let start: Timestamp = "2026-11-02T17:00:00Z".parse().expect("instant");
++    start + jiff::SignedDuration::from_mins(n)
++}
++/// The serial integration fixture settings.
++fn settings() -> ChatSettings {
++    ChatSettings {
++        language: Language::En,
++        settings: Settings::default(),
++        ip: None,
++    }
++}
++/// Start a pending chat with ordinary job words.
++async fn start(db: &mut PgConnection, n: u8, source: Option<&str>) -> Uuid {
++    let id = start_chat(db, &key(n), source, at(0)).await.expect("start");
++    let msg = ChatIn {
++        message_id: Uuid::from_u128(u128::from(n)),
++        words: "my sink leaks",
++        received_at: at(0),
++    };
++    assert_eq!(
++        chat_message(db, &secret(), &key(n), &msg, Settings::default())
++            .await
++            .expect("message"),
++        ChatAnswer::AskNumber
++    );
++    id
++}
++/// Send through the actual intake service.
++async fn send<C: CodeStep>(
++    db: &mut PgConnection,
++    f: &C,
++    n: u8,
++    phone: &str,
++    minute: i64,
++) -> Result<bool, ChatError> {
++    send_code(
++        db,
++        (&vault(), f),
++        &key(n),
++        &SecretString::from(phone),
++        at(minute),
++    )
++    .await
++}
++/// Check through the actual intake service.
++async fn check<C: CodeStep>(
++    db: &mut PgConnection,
++    f: &C,
++    n: u8,
++    phone: &str,
++    code: &str,
++    minute: i64,
++) -> Result<Checked, ChatError> {
++    check_code(
++        db,
++        (&secret(), &vault(), f),
++        &key(n),
++        (&SecretString::from(phone), code),
++        (settings(), at(minute)),
++    )
++    .await
++}
++/// Count only with a fixed SQL literal.
++async fn count(db: &mut PgConnection, sql: &'static str) -> i64 {
++    sqlx::query_scalar(sql).fetch_one(db).await.expect("count")
++}
++/// Durable failure invariant.
++async fn no_effects(db: &mut PgConnection) {
++    for sql in [
++        "SELECT count(*) FROM intake.conversation",
++        "SELECT count(*) FROM intake.consent_record",
++        "SELECT count(*) FROM messaging.outbox",
++        "SELECT count(*) FROM intake.web_chat_session WHERE verified_at IS NOT NULL",
++    ] {
++        assert_eq!(count(db, sql).await, 0, "unexpected effect");
++    }
++}
++/// Read durable attempts.
++async fn tries(db: &mut PgConnection) -> i32 {
++    sqlx::query_scalar("SELECT wrong_tries FROM intake.web_chat_session")
++        .fetch_one(db)
++        .await
++        .expect("tries")
++}
++/// Four serial incorrect attempts on a live challenge.
++async fn four(db: &mut PgConnection, f: &Verify) {
++    start(db, 1, None).await;
++    assert!(send(db, f, 1, A, 1).await.expect("send"));
++    for _ in 0..4 {
++        assert_eq!(
++            check(db, f, 1, A, "000000", 2).await.expect("wrong"),
++            Checked::Wrong
++        );
++    }
++    assert_eq!(tries(db).await, 4);
++}
++use std::time::Duration;
++use tokio::sync::Notify;
++/// Pause a check after the service reaches the external adapter.
++#[derive(Default)]
++struct Gate {
++    entered: Notify,
++    release: Notify,
++    checks: AtomicUsize,
++}
++impl CodeStep for Gate {
++    /// No external sends.
++    async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
++        Ok(())
++    }
++    /// Signal the entry and wait for the test's release.
++    async fn check(&self, _: &SecretString, code: &str) -> Result<bool, ChatError> {
++        self.checks.fetch_add(1, Ordering::SeqCst);
++        self.entered.notify_one();
++        self.release.notified().await;
++        Ok(code == RIGHT)
++    }
++}
++
++/// The fifth serial try may succeed, and a replay must not call Verify or duplicate effects.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w02_correct_final_and_replay(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let f = Verify::default();
++    four(&mut db, &f).await;
++    assert!(matches!(
++        check(&mut db, &f, 1, A, RIGHT, 3).await,
++        Ok(Checked::Verified(..))
++    ));
++    let before = count(&mut db, "SELECT count(*) FROM messaging.outbox").await;
++    let _replay = check(&mut db, &f, 1, A, RIGHT, 4).await;
++    assert_eq!(f.checks.load(Ordering::SeqCst), 5);
++    assert_eq!(
++        count(&mut db, "SELECT count(*) FROM intake.consent_record").await,
++        1
++    );
++    assert_eq!(
++        count(&mut db, "SELECT count(*) FROM messaging.outbox").await,
++        before
++    );
++}
++/// Fifth wrong attempt consumes the last slot serially.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w02_serial_cap(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let f = Verify::default();
++    four(&mut db, &f).await;
++    assert_eq!(
++        check(&mut db, &f, 1, A, "000000", 3).await.expect("wrong"),
++        Checked::Wrong
++    );
++    assert_eq!(
++        check(&mut db, &f, 1, A, RIGHT, 4).await.expect("limited"),
++        Checked::TooManyTries
++    );
++    assert_eq!(f.checks.load(Ordering::SeqCst), 5);
++    assert_eq!(tries(&mut db).await, 5);
++    no_effects(&mut db).await;
++}
++/// Competing checks while the fifth is at Verify cannot spend another slot.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w02_parallel_last_try(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let mut other = pool.acquire().await.expect("other");
++    let f = Verify::default();
++    four(&mut db, &f).await;
++    let gate = Gate::default();
++    let first = check(&mut db, &gate, 1, A, "000000", 3);
++    tokio::pin!(first);
++    tokio::select! { () = gate.entered.notified() => {}, _ = &mut first => panic!("did not reach Verify") }
++    let _second = tokio::time::timeout(
++        Duration::from_secs(10),
++        check(&mut other, &f, 1, A, "000000", 3),
++    )
++    .await
++    .expect("reservation stalled");
++    gate.release.notify_one();
++    let _first = first.await;
++    no_effects(&mut other).await;
++    assert_eq!(
++        f.checks.load(Ordering::SeqCst) + gate.checks.load(Ordering::SeqCst),
++        5
++    );
++    assert_eq!(tries(&mut other).await, 5);
++}
++/// Provider error does not refund a reserved check.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w02_provider_error_consumes_try(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let f = Verify::default();
++    four(&mut db, &f).await;
++    let err = Verify {
++        fail_check: true,
++        ..Verify::default()
++    };
++    assert_eq!(
++        check(&mut db, &err, 1, A, RIGHT, 3).await,
++        Err(ChatError::CodeStep)
++    );
++    let after = tries(&mut db).await;
++    let _retry = check(&mut db, &f, 1, A, "000000", 4).await;
++    no_effects(&mut db).await;
++    assert_eq!(after, 5);
++    assert_eq!(f.checks.load(Ordering::SeqCst), 4);
++}
++
++/// Last-slot race with different answers, checking both arrival orders separately.
++async fn mixed_last_slot(pool: PgPool, first_code: &str, second_code: &str) {
++    let mut db = pool.acquire().await.expect("db");
++    let mut other = pool.acquire().await.expect("other");
++    let f = Verify::default();
++    four(&mut db, &f).await;
++    let gate = Gate::default();
++    let first = check(&mut db, &gate, 1, A, first_code, 3);
++    tokio::pin!(first);
++    tokio::select! {
++        () = gate.entered.notified() => {},
++        _ = &mut first => panic!("did not reach Verify"),
++    }
++    let _second = tokio::time::timeout(
++        Duration::from_secs(10),
++        check(&mut other, &f, 1, A, second_code, 3),
++    )
++    .await
++    .expect("reservation stalled");
++    gate.release.notify_one();
++    let _first = first.await;
++    let expected = if first_code == RIGHT { 1 } else { 0 };
++    let conversations = count(&mut other, "SELECT count(*) FROM intake.conversation").await;
++    let consents = count(&mut other, "SELECT count(*) FROM intake.consent_record").await;
++    assert_eq!(
++        f.checks.load(Ordering::SeqCst) + gate.checks.load(Ordering::SeqCst),
++        5
++    );
++    assert_eq!(conversations, expected);
++    assert_eq!(consents, expected);
++    if expected == 0 {
++        no_effects(&mut other).await;
++    }
++}
++/// A right check owns the final slot even when the wrong check returns sooner.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w02_right_first_wrong_second(pool: PgPool) {
++    mixed_last_slot(pool, RIGHT, "000000").await;
++}
++/// A wrong check owns the final slot; a racing right code must not open anything.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w02_wrong_first_right_second(pool: PgPool) {
++    mixed_last_slot(pool, "000000", RIGHT).await;
++}
+diff --git a/tests/integration/tests/webchat_w03_challenge_lifecycle.rs b/tests/integration/tests/webchat_w03_challenge_lifecycle.rs
+new file mode 100644
+index 00000000..6b15c27a
+--- /dev/null
++++ b/tests/integration/tests/webchat_w03_challenge_lifecycle.rs
+@@ -0,0 +1,336 @@
++//! CR-WEBCHAT W03_CHALLENGE_LIFECYCLE; SEC-055, TD-SEC-60, TD-CON-10; D-2348. Fake data only.
++//! Tests-first against main 3cb8aef; no implementation changes.
++
++use askhava_intake::api::rules::Settings;
++use askhava_intake::api::{
++    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, chat_message, check_code,
++    send_code, start_chat,
++};
++use askhava_messaging::api::Language;
++use askhava_privacy::api::Vault;
++use base64::{Engine as _, engine::general_purpose::STANDARD};
++use jiff::Timestamp;
++use secrecy::SecretString;
++use sqlx::{PgConnection, PgPool, types::Uuid};
++use std::sync::atomic::{AtomicUsize, Ordering};
++
++const RIGHT: &str = "246810";
++const A: &str = "928-555-0121";
++
++/// Recording Verify stand-in; no network.
++#[derive(Default)]
++struct Verify {
++    sends: AtomicUsize,
++    checks: AtomicUsize,
++    fail_send: bool,
++    fail_check: bool,
++}
++impl CodeStep for Verify {
++    /// Record a send, optionally failing definitively.
++    async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
++        self.sends.fetch_add(1, Ordering::SeqCst);
++        if self.fail_send {
++            Err(ChatError::CodeStep)
++        } else {
++            Ok(())
++        }
++    }
++    /// Record a check, independent of the local challenge lifetime.
++    async fn check(&self, _: &SecretString, code: &str) -> Result<bool, ChatError> {
++        self.checks.fetch_add(1, Ordering::SeqCst);
++        if self.fail_check {
++            Err(ChatError::CodeStep)
++        } else {
++            Ok(code == RIGHT)
++        }
++    }
++}
++/// Fixed fixture secret.
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key")
++}
++/// Fixed synthetic session key.
++fn key(n: u8) -> SecretString {
++    SecretString::from(format!("{:032x}", 0xabc0 + u32::from(n)))
++}
++/// The existing vault fixture with fake keys.
++fn vault() -> Vault {
++    let k = |b| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    Vault::new(
++        &k(0x31),
++        &k(0x32),
++        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
++    )
++    .expect("vault")
++}
++/// Explicit clock, minutes since fixture start.
++fn at(n: i64) -> Timestamp {
++    let start: Timestamp = "2026-11-02T17:00:00Z".parse().expect("instant");
++    start + jiff::SignedDuration::from_mins(n)
++}
++/// The serial integration fixture settings.
++fn settings() -> ChatSettings {
++    ChatSettings {
++        language: Language::En,
++        settings: Settings::default(),
++        ip: None,
++    }
++}
++/// Start a pending chat with ordinary job words.
++async fn start(db: &mut PgConnection, n: u8, source: Option<&str>) -> Uuid {
++    let id = start_chat(db, &key(n), source, at(0)).await.expect("start");
++    let msg = ChatIn {
++        message_id: Uuid::from_u128(u128::from(n)),
++        words: "my sink leaks",
++        received_at: at(0),
++    };
++    assert_eq!(
++        chat_message(db, &secret(), &key(n), &msg, Settings::default())
++            .await
++            .expect("message"),
++        ChatAnswer::AskNumber
++    );
++    id
++}
++/// Send through the actual intake service.
++async fn send<C: CodeStep>(
++    db: &mut PgConnection,
++    f: &C,
++    n: u8,
++    phone: &str,
++    minute: i64,
++) -> Result<bool, ChatError> {
++    send_code(
++        db,
++        (&vault(), f),
++        &key(n),
++        &SecretString::from(phone),
++        at(minute),
++    )
++    .await
++}
++/// Check through the actual intake service.
++async fn check<C: CodeStep>(
++    db: &mut PgConnection,
++    f: &C,
++    n: u8,
++    phone: &str,
++    code: &str,
++    minute: i64,
++) -> Result<Checked, ChatError> {
++    check_code(
++        db,
++        (&secret(), &vault(), f),
++        &key(n),
++        (&SecretString::from(phone), code),
++        (settings(), at(minute)),
++    )
++    .await
++}
++/// Count only with a fixed SQL literal.
++async fn count(db: &mut PgConnection, sql: &'static str) -> i64 {
++    sqlx::query_scalar(sql).fetch_one(db).await.expect("count")
++}
++/// Durable failure invariant.
++async fn no_effects(db: &mut PgConnection) {
++    for sql in [
++        "SELECT count(*) FROM intake.conversation",
++        "SELECT count(*) FROM intake.consent_record",
++        "SELECT count(*) FROM messaging.outbox",
++        "SELECT count(*) FROM intake.web_chat_session WHERE verified_at IS NOT NULL",
++    ] {
++        assert_eq!(count(db, sql).await, 0, "unexpected effect");
++    }
++}
++/// Read durable attempts.
++async fn tries(db: &mut PgConnection) -> i32 {
++    sqlx::query_scalar("SELECT wrong_tries FROM intake.web_chat_session")
++        .fetch_one(db)
++        .await
++        .expect("tries")
++}
++/// Four serial incorrect attempts on a live challenge.
++async fn four(db: &mut PgConnection, f: &Verify) {
++    start(db, 1, None).await;
++    assert!(send(db, f, 1, A, 1).await.expect("send"));
++    for _ in 0..4 {
++        assert_eq!(
++            check(db, f, 1, A, "000000", 2).await.expect("wrong"),
++            Checked::Wrong
++        );
++    }
++    assert_eq!(tries(db).await, 4);
++}
++
++/// A live resend must not reset attempts.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w03_live_resend_keeps_budget(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let f = Verify::default();
++    four(&mut db, &f).await;
++    send(&mut db, &f, 1, A, 3).await.expect("resend");
++    assert_eq!(tries(&mut db).await, 4);
++    assert_eq!(
++        check(&mut db, &f, 1, A, "000000", 4).await.expect("wrong"),
++        Checked::Wrong
++    );
++    assert_eq!(
++        check(&mut db, &f, 1, A, RIGHT, 5).await.expect("cap"),
++        Checked::TooManyTries
++    );
++    no_effects(&mut db).await;
++}
++/// An expired challenge cannot reach a deliberately permissive provider.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w03_expired_check_never_reaches_provider(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let f = Verify::default();
++    start(&mut db, 1, None).await;
++    send(&mut db, &f, 1, A, 1).await.expect("send");
++    let _got = check(&mut db, &f, 1, A, RIGHT, 31).await;
++    no_effects(&mut db).await;
++    assert_eq!(f.checks.load(Ordering::SeqCst), 0);
++}
++/// A definitively failed send is not a valid challenge.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w03_failed_send_never_reaches_provider(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let f = Verify {
++        fail_send: true,
++        ..Verify::default()
++    };
++    start(&mut db, 1, None).await;
++    assert_eq!(send(&mut db, &f, 1, A, 1).await, Err(ChatError::CodeStep));
++    let _got = check(&mut db, &f, 1, A, RIGHT, 2).await;
++    no_effects(&mut db).await;
++    assert_eq!(f.checks.load(Ordering::SeqCst), 0);
++}
++/// Expired exhausted challenge can be replaced, with a new budget.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w03_new_generation_after_expiry(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let f = Verify::default();
++    four(&mut db, &f).await;
++    assert_eq!(
++        check(&mut db, &f, 1, A, "000000", 3).await.expect("wrong"),
++        Checked::Wrong
++    );
++    send(&mut db, &f, 1, A, 31).await.expect("new send");
++    let got = check(&mut db, &f, 1, A, RIGHT, 32).await;
++    assert!(matches!(got, Ok(Checked::Verified(..))));
++    assert_eq!(f.checks.load(Ordering::SeqCst), 6);
++}
++
++/// A live resend must not extend the first send's ten-minute lifetime (D-2348).
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w03_live_resend_does_not_extend_lifetime(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let f = Verify::default();
++    start(&mut db, 1, None).await;
++    send(&mut db, &f, 1, A, 1).await.expect("send");
++    send(&mut db, &f, 1, A, 9).await.expect("resend");
++    let _got = check(&mut db, &f, 1, A, RIGHT, 12).await;
++    no_effects(&mut db).await;
++    assert_eq!(f.checks.load(Ordering::SeqCst), 0);
++}
++
++/// T975: Verify fake that answers a fixed fake SID from `send_sid`.
++struct WithSid(Verify);
++impl CodeStep for WithSid {
++    /// Delegates to the inner fake.
++    async fn send(&self, number: &SecretString, key: &str) -> Result<(), ChatError> {
++        self.0.send(number, key).await
++    }
++    /// Record a send and answer a fake SID.
++    async fn send_sid(
++        &self,
++        number: &SecretString,
++        key: &str,
++    ) -> Result<Option<String>, ChatError> {
++        self.0
++            .send(number, key)
++            .await
++            .map(|()| Some("VEfake0000000000000000000000000001".into()))
++    }
++    /// As the inner fake.
++    async fn check(&self, number: &SecretString, code: &str) -> Result<bool, ChatError> {
++        self.0.check(number, code).await
++    }
++}
++/// The session's challenge generation and SID.
++async fn challenge(db: &mut PgConnection) -> (i32, Option<String>) {
++    sqlx::query_as("SELECT code_generation, code_sid FROM intake.web_chat_session")
++        .fetch_one(db)
++        .await
++        .expect("challenge")
++}
++/// SEC-055, D-2348: alive one second before ten minutes, refused at exactly ten.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w03_t975_exact_expiry_boundary(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let f = Verify::default();
++    start(&mut db, 1, None).await;
++    send(&mut db, &f, 1, A, 1).await.expect("send");
++    let edge = at(11) - jiff::SignedDuration::from_secs(1);
++    let wrong = check_code(
++        &mut db,
++        (&secret(), &vault(), &f),
++        &key(1),
++        (&SecretString::from(A), "000000"),
++        (settings(), edge),
++    )
++    .await;
++    assert_eq!(wrong.expect("alive"), Checked::Wrong);
++    let _late = check(&mut db, &f, 1, A, RIGHT, 11).await;
++    assert_eq!(f.checks.load(Ordering::SeqCst), 1);
++    assert_eq!(tries(&mut db).await, 1);
++    no_effects(&mut db).await;
++}
++/// A failed live resend keeps the earlier valid challenge and its tries.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w03_t975_failed_resend_keeps_challenge(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let f = Verify::default();
++    four(&mut db, &f).await;
++    let down = Verify {
++        fail_send: true,
++        ..Verify::default()
++    };
++    assert_eq!(
++        send(&mut db, &down, 1, A, 3).await,
++        Err(ChatError::CodeStep)
++    );
++    assert_eq!(tries(&mut db).await, 4);
++    assert!(matches!(
++        check(&mut db, &f, 1, A, RIGHT, 4).await,
++        Ok(Checked::Verified(..))
++    ));
++    assert_eq!(
++        count(&mut db, "SELECT count(*) FROM intake.consent_record").await,
++        1
++    );
++}
++/// D-6930: the SID is kept; a live resend keeps the generation, a new number starts a new one.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w03_t975_sid_and_generation(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let f = WithSid(Verify::default());
++    start(&mut db, 1, None).await;
++    assert!(send(&mut db, &f, 1, A, 1).await.expect("send"));
++    let first = challenge(&mut db).await;
++    assert!(first.1.is_some());
++    assert_eq!(
++        check(&mut db, &f, 1, A, "000000", 2).await.expect("wrong"),
++        Checked::Wrong
++    );
++    send(&mut db, &f, 1, A, 3).await.expect("resend");
++    assert_eq!(challenge(&mut db).await.0, first.0);
++    send(&mut db, &f, 1, "928-555-0122", 4)
++        .await
++        .expect("other number");
++    assert_eq!(challenge(&mut db).await.0, first.0 + 1);
++    assert_eq!(tries(&mut db).await, 0);
++    let _old = check(&mut db, &f, 1, A, RIGHT, 5).await;
++    assert_eq!(f.0.checks.load(Ordering::SeqCst), 1);
++    no_effects(&mut db).await;
++}
