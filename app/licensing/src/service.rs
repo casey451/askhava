@@ -18,6 +18,7 @@ use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
+use crate::handlers::arizona_day;
 use crate::imports::{self, CityRow, ImportError, ParsedList, RocRow};
 use crate::models::{CityListStanding, CityRecord};
 use crate::rules::city_list_standing;
@@ -284,6 +285,8 @@ async fn latest_import(conn: &mut PgConnection, source: &str) -> Result<Uuid, Im
 
 /// Runs and records one business's daily check against the latest ROC list (CARD-015, LIC-007).
 /// The check is per license number: `active` when any class on the number is Active (D-906).
+/// Its `checked_at` is database time; tests and sign-up keep this, and a caller on the app clock
+/// uses [`check_license_at`] (D-7021).
 ///
 /// # Errors
 ///
@@ -292,6 +295,33 @@ pub async fn check_license(
     conn: &mut PgConnection,
     business_id: Uuid,
     license_number: &str,
+) -> Result<DailyCheck, ImportError> {
+    record_check(conn, business_id, license_number, None).await
+}
+
+/// [`check_license`] on the caller's clock (CARD-015, LIC-007, D-7021): `checked_at` is the later
+/// of `now` and database time, so a check on an app clock ahead of real time is fresh at that
+/// clock, and a clock behind gets database time as before (one clock in production: unchanged).
+///
+/// # Errors
+///
+/// As [`check_license`].
+pub async fn check_license_at(
+    conn: &mut PgConnection,
+    business_id: Uuid,
+    license_number: &str,
+    now: Timestamp,
+) -> Result<DailyCheck, ImportError> {
+    record_check(conn, business_id, license_number, Some(now)).await
+}
+
+/// The check behind [`check_license`] and [`check_license_at`]; `now` `None` is database time
+/// (`GREATEST` skips a null) (CARD-015, LIC-007).
+async fn record_check(
+    conn: &mut PgConnection,
+    business_id: Uuid,
+    license_number: &str,
+    now: Option<Timestamp>,
 ) -> Result<DailyCheck, ImportError> {
     let number = imports::normalise_license_number(license_number);
     let latest = latest_import(conn, "roc").await?;
@@ -308,25 +338,30 @@ pub async fn check_license(
         false => (DailyCheck::Inactive, "inactive"),
     };
     db(sqlx::query!(
-        "INSERT INTO licensing.license_check (business_id, source, license_number, list_date, status) \
-         SELECT $1, 'roc', $2, list_date, $3 FROM licensing.list_import WHERE id = $4",
+        "INSERT INTO licensing.license_check \
+         (business_id, source, license_number, list_date, status, checked_at) \
+         SELECT $1, 'roc', $2, list_date, $3, GREATEST($5::timestamptz, clock_timestamp()) \
+         FROM licensing.list_import WHERE id = $4",
         business_id,
         &number,
         code,
         latest,
+        now.map(|t| t.to_sqlx()) as _,
     )
     .execute(&mut *conn)
     .await)?;
     Ok(check)
 }
 
-/// CARD-015, LIC-007, D-4310: the daily list run's [`check_license`] of one business, unless the
-/// business already has a check dated the latest ROC list's day (a retry, a re-run or a check made
-/// since the list loaded), so no second row is written; true when it recorded one.
+/// CARD-015, LIC-007, D-4310: the daily list run's [`check_license_at`] of one business at the
+/// run's `now` (D-7021), unless the business already has a check dated the latest ROC list's day
+/// (a retry, a re-run or a check made since the list loaded), so no second row is written; true
+/// when it recorded one.
 pub(crate) async fn check_once(
     conn: &mut PgConnection,
     business_id: Uuid,
     license_number: &str,
+    now: Timestamp,
 ) -> Result<bool, ImportError> {
     let checked = db(sqlx::query_scalar!(
         "SELECT EXISTS (SELECT 1 FROM licensing.license_check WHERE business_id = $1 AND list_date = \
@@ -336,26 +371,29 @@ pub(crate) async fn check_once(
     .fetch_one(&mut *conn)
     .await)?;
     if !checked {
-        check_license(conn, business_id, license_number).await?;
+        check_license_at(conn, business_id, license_number, now).await?;
     }
     Ok(!checked)
 }
 
-/// Records a read live lookup of the normalised `number` as a check dated `day` (LIC-007, T180).
+/// Records a read live lookup of the normalised `number` at `now` as a check dated its Arizona
+/// day, `checked_at` the later of `now` and database time (LIC-007, T180, D-7021).
 pub(crate) async fn record_lookup(
     conn: &mut PgConnection,
     business_id: Uuid,
     number: &str,
     active: bool,
-    day: Date,
+    now: Timestamp,
 ) -> Result<(), ImportError> {
     db(sqlx::query!(
-        "INSERT INTO licensing.license_check (business_id, source, license_number, list_date, status) \
-         VALUES ($1, 'roc', $2, $3, $4)",
+        "INSERT INTO licensing.license_check \
+         (business_id, source, license_number, list_date, status, checked_at) \
+         VALUES ($1, 'roc', $2, $3, $4, GREATEST($5::timestamptz, clock_timestamp()))",
         business_id,
         number,
-        day.to_sqlx() as _,
+        arizona_day(now).to_sqlx() as _,
         if active { "active" } else { "inactive" },
+        now.to_sqlx() as _,
     )
     .execute(&mut *conn)
     .await)?;
