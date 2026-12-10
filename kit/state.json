@@ -124567,7 +124567,13 @@
    "attempts": 0,
    "slug": "under-13-purge-words",
    "type": "harness",
-   "stage": "5"
+   "stage": "5",
+   "plan_gap": {
+    "at": "2026-12-10T11:42:00Z",
+    "problems": [
+     "T818: dependency T709 is DONE but its owned file tests/integration/tests/license_check_clock.rs is not on main"
+    ]
+   }
   },
   {
    "id": "T819",
@@ -150524,7 +150530,13 @@
    "merge_turn_since": "2026-12-09T22:20:42Z",
    "runner_closed_prs": [
     2013
-   ]
+   ],
+   "plan_gap": {
+    "at": "2026-12-10T11:42:00Z",
+    "problems": [
+     "T968: dependency T709 is DONE but its owned file tests/integration/tests/license_check_clock.rs is not on main"
+    ]
+   }
   },
   {
    "id": "T969",
@@ -171132,7 +171144,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T11:37:17Z",
+ "updated_at": "2026-12-10T11:42:08Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
