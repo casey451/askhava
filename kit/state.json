@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T709",
+ "current": "T806",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -159203,13 +159203,13 @@
     "T990",
     "T637"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "site-css-polish",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-10T04:24:18Z",
-   "lane": "2",
+   "attempt_started_at": "2026-12-10T07:26:06Z",
+   "lane": "4",
    "decision_ids": [
     7038,
     7039,
@@ -159217,38 +159217,7 @@
     7041,
     7042
    ],
-   "progress": [
-    {
-     "at": "2026-12-10T04:57:38Z",
-     "attempt": 1,
-     "note": "worker returned PLAN GAP on S1; done: 9 of 10 CSS items committed; next: suites then reviewer; tests: worker ran ally partially; turns: 1"
-    },
-    {
-     "at": "2026-12-10T05:01:51Z",
-     "attempt": 1,
-     "note": "review; done: plan gap check, css cascade review; next: report; tests: not run; turns: 30"
-    },
-    {
-     "at": "2026-12-10T05:03:37Z",
-     "attempt": 1,
-     "note": "fix round; done: B1 outside :where, O3 scoped to form:only-child items; next: render probe, checks, prehandin; tests: not run; turns: 20"
-    },
-    {
-     "at": "2026-12-10T05:06:32Z",
-     "attempt": 1,
-     "note": "fix round done; done: B1 and O3 review fixes committed a3d86700aa, D-7038 amended; next: hand in; tests: probe 10 pass, reflow/polish scoped 70 pass, prehandin green; turns: 30"
-    },
-    {
-     "at": "2026-12-10T05:06:58Z",
-     "attempt": 1,
-     "note": "fix round done; done: B1/O3 fixed a3d86700aa; next: new reviewer then --after; tests: 70 passed narrowed; turns: 2"
-    },
-    {
-     "at": "2026-12-10T05:08:36Z",
-     "attempt": 1,
-     "note": "review; done: diff, O3 template scope, B1 specificity; next: report; tests: not run; turns: 14"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own) fails the S1 skip link hidden until focus (288 page states: \"text is clipped\" and \"is hidden\"). Smallest plan change: a harness task lets that check pass a .skip-link that shows on focus, then S1 goes back in. Reviewer confirmed. The other nine items (S2, B1, B2, B3, B5, B14, O1, O3, H12) are committed at a3d86700aa, reviewer-approved.\nre-queued after plan fix D-7069: S1 dropped by D-7069; resume reviewed WIP a3d86700aa",
    "history": [
@@ -170187,8 +170156,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T806": {
-    "estimated_bytes": 175413,
-    "estimated_tokens": 504414,
+    "estimated_bytes": 176279,
+    "estimated_tokens": 506905,
     "usage_counting": "message_id",
     "output_tokens": 63546,
     "input_tokens": 289,
@@ -170289,7 +170258,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T07:22:54Z",
+ "updated_at": "2026-12-10T07:26:18Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -170388,15 +170357,8 @@
   ]
  },
  "runner_sha": "4b4ff50092c14cb9c518483eacfcc2397c731e41",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "1ad0c186bde36f4438e6eb9bd2032753dc4735ad",
-   "ok": true,
-   "at": "2026-12-09T20:06:58Z",
-   "why": "start routine (background)",
-   "seconds": 1669
-  },
   {
    "sha": "1ad0c186bde36f4438e6eb9bd2032753dc4735ad",
    "ok": false,
@@ -170542,24 +170504,31 @@
    "at": "2026-12-10T07:16:45Z",
    "why": "start routine (pre-session)",
    "seconds": 1509
+  },
+  {
+   "sha": "4b4ff50092c14cb9c518483eacfcc2397c731e41",
+   "ok": true,
+   "at": "2026-12-10T07:26:06Z",
+   "why": "start routine (reused 2026-12-10T07:16:45Z)",
+   "reused": "2026-12-10T07:16:45Z"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T709 estimated 562k tokens (calibrated); week has 44.0M left (no five-hour budget, D-3056) (session_reading 2026-12-10T06:51:14Z (week)); claimed",
-  "at": "2026-12-10T07:16:45Z",
+  "last": "T806 estimated 507k tokens (calibrated); week has 43.4M left (no five-hour budget, D-3056) after 562k still running in another lane (session_reading 2026-12-10T06:51:14Z (week)); claimed",
+  "at": "2026-12-10T07:26:06Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 150000000,
+    "used": 150562113,
     "budget": 194000000,
-    "left": 44000000,
+    "left": 43437887,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
   "remaining_estimate": 469849928,
-  "projected_finish": "2026-12-27T06:09:34Z"
+  "projected_finish": "2026-12-27T06:18:55Z"
  },
  "main_red_history": [
   {

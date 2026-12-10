@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T07:22:54Z by runner 4b4ff50092c1 (manual).
+Updated 2026-12-10T07:26:18Z by runner 4b4ff50092c1 (actions).
 
 **Building: T709 in progress since 07:16Z; 840 of 979 done; week 75% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 840 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T709 claimed 07:16Z, lease until 10:17Z
-- **Week:** 75% used, 44.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:22Z, 0 min before this update
+- **Lane:** lane 3: T709 claimed 07:16Z, lease until 10:17Z; lane 4: T806 claimed 07:26Z, lease until 10:26Z
+- **Week:** 75% used, 43.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 07:23Z, 3 min before this update
 - **Keeper:** last ran 06:51Z, next wake 07:11Z
 
 ## Needs attention
@@ -53,7 +53,6 @@ Updated 2026-12-10T07:22:54Z by runner 4b4ff50092c1 (manual).
 | T970 | Sentinel journey seams and strict checkpoint inventory | done | 5 | 113 min | 09:11Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | check_failed | 3 | 79 min | 08:08Z |  |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 2 | 37 min | 08:07Z |  |
-| T853 | Journey J2 variants: both channels, reminder and lapse, the  | done | 5 | 56 min | 07:23Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
 
 ### Plan and harness merges on main
 - none
@@ -89,7 +88,7 @@ Updated 2026-12-10T07:22:54Z by runner 4b4ff50092c1 (manual).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-10T06:51:14Z (week)): week: 150.0M used, 44.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-27T06:09:34Z.
+- Pacing (session_reading 2026-12-10T06:51:14Z (week)): week: 150.6M used, 43.4M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-27T06:18:55Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -106,6 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 3: T709 (lease until 2026-12-10T10:17:57Z)
+- lane 4: T806 (lease until 2026-12-10T10:26:06Z)
 
 ## Last usage reading
 - {"task": "T934", "at": "2026-12-10T06:48:39Z", "input_tokens": 197, "output_tokens": 53525, "cache_creation_input_tokens": 213560, "cache_read_input_tokens": 4961120}
