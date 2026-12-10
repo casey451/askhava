@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import {
-  ENGLISH, MOUSE, closingChecks, dayThree, dropHvac, journey, jobOf, maskedCall, messages, notice, pay, postForm,
+  ENGLISH, MOUSE, closingChecks, dayThree, daytime, dropHvac, journey, jobOf, maskedCall, messages, notice, pay, postForm,
   seedHvac, start, step2Zip, step3Questions, step5Quotes, step6Pick, text, type Journey, type Locale,
 } from "./j1_full";
 import { keyedUrl, psql } from "./keyed";
@@ -303,6 +303,10 @@ for (const v of [
     const logs = { web: logBoundary("keyed-web"), worker: logBoundary("worker") };
     const before = await chargeIds(j);
     const taskFloor = psql("SELECT coalesce(max(id),0) FROM core.task");
+    // The daily ROC run records the list of the Arizona day of its last 6 a.m. (daily_lists.rs list_day) and the
+    // licence read uses only the latest list (holder.rs active_classes): seed on the day `start` moves to, never
+    // the evening before, or that run's new list drops this candidate's licence and the job reads not covered.
+    await daytime(control);
     const id = candidate(v.category, v.kind, v.cls, await control.now());
     try {
       await start(j, v.phrase);
