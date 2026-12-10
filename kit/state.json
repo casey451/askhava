@@ -124561,7 +124561,7 @@
     "T896",
     "T930"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "under-13-purge-words",
    "type": "harness",
@@ -124575,8 +124575,8 @@
     7092,
     7093
    ],
-   "reason": "plan gap reported: PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownership. The portal copy \"calling on an {name}\" lives in app/portals/src/business_portal.rs:405 (not the owned app/server/src/business_portal.rs, which has no such text) and is pinned by tests/integration/tests/no_business_calls.rs:219. Smallest plan change: replace app/server/src/business_portal.rs with app/portals/src/business_portal.rs and add tests/integration/tests/no_business_calls.rs to T818 scope (5 owned files; raise size budget). Reviewer confirmed with grep -rn 'calling ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T818 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownership. The portal copy \"calling on an {name}\" lives in app/portals/src/business_portal.rs:405 (not the owned app/server/src/business_portal.rs, which has no such text) and is pinned by tests/integration/tests/no_business_calls.rs:219. Smallest plan change: replace app/server/src/business_portal.rs with app/portals/src/business_portal.rs and add tests/integration/tests/no_business_calls.rs to T818 scope (5 owned files; raise size budget). Reviewer confirmed with grep -rn 'calling on an' app tests docs/spec.",
+   "reason": null,
+   "last_failure": "PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownership. The portal copy \"calling on an {name}\" lives in app/portals/src/business_portal.rs:405 (not the owned app/server/src/business_portal.rs, which has no such text) and is pinned by tests/integration/tests/no_business_calls.rs:219. Smallest plan change: replace app/server/src/business_portal.rs with app/portals/src/business_portal.rs and add tests/integration/tests/no_business_calls.rs to T818 scope (5 owned files; raise size budget). Reviewer confirmed with grep -rn 'calling on an' app tests docs/spec.\nre-queued after plan fix D-7095: T818 owns the portal copy and the vCard test",
    "history": [
     {
      "attempt": 1,
@@ -124600,6 +124600,21 @@
        "turns": 4
       }
      }
+    }
+   ],
+   "requeues": [
+    {
+     "at": "2026-12-10T14:36:11Z",
+     "reason": "T818 owns the portal copy and the vCard test",
+     "by": "manual-2437b60e61de",
+     "was": "plan gap reported: PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownership. The portal copy \"calling on an {name}\" lives in app/portals/src/business_portal.rs:405 (not the owned app/server/src/business_portal.rs, which has no such text) and is pinned by tests/integration/tests/no_business_calls.rs:219. Smallest plan change: replace app/server/src/business_portal.rs with app/portals/src/business_portal.rs and add tests/integration/tests/no_business_calls.rs to T818 scope (5 owned files; raise size budget). Reviewer confirmed with grep -rn 'calling ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T818 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-7095",
+     "plan_since": "2026-12-10T11:54:07Z",
+     "plan_base": "c4800c16d40e2f1d1cf0326ef6527da6dc3fb447",
+     "plan_head": "1d0cd61a60c52b9e923ab5c13f64eed07dc1caca",
+     "plan_then": "cf1874eea32b4a20796b2d3c2fdbecb5de725b3479bc8adf706d587571c065ac",
+     "plan_now": "4d7c23ab69f545d8a9396a3161c3ddd829b5fad3ac29c02eec33b719f28cc396"
     }
    ]
   },
@@ -171542,7 +171557,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T14:35:51Z",
+ "updated_at": "2026-12-10T14:36:11Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

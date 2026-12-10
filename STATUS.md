@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T14:35:51Z by runner 1d0cd61a60c5 (manual).
+Updated 2026-12-10T14:36:11Z by runner 1d0cd61a60c5 (manual).
 
 **Building: T987 in progress since 13:56Z; 846 of 981 done; week 79% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,11 +8,10 @@ Updated 2026-12-10T14:35:51Z by runner 1d0cd61a60c5 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T987 claimed 13:56Z, lease until 17:23Z; lane 3: T845 claimed 13:55Z, lease until 17:05Z
 - **Week:** 79% used, 37.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:30Z, 5 min before this update
+- **Last run:** 14:36Z, 0 min before this update
 - **Keeper:** last ran 14:30Z, next wake 17:08Z
 
 ## Needs attention
-- BLOCKED T818: plan gap reported: PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownership. The portal copy "calling on an {name}" lives in app/portals/src/business_portal.rs:405 (not the owned app/server/src/business_portal.rs, which has no such text) and is pinned by tests/integration/tests/no_business_calls.rs:219. Smallest plan change: replace app/server/src/business_portal.rs with app/portals/src/business_portal.rs and add tests/integration/tests/no_business_calls.rs to T818 scope (5 owned files; raise size budget). Reviewer confirmed with grep -rn 'calling ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T818 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 6 problem(s) on tasks still to run (+70 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
