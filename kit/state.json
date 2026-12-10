@@ -159083,7 +159083,7 @@
     "T990",
     "T637"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "site-css-polish",
    "type": "build",
@@ -159129,8 +159129,8 @@
      "note": "review; done: diff, O3 template scope, B1 specificity; next: report; tests: not run; turns: 14"
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own) fails the S1 skip link hidden until focus (288 page states: \"text is clipped\" and \"is hidden\"). Smallest plan change: a harness task lets that check pass a .skip-link that shows on focus, then S1 goes back in. Reviewer confirmed. The other nine items (S2, B1, B2, B3, B5, B14, O1, O3, H12) are committed at a3d86700aa, reviewer-approved.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T806 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own) fails the S1 skip link hidden until focus (288 page states: \"text is clipped\" and \"is hidden\"). Smallest plan change: a harness task lets that check pass a .skip-link that shows on focus, then S1 goes back in. Reviewer confirmed. The other nine items (S2, B1, B2, B3, B5, B14, O1, O3, H12) are committed at a3d86700aa, reviewer-approved.",
+   "reason": null,
+   "last_failure": "PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own) fails the S1 skip link hidden until focus (288 page states: \"text is clipped\" and \"is hidden\"). Smallest plan change: a harness task lets that check pass a .skip-link that shows on focus, then S1 goes back in. Reviewer confirmed. The other nine items (S2, B1, B2, B3, B5, B14, O1, O3, H12) are committed at a3d86700aa, reviewer-approved.\nre-queued after plan fix D-7069: S1 dropped by D-7069; resume reviewed WIP a3d86700aa",
    "history": [
     {
      "attempt": 1,
@@ -159162,7 +159162,22 @@
     "attempt": 1,
     "kind": "plan_gap",
     "at": "2026-12-10T05:09:50Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-10T06:15:12Z",
+     "reason": "S1 dropped by D-7069; resume reviewed WIP a3d86700aa",
+     "by": "manual-a51998e9744c",
+     "was": "plan gap reported: PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own) fails the S1 skip link hidden until focus (288 page states: \"text is clipped\" and \"is hidden\"). Smallest plan change: a harness task lets that check pass a .skip-link that shows on focus, then S1 goes back in. Reviewer confirmed. The other nine items (S2, B1, B2, B3, B5, B14, O1, O3, H12) are committed at a3d86700aa, reviewer-approved.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T806 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-7069",
+     "plan_since": "2026-12-10T04:24:18Z",
+     "plan_base": "3d2f85826f2e2d03257c5883eb878a9c9a11f5dc",
+     "plan_head": "4b4ff50092c14cb9c518483eacfcc2397c731e41",
+     "plan_then": "6b8a33dd655730b03a8733cbcfc9e0cbb56ecaa08a0b2dd5cfaf8cfce1757dbb",
+     "plan_now": "a0a698ee51571da361e0e6d004f8108fcb87df7ca2c3514ffd57185def9836bb"
+    }
+   ]
   },
   {
    "id": "T807",
@@ -170041,7 +170056,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T06:10:22Z",
+ "updated_at": "2026-12-10T06:15:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -170139,8 +170154,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e28c5c0e5a0ef30904db78943abcd069e5a7d568",
- "starter": "actions",
+ "runner_sha": "4b4ff50092c14cb9c518483eacfcc2397c731e41",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "1ad0c186bde36f4438e6eb9bd2032753dc4735ad",
