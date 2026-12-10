@@ -35350,7 +35350,7 @@
    "id": "T498",
    "slug": "doc-efficiency-audit",
    "title": "Documentation efficiency audit: inventory, measure and plan (D-3856)",
-   "goal": "Plan change D-3856 (Casey, Nov 15, 2026: at the end of phase 1 every document needed for upkeep is \"simplified and organized in a way that's most efficient\", nothing left out, nothing \"wordy for no reason\"). After the stage-5 cleanup, inventory every document a future session or Casey reads for upkeep: root and crate `CLAUDE.md`, `app/*/NOTES.md`, and `docs/`, except `docs/design/` assets, `docs/spec/` and `docs/catalog/` (product rules, changed only by plan change) and `sources/` (never changes). For each: bytes, estimated tokens, who reads it and when, and through which pointer (`CLAUDE.md`, `docs/ai-operating-manual.md`, `docs/code-docs.md`, the prompt template); its duplication, superseded or stale content, wording that can be shorter with nothing lost, anything a cold session would miss, and its lines cited elsewhere as `path:N` (those stay fixed). Read big files by grep and line range, never whole. Write `docs/reviews/doc-efficiency-plan.md`: one row per file (grouped rows where D-7071 allows) with measurements, planned change and owner task (T499 to T514, T551, T552, T627 to T629; digest rows: T720), the cold-start reading path's token cost as T171's baseline, and the size budgets T514 sets. No other file changes. Plan change D-3891 (Fable's pre-claim check): (1) the plan file is at most 24 KB (D-6767; was 48 KB): it is a read of T499, T507 to T514, T551, T552 and T627 to T629 and counts in full in their measured context. (2) and (3), the digest's ranges and size target, are T720's (D-4447). (4) A file that no task of the pass changes has the planned change \"none\" with its reason. (5) The row for `docs/test-design.md` says whether the preamble saving T511 can make is under 1% of the file's bytes. Plan change D-4447 (Casey, Nov 18, 2026, about 7:40 am MST, asked \"Start the digest early?\", answered \"Yes, start it now (Recommended)\"): the digest pieces T500 to T506 and T553 to T558 follow T720's `docs/reviews/decision-digest-plan.md` (areas, ranges, piece count, size target) and run during stage 5; this plan's rows for `docs/decisions.md` and `docs/decisions-current.md` point there and repeat none of it. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): The upkeep files the inventory names are read by grep and line range as the goal says; Scope's read list is the pointer set. The task runs at medium effort; Opus writes and reviews it. D-6770: the plan names lines of files T507 to T514, T551, T552 or T627 to T629 change in plain text (\"intake notes line 33\"), never as a backticked `path:N`, which would pin them for T499's check; it tells each compaction map to name every crate `CLAUDE.md` it changes, each tagged `(never N)` entry to keep its own line, and each acceptance command to use the merge base. D-7071: a file that a task of the pass changes keeps its own row. Files that no task changes may share one row per folder (count, total bytes, planned change \"none\", one reason). `docs/handoff/` gets three rows: the dated hand-offs `20*.md` (count, total bytes; planned change: T514 archives by its own rule, with no per-file list), `drafts/` and the undated files (each \"none\" with the reason). `docs/reviews/` and `docs/audit/` may each be one row when no task changes them.",
+   "goal": "Plan change D-3856 (Casey, Nov 15, 2026: at the end of phase 1 every document needed for upkeep is \"simplified and organized in a way that's most efficient\", nothing left out, nothing \"wordy for no reason\"). After the stage-5 cleanup, inventory every document a future session or Casey reads for upkeep: root and crate `CLAUDE.md`, `app/*/NOTES.md`, and `docs/`, except `docs/design/` assets, `docs/spec/` and `docs/catalog/` (product rules, changed only by plan change) and `sources/` (never changes). For each: bytes, estimated tokens, who reads it and when, and through which pointer (`CLAUDE.md`, `docs/ai-operating-manual.md`, `docs/code-docs.md`, the prompt template); its duplication, superseded or stale content, wording that can be shorter with nothing lost, anything a cold session would miss, and its lines cited elsewhere as `path:N` (those stay fixed). Read big files by grep and line range, never whole. Write `docs/reviews/doc-efficiency-plan.md`: one row per file (grouped rows where D-7071 allows) with measurements, planned change and owner task (T499 to T514, T551, T552, T627 to T629; digest rows: T720), the cold-start reading path's token cost as T171's baseline, and the size budgets T514 sets. No other file changes. Plan change D-3891 (Fable's pre-claim check): (1) the plan file is at most 24 KB (D-6767; was 48 KB): it is a read of T499, T507 to T514, T551, T552 and T627 to T629 and counts in full in their measured context. (2) and (3), the digest's ranges and size target, are T720's (D-4447). (4) A file that no task of the pass changes has the planned change \"none\" with its reason. (5) The row for `docs/test-design.md` says whether the preamble saving T511 can make is under 1% of the file's bytes. Plan change D-4447 (Casey, Nov 18, 2026, about 7:40 am MST, asked \"Start the digest early?\", answered \"Yes, start it now (Recommended)\"): the digest pieces T500 to T506 and T553 to T558 follow T720's `docs/reviews/decision-digest-plan.md` (areas, ranges, piece count, size target) and run during stage 5; this plan's rows for `docs/decisions.md` and `docs/decisions-current.md` point there and repeat none of it. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): The upkeep files the inventory names are read by grep and line range as the goal says; Scope's read list is the pointer set. The task runs at medium effort; Opus writes and reviews it. D-6770: the plan names lines of files T507 to T514, T551, T552 or T627 to T629 change in plain text (\"intake notes line 33\"), never as a backticked `path:N`, which would pin them for T499's check; it tells each compaction map to name every crate `CLAUDE.md` it changes, each tagged `(never N)` entry to keep its own line, and each acceptance command to use the merge base. D-7071: a file that a task of the pass changes keeps its own row. Files that no task changes may share one row per folder (count, total bytes, planned change \"none\", one reason). `docs/handoff/` gets three rows: the dated hand-offs `20*.md` (count, total bytes; planned change: T514 archives by its own rule, with no per-file list), `drafts/` and the undated files (each \"none\" with the reason). `docs/reviews/` and `docs/audit/` may each be one row when no task changes them. D-7107: ahead-written draft `docs/handoff/drafts/IMPL-T498/T498.patch.txt` (19,789 bytes on main 1d0cd61a; notes `NOTES.md`; `measure.py.txt` rewrites the plan from the tree: copy it to a scratch path and run `python3 <it>` from the repo root on your claim's main). It also covers the `docs/handoff/pf-2026-11-2*` folders in the undated row. A starting point, not proof: re-measure on your main.",
    "type": "audit",
    "phase": 2,
    "stage": "6",
@@ -35387,7 +35387,8 @@
     "D-6767",
     "D-6770",
     "D-6772",
-    "D-7071"
+    "D-7071",
+    "D-7107"
    ],
    "cites": [],
    "budget": {
@@ -40879,7 +40880,7 @@
    "id": "T976",
    "slug": "web-chat-browser-admission",
    "title": "Web chat: browser ownership and pre-code admission (W04\u2013W05)",
-   "goal": "Plan change D-6342 (CR-WEBCHAT, confirmed on main 3cb8aef): Bind each route-created chat on its first admitted POST to a digest of the trusted guard's stable browser proof (ChatCsrf derived from cookie, never posted token alone); compare before lookup side effects, read/scrub, code, opt-out, vault or dispatch. Missing proof/unknown or mismatched existing session refuses without effects; first message may create a new independently bound session, but number/check must not create one. Same-browser tabs work; copied identifier is not portable; expire the unverified binding after 1h from first admission and verified binding after 24h from verification (no sliding renewal; expiry starts a new chat), revoke on close/purge; do not reset T901 bars or delete required retention records. Keep identifier stable within live binding (W04 controls); the pre-session cookie has no Max-Age, and loss of that cookie or a portal-session cookie changing ChatCsrf starts a fresh chat. Never transfer ownership on mismatch. Store digest only; unbound legacy route rows require fresh verification, no silent claim. Use durable separate trusted-IP 10 new sessions per clock hour and 10 pre-code message turns per session lifetime; atomically reserve before scrub/expensive work or creation, no GET debit; count duplicate delivery only once if safe and no extra work; refuse absent trusted IP in Environment::Live; in every non-live environment use one shared missing-IP bucket (never trust posted IP). Use separate namespaces from SEC-014 and T950 send caps; enforce across workers and concurrent last permits. Preserve emergency/age/STOP safety and valid verified opt-out independently of pre-code cap; no bypass to expensive work. Leave field-size work to T980; keep existing 64 KiB guard. Use the owned site API file only for any necessary admission interface exports; keep existing ChatKeys test seam compatible. Maintain existing home carry, CSRF and no-store. No raw input in errors/logs. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim.",
+   "goal": "Plan change D-6342 (CR-WEBCHAT, confirmed on main 3cb8aef): Bind each route-created chat on its first admitted POST to a digest of the trusted guard's stable browser proof (ChatCsrf derived from cookie, never posted token alone); compare before lookup side effects, read/scrub, code, opt-out, vault or dispatch. Missing proof/unknown or mismatched existing session refuses without effects; first message may create a new independently bound session, but number/check must not create one. Same-browser tabs work; copied identifier is not portable; expire the unverified binding after 1h from first admission and verified binding after 24h from verification (no sliding renewal; expiry starts a new chat), revoke on close/purge; do not reset T901 bars or delete required retention records. Keep identifier stable within live binding (W04 controls); the pre-session cookie has no Max-Age, and loss of that cookie or a portal-session cookie changing ChatCsrf starts a fresh chat. Never transfer ownership on mismatch. Store digest only; unbound legacy route rows require fresh verification, no silent claim. Use durable separate trusted-IP 10 new sessions per clock hour and 10 pre-code message turns per session lifetime; atomically reserve before scrub/expensive work or creation, no GET debit; count duplicate delivery only once if safe and no extra work; refuse absent trusted IP in Environment::Live; in every non-live environment use one shared missing-IP bucket (never trust posted IP). Use separate namespaces from SEC-014 and T950 send caps; enforce across workers and concurrent last permits. Preserve emergency/age/STOP safety and valid verified opt-out independently of pre-code cap; no bypass to expensive work. Leave field-size work to T980; keep existing 64 KiB guard. Use the owned site API file only for any necessary admission interface exports; keep existing ChatKeys test seam compatible. Maintain existing home carry, CSRF and no-store. No raw input in errors/logs. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim. D-7107: ahead-written draft `docs/handoff/drafts/IMPL-T976/T976.patch.txt` (notes `NOTES.md` there), written on main 6e4594e on top of the IMPL-T975 draft: W04 4/4, W05 4/4, web_chat_photos 69/69, home_request_box 9/9, T975's W01-W03 green, intake 1041, site 62, server 500, clippy, fmt, docs and pii clean; about 570 of 600 lines (the 165-line intake test module is the place to trim); smoke, prehandin, Ally, Twin, `cargo sqlx prepare --check` and the full integration suite not run. Reviewer confirms the two design choices the draft took from existing tests (`app/server/tests/web_chat_client_ip.rs:193`, `app/server/tests/home_request_box.rs:510`). A starting point, not proof: re-base it on T975 as merged and re-run every check.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -40952,7 +40953,8 @@
     "D-6239",
     "D-6433",
     "D-6440",
-    "D-6929"
+    "D-6929",
+    "D-7107"
    ],
    "cites": [],
    "budget": {
@@ -42292,7 +42294,8 @@
    "stage": "6",
    "module": null,
    "deps": [
-    "T141"
+    "T141",
+    "T498"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -42308,7 +42311,8 @@
    ],
    "reads": [
     "docs/code-docs.md",
-    "docs/architecture.md"
+    "docs/architecture.md",
+    "docs/reviews/doc-efficiency-plan.md"
    ],
    "requirements": [],
    "tests": [],
@@ -42316,7 +42320,8 @@
     "D-473",
     "D-1143",
     "D-3856",
-    "D-6762"
+    "D-6762",
+    "D-7107"
    ],
    "cites": [],
    "budget": {
