@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-10T15:03:09Z by runner 8dc77801b2ec (actions).
+Updated 2026-12-10T15:03:26Z by runner 8dc77801b2ec (actions).
 
-**Building: T987 in progress since 13:56Z; 846 of 981 done; week 79% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 15:03Z; 846 of 981 done; week 79% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 846 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T987 claimed 13:56Z, lease until 17:23Z
+- **Lane:** idle since 15:03Z (no task in progress)
 - **Week:** 79% used, 37.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 14:53Z, 9 min before this update
 - **Keeper:** last ran 14:53Z, next wake 17:25Z
@@ -18,12 +18,13 @@ Updated 2026-12-10T15:03:09Z by runner 8dc77801b2ec (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T987 | Owner digest: prevent unintended acknowledgment (O07) | MERGE_PENDING | 2 | 66 min | 15:03Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T845 | journey_proof: bare 7 digits only on digit boundaries, so re | MERGE_PENDING | 1 | 46 min | 14:42Z |  |
 | T844 | j1_full_variants: seed the urgent-case candidate after dayti | MERGE_PENDING | 1 | 34 min | 14:29Z |  |
 | T807 | Portal job page and homeowner home: the main action is the b | MERGE_PENDING | 1 | 72 min | 12:23Z |  |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | BLOCKED | 1 | 1 min | 11:56Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | MERGE_PENDING | 2 | 63 min | 11:13Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
-| T987 | Owner digest: prevent unintended acknowledgment (O07) | check_failed | 1 | 78 min | 11:04Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
+| T987 | Owner digest: prevent unintended acknowledgment (O07) | check_failed | 1 | 78 min | 11:04Z |  |
 | T982 | Owner CSV: fresh factor before export (O01) | done | 2 | 62 min | 10:40Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T982 | Owner CSV: fresh factor before export (O01) | check_failed | 1 | 65 min | 08:56Z |  |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | done | 3 | 99 min | 08:56Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
@@ -97,7 +98,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T987 (lease until 2026-12-10T17:23:19Z)
 
 ## Last usage reading
-- {"task": "T845", "at": "2026-12-10T14:42:30Z", "input_tokens": 52, "cache_read_input_tokens": 859665, "output_tokens": 15076, "cache_creation_input_tokens": 65925}
+- {"task": "T987", "at": "2026-12-10T15:03:06Z", "cache_read_input_tokens": 856711, "cache_creation_input_tokens": 61781, "input_tokens": 54, "output_tokens": 11749}
