@@ -4,6 +4,7 @@
 The layer-1 crate that talks to outside vendors. Each vendor has one trait and one HTTP client whose base URL comes from settings, so the stand-in server (`stand_ins/server.py`), the vendor's sandbox and the live API differ only by configuration (`docs/architecture.md` section 7, D-453, D-703). T016 built Twilio texting, voice and Verify;
 
 ## Never break
+- AI endpoint settings fence API mode to test/live and the exact Claude host; live without its key is explicitly off, not a startup error (`tests/ai_endpoint.rs`, TD-AI-23).
 - No adapter has a separate fake code path; the stand-in is reached over HTTP like the vendor (D-453): `tests/adapter_config.rs::texting_client_talks_to_the_stand_in_over_http`.
 - The voice adapter never buys, provisions or releases a number: `tests/adapter_config.rs::voice_adapter_has_no_buy_number_method`.
 - Every outside action takes a derived key with no personal data: `every_outside_action_takes_an_idempotency_key`, `idempotency_key_is_derived_from_what_it_identifies`.
@@ -17,7 +18,7 @@ The layer-1 crate that talks to outside vendors. Each vendor has one trait and o
 - No module sees a webhook body before `verify_webhook` passed; `VerifiedWebhook` has private fields and a `Debug` without the body: `tests/security/tests/webhook_forgery.rs`, `replay.rs` (D-820).
 - Every HTTP client is built with `no_proxy()`: `tests/ssrf_guard.rs::fetch_and_vendor_clients_ignore_proxy_settings` (D-727).
 - `adapters` depends only on `core` and the HTTP and crypto crates (`kit/layers.json`). Because it may not depend on any domain crate, its traits take and return `serde_json::Value` (or plain IDs and amounts) where a domain type would fit; the calling crate owns the typed shape.
-- Only the `ai` crate names `AiAdapter` or `StandInAi`; every other crate goes through `ai`, which scrubs input and validates output (AI-009). The layer rules cannot express this yet, so it is a review rule here.
+- Only the `ai` crate names `AiAdapter`, `ClaudeAi` or `StandInAi`; server composition selects the endpoint in T299; every other crate goes through `ai`, which scrubs input and validates output (AI-009). The layer rules cannot express this yet, so it is a review rule here.
 
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/adapters/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/adapters/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).

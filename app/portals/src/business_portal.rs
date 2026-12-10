@@ -402,7 +402,7 @@ pub fn contact_card_name() -> String {
 pub fn contact_card_note() -> String {
     let name = brand().display_name();
     format!(
-        "Calls from these numbers are homeowners who chose your quote, calling on an {name} \
+        "Calls from these numbers are homeowners who chose your quote, calling on a {name} \
          masked number. {name} never calls you."
     )
 }

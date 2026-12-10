@@ -392,7 +392,7 @@ const SIGN_UP_PINS: [&str; 7] = [
     "I agree to get job and account notices from {brand} by email at the address above, not on paper. I agree to get job-card texts from {brand} at the phone number above. Message frequency varies. Message and data rates may apply. Text STOP to stop or HELP for help. {brand} never places recorded or automated calls to you. You can change this any time in your portal.",
     "This email is an advertisement for {brand}.",
     "Welcome to {brand}. Your business is active and can now get job cards.",
-    "Save the attached contact card, \"{brand} homeowner calls\". Calls from these numbers are homeowners who chose your quote, calling on an {brand} masked number. {brand} never calls you.",
+    "Save the attached contact card, \"{brand} homeowner calls\". Calls from these numbers are homeowners who chose your quote, calling on a {brand} masked number. {brand} never calls you.",
     "To change how you get notices, sign in at https://{domain}/b.",
     "The trades you picked aren't open on {brand} yet, so you're on the waitlist. Your join date is kept. No priority; everyone waiting is told at once.",
     "{brand} is not a contractor. It passes along this request and the homeowner's choice. If the homeowner picks you, they hire you directly; {brand} doesn't direct, schedule, supervise or pay for the work.",

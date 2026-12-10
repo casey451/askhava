@@ -156,6 +156,9 @@ const KEYS: &[&str] = &[
     "ASKHAVA_ADAPTER_MODE_STRIPE",
     "ASKHAVA_STRIPE_BASE_URL",
     // Parsed by `askhava_ai::api::AiConfig::from_pairs` (T024, AI-021, AI-023, AI-024).
+    "ASKHAVA_ADAPTER_MODE_AI",
+    "ASKHAVA_AI_BASE_URL",
+    "ASKHAVA_AI_API_KEY",
     "ASKHAVA_AI_MODEL",
     "ASKHAVA_AI_TIMEOUT_SECONDS",
     "ASKHAVA_AI_DAILY_CAP",
