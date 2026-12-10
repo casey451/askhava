@@ -161247,13 +161247,13 @@
     "T763",
     "T116"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "request-consent-order",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-10T21:54:05Z",
-   "lane": "3",
+   "attempt_started_at": "2026-12-10T23:57:01Z",
+   "lane": "1",
    "decision_ids": [
     7048,
     7049,
@@ -161371,33 +161371,7 @@
      "plan_now": "9358612ebfbd8b924ac15441fe029fe9875cbd8f5cd03b49012b9ac34a74c12e"
     }
    ],
-   "progress": [
-    {
-     "at": "2026-12-10T21:55:24Z",
-     "attempt": 2,
-     "note": "edits done; done: reorder, two order checks, stage05, docs, lock; next: tests; tests: not run; turns: 8"
-    },
-    {
-     "at": "2026-12-10T22:09:36Z",
-     "attempt": 2,
-     "note": "committed; done: edits, site tests, web_chat e2e, stage05; next: prehandin; tests: site 62 pass, e2e 8 pass, a11y 1612 pass 4 fail unrelated; turns: 20"
-    },
-    {
-     "at": "2026-12-10T22:21:24Z",
-     "attempt": 2,
-     "note": "worker done; done: reorder committed; next: suites then review; tests: site 62 pass; turns: 1"
-    },
-    {
-     "at": "2026-12-10T22:25:59Z",
-     "attempt": 2,
-     "note": "T809 review: diff read, plan lock matches, checking tests and line widths"
-    },
-    {
-     "at": "2026-12-10T22:56:56Z",
-     "attempt": 2,
-     "note": "hand-in; done: reviewed; next: runner smoke verdict; tests: site 62 pass; turns: 1"
-    }
-   ],
+   "progress": [],
    "reviewed_sha": "59ecd31b77cf10c6dc7384584fb9a3ddd66ec45a",
    "review_lease": {
     "task": "T809",
@@ -162028,7 +162002,7 @@
    "input_tokens": 121,
    "cache_creation_input_tokens": 141999
   },
-  "source": "session_reading 2026-12-10T21:28:57Z (week)",
+  "source": "session_reading 2026-12-10T23:27:30Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -172731,7 +172705,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T23:57:15Z",
+ "updated_at": "2026-12-10T23:57:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -172832,13 +172806,6 @@
  "runner_sha": "1cd3051f7bf1a13ae9c392d598fa7141e6341c55",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "4b4ff50092c14cb9c518483eacfcc2397c731e41",
-   "ok": true,
-   "at": "2026-12-10T07:26:06Z",
-   "why": "start routine (reused 2026-12-10T07:16:45Z)",
-   "reused": "2026-12-10T07:16:45Z"
-  },
   {
    "sha": "4b4ff50092c14cb9c518483eacfcc2397c731e41",
    "ok": true,
@@ -172984,24 +172951,32 @@
    "why": "start routine (ancestry reuse of be992c565909, 2026-12-10T19:51:12Z)",
    "reused": "2026-12-10T19:51:12Z",
    "base": "be992c565909fd90574644d4752698ae04ca9127"
+  },
+  {
+   "sha": "1cd3051f7bf1a13ae9c392d598fa7141e6341c55",
+   "ok": true,
+   "at": "2026-12-10T23:57:01Z",
+   "why": "start routine (ancestry reuse of be992c565909, 2026-12-10T19:51:12Z)",
+   "reused": "2026-12-10T19:51:12Z",
+   "base": "be992c565909fd90574644d4752698ae04ca9127"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T809 estimated 560k tokens (calibrated); week has 176.0M left (no five-hour budget, D-3056) (session_reading 2026-12-10T21:28:57Z (week)); claimed",
-  "at": "2026-12-10T21:54:05Z",
+  "last": "T809 estimated 560k tokens (calibrated); week has 170.0M left (no five-hour budget, D-3056) (session_reading 2026-12-10T23:27:30Z (week)); claimed",
+  "at": "2026-12-10T23:57:01Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 18000000,
+    "used": 24000000,
     "budget": 194000000,
-    "left": 176000000,
+    "left": 170000000,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   },
-  "remaining_estimate": 464547647,
-  "projected_finish": "2026-12-27T16:11:24Z"
+  "remaining_estimate": 463062218,
+  "projected_finish": "2026-12-27T16:57:10Z"
  },
  "main_red_history": [
   {
