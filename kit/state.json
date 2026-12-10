@@ -155616,7 +155616,27 @@
      "attempt": 1,
      "note": "hand-in; done: worker+review approved; next: smoke verdict via --after; tests: auto_confirm 14 pass; turns: 5"
     }
-   ]
+   ],
+   "reviewed_sha": "dc739b64e1c29e8e4f0dde12d7ef643b9f0d6c06",
+   "review_lease": {
+    "task": "T631",
+    "session": "actions-48588916700",
+    "expires": "2026-12-10T19:50:34Z",
+    "lane": "5"
+   },
+   "branch": "claude/task/T631-auto-confirm-fixture-eligible",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "20bbc62a980ca6e2d9e76bff66f7e7a480147bc7",
+     "to": "dc739b64e1c29e8e4f0dde12d7ef643b9f0d6c06",
+     "main": "0f7ded1c8d339bd0a35e73cede8cd76fc630c802",
+     "how": "hand-in",
+     "at": "2026-12-10T17:04:11Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T634",
@@ -171880,7 +171900,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T16:50:34Z",
+ "updated_at": "2026-12-10T17:04:11Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
