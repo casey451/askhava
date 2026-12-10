@@ -83398,7 +83398,13 @@
     6913,
     6914
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-10T20:10:20Z",
+     "attempt": 4,
+     "note": "commit 1; done: REPRO3 patch + D-7094 404 retry, tsc/eslint clean; next: e2e_late runs x3; tests: not run; turns: 14"
+    }
+   ],
    "last_failure": "PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at \"journey proof: missing webLog capture\". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239,268) and dropping freshRoc's long jump; unproven.\nre-queued after plan fix D-7094: J1-first patch verified locally; spec-only quote-link race fix in acceptance",
    "history": [
     {
@@ -172199,7 +172205,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T20:08:25Z",
+ "updated_at": "2026-12-10T20:10:21Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -172297,7 +172303,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b3d450c3f5ae44e3b86365b4eb59f5ea397247aa",
+ "runner_sha": "7e09c188672fe0436a9f9b0e60d97d76adc645fd",
  "starter": "actions",
  "smoke_runs": [
   {
