@@ -17423,3 +17423,4 @@
 - 2026-12-10T16:01:27Z runner 5e0907b68caa (actions): {}
 - 2026-12-10T16:08:37Z runner 35b155c02a4c (actions): {}
 - 2026-12-10T16:14:13Z runner f5588ebf3bd2 (actions): {"T808": "MERGE_PENDING -> DONE"}
+- 2026-12-10T16:20:27Z runner f5588ebf3bd2 (actions): {"T631": "QUEUED -> IN_PROGRESS"}; T631 estimated 418k tokens (calibrated); week has 32.7M left (no five-hour budget, D-3056) after 1.3M still running in another lane (session_reading 2026-12-10T15:48:27Z (week)); claimed
