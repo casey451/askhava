@@ -20,7 +20,9 @@ use sqlx::types::Uuid;
 use tokio::time::Instant;
 
 use super::schemas::{open, reply_fields, scrubbed};
-use crate::models::{AdapterTransport, AiConfig, DAILY_CAP_KEY, Endpoint, Fault, Reply, Transport};
+use crate::models::{
+    AdapterTransport, AiConfig, DAILY_CAP_KEY, Endpoint, Fault, Reply, TIMEOUT_KEY, Transport,
+};
 use crate::schemas::OpenTrades;
 use crate::service::{AiOff, CallEnd, Intake, IntakeCall, Origin, read_intake, send};
 
@@ -87,12 +89,15 @@ fn good_reply(stop: &str) -> Step {
     )
 }
 
-async fn run(steps: Vec<Step>) -> (Result<Reply, CallEnd>, u32, Duration, Scripted) {
+async fn run(
+    steps: Vec<Step>,
+    config: &AiConfig,
+) -> (Result<Reply, CallEnd>, u32, Duration, Scripted) {
     let transport = Scripted::new(steps);
     let started = Instant::now();
     let (result, attempts) = send(
         &transport,
-        &AiConfig::from_pairs([]).unwrap(),
+        config,
         "intake_reading",
         Uuid::nil(),
         &json!({}),
@@ -105,6 +110,7 @@ async fn run(steps: Vec<Step>) -> (Result<Reply, CallEnd>, u32, Duration, Script
 /// (1 s, then 2 s), and every request goes to `/v1/messages`.
 #[tokio::test(start_paused = true)]
 async fn retryable_faults_are_retried_twice_with_backoff() {
+    let config = AiConfig::from_pairs([(TIMEOUT_KEY.to_owned(), "5".to_owned())]).unwrap();
     for fault in [
         status(500, None),
         status(504, None),
@@ -112,7 +118,7 @@ async fn retryable_faults_are_retried_twice_with_backoff() {
         Step::Fail(Fault::Connection),
     ] {
         let (result, attempts, waited, transport) =
-            run(vec![fault.clone(), fault.clone(), fault]).await;
+            run(vec![fault.clone(), fault.clone(), fault], &config).await;
         assert!(matches!(
             result,
             Err(CallEnd::Http { alert: None, .. } | CallEnd::Connection)
@@ -127,19 +133,21 @@ async fn retryable_faults_are_retried_twice_with_backoff() {
                 .all(|p| *p == "/v1/messages")
         );
     }
-    let (result, attempts, _, _) = run(vec![status(529, None), good_reply("end_turn")]).await;
+    let (result, attempts, _, _) =
+        run(vec![status(529, None), good_reply("end_turn")], &config).await;
     assert!(result.is_ok());
     assert_eq!(attempts, 2);
 }
 
-/// TD-AI-14 (AI-023): a 429 with `retry-after: 3` waits 3 seconds; a 429 without it, a 400, a
+/// TD-AI-14 (AI-023): a 429 with `retry-after: 1` waits 1 second; a 429 without it, a 400, a
 /// 401 or a 403 is not retried, and all but a plain 400 raise the owner alert.
 #[tokio::test(start_paused = true)]
 async fn rate_limit_waits_and_key_or_spend_errors_alert_without_retry() {
+    let config = AiConfig::from_pairs([]).unwrap();
     let (result, attempts, waited, _) =
-        run(vec![status(429, Some(3)), good_reply("end_turn")]).await;
+        run(vec![status(429, Some(1)), good_reply("end_turn")], &config).await;
     assert!(result.is_ok());
-    assert_eq!((attempts, waited), (2, Duration::from_secs(3)));
+    assert_eq!((attempts, waited), (2, Duration::from_secs(1)));
     let cases = [
         (status(429, None), Some("ai.spend_limit")),
         (status(400, None), Some("ai.spend_limit")),
@@ -155,22 +163,26 @@ async fn rate_limit_waits_and_key_or_spend_errors_alert_without_retry() {
         (status(403, None), Some("ai.key_rejected")),
     ];
     for (fault, expected) in cases {
-        let (result, attempts, _, _) = run(vec![fault]).await;
+        let (result, attempts, _, _) = run(vec![fault], &config).await;
         assert_eq!(attempts, 1);
         assert!(matches!(result, Err(CallEnd::Http { alert, .. }) if alert == expected));
     }
 }
 
-/// TD-AI-14 (AI-023): a call past 20 seconds ends, retries included.
+/// TD-AI-14 (AI-023): a call past 3 seconds ends, retries included.
 #[tokio::test(start_paused = true)]
-async fn a_call_past_twenty_seconds_ends() {
-    let (result, _, waited, _) = run(vec![Step::Hang]).await;
+async fn a_call_past_three_seconds_ends() {
+    let config = AiConfig::from_pairs([]).unwrap();
+    let (result, _, waited, _) = run(vec![Step::Hang], &config).await;
     assert_eq!(
         (result, waited),
-        (Err(CallEnd::TimedOut), Duration::from_secs(20))
+        (Err(CallEnd::TimedOut), Duration::from_secs(3))
     );
-    let (result, attempts, _, _) = run(vec![status(429, Some(30))]).await;
-    assert_eq!((result, attempts), (Err(CallEnd::TimedOut), 1));
+    let (result, attempts, waited, _) = run(vec![status(429, Some(30))], &config).await;
+    assert_eq!(
+        (result, attempts, waited),
+        (Err(CallEnd::TimedOut), 1, Duration::from_secs(3))
+    );
 }
 
 async fn intake(
