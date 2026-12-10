@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T16:08:37Z by runner 35b155c02a4c (actions).
+Updated 2026-12-10T16:14:13Z by runner f5588ebf3bd2 (actions).
 
-**Building: T298 in progress since 16:00Z; 847 of 981 done; week 80% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T298 in progress since 16:00Z; 848 of 981 done; week 80% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 847 of 981 build tasks (owner gates not counted)
+- **Tasks done:** 848 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 4: T298 claimed 16:00Z, lease until 19:08Z
 - **Week:** 80% used, 34.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:01Z, 7 min before this update
+- **Last run:** 16:08Z, 5 min before this update
 - **Keeper:** last ran 15:49Z, next wake 16:09Z
 
 ## Needs attention
@@ -23,7 +23,7 @@ Updated 2026-12-10T16:08:37Z by runner 35b155c02a4c (actions).
 | T844 | j1_full_variants: seed the urgent-case candidate after dayti | MERGE_PENDING | 1 | 34 min | 14:29Z |  |
 | T807 | Portal job page and homeowner home: the main action is the b | done | 1 | 72 min | 12:23Z |  |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | BLOCKED | 1 | 1 min | 11:56Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
-| T808 | Home page: one promise said once, the fee card, and BIZ-030' | MERGE_PENDING | 2 | 63 min | 11:13Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
+| T808 | Home page: one promise said once, the fee card, and BIZ-030' | done | 2 | 63 min | 11:13Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T987 | Owner digest: prevent unintended acknowledgment (O07) | check_failed | 1 | 78 min | 11:04Z |  |
 | T982 | Owner CSV: fresh factor before export (O01) | done | 2 | 62 min | 10:40Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T982 | Owner CSV: fresh factor before export (O01) | check_failed | 1 | 65 min | 08:56Z |  |
@@ -54,7 +54,7 @@ Updated 2026-12-10T16:08:37Z by runner 35b155c02a4c (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 729 · unstarted 7
-**Tasks merged (throughput only):** 847 of 981
+**Tasks merged (throughput only):** 848 of 981
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 490 of 508 done
+- stage 5: 491 of 508 done
 - stage 6: 0 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
