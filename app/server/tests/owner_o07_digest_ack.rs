@@ -217,7 +217,6 @@ async fn o07_cross_site_navigation_does_not_ack(pool: PgPool) {
 // BLOCKED: no explicit acknowledgment POST or injectable template-render failure exists on main.
 // Once the owner rules on D-5319, exercise the chosen acknowledgment endpoint with valid/invalid
 // CSRF, replay, and a forced render failure; verify opened_at and reminder eligibility.
-// CSRF, replay, and a forced render failure; verify opened_at and reminder eligibility.
 
 /// Unknown, same-site and speculative navigation can read but never acknowledge (OPS-033).
 #[sqlx::test(migrator = "MIGRATOR")]
