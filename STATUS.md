@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T12:24:46Z by runner 2b30e67479e4 (actions).
+Updated 2026-12-10T12:45:08Z by runner c4800c16d40e (actions).
 
 **Idle since 12:23Z; 845 of 981 done; week 78% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-10T12:24:46Z by runner 2b30e67479e4 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 12:23Z (no task in progress)
 - **Week:** 78% used, 39.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:24Z, 0 min before this update
+- **Last run:** 12:40Z, 4 min before this update
 - **Keeper:** last ran 12:24Z, next wake 12:44Z
 
 ## Needs attention
@@ -18,7 +18,7 @@ Updated 2026-12-10T12:24:46Z by runner 2b30e67479e4 (actions).
 - PLAN GAP T533 (since 2026-12-09T20:46:02Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239, 268) and dropping freshRoc's long jump; unproven.
 - PLAN GAP T844 (since 2026-12-10T12:17:08Z, no attempt used; a plan change fixes it): T844: prompt kit/prompts/T844.md is missing; run scripts/gen_prompts.py; T844: branch claude/task/T844-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - PLAN GAP T845 (since 2026-12-10T12:17:08Z, no attempt used; a plan change fixes it): T845: prompt kit/prompts/T845.md is missing; run scripts/gen_prompts.py; T845: branch claude/task/T845-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 6 problem(s) on tasks still to run (+66 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+70 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -53,7 +53,6 @@ Updated 2026-12-10T12:24:46Z by runner 2b30e67479e4 (actions).
 | T532 | Journeys J1 and J2 full variants, keyboard-only | done | 4 | 71 min | 14:44Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T696 | Sentinel helper (harness): a checkpoint accepts an idle keye | done | 1 | 68 min | 14:04Z |  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | done | 5 | 54 min | 13:46Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
-| T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | done | 3 | 104 min | 12:28Z | PLAN GAP: outside ownership: app/picks/src/confirm_reminders.rs, tests/integration/tests/pick_ended.rs / Spanish lapse t |
 
 ### Plan and harness merges on main
 - none
