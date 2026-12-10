@@ -158565,7 +158565,7 @@
     "T955",
     "T413"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 1,
    "slug": "journey-proof-weblog-narrowing",
    "type": "harness",
@@ -158656,6 +158656,29 @@
        "turns": 12
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 39,
+     "head_sha": "b68bf1c274380919ef3efd74e31d36f69d72e241",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-10T01:47:56Z",
+     "ended_at": "2026-12-10T02:33:20Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 1054317,
+       "turns": 27
+      },
+      "reviewer": {
+       "tokens": 254211,
+       "turns": 10
+      }
+     }
     }
    ],
    "reviewed_sha": "1c1d062b862418a89fb478d9b8087d5f49b66ef3",
@@ -158668,18 +158691,13 @@
    "branch": "claude/task/T703-journey-proof-weblog-narrowing",
    "auto_merge": {
     "enabled": true,
-    "why": "auto-merge on #2017 (gh pr merge)",
-    "head": "d60ded7899300b8ef9b96f5ad4f334ffe339b326"
+    "why": "auto-merge on #2020 (gh pr merge)",
+    "head": "1c1d062b862418a89fb478d9b8087d5f49b66ef3"
    },
    "last_failure": "Ally: failure\nAlly failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)\n        at requireProof (/home/runner/work/askhava/askhava/tests/e2e/journey_proof.ts:29:25)\n        at scan (/home/runner/work/askhava/askhava/tests/e2e/journey_proof.ts:160:3)\n        at proveJourney (/home/runner/work/askhava/askhava/tests/e2e/journey_proof.ts:240:39)\n        at textHomeowner (/home/runner/work/askhava/askhava/tests/e2e/j4.ts:543:3)\n        at sentinels (/home/runner/work/askhava/askhava/tests/e2e/j4.ts:565:3)\n        at closingChecks (/home/runner/work/askhava/askhava/tests/e2e/j4.ts:592:3)\n        at /home/runner/work/askhava/askhava/tests/a11y/j4_keyboard.spec.ts:124:3\n    Error Context: test-results/a11y/j4_keyboard-A11Y-005-A11Y--55d66-t-three-widths-on-each-page-late/error-context.md\n    Error Context: test-results/a11y/j4_keyboard-A11Y-005-A11Y--55d66-t-three-widths-on-each-page-late/error-context.md\n  Slow test file: [late] \u203a tests/a11y/j_full_keyboard.spec.ts (9.7m)\n  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel\n  1 failed\n    [late] \u203a tests/a11y/j4_keyboard.spec.ts:115:1 \u203a A11Y-005 A11Y-021 J4 keyboard-only: retries, suspension, Stripe outage, AI outage, recovery, closing checks; axe at three widths on each page \n  1620 passed (28.5m)\n##[error]Process completed with exit code 1.",
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": "2162bef563211c424d9c8b67170b3e9a9cf5f193"
-   },
    "runner_closed_prs": [
     2017
    ],
-   "head_check_since": null,
    "update_merges": [
     {
      "from": "b68bf1c274380919ef3efd74e31d36f69d72e241",
@@ -158782,12 +158800,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T969",
-   "at": "2026-12-10T01:29:34Z",
-   "cache_read_input_tokens": 840858,
-   "output_tokens": 10239,
-   "cache_creation_input_tokens": 60925,
-   "input_tokens": 52
+   "task": "T703",
+   "at": "2026-12-10T02:33:20Z",
+   "output_tokens": 11773,
+   "cache_creation_input_tokens": 58561,
+   "input_tokens": 71,
+   "cache_read_input_tokens": 1238123
   },
   "source": "session_reading 2026-12-10T01:47:12Z (week)",
   "by_task": {
@@ -169253,14 +169271,14 @@
     "estimated_bytes": 79873,
     "estimated_tokens": 229681,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 49906,
-    "cache_read_input_tokens": 928901,
-    "output_tokens": 9264,
-    "input_tokens": 63,
-    "worker_tokens": 701298,
-    "worker_turns": 21,
-    "reviewer_tokens": 286836,
-    "reviewer_turns": 12,
+    "cache_creation_input_tokens": 108467,
+    "cache_read_input_tokens": 2167024,
+    "output_tokens": 21037,
+    "input_tokens": 134,
+    "worker_tokens": 1755615,
+    "worker_turns": 48,
+    "reviewer_tokens": 541047,
+    "reviewer_turns": 22,
     "last_model": "claude-opus-5-5"
    },
    "T709": {
@@ -169280,12 +169298,12 @@
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-09T20:46:02Z",
-    "tokens": 3122992
+    "start": "2026-12-10T02:33:20Z",
+    "tokens": 194217
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 127418710
+    "tokens": 127612927
    }
   },
   "session_reading": {
@@ -169296,7 +169314,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T02:33:22Z",
+ "updated_at": "2026-12-10T02:33:36Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

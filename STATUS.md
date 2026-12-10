@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-10T02:33:22Z by runner b68bf1c27438 (actions).
+Updated 2026-12-10T02:33:36Z by runner b68bf1c27438 (actions).
 
 **Building: T709 in progress since 01:55Z; 839 of 973 done; week 69% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 839 of 973 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T709 claimed 01:55Z, lease until 05:13Z; lane 2: T703 claimed 01:47Z, lease until 05:03Z
+- **Lane:** lane 1: T709 claimed 01:55Z, lease until 05:13Z
 - **Week:** 69% used, 55.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 02:32Z, 0 min before this update
 - **Keeper:** last ran 01:47Z, next wake 02:07Z
@@ -20,9 +20,10 @@ Updated 2026-12-10T02:33:22Z by runner b68bf1c27438 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T703 | journey_proof: proveJourney takes an explicit webLog narrowi | MERGE_PENDING | 2 | 45 min | 02:33Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T969 | Privacy sentinel: full J3 and J4 journeys | done | 3 | 49 min | 01:29Z | Ci: failure; E2e: failure; Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, ke |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | QUEUED | 1 | 61 min | 00:59Z | Worker reported PLAN GAP: with record_lookup setting checked_at = now, two older tests fail: daily_license_lists.rs (td_ |
-| T703 | journey_proof: proveJourney takes an explicit webLog narrowi | check_failed | 1 | 49 min | 00:35Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
+| T703 | journey_proof: proveJourney takes an explicit webLog narrowi | check_failed | 1 | 49 min | 00:35Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 3 | 18 min | 23:37Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T969 | Privacy sentinel: full J3 and J4 journeys | check_failed | 2 | 51 min | 21:48Z |  |
 | T968 | Privacy sentinel: full J2 journey | check_failed | 2 | 55 min | 21:47Z |  |
@@ -103,7 +104,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T709 (lease until 2026-12-10T05:13:10Z)
-- lane 2: T703 (lease until 2026-12-10T05:03:44Z)
 
 ## Last usage reading
-- {"task": "T969", "at": "2026-12-10T01:29:34Z", "cache_read_input_tokens": 840858, "output_tokens": 10239, "cache_creation_input_tokens": 60925, "input_tokens": 52}
+- {"task": "T703", "at": "2026-12-10T02:33:20Z", "output_tokens": 11773, "cache_creation_input_tokens": 58561, "input_tokens": 71, "cache_read_input_tokens": 1238123}
