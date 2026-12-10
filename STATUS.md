@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T22:25:59Z by runner 565abf119816 (actions).
+Updated 2026-12-10T22:52:45Z by runner 80c78f0d4dc2 (actions).
 
-**Building: T809 in progress since 21:54Z; 852 of 981 done; week 10% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T809 in progress since 21:54Z; 853 of 981 done; week 10% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 852 of 981 build tasks (owner gates not counted)
+- **Tasks done:** 853 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T809 claimed 21:54Z, lease until 01:25Z
 - **Week:** 10% used, 176.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:25Z, 0 min before this update
+- **Last run:** 22:26Z, 26 min before this update
 - **Keeper:** last ran 22:12Z, next wake 01:11Z
 
 ## Needs attention
@@ -22,7 +22,7 @@ Updated 2026-12-10T22:25:59Z by runner 565abf119816 (actions).
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 4 | 47 min | 21:18Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | MERGE_PENDING | 4 | 61 min | 21:09Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | done | 2 | 59 min | 20:50Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
-| T298 | adapters: the AI endpoint settings and the real Claude clien | MERGE_PENDING | 1 | 66 min | 17:07Z |  |
+| T298 | adapters: the AI endpoint settings and the real Claude clien | done | 1 | 66 min | 17:07Z |  |
 | T631 | tests (harness): auto-confirm's signed-in business gets an A | MERGE_PENDING | 1 | 44 min | 17:04Z |  |
 | T987 | Owner digest: prevent unintended acknowledgment (O07) | done | 2 | 66 min | 15:03Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T845 | journey_proof: bare 7 digits only on digit boundaries, so re | done | 1 | 46 min | 14:42Z |  |
@@ -56,7 +56,7 @@ Updated 2026-12-10T22:25:59Z by runner 565abf119816 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 729 · unstarted 7
-**Tasks merged (throughput only):** 852 of 981
+**Tasks merged (throughput only):** 853 of 981
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -92,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 495 of 508 done
+- stage 5: 496 of 508 done
 - stage 6: 0 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
