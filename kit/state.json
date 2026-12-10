@@ -124316,14 +124316,18 @@
   {
    "id": "T818",
    "deps": [
-    "T757",
-    "T680"
+    "T709",
+    "T373",
+    "T668",
+    "T782",
+    "T896",
+    "T930"
    ],
    "status": "QUEUED",
    "attempts": 0,
    "slug": "under-13-purge-words",
-   "type": "build",
-   "stage": "6"
+   "type": "harness",
+   "stage": "5"
   },
   {
    "id": "T819",
@@ -148348,7 +148352,8 @@
     "T731",
     "T532",
     "T533",
-    "T636"
+    "T636",
+    "T807"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -148398,7 +148403,8 @@
     "T119",
     "T939",
     "T958",
-    "T413"
+    "T413",
+    "T807"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -149386,7 +149392,8 @@
     "T126",
     "T127",
     "T976",
-    "T990"
+    "T990",
+    "T809"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -150450,7 +150457,12 @@
     "T546",
     "T560",
     "T636",
-    "T699"
+    "T699",
+    "T806",
+    "T807",
+    "T808",
+    "T809",
+    "T818"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -150788,7 +150800,9 @@
     "T991",
     "T612",
     "T774",
-    "T944"
+    "T944",
+    "T806",
+    "T807"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -158900,6 +158914,62 @@
    ],
    "update_waiting_since": null,
    "update_push_failures": null
+  },
+  {
+   "id": "T806",
+   "deps": [
+    "T990",
+    "T637"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "site-css-polish",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T807",
+   "deps": [
+    "T806",
+    "T410",
+    "T561",
+    "T543",
+    "T657",
+    "T746",
+    "T963",
+    "T637"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portal-action-weights",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T808",
+   "deps": [
+    "T990"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "home-copy-fee-card",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T809",
+   "deps": [
+    "T990",
+    "T996",
+    "T866",
+    "T860",
+    "T801"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "request-consent-order",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -169453,7 +169523,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T04:21:09Z",
+ "updated_at": "2026-12-10T04:24:22Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -169551,7 +169621,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "215005ff8931eb47440df3a10c3e3fe3be93969d",
+ "runner_sha": "3d2f85826f2e2d03257c5883eb878a9c9a11f5dc",
  "starter": "actions",
  "smoke_runs": [
   {
