@@ -43108,7 +43108,6 @@
    "id": "T298",
    "deps": [
     "T376",
-    "T127",
     "T966",
     "T982"
    ],
@@ -43116,7 +43115,7 @@
    "attempts": 0,
    "slug": "ai-endpoint-client",
    "type": "build",
-   "stage": "6"
+   "stage": "5"
   },
   {
    "id": "T299",
@@ -124559,7 +124558,12 @@
     "T668",
     "T782",
     "T896",
-    "T930"
+    "T930",
+    "T813",
+    "T483",
+    "T812",
+    "T199",
+    "T423"
    ],
    "status": "QUEUED",
    "attempts": 1,
@@ -150920,7 +150924,9 @@
     "T842",
     "T844",
     "T845",
-    "T809"
+    "T809",
+    "T631",
+    "T298"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -155538,15 +155544,13 @@
   {
    "id": "T631",
    "deps": [
-    "T126",
-    "T127",
     "T813"
    ],
    "status": "QUEUED",
    "attempts": 0,
    "slug": "auto-confirm-fixture-eligible",
    "type": "harness",
-   "stage": "6"
+   "stage": "5"
   },
   {
    "id": "T634",
@@ -160446,7 +160450,8 @@
     "T594",
     "T609",
     "T644",
-    "T763"
+    "T763",
+    "T116"
    ],
    "status": "QUEUED",
    "attempts": 1,
@@ -171562,7 +171567,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T14:36:30Z",
+ "updated_at": "2026-12-10T14:39:01Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -171660,7 +171665,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "a992a9960c00f679f8dde5f9dfae0d374235f728",
+ "runner_sha": "3ef42d9c5ca03da37f22cc398ca3397cbdbf634b",
  "starter": "actions",
  "smoke_runs": [
   {
