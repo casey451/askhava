@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T21:29:18Z by runner b3d450c3f5ae (actions).
+Updated 2026-12-10T21:51:35Z by runner e355c75db0d7 (actions).
 
-**Idle since 21:18Z; 851 of 981 done; week 9% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 21:45Z; 852 of 981 done; week 9% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 851 of 981 build tasks (owner gates not counted)
+- **Tasks done:** 852 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 21:18Z (no task in progress)
+- **Lane:** idle since 21:45Z (no task in progress)
 - **Week:** 9% used, 182.3M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:29Z, 0 min before this update
+- **Last run:** 21:29Z, 22 min before this update
 - **Keeper:** last ran 21:29Z, next wake 03:09Z
 
 ## Needs attention
@@ -21,7 +21,7 @@ Updated 2026-12-10T21:29:18Z by runner b3d450c3f5ae (actions).
 |---|---|---|---|---|---|---|
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 4 | 47 min | 21:18Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | MERGE_PENDING | 4 | 61 min | 21:09Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
-| T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | MERGE_PENDING | 2 | 59 min | 20:50Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
+| T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | done | 2 | 59 min | 20:50Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
 | T298 | adapters: the AI endpoint settings and the real Claude clien | MERGE_PENDING | 1 | 66 min | 17:07Z |  |
 | T631 | tests (harness): auto-confirm's signed-in business gets an A | MERGE_PENDING | 1 | 44 min | 17:04Z |  |
 | T987 | Owner digest: prevent unintended acknowledgment (O07) | done | 2 | 66 min | 15:03Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
@@ -49,8 +49,6 @@ Updated 2026-12-10T21:29:18Z by runner b3d450c3f5ae (actions).
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | QUEUED | 1 | 61 min | 00:59Z |  |
 | T703 | journey_proof: proveJourney takes an explicit webLog narrowi | check_failed | 1 | 49 min | 00:35Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 3 | 18 min | 23:37Z |  |
-| T969 | Privacy sentinel: full J3 and J4 journeys | check_failed | 2 | 51 min | 21:48Z |  |
-| T968 | Privacy sentinel: full J2 journey | check_failed | 2 | 55 min | 21:47Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -58,7 +56,7 @@ Updated 2026-12-10T21:29:18Z by runner b3d450c3f5ae (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 729 · unstarted 7
-**Tasks merged (throughput only):** 851 of 981
+**Tasks merged (throughput only):** 852 of 981
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -94,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 494 of 508 done
+- stage 5: 495 of 508 done
 - stage 6: 0 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
