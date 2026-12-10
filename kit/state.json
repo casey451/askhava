@@ -160542,7 +160542,14 @@
    "attempts": 0,
    "slug": "j1-variants-daytime-seed",
    "type": "harness",
-   "stage": "5"
+   "stage": "5",
+   "plan_gap": {
+    "at": "2026-12-10T12:17:08Z",
+    "problems": [
+     "T844: prompt kit/prompts/T844.md is missing; run scripts/gen_prompts.py",
+     "T844: branch claude/task/T844-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
+    ]
+   }
   },
   {
    "id": "T845",
@@ -160555,7 +160562,14 @@
    "attempts": 0,
    "slug": "journey-proof-bare-seven",
    "type": "harness",
-   "stage": "5"
+   "stage": "5",
+   "plan_gap": {
+    "at": "2026-12-10T12:17:08Z",
+    "problems": [
+     "T845: prompt kit/prompts/T845.md is missing; run scripts/gen_prompts.py",
+     "T845: branch claude/task/T845-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
+    ]
+   }
   }
  ],
  "owner_waits": [],
@@ -171239,7 +171253,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T12:15:35Z",
+ "updated_at": "2026-12-10T12:17:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -171337,8 +171351,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "6e4594e4307ba9c7b6bfea21839a1a193284b48f",
- "starter": "manual",
+ "runner_sha": "c4800c16d40e2f1d1cf0326ef6527da6dc3fb447",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "215005ff8931eb47440df3a10c3e3fe3be93969d",
