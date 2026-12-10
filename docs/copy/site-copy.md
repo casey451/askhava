@@ -57,7 +57,7 @@ Market names: each block below reads as today's one market renders it. On the pa
 > How we keep it fair
 
 ## Home · fair 1 (homeowner)
-> Your number stays with us. Businesses see the job, not you. Your number is never shared. Your first name and address go only to the business you pick.
+> Businesses see the job, not you. Your number is never shared. Your first name and address go only to the business you pick.
 
 ## Home · fair 2 (homeowner)
 > Nobody pays to be first. Quotes show in the order they came in. Laftly doesn't rank or rate businesses, and no business can pay for a better spot.
@@ -66,14 +66,18 @@ Market names: each block below reads as today's one market renders it. On the pa
 > Asking costs you nothing. Laftly is a quote-request service; the business you choose pays Laftly a set introduction fee. That's $25, $75 or $199, by quote size. You pay Laftly nothing. If no quote fits, close the request.
 
 ## Home · business title (business)
-> Quote for free. Pay only if a homeowner picks you.
+> Quote for free. Pay only when you confirm a pick.
 
 ## Home · business text (business)
 > When a homeowner sends a job you do, we email you the details and you decide whether to quote. Every card says how many businesses got it. You quote once. No bidding rounds, no paid placement.
 
 ## Home · business fee (business)
 > If the homeowner picks you, you pay a fixed introduction fee by job size, never a share of the job.
-> $25 for a quote under $500. $75 for $500 to $1,500. $199 for over $1,500.
+
+## Home · business fee card (business)
+> The introduction fee for each job size
+
+The business page's fee card, same markup and words (D-7035): "Your quote" against "Introduction fee"; Under $500, $25; $500 to $1,500 ("Example: a $150-a-month pool service counts as $600."), $75; Over $1,500, $199. The heading follows DESIGN_SPEC section 6 (line 111) and BIZ-030 ("Pay only when you confirm a pick").
 
 ## Home · business line (business, fixed)
 > Job requests and picks come by email. We don't text or call businesses. (WEB-024)
