@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T20:44:36Z by runner ac3dfe7493a8 (actions).
+Updated 2026-12-10T20:50:45Z by runner 3358f444660e (actions).
 
 **Building: T533 in progress since 20:08Z; 851 of 981 done; week 5% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-10T20:44:36Z by runner ac3dfe7493a8 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T533 claimed 20:08Z, lease until 23:31Z; lane 2: T818 claimed 19:51Z, lease until 23:14Z; lane 3: T968 claimed 20:31Z, lease until 23:44Z
 - **Week:** 5% used, 182.3M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:32Z, 11 min before this update
+- **Last run:** 20:44Z, 5 min before this update
 - **Keeper:** last ran 19:26Z, next wake 19:46Z
 
 ## Needs attention
@@ -48,7 +48,6 @@ Updated 2026-12-10T20:44:36Z by runner ac3dfe7493a8 (actions).
 | T969 | Privacy sentinel: full J3 and J4 journeys | check_failed | 2 | 51 min | 21:48Z |  |
 | T968 | Privacy sentinel: full J2 journey | check_failed | 2 | 55 min | 21:47Z |  |
 | T699 | J1 keyboard journey imports the ROC list before its request, | done | 1 | 38 min | 21:24Z |  |
-| T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 3 | 39 min | 20:46Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 
 ### Plan and harness merges on main
 - none
