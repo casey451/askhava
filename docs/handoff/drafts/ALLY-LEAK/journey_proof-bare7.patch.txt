@@ -1,0 +1,38 @@
+diff --git a/tests/e2e/journey_proof.spec.ts b/tests/e2e/journey_proof.spec.ts
+index 7cf7a31e..1df40a8a 100644
+--- a/tests/e2e/journey_proof.spec.ts
++++ b/tests/e2e/journey_proof.spec.ts
+@@ -275,3 +275,12 @@ test("M04 log boundary rejects missing or overflowed scratch", () => {
+     rmSync(dir, { recursive: true, force: true });
+   }
+ });
++
++test("D-6873 chance: a request-log timestamp's nanoseconds holding the 7 digits is not a leak", () => {
++  // ops.offdb_stream request rows in core.task.payload carry a 9-digit nanosecond fraction (app/ops/src/api.rs:112).
++  const row = `COPY core.task (id, kind, payload) FROM stdin;\n762\tops.offdb_stream\t{"at": "2026-12-10T10:39:30.555019931Z", "route": "unmatched", "status": 200, "stream": "request"}\n\\.\n`;
++  expect(() => { proof(plant("database", `fake activity\n${row}`)); }).not.toThrow();
++  for (const value of ["5550199", "555-0199", "\t5550199\t", "x5550199y"]) {
++    expect(() => { proof(plant("database", `fake activity\n${row}${value}`)); }).toThrow("sentinel leak on database");
++  }
++});
+diff --git a/tests/e2e/journey_proof.ts b/tests/e2e/journey_proof.ts
+index 7d4fd628..26e1767c 100644
+--- a/tests/e2e/journey_proof.ts
++++ b/tests/e2e/journey_proof.ts
+@@ -79,10 +79,14 @@ function phoneForms(phone: string): string[] {
+   return [local, `1${local}`, `${area}-${prefix}-${end}`, `(${area}) ${prefix}-${end}`, `+1 ${area} ${prefix} ${end}`,
+     `${area} ${prefix} ${end}`, `${area}.${prefix}.${end}`, `1-${area}-${prefix}-${end}`];
+ }
+-/** The 7-digit renderings of a fake E.164 phone (no area code); plain matches keep the literal separator (D-6875). */
++/**
++ * The separated 7-digit renderings of a fake E.164 phone (no area code); plain matches keep the literal separator (D-6875).
++ * The bare 7 digits are matched only on digit boundaries, per value, by `sevenDigitsAt`: a plain substring match also
++ * hit chance digit runs, such as the 9-digit nanoseconds of every request-log row in `core.task` (Ally's shared dump).
++ */
+ function sevenForms(phone: string): string[] {
+   const [prefix, end] = [phone.slice(5, 8), phone.slice(8)];
+-  return [`${prefix}-${end}`, `${prefix} ${end}`, `${prefix}.${end}`, phone.slice(5)];
++  return [`${prefix}-${end}`, `${prefix} ${end}`, `${prefix}.${end}`];
+ }
+ 
+ /** A decoded escape; an escaped tab, line feed or return is a space, never a value separator (D-6875). */

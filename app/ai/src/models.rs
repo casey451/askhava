@@ -26,7 +26,7 @@ pub const TIMEOUT_KEY: &str = "ASKHAVA_AI_TIMEOUT_SECONDS";
 pub const DAILY_CAP_KEY: &str = "ASKHAVA_AI_DAILY_CAP";
 /// The model at launch (AI-024): Haiku 5.5.
 pub const DEFAULT_MODEL: &str = "claude-haiku-5-5";
-const DEFAULT_TIMEOUT_SECONDS: u64 = 20;
+const DEFAULT_TIMEOUT_SECONDS: u64 = 3;
 const DEFAULT_DAILY_CAP: i64 = 2000;
 
 /// One AI job's instruction, versioned in code (AI-015); the version is stored with every call (AI-024).
@@ -103,7 +103,7 @@ pub struct AiConfig {
 }
 
 impl AiConfig {
-    /// Reads [`MODEL_KEY`] (default [`DEFAULT_MODEL`]), [`TIMEOUT_KEY`] (1 to 120, default 20)
+    /// Reads [`MODEL_KEY`] (default [`DEFAULT_MODEL`]), [`TIMEOUT_KEY`] (1 to 5, default 3)
     /// and [`DAILY_CAP_KEY`] (1 to 1,000,000, default 2,000) (AI-021, AI-023, AI-024, D-811).
     ///
     /// # Errors
@@ -124,9 +124,7 @@ impl AiConfig {
             match name.as_str() {
                 _ if value.is_empty() => {}
                 MODEL_KEY if is_model_id(value) => value.clone_into(&mut config.model),
-                TIMEOUT_KEY => {
-                    config.timeout = Duration::from_secs(number(TIMEOUT_KEY, value, 120)?)
-                }
+                TIMEOUT_KEY => config.timeout = Duration::from_secs(number(TIMEOUT_KEY, value, 5)?),
                 DAILY_CAP_KEY => config.daily_cap = number(DAILY_CAP_KEY, value, 1_000_000)?,
                 MODEL_KEY => return Err(SettingsError::Invalid(MODEL_KEY)),
                 _ => {}

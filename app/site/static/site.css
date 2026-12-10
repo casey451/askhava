@@ -303,6 +303,12 @@ main:focus {
   outline: none;
 }
 
+/* S2 (D-7035): the footer sits inside `main` (D-3994), so a site page's `main` drops its bottom
+   padding (no bare strip under the footer) and the footer keeps a 56 px gap (96 px from 1024) above it. */
+main:has(> .site-footer) { padding-bottom: 0; }
+main > * + .site-footer { margin-top: 56px; }
+@media (min-width: 1024px) { main > * + .site-footer { margin-top: 96px; } }
+
 h1, h2, h3 {
   font-family: var(--serif);
   font-weight: 500;
@@ -392,7 +398,10 @@ button:active {
 }
 
 /* A wide table scrolls inside its own keyboard-focusable region, never the page (A11Y-008, D-5159). */
-[role="region"][tabindex="0"] { overflow-x: auto; overflow-wrap: anywhere; }
+/* O1 (D-7035): cells wrap only between words and a header never wraps, so a narrow screen scrolls
+   the region rather than breaking words letter by letter. */
+[role="region"][tabindex="0"] { overflow-x: auto; overflow-wrap: break-word; }
+[role="region"][tabindex="0"] th { white-space: nowrap; }
 
 /* The home hero (T216; DESIGN_SPEC sections 4, 5 and 9; D-4252). Phones: the photo runs edge to
    edge under the header, a strip as tall as the first screen allows, so the photo and the
@@ -977,8 +986,8 @@ ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid
    with no `.site-footer` is a portal screen. No template changes: the working area's forms that
    hold a field, its top-level sections, fact lists and labeled table regions are paper cards (20 px,
    paper-shadow beside the 1 px line border forced colours keeps); a fieldset is a 12 px inner box;
-   tables are ruled rows; every figure is tabular; a fact list's label takes the small-label weight
-   and tracking without capitals (portal text is read back through innerText, e.g.
+   tables are ruled rows; every figure is tabular; a fact list's label takes the small-label weight,
+   with no tracking or capitals (portal text is read back through innerText, e.g.
    tests/e2e/pick_flow.spec.ts); the press is the button rule in the motion block. Each rule sits in
    :where(), so the quote page's own T608 rules still win; none matches a `.rise` card, and there
    is no entrance motion, lift or arrow here. */
@@ -992,9 +1001,50 @@ ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid
 :where(main:not(:has(.site-footer)) table) { width: 100%; border-collapse: collapse; }
 :where(main:not(:has(.site-footer)) caption) { text-align: left; padding: 12px 16px; font-weight: 700; }
 :where(main:not(:has(.site-footer)) :is(th, td)) { text-align: left; vertical-align: top; padding: 10px 16px; border-top: 1px solid var(--line); }
-:where(main:not(:has(.site-footer)) dt) { font-weight: 600; letter-spacing: 0.05em; }
+:where(main:not(:has(.site-footer)) dt) { font-weight: 600; }
 :where(main:not(:has(.site-footer)) dd) { margin: 0 0 12px; }
 :where(main:not(:has(.site-footer)) dd + dt) { padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* The UI audit's portal items (D-7035; WEB-027, A11Y-005). B1: a card's first visible child has no
+   top margin even after the hidden CSRF input; its selector sits outside :where() to beat h2's.
+   B2: every text field, select and text area sits full width under its label. B14: a legend reads
+   as a 16 px bold label. H12: a checkbox row is a 24 px box beside its wrapping label. O3: an owner
+   switch list (each item only a one-button form) is ruled rows with quiet buttons; a list with
+   headings, notes or a second form keeps its primary button. */
+:where(main:not(:has(.site-footer)) > :is(form, section, dl)) > :nth-child(1 of :not(input[type="hidden"])) { margin-top: 0; }
+:where(main:not(:has(.site-footer)) form :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)) { display: block; width: 100%; margin-top: 6px; }
+:where(main:not(:has(.site-footer)) legend) { font-weight: 700; font-size: 16px; line-height: 24px; padding: 0 4px; }
+:where(p:has(> input[type="checkbox"]:first-child)) { display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: start; }
+:where(main:not(:has(.site-footer)) ul:has(> li > form:only-child)) { list-style: none; padding: 0; }
+:where(main:not(:has(.site-footer)) ul:has(> li > form:only-child) > li) { border-top: 1px solid var(--line); }
+:where(main:not(:has(.site-footer)) ul:has(> li > form:only-child) > li > form > p) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; min-height: 48px; margin: 0; padding-block: 4px; }
+main:not(:has(.site-footer)) ul:has(> li > form:only-child) button { background: var(--surface); color: var(--ink); border-color: var(--field-edge); font-weight: 500; }
+main:not(:has(.site-footer)) ul:has(> li > form:only-child) button:is(:hover, :active) { background: var(--band); border-color: var(--ink); }
+
+/* B3 (D-7035): from 768 px a fact list is label and value side by side, ruled across both cells;
+   a long value wraps in its own half rather than squeezing the label; the value column's
+   0 minimum lets an unbroken word (an account id, a URL) break instead of overflowing the card. */
+@media (min-width: 768px) {
+  :where(main:not(:has(.site-footer)) dl) { display: grid; grid-template-columns: minmax(40%, 1fr) minmax(0, auto); }
+  :where(main:not(:has(.site-footer)) dd) { margin: 0; padding: 0 0 12px 24px; text-align: right; }
+  :where(main:not(:has(.site-footer)) dt) { padding-bottom: 12px; }
+  :where(main:not(:has(.site-footer)) dd + dt + dd) { padding-top: 12px; border-top: 1px solid var(--line); }
+}
+
+/* B5 (D-7035, DESIGN_SPEC :105): under 768 px a portal form's button runs the card's full width. */
+@media (max-width: 767px) {
+  :where(main:not(:has(.site-footer)) form:not(li form, td form) button) { width: 100%; min-height: 44px; }
+}
+
+/* B4 (D-7035, T807): the job page's "Not a fit" reasons are quiet buttons (`.button-quiet`'s colours)
+   in a list without bullets; the rule names the fieldset because the reason buttons' markup is pinned.
+   S3: the footer's mark sits left of the brand name, which keeps `.footer-brand`'s type. */
+#not-a-fit ul { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 12px; }
+#not-a-fit button { background: var(--surface); color: var(--ink); border-color: var(--field-edge); font-weight: 500; box-shadow: none; }
+#not-a-fit button:is(:hover, :active) { background: var(--band); border-color: var(--ink); }
+.site-footer > .mark:has(+ .footer-brand) { float: left; margin: 0 9px 0 0; }
+.site-footer > .footer-brand { margin: 0 0 16px; }
+.site-footer > .footer-brand + * { clear: left; }
 
 /* The three sign-in forms share the same readable, single-column controls. */
 :where(form[action="/h/sign-in"], form[action="/b/sign-in"], form#owner-signin) input:not([type="hidden"]) { display: block; width: 100%; max-width: 100%; }

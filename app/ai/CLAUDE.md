@@ -4,6 +4,7 @@
 The layer-3 crate every AI call goes through (`docs/architecture.md` section 3).
 
 ## Never break
+- AI-023: `ASKHAVA_AI_TIMEOUT_SECONDS` defaults to 3, accepts 1 to 5; attempts and backoff share the budget (`tests/reply_budget.rs`).
 - No request ever carries tools: `tests/no_tools.rs::requests_carry_no_tools_and_tool_use_is_discarded`.
 - The schema file (minus `$schema` and `$id`), `FIELDS` and `output_config` stay equal: `tests/schemas.rs::rust_types_output_config_and_schema_file_are_equal`, `rust_reading_type_takes_exactly_the_schema_fields`.
 - The schema file holds no keyword the Claude API refuses (`minimum`, `maximum`, length and array limits; `docs/brains/ai-intake.md` section 2): ranges and caps live in `parse_reading`; the stand-in answers such a schema with the API's 400 (`tests/contract/test_stand_in_ai_contract.py`, `tests/schemas.rs::confidence_out_of_zero_to_one_is_discarded`, TD-AI-28, D-2760).

@@ -1,0 +1,55 @@
+diff --git a/tests/e2e/journey_proof.spec.ts b/tests/e2e/journey_proof.spec.ts
+index 08c4393..7cf7a31 100644
+--- a/tests/e2e/journey_proof.spec.ts
++++ b/tests/e2e/journey_proof.spec.ts
+@@ -92,6 +92,19 @@ test("M04 missing, truncated, foreign range fails closed", () => {
+   expect(() => { proof({ ...got, run: "other-run" }); }).toThrow("foreign run");
+ });
+ 
++test("D-6923 only an explicit webLog narrowing waives that positive capture; scans stay", () => {
++  const got = observed();
++  const noWeb = { ...got, captures: got.captures.filter((row) => row.surface !== "webLog") };
++  expect(() => { proof(noWeb); }).toThrow("missing webLog capture");
++  expect(() => { proveJourney(fake, run, expected(), noWeb, { narrowed: ["webLog"] }); }).not.toThrow();
++  const noWorker = { ...got, captures: got.captures.filter((row) => row.surface !== "workerLog") };
++  expect(() => { proveJourney(fake, run, expected(), noWorker, { narrowed: ["webLog"] }); }).toThrow("missing workerLog capture");
++  const wider = { narrowed: ["workerLog"] } as unknown as Parameters<typeof proveJourney>[4];
++  expect(() => { proveJourney(fake, run, expected(), noWeb, wider); }).toThrow("invalid narrowed surface");
++  expect(() => { proveJourney(fake, run, expected(), plant("webLog", `fake activity ${fake.phone}`), { narrowed: ["webLog"] }); })
++    .toThrow("sentinel leak on webLog");
++});
++
+ /** PRIV-020: an authorized post-release business message carrying `text`. */
+ function releasedMessage(text: string): Capture {
+   return { ...capture("businessMessage", text), stage: "postRelease", authorizedRelease: true, recipient: "fake-release" };
+diff --git a/tests/e2e/journey_proof.ts b/tests/e2e/journey_proof.ts
+index f1b8eb3..7d4fd62 100644
+--- a/tests/e2e/journey_proof.ts
++++ b/tests/e2e/journey_proof.ts
+@@ -217,13 +217,23 @@ function verifyOutcome(want: Expected, got: Observed): void {
+   same(got.audits, want.audits, auditKey, "audit");
+ }
+ 
+-/** Verify positive fixture/activity, exact outcomes and all pre-release surfaces. */
+-export function proveJourney(fake: Sentinel, run: string, want: Expected, got: Observed): void {
++/**
++ * D-6923: the only surface a caller may exempt from the positive pre-release capture. The keyed web
++ * binary logs no line inside a web route's request span, so web-and-email journeys have no marker
++ * there (residual T958); any webLog capture still supplied is scanned like every other.
++ */
++export const NARROWABLE = ["webLog"] as const;
++export interface ProofOptions { narrowed?: readonly typeof NARROWABLE[number][] }
++
++/** Verify positive fixture/activity, exact outcomes and all pre-release surfaces not explicitly narrowed. */
++export function proveJourney(fake: Sentinel, run: string, want: Expected, got: Observed, options: ProofOptions = {}): void {
++  const narrowed: readonly string[] = options.narrowed ?? [];
++  requireProof(narrowed.every((surface) => (NARROWABLE as readonly string[]).includes(surface)), "invalid narrowed surface");
+   requireProof(run.length > 0 && got.run === run, "foreign run");
+   sentinelFields(fake);
+   positiveFixture(fake, got.vault);
+   verifyOutcome(want, got);
+-  for (const surface of SURFACES) {
++  for (const surface of SURFACES.filter((row) => !narrowed.includes(row))) {
+     requireProof(got.captures.some((row) => row.surface === surface && row.stage === "preRelease"),
+       `missing ${surface} capture`);
+   }
