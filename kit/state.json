@@ -158525,6 +158525,11 @@
      "at": "2026-12-10T01:59:34Z",
      "attempt": 2,
      "note": "prehandin; done: tsc/eslint/journey_proof spec green, j4_keyboard local rerun fails earlier on env (stripe stand-in); next: prehandin; tests: 24 pass; turns: 20"
+    },
+    {
+     "at": "2026-12-10T02:02:19Z",
+     "attempt": 2,
+     "note": "worker returned; done: patch+D-7023; next: suites then review; tests: journey_proof spec 24 pass; turns: 1"
     }
    ],
    "history": [
@@ -169221,7 +169226,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T01:59:34Z",
+ "updated_at": "2026-12-10T02:02:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -169319,7 +169324,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "2162bef563211c424d9c8b67170b3e9a9cf5f193",
+ "runner_sha": "b68bf1c274380919ef3efd74e31d36f69d72e241",
  "starter": "actions",
  "smoke_runs": [
   {
