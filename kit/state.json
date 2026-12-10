@@ -161252,6 +161252,11 @@
      "at": "2026-12-10T22:25:59Z",
      "attempt": 2,
      "note": "T809 review: diff read, plan lock matches, checking tests and line widths"
+    },
+    {
+     "at": "2026-12-10T22:56:56Z",
+     "attempt": 2,
+     "note": "hand-in; done: reviewed; next: runner smoke verdict; tests: site 62 pass; turns: 1"
     }
    ]
   },
@@ -172563,7 +172568,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T22:56:27Z",
+ "updated_at": "2026-12-10T22:56:56Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -172661,7 +172666,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "80c78f0d4dc2ac3bd4cfbca7b121666708f7e609",
+ "runner_sha": "565abf11981649d62b07cf9f02f48acb0b5213df",
  "starter": "actions",
  "smoke_runs": [
   {
