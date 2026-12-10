@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T11:46:36Z by runner 40d8305cf789 (actions).
+Updated 2026-12-10T11:54:30Z by runner c4800c16d40e (actions).
 
-**Building: T807 in progress since 11:11Z; 845 of 979 done; week 77% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T818 in progress since 11:54Z; 845 of 979 done; week 77% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 845 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 4: T807 claimed 11:11Z, lease until 14:46Z
-- **Week:** 77% used, 39.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:45Z, 1 min before this update
+- **Lane:** lane 3: T818 claimed 11:54Z, lease until 14:54Z; lane 4: T807 claimed 11:11Z, lease until 14:46Z
+- **Week:** 77% used, 39.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 11:46Z, 7 min before this update
 - **Keeper:** last ran 11:42Z, next wake 14:20Z
 
 ## Needs attention
@@ -16,10 +16,8 @@ Updated 2026-12-10T11:46:36Z by runner 40d8305cf789 (actions).
 - BLOCKED T809: plan gap reported: PLAN GAP: outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CON-025 WEB-006 WEB-014 AI-026, owner T594), so the reorder T809 asks for fails it. Smallest plan change: give T809 that file and change only that check to english < spanish < adult (title: English consent text, Spanish draft, ...), logged under D-7035. Reviewer confirmed: tests/e2e/web_chat.spec.ts:117-122, app/site/templates/request.html:48 and :52; T809 owns only request.html in kit/tasks.json.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T809 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T533 (since 2026-12-09T20:46:02Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239, 268) and dropping freshRoc's long jump; unproven.
-- PLAN GAP T818 (since 2026-12-10T11:42:00Z, no attempt used; a plan change fixes it): T818: dependency T709 is DONE but its owned file tests/integration/tests/license_check_clock.rs is not on main
-- PLAN GAP T968 (since 2026-12-10T11:42:00Z, no attempt used; a plan change fixes it): T968: dependency T709 is DONE but its owned file tests/integration/tests/license_check_clock.rs is not on main
 - PLAN GAP T809 (since 2026-12-10T04:37:25Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CON-025 WEB-006 WEB-014 AI-026, owner T594), so the reorder T809 asks for fails it. Smallest plan change: give T809 that file and change only that check to english < spanish < adult (title: English consent text, Spanish draft, ...), logged under D-7035. Reviewer confirmed: tests/e2e/web_chat.spec.ts:117-122, app/site/templates/request.html:48 and :52; T809 owns only request.html in kit/tasks.json.
-- Strict plan check red: 6 problem(s) on tasks still to run (+67 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+70 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -88,7 +86,7 @@ Updated 2026-12-10T11:46:36Z by runner 40d8305cf789 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-10T11:07:21Z (week)): week: 154.7M used, 39.3M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-27T08:30:41Z.
+- Pacing (session_reading 2026-12-10T11:42:29Z (week)): week: 154.6M used, 39.4M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-27T09:42:18Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -104,6 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 3: T818 (lease until 2026-12-10T14:54:07Z)
 - lane 4: T807 (lease until 2026-12-10T14:46:36Z)
 
 ## Last usage reading
