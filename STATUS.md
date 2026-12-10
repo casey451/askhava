@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T05:36:56Z by runner 14d2f253a4f1 (manual).
+Updated 2026-12-10T05:38:27Z by runner 8f40e91b76f3 (actions).
 
 **Building: T934 in progress since 05:21Z; 840 of 979 done; week 74% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 840 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T934 claimed 05:21Z, lease until 08:30Z; lane 3: T842 claimed 05:05Z, lease until 08:14Z; lane 4: T808 claimed 04:35Z, lease until 08:09Z; lane 5: T296 claimed 05:17Z, lease until 08:29Z
+- **Lane:** lane 2: T934 claimed 05:21Z, lease until 08:38Z; lane 3: T842 claimed 05:05Z, lease until 08:14Z; lane 4: T808 claimed 04:35Z, lease until 08:09Z; lane 5: T296 claimed 05:17Z, lease until 08:29Z
 - **Week:** 74% used, 44.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:30Z, 6 min before this update
+- **Last run:** 05:37Z, 1 min before this update
 - **Keeper:** last ran 05:10Z, next wake 08:09Z
 
 ## Needs attention
@@ -104,7 +104,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T934 (lease until 2026-12-10T08:30:43Z)
+- lane 2: T934 (lease until 2026-12-10T08:38:26Z)
 - lane 3: T842 (lease until 2026-12-10T08:14:49Z)
 - lane 4: T808 (lease until 2026-12-10T08:09:03Z)
 - lane 5: T296 (lease until 2026-12-10T08:29:23Z)
