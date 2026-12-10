@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T00:41:05Z by runner b61f99f9ad1e (actions).
+Updated 2026-12-10T00:44:36Z by runner 1eb4f330e1bc (actions).
 
 **Building: T709 in progress since 23:58Z; 838 of 973 done; week 67% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 838 of 973 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T709 claimed 23:58Z, lease until 03:25Z; lane 3: T969 claimed 00:39Z, lease until 03:39Z
+- **Lane:** lane 1: T709 claimed 23:58Z, lease until 03:25Z; lane 3: T969 claimed 00:39Z, lease until 03:44Z
 - **Week:** 67% used, 59.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:40Z, 0 min before this update
+- **Last run:** 00:41Z, 2 min before this update
 - **Keeper:** last ran 00:39Z, next wake 03:28Z
 
 ## Needs attention
@@ -56,7 +56,6 @@ tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 st
 | T693 | calls, picks, intake: the who's-calling and missed-call text | done | 1 | 92 min | 01:45Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 2 | 9 min | 01:38Z |  |
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | check_failed | 1 | 52 min | 01:24Z |  |
-| T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 1 | 68 min | 00:43Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -108,7 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T709 (lease until 2026-12-10T03:25:47Z)
-- lane 3: T969 (lease until 2026-12-10T03:39:46Z)
+- lane 3: T969 (lease until 2026-12-10T03:44:36Z)
 
 ## Last usage reading
 - {"task": "T703", "at": "2026-12-10T00:35:03Z", "cache_creation_input_tokens": 49906, "cache_read_input_tokens": 928901, "output_tokens": 9264, "input_tokens": 63}
