@@ -42853,8 +42853,8 @@
     "T100",
     "T295"
    ],
-   "status": "MERGE_PENDING",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "ai-reply-budget",
    "type": "build",
    "stage": "5",
@@ -42895,13 +42895,58 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 42,
      "head_sha": "ec23659c4108a1c596f98d3a0e93361c19d29f55",
-     "pr": null,
-     "checks": null,
+     "pr": 2029,
+     "checks": [
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "failure"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "failure"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-10T05:17:32Z",
      "ended_at": "2026-12-10T06:07:29Z",
-     "result": "MERGE_PENDING",
+     "result": "check_failed",
      "usage": {
       "worker": {
        "tokens": 1145785,
@@ -42937,7 +42982,8 @@
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nNOTICE:  database \"askhava_ci_late_1\" does not exist, skipping\nlate 1: j1_full.spec.ts exit 0 in 87s\npassed 1\nNOTICE:  database \"askhava_ci_late_2\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1."
   },
   {
    "id": "T297",
@@ -146706,7 +146752,8 @@
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "merge_turn_since": "2026-12-10T07:16:45Z"
   },
   {
    "id": "T935",
@@ -159292,8 +159339,8 @@
    "deps": [
     "T990"
    ],
-   "status": "MERGE_PENDING",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "home-copy-fee-card",
    "type": "build",
    "stage": "5",
@@ -159324,13 +159371,58 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 66,
      "head_sha": "436523e770a6fb483f9f8a86a97d0a859faad6b1",
-     "pr": null,
-     "checks": null,
+     "pr": 2027,
+     "checks": [
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "failure"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "failure"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-10T04:35:10Z",
      "ended_at": "2026-12-10T05:47:18Z",
-     "result": "MERGE_PENDING",
+     "result": "check_failed",
      "usage": {
       "worker": {
        "tokens": 2004736,
@@ -159378,7 +159470,8 @@
    ],
    "update_waiting_since": null,
    "update_push_failures": null,
-   "merge_turn_since": "2026-12-10T06:00:19Z"
+   "merge_turn_since": "2026-12-10T06:00:19Z",
+   "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nNOTICE:  database \"askhava_ci_late_1\" does not exist, skipping\nlate 1: j1_full.spec.ts exit 0 in 91s\npassed 1\nNOTICE:  database \"askhava_ci_late_2\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1."
   },
   {
    "id": "T809",
@@ -170213,7 +170306,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T06:51:38Z",
+ "updated_at": "2026-12-10T07:16:57Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -174821,7 +174914,7 @@
    ]
   },
   "4": {
-   "count": 1,
+   "count": 0,
    "last": [
     {
      "at": "2026-11-16T14:27:23Z",

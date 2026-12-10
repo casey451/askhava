@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T06:51:38Z by runner 4b4ff50092c1 (actions).
+Updated 2026-12-10T07:16:57Z by runner 4b4ff50092c1 (actions).
 
 **Idle since 06:48Z; 840 of 979 done; week 75% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-10T06:51:38Z by runner 4b4ff50092c1 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 06:48Z (no task in progress)
 - **Week:** 75% used, 44.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:51Z, 0 min before this update
+- **Last run:** 06:51Z, 25 min before this update
 - **Keeper:** last ran 06:51Z, next wake 07:11Z
 
 ## Needs attention
@@ -23,9 +23,9 @@ Updated 2026-12-10T06:51:38Z by runner 4b4ff50092c1 (actions).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T934 | intake: the own-age stop stops purging adults on non-age num | MERGE_PENDING | 1 | 86 min | 06:48Z |  |
-| T296 | ai: a 3-second reply budget for AI calls a homeowner's reply | MERGE_PENDING | 1 | 49 min | 06:07Z |  |
+| T296 | ai: a 3-second reply budget for AI calls a homeowner's reply | check_failed | 1 | 49 min | 06:07Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T842 | j1_full: J2's cardDay guard before importRoc so the open-car | check_failed | 1 | 47 min | 05:52Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e --project main), The late jo |
-| T808 | Home page: one promise said once, the fee card, and BIZ-030' | MERGE_PENDING | 1 | 72 min | 05:47Z |  |
+| T808 | Home page: one promise said once, the fee card, and BIZ-030' | check_failed | 1 | 72 min | 05:47Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T806 | site.css: portal and shared-chrome polish from the UI audit  | BLOCKED | 1 | 44 min | 05:09Z | PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own)  |
 | T809 | English /request shows the English consent first, the Spanis | BLOCKED | 1 | 1 min | 04:37Z | PLAN GAP: outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CO |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | check_failed | 2 | 2 h 22 min | 04:18Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
