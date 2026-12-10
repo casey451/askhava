@@ -8,7 +8,7 @@
 //! signature and Stripe source-address checks (SEC-016, SEC-039, SEC-049); the Stripe card
 //! detach a leaving business's saved cards go through (BIZ-051, T734).
 
-pub use crate::ai::{AiAdapter, StandInAi};
+pub use crate::ai::{AiAdapter, AiEndpoint, AiEndpointConfig, AiMode, ClaudeAi, StandInAi};
 pub use crate::base::{
     AdapterError, FetchError, FetchPolicy, IdempotencyKey, MAX_REDIRECTS, TWILIO_MEDIA_HOSTS,
     fetch_untrusted, is_public_address, twilio_clients,
