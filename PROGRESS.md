@@ -17105,3 +17105,4 @@
 - 2026-12-10T04:32:58Z runner 3d2f85826f2e (actions): {}
 - 2026-12-10T04:35:25Z runner 3d2f85826f2e (actions): {"T808": "QUEUED -> IN_PROGRESS"}; T808 estimated 726k tokens (calibrated); week has 47.5M left (no five-hour budget, D-3056) after 504k still running in another lane (session_reading 2026-12-10T04:32:30Z (week)); claimed
 - 2026-12-10T04:35:32Z runner 3d2f85826f2e (actions): {}
+- 2026-12-10T04:35:53Z runner 3d2f85826f2e (actions): {"T809": "QUEUED -> IN_PROGRESS"}; T809 estimated 307k tokens (calibrated); week has 46.8M left (no five-hour budget, D-3056) after 1.2M still running in another lane (session_reading 2026-12-10T04:32:30Z (week)); claimed
