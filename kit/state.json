@@ -42959,11 +42959,11 @@
      }
     }
    ],
-   "reviewed_sha": "f5edfd9c7ab0499a2cfb2a12eac33182cbf0ab2e",
+   "reviewed_sha": "44f8acf084bd0f9a9a0044faf156d494ffc00a95",
    "review_lease": {
     "task": "T296",
-    "session": "actions-48476955688",
-    "expires": "2026-12-10T08:53:47Z",
+    "session": "actions-48494373001",
+    "expires": "2026-12-10T11:08:44Z",
     "lane": "5"
    },
    "branch": "claude/task/T296-ai-reply-budget",
@@ -42972,17 +42972,6 @@
     "why": "auto-merge on #2029 (gh pr merge)",
     "head": "f5edfd9c7ab0499a2cfb2a12eac33182cbf0ab2e"
    },
-   "update_merges": [
-    {
-     "from": "ec23659c4108a1c596f98d3a0e93361c19d29f55",
-     "to": "f5edfd9c7ab0499a2cfb2a12eac33182cbf0ab2e",
-     "main": "14d2f253a4f11a5568cc42c35ba7ff967f04f4ce",
-     "how": "hand-in",
-     "at": "2026-12-10T06:07:32Z"
-    }
-   ],
-   "update_waiting_since": null,
-   "update_push_failures": null,
    "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nNOTICE:  database \"askhava_ci_late_1\" does not exist, skipping\nlate 1: j1_full.spec.ts exit 0 in 87s\npassed 1\nNOTICE:  database \"askhava_ci_late_2\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
    "wip_claim": {
     "attempt": 2,
@@ -42990,7 +42979,19 @@
    },
    "runner_closed_prs": [
     2029
-   ]
+   ],
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "cdeae65c06f9ea38a6cfd5fe7a111f3f343e8a09",
+     "to": "44f8acf084bd0f9a9a0044faf156d494ffc00a95",
+     "main": "01f098ba5cdc94a75d0b3811019ae824fbbd7a62",
+     "how": "hand-in",
+     "at": "2026-12-10T08:15:12Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T297",
@@ -170433,7 +170434,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T08:14:54Z",
+ "updated_at": "2026-12-10T08:15:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -170531,7 +170532,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "769142f7ac07112ae0206a46121597926064fc66",
+ "runner_sha": "cdeae65c06f9ea38a6cfd5fe7a111f3f343e8a09",
  "starter": "actions",
  "smoke_runs": [
   {
