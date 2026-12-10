@@ -32157,7 +32157,8 @@
     "T977",
     "T950",
     "T577",
-    "T945"
+    "T945",
+    "T809"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -40995,7 +40996,8 @@
     "T901",
     "T975",
     "T127",
-    "T997"
+    "T997",
+    "T809"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -41145,7 +41147,8 @@
     "T478",
     "T127",
     "T980",
-    "T997"
+    "T997",
+    "T809"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -41755,65 +41758,6 @@
    "branch": "claude/task/T576-backup-promotion-live-check",
    "prompt": "kit/prompts/T576.md",
    "acceptance": "`cargo test -p askhava-integration --test qjcl_q01_backup_live_check` passes; `backup_choice`, the confirm-refused suite (`app/picks/src/tests/confirm_refused.rs`) and every reminder, pick-ended, can't-take and business-left suite pass unchanged; no lookup runs under a lock; full Ci, Twin and Ally pass. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
-  },
-  {
-   "id": "T809",
-   "slug": "request-consent-order",
-   "title": "English /request shows the English consent first, the Spanish draft after it (D-7035)",
-   "goal": "PARKED by D-7053: do not requeue until Casey rules on the consent order on /request (WEB-006, Spanish draft above English). Plan change D-7035 (Fable, from `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`, item H1). On the English request page `app/site/templates/request.html` (`:44-52`) the first screen shows the Spanish consent block with its bold \"Borrador en espa\u00f1ol, pendiente de revisi\u00f3n...\" mark before the English consent, which reads like an unfinished build. Reorder only: the English `data-fixed=\"WEB-014\"` consent paragraph first, then the `lang=\"es\"` block with its TXT-003 draft mark unchanged. CON-025 requires the consent above the chat box, which still holds. No word, attribute or id changes; both consent strings stay byte-identical; nothing else in the template moves. Run `request_first_screen`, the `web_chat*` specs and the keyboard journeys plus the Ally project; any test that needs the old order is a `PLAN GAP:`, never a test edit. Update `docs/decisions.md` and add one line to `docs/for-casey-review.md`. Fake data only.",
-   "type": "harness",
-   "phase": 2,
-   "stage": "6",
-   "module": null,
-   "deps": [
-    "T990",
-    "T996",
-    "T866",
-    "T860",
-    "T801",
-    "T127",
-    "T971",
-    "T698"
-   ],
-   "model": "claude-opus-5-5",
-   "effort": "medium",
-   "reviewer_model": "claude-opus-5-5",
-   "review_areas": [
-    "accessibility",
-    "harness"
-   ],
-   "owns": [
-    "app/site/templates/request.html"
-   ],
-   "reads": [
-    "docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md",
-    "docs/spec/consent.md",
-    "docs/spec/website.md",
-    "docs/code-docs.md"
-   ],
-   "requirements": [
-    "WEB-014",
-    "CON-025"
-   ],
-   "tests": [],
-   "decisions": [
-    "D-7035",
-    "D-7053"
-   ],
-   "cites": [],
-   "budget": {
-    "files": 1,
-    "lines": 30,
-    "context_pct": 10
-   },
-   "checks": [
-    "Ci",
-    "Twin",
-    "Ally"
-   ],
-   "branch": "claude/task/T809-request-consent-order",
-   "prompt": "kit/prompts/T809.md",
-   "acceptance": "Diff is a pure move of the two blocks; both consent strings byte-identical; listed specs and Ally green with no test changed; decision and for-casey-review lines added."
   },
   {
    "id": "T237",
@@ -68618,7 +68562,8 @@
     "T982",
     "T842",
     "T844",
-    "T845"
+    "T845",
+    "T809"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -68656,7 +68601,8 @@
     "D-7037",
     "D-7053",
     "D-7070",
-    "D-7087"
+    "D-7087",
+    "D-7088"
    ],
    "cites": [],
    "budget": {
@@ -70120,6 +70066,79 @@
    "branch": "claude/task/T845-journey-proof-bare-seven",
    "prompt": "kit/prompts/T845.md",
    "acceptance": "Items 1-4 applied and nothing else; the new controls fail before the change and pass after; every existing `journey_proof.spec.ts` test passes unchanged; tsc and eslint clean. The Opus reviewer explicitly confirms the one given-up form (bare 7 digits glued to unrelated digits inside one value) and that every other detection D-6873 to D-6876 recorded still holds."
+  },
+  {
+   "id": "T809",
+   "slug": "request-consent-order",
+   "title": "English /request shows the English consent first, the Spanish draft after it (D-7035)",
+   "goal": "Plan change D-7035 (Fable, from `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`, item H1). On the English request page `app/site/templates/request.html` (`:44-52`) the first screen shows the Spanish consent block with its bold \"Borrador en espa\u00f1ol, pendiente de revisi\u00f3n...\" mark before the English consent, which reads like an unfinished build. Reorder only: the English `data-fixed=\"WEB-014\"` consent paragraph first, then the `lang=\"es\"` block with its TXT-003 draft mark unchanged. CON-025 requires the consent above the chat box, which still holds. No word, attribute or id changes; both consent strings stay byte-identical; nothing else in the template moves. D-7088 (Casey, December 10, 2026: \"English first.\"): WEB-006 now reads English consent first, then the Spanish draft. This task also owns the two order checks that pinned the old order and changes only those: `app/site/src/chat.rs` test `ai_line_follows_the_switch_and_consent_comes_first` (:1316-1330) becomes `en < es && es < AI line && es < chat` (both consents still above the AI line and the chat box) with its doc comment saying the English consent sits above the Spanish draft, and `tests/e2e/web_chat.spec.ts:111-122` (TD-CON-10 TD-WEB-01 ...) becomes `english < spanish, spanish < adult` with its title saying the English consent text, then the Spanish draft; every other assertion in both tests stays. Update the order wording in the module doc `app/site/src/chat.rs:6` and the template comment `request.html:4`. Run `cargo test -p askhava-site`, `request_first_screen`, the `web_chat*` specs and the keyboard journeys plus the Ally project; any other test that needs the old order is a `PLAN GAP:`. Update `docs/decisions.md` and add one line to `docs/for-casey-review.md`. Fake data only.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T990",
+    "T996",
+    "T866",
+    "T860",
+    "T801",
+    "T489",
+    "T593",
+    "T646",
+    "T649",
+    "T656",
+    "T545",
+    "T539",
+    "T692",
+    "T594",
+    "T609",
+    "T644",
+    "T763"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "accessibility",
+    "harness",
+    "privacy"
+   ],
+   "owns": [
+    "app/site/templates/request.html",
+    "app/site/src/chat.rs",
+    "tests/e2e/web_chat.spec.ts"
+   ],
+   "reads": [
+    "docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md",
+    "docs/spec/consent.md",
+    "docs/spec/website.md",
+    "docs/code-docs.md"
+   ],
+   "requirements": [
+    "WEB-014",
+    "CON-025",
+    "WEB-006"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-7035",
+    "D-7053",
+    "D-7088"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 40,
+    "context_pct": 17
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T809-request-consent-order",
+   "prompt": "kit/prompts/T809.md",
+   "acceptance": "Diff is a pure move of the two blocks; both consent strings byte-identical; listed specs and Ally green with no test changed; decision and for-casey-review lines added. D-7088: only the two named order checks change, each to the new order with every other assertion intact; both consent strings byte-identical; the Opus reviewer checks consent text is unchanged and still above the chat box (CON-025)."
   }
  ]
 }
