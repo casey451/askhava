@@ -17001,7 +17001,8 @@
     "T697",
     "T703",
     "T709",
-    "T842"
+    "T842",
+    "T844"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -17061,7 +17062,8 @@
     "D-6932",
     "D-7005",
     "D-7021",
-    "D-7037"
+    "D-7037",
+    "D-7070"
    ],
    "cites": [],
    "budget": {
@@ -35346,7 +35348,7 @@
    "id": "T498",
    "slug": "doc-efficiency-audit",
    "title": "Documentation efficiency audit: inventory, measure and plan (D-3856)",
-   "goal": "Plan change D-3856 (Casey, Nov 15, 2026: at the end of phase 1 every document needed for upkeep is \"simplified and organized in a way that's most efficient\", nothing left out, nothing \"wordy for no reason\"). After the stage-5 cleanup, inventory every document a future session or Casey reads for upkeep: root and crate `CLAUDE.md`, `app/*/NOTES.md`, and `docs/`, except `docs/design/` assets, `docs/spec/` and `docs/catalog/` (product rules, changed only by plan change) and `sources/` (never changes). For each: bytes, estimated tokens, who reads it and when, and through which pointer (`CLAUDE.md`, `docs/ai-operating-manual.md`, `docs/code-docs.md`, the prompt template); its duplication, superseded or stale content, wording that can be shorter with nothing lost, anything a cold session would miss, and its lines cited elsewhere as `path:N` (those stay fixed). Read big files by grep and line range, never whole. Write `docs/reviews/doc-efficiency-plan.md`: one row per file with measurements, planned change and owner task (T499 to T514, T551, T552, T627 to T629; digest rows: T720), the cold-start reading path's token cost as T171's baseline, and the size budgets T514 sets. No other file changes. Plan change D-3891 (Fable's pre-claim check): (1) the plan file is at most 24 KB (D-6767; was 48 KB): it is a read of T499, T507 to T514, T551, T552 and T627 to T629 and counts in full in their measured context. (2) and (3), the digest's ranges and size target, are T720's (D-4447). (4) A file that no task of the pass changes has the planned change \"none\" with its reason. (5) The row for `docs/test-design.md` says whether the preamble saving T511 can make is under 1% of the file's bytes. Plan change D-4447 (Casey, Nov 18, 2026, about 7:40 am MST, asked \"Start the digest early?\", answered \"Yes, start it now (Recommended)\"): the digest pieces T500 to T506 and T553 to T558 follow T720's `docs/reviews/decision-digest-plan.md` (areas, ranges, piece count, size target) and run during stage 5; this plan's rows for `docs/decisions.md` and `docs/decisions-current.md` point there and repeat none of it. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): The upkeep files the inventory names are read by grep and line range as the goal says; Scope's read list is the pointer set. The task runs at medium effort; Opus writes and reviews it. D-6770: the plan names lines of files T507 to T514, T551, T552 or T627 to T629 change in plain text (\"intake notes line 33\"), never as a backticked `path:N`, which would pin them for T499's check; it tells each compaction map to name every crate `CLAUDE.md` it changes, each tagged `(never N)` entry to keep its own line, and each acceptance command to use the merge base.",
+   "goal": "Plan change D-3856 (Casey, Nov 15, 2026: at the end of phase 1 every document needed for upkeep is \"simplified and organized in a way that's most efficient\", nothing left out, nothing \"wordy for no reason\"). After the stage-5 cleanup, inventory every document a future session or Casey reads for upkeep: root and crate `CLAUDE.md`, `app/*/NOTES.md`, and `docs/`, except `docs/design/` assets, `docs/spec/` and `docs/catalog/` (product rules, changed only by plan change) and `sources/` (never changes). For each: bytes, estimated tokens, who reads it and when, and through which pointer (`CLAUDE.md`, `docs/ai-operating-manual.md`, `docs/code-docs.md`, the prompt template); its duplication, superseded or stale content, wording that can be shorter with nothing lost, anything a cold session would miss, and its lines cited elsewhere as `path:N` (those stay fixed). Read big files by grep and line range, never whole. Write `docs/reviews/doc-efficiency-plan.md`: one row per file (grouped rows where D-7071 allows) with measurements, planned change and owner task (T499 to T514, T551, T552, T627 to T629; digest rows: T720), the cold-start reading path's token cost as T171's baseline, and the size budgets T514 sets. No other file changes. Plan change D-3891 (Fable's pre-claim check): (1) the plan file is at most 24 KB (D-6767; was 48 KB): it is a read of T499, T507 to T514, T551, T552 and T627 to T629 and counts in full in their measured context. (2) and (3), the digest's ranges and size target, are T720's (D-4447). (4) A file that no task of the pass changes has the planned change \"none\" with its reason. (5) The row for `docs/test-design.md` says whether the preamble saving T511 can make is under 1% of the file's bytes. Plan change D-4447 (Casey, Nov 18, 2026, about 7:40 am MST, asked \"Start the digest early?\", answered \"Yes, start it now (Recommended)\"): the digest pieces T500 to T506 and T553 to T558 follow T720's `docs/reviews/decision-digest-plan.md` (areas, ranges, piece count, size target) and run during stage 5; this plan's rows for `docs/decisions.md` and `docs/decisions-current.md` point there and repeat none of it. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): The upkeep files the inventory names are read by grep and line range as the goal says; Scope's read list is the pointer set. The task runs at medium effort; Opus writes and reviews it. D-6770: the plan names lines of files T507 to T514, T551, T552 or T627 to T629 change in plain text (\"intake notes line 33\"), never as a backticked `path:N`, which would pin them for T499's check; it tells each compaction map to name every crate `CLAUDE.md` it changes, each tagged `(never N)` entry to keep its own line, and each acceptance command to use the merge base. D-7071: a file that a task of the pass changes keeps its own row. Files that no task changes may share one row per folder (count, total bytes, planned change \"none\", one reason). `docs/handoff/` gets three rows: the dated hand-offs `20*.md` (count, total bytes; planned change: T514 archives by its own rule, with no per-file list), `drafts/` and the undated files (each \"none\" with the reason). `docs/reviews/` and `docs/audit/` may each be one row when no task changes them.",
    "type": "audit",
    "phase": 2,
    "stage": "6",
@@ -35382,7 +35384,8 @@
     "D-5676",
     "D-6767",
     "D-6770",
-    "D-6772"
+    "D-6772",
+    "D-7071"
    ],
    "cites": [],
    "budget": {
@@ -35397,7 +35400,7 @@
    ],
    "branch": "claude/task/T498-doc-efficiency-audit",
    "prompt": "kit/prompts/T498.md",
-   "acceptance": "`docs/reviews/doc-efficiency-plan.md` is at most 24 KB and has a row for every upkeep document with bytes, tokens, readers, pointer, cited lines and planned change naming its task (or \"none\" with the reason); a pointer to T720's digest plan; the cold-start baseline; proposed size budgets. No other file changed."
+   "acceptance": "`docs/reviews/doc-efficiency-plan.md` is at most 24 KB and has a row for every upkeep document with bytes, tokens, readers, pointer, cited lines and planned change naming its task (or \"none\" with the reason); a pointer to T720's digest plan; the cold-start baseline; proposed size budgets. No other file changed. D-7071: a grouped row is the row for every file it covers."
   },
   {
    "id": "T499",
@@ -37708,7 +37711,7 @@
    "id": "T298",
    "slug": "ai-endpoint-client",
    "title": "adapters: the AI endpoint settings and the real Claude client, the stand-in by default",
-   "goal": "IC-23's first half (D-2065): the app has no AI endpoint setting (the only AI keys are `ASKHAVA_AI_MODEL`, `ASKHAVA_AI_TIMEOUT_SECONDS` and `ASKHAVA_AI_DAILY_CAP`, `app/core/src/settings.rs:159` to `:161`) and its only AI client, `StandInAi` (`app/adapters/src/ai.rs:35`), takes only an `http` base URL on a loopback IP literal and sends the fixed non-key `stand-in`, so the Railway test project cannot reach the real Claude API (AI-009, `BUILD_BRIEF.md:194`). In `app/adapters/src/ai.rs` add, beside `StandInAi`, the AI endpoint settings and one client for the real Claude Messages API, behind the existing `AiAdapter` trait so `ai::api::AdapterTransport` wraps either client unchanged. Settings, read from the same pairs `Settings::from_pairs` took, each key added to `KEYS` in `app/core/src/settings.rs` (shared): `ASKHAVA_ADAPTER_MODE_AI` (`stand_in` or `api`; default `stand_in` in dev, ci and test, `api` in live), `ASKHAVA_AI_BASE_URL` (default `http://127.0.0.1:4010/anthropic`, the stand-in server, in `stand_in` mode and `https://api.anthropic.com` in `api` mode) and `ASKHAVA_AI_API_KEY`. Rules: `stand_in` is refused in live (SEC-032) and takes only an `http` base URL on a loopback IP literal, as `StandInAi::new` does, so T297's fault proxy on a loopback port can stand in front of the stand-in; `api` is refused in dev and ci (AI-009: no real AI key before the Phase 2 Railway test project) and takes only `https://api.anthropic.com` (that scheme and host, port 443, no userinfo, path or query), so no setting can send scrubbed text to another host (AI-001); `api` needs the key and `stand_in` refuses one, except that in live a missing key never stops start-up: the settings then give an AI-off endpoint that names `ASKHAVA_AI_API_KEY` (no client, never a value), so an AI-off launch at Gate C starts and T299 runs every step on the AI-off path with a high alert (overseer's decision, D-2065); so a real key is never configured where only the stand-in may be reached (the stand-in also rejects any `sk-ant-` key, `stand_ins/server.py:92`). The key is a `SecretString` read from the app host's secret variables (SEC-001, `BUILD_BRIEF.md:64`): it is sent only as the `x-api-key` header to that one host through `VendorHttp` (no redirects, no proxy from the environment) and never appears in `Debug`, `Display`, an error, a log line, a span or Sentry; every error names the key, never the value. The real client posts only to `/v1/messages`, with the same `anthropic-version` header and idempotency key as `StandInAi` (AI-001, SEC-018). Keep `StandInAi::new` and the tests that call it (`app/adapters/src/tests/ssrf_guard.rs`, not this task's) working unchanged. No test reaches the real API or any non-loopback host (AI-009): the `api` mode is tested through its settings rules, the request it would send checked without leaving the machine (with a fake key sentinel that matches no secret-scanner rule), and the key's redaction. Nothing in the app calls the new client yet: T299 builds it at start-up and calls it from intake (IC-23's second half, D-2065). Update `app/adapters/CLAUDE.md` and the `ai` row of the adapter table in `docs/architecture.md` (`grep -n '(Claude API)' docs/architecture.md`; both shared). The schema it sends is T376's (D-2760). Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): the AI settings-key cite is refreshed (`KEYS`, `app/core/src/settings.rs:159` to `:161`).",
+   "goal": "IC-23's first half (D-2065): the app has no AI endpoint setting (the only AI keys are `ASKHAVA_AI_MODEL`, `ASKHAVA_AI_TIMEOUT_SECONDS` and `ASKHAVA_AI_DAILY_CAP`, `app/core/src/settings.rs:159` to `:161`) and its only AI client, `StandInAi` (`app/adapters/src/ai.rs:35`), takes only an `http` base URL on a loopback IP literal and sends the fixed non-key `stand-in`, so the Railway test project cannot reach the real Claude API (AI-009, `BUILD_BRIEF.md:194`). In `app/adapters/src/ai.rs` add, beside `StandInAi`, the AI endpoint settings and one client for the real Claude Messages API, behind the existing `AiAdapter` trait so `ai::api::AdapterTransport` wraps either client unchanged. Settings, read from the same pairs `Settings::from_pairs` took, each key added to `KEYS` in `app/core/src/settings.rs` (shared): `ASKHAVA_ADAPTER_MODE_AI` (`stand_in` or `api`; default `stand_in` in dev, ci and test, `api` in live), `ASKHAVA_AI_BASE_URL` (default `http://127.0.0.1:4010/anthropic`, the stand-in server, in `stand_in` mode and `https://api.anthropic.com` in `api` mode) and `ASKHAVA_AI_API_KEY`. Rules: `stand_in` is refused in live (SEC-032) and takes only an `http` base URL on a loopback IP literal, as `StandInAi::new` does, so T297's fault proxy on a loopback port can stand in front of the stand-in; `api` is refused in dev and ci (AI-009: no real AI key before the Phase 2 Railway test project) and takes only `https://api.anthropic.com` (that scheme and host, port 443, no userinfo, path or query), so no setting can send scrubbed text to another host (AI-001); `api` needs the key and `stand_in` refuses one, except that in live a missing key never stops start-up: the settings then give an AI-off endpoint that names `ASKHAVA_AI_API_KEY` (no client, never a value), so an AI-off launch at Gate C starts and T299 runs every step on the AI-off path with a high alert (overseer's decision, D-2065); so a real key is never configured where only the stand-in may be reached (the stand-in also rejects any `sk-ant-` key, `auth_problem`, `stand_ins/server.py:118`). The key is a `SecretString` read from the app host's secret variables (SEC-001, `BUILD_BRIEF.md:64`): it is sent only as the `x-api-key` header to that one host through `VendorHttp` (no redirects, no proxy from the environment) and never appears in `Debug`, `Display`, an error, a log line, a span or Sentry; every error names the key, never the value. The real client posts only to `/v1/messages`, with the same `anthropic-version` header and idempotency key as `StandInAi` (AI-001, SEC-018). Keep `StandInAi::new` and the tests that call it (`app/adapters/src/tests/ssrf_guard.rs`, not this task's) working unchanged. No test reaches the real API or any non-loopback host (AI-009): the `api` mode is tested through its settings rules, the request it would send checked without leaving the machine (with a fake key sentinel that matches no secret-scanner rule), and the key's redaction. Nothing in the app calls the new client yet: T299 builds it at start-up and calls it from intake (IC-23's second half, D-2065). Update `app/adapters/CLAUDE.md` and the `ai` row of the adapter table in `docs/architecture.md` (`grep -n '(Claude API)' docs/architecture.md`; both shared). The schema it sends is T376's (D-2760). Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): the AI settings-key cite is refreshed (`KEYS`, `app/core/src/settings.rs:159` to `:161`).",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -37768,7 +37771,8 @@
     "D-6516",
     "D-6594",
     "D-6833",
-    "D-7036"
+    "D-7036",
+    "D-7071"
    ],
    "cites": [
     "BUILD_BRIEF.md:194",
@@ -40933,7 +40937,8 @@
     "D-6433",
     "D-6440",
     "D-6693",
-    "D-6930"
+    "D-6930",
+    "D-7071"
    ],
    "cites": [],
    "budget": {
@@ -40948,7 +40953,7 @@
    ],
    "branch": "claude/task/T975-web-chat-challenge-generation",
    "prompt": "kit/prompts/T975.md",
-   "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w01_identity_race.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w01_identity_race.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w02_try_reservation.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w02_try_reservation.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w03_challenge_lifecycle.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w03_challenge_lifecycle.rs`; all assertions and controls remain, including exact counts. D-6239: unchanged copied lines excluded from budget.lines; all corrections/new test and product lines count. If signatures or fixtures changed upstream, adapt only plumbing, never expected safe outcomes; obtain explicit plan ruling for a real spec conflict. W01\u2013W03: all 15 original cases pass (10 previously red, 5 controls); run barrier races at least three times. Test failed/ambiguous send, provider error, retry after expiry, same-number resend, final correct try/replay, exact expiry boundary and no mixed contact/request state or unauthorized suppression/consent/vault/outbox effects. Prove no new text consent or ordinary SMS on web-only flow; preserve T901 age bar and retention/deletion behavior. Refresh SQLx metadata by repo workflow; migrate populated old rows fail-closed (invalidate unverified legacy challenges; never infer proof). Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded). Run the copied tests unchanged before the fix and record the reds; record any changed baseline result honestly (main 3cb8aef is historical, before T801); do not manufacture a red. If an upstream interface prevents compilation, record that and obtain a bounded plumbing-only adaptation, retaining all safety assertions and controls. D-6342: authoritative migration filename is `migrations/0226_intake_web_chat_challenge.sql`; any other number in this entry is history. D-6930 (Fable, PF10E T975-1; D-6758's rule): carry the SID through a new `CodeStep` method with a provided default body (for example `send_sid`: call `send`, answer `None`), overridden only by `ChatCodes` in `app/server/src/chat_codes.rs`; never change the signature of `CodeStep::send` or of `send_code` (26 fakes implement them)."
+   "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w01_identity_race.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w01_identity_race.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w02_try_reservation.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w02_try_reservation.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w03_challenge_lifecycle.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w03_challenge_lifecycle.rs`; all assertions and controls remain, including exact counts. D-6239: unchanged copied lines excluded from budget.lines; all corrections/new test and product lines count. If signatures or fixtures changed upstream, adapt only plumbing, never expected safe outcomes; obtain explicit plan ruling for a real spec conflict. W01\u2013W03: all 15 original cases pass (10 previously red, 5 controls); run barrier races at least three times. Test failed/ambiguous send, provider error, retry after expiry, same-number resend, final correct try/replay, exact expiry boundary and no mixed contact/request state or unauthorized suppression/consent/vault/outbox effects. Prove no new text consent or ordinary SMS on web-only flow; preserve T901 age bar and retention/deletion behavior. Refresh SQLx metadata by repo workflow; migrate populated old rows fail-closed (invalidate unverified legacy challenges; never infer proof). Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded). Run the copied tests unchanged before the fix and record the reds; record any changed baseline result honestly (main 3cb8aef is historical, before T801); do not manufacture a red. If an upstream interface prevents compilation, record that and obtain a bounded plumbing-only adaptation, retaining all safety assertions and controls. D-6342: authoritative migration filename is `migrations/0226_intake_web_chat_challenge.sql`; any other number in this entry is history. D-6930 (Fable, PF10E T975-1; D-6758's rule): carry the SID through a new `CodeStep` method with a provided default body (for example `send_sid`: call `send`, answer `None`), overridden only by `ChatCodes` in `app/server/src/chat_codes.rs`; never change the signature of `CodeStep::send` or of `send_code` (26 fakes implement them). D-7071 (Fable, PF10E T975-2/-3 and unowned tests): (1) Keep the reserved-try count in `intake.web_chat_session.wrong_tries` if the design allows it, so W02/W03 copy unchanged. Only if the count the five-try cap enforces lives elsewhere may the SQL literal inside `tries()` (line 72 of the W02 and W03 drafts) change, to read that same count for the session's current challenge; that query is plumbing. Every `assert_eq!(tries(..), N)`, its N and `no_effects` stay. (2) W01's lock fixture (`waiting` and `w01_send_paused_then_check`, draft lines 136-155) may change which lock it holds and observes only if the unchanged copy fails with 'send did not block' or 'check stalled' after the fix. The replacement must still pause B's send inside `send_code` before its completion write, observed through `pg_blocking_pids` and never a sleep. The `Checked::Verified` assertion, the 10-second watchdogs, `invariant()` and its assertion stay. Record the change and the reason in `docs/decisions.md`. (3) `code_sent_at` stays: NULL until a send succeeds, then the injected `now` of that `send_code` call. New challenge columns are nullable or defaulted. A session with `verified_at`, `contact_id` and `conversation_id` set stays verified for post-code turns, with no consumed marker needed. `app/server/tests/chat_clock.rs` and `tests/integration/tests/age_stop_races.rs` pass unchanged."
   },
   {
    "id": "T976",
@@ -68609,7 +68614,8 @@
     "T934",
     "T987",
     "T982",
-    "T842"
+    "T842",
+    "T844"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -68645,7 +68651,8 @@
     "D-7035",
     "D-7036",
     "D-7037",
-    "D-7053"
+    "D-7053",
+    "D-7070"
    ],
    "cites": [],
    "budget": {
@@ -70009,6 +70016,53 @@
    "branch": "claude/task/T934-age-stop-false-stop-relaxations",
    "prompt": "kit/prompts/T934.md",
    "acceptance": "Every stop pin T919 added (including the round-2 and round-3 vectors in `docs/handoff/drafts/T919-VECTORS/`) still stops; every None-expecting row there and in RULINGS.md sections 4 and 5 whose tail matches a listed form gives None directly and after scrub (rows matching no form stay stopped and are named in the hand-in); a relaxation not in the closed list is a review fail. No prefix panics. `cargo test -p askhava-intake` and `cargo test -p askhava-privacy` pass. Two full Opus review rounds; each reviewer adds adversarial child phrasings for every new form. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. The hand-in lists a throwaway differential run of `age_stop` on main and on the head (directly, after scrub, every char-boundary prefix) over the same inputs as T919's; every changed result is a None where main stopped and matches a listed form, with one exception (D-6833): a row whose only removed candidate is an invalid lower correction in a listed form keeps its valid earlier claim, so it goes from Under13 to Under18 (AGE2-042 `tengo 16 a\u00f1os pero en realidad 12 a\u00f1os de experiencia`, with its scrubbed form and prefixes). List each such row in the hand-in. D-6833: the draft's `app/intake/CLAUDE.md` hunk and its last `app/intake/NOTES.md` hunk are stale (the guide's bullets were consolidated, and `(never 75)` is already taken at `NOTES.md:485`): rewrite those two hunks against the current files, keep every later note, and use the next unused `(never N)` number; take the next free decision number rather than the draft's D-6508. D-6516: implementation draft written ahead: `docs/handoff/drafts/STAGE6-A/T934.patch.txt` (notes `NOTES-T934.md.txt`). Overseer run on main 90ceb774d: askhava-intake lib 1015/1015, clippy and fmt clean; its differential changed 85 rows, none a new stop; the reviewer judges the \"minutes away.\" case (`docs/handoff/drafts/IMPL-S/run-results.md`). The goal, acceptance and TD rows win over the draft; correct a test only toward the spec and change only setup, every assertion unchanged (D-6440); a starting point, not proof. D-6847 (Fable): drop the `if away && stop(k) { return true; }` early return in the draft's `tail_end` (and the then-unused `away` parameter). Pins: `td_int_61_t934_away_period` \"I'm 12, minutes away. Gate code?\" => U13 (the draft's `NO` at `T934.patch.txt:276` flips); new `td_int_61_t934_away_then_child` \"I'm 12, minutes away. I'm home alone\" => U13; new `td_int_61_t934_away_marks_end` \"I'm 12, minutes away.\" => None and \"I'm 10\u2013 15 min away?!\" => None."
+  },
+  {
+   "id": "T844",
+   "slug": "j1-variants-daytime-seed",
+   "title": "j1_full_variants: seed the urgent-case candidate after daytime() so the night ROC list keeps its licence (D-7070)",
+   "goal": "Plan change D-7070 (main-level night red reproduced locally at the real clock, `docs/handoff/drafts/MAIN-REPRO-night/NOTES.md`). E2e late `tests/e2e/j1_full_variants.spec.ts:301` \"D-436 TD-INT-50 pipe burst\" fails at `zip()` (:197, plain `coverage` instead of `coverage_count_*`) whenever the spec starts 8 p.m. to midnight Arizona (Ci 05:55Z and 06:00Z December 10 on T709 and T842): `candidate()` (:170-187) attaches the licence to the newest ROC list of the start day, `start()` then calls `daytime()` (`tests/e2e/j1_full.ts:149-153`) which jumps to 8:30 a.m. next day, the queued daily ROC run records a new list for that day (`app/licensing/src/daily_lists.rs:237-242`, D-3416) without the candidate, and the licence read uses only the newest list (`app/licensing/src/holder.rs:245-258`, D-2743), so the job reads not covered. The app is right. Apply exactly `docs/handoff/drafts/MAIN-REPRO-night/j1_full_variants-daytime.patch.txt` (import `daytime` and call it before `candidate(...)` in the urgent-case loop, with its 3-line comment). No other line, assertion or timeout changes. Run `npx tsc --noEmit -p .`, eslint on the file and `scripts/e2e_late.sh j1_full_variants.spec.ts` once.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T852"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "tests/e2e/j1_full_variants.spec.ts"
+   ],
+   "reads": [
+    "docs/handoff/drafts/MAIN-REPRO-night/NOTES.md",
+    "docs/code-docs.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-7070",
+    "D-3416",
+    "D-2743"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 1,
+    "lines": 12,
+    "context_pct": 9
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T844-j1-variants-daytime-seed",
+   "prompt": "kit/prompts/T844.md",
+   "acceptance": "The patch applied as is; tsc and eslint clean; `scripts/e2e_late.sh j1_full_variants.spec.ts` passes; no other line, assertion or timeout changed. Reviewer checks the diff is exactly the patch."
   }
  ]
 }
