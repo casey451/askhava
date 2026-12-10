@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T00:44:36Z by runner 1eb4f330e1bc (actions).
+Updated 2026-12-10T00:50:21Z by runner 1eb4f330e1bc (actions).
 
 **Building: T709 in progress since 23:58Z; 838 of 973 done; week 67% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 838 of 973 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T709 claimed 23:58Z, lease until 03:25Z; lane 3: T969 claimed 00:39Z, lease until 03:44Z
+- **Lane:** lane 1: T709 claimed 23:58Z, lease until 03:25Z; lane 3: T969 claimed 00:39Z, lease until 03:50Z
 - **Week:** 67% used, 59.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:41Z, 2 min before this update
+- **Last run:** 00:45Z, 5 min before this update
 - **Keeper:** last ran 00:39Z, next wake 03:28Z
 
 ## Needs attention
@@ -62,31 +62,31 @@ tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 st
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 466 of 736 (63.3%) · partial 263 · unstarted 7
+**Requirements verified:** 0 of 736 (0.0%) · partial 729 · unstarted 7
 **Tasks merged (throughput only):** 838 of 973
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 28 | 7 | 0 | 35 |
-| ai | 12 | 14 | 3 | 29 |
-| businesses | 39 | 18 | 1 | 58 |
-| calls | 19 | 6 | 0 | 25 |
-| consent | 26 | 9 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 24 | 20 | 0 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
-| licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 28 | 17 | 0 | 45 |
-| ops-recovery | 29 | 24 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 30 | 26 | 0 | 56 |
-| recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 29 | 2 | 55 |
-| terms | 34 | 1 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| accessibility | 0 | 35 | 0 | 35 |
+| ai | 0 | 26 | 3 | 29 |
+| businesses | 0 | 57 | 1 | 58 |
+| calls | 0 | 25 | 0 | 25 |
+| consent | 0 | 35 | 0 | 35 |
+| fees | 0 | 52 | 0 | 52 |
+| intake | 0 | 44 | 0 | 44 |
+| job-cards | 0 | 24 | 0 | 24 |
+| licensing | 0 | 48 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 0 | 45 | 0 | 45 |
+| ops-recovery | 0 | 53 | 1 | 54 |
+| privacy | 0 | 31 | 0 | 31 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 0 | 56 | 0 | 56 |
+| recurring | 0 | 11 | 0 | 11 |
+| security | 0 | 53 | 2 | 55 |
+| terms | 0 | 35 | 0 | 35 |
+| website | 0 | 30 | 0 | 30 |
+| wording | 0 | 32 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -107,7 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T709 (lease until 2026-12-10T03:25:47Z)
-- lane 3: T969 (lease until 2026-12-10T03:44:36Z)
+- lane 3: T969 (lease until 2026-12-10T03:50:20Z)
 
 ## Last usage reading
 - {"task": "T703", "at": "2026-12-10T00:35:03Z", "cache_creation_input_tokens": 49906, "cache_read_input_tokens": 928901, "output_tokens": 9264, "input_tokens": 63}
