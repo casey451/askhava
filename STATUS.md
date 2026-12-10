@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T01:01:03Z by runner b61f99f9ad1e (actions).
+Updated 2026-12-10T01:01:45Z by runner 215005ff8931 (manual).
 
 **Building: T969 in progress since 00:39Z; 838 of 973 done; week 68% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,16 +8,13 @@ Updated 2026-12-10T01:01:03Z by runner b61f99f9ad1e (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T969 claimed 00:39Z, lease until 03:51Z
 - **Week:** 68% used, 59.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:00Z, 0 min before this update
+- **Last run:** 01:01Z, 0 min before this update
 - **Keeper:** last ran 01:01Z, next wake 01:21Z
 
 ## Needs attention
 - BLOCKED T533: plan gap reported: PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside owne; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason "..."` (D-2859)
-- BLOCKED T968: plan gap reported: PLAN GAP: outside ownership: tests/e2e/j2_full.ts
-tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 starts after 16:00 Arizona, cardDay jumps to 8:30 next day and digestSlot to 17:00, so Confirm lands about 24.6h after signup's ROC check. app/picks/src/confirm.rs check_at_confirm (DAILY_FRESH 24h, lines 203-220) then ends the pick as ineligible: "This pick can't be confirmed anymore." Unchanged main j2_full.spec.ts fails the same way at about 16:25 AZ. T968 prompt forbids clock moves or waits in the sentinel spec. Fix needs a harness task on j2_full.ts (renew the RO; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T968 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T533 (since 2026-12-09T20:46:02Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239, 268) and dropping freshRoc's long jump; unproven.
-- PLAN GAP T968 (since 2026-12-09T23:37:51Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/j2_full.ts
 - Strict plan check red: 10 problem(s) on tasks still to run (+64 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours

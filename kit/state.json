@@ -149905,7 +149905,7 @@
     "T697",
     "T709"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "sentinel-j2",
    "type": "harness",
@@ -149931,8 +149931,8 @@
      "note": "debug; done: local e2e_late run fails at j2_full.ts:271 (Confirm answers MovedOn); next: find refusal reason on kept db; tests: sentinel 2 pass 1 fail; turns: 40"
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: outside ownership: tests/e2e/j2_full.ts\ntests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 starts after 16:00 Arizona, cardDay jumps to 8:30 next day and digestSlot to 17:00, so Confirm lands about 24.6h after signup's ROC check. app/picks/src/confirm.rs check_at_confirm (DAILY_FRESH 24h, lines 203-220) then ends the pick as ineligible: \"This pick can't be confirmed anymore.\" Unchanged main j2_full.spec.ts fails the same way at about 16:25 AZ. T968 prompt forbids clock moves or waits in the sentinel spec. Fix needs a harness task on j2_full.ts (renew the RO; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T968 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: outside ownership: tests/e2e/j2_full.ts\ntests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 starts after 16:00 Arizona, cardDay jumps to 8:30 next day and digestSlot to 17:00, so Confirm lands about 24.6h after signup's ROC check. app/picks/src/confirm.rs check_at_confirm (DAILY_FRESH 24h, lines 203-220) then ends the pick as ineligible: \"This pick can't be confirmed anymore.\" Unchanged main j2_full.spec.ts fails the same way at about 16:25 AZ. T968 prompt forbids clock moves or waits in the sentinel spec. Fix needs a harness task on j2_full.ts (renew the ROC check before Confirm, as D-7015 did for J1). Reviewer confirmed the ownership and the code behaviour; it did not re-run the spec.",
+   "reason": null,
+   "last_failure": "PLAN GAP: outside ownership: tests/e2e/j2_full.ts\ntests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 starts after 16:00 Arizona, cardDay jumps to 8:30 next day and digestSlot to 17:00, so Confirm lands about 24.6h after signup's ROC check. app/picks/src/confirm.rs check_at_confirm (DAILY_FRESH 24h, lines 203-220) then ends the pick as ineligible: \"This pick can't be confirmed anymore.\" Unchanged main j2_full.spec.ts fails the same way at about 16:25 AZ. T968 prompt forbids clock moves or waits in the sentinel spec. Fix needs a harness task on j2_full.ts (renew the ROC check before Confirm, as D-7015 did for J1). Reviewer confirmed the ownership and the code behaviour; it did not re-run the spec.\nre-queued after plan fix D-7032: D-7032: T968 waits on T709 (license check on app clock); resume 7b13c1c spec unchanged",
    "history": [
     {
      "attempt": 1,
@@ -150064,6 +150064,19 @@
      "plan_head": "696bef9cbfecd9291f5f83025ffdac57ec7917b2",
      "plan_then": "5bcb8876b66c3fadb2b196c8a5f9ccfccdcce74429205d20fed58b80428d411d",
      "plan_now": "54df4d91c0f05dea66d507e444c4c16feef4593f533e0ddaaa2a593e3bfd9693"
+    },
+    {
+     "at": "2026-12-10T01:01:45Z",
+     "reason": "D-7032: T968 waits on T709 (license check on app clock); resume 7b13c1c spec unchanged",
+     "by": "manual-4e9c7f400056",
+     "was": "plan gap reported: PLAN GAP: outside ownership: tests/e2e/j2_full.ts\ntests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 starts after 16:00 Arizona, cardDay jumps to 8:30 next day and digestSlot to 17:00, so Confirm lands about 24.6h after signup's ROC check. app/picks/src/confirm.rs check_at_confirm (DAILY_FRESH 24h, lines 203-220) then ends the pick as ineligible: \"This pick can't be confirmed anymore.\" Unchanged main j2_full.spec.ts fails the same way at about 16:25 AZ. T968 prompt forbids clock moves or waits in the sentinel spec. Fix needs a harness task on j2_full.ts (renew the RO; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T968 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 3,
+     "plan_fix": "D-7032",
+     "plan_since": "2026-12-09T23:18:58Z",
+     "plan_base": "f4512739f7eb17070f140d444f052b697987ef44",
+     "plan_head": "215005ff8931eb47440df3a10c3e3fe3be93969d",
+     "plan_then": "e274a60dcabebde6d526d3a0b5eb28efac01a34f968eb4a06fc906ed25e3e670",
+     "plan_now": "7a9e29d863d9c98fba8ee9448965d907171a916ec617dc6daf1a8419644a0b62"
     }
    ],
    "wip_used": true,
@@ -150105,16 +150118,7 @@
    "merge_turn_since": "2026-12-09T22:20:42Z",
    "runner_closed_prs": [
     2013
-   ],
-   "plan_gap": {
-    "at": "2026-12-09T23:37:51Z",
-    "problems": [
-     "outside ownership: tests/e2e/j2_full.ts"
-    ],
-    "paths": [
-     "tests/e2e/j2_full.ts"
-    ]
-   }
+   ]
   },
   {
    "id": "T969",
@@ -169203,7 +169207,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T01:01:03Z",
+ "updated_at": "2026-12-10T01:01:45Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -169301,8 +169305,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b61f99f9ad1ed6da3626becae8c134c3aa6c9821",
- "starter": "actions",
+ "runner_sha": "215005ff8931eb47440df3a10c3e3fe3be93969d",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "158a6c7e946ed168840861750539c09084227f4f",
