@@ -9,7 +9,8 @@
     businesses, Español with lang="es", Terms, Privacy, Accessibility; A11Y-004, D-4252) and the
     city line (DESIGN_SPEC :117). base.html has no block after `main`, so the footer sits
     at the end of `main` (D-3994). A Spanish page overrides the `footer` block; the decorative
-    mark sits before it, so every footer keeps it (T216, D-4629). -#}
+    mark and the brand name beside it (`.footer-brand`, S3, D-7035) sit before it, so every footer
+    keeps them (T216, D-4629). -#}
 {% block banner %}
 {%- if banner_shown %}
 <section class="site-banner" aria-label="Site status" role="status">
@@ -21,6 +22,7 @@
 {% block content %}{% endblock %}
 <footer class="site-footer">
 <svg class="mark" width="30" height="27" viewBox="0 0 446 399" aria-hidden="true" focusable="false"><use href="/static/site/brand/mark.svg#mark"/></svg>
+<p class="footer-brand">{{ askhava_core::api::brand().display_name() }}</p>
 {% block footer %}
 {%- let brand = askhava_core::api::brand().display_name() %}
 <div class="footer-grid">
