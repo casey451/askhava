@@ -160757,7 +160757,15 @@
      "attempt": 1,
      "note": "T844 review: diff equals patch, tsc and eslint clean, counterexamples checked"
     }
-   ]
+   ],
+   "reviewed_sha": "0f4b31611da9356955111ec3c7393740a1246fb8",
+   "review_lease": {
+    "task": "T844",
+    "session": "actions-48552888196",
+    "expires": "2026-12-10T17:05:05Z"
+   },
+   "branch": "claude/task/T844-j1-variants-daytime-seed",
+   "head_check_since": null
   },
   {
    "id": "T845",
@@ -171502,7 +171510,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T14:23:19Z",
+ "updated_at": "2026-12-10T14:29:50Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -171600,7 +171608,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "8dc77801b2ec5bb26ea181a8c22d2e1ca359a73d",
+ "runner_sha": "0f4b31611da9356955111ec3c7393740a1246fb8",
  "starter": "actions",
  "smoke_runs": [
   {
