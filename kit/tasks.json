@@ -37710,91 +37710,6 @@
    "acceptance": "`docs/phase2/e2e-test-site.md` records, for each of J1 to J3, the test-site variant that was run: the release binary has no test-control router, so no clock is advanced (timers shortened only through settings), delivered messages and charges are read from the vendors' sandbox records (their IDs recorded), and steps that need the stand-ins are marked as covered by the `Ci` run instead; J4 is recorded from its stand-in run; every failure is filed, none fixed here (D-491, D-493)."
   },
   {
-   "id": "T298",
-   "slug": "ai-endpoint-client",
-   "title": "adapters: the AI endpoint settings and the real Claude client, the stand-in by default",
-   "goal": "IC-23's first half (D-2065): the app has no AI endpoint setting (the only AI keys are `ASKHAVA_AI_MODEL`, `ASKHAVA_AI_TIMEOUT_SECONDS` and `ASKHAVA_AI_DAILY_CAP`, `app/core/src/settings.rs:159` to `:161`) and its only AI client, `StandInAi` (`app/adapters/src/ai.rs:35`), takes only an `http` base URL on a loopback IP literal and sends the fixed non-key `stand-in`, so the Railway test project cannot reach the real Claude API (AI-009, `BUILD_BRIEF.md:194`). In `app/adapters/src/ai.rs` add, beside `StandInAi`, the AI endpoint settings and one client for the real Claude Messages API, behind the existing `AiAdapter` trait so `ai::api::AdapterTransport` wraps either client unchanged. Settings, read from the same pairs `Settings::from_pairs` took, each key added to `KEYS` in `app/core/src/settings.rs` (shared): `ASKHAVA_ADAPTER_MODE_AI` (`stand_in` or `api`; default `stand_in` in dev, ci and test, `api` in live), `ASKHAVA_AI_BASE_URL` (default `http://127.0.0.1:4010/anthropic`, the stand-in server, in `stand_in` mode and `https://api.anthropic.com` in `api` mode) and `ASKHAVA_AI_API_KEY`. Rules: `stand_in` is refused in live (SEC-032) and takes only an `http` base URL on a loopback IP literal, as `StandInAi::new` does, so T297's fault proxy on a loopback port can stand in front of the stand-in; `api` is refused in dev and ci (AI-009: no real AI key before the Phase 2 Railway test project) and takes only `https://api.anthropic.com` (that scheme and host, port 443, no userinfo, path or query), so no setting can send scrubbed text to another host (AI-001); `api` needs the key and `stand_in` refuses one, except that in live a missing key never stops start-up: the settings then give an AI-off endpoint that names `ASKHAVA_AI_API_KEY` (no client, never a value), so an AI-off launch at Gate C starts and T299 runs every step on the AI-off path with a high alert (overseer's decision, D-2065); so a real key is never configured where only the stand-in may be reached (the stand-in also rejects any `sk-ant-` key, `auth_problem`, `stand_ins/server.py:118`). The key is a `SecretString` read from the app host's secret variables (SEC-001, `BUILD_BRIEF.md:64`): it is sent only as the `x-api-key` header to that one host through `VendorHttp` (no redirects, no proxy from the environment) and never appears in `Debug`, `Display`, an error, a log line, a span or Sentry; every error names the key, never the value. The real client posts only to `/v1/messages`, with the same `anthropic-version` header and idempotency key as `StandInAi` (AI-001, SEC-018). Keep `StandInAi::new` and the tests that call it (`app/adapters/src/tests/ssrf_guard.rs`, not this task's) working unchanged. No test reaches the real API or any non-loopback host (AI-009): the `api` mode is tested through its settings rules, the request it would send checked without leaving the machine (with a fake key sentinel that matches no secret-scanner rule), and the key's redaction. Nothing in the app calls the new client yet: T299 builds it at start-up and calls it from intake (IC-23's second half, D-2065). Update `app/adapters/CLAUDE.md` and the `ai` row of the adapter table in `docs/architecture.md` (`grep -n '(Claude API)' docs/architecture.md`; both shared). The schema it sends is T376's (D-2760). Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): the AI settings-key cite is refreshed (`KEYS`, `app/core/src/settings.rs:159` to `:161`).",
-   "type": "build",
-   "phase": 2,
-   "stage": "6",
-   "module": "adapters",
-   "deps": [
-    "T376",
-    "T127",
-    "T966",
-    "T982"
-   ],
-   "model": "claude-opus-5-5",
-   "effort": "medium",
-   "reviewer_model": "claude-opus-5-5",
-   "review_areas": [
-    "security",
-    "privacy"
-   ],
-   "owns": [
-    "app/adapters/src/ai.rs",
-    "app/adapters/src/tests/ai_endpoint.rs",
-    "app/adapters/src/api.rs",
-    "app/adapters/src/tests/mod.rs",
-    "app/adapters/Cargo.toml",
-    "app/core/src/settings.rs",
-    "Cargo.lock"
-   ],
-   "reads": [
-    "docs/architecture.md",
-    "docs/architecture/02-adapters.md",
-    "docs/architecture/07-adapters.md",
-    "docs/code-docs.md",
-    "docs/spec/ai.md",
-    "docs/spec/security.md",
-    "docs/brains/rust-production.md"
-   ],
-   "requirements": [
-    "AI-001",
-    "AI-009",
-    "SEC-001",
-    "SEC-002",
-    "SEC-032"
-   ],
-   "tests": [
-    "TD-AI-23"
-   ],
-   "decisions": [
-    "D-040",
-    "D-453",
-    "D-2054",
-    "D-2065",
-    "D-2760",
-    "D-5676",
-    "D-6398",
-    "D-6239",
-    "D-6433",
-    "D-6440",
-    "D-6516",
-    "D-6594",
-    "D-6833",
-    "D-7036",
-    "D-7071"
-   ],
-   "cites": [
-    "BUILD_BRIEF.md:194",
-    "BUILD_BRIEF.md:64"
-   ],
-   "budget": {
-    "files": 7,
-    "lines": 400,
-    "context_pct": 35
-   },
-   "checks": [
-    "Ci",
-    "Twin",
-    "Ally"
-   ],
-   "branch": "claude/task/T298-ai-endpoint-client",
-   "prompt": "kit/prompts/T298.md",
-   "acceptance": "TD-AI-23 passes; with no AI keys set, the dev settings give the stand-in client at `http://127.0.0.1:4010/anthropic`; `ASKHAVA_ADAPTER_MODE_AI=api` stops start-up in dev and ci naming the key; live with no key set gives the AI-off endpoint naming `ASKHAVA_AI_API_KEY`, not an error; no test opens a connection to a non-loopback host; every existing `adapters` and `ai` test passes unchanged. D-6398: implementation draft written ahead by ChatGPT (IMPL-F part 1) against main e5a88a5: `docs/handoff/drafts/IMPL-F/T298.patch.txt` (notes `docs/handoff/drafts/IMPL-F/NOTES-part1.md.txt`). The overseer applied T296's and T298's patches together on main 1eaaf54: `askhava-ai` 39, `askhava-adapters` 80 and `askhava-core` 56 tests pass (the new `ai_endpoint` cases among them) and clippy `-D warnings` is clean; `cargo fmt` is still needed (`docs/handoff/drafts/IMPL-F/run-results.txt`). It also needs `app/adapters/src/api.rs` (exports), `app/adapters/src/tests/mod.rs`, `app/adapters/Cargo.toml` plus `Cargo.lock` (`tracing-subscriber`, already a workspace dependency, as a dev-dependency) and the three new setting names in `app/core/src/settings.rs` (`ASKHAVA_ADAPTER_MODE_AI`, `ASKHAVA_AI_BASE_URL`, `ASKHAVA_AI_API_KEY`), now owned; no real network call and no key anywhere. The overseer changed one userinfo test vector in the filed draft from an address-shaped `user@` the API host to `https://api.anthropic.com@example.com`, because `scripts/pii_scan.py` fails any email-shaped string on a non-example domain; keep test vectors pii_scan-clean. A starting point, not proof: confirm the new tests fail on main first, then run every check yourself. D-6516: implementation draft written ahead: `docs/handoff/drafts/STAGE6-A/T298.patch.txt` (notes `NOTES-T298.md.txt`; it adds the dev-dependency `tracing-subscriber` to `Cargo.lock`). Overseer run on main 90ceb774d: askhava-adapters lib 80/80, askhava-core lib 56/56, clippy and fmt clean (`docs/handoff/drafts/IMPL-S/run-results.md`). The goal, acceptance and TD rows win over the draft; correct a test only toward the spec and change only setup, every assertion unchanged (D-6440); a starting point, not proof. D-6594 (ChatGPT AUDIT-3, `docs/handoff/drafts/AUDIT-3/`): current anchors on main: the AI setting keys in `app/core/src/settings.rs` and the real-key guard in `stand_ins/server.py`, by name."
-  },
-  {
    "id": "T137",
    "slug": "real-ai-test",
    "title": "Real AI from the Railway test project, fake data only",
@@ -66447,61 +66362,6 @@
    "acceptance": "`tests/integration/tests/line_close_generation.rs` (TD-CALL-05, TD-CALL-27) passes against PostgreSQL: a close queued for line A, run after A closed another way and line B opened for the same job, leaves B open and sends B's business no notice; the close queued for B closes B exactly once; a line assigned at `queued_at` or at `queued_at + 5 s` closes and one at `+ 6 s` stays open; a payload with no `queued_at` still closes the job's open line once and a malformed one closes nothing; `tests/integration/tests/line_close_paths.rs` passes unchanged; C08 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6304: ChatGPT wrote this test file ahead (`docs/handoff/drafts/TESTS-CALLS/line_close_generation.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-CALLS/run-results-on-main.txt`: it compiles unchanged, every red fails on its assertion). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T933.md`; read it first; this goal, acceptance and the TD rows win over it. D-6343 (PF-NEXT8N): N10 \u2014 Clarify the existing stale-close assertion, not a new tolerance: B assigned strictly after `queued_at + 5 s` must remain open with no B notice when A's queued close runs; a replacement at or inside the inclusive five-second grace may close under the expressly accepted D-6295 residual (pin a replacement within grace, equality, +5 s and +6 s), with notice only for the row actually closed and dedupe on replay. A genuine B close closes B once; no closed row means no notice. Absent `queued_at` alone retains legacy behavior; explicit null, wrong type, unparseable timestamp and cutoff overflow fail closed as BAD_PAYLOAD with no close/notice. Preserve the existing queue timestamp, dedupe key, public close_line signature and other caller behavior; only the queued handler uses the bounded private-within-crate helper. Keep existing line_close_paths unchanged, no jobs\u2194calls dependency, no direct outbound notice. Evidence: `docs/decisions.md:3188`; `docs/handoff/drafts/TESTS-CALLS/line_close_generation.rs.txt:353\u2013416,421\u2013499`; `tests/integration/tests/line_close_paths.rs:210\u2013220,340\u2013373,400\u2013418,520\u2013546`. Keep all existing assertions and gates; this amendment adds proof and removes none; D-6239 applies to unchanged ahead-test copies. Implementation draft (D-6370, D-6209, D-6239): `docs/handoff/drafts/IMPL-D/T933.patch.txt` is ChatGPT's IMPL-D patch for this task (notes `docs/handoff/drafts/IMPL-D/NOTES-part1.md.txt`), written against main plus T862's branch and the IMPL drafts of its dependencies, so rebase it onto the real dependency code; write your own decision number. Overseer run: line_close_generation 12 passed; clippy clean; run cargo fmt (`docs/handoff/drafts/IMPL-D/run-results-part1.txt`). Check it against the goal, spec and TD rows; the goal and acceptance win over the draft, and correct a test only toward the spec."
   },
   {
-   "id": "T631",
-   "slug": "auto-confirm-fixture-eligible",
-   "title": "tests (harness): auto-confirm's signed-in business gets an Active account and a fresh Active ROC check, before T942's full Confirm check",
-   "goal": "Plan change D-6777 (Fable's GROK-PF8 ruling 2, on the T767 pattern, D-4897): T942 makes auto-confirm run the full Confirm check (`account_confirms`, D-4897's stored ROC check) before `charge_off_session`, and `tests/integration/tests/auto_confirm.rs` makes its `signed_in` business through `create(db, false, ..)` (Pending) with no `licensing.license_check` row on a `plumbing_repair` (ROC) job, so after T942 no charge would be tried and the TD-FEE-30 charge, decline and rerun assertions would fail. This task changes only that fixture: the `signed_in` business gets an Active account and one fresh Active `roc` `licensing.license_check` row: the check comes from `import_roc_list` dated today in Arizona with the fake number Active in `CR-37` (not door_matrix's `R-39`), then `check_license`; `checked_at` is the database clock (D-6798, D-6799); no assertion changes; passes on main. No test name or expected value changes, no test is added or removed, and no file under `app/*/src/` changes. Fake data only.",
-   "type": "harness",
-   "phase": 2,
-   "stage": "6",
-   "module": null,
-   "deps": [
-    "T126",
-    "T127",
-    "T813"
-   ],
-   "model": "claude-opus-5-5",
-   "effort": "medium",
-   "reviewer_model": "claude-opus-5-5",
-   "review_areas": [
-    "harness"
-   ],
-   "owns": [
-    "tests/integration/tests/auto_confirm.rs"
-   ],
-   "reads": [
-    "docs/code-docs.md",
-    "docs/spec/quotes-pick.md",
-    "app/picks/src/confirm.rs",
-    "app/licensing/src/own_record.rs"
-   ],
-   "requirements": [
-    "PICK-020"
-   ],
-   "tests": [],
-   "decisions": [
-    "D-6777",
-    "D-4897",
-    "D-6798",
-    "D-6799",
-    "D-6808"
-   ],
-   "cites": [],
-   "budget": {
-    "files": 1,
-    "lines": 80,
-    "context_pct": 12
-   },
-   "checks": [
-    "Ci",
-    "Twin",
-    "Ally"
-   ],
-   "branch": "claude/task/T631-auto-confirm-fixture-eligible",
-   "prompt": "kit/prompts/T631.md",
-   "acceptance": "`cargo test -p askhava-integration --test auto_confirm` passes on `main` with no assertion changed (the diff shows fixture lines only); the `signed_in` business has an Active account and one fresh Active `roc` `licensing.license_check` row; the latest ROC list holds a class covering the job (D-6798); full Ci, Twin and Ally pass. T942 depends on this task. D-6808: start from ChatGPT's IMPL-BH patch (`docs/handoff/drafts/IMPL-BH/T631.patch.txt`). On main 4267231 all 14 `auto_confirm` cases pass with it, and fmt and clippy are clean (`docs/handoff/drafts/IMPL-BH/run-results.md`). Check that the class comes from an imported ROC list and that no assertion changed, then run the hand-in checks."
-  },
-  {
    "id": "T942",
    "slug": "current-quote-eligibility",
    "title": "quotes and picks: current trade eligibility and lawful handyman Confirm",
@@ -68564,7 +68424,9 @@
     "T842",
     "T844",
     "T845",
-    "T809"
+    "T809",
+    "T631",
+    "T298"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -68603,7 +68465,8 @@
     "D-7053",
     "D-7070",
     "D-7087",
-    "D-7088"
+    "D-7088",
+    "D-7095"
    ],
    "cites": [],
    "budget": {
@@ -69580,7 +69443,7 @@
    "id": "T818",
    "slug": "biz-046-article",
    "title": "BIZ-046 consent text: \"a Laftly masked number\", not \"an\" (rename leftover, D-7035)",
-   "goal": "Plan change D-7035 (Fable, from `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`, item B6). The business consent and portal text read \"calling on an Laftly masked number\": `an {name}` in `app/businesses/src/consent.rs:438` and the portal copy at `app/server/src/business_portal.rs:405`, pinned by `tests/integration/tests/business_consent.rs:395`, with the same wording in `docs/spec/businesses.md` (BIZ-046, and check BIZ-039, BIZ-047). It is a leftover of the brand rename (D-3347), not a legal choice. First grep the whole repo for \"an Laftly\" and `an {name}`/`an {brand` outside `sources/`, `kit/` and `docs/handoff/` and list every hit in the decision. Change the article only (\"an\" to \"a\") in those files; the only assertion change is that one word, by this spec decision (CLAUDE.md rule 6). If the consent text carries a stored version or hash that a word change must bump, follow the spec's versioning rule within these files, else stop with a `PLAN GAP:`. Leave WEB-012's \"an Laftly page\" in `docs/spec/website.md` for stage 6 and log it. Update `docs/decisions.md`. Fake data only.",
+   "goal": "Plan change D-7035 (Fable, from `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`, item B6). The business consent and portal text read \"calling on an Laftly masked number\": `an {name}` in `app/businesses/src/consent.rs:438` and the portal copy at `app/portals/src/business_portal.rs:405`, pinned by `tests/integration/tests/business_consent.rs:395`, with the same wording in `docs/spec/businesses.md` (BIZ-046, and check BIZ-039, BIZ-047). It is a leftover of the brand rename (D-3347), not a legal choice. First grep the whole repo for \"an Laftly\" and `an {name}`/`an {brand` outside `sources/`, `kit/` and `docs/handoff/` and list every hit in the decision. Change the article only (\"an\" to \"a\") in those files; the only assertion change is that one word, by this spec decision (CLAUDE.md rule 6). If the consent text carries a stored version or hash that a word change must bump, follow the spec's versioning rule within these files, else stop with a `PLAN GAP:`. Leave WEB-012's \"an Laftly page\" in `docs/spec/website.md` for stage 6 and log it. Update `docs/decisions.md`. Fake data only.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -69591,7 +69454,12 @@
     "T668",
     "T782",
     "T896",
-    "T930"
+    "T930",
+    "T813",
+    "T483",
+    "T812",
+    "T199",
+    "T423"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -69602,9 +69470,10 @@
    ],
    "owns": [
     "app/businesses/src/consent.rs",
-    "app/server/src/business_portal.rs",
+    "app/portals/src/business_portal.rs",
     "tests/integration/tests/business_consent.rs",
-    "docs/spec/businesses.md"
+    "docs/spec/businesses.md",
+    "tests/integration/tests/no_business_calls.rs"
    ],
    "reads": [
     "docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md",
@@ -69616,11 +69485,12 @@
    ],
    "tests": [],
    "decisions": [
-    "D-7035"
+    "D-7035",
+    "D-7095"
    ],
    "cites": [],
    "budget": {
-    "files": 4,
+    "files": 5,
     "lines": 30,
     "context_pct": 28
    },
@@ -69631,7 +69501,7 @@
    ],
    "branch": "claude/task/T818-biz-046-article",
    "prompt": "kit/prompts/T818.md",
-   "acceptance": "Zero \"an Laftly\" hits in the owned files; the only test change is the article; cargo tests for businesses, server and integration green; clippy and fmt clean; decision logged with the grep list."
+   "acceptance": "Zero \"an Laftly\" hits in the owned files; the only test change is the article; cargo tests for businesses, server and integration green; clippy and fmt clean; decision logged with the grep list. D-7095 (attempt 1 PLAN GAP, reviewer-confirmed, re-checked by a pre-claim audit): the portal copy \"calling on an {name}\" is at `app/portals/src/business_portal.rs:405` (now owned, in place of `app/server/src/business_portal.rs`, which has no such text) and the vCard NOTE pins it at `tests/integration/tests/no_business_calls.rs:219` (now owned; change only that string to the new article). No other line changes in either file."
   },
   {
    "id": "T842",
@@ -70051,7 +69921,8 @@
     "D-7087",
     "D-6873",
     "D-6875",
-    "D-6876"
+    "D-6876",
+    "D-7095"
    ],
    "cites": [],
    "budget": {
@@ -70066,7 +69937,7 @@
    ],
    "branch": "claude/task/T845-journey-proof-bare-seven",
    "prompt": "kit/prompts/T845.md",
-   "acceptance": "Items 1-4 applied and nothing else; the new controls fail before the change and pass after; every existing `journey_proof.spec.ts` test passes unchanged; tsc and eslint clean. The Opus reviewer explicitly confirms the one given-up form (bare 7 digits glued to unrelated digits inside one value) and that every other detection D-6873 to D-6876 recorded still holds."
+   "acceptance": "Items 1-4 applied and nothing else; the nanosecond control fails on the unpatched helper and passes after; the hex, `85550199` and `285550199` controls fail with item 1 alone and pass with items 1-4 (they already throw on main through the plain match) - show both; every existing `journey_proof.spec.ts` test passes unchanged; tsc and eslint clean. The Opus reviewer explicitly confirms the one given-up form (bare 7 digits glued to unrelated digits inside one value) and that every other detection D-6873 to D-6876 recorded still holds."
   },
   {
    "id": "T809",
@@ -70094,7 +69965,8 @@
     "T594",
     "T609",
     "T644",
-    "T763"
+    "T763",
+    "T116"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -70107,7 +69979,8 @@
    "owns": [
     "app/site/templates/request.html",
     "app/site/src/chat.rs",
-    "tests/e2e/web_chat.spec.ts"
+    "tests/e2e/web_chat.spec.ts",
+    "scripts/build_stage05.py"
    ],
    "reads": [
     "docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md",
@@ -70124,11 +69997,12 @@
    "decisions": [
     "D-7035",
     "D-7053",
-    "D-7088"
+    "D-7088",
+    "D-7095"
    ],
    "cites": [],
    "budget": {
-    "files": 3,
+    "files": 4,
     "lines": 40,
     "context_pct": 17
    },
@@ -70139,7 +70013,146 @@
    ],
    "branch": "claude/task/T809-request-consent-order",
    "prompt": "kit/prompts/T809.md",
-   "acceptance": "Diff is a pure move of the two blocks; both consent strings byte-identical; listed specs and Ally green with no test changed; decision and for-casey-review lines added. D-7088: only the two named order checks change, each to the new order with every other assertion intact; both consent strings byte-identical; the Opus reviewer checks consent text is unchanged and still above the chat box (CON-025)."
+   "acceptance": "Diff is a pure move of the two blocks; both consent strings byte-identical; listed specs and Ally green with no test changed; decision and for-casey-review lines added. D-7088: only the two named order checks change, each to the new order with every other assertion intact; both consent strings byte-identical; the Opus reviewer checks consent text is unchanged and still above the chat box (CON-025). D-7095: read \"no test changed\" as \"no test changed beyond the two D-7088 order checks\". `scripts/build_stage05.py:156-157` rebuilds the Stage 0.5 `/request` page with the Spanish block first; swap those two `keep` entries so it also puts English first (a locked file: rewrite `kit/plan.lock` with your decision entry) and run `python3 -m pytest tests/docs/test_stage05.py`."
+  },
+  {
+   "id": "T631",
+   "slug": "auto-confirm-fixture-eligible",
+   "title": "tests (harness): auto-confirm's signed-in business gets an Active account and a fresh Active ROC check, before T942's full Confirm check",
+   "goal": "Plan change D-6777 (Fable's GROK-PF8 ruling 2, on the T767 pattern, D-4897): T942 makes auto-confirm run the full Confirm check (`account_confirms`, D-4897's stored ROC check) before `charge_off_session`, and `tests/integration/tests/auto_confirm.rs` makes its `signed_in` business through `create(db, false, ..)` (Pending) with no `licensing.license_check` row on a `plumbing_repair` (ROC) job, so after T942 no charge would be tried and the TD-FEE-30 charge, decline and rerun assertions would fail. This task changes only that fixture: the `signed_in` business gets an Active account and one fresh Active `roc` `licensing.license_check` row: the check comes from `import_roc_list` dated today in Arizona with the fake number Active in `CR-37` (not door_matrix's `R-39`), then `check_license`; `checked_at` is the database clock (D-6798, D-6799); no assertion changes; passes on main. No test name or expected value changes, no test is added or removed, and no file under `app/*/src/` changes. Fake data only.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T813"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "tests/integration/tests/auto_confirm.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/quotes-pick.md",
+    "app/picks/src/confirm.rs",
+    "app/licensing/src/own_record.rs"
+   ],
+   "requirements": [
+    "PICK-020"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6777",
+    "D-4897",
+    "D-6798",
+    "D-6799",
+    "D-6808",
+    "D-7095"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 1,
+    "lines": 80,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T631-auto-confirm-fixture-eligible",
+   "prompt": "kit/prompts/T631.md",
+   "acceptance": "`cargo test -p askhava-integration --test auto_confirm` passes on `main` with no assertion changed (the diff shows fixture lines only); the `signed_in` business has an Active account and one fresh Active `roc` `licensing.license_check` row; the latest ROC list holds a class covering the job (D-6798); full Ci, Twin and Ally pass. T942 depends on this task. D-6808: start from ChatGPT's IMPL-BH patch (`docs/handoff/drafts/IMPL-BH/T631.patch.txt`). On main 4267231 all 14 `auto_confirm` cases pass with it, and fmt and clippy are clean (`docs/handoff/drafts/IMPL-BH/run-results.md`). Check that the class comes from an imported ROC list and that no assertion changed, then run the hand-in checks."
+  },
+  {
+   "id": "T298",
+   "slug": "ai-endpoint-client",
+   "title": "adapters: the AI endpoint settings and the real Claude client, the stand-in by default",
+   "goal": "IC-23's first half (D-2065): the app has no AI endpoint setting (the only AI keys are `ASKHAVA_AI_MODEL`, `ASKHAVA_AI_TIMEOUT_SECONDS` and `ASKHAVA_AI_DAILY_CAP`, `app/core/src/settings.rs:159` to `:161`) and its only AI client, `StandInAi` (`app/adapters/src/ai.rs:35`), takes only an `http` base URL on a loopback IP literal and sends the fixed non-key `stand-in`, so the Railway test project cannot reach the real Claude API (AI-009, `BUILD_BRIEF.md:194`). In `app/adapters/src/ai.rs` add, beside `StandInAi`, the AI endpoint settings and one client for the real Claude Messages API, behind the existing `AiAdapter` trait so `ai::api::AdapterTransport` wraps either client unchanged. Settings, read from the same pairs `Settings::from_pairs` took, each key added to `KEYS` in `app/core/src/settings.rs` (shared): `ASKHAVA_ADAPTER_MODE_AI` (`stand_in` or `api`; default `stand_in` in dev, ci and test, `api` in live), `ASKHAVA_AI_BASE_URL` (default `http://127.0.0.1:4010/anthropic`, the stand-in server, in `stand_in` mode and `https://api.anthropic.com` in `api` mode) and `ASKHAVA_AI_API_KEY`. Rules: `stand_in` is refused in live (SEC-032) and takes only an `http` base URL on a loopback IP literal, as `StandInAi::new` does, so T297's fault proxy on a loopback port can stand in front of the stand-in; `api` is refused in dev and ci (AI-009: no real AI key before the Phase 2 Railway test project) and takes only `https://api.anthropic.com` (that scheme and host, port 443, no userinfo, path or query), so no setting can send scrubbed text to another host (AI-001); `api` needs the key and `stand_in` refuses one, except that in live a missing key never stops start-up: the settings then give an AI-off endpoint that names `ASKHAVA_AI_API_KEY` (no client, never a value), so an AI-off launch at Gate C starts and T299 runs every step on the AI-off path with a high alert (overseer's decision, D-2065); so a real key is never configured where only the stand-in may be reached (the stand-in also rejects any `sk-ant-` key, `auth_problem`, `stand_ins/server.py:118`). The key is a `SecretString` read from the app host's secret variables (SEC-001, `BUILD_BRIEF.md:64`): it is sent only as the `x-api-key` header to that one host through `VendorHttp` (no redirects, no proxy from the environment) and never appears in `Debug`, `Display`, an error, a log line, a span or Sentry; every error names the key, never the value. The real client posts only to `/v1/messages`, with the same `anthropic-version` header and idempotency key as `StandInAi` (AI-001, SEC-018). Keep `StandInAi::new` and the tests that call it (`app/adapters/src/tests/ssrf_guard.rs`, not this task's) working unchanged. No test reaches the real API or any non-loopback host (AI-009): the `api` mode is tested through its settings rules, the request it would send checked without leaving the machine (with a fake key sentinel that matches no secret-scanner rule), and the key's redaction. Nothing in the app calls the new client yet: T299 builds it at start-up and calls it from intake (IC-23's second half, D-2065). Update `app/adapters/CLAUDE.md` and the `ai` row of the adapter table in `docs/architecture.md` (`grep -n '(Claude API)' docs/architecture.md`; both shared). The schema it sends is T376's (D-2760). Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): the AI settings-key cite is refreshed (`KEYS`, `app/core/src/settings.rs:159` to `:161`).",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "adapters",
+   "deps": [
+    "T376",
+    "T966",
+    "T982"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security",
+    "privacy"
+   ],
+   "owns": [
+    "app/adapters/src/ai.rs",
+    "app/adapters/src/tests/ai_endpoint.rs",
+    "app/adapters/src/api.rs",
+    "app/adapters/src/tests/mod.rs",
+    "app/adapters/Cargo.toml",
+    "app/core/src/settings.rs",
+    "Cargo.lock"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/07-adapters.md",
+    "docs/code-docs.md",
+    "docs/spec/ai.md",
+    "docs/spec/security.md",
+    "docs/brains/rust-production.md"
+   ],
+   "requirements": [
+    "AI-001",
+    "AI-009",
+    "SEC-001",
+    "SEC-002",
+    "SEC-032"
+   ],
+   "tests": [
+    "TD-AI-23"
+   ],
+   "decisions": [
+    "D-040",
+    "D-453",
+    "D-2054",
+    "D-2065",
+    "D-2760",
+    "D-5676",
+    "D-6398",
+    "D-6239",
+    "D-6433",
+    "D-6440",
+    "D-6516",
+    "D-6594",
+    "D-6833",
+    "D-7036",
+    "D-7071",
+    "D-7095"
+   ],
+   "cites": [
+    "BUILD_BRIEF.md:194",
+    "BUILD_BRIEF.md:64"
+   ],
+   "budget": {
+    "files": 7,
+    "lines": 400,
+    "context_pct": 35
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T298-ai-endpoint-client",
+   "prompt": "kit/prompts/T298.md",
+   "acceptance": "TD-AI-23 passes; with no AI keys set, the dev settings give the stand-in client at `http://127.0.0.1:4010/anthropic`; `ASKHAVA_ADAPTER_MODE_AI=api` stops start-up in dev and ci naming the key; live with no key set gives the AI-off endpoint naming `ASKHAVA_AI_API_KEY`, not an error; no test opens a connection to a non-loopback host; every existing `adapters` and `ai` test passes unchanged. D-6398: implementation draft written ahead by ChatGPT (IMPL-F part 1) against main e5a88a5: `docs/handoff/drafts/IMPL-F/T298.patch.txt` (notes `docs/handoff/drafts/IMPL-F/NOTES-part1.md.txt`). The overseer applied T296's and T298's patches together on main 1eaaf54: `askhava-ai` 39, `askhava-adapters` 80 and `askhava-core` 56 tests pass (the new `ai_endpoint` cases among them) and clippy `-D warnings` is clean; `cargo fmt` is still needed (`docs/handoff/drafts/IMPL-F/run-results.txt`). It also needs `app/adapters/src/api.rs` (exports), `app/adapters/src/tests/mod.rs`, `app/adapters/Cargo.toml` plus `Cargo.lock` (`tracing-subscriber`, already a workspace dependency, as a dev-dependency) and the three new setting names in `app/core/src/settings.rs` (`ASKHAVA_ADAPTER_MODE_AI`, `ASKHAVA_AI_BASE_URL`, `ASKHAVA_AI_API_KEY`), now owned; no real network call and no key anywhere. The overseer changed one userinfo test vector in the filed draft from an address-shaped `user@` the API host to `https://api.anthropic.com@example.com`, because `scripts/pii_scan.py` fails any email-shaped string on a non-example domain; keep test vectors pii_scan-clean. A starting point, not proof: confirm the new tests fail on main first, then run every check yourself. D-6516: implementation draft written ahead: `docs/handoff/drafts/STAGE6-A/T298.patch.txt` (notes `NOTES-T298.md.txt`; it adds the dev-dependency `tracing-subscriber` to `Cargo.lock`). Overseer run on main 90ceb774d: askhava-adapters lib 80/80, askhava-core lib 56/56, clippy and fmt clean (`docs/handoff/drafts/IMPL-S/run-results.md`). The goal, acceptance and TD rows win over the draft; correct a test only toward the spec and change only setup, every assertion unchanged (D-6440); a starting point, not proof. D-6594 (ChatGPT AUDIT-3, `docs/handoff/drafts/AUDIT-3/`): current anchors on main: the AI setting keys in `app/core/src/settings.rs` and the real-key guard in `stand_ins/server.py`, by name."
   }
  ]
 }
