@@ -3,7 +3,8 @@
 //! monotonic rule (D-6237) only the tier rows (CR-AGE2 rows 033 to 038, 043 and 044, and
 //! RULINGS.md section 4's Under13 extras), the months-old missed stops and the `years y M meses de
 //! edad` stops (D-6211) change; every other row passes on main. The false-stop relaxations (CR-AGE2 rows 015 to 019, 021 to 032 and
-//! 042, and the RULINGS None extras) are T934's.
+//! 042, and the RULINGS None extras) are T934's: each is a closed, end-anchored tail (D-6237),
+//! and rows whose tail matches no listed form keep main's stop.
 
 use crate::rules::{AgeStop, age_stop};
 use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
@@ -347,6 +348,76 @@ vectors! {
     td_int_61_v060: "I turned 12 on the first" => U13;
     td_int_61_v061: "I turned 12 on weds" => U13;
     td_int_61_v062: "I turned 12 on cinco de mayo" => U13;
+    // T934 (D-6237): CR-AGE2 false stops whose whole tail is one closed form give None.
+    td_int_61_t934_age2_015: "I'm a 12-year-old's parent" => NO;
+    td_int_61_t934_age2_016: "I'm 15yo's dad" => NO;
+    td_int_61_t934_age2_017: "I'm 12, minutes away" => NO;
+    td_int_61_t934_age2_018: "I'm 10 (minutes away)" => NO;
+    td_int_61_t934_age2_019: "I'm 10– 15 min away" => NO;
+    td_int_61_t934_age2_021: "I'm 12 years, older than my wife" => NO;
+    td_int_61_t934_age2_022: "I'm not even 13 years older than my wife" => NO;
+    td_int_61_t934_age2_025: "tengo 12 años, de experiencia" => NO;
+    td_int_61_t934_age2_026: "tengo 12 años y tres meses de experiencia" => NO;
+    td_int_61_t934_age2_028: "soy menor de 13 años de experiencia" => NO;
+    td_int_61_t934_age2_032: "I'm 15 - 10 minutes away" => NO;
+    td_int_61_t934_age2_042: "tengo 16 años pero en realidad 12 años de experiencia" => U18;
+    // T934: RULINGS.md section 4 None extras and the T919-VECTORS None controls.
+    td_int_61_t934_r4_key_emoji: "I am 12 🔑 minutes away" => NO;
+    td_int_61_t934_r4_comma_emoji: "tengo 12 años, 😢 de experiencia" => NO;
+    td_int_61_t934_r4_guardian: "I'm a 12-year-old's guardian" => NO;
+    td_int_61_t934_r4_teacher: "I'm 15yo's teacher" => NO;
+    td_int_61_t934_r4_soy_de: "soy de 12 años de experiencia" => NO;
+    td_int_61_t934_r4_un_menor_de: "soy un menor de 12 años de experiencia" => NO;
+    td_int_61_t934_r4_menor_que: "soy un menor que mi hermano" => NO;
+    td_int_61_t934_r4_mixed_range: "I'm 15– 10 minutes away" => NO;
+    td_int_61_t934_v004: "soy una menor que mi hermana" => NO;
+    td_int_61_t934_v034: "I'm 12 years, younger than my wife" => NO;
+    td_int_61_t934_v049: "I'm 12 - 2 hours away" => NO;
+    td_int_61_t934_v050: "I'm 12- 5 days away" => NO;
+    // D-6847: the away tail counts only at the end of the text, after trailing . ? ! marks.
+    td_int_61_t934_away_period: "I'm 12, minutes away. Gate code?" => U13;
+    td_int_61_t934_away_then_child: "I'm 12, minutes away. I'm home alone" => U13;
+    td_int_61_t934_away_marks_end: "I'm 12, minutes away." => NO;
+    td_int_61_t934_away_marks_end_range: "I'm 10– 15 min away?!" => NO;
+    td_int_61_t934_unit_at_end: "I'm 12, minutes" => NO;
+    // T934: rows whose tail matches no listed form keep main's stop (accepted false stops).
+    td_int_61_t934_kept_age2_023: "I'm under 13 years into my mortgage" => U13;
+    td_int_61_t934_kept_age2_024: "I'm under 12, maybe 15 minutes away" => U13;
+    td_int_61_t934_kept_age2_027: "I'm 12 years and three months into this remodel" => U13;
+    td_int_61_t934_kept_age2_029: "I'm 12,13,14 on the roster" => U13;
+    td_int_61_t934_kept_age2_030: "Use 'red' paint. I'm 10' from the door" => U13;
+    td_int_61_t934_kept_age2_031: "I turned 12 on the dial" => U13;
+    // T934: adversarial child phrasings next to each new form still stop.
+    td_int_61_t934_child_unit_not_end: "I'm 12, minutes away from home alone" => U13;
+    td_int_61_t934_child_paren_unclosed: "I'm 12 (minutes matter" => U13;
+    td_int_61_t934_child_paren_more: "I'm 12 (minutes away) help" => U13;
+    td_int_61_t934_child_unit_mi: "I'm 12, mi" => U13;
+    td_int_61_t934_child_emoji_unit: "I'm 12 😭 day" => U13;
+    td_int_61_t934_child_colon_unit: "I'm 12: day" => U13;
+    td_int_61_t934_child_paren_no_away: "I'm 10 (minutes)" => U13;
+    td_int_61_t934_child_comma_emoji_unit: "I'm 12, 😭 day" => U13;
+    td_int_61_t934_child_range_from: "I'm 12 - 10 minutes away from my mom" => U13;
+    td_int_61_t934_child_range_alone: "I'm 12 – 2 days alone" => U13;
+    td_int_61_t934_child_compare_no_unit: "I'm 12, younger than my sister" => U13;
+    td_int_61_t934_child_compare_more: "I'm 12 years, older than my brother and alone" => U13;
+    td_int_61_t934_child_compare_not_person: "I'm 12 years, older than the gate" => U13;
+    td_int_61_t934_child_compare_full_unit: "I'm 12 years old, younger than my sister" => U13;
+    td_int_61_t934_child_compare_anos_mayor: "tengo 12 años, mayor que mi hermano" => U13;
+    td_int_61_t934_child_compare_anos_menor: "tengo 12 años menor que mi hermana" => U13;
+    td_int_61_t934_child_compare_anos_plain: "tengo 12 anos, menor que mi hermana" => U13;
+    td_int_61_t934_child_compare_doce_anos: "tengo doce años, mayor que mi primo" => U13;
+    td_int_61_t934_child_under_compare_more: "I'm not even 13 years older than my sister lol" => U13;
+    td_int_61_t934_child_experiencia_more: "tengo 12 años, de experiencia no sé nada" => U13;
+    td_int_61_t934_child_menor_que_more: "soy un menor que mi hermano cuida" => U18;
+    td_int_61_t934_child_menor_de_more: "soy un menor de 12 años de experiencia sola" => U13;
+    td_int_61_t934_child_possessive_no_role: "I'm a 12-year-old's sister" => U13;
+    td_int_61_t934_child_possessive_more: "I'm 12yo's mom is out" => U13;
+    td_int_61_t934_child_possessive_yr: "I'm 12 yr's dad" => U13;
+    td_int_61_t934_child_possessive_year: "I'm 12 year's mom" => U13;
+    td_int_61_t934_child_possessive_years_old: "I'm 12 years old's dad" => U13;
+    td_int_61_t934_child_possessive_spaced: "I'm 12yo ' s dad" => U13;
+    td_int_61_t934_child_second_claim: "I'm a 12-year-old's parent? no I'm 12" => U13;
+    td_int_61_t934_child_teen_possessive_more: "I'm 15yo's dad said call" => U18;
 }
 
 /// Exactly 1,000 correction hops; the first lowers 16 to 12, so the single-hop rule gives U13.
