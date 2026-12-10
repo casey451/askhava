@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T06:19:59Z by runner 14d2f253a4f1 (actions).
+Updated 2026-12-10T06:48:41Z by runner e28c5c0e5a0e (actions).
 
 **Building: T934 in progress since 05:21Z; 840 of 979 done; week 75% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-10T06:19:59Z by runner 14d2f253a4f1 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T934 claimed 05:21Z, lease until 09:10Z
 - **Week:** 75% used, 44.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:19Z, 0 min before this update
+- **Last run:** 06:20Z, 28 min before this update
 - **Keeper:** last ran 06:19Z, next wake 09:12Z
 
 ## Needs attention
@@ -54,7 +54,6 @@ Updated 2026-12-10T06:19:59Z by runner 14d2f253a4f1 (actions).
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 2 | 37 min | 08:07Z |  |
 | T853 | Journey J2 variants: both channels, reminder and lapse, the  | done | 5 | 56 min | 07:23Z | Budget stop. Worker committed 17143af9fe (spec seeds, timeouts, D-6895). Local run: LIC-019 passed; TXT-035/036, PICK-03 |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 1 | 24 min | 07:18Z |  |
-| T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 4 | 3 min | 06:36Z |  |
 
 ### Plan and harness merges on main
 - none
