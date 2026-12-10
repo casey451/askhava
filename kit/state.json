@@ -158876,12 +158876,24 @@
    "file": "24-6503056930.md",
    "outbox_id": "gate-p",
    "note": "approved to build"
+  },
+  {
+   "file": "1580-7573749760.md",
+   "outbox_id": "advisory-RUSTSEC-2026-0620",
+   "note": "**Owner request: the fix path for this advisory is now available.**\n\n# Upgrade age 0.11.5 -> 0.13.0; D-6094 removal condition met\n\n_Prepared by Hermes on 2026-12-09 from a separate copy of `main` at 1"
+  },
+  {
+   "file": "1977-7573745668.md",
+   "outbox_id": "advisory-yanked-serde-1.0.229",
+   "note": "Update on this advisory (checked 2026-12-09):\n\n- A non-yanked release now exists: **serde 1.0.230** (1.0.228 is also not yanked), so this is fixable now.\n- A lock update alone won't do it: `Cargo.toml"
   }
  ],
  "inbox_processed": [
   "6-closed-40546715805.md",
   "24-6502264289.md",
-  "24-6503056930.md"
+  "24-6503056930.md",
+  "1580-7573749760.md",
+  "1977-7573745668.md"
  ],
  "usage": {
   "last_reading": {
@@ -169399,7 +169411,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T03:34:02Z",
+ "updated_at": "2026-12-10T03:34:56Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -169497,7 +169509,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "5ccce82158ca2c56efca3125ce5d745b4c30061c",
+ "runner_sha": "69d581cf01b2c68b190bfebd6d140fea895f2e44",
  "starter": "actions",
  "smoke_runs": [
   {
