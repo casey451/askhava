@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T08:07:20Z by runner 01f098ba5cdc (actions).
+Updated 2026-12-10T08:07:40Z by runner 01f098ba5cdc (actions).
 
-**Building: T982 in progress since 07:50Z; 841 of 979 done; week 75% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T982 in progress since 07:50Z; 841 of 979 done; week 76% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 841 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T982 claimed 07:50Z, lease until 10:54Z; lane 3: T709 claimed 07:16Z, lease until 10:36Z; lane 4: T806 claimed 07:26Z, lease until 11:04Z; lane 5: T296 claimed 07:29Z, lease until 10:37Z
-- **Week:** 75% used, 41.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:04Z, 2 min before this update
+- **Week:** 76% used, 41.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 08:07Z, 0 min before this update
 - **Keeper:** last ran 08:01Z, next wake 10:38Z
 
 ## Needs attention
@@ -53,7 +53,6 @@ Updated 2026-12-10T08:07:20Z by runner 01f098ba5cdc (actions).
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | done | 3 | 58 min | 09:21Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
 | T970 | Sentinel journey seams and strict checkpoint inventory | done | 5 | 113 min | 09:11Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | check_failed | 3 | 79 min | 08:08Z |  |
-| T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | QUEUED | 2 | 37 min | 08:07Z |  |
 
 ### Plan and harness merges on main
 - none
