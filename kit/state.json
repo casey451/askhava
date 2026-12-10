@@ -159736,6 +159736,11 @@
      "at": "2026-12-10T10:12:27Z",
      "attempt": 2,
      "note": "verify prior work; done: late-2 failure traced to j1_full_variants SMS coverage (unrelated), casey-review merge order fixed, copy checks 0, cold read done; next: copy panel, home_first_screen, screens"
+    },
+    {
+     "at": "2026-12-10T10:24:57Z",
+     "attempt": 2,
+     "note": "ally; done: committed casey-review order fix, home_first_screen 5 passed, screenshots, prehandin green, prehandin --ally skipped (540s timeout); next: named Ally specs direct run; tests: home_first_sc"
     }
    ],
    "history": [
@@ -170797,7 +170802,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T10:24:42Z",
+ "updated_at": "2026-12-10T10:24:57Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -170895,7 +170900,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "a845e2b960857df2b6adb1b2000eae5596a6fabc",
+ "runner_sha": "f86cb2245b9aa7b6db21ad1f32615f345c7c4940",
  "starter": "actions",
  "smoke_runs": [
   {
