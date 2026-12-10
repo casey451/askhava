@@ -435,7 +435,7 @@ pub fn welcome_lines() -> Vec<String> {
         format!("Welcome to {name}. Your business is active and can now get job cards."),
         format!("Our emails come from {FROM}. Add it to your contacts so job cards reach your inbox."),
         "If we land in spam or junk: in Gmail, tap Not spam, add us to contacts, make a filter for our address with \"Never send it to Spam\" and move us to Primary. In Outlook, tap Not junk, then add us to Safe senders. In Yahoo, tap Not spam. In iPhone Mail, add us to VIP. In any other email app, add us to your contacts.".to_owned(),
-        format!("Save the attached contact card, \"{name} homeowner calls\". Calls from these numbers are homeowners who chose your quote, calling on an {name} masked number. {name} never calls you."),
+        format!("Save the attached contact card, \"{name} homeowner calls\". Calls from these numbers are homeowners who chose your quote, calling on a {name} masked number. {name} never calls you."),
         format!("To change how you get notices, sign in at {}b.", site()),
         "If you choose texts, text STOP from a phone to stop texts to that phone.".to_owned(),
         format!("{name} emails come only from addresses ending in {domain}, never ask for your card or a code, and every button goes to {domain}."),

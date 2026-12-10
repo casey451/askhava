@@ -275,3 +275,13 @@ test("M04 log boundary rejects missing or overflowed scratch", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("D-6873 chance: a request-log timestamp's nanoseconds holding the 7 digits is not a leak", () => {
+  // ops.offdb_stream request rows in core.task.payload carry a 9-digit nanosecond fraction (app/ops/src/api.rs:112).
+  const row = `COPY core.task (id, kind, payload) FROM stdin;\n762\tops.offdb_stream\t{"at": "2026-12-10T10:39:30.555019931Z", "route": "unmatched", "status": 200, "stream": "request"}\n\\.\n`;
+  expect(() => { proof(plant("database", `fake activity\n${row}`)); }).not.toThrow();
+  const hex = Buffer.from("5550199").toString("hex");
+  for (const value of ["5550199", "555-0199", "\t5550199\t", "x5550199y", hex, "85550199", "285550199"]) {
+    expect(() => { proof(plant("database", `fake activity\n${row}${value}`)); }).toThrow("sentinel leak on database");
+  }
+});
