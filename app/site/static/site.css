@@ -1006,18 +1006,20 @@ ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid
 :where(main:not(:has(.site-footer)) dd + dt) { padding-top: 12px; border-top: 1px solid var(--line); }
 
 /* The UI audit's portal items (D-7035; WEB-027, A11Y-005). B1: a card's first visible child has no
-   top margin even after the hidden CSRF input. B2: every text field, select and text area sits full
-   width under its label. B14: a legend reads as a 16 px bold label. H12: a checkbox row is a 24 px
-   box beside its wrapping label. O3: a list of one-button forms is ruled rows with quiet buttons. */
-:where(main:not(:has(.site-footer)) > :is(form, section, dl) > :nth-child(1 of :not(input[type="hidden"]))) { margin-top: 0; }
+   top margin even after the hidden CSRF input; its selector sits outside :where() to beat h2's.
+   B2: every text field, select and text area sits full width under its label. B14: a legend reads
+   as a 16 px bold label. H12: a checkbox row is a 24 px box beside its wrapping label. O3: an owner
+   switch list (each item only a one-button form) is ruled rows with quiet buttons; a list with
+   headings, notes or a second form keeps its primary button. */
+:where(main:not(:has(.site-footer)) > :is(form, section, dl)) > :nth-child(1 of :not(input[type="hidden"])) { margin-top: 0; }
 :where(main:not(:has(.site-footer)) form :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)) { display: block; width: 100%; margin-top: 6px; }
 :where(main:not(:has(.site-footer)) legend) { font-weight: 700; font-size: 16px; line-height: 24px; padding: 0 4px; }
 :where(p:has(> input[type="checkbox"]:first-child)) { display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: start; }
-:where(main:not(:has(.site-footer)) ul:has(> li > form)) { list-style: none; padding: 0; }
-:where(main:not(:has(.site-footer)) ul:has(> li > form) > li) { border-top: 1px solid var(--line); }
-:where(main:not(:has(.site-footer)) ul:has(> li > form) > li > form > p) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; min-height: 48px; margin: 0; padding-block: 4px; }
-main:not(:has(.site-footer)) ul:has(> li > form) button { background: var(--surface); color: var(--ink); border-color: var(--field-edge); font-weight: 500; }
-main:not(:has(.site-footer)) ul:has(> li > form) button:is(:hover, :active) { background: var(--band); border-color: var(--ink); }
+:where(main:not(:has(.site-footer)) ul:has(> li > form:only-child)) { list-style: none; padding: 0; }
+:where(main:not(:has(.site-footer)) ul:has(> li > form:only-child) > li) { border-top: 1px solid var(--line); }
+:where(main:not(:has(.site-footer)) ul:has(> li > form:only-child) > li > form > p) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; min-height: 48px; margin: 0; padding-block: 4px; }
+main:not(:has(.site-footer)) ul:has(> li > form:only-child) button { background: var(--surface); color: var(--ink); border-color: var(--field-edge); font-weight: 500; }
+main:not(:has(.site-footer)) ul:has(> li > form:only-child) button:is(:hover, :active) { background: var(--band); border-color: var(--ink); }
 
 /* B3 (D-7035): from 768 px a fact list is label and value side by side, ruled across both cells;
    a long value wraps in its own half rather than squeezing the label. */
