@@ -41750,6 +41750,65 @@
    "acceptance": "`cargo test -p askhava-integration --test qjcl_q01_backup_live_check` passes; `backup_choice`, the confirm-refused suite (`app/picks/src/tests/confirm_refused.rs`) and every reminder, pick-ended, can't-take and business-left suite pass unchanged; no lookup runs under a lock; full Ci, Twin and Ally pass. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
   },
   {
+   "id": "T809",
+   "slug": "request-consent-order",
+   "title": "English /request shows the English consent first, the Spanish draft after it (D-7035)",
+   "goal": "PARKED by D-7053: do not requeue until Casey rules on the consent order on /request (WEB-006, Spanish draft above English). Plan change D-7035 (Fable, from `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`, item H1). On the English request page `app/site/templates/request.html` (`:44-52`) the first screen shows the Spanish consent block with its bold \"Borrador en espa\u00f1ol, pendiente de revisi\u00f3n...\" mark before the English consent, which reads like an unfinished build. Reorder only: the English `data-fixed=\"WEB-014\"` consent paragraph first, then the `lang=\"es\"` block with its TXT-003 draft mark unchanged. CON-025 requires the consent above the chat box, which still holds. No word, attribute or id changes; both consent strings stay byte-identical; nothing else in the template moves. Run `request_first_screen`, the `web_chat*` specs and the keyboard journeys plus the Ally project; any test that needs the old order is a `PLAN GAP:`, never a test edit. Update `docs/decisions.md` and add one line to `docs/for-casey-review.md`. Fake data only.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": null,
+   "deps": [
+    "T990",
+    "T996",
+    "T866",
+    "T860",
+    "T801",
+    "T127",
+    "T971",
+    "T698"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "accessibility",
+    "harness"
+   ],
+   "owns": [
+    "app/site/templates/request.html"
+   ],
+   "reads": [
+    "docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md",
+    "docs/spec/consent.md",
+    "docs/spec/website.md",
+    "docs/code-docs.md"
+   ],
+   "requirements": [
+    "WEB-014",
+    "CON-025"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-7035",
+    "D-7053"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 1,
+    "lines": 30,
+    "context_pct": 10
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T809-request-consent-order",
+   "prompt": "kit/prompts/T809.md",
+   "acceptance": "Diff is a pure move of the two blocks; both consent strings byte-identical; listed specs and Ally green with no test changed; decision and for-casey-review lines added."
+  },
+  {
    "id": "T237",
    "slug": "wargames-round-1",
    "title": "War games round 1: the first chaotic run, findings fixed",
@@ -68545,7 +68604,6 @@
     "T806",
     "T807",
     "T808",
-    "T809",
     "T818",
     "T296",
     "T934",
@@ -68586,7 +68644,8 @@
     "D-7034",
     "D-7035",
     "D-7036",
-    "D-7037"
+    "D-7037",
+    "D-7053"
    ],
    "cites": [],
    "budget": {
@@ -69388,7 +69447,7 @@
    "id": "T806",
    "slug": "site-css-polish",
    "title": "site.css: portal and shared-chrome polish from the UI audit (D-7035)",
-   "goal": "Plan change D-7035 (Fable, from the rendered UI audit `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`). CSS only, existing tokens only, in `app/site/static/site.css`: S1 the skip link is visually hidden until focused (it must still be the first focusable element and fully visible on focus, A11Y skip-link rules); S2 no bare strip under the footer and a 56 px (96 px from 1024) gap above it; B1 the first visible child of a portal form card has no top margin when a hidden input comes first (`:nth-child(1 of :not(input[type=\"hidden\"]))`); B2 portal and sign-up text inputs, selects and textareas are full width under their labels (generalize the sign-in rule near `:1000`); B3 fact lists (`dl`) as two columns from 768 px with no letter-spacing on `dt`; B5 portal form buttons full width under 768 px; B14 fieldset legend styled as a 16 px bold label; O1 the owner audit table region wraps at word boundaries (`overflow-wrap: break-word`, not `anywhere`) and scrolls instead; O3 lists of inline action forms without bullets; H12 checkbox rows as a 24 px / 1fr grid. Each item's exact selector and proposal is in the audit table; verify each against the live page before applying and skip any that does not reproduce (say which). `site.css` must stay under 60 KB and 25 KB gzipped (the existing size check). Everything else on the page stays as it is. Before hand-in take before/after screenshots at 390 and 1440 px of each touched page (locally, untracked; describe them in the hand-in) and run the Ally project (`axe_all_pages`, `design_tokens`, `reflow_spacing`, `targets_contrast`, `header_nav`, `page_structure`, `polish_screens`, `forced_colors`) plus `tests/e2e/home_first_screen.spec.ts`. No test changes; a test that needs one is a `PLAN GAP:`. `scripts/check_copy.py` and `scripts/check_ai_smell.py` stay at 0. Update `docs/decisions.md`. Fake data only.",
+   "goal": "Plan change D-7035 (Fable, from the rendered UI audit `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`). CSS only, existing tokens only, in `app/site/static/site.css`: (S1, the hidden-until-focus skip link, is dropped by D-7069: `tests/a11y/reflow_spacing.spec.ts:74`, A11Y-009, rejects it; leave the skip link as it is) S2 no bare strip under the footer and a 56 px (96 px from 1024) gap above it; B1 the first visible child of a portal form card has no top margin when a hidden input comes first (`:nth-child(1 of :not(input[type=\"hidden\"]))`); B2 portal and sign-up text inputs, selects and textareas are full width under their labels (generalize the sign-in rule near `:1000`); B3 fact lists (`dl`) as two columns from 768 px with no letter-spacing on `dt`; B5 portal form buttons full width under 768 px; B14 fieldset legend styled as a 16 px bold label; O1 the owner audit table region wraps at word boundaries (`overflow-wrap: break-word`, not `anywhere`) and scrolls instead; O3 lists of inline action forms without bullets; H12 checkbox rows as a 24 px / 1fr grid. Each item's exact selector and proposal is in the audit table; verify each against the live page before applying and skip any that does not reproduce (say which). `site.css` must stay under 60 KB and 25 KB gzipped (the existing size check). Everything else on the page stays as it is. Before hand-in take before/after screenshots at 390 and 1440 px of each touched page (locally, untracked; describe them in the hand-in) and run the Ally project (`axe_all_pages`, `design_tokens`, `reflow_spacing`, `targets_contrast`, `header_nav`, `page_structure`, `polish_screens`, `forced_colors`) plus `tests/e2e/home_first_screen.spec.ts`. No test changes; a test that needs one is a `PLAN GAP:`. `scripts/check_copy.py` and `scripts/check_ai_smell.py` stay at 0. Update `docs/decisions.md`. Fake data only.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -69421,7 +69480,8 @@
    ],
    "tests": [],
    "decisions": [
-    "D-7035"
+    "D-7035",
+    "D-7069"
    ],
    "cites": [],
    "budget": {
@@ -69436,7 +69496,7 @@
    ],
    "branch": "claude/task/T806-site-css-polish",
    "prompt": "kit/prompts/T806.md",
-   "acceptance": "Every applied item matches the audit and is visible in the before/after shots; rendered text unchanged; full Ally green; no test changed; size limits hold; both copy checks 0. Reviewer checks focus visibility of the skip link and that no rule hides content from assistive technology."
+   "acceptance": "Every applied item matches the audit and is visible in the before/after shots; rendered text unchanged; full Ally green; no test changed; size limits hold; both copy checks 0. Reviewer checks focus visibility of the skip link and that no rule hides content from assistive technology. D-7069 (attempt 1 PLAN GAP, reviewer-confirmed): S1 is dropped; the other nine items are committed and reviewer-approved at a3d86700aa54ddfc981287b1fe9f9d337f6548b4 (kept as `refs/keep/T806-a1`). Resume from that commit: merge main, rerun the named Ally specs and `home_first_screen`, and hand it in unchanged unless a check fails. A no-change attempt still runs the worker session (D-6984)."
   },
   {
    "id": "T807",
@@ -69557,61 +69617,6 @@
    "branch": "claude/task/T808-home-copy-fee-card",
    "prompt": "kit/prompts/T808.md",
    "acceptance": "Copy-panel cold read passes; both copy checks 0; fee amounts and the WEB-005 line unchanged; no test changed; Ally and `home_first_screen` green; for-casey-review line added."
-  },
-  {
-   "id": "T809",
-   "slug": "request-consent-order",
-   "title": "English /request shows the English consent first, the Spanish draft after it (D-7035)",
-   "goal": "Plan change D-7035 (Fable, from `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`, item H1). On the English request page `app/site/templates/request.html` (`:44-52`) the first screen shows the Spanish consent block with its bold \"Borrador en espa\u00f1ol, pendiente de revisi\u00f3n...\" mark before the English consent, which reads like an unfinished build. Reorder only: the English `data-fixed=\"WEB-014\"` consent paragraph first, then the `lang=\"es\"` block with its TXT-003 draft mark unchanged. CON-025 requires the consent above the chat box, which still holds. No word, attribute or id changes; both consent strings stay byte-identical; nothing else in the template moves. Run `request_first_screen`, the `web_chat*` specs and the keyboard journeys plus the Ally project; any test that needs the old order is a `PLAN GAP:`, never a test edit. Update `docs/decisions.md` and add one line to `docs/for-casey-review.md`. Fake data only.",
-   "type": "harness",
-   "phase": 1,
-   "stage": "5",
-   "module": null,
-   "deps": [
-    "T990",
-    "T996",
-    "T866",
-    "T860",
-    "T801"
-   ],
-   "model": "claude-opus-5-5",
-   "effort": "medium",
-   "reviewer_model": "claude-opus-5-5",
-   "review_areas": [
-    "accessibility",
-    "harness"
-   ],
-   "owns": [
-    "app/site/templates/request.html"
-   ],
-   "reads": [
-    "docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md",
-    "docs/spec/consent.md",
-    "docs/spec/website.md",
-    "docs/code-docs.md"
-   ],
-   "requirements": [
-    "WEB-014",
-    "CON-025"
-   ],
-   "tests": [],
-   "decisions": [
-    "D-7035"
-   ],
-   "cites": [],
-   "budget": {
-    "files": 1,
-    "lines": 30,
-    "context_pct": 10
-   },
-   "checks": [
-    "Ci",
-    "Twin",
-    "Ally"
-   ],
-   "branch": "claude/task/T809-request-consent-order",
-   "prompt": "kit/prompts/T809.md",
-   "acceptance": "Diff is a pure move of the two blocks; both consent strings byte-identical; listed specs and Ally green with no test changed; decision and for-casey-review lines added."
   },
   {
    "id": "T818",
