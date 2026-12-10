@@ -83310,7 +83310,7 @@
     "T842",
     "T844"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "journeys-web-email",
    "type": "build",
@@ -83355,7 +83355,7 @@
      "note": "T533 review: webLog gap confirmed; licensing half has a possible owned fix (run J2 before J1)"
     }
    ],
-   "last_failure": "PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at \"journey proof: missing webLog capture\". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239,268) and dropping freshRoc's long jump; unproven.",
+   "last_failure": "PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at \"journey proof: missing webLog capture\". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239,268) and dropping freshRoc's long jump; unproven.\nre-queued after plan fix D-7094: J1-first patch verified locally; spec-only quote-link race fix in acceptance",
    "history": [
     {
      "attempt": 1,
@@ -83430,7 +83430,7 @@
     }
    ],
    "wip_used": true,
-   "reason": "plan gap reported: PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at \"journey proof: missing webLog capture\". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside owne; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-12-08T22:14:31Z",
@@ -83444,25 +83444,22 @@
      "plan_head": "1994c48bfeac5e3fa0c364bbf7a553055c55d8b1",
      "plan_then": "c050f0383e46f77476ce9a7951349185de17f740ae817e63a59604e999d954cd",
      "plan_now": "3c743abfbac3d759233f8d89e83bb88ba58fcc1084cfb84c20d5c0f92e991fb9"
+    },
+    {
+     "at": "2026-12-10T14:35:51Z",
+     "reason": "J1-first patch verified locally; spec-only quote-link race fix in acceptance",
+     "by": "manual-0d71a41c3557",
+     "was": "plan gap reported: PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at \"journey proof: missing webLog capture\". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside owne; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 3,
+     "plan_fix": "D-7094",
+     "plan_since": "2026-12-09T20:06:58Z",
+     "plan_base": "1ad0c186bde36f4438e6eb9bd2032753dc4735ad",
+     "plan_head": "1d0cd61a60c52b9e923ab5c13f64eed07dc1caca",
+     "plan_then": "ffa15ac5857e4ca3df6f0c6b4c822a48c37c9c56d49b0779c581f746517333c6",
+     "plan_now": "164422ff60048688435ecaec7a2f556dfcc8b44732e69c2d3bbac6307daab3ef"
     }
    ],
    "lane": "4",
-   "plan_gap": {
-    "at": "2026-12-09T20:46:02Z",
-    "problems": [
-     "outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at \"journey proof: missing webLog capture\". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239, 268) and dropping freshRoc's long jump; unproven."
-    ],
-    "paths": [
-     "tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229",
-     "T955) demands a preRelease webLog capture for every surface",
-     "but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at \"journey proof: missing webLog capture\". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp()",
-     "migration 0050:55; service.rs:310-317",
-     ":353; confirm.rs:164 freshness by app clock",
-     "J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock",
-     "j1_full.ts:239",
-     "268) and dropping freshRoc's long jump; unproven."
-    ]
-   },
    "wip": {
     "ref": "claude/wip/T533-a3",
     "sha": "747645058d91294702102845e96d88007093c1bc",
@@ -171545,7 +171542,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T14:30:40Z",
+ "updated_at": "2026-12-10T14:35:51Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -171643,8 +171640,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "3ef42d9c5ca03da37f22cc398ca3397cbdbf634b",
- "starter": "actions",
+ "runner_sha": "1d0cd61a60c52b9e923ab5c13f64eed07dc1caca",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "3d2f85826f2e2d03257c5883eb878a9c9a11f5dc",
