@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T09:18:13Z by runner 01f098ba5cdc (actions).
+Updated 2026-12-10T09:33:15Z by runner 2140c8b3d3ed (actions).
 
-**Idle since 08:56Z; 841 of 979 done; week 76% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 09:27Z; 842 of 979 done; week 76% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 841 of 979 build tasks (owner gates not counted)
+- **Tasks done:** 842 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 08:56Z (no task in progress)
+- **Lane:** idle since 09:27Z (no task in progress)
 - **Week:** 76% used, 41.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:18Z, 0 min before this update
+- **Last run:** 09:18Z, 14 min before this update
 - **Keeper:** last ran 09:18Z, next wake 09:38Z
 
 ## Needs attention
@@ -22,11 +22,11 @@ Updated 2026-12-10T09:18:13Z by runner 01f098ba5cdc (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T982 | Owner CSV: fresh factor before export (O01) | MERGE_PENDING | 1 | 65 min | 08:56Z |  |
+| T982 | Owner CSV: fresh factor before export (O01) | check_failed | 1 | 65 min | 08:56Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | MERGE_PENDING | 3 | 99 min | 08:56Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T806 | site.css: portal and shared-chrome polish from the UI audit  | MERGE_PENDING | 2 | 74 min | 08:41Z | PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own)  |
 | T296 | ai: a 3-second reply budget for AI calls a homeowner's reply | MERGE_PENDING | 2 | 45 min | 08:15Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
-| T842 | j1_full: J2's cardDay guard before importRoc so the open-car | MERGE_PENDING | 2 | 33 min | 08:00Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e --project main), The late jo |
+| T842 | j1_full: J2's cardDay guard before importRoc so the open-car | done | 2 | 33 min | 08:00Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e --project main), The late jo |
 | T934 | intake: the own-age stop stops purging adults on non-age num | done | 1 | 86 min | 06:48Z |  |
 | T296 | ai: a 3-second reply budget for AI calls a homeowner's reply | check_failed | 1 | 49 min | 06:07Z |  |
 | T842 | j1_full: J2's cardDay guard before importRoc so the open-car | check_failed | 1 | 47 min | 05:52Z |  |
@@ -53,8 +53,6 @@ Updated 2026-12-10T09:18:13Z by runner 01f098ba5cdc (actions).
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 1 | 37 min | 10:44Z |  |
 | T969 | Privacy sentinel: full J3 and J4 journeys | BLOCKED | 1 | 18 min | 10:26Z |  |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | BLOCKED | 2 | 3 min | 09:39Z |  |
-| T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | QUEUED | 1 | 63 min | 09:27Z |  |
-| T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | done | 3 | 58 min | 09:21Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
 
 ### Plan and harness merges on main
 - none
@@ -62,7 +60,7 @@ Updated 2026-12-10T09:18:13Z by runner 01f098ba5cdc (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 729 · unstarted 7
-**Tasks merged (throughput only):** 841 of 979
+**Tasks merged (throughput only):** 842 of 979
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -98,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 484 of 503 done
+- stage 5: 485 of 503 done
 - stage 6: 0 of 124 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
