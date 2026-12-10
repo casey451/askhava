@@ -216,7 +216,7 @@ fn td_biz_22_the_contact_card_holds_exactly_the_current_pool() {
     assert!(card.starts_with("BEGIN:VCARD\r\nVERSION:3.0\r\n"));
     assert!(card.contains(&filled("FN:{brand} homeowner calls\r\n")));
     assert!(card.contains(&filled(
-        "NOTE:Calls from these numbers are homeowners who chose your quote\\, calling on an \
+        "NOTE:Calls from these numbers are homeowners who chose your quote\\, calling on a \
          {brand} masked number. {brand} never calls you.\r\n"
     )));
     assert_eq!(card_numbers(&card), ["+15005550101", "+15005550102"]);
