@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-10T08:00:54Z by runner 4e8b206d80c3 (actions).
+Updated 2026-12-10T08:01:07Z by runner 4e8b206d80c3 (actions).
 
-**Building: T842 in progress since 07:27Z; 841 of 979 done; week 75% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T982 in progress since 07:50Z; 841 of 979 done; week 75% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 841 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T842 claimed 07:27Z, lease until 10:36Z; lane 2: T982 claimed 07:50Z, lease until 10:54Z; lane 3: T709 claimed 07:16Z, lease until 10:36Z; lane 4: T806 claimed 07:26Z, lease until 10:51Z; lane 5: T296 claimed 07:29Z, lease until 10:37Z
+- **Lane:** lane 2: T982 claimed 07:50Z, lease until 10:54Z; lane 3: T709 claimed 07:16Z, lease until 10:36Z; lane 4: T806 claimed 07:26Z, lease until 10:51Z; lane 5: T296 claimed 07:29Z, lease until 10:37Z
 - **Week:** 75% used, 41.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 07:54Z, 6 min before this update
 - **Keeper:** last ran 07:38Z, next wake 10:39Z
@@ -22,9 +22,10 @@ Updated 2026-12-10T08:00:54Z by runner 4e8b206d80c3 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T842 | j1_full: J2's cardDay guard before importRoc so the open-car | MERGE_PENDING | 2 | 33 min | 08:00Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e --project main), The late jo |
 | T934 | intake: the own-age stop stops purging adults on non-age num | done | 1 | 86 min | 06:48Z |  |
 | T296 | ai: a 3-second reply budget for AI calls a homeowner's reply | check_failed | 1 | 49 min | 06:07Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
-| T842 | j1_full: J2's cardDay guard before importRoc so the open-car | check_failed | 1 | 47 min | 05:52Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e --project main), The late jo |
+| T842 | j1_full: J2's cardDay guard before importRoc so the open-car | check_failed | 1 | 47 min | 05:52Z |  |
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | check_failed | 1 | 72 min | 05:47Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T806 | site.css: portal and shared-chrome polish from the UI audit  | BLOCKED | 1 | 44 min | 05:09Z | PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own)  |
 | T809 | English /request shows the English consent first, the Spanis | BLOCKED | 1 | 1 min | 04:37Z | PLAN GAP: outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CO |
@@ -103,11 +104,11 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T842 (lease until 2026-12-10T10:36:11Z)
+- nothing
 - lane 2: T982 (lease until 2026-12-10T10:54:28Z)
 - lane 3: T709 (lease until 2026-12-10T10:36:26Z)
 - lane 4: T806 (lease until 2026-12-10T10:51:14Z)
 - lane 5: T296 (lease until 2026-12-10T10:37:20Z)
 
 ## Last usage reading
-- {"task": "T934", "at": "2026-12-10T06:48:39Z", "input_tokens": 197, "output_tokens": 53525, "cache_creation_input_tokens": 213560, "cache_read_input_tokens": 4961120}
+- {"task": "T842", "at": "2026-12-10T08:00:53Z", "cache_creation_input_tokens": 46884, "input_tokens": 41, "cache_read_input_tokens": 621821, "output_tokens": 7156}
