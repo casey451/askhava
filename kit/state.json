@@ -159217,7 +159217,13 @@
     7041,
     7042
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-10T07:27:05Z",
+     "attempt": 2,
+     "note": "verify WIP; done: branch has 9 items, S1 absent; next: Ally specs; tests: not run; turns: 4"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own) fails the S1 skip link hidden until focus (288 page states: \"text is clipped\" and \"is hidden\"). Smallest plan change: a harness task lets that check pass a .skip-link that shows on focus, then S1 goes back in. Reviewer confirmed. The other nine items (S2, B1, B2, B3, B5, B14, O1, O3, H12) are committed at a3d86700aa, reviewer-approved.\nre-queued after plan fix D-7069: S1 dropped by D-7069; resume reviewed WIP a3d86700aa",
    "history": [
@@ -170258,7 +170264,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T07:26:27Z",
+ "updated_at": "2026-12-10T07:27:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -170356,7 +170362,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "4b4ff50092c14cb9c518483eacfcc2397c731e41",
+ "runner_sha": "ada3e8de2c1d10c6fcec33951ceb26bb89c20e18",
  "starter": "actions",
  "smoke_runs": [
   {
