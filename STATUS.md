@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-10T05:52:31Z by runner ec5c227f80c3 (actions).
+Updated 2026-12-10T05:52:50Z by runner ec5c227f80c3 (actions).
 
 **Building: T934 in progress since 05:21Z; 840 of 979 done; week 74% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 840 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T934 claimed 05:21Z, lease until 08:48Z; lane 3: T842 claimed 05:05Z, lease until 08:14Z; lane 5: T296 claimed 05:17Z, lease until 08:29Z
+- **Lane:** lane 2: T934 claimed 05:21Z, lease until 08:48Z; lane 5: T296 claimed 05:17Z, lease until 08:29Z
 - **Week:** 74% used, 44.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 05:48Z, 3 min before this update
 - **Keeper:** last ran 05:48Z, next wake 08:17Z
@@ -23,6 +23,7 @@ Updated 2026-12-10T05:52:31Z by runner ec5c227f80c3 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T842 | j1_full: J2's cardDay guard before importRoc so the open-car | MERGE_PENDING | 1 | 47 min | 05:52Z |  |
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | MERGE_PENDING | 1 | 72 min | 05:47Z |  |
 | T806 | site.css: portal and shared-chrome polish from the UI audit  | BLOCKED | 1 | 44 min | 05:09Z | PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own)  |
 | T809 | English /request shows the English consent first, the Spanis | BLOCKED | 1 | 1 min | 04:37Z | PLAN GAP: outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CO |
@@ -106,8 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T934 (lease until 2026-12-10T08:48:22Z)
-- lane 3: T842 (lease until 2026-12-10T08:14:49Z)
 - lane 5: T296 (lease until 2026-12-10T08:29:23Z)
 
 ## Last usage reading
-- {"task": "T808", "at": "2026-12-10T05:47:18Z", "cache_creation_input_tokens": 99520, "output_tokens": 20545, "input_tokens": 101, "cache_read_input_tokens": 2337868}
+- {"task": "T842", "at": "2026-12-10T05:52:26Z", "input_tokens": 40, "cache_read_input_tokens": 530235, "output_tokens": 8736, "cache_creation_input_tokens": 44622}
