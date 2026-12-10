@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-10T03:04:00Z by runner 337bba6a8c9c (actions).
+Updated 2026-12-10T03:23:51Z by runner 5ccce82158ca (actions).
 
 **Building: T709 in progress since 01:55Z; 839 of 973 done; week 70% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 839 of 973 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T709 claimed 01:55Z, lease until 06:04Z
+- **Lane:** lane 1: T709 claimed 01:55Z, lease until 06:23Z
 - **Week:** 70% used, 55.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:43Z, 20 min before this update
+- **Last run:** 03:04Z, 19 min before this update
 - **Keeper:** last ran 02:40Z, next wake 05:15Z
 
 ## Needs attention
 - BLOCKED T533: plan gap reported: PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside owne; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T533 (since 2026-12-09T20:46:02Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239, 268) and dropping freshRoc's long jump; unproven.
-- Strict plan check red: 10 problem(s) on tasks still to run (+66 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+65 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -51,7 +51,6 @@ Updated 2026-12-10T03:04:00Z by runner 337bba6a8c9c (actions).
 | T598 | Browser-tamper test, part 4: the three remaining link routes | done | 1 | 81 min | 05:01Z |  |
 | T692 | server and site: the web chat stamps its turns on the compos | done | 1 | 78 min | 04:54Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 3 | 31 min | 03:54Z |  |
-| T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | done | 2 | 53 min | 03:09Z | Ci: failure; Checks: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │   │       ├──  |
 
 ### Plan and harness merges on main
 - none
@@ -102,7 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T709 (lease until 2026-12-10T06:04:00Z)
+- T709 (lease until 2026-12-10T06:23:51Z)
 
 ## Last usage reading
 - {"task": "T703", "at": "2026-12-10T02:33:20Z", "output_tokens": 11773, "cache_creation_input_tokens": 58561, "input_tokens": 71, "cache_read_input_tokens": 1238123}
