@@ -239,7 +239,7 @@ pub async fn lookup_at_pick(
         LookupOutcome::Unknown => return Ok(outcome),
         other => other == LookupOutcome::Active,
     };
-    record_lookup(conn, business_id, &number, active, arizona_day(now)).await?;
+    record_lookup(conn, business_id, &number, active, now).await?;
     Ok(outcome)
 }
 
