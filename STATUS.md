@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T08:07:59Z by runner 01f098ba5cdc (actions).
+Updated 2026-12-10T08:08:45Z by runner cdeae65c06f9 (actions).
 
 **Building: T982 in progress since 07:50Z; 841 of 979 done; week 76% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 841 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T982 claimed 07:50Z, lease until 10:54Z; lane 3: T709 claimed 07:16Z, lease until 10:36Z; lane 4: T806 claimed 07:26Z, lease until 11:04Z; lane 5: T296 claimed 07:29Z, lease until 10:37Z
+- **Lane:** lane 2: T982 claimed 07:50Z, lease until 10:54Z; lane 3: T709 claimed 07:16Z, lease until 10:36Z; lane 4: T806 claimed 07:26Z, lease until 11:04Z; lane 5: T296 claimed 07:29Z, lease until 11:08Z
 - **Week:** 76% used, 41.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:07Z, 0 min before this update
+- **Last run:** 08:08Z, 0 min before this update
 - **Keeper:** last ran 08:07Z, next wake 10:38Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-10T08:07:59Z by runner 01f098ba5cdc (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T533 (since 2026-12-09T20:46:02Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239, 268) and dropping freshRoc's long jump; unproven.
 - PLAN GAP T809 (since 2026-12-10T04:37:25Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CON-025 WEB-006 WEB-014 AI-026, owner T594), so the reorder T809 asks for fails it. Smallest plan change: give T809 that file and change only that check to english < spanish < adult (title: English consent text, Spanish draft, ...), logged under D-7035. Reviewer confirmed: tests/e2e/web_chat.spec.ts:117-122, app/site/templates/request.html:48 and :52; T809 owns only request.html in kit/tasks.json.
-- Strict plan check red: 6 problem(s) on tasks still to run (+64 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+65 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -52,7 +52,6 @@ Updated 2026-12-10T08:07:59Z by runner 01f098ba5cdc (actions).
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | QUEUED | 1 | 63 min | 09:27Z |  |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | done | 3 | 58 min | 09:21Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
 | T970 | Sentinel journey seams and strict checkpoint inventory | done | 5 | 113 min | 09:11Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
-| T532 | Journeys J1 and J2 full variants, keyboard-only | check_failed | 3 | 79 min | 08:08Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -107,7 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - lane 2: T982 (lease until 2026-12-10T10:54:28Z)
 - lane 3: T709 (lease until 2026-12-10T10:36:26Z)
 - lane 4: T806 (lease until 2026-12-10T11:04:28Z)
-- lane 5: T296 (lease until 2026-12-10T10:37:20Z)
+- lane 5: T296 (lease until 2026-12-10T11:08:44Z)
 
 ## Last usage reading
 - {"task": "T842", "at": "2026-12-10T08:00:53Z", "cache_creation_input_tokens": 46884, "input_tokens": 41, "cache_read_input_tokens": 621821, "output_tokens": 7156}

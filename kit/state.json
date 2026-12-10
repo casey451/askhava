@@ -42882,6 +42882,11 @@
      "at": "2026-12-10T07:37:20Z",
      "attempt": 2,
      "note": "T296 review: diff read, running askhava-ai tests"
+    },
+    {
+     "at": "2026-12-10T08:08:44Z",
+     "attempt": 2,
+     "note": "hand-in; done: worker+reviewer approved; next: --after smoke verdict; tests: askhava-ai 39 pass; turns: 8"
     }
    ],
    "history": [
@@ -170418,7 +170423,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T08:07:59Z",
+ "updated_at": "2026-12-10T08:08:45Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -170516,7 +170521,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "01f098ba5cdc94a75d0b3811019ae824fbbd7a62",
+ "runner_sha": "cdeae65c06f9ea38a6cfd5fe7a111f3f343e8a09",
  "starter": "actions",
  "smoke_runs": [
   {
