@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T07:50:53Z by runner 01f098ba5cdc (actions).
+Updated 2026-12-10T07:51:14Z by runner 1cc1e03940da (actions).
 
 **Building: T842 in progress since 07:27Z; 841 of 979 done; week 75% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 841 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T842 claimed 07:27Z, lease until 10:36Z; lane 2: T982 claimed 07:50Z, lease until 10:50Z; lane 3: T709 claimed 07:16Z, lease until 10:36Z; lane 4: T806 claimed 07:26Z, lease until 10:49Z; lane 5: T296 claimed 07:29Z, lease until 10:37Z
+- **Lane:** lane 1: T842 claimed 07:27Z, lease until 10:36Z; lane 2: T982 claimed 07:50Z, lease until 10:50Z; lane 3: T709 claimed 07:16Z, lease until 10:36Z; lane 4: T806 claimed 07:26Z, lease until 10:51Z; lane 5: T296 claimed 07:29Z, lease until 10:37Z
 - **Week:** 75% used, 41.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:49Z, 1 min before this update
+- **Last run:** 07:50Z, 0 min before this update
 - **Keeper:** last ran 07:38Z, next wake 10:39Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-10T07:50:53Z by runner 01f098ba5cdc (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T533 (since 2026-12-09T20:46:02Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239, 268) and dropping freshRoc's long jump; unproven.
 - PLAN GAP T809 (since 2026-12-10T04:37:25Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CON-025 WEB-006 WEB-014 AI-026, owner T594), so the reorder T809 asks for fails it. Smallest plan change: give T809 that file and change only that check to english < spanish < adult (title: English consent text, Spanish draft, ...), logged under D-7035. Reviewer confirmed: tests/e2e/web_chat.spec.ts:117-122, app/site/templates/request.html:48 and :52; T809 owns only request.html in kit/tasks.json.
-- Strict plan check red: 6 problem(s) on tasks still to run (+64 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+65 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -106,7 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - T842 (lease until 2026-12-10T10:36:11Z)
 - lane 2: T982 (lease until 2026-12-10T10:50:33Z)
 - lane 3: T709 (lease until 2026-12-10T10:36:26Z)
-- lane 4: T806 (lease until 2026-12-10T10:49:43Z)
+- lane 4: T806 (lease until 2026-12-10T10:51:14Z)
 - lane 5: T296 (lease until 2026-12-10T10:37:20Z)
 
 ## Last usage reading

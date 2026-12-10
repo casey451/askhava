@@ -159329,6 +159329,11 @@
      "at": "2026-12-10T07:49:43Z",
      "attempt": 2,
      "note": "T806 review: testing B3 dl grid overflow with long unbroken values"
+    },
+    {
+     "at": "2026-12-10T07:51:14Z",
+     "attempt": 2,
+     "note": "fix B3 overflow; done: minmax(0, auto) committed, verified 768/900/1440; next: ally specs, prehandin; tests: not run; turns: 8"
     }
    ],
    "reason": null,
@@ -170387,7 +170392,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T07:50:53Z",
+ "updated_at": "2026-12-10T07:51:14Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -170485,7 +170490,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "01f098ba5cdc94a75d0b3811019ae824fbbd7a62",
+ "runner_sha": "1cc1e03940da9b6a46a0f972511da571a16f4468",
  "starter": "actions",
  "smoke_runs": [
   {
