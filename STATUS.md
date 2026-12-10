@@ -1,13 +1,13 @@
 # Ask Hava build status
 
-Updated 2026-12-10T07:28:48Z by runner 4e8b206d80c3 (actions).
+Updated 2026-12-10T07:29:35Z by runner 4b4ff50092c1 (actions).
 
 **Building: T842 in progress since 07:27Z; 840 of 979 done; week 75% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 840 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T842 claimed 07:27Z, lease until 10:28Z; lane 3: T709 claimed 07:16Z, lease until 10:17Z; lane 4: T806 claimed 07:26Z, lease until 10:27Z
-- **Week:** 75% used, 42.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Lane:** lane 1: T842 claimed 07:27Z, lease until 10:28Z; lane 3: T709 claimed 07:16Z, lease until 10:17Z; lane 4: T806 claimed 07:26Z, lease until 10:27Z; lane 5: T296 claimed 07:29Z, lease until 10:29Z
+- **Week:** 75% used, 42.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 07:28Z, 0 min before this update
 - **Keeper:** last ran 06:51Z, next wake 07:11Z
 
@@ -88,7 +88,7 @@ Updated 2026-12-10T07:28:48Z by runner 4e8b206d80c3 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-10T06:51:14Z (week)): week: 151.1M used, 42.9M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-27T06:20:34Z.
+- Pacing (session_reading 2026-12-10T06:51:14Z (week)): week: 151.4M used, 42.6M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-27T06:22:05Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -106,6 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - T842 (lease until 2026-12-10T10:28:47Z)
 - lane 3: T709 (lease until 2026-12-10T10:17:57Z)
 - lane 4: T806 (lease until 2026-12-10T10:27:05Z)
+- lane 5: T296 (lease until 2026-12-10T10:29:16Z)
 
 ## Last usage reading
 - {"task": "T934", "at": "2026-12-10T06:48:39Z", "input_tokens": 197, "output_tokens": 53525, "cache_creation_input_tokens": 213560, "cache_read_input_tokens": 4961120}
