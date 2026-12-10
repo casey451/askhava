@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T11:43:04Z by runner 2b30e67479e4 (actions).
+Updated 2026-12-10T11:45:12Z by runner 40d8305cf789 (actions).
 
 **Building: T807 in progress since 11:11Z; 845 of 979 done; week 77% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 845 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 4: T807 claimed 11:11Z, lease until 14:18Z
+- **Lane:** lane 4: T807 claimed 11:11Z, lease until 14:45Z
 - **Week:** 77% used, 39.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:42Z, 0 min before this update
+- **Last run:** 11:43Z, 2 min before this update
 - **Keeper:** last ran 11:42Z, next wake 14:20Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-10T11:43:04Z by runner 2b30e67479e4 (actions).
 - PLAN GAP T818 (since 2026-12-10T11:42:00Z, no attempt used; a plan change fixes it): T818: dependency T709 is DONE but its owned file tests/integration/tests/license_check_clock.rs is not on main
 - PLAN GAP T968 (since 2026-12-10T11:42:00Z, no attempt used; a plan change fixes it): T968: dependency T709 is DONE but its owned file tests/integration/tests/license_check_clock.rs is not on main
 - PLAN GAP T809 (since 2026-12-10T04:37:25Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CON-025 WEB-006 WEB-014 AI-026, owner T594), so the reorder T809 asks for fails it. Smallest plan change: give T809 that file and change only that check to english < spanish < adult (title: English consent text, Spanish draft, ...), logged under D-7035. Reviewer confirmed: tests/e2e/web_chat.spec.ts:117-122, app/site/templates/request.html:48 and :52; T809 owns only request.html in kit/tasks.json.
-- Strict plan check red: 6 problem(s) on tasks still to run (+66 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+67 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -104,7 +104,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 4: T807 (lease until 2026-12-10T14:18:27Z)
+- lane 4: T807 (lease until 2026-12-10T14:45:12Z)
 
 ## Last usage reading
 - {"task": "T808", "at": "2026-12-10T11:13:41Z", "output_tokens": 17841, "cache_read_input_tokens": 2392184, "input_tokens": 100, "cache_creation_input_tokens": 96812}
