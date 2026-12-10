@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T20:50:45Z by runner 3358f444660e (actions).
+Updated 2026-12-10T20:51:01Z by runner 3358f444660e (actions).
 
 **Building: T533 in progress since 20:08Z; 851 of 981 done; week 5% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 851 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T533 claimed 20:08Z, lease until 23:31Z; lane 2: T818 claimed 19:51Z, lease until 23:14Z; lane 3: T968 claimed 20:31Z, lease until 23:44Z
+- **Lane:** lane 1: T533 claimed 20:08Z, lease until 23:31Z; lane 3: T968 claimed 20:31Z, lease until 23:44Z
 - **Week:** 5% used, 182.3M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:44Z, 5 min before this update
+- **Last run:** 20:44Z, 6 min before this update
 - **Keeper:** last ran 19:26Z, next wake 19:46Z
 
 ## Needs attention
@@ -18,13 +18,14 @@ Updated 2026-12-10T20:50:45Z by runner 3358f444660e (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | MERGE_PENDING | 2 | 59 min | 20:50Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
 | T298 | adapters: the AI endpoint settings and the real Claude clien | MERGE_PENDING | 1 | 66 min | 17:07Z |  |
 | T631 | tests (harness): auto-confirm's signed-in business gets an A | MERGE_PENDING | 1 | 44 min | 17:04Z |  |
 | T987 | Owner digest: prevent unintended acknowledgment (O07) | done | 2 | 66 min | 15:03Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T845 | journey_proof: bare 7 digits only on digit boundaries, so re | done | 1 | 46 min | 14:42Z |  |
 | T844 | j1_full_variants: seed the urgent-case candidate after dayti | done | 1 | 34 min | 14:29Z |  |
 | T807 | Portal job page and homeowner home: the main action is the b | done | 1 | 72 min | 12:23Z |  |
-| T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | BLOCKED | 1 | 1 min | 11:56Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
+| T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | BLOCKED | 1 | 1 min | 11:56Z |  |
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | done | 2 | 63 min | 11:13Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T987 | Owner digest: prevent unintended acknowledgment (O07) | check_failed | 1 | 78 min | 11:04Z |  |
 | T982 | Owner CSV: fresh factor before export (O01) | done | 2 | 62 min | 10:40Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
@@ -99,8 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T533 (lease until 2026-12-10T23:31:55Z)
-- lane 2: T818 (lease until 2026-12-10T23:14:15Z)
 - lane 3: T968 (lease until 2026-12-10T23:44:36Z)
 
 ## Last usage reading
-- {"task": "T298", "at": "2026-12-10T17:07:33Z", "cache_read_input_tokens": 1048764, "input_tokens": 56, "cache_creation_input_tokens": 96539, "output_tokens": 14254}
+- {"task": "T818", "at": "2026-12-10T20:50:44Z", "cache_creation_input_tokens": 64284, "cache_read_input_tokens": 1155875, "input_tokens": 73, "output_tokens": 11375}
