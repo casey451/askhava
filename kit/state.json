@@ -158821,6 +158821,11 @@
      "at": "2026-12-10T03:23:51Z",
      "attempt": 2,
      "note": "prehandin; done: 2 commits, workspace tests ok; next: e2e_late finish, prehandin, ally; tests: late 4/4 so far; turns: 62"
+    },
+    {
+     "at": "2026-12-10T03:34:02Z",
+     "attempt": 2,
+     "note": "worker returned; done: T709 committed; next: suites then review; tests: worker reports green; turns: n/a"
     }
    ],
    "last_failure": "Worker reported PLAN GAP: with record_lookup setting checked_at = now, two older tests fail: daily_license_lists.rs (td_lic_28_a..., :249, wall-time seeded check_license row at :146 sorts ahead of past-clock lookups) and license_lookup_failures.rs (:264, two lookups at the same now tie on checked_at, id DESC is a random UUID). The reviewer did not confirm the gap: both tests are not owned, but a fix exists in owned code. Store checked_at as GREATEST(now, clock_timestamp()) in record_lookup and check_license_at (service.rs, regenerate .sqlx), so a past clock gets database time as on main and a clock 25h ahead gets now. Log the departure from step (2)'s wording in docs/decisions.md and do not edit either test. The worker's uncommitted work is at /tmp/T709-wip.patch (may be gone on a new runner).",
@@ -169394,7 +169399,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T03:33:10Z",
+ "updated_at": "2026-12-10T03:34:02Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -169492,7 +169497,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "69d581cf01b2c68b190bfebd6d140fea895f2e44",
+ "runner_sha": "5ccce82158ca2c56efca3125ce5d745b4c30061c",
  "starter": "actions",
  "smoke_runs": [
   {
