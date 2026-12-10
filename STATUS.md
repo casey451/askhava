@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T01:32:38Z by runner 215005ff8931 (actions).
+Updated 2026-12-10T01:40:48Z by runner 215005ff8931 (actions).
 
 **Idle since 01:29Z; 838 of 973 done; week 69% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-10T01:32:38Z by runner 215005ff8931 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 01:29Z (no task in progress)
 - **Week:** 69% used, 59.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:32Z, 0 min before this update
+- **Last run:** 01:40Z, 0 min before this update
 - **Keeper:** last ran 01:30Z, next wake 01:50Z
 
 ## Needs attention
@@ -53,7 +53,6 @@ Updated 2026-12-10T01:32:38Z by runner 215005ff8931 (actions).
 | T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | done | 2 | 53 min | 03:09Z | Ci: failure; Checks: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / │   │       ├──  |
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 2 | 57 min | 02:46Z |  |
 | T693 | calls, picks, intake: the who's-calling and missed-call text | done | 1 | 92 min | 01:45Z |  |
-| T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 2 | 9 min | 01:38Z |  |
 
 ### Plan and harness merges on main
 - none
