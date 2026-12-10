@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T11:07:48Z by runner 2140c8b3d3ed (actions).
+Updated 2026-12-10T11:11:23Z by runner 2b30e67479e4 (actions).
 
-**Building: T808 in progress since 10:10Z; 844 of 979 done; week 77% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T807 in progress since 11:11Z; 844 of 979 done; week 77% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 844 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 5: T808 claimed 10:10Z, lease until 14:00Z
-- **Week:** 77% used, 40.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:07Z, 0 min before this update
+- **Lane:** lane 4: T807 claimed 11:11Z, lease until 14:11Z; lane 5: T808 claimed 10:10Z, lease until 14:00Z
+- **Week:** 77% used, 39.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 11:07Z, 3 min before this update
 - **Keeper:** last ran 11:07Z, next wake 11:27Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-10T11:07:48Z by runner 2140c8b3d3ed (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T533 (since 2026-12-09T20:46:02Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239, 268) and dropping freshRoc's long jump; unproven.
 - PLAN GAP T809 (since 2026-12-10T04:37:25Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CON-025 WEB-006 WEB-014 AI-026, owner T594), so the reorder T809 asks for fails it. Smallest plan change: give T809 that file and change only that check to english < spanish < adult (title: English consent text, Spanish draft, ...), logged under D-7035. Reviewer confirmed: tests/e2e/web_chat.spec.ts:117-122, app/site/templates/request.html:48 and :52; T809 owns only request.html in kit/tasks.json.
-- Strict plan check red: 6 problem(s) on tasks still to run (+64 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+66 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -87,7 +87,7 @@ Updated 2026-12-10T11:07:48Z by runner 2140c8b3d3ed (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-10T09:58:26Z (week)): week: 153.3M used, 40.7M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-27T07:21:56Z.
+- Pacing (session_reading 2026-12-10T11:07:21Z (week)): week: 154.7M used, 39.3M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-27T08:30:41Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -103,6 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 4: T807 (lease until 2026-12-10T14:11:03Z)
 - lane 5: T808 (lease until 2026-12-10T14:00:17Z)
 
 ## Last usage reading
