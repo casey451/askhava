@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-10T14:42:33Z by runner a992a9960c00 (actions).
+Updated 2026-12-10T14:42:48Z by runner a992a9960c00 (actions).
 
 **Building: T987 in progress since 13:56Z; 846 of 981 done; week 79% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 846 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T987 claimed 13:56Z, lease until 17:23Z; lane 3: T845 claimed 13:55Z, lease until 17:36Z
+- **Lane:** lane 2: T987 claimed 13:56Z, lease until 17:23Z
 - **Week:** 79% used, 37.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 14:40Z, 2 min before this update
 - **Keeper:** last ran 14:39Z, next wake 17:25Z
@@ -18,6 +18,7 @@ Updated 2026-12-10T14:42:33Z by runner a992a9960c00 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T845 | journey_proof: bare 7 digits only on digit boundaries, so re | MERGE_PENDING | 1 | 46 min | 14:42Z |  |
 | T844 | j1_full_variants: seed the urgent-case candidate after dayti | MERGE_PENDING | 1 | 34 min | 14:29Z |  |
 | T807 | Portal job page and homeowner home: the main action is the b | MERGE_PENDING | 1 | 72 min | 12:23Z |  |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | BLOCKED | 1 | 1 min | 11:56Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
@@ -99,7 +100,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T987 (lease until 2026-12-10T17:23:19Z)
-- lane 3: T845 (lease until 2026-12-10T17:36:29Z)
 
 ## Last usage reading
-- {"task": "T844", "at": "2026-12-10T14:29:49Z", "cache_creation_input_tokens": 66212, "output_tokens": 11407, "cache_read_input_tokens": 971076, "input_tokens": 60}
+- {"task": "T845", "at": "2026-12-10T14:42:30Z", "input_tokens": 52, "cache_read_input_tokens": 859665, "output_tokens": 15076, "cache_creation_input_tokens": 65925}
