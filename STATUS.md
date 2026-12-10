@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T14:03:13Z by runner a992a9960c00 (actions).
+Updated 2026-12-10T14:04:17Z by runner 0f4b31611da9 (actions).
 
 **Building: T844 in progress since 13:55Z; 846 of 981 done; week 78% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 846 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T844 claimed 13:55Z, lease until 17:02Z; lane 2: T987 claimed 13:56Z, lease until 16:57Z; lane 3: T845 claimed 13:55Z, lease until 17:03Z
+- **Lane:** lane 1: T844 claimed 13:55Z, lease until 17:04Z; lane 2: T987 claimed 13:56Z, lease until 16:57Z; lane 3: T845 claimed 13:55Z, lease until 17:03Z
 - **Week:** 78% used, 37.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:03Z, 0 min before this update
+- **Last run:** 14:03Z, 1 min before this update
 - **Keeper:** last ran 13:27Z, next wake 13:47Z
 
 ## Needs attention
@@ -49,7 +49,6 @@ Updated 2026-12-10T14:03:13Z by runner a992a9960c00 (actions).
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 3 | 39 min | 20:46Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 | T697 | Ci's E2e job gets 120 minutes, so the sentinel and web-and-e | done | 1 | 44 min | 14:47Z |  |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | done | 4 | 71 min | 14:44Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
-| T696 | Sentinel helper (harness): a checkpoint accepts an idle keye | done | 1 | 68 min | 14:04Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -100,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T844 (lease until 2026-12-10T17:02:55Z)
+- T844 (lease until 2026-12-10T17:04:17Z)
 - lane 2: T987 (lease until 2026-12-10T16:57:58Z)
 - lane 3: T845 (lease until 2026-12-10T17:03:06Z)
 
