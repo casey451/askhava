@@ -65,7 +65,7 @@
 {% else if c.withdrawn() %}<p id="quote-controls-line">You withdrew your quote. You can send a new one until the homeowner picks one.</p>
 <p><a id="edit-quote" href="{{ c.edit_link }}">Send a new quote</a></p>
 {% else if c.not_sent() %}<p id="quote-controls-line">You haven't quoted this job yet.</p>
-<p><a id="edit-quote" href="{{ c.edit_link }}">Send a quote</a></p>
+<p><a id="edit-quote" class="button" href="{{ c.edit_link }}">Send a quote</a></p>
 {% else %}<p id="quote-controls-line">The homeowner has picked a quote, so you can't change or withdraw yours now.</p>
 {% endif %}{% endif %}
 {% if !p.answers.is_empty() %}<h2>What the homeowner told us</h2>
