@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T05:06:32Z by runner a3d86700aa54 (actions).
+Updated 2026-12-10T05:06:58Z by runner a3d86700aa54 (actions).
 
 **Building: T806 in progress since 04:24Z; 840 of 979 done; week 73% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -102,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T806 (lease until 2026-12-10T08:06:32Z)
+- lane 2: T806 (lease until 2026-12-10T08:06:58Z)
 - lane 3: T842 (lease until 2026-12-10T08:05:17Z)
 - lane 4: T808 (lease until 2026-12-10T07:38:20Z)
 
