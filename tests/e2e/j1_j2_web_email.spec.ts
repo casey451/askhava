@@ -11,7 +11,7 @@ import * as j2 from "./j2_full";
 import { mail, openBusiness, fillQuote, pathFrom, jobOf, type Candidate, type Journey, type Driver } from "./j1_full";
 import { AxeBuilder } from "@axe-core/playwright";
 import { createDecipheriv, randomUUID } from "node:crypto";
-import { captureLog, logBoundary, proveJourney, type Capture, type Expected, type Observed, type Sentinel, type Stage, type Surface } from "./journey_proof";
+import { captureLog, logBoundary, proveJourney, type Capture, type Expected, type Observed, type ProofOptions, type Sentinel, type Stage, type Surface } from "./journey_proof";
 import { keyedSecrets } from "./webserver";
 import { callsTo, closing, standInCharges, RECORD_PHONE, STAND_IN } from "./j2";
 
@@ -44,7 +44,7 @@ async function scanDocuments(page: Page): Promise<() => Promise<void>> {
     });
   });
   page.on("response", (r) => {
-    if (r.url().startsWith(BASE) && r.request().isNavigationRequest() && r.request().frame() === page.mainFrame() && r.status() === 200 && (r.headers()["content-type"] ?? "").includes("text/html")) navigations += 1;
+    if (r.url().startsWith(BASE) && r.request().isNavigationRequest() && r.request().frame() === page.mainFrame() && (r.status() < 300 || r.status() >= 400) && (r.headers()["content-type"] ?? "").includes("text/html")) navigations += 1;
   });
   return async () => {
     expect(navigations).toBeGreaterThan(0);
@@ -197,7 +197,6 @@ async function webIntake(j: Journey, hvac: boolean, email: string): Promise<void
   await expect.poll(() => psql(`SELECT count(*) FROM quotes.job_card WHERE job_id='${j.job}'`), { timeout: 30_000 }).toBe(hvac ? "2" : "1");
   expect(psql(`SELECT count(*) FROM messaging.outbox WHERE recipient_id='${j.contact}'`)).toBe("0");
 }
-
 /** Delivered cards and job-bound digest links; no manufactured URL or quote. */
 async function quoteByPortal(j: Journey, email: string, hvac: boolean): Promise<void> {
   const eligible = hvac ? j.businesses.slice(0, 2) : j.businesses.slice(0, 1);
@@ -225,7 +224,6 @@ async function quoteByPortal(j: Journey, email: string, hvac: boolean): Promise<
   expect(update.to).toContain(email);
   j.path = pathFrom(update.text + " " + update.html, /\/q\/[0-9a-f]+/);
 }
-
 interface Attempt { operation: string; channel: string }
 async function attempts(to: string): Promise<Attempt[]> {
   const response = await fetch(`${STAND_IN}/_stand_in/twilio/verify/attempts?to=${encodeURIComponent(to)}`);
@@ -234,7 +232,6 @@ async function attempts(to: string): Promise<Attempt[]> {
   expect(Array.isArray(result.attempts)).toBe(true);
   return result.attempts;
 }
-
 /** D-6927 (e): issuing a quote link revokes the older one (`app/jobs/src/quote_token.rs:5`): her newest delivered link, read just before use. */
 async function newestQuoteLink(j: Journey, email: string): Promise<string> {
   const pending = `SELECT count(*) FROM messaging.email_outbox WHERE status IN ('queued','sending') AND '${j.job}'=ANY(subject_ids)`;
@@ -249,14 +246,23 @@ async function newestQuoteLink(j: Journey, email: string): Promise<string> {
   if (!newest) throw new Error("no delivered quote link");
   return pathFrom(newest.text + " " + newest.html, /\/q\/[0-9a-f]+/);
 }
-
+/** D-7094: a re-issue while the emails drain revokes the link just read (bare 404, SEC-037): re-read the newest, at most 4 times, each retry logged; a 404 never passes. */
+async function openQuote(j: Journey, email: string): Promise<void> {
+  for (let tries = 1, dead = ""; ; tries += 1) {
+    if (dead) await expect.poll(() => newestQuoteLink(j, email), { timeout: 90_000, message: "a newer delivered quote link" }).not.toBe(dead);
+    j.path = await newestQuoteLink(j, email);
+    const status = (await j.page.goto(BASE + j.path))?.status();
+    if (status !== 404 || tries === 4) { expect(status, `quote link ${j.path}`).toBe(200); return; }
+    dead = j.path;
+    test.info().annotations.push({ type: "D-7094 retry", description: `${j.path} answered 404; re-reading the newest delivered link (${String(tries)})` });
+  }
+}
 /** PICK-029: a new email Verify start, wrong code refused, right code binds the actual pick. */
 async function emailPick(j: Journey, email: string, n: number): Promise<void> {
   const p = j.page;
   const phoneBefore = await attempts(j.from), emailBefore = await attempts(email);
   await p.context().clearCookies();
-  j.path = await newestQuoteLink(j, email);
-  await p.goto(BASE + j.path);
+  await openQuote(j, email);
   const button = p.getByRole("button", { name: `Pick #${String(n)}` });
   await DRIVE.press(button);
   await expect(p.locator("#share")).not.toBeChecked();
@@ -292,7 +298,6 @@ async function emailPick(j: Journey, email: string, n: number): Promise<void> {
   expect(newAttempts.every((a) => a.channel === "email")).toBe(true);
 }
 
-
 /** T955 web-and-email proof state: run-local log boundaries and the journey's own request-ID marker. */
 interface Proof { web: ReturnType<typeof logBoundary>; worker: ReturnType<typeof logBoundary>; trace: string; email: string; captures: Capture[] }
 const proofs = new WeakMap<Journey, Proof>();
@@ -326,12 +331,14 @@ function dump(p: Proof, j: Journey, stage: Stage): Capture {
   expect(out.status).toBe(0);
   return bytes(p, "database", stage, out.stdout, j.job);
 }
+/** A task of this journey: the job's own tasks, or the pick's (the release notice names the pick, not the job). */
+function ofJob(j: Journey): string { return `(payload->>'job'='${j.job}' OR payload->>'pick'='${j.pick}')`; }
 /**
  * The worker log's real range; its marker is the run line of a finished task of this job. D-6923: the keyed
  * web binary logs no line in a web page's request span, so that log has no journey marker (residual T958).
  */
 function logs(p: Proof, j: Journey, stage: Stage, kind: string): Capture[] {
-  const row = psql(`SELECT id || '|' || kind FROM core.task WHERE payload->>'job'='${j.job}' AND kind='${kind}' AND done_at IS NOT NULL ORDER BY id DESC LIMIT 1`);
+  const row = psql(`SELECT id || '|' || kind FROM core.task WHERE ${ofJob(j)} AND kind='${kind}' AND done_at IS NOT NULL ORDER BY id DESC LIMIT 1`);
   const [id = "", k = ""] = row.split("|");
   expect(id, "the journey's task ran").toMatch(/^\d+$/);
   const worker = captureLog("worker", p.worker, stage, `"task":${id},"kind":"${k}"`);
@@ -363,6 +370,8 @@ function webLogClean(j: Journey): void {
   expect(leaks(text), "keyed-web log holds no homeowner detail").toEqual([]);
   expect(leaks(`${text}\n{"msg":"planted","detail":"${details.join(" ")}"}`), "planted line").toEqual(details);
 }
+/** D-6923: the keyed-web log has no journey marker in web-and-email journeys; its positive capture is narrowed (residual T958). */
+const WEB_EMAIL: ProofOptions = { narrowed: ["webLog"] };
 /** Positive first, then the planted controls: each collected surface must fail when a phone or email is planted. */
 function planted(fake: Sentinel, run: string, want: Expected, got: Observed): void {
   const local = fake.phone.slice(2);
@@ -371,7 +380,7 @@ function planted(fake: Sentinel, run: string, want: Expected, got: Observed): vo
     for (const target of got.captures.filter((c) => c.stage === "preRelease")) {
       const text = `${target.text}\n${value}`;
       const bad = { ...target, text, end: target.start + Buffer.byteLength(text) };
-      expect(() => { proveJourney(fake, run, want, { ...got, captures: got.captures.map((c) => c === target ? bad : c) }); }).toThrow(`sentinel leak on ${target.surface}`);
+      expect(() => { proveJourney(fake, run, want, { ...got, captures: got.captures.map((c) => c === target ? bad : c) }, WEB_EMAIL); }).toThrow(`sentinel leak on ${target.surface}`);
     }
   }
 }
@@ -388,7 +397,7 @@ async function webProof(j: Journey, selected: Candidate, stage: Stage): Promise<
   p.captures.push(dump(p, j, stage));
   p.captures.push(bytes(p, "businessMessage", stage, mails, confirmed, { authorizedRelease: true, recipient: selected.id }));
   for (const o of others) p.captures.push(bytes(p, "businessMessage", stage, JSON.stringify(await j.control.sentEmails({ to: o.email })), lost, { recipient: o.id }));
-  await expect.poll(() => psql(`SELECT count(*) FROM core.task WHERE payload->>'job'='${j.job}' AND kind='messaging.business_notice' AND done_at IS NOT NULL`)).not.toBe("0");
+  await expect.poll(() => psql(`SELECT count(*) FROM core.task WHERE payload->>'pick'='${j.pick}' AND kind='messaging.business_notice' AND done_at IS NOT NULL`)).not.toBe("0");
   p.captures.push(...logs(p, j, stage, "messaging.business_notice"));
   const moves = psql(`SELECT from_status || '|' || to_status FROM jobs.status_history WHERE job_id='${j.job}' ORDER BY id`).split("\n");
   const audited = psql(`SELECT from_status || '|' || to_status FROM ops.audit_log WHERE subject_kind='jobs.job' AND subject_id='${j.job}' AND action='status_changed' ORDER BY id`).split("\n");
@@ -405,7 +414,7 @@ async function webProof(j: Journey, selected: Candidate, stage: Stage): Promise<
   const vault: Sentinel = { name: vaultValue(j, "name"), phone: vaultValue(j, "phone"), address: vaultValue(j, "address"), email: p.email };
   const got: Observed = { outcome: psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`) === "connected" ? "paid" : "notReached",
     notices, provider, ledger, releases, audits: audits(audited), run: p.web.run, vault, captures: p.captures };
-  proveJourney(fake, p.web.run, want, got);
+  proveJourney(fake, p.web.run, want, got, WEB_EMAIL);
   planted(fake, p.web.run, want, got);
 }
 
@@ -464,7 +473,6 @@ async function hold(j: Journey): Promise<void> {
   expect(due).not.toBe("");
   if (await action(j, "hold")) expect(psql(`SELECT count(*) FROM picks.pick WHERE id='${j.pick}' AND confirm_due>'${due}'`)).toBe("1");
 }
-
 /** Business controls run after payment so they cannot invalidate the paid pick. */
 async function availability(j: Journey): Promise<void> {
   const b = j.selected;
@@ -473,7 +481,6 @@ async function availability(j: Journey): Promise<void> {
   if (await action(j, "busy", "1")) expect(psql(`SELECT count(*) FROM businesses.business WHERE id='${b.id}' AND busy_until IS NOT NULL`)).toBe("1");
   if (await action(j, "pause")) expect(psql(`SELECT status FROM businesses.business WHERE id='${b.id}'`)).toBe("paused");
 }
-
 /** Carrier count includes only new records; scoped checks cover all participants. */
 interface TextBaseline { count: number; queued: string }
 const queuedIds = (): string => psql("SELECT coalesce(string_agg(id::text, '|' ORDER BY id), '') FROM messaging.outbox");
@@ -512,11 +519,9 @@ async function startCount(j: Journey): Promise<TextBaseline> {
   await expect.poll(() => psql("SELECT count(*) FROM messaging.outbox WHERE status::text IN ('queued','pending','sending')"), { timeout: 90_000 }).toBe("0");
   return { count: (await j.control.sentTexts()).length, queued: queuedIds() };
 }
-
 test.setTimeout(1_500_000);
 let changedMode = false;
 test.afterAll(async ({ browser }) => { if (changedMode && mode() !== "true|sms") await channel(browser, false); });
-
 test("D-4258 exact closed scan list", () => {
   const source = readFileSync("tests/a11y/pick_forms.spec.ts", "utf8");
   const list = /for \(const asked of (\[[^\n]+?\])\)/.exec(source)?.[1];
