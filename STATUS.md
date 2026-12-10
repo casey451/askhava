@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-10T06:48:41Z by runner e28c5c0e5a0e (actions).
+Updated 2026-12-10T06:48:57Z by runner e28c5c0e5a0e (actions).
 
-**Building: T934 in progress since 05:21Z; 840 of 979 done; week 75% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 06:48Z; 840 of 979 done; week 75% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 840 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T934 claimed 05:21Z, lease until 09:10Z
+- **Lane:** idle since 06:48Z (no task in progress)
 - **Week:** 75% used, 44.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 06:20Z, 28 min before this update
 - **Keeper:** last ran 06:19Z, next wake 09:12Z
@@ -22,6 +22,7 @@ Updated 2026-12-10T06:48:41Z by runner e28c5c0e5a0e (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T934 | intake: the own-age stop stops purging adults on non-age num | MERGE_PENDING | 1 | 86 min | 06:48Z |  |
 | T296 | ai: a 3-second reply budget for AI calls a homeowner's reply | MERGE_PENDING | 1 | 49 min | 06:07Z |  |
 | T842 | j1_full: J2's cardDay guard before importRoc so the open-car | MERGE_PENDING | 1 | 47 min | 05:52Z |  |
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | MERGE_PENDING | 1 | 72 min | 05:47Z |  |
@@ -105,7 +106,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T934 (lease until 2026-12-10T09:10:22Z)
 
 ## Last usage reading
-- {"task": "T296", "at": "2026-12-10T06:07:29Z", "cache_read_input_tokens": 1923582, "cache_creation_input_tokens": 95378, "output_tokens": 16741, "input_tokens": 86}
+- {"task": "T934", "at": "2026-12-10T06:48:39Z", "input_tokens": 197, "output_tokens": 53525, "cache_creation_input_tokens": 213560, "cache_read_input_tokens": 4961120}
