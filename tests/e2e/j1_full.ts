@@ -151,6 +151,16 @@ export async function daytime(control: Control): Promise<void> {
   const minute = ((date.getUTCHours() + 17) % 24) * 60 + date.getUTCMinutes();
   if (minute < 480 || minute >= 1200) await control.advanceClock(((510 - minute + 1440) % 1440) * 60);
 }
+/**
+ * CARD-022, as J2's `cardDay`: the ROC run's slot (the next hour) sends the cards, and a card sent
+ * from 5 p.m. to about 6 p.m. Arizona has under MIN_LEFT (1 hour) at the next 5 p.m. slot, so
+ * `digestSlot` finds no open-cards email; from 4 p.m. on, move to the next 8:30 a.m. first.
+ */
+async function cardDay(control: Control): Promise<void> {
+  const date = new Date(await control.now());
+  const minute = ((date.getUTCHours() + 17) % 24) * 60 + date.getUTCMinutes();
+  if (minute >= 960) await control.advanceClock((510 - minute + 1440) * 60);
+}
 /** Polls a specific queued template, with a positive existence assertion. */
 export async function notice(j: Journey, template: string): Promise<Message> {
   await expect.poll(async () => (await messages(j)).filter((m) => m.template === template).length, { timeout: 30_000 }).toBeGreaterThan(0);
@@ -233,6 +243,7 @@ export async function importRoc(control: Control): Promise<string> {
 /** T222 eligible and ineligible fixture businesses, including sealed mailbox and phone, bound to the imported licences. */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- setup has no browser interaction.
 export async function seedHvac(j: Journey, _drive: Driver = MOUSE): Promise<void> {
+  await cardDay(j.control);
   const day = await importRoc(j.control);
   // D-6849: the ROC run's slot can fall before 8 a.m. Arizona, where QH-005 would hold the card emails.
   await daytime(j.control);
