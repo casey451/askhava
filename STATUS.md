@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-10T01:29:35Z by runner 1eb4f330e1bc (actions).
+Updated 2026-12-10T01:29:49Z by runner 1eb4f330e1bc (actions).
 
-**Building: T969 in progress since 00:39Z; 838 of 973 done; week 68% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 01:29Z; 838 of 973 done; week 68% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 838 of 973 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T969 claimed 00:39Z, lease until 04:16Z
+- **Lane:** idle since 01:29Z (no task in progress)
 - **Week:** 68% used, 59.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 01:26Z, 3 min before this update
 - **Keeper:** last ran 01:01Z, next wake 01:21Z
@@ -20,10 +20,11 @@ Updated 2026-12-10T01:29:35Z by runner 1eb4f330e1bc (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T969 | Privacy sentinel: full J3 and J4 journeys | MERGE_PENDING | 3 | 49 min | 01:29Z | Ci: failure; E2e: failure; Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, ke |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | QUEUED | 1 | 61 min | 00:59Z | Worker reported PLAN GAP: with record_lookup setting checked_at = now, two older tests fail: daily_license_lists.rs (td_ |
 | T703 | journey_proof: proveJourney takes an explicit webLog narrowi | check_failed | 1 | 49 min | 00:35Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 3 | 18 min | 23:37Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
-| T969 | Privacy sentinel: full J3 and J4 journeys | check_failed | 2 | 51 min | 21:48Z | Ci: failure; E2e: failure; Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, ke |
+| T969 | Privacy sentinel: full J3 and J4 journeys | check_failed | 2 | 51 min | 21:48Z |  |
 | T968 | Privacy sentinel: full J2 journey | check_failed | 2 | 55 min | 21:47Z |  |
 | T699 | J1 keyboard journey imports the ROC list before its request, | done | 1 | 38 min | 21:24Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 3 | 39 min | 20:46Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
@@ -104,7 +105,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T969 (lease until 2026-12-10T04:16:04Z)
 
 ## Last usage reading
-- {"task": "T709", "at": "2026-12-10T00:59:58Z", "cache_read_input_tokens": 3961305, "input_tokens": 128, "cache_creation_input_tokens": 118614, "output_tokens": 32984}
+- {"task": "T969", "at": "2026-12-10T01:29:34Z", "cache_read_input_tokens": 840858, "output_tokens": 10239, "cache_creation_input_tokens": 60925, "input_tokens": 52}
