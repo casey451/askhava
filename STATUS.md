@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T01:22:21Z by runner 215005ff8931 (manual).
+Updated 2026-12-10T01:29:35Z by runner 1eb4f330e1bc (actions).
 
 **Building: T969 in progress since 00:39Z; 838 of 973 done; week 68% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-10T01:22:21Z by runner 215005ff8931 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T969 claimed 00:39Z, lease until 04:16Z
 - **Week:** 68% used, 59.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:18Z, 3 min before this update
+- **Last run:** 01:26Z, 3 min before this update
 - **Keeper:** last ran 01:01Z, next wake 01:21Z
 
 ## Needs attention
@@ -53,7 +53,6 @@ Updated 2026-12-10T01:22:21Z by runner 215005ff8931 (manual).
 | T637 | site: the /request transcript reflows at 320px (a long link  | check_failed | 2 | 57 min | 02:46Z |  |
 | T693 | calls, picks, intake: the who's-calling and missed-call text | done | 1 | 92 min | 01:45Z |  |
 | T970 | Sentinel journey seams and strict checkpoint inventory | BLOCKED | 2 | 9 min | 01:38Z |  |
-| T694 | Ci's E2e job and the Ally job get 60 minutes, so the growing | check_failed | 1 | 52 min | 01:24Z |  |
 
 ### Plan and harness merges on main
 - none
