@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T09:38:11Z by runner 2140c8b3d3ed (actions).
+Updated 2026-12-10T09:39:38Z by runner feb5b67cd22a (actions).
 
 **Building: T982 in progress since 09:37Z; 842 of 979 done; week 76% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 842 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T982 claimed 09:37Z, lease until 12:37Z
+- **Lane:** lane 1: T982 claimed 09:37Z, lease until 12:39Z
 - **Week:** 76% used, 42.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:33Z, 4 min before this update
+- **Last run:** 09:38Z, 1 min before this update
 - **Keeper:** last ran 09:18Z, next wake 09:38Z
 
 ## Needs attention
@@ -52,7 +52,6 @@ Updated 2026-12-10T09:38:11Z by runner 2140c8b3d3ed (actions).
 | T637 | site: the /request transcript reflows at 320px (a long link  | BLOCKED | 4 | 42 min | 11:15Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 1 | 37 min | 10:44Z |  |
 | T969 | Privacy sentinel: full J3 and J4 journeys | BLOCKED | 1 | 18 min | 10:26Z |  |
-| T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | BLOCKED | 2 | 3 min | 09:39Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -103,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T982 (lease until 2026-12-10T12:37:43Z)
+- T982 (lease until 2026-12-10T12:39:38Z)
 
 ## Last usage reading
 - {"task": "T982", "at": "2026-12-10T08:56:27Z", "cache_read_input_tokens": 1462235, "output_tokens": 12540, "input_tokens": 73, "cache_creation_input_tokens": 91024}
