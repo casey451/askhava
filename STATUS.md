@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T09:09:15Z by runner 01f098ba5cdc (actions).
+Updated 2026-12-10T09:17:01Z by runner 01f098ba5cdc (actions).
 
 **Idle since 08:56Z; 841 of 979 done; week 76% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-10T09:09:15Z by runner 01f098ba5cdc (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 08:56Z (no task in progress)
 - **Week:** 76% used, 41.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:09Z, 0 min before this update
+- **Last run:** 09:16Z, 0 min before this update
 - **Keeper:** last ran 09:09Z, next wake 09:29Z
 
 ## Needs attention
@@ -55,7 +55,6 @@ Updated 2026-12-10T09:09:15Z by runner 01f098ba5cdc (actions).
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | BLOCKED | 2 | 3 min | 09:39Z |  |
 | T636 | Record the PICK-016 Terms line whenever a LIST or lapse text | QUEUED | 1 | 63 min | 09:27Z |  |
 | T852 | Journey J1 variants: Spanish homeowner and the urgent no-saf | done | 3 | 58 min | 09:21Z | Reviewer after fix round (head 7f458e9f67fb32197546b9387c00f3b11f834bd7) still FINDINGS: / 1. tests/e2e/j1_full_variants |
-| T970 | Sentinel journey seams and strict checkpoint inventory | done | 5 | 113 min | 09:11Z | PLAN GAP: tests/e2e/j4.ts:231 (step1Retries, setFaults twilio suspended): the unchanged J4 sends and shows no Quote link |
 
 ### Plan and harness merges on main
 - none
