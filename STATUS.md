@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T13:40:54Z by runner 6e4594e4307b (actions).
+Updated 2026-12-10T13:47:53Z by runner 6e4594e4307b (actions).
 
 **Idle since 13:07Z; 846 of 981 done; week 78% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-10T13:40:54Z by runner 6e4594e4307b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 13:07Z (no task in progress)
 - **Week:** 78% used, 39.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:31Z, 9 min before this update
+- **Last run:** 13:31Z, 16 min before this update
 - **Keeper:** last ran 13:27Z, next wake 13:47Z
 
 ## Needs attention
@@ -16,8 +16,6 @@ Updated 2026-12-10T13:40:54Z by runner 6e4594e4307b (actions).
 - BLOCKED T818: plan gap reported: PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownership. The portal copy "calling on an {name}" lives in app/portals/src/business_portal.rs:405 (not the owned app/server/src/business_portal.rs, which has no such text) and is pinned by tests/integration/tests/no_business_calls.rs:219. Smallest plan change: replace app/server/src/business_portal.rs with app/portals/src/business_portal.rs and add tests/integration/tests/no_business_calls.rs to T818 scope (5 owned files; raise size budget). Reviewer confirmed with grep -rn 'calling ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T818 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T533 (since 2026-12-09T20:46:02Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239, 268) and dropping freshRoc's long jump; unproven.
-- PLAN GAP T844 (since 2026-12-10T12:17:08Z, no attempt used; a plan change fixes it): T844: prompt kit/prompts/T844.md is missing; run scripts/gen_prompts.py; T844: branch claude/task/T844-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- PLAN GAP T845 (since 2026-12-10T12:17:08Z, no attempt used; a plan change fixes it): T845: prompt kit/prompts/T845.md is missing; run scripts/gen_prompts.py; T845: branch claude/task/T845-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - Strict plan check red: 6 problem(s) on tasks still to run (+70 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
@@ -52,7 +50,6 @@ Updated 2026-12-10T13:40:54Z by runner 6e4594e4307b (actions).
 | T697 | Ci's E2e job gets 120 minutes, so the sentinel and web-and-e | done | 1 | 44 min | 14:47Z |  |
 | T532 | Journeys J1 and J2 full variants, keyboard-only | done | 4 | 71 min | 14:44Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 | T696 | Sentinel helper (harness): a checkpoint accepts an idle keye | done | 1 | 68 min | 14:04Z |  |
-| T637 | site: the /request transcript reflows at 320px (a long link  | done | 5 | 54 min | 13:46Z | Ci: failure; Checks: failure / Checks failed at step: TypeScript checks and npm audit / added 103 packages, and audited  |
 
 ### Plan and harness merges on main
 - none
