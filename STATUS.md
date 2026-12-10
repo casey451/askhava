@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-10T14:29:50Z by runner 0f4b31611da9 (actions).
+Updated 2026-12-10T14:30:03Z by runner 0f4b31611da9 (actions).
 
-**Building: T844 in progress since 13:55Z; 846 of 981 done; week 78% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T987 in progress since 13:56Z; 846 of 981 done; week 78% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 846 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T844 claimed 13:55Z, lease until 17:05Z; lane 2: T987 claimed 13:56Z, lease until 17:23Z; lane 3: T845 claimed 13:55Z, lease until 17:05Z
+- **Lane:** lane 2: T987 claimed 13:56Z, lease until 17:23Z; lane 3: T845 claimed 13:55Z, lease until 17:05Z
 - **Week:** 78% used, 37.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 14:23Z, 6 min before this update
 - **Keeper:** last ran 13:27Z, next wake 13:47Z
@@ -21,6 +21,7 @@ Updated 2026-12-10T14:29:50Z by runner 0f4b31611da9 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T844 | j1_full_variants: seed the urgent-case candidate after dayti | MERGE_PENDING | 1 | 34 min | 14:29Z |  |
 | T807 | Portal job page and homeowner home: the main action is the b | MERGE_PENDING | 1 | 72 min | 12:23Z |  |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | BLOCKED | 1 | 1 min | 11:56Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | MERGE_PENDING | 2 | 63 min | 11:13Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
@@ -99,9 +100,9 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T844 (lease until 2026-12-10T17:05:05Z)
+- nothing
 - lane 2: T987 (lease until 2026-12-10T17:23:19Z)
 - lane 3: T845 (lease until 2026-12-10T17:05:36Z)
 
 ## Last usage reading
-- {"task": "T807", "at": "2026-12-10T12:23:43Z", "output_tokens": 21391, "cache_creation_input_tokens": 99792, "input_tokens": 118, "cache_read_input_tokens": 3566261}
+- {"task": "T844", "at": "2026-12-10T14:29:49Z", "cache_creation_input_tokens": 66212, "output_tokens": 11407, "cache_read_input_tokens": 971076, "input_tokens": 60}
