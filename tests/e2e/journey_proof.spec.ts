@@ -92,6 +92,19 @@ test("M04 missing, truncated, foreign range fails closed", () => {
   expect(() => { proof({ ...got, run: "other-run" }); }).toThrow("foreign run");
 });
 
+test("D-6923 only an explicit webLog narrowing waives that positive capture; scans stay", () => {
+  const got = observed();
+  const noWeb = { ...got, captures: got.captures.filter((row) => row.surface !== "webLog") };
+  expect(() => { proof(noWeb); }).toThrow("missing webLog capture");
+  expect(() => { proveJourney(fake, run, expected(), noWeb, { narrowed: ["webLog"] }); }).not.toThrow();
+  const noWorker = { ...got, captures: got.captures.filter((row) => row.surface !== "workerLog") };
+  expect(() => { proveJourney(fake, run, expected(), noWorker, { narrowed: ["webLog"] }); }).toThrow("missing workerLog capture");
+  const wider = { narrowed: ["workerLog"] } as unknown as Parameters<typeof proveJourney>[4];
+  expect(() => { proveJourney(fake, run, expected(), noWeb, wider); }).toThrow("invalid narrowed surface");
+  expect(() => { proveJourney(fake, run, expected(), plant("webLog", `fake activity ${fake.phone}`), { narrowed: ["webLog"] }); })
+    .toThrow("sentinel leak on webLog");
+});
+
 /** PRIV-020: an authorized post-release business message carrying `text`. */
 function releasedMessage(text: string): Capture {
   return { ...capture("businessMessage", text), stage: "postRelease", authorizedRelease: true, recipient: "fake-release" };
@@ -260,5 +273,15 @@ test("M04 log boundary rejects missing or overflowed scratch", () => {
     if (oldDir === undefined) delete process.env.E2E_PROOF_DIR; else process.env.E2E_PROOF_DIR = oldDir;
     if (oldRun === undefined) delete process.env.E2E_PROOF_RUN; else process.env.E2E_PROOF_RUN = oldRun;
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("D-6873 chance: a request-log timestamp's nanoseconds holding the 7 digits is not a leak", () => {
+  // ops.offdb_stream request rows in core.task.payload carry a 9-digit nanosecond fraction (app/ops/src/api.rs:112).
+  const row = `COPY core.task (id, kind, payload) FROM stdin;\n762\tops.offdb_stream\t{"at": "2026-12-10T10:39:30.555019931Z", "route": "unmatched", "status": 200, "stream": "request"}\n\\.\n`;
+  expect(() => { proof(plant("database", `fake activity\n${row}`)); }).not.toThrow();
+  const hex = Buffer.from("5550199").toString("hex");
+  for (const value of ["5550199", "555-0199", "\t5550199\t", "x5550199y", hex, "85550199", "285550199"]) {
+    expect(() => { proof(plant("database", `fake activity\n${row}${value}`)); }).toThrow("sentinel leak on database");
   }
 });

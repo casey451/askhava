@@ -2,9 +2,10 @@
 //! [`OWNER_DIGEST_ROUTE`] shows T524's [`owner_digest_view`]: the last week's digest as counts and
 //! job or business numbers, the monthly-review flags, the help requests due in the next 4 days
 //! and the week's PROBLEM reply words, read under the owner session's proof only. The owner's
-//! view marks the newest digest row opened (`ops::api::digest_opened`), so OPS-033's reminder
-//! stops; a refused request marks nothing. Signed out, or any other realm, gets the owner door's
-//! 401 with the `/owner/sign-in` link and nothing else. Every answer is `no-store`. No line holds
+//! view marks the newest pre-render digest row opened only after a successful same-origin GET
+//! render (`ops::api::digest_opened`), so OPS-033's reminder stops; other requests mark nothing.
+//! The page is a rolling view, not the email's snapshot. Signed out, or any other realm, gets the
+//! owner door's 401 with the `/owner/sign-in` link and nothing else. Every answer is `no-store`. No line holds
 //! a homeowner contact detail or vault ID (PRIV-028).
 
 use std::sync::Arc;
@@ -15,12 +16,13 @@ use askhava_ops::api::{digest_opened, latest_digest};
 use askhava_privacy::api::{OwnerSessionProof, SessionMint};
 use axum::Router;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::from_fn;
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum_extra::extract::CookieJar;
 use jiff::Timestamp;
+use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::digest_flags::{
@@ -108,9 +110,24 @@ async fn owner_proof(
     }
 }
 
-/// `GET` [`OWNER_DIGEST_ROUTE`] (OPS-030, OPS-033, D-5319): the owner's view, after which the
-/// newest digest row is marked opened.
-async fn show(State(route): State<DigestRoute>, jar: CookieJar) -> Response {
+/// OPS-033, D-5319: only positive same-origin GET metadata with no speculative intent.
+fn may_acknowledge(method: &Method, headers: &HeaderMap) -> bool {
+    let mut sites = headers.get_all("sec-fetch-site").iter();
+    *method == Method::GET
+        && sites.next().is_some_and(|site| site == "same-origin")
+        && sites.next().is_none()
+        && !["sec-purpose", "purpose", "x-purpose", "x-moz"]
+            .iter()
+            .any(|name| headers.contains_key(*name))
+}
+
+/// `GET` [`OWNER_DIGEST_ROUTE`] (OPS-030, OPS-033, D-5319): the rolling owner view.
+async fn show(
+    State(route): State<DigestRoute>,
+    jar: CookieJar,
+    method: Method,
+    headers: HeaderMap,
+) -> Response {
     let now = route.clock.now();
     let Ok(mut db) = route.pool.acquire().await else {
         return failed();
@@ -119,21 +136,36 @@ async fn show(State(route): State<DigestRoute>, jar: CookieJar) -> Response {
         Ok(proof) => proof,
         Err(refused) => return *refused,
     };
-    let view = owner_digest_view(&mut db, proof.as_ref(), now, &route.inputs).await;
-    let Ok(view) = view else {
+    let captured = if may_acknowledge(&method, &headers) {
+        let Ok(latest) = latest_digest(&mut db).await else {
+            return failed();
+        };
+        latest.map(|row| row.id)
+    } else {
+        None
+    };
+    let Ok(view) = owner_digest_view(&mut db, proof.as_ref(), now, &route.inputs).await else {
         return failed();
     };
-    let Ok(latest) = latest_digest(&mut db).await else {
+    finish_render(&mut db, captured, now, page(view).render()).await
+}
+
+/// OPS-030, OPS-033: acknowledge only the captured ID, and only after rendering succeeds.
+async fn finish_render(
+    db: &mut PgConnection,
+    captured: Option<Uuid>,
+    now: Timestamp,
+    rendered: Result<String, askama::Error>,
+) -> Response {
+    let Ok(html) = rendered else {
         return failed();
     };
-    if let Some(row) = latest
-        && digest_opened(&mut db, row.id, now).await.is_err()
+    if let Some(id) = captured
+        && digest_opened(db, id, now).await.is_err()
     {
         return failed();
     }
-    page(view)
-        .render()
-        .map_or_else(|_| failed(), |html| Html(html).into_response())
+    Html(html).into_response()
 }
 
 /// OPS-030: the view as the page's lines; counts, job numbers and code names only.
@@ -195,8 +227,55 @@ fn flag_lines(flags: OwnerFlags) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{flag_lines, tenths};
+    use super::{finish_render, flag_lines, tenths};
     use crate::digest_flags::{CrowdedTrade, OwnerFlags};
+    use askhava_ops::api::{digest_sent, latest_digest};
+    use axum::http::StatusCode;
+    use jiff::{SignedDuration, Timestamp};
+    use sqlx::PgPool;
+
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn render_failure_and_new_digest_during_render(pool: PgPool) {
+        let mut db = pool.acquire().await.expect("db");
+        let now = Timestamp::now();
+        let first = digest_sent(&mut db, now - SignedDuration::from_hours(1))
+            .await
+            .expect("first");
+        let captured = latest_digest(&mut db)
+            .await
+            .expect("read")
+            .map(|row| row.id);
+        assert_eq!(captured, Some(first));
+        let failure = askama::Error::Custom(Box::new(std::io::Error::other("fake render failure")));
+        assert_eq!(
+            finish_render(&mut db, captured, now, Err(failure))
+                .await
+                .status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+        assert_eq!(
+            latest_digest(&mut db)
+                .await
+                .expect("read")
+                .expect("row")
+                .opened_at,
+            None
+        );
+        let newer = digest_sent(&mut db, now).await.expect("newer");
+        assert_eq!(
+            finish_render(&mut db, captured, now, Ok("fake rendered page".to_owned()))
+                .await
+                .status(),
+            StatusCode::OK
+        );
+        let row = latest_digest(&mut db).await.expect("read").expect("row");
+        assert_eq!((row.id, row.opened_at), (newer, None));
+        assert!(
+            !askhava_ops::api::digest_opened(&mut db, first, now)
+                .await
+                .expect("first already opened")
+        );
+    }
 
     #[test]
     fn flags_read_as_plain_lines() {

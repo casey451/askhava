@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""Measure every upkeep document for T498 and write docs/reviews/doc-efficiency-plan.md.
+
+Run from the repository root: `python3 /path/to/measure.py [--out FILE] [--json FILE]`.
+Standard library only. Tokens are bytes // 4 (`scripts/gen_prompts.py` BYTES_PER_TOKEN).
+Cited lines: backticked `path:N`, `path:N-M` and bare `:N` continuations after one on the same
+line, in every tracked text file outside docs/decisions.md, docs/handoff/drafts/ (D-6770) and
+the plan file itself. The plan writes line numbers in plain text only (D-6770).
+"""
+import argparse
+import json
+import re
+import subprocess
+from collections import defaultdict
+from pathlib import Path
+
+PLAN = "docs/reviews/doc-efficiency-plan.md"
+POINTERS = {"C": "CLAUDE.md", "M": "docs/ai-operating-manual.md",
+            "D": "docs/code-docs.md", "P": "kit/prompts/TEMPLATE.md"}
+SCAN_SKIP = ("docs/decisions.md", "docs/handoff/drafts/", PLAN)
+TEXT_EXT = {".md", ".json", ".yaml", ".yml", ".txt", ".py", ".rs", ".ts", ".sh", ".toml", ".html",
+            ".sql", ".js", ".css", ".j2", ".csv", ""}
+CITE = re.compile(r"`([\w./-]+\.\w+|[\w./-]*CLAUDE\.md|[\w./-]+/NOTES\.md):(\d+)(?:-(\d+))?|`:(\d+)(?:-(\d+))?`")
+
+OLD_NAME = re.compile(r"Ask Hava|Havasu Home Quotes")
+# Crate -> compaction task (T507 to T510, T627 to T629; each crate's shared CLAUDE.md goes with it).
+CRATE_TASK = {"payments": "T507", "portals": "T507", "intake": "T508", "businesses": "T627",
+              "picks": "T627", "quotes": "T509", "messaging": "T509", "server": "T628",
+              "licensing": "T510", "privacy": "T510", "calls": "T510", "jobs": "T510",
+              "core": "T629", "adapters": "T629", "ai": "T629", "ops": "T629", "catalog": "T629",
+              "site": "T629", "recovery": "T629"}
+BRAINS_T513 = {"README.md", "accessibility-forms.md", "ai-intake.md", "contractor-lead-experience.md",
+               "deploy-operations.md", "email-deliverability.md"}
+
+
+def git_files():
+    out = subprocess.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout
+    return [p for p in out.decode().split("\0") if p]
+
+
+def in_scope(p):
+    if p == "CLAUDE.md" or re.fullmatch(r"app/[^/]+/(CLAUDE|NOTES)\.md", p):
+        return True
+    if not p.startswith("docs/") or p == PLAN:
+        return False
+    if p.startswith(("docs/spec/", "docs/catalog/")):
+        return False
+    if p.startswith("docs/design/") and p != "docs/design/DESIGN_SPEC.md":
+        return False
+    return True
+
+
+def scan_citations(files):
+    cites = defaultdict(set)
+    for p in files:
+        if p.startswith(SCAN_SKIP) or Path(p).suffix not in TEXT_EXT:
+            continue
+        try:
+            text = Path(p).read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        for line in text.splitlines():
+            last, end = None, 0
+            for m in CITE.finditer(line):
+                if m.group(1):
+                    last, a, b = m.group(1), m.group(2), m.group(3)
+                elif last and m.start() - end <= 12:
+                    a, b = m.group(4), m.group(5)
+                else:
+                    continue
+                end = m.end()
+                for n in range(int(a), int(b or a) + 1):
+                    cites[last].add(n)
+    return cites
+
+
+def notes_stats(text):
+    """Merge candidates: (task NNN) lines sharing a requirement ID with a rules/owns line."""
+    rule_ids, tasks = set(), []
+    for line in text.splitlines()[1:]:
+        m = re.match(r"- \[([^\]]*)\] \(([a-z]+)", line)
+        if not m:
+            continue
+        ids = {i for i in m.group(1).split() if i != "-"}
+        if m.group(2) in ("rules", "owns"):
+            rule_ids |= ids
+        elif m.group(2) == "task":
+            tasks.append((ids, len(line.encode()) + 1))
+    cand = sum(n for ids, n in tasks if ids & rule_ids)
+    nevers = len(re.findall(r"^- \[[^\]]*\] \(never \d+\)", text, re.MULTILINE))
+    return len(tasks), cand, nevers
+
+
+def test_design_prose(lines):
+    """Bytes of preambles and section introductions (not TD rows, not journey steps)."""
+    prose, sec = 0, ""
+    for line in lines:
+        if line.startswith("## "):
+            sec = line[3:5]
+        entry = line.startswith("| TD-") or line.startswith("|---") or line.startswith("| ID")
+        journey = sec == "5." and re.match(r"\s*(\d+\.|-) ", line)
+        if not entry and not journey and line.strip():
+            prose += len(line.encode()) + 1
+    return prose
+
+
+def measure(files, cites, tasks_reads):
+    rows = {}
+    ptr_text = {k: Path(v).read_text() for k, v in POINTERS.items()}
+    for p in files:
+        if not in_scope(p):
+            continue
+        raw = Path(p).read_bytes()
+        n_lines = raw.count(b"\n")
+        allc = cites.get(p, set())
+        c = {n for n in allc if n <= n_lines}
+        ptr = "".join(k for k, t in ptr_text.items() if p in t or (p.startswith("app/") and k in "DP"))
+        binary = b"\0" in raw[:4096] or Path(p).suffix in (".xlsx", ".png", ".pdf")
+        rows[p] = {"bytes": len(raw), "lines": n_lines, "tokens": 0 if binary else len(raw) // 4,
+                   "cited": len(c), "last": max(c) if c else 0, "stale": len(allc - c),
+                   "ptr": ptr or "-", "reads": tasks_reads.get(p, 0), "binary": binary,
+                   "oldname": 0 if binary else len(OLD_NAME.findall(raw.decode("utf-8", "replace")))}
+        if p.endswith("/NOTES.md"):
+            t, cand, nev = notes_stats(raw.decode())
+            rows[p].update(task_lines=t, cand=cand, nevers=nev,
+                           save=int(cand * 0.4 + (len(raw) - cand) * 0.1))
+        if p == "docs/test-design.md":
+            lines = raw.decode().splitlines()
+            rows[p]["prose"] = test_design_prose(lines)
+            rows[p]["prose_free"] = test_design_prose(
+                [x if i + 1 not in c else "" for i, x in enumerate(lines)])
+    return rows
+
+
+def task_reads():
+    tasks = json.loads(Path("kit/tasks.json").read_text())
+    tasks = tasks["tasks"] if isinstance(tasks, dict) else tasks
+    count = defaultdict(int)
+    for t in tasks:
+        for r in t.get("reads", []):
+            count[r] += 1
+    return count
+
+
+def k(n):
+    return f"{n / 1024:.1f} KB" if n < 1048576 else f"{n / 1048576:.2f} MB"
+
+
+def cite_txt(r):
+    return f"{r['cited']}, last line {r['last']}" if r["cited"] else "0"
+
+
+def row(name, r, readers, change):
+    return (f"| {name} | {r['bytes']:,} | {r['tokens']:,} | {readers} | {r['ptr']} | "
+            f"{cite_txt(r)} | {change} |")
+
+
+def group(rows, pred):
+    sel = {p: r for p, r in rows.items() if pred(p)}
+    tot = sum(r["bytes"] for r in sel.values())
+    cited = sum(r["cited"] for r in sel.values())
+    return len(sel), tot, cited, sel
+
+
+def section_bytes(path, num):
+    text = Path(path).read_text().split("\n")
+    out, on = 0, False
+    for line in text:
+        if line.startswith("## "):
+            on = line.startswith(f"## {num}.")
+        if on:
+            out += len(line.encode()) + 1
+    return out
+
+
+def cold_start(rows):
+    r = lambda p: Path(p).stat().st_size
+    first = (rows["CLAUDE.md"]["bytes"] + section_bytes("BUILD_BRIEF.md", 2)
+             + section_bytes("BUILD_BRIEF.md", 7) + r("docs/constitution.md")
+             + r("sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md") + r("docs/sources.md")
+             + r("docs/governance.md") + r("docs/ai-operating-manual.md"))
+    guides = sorted(v["bytes"] for p, v in rows.items() if p.endswith("/CLAUDE.md") and p != "CLAUDE.md")
+    change = r("docs/code-docs.md") + r("docs/architecture.md") + guides[len(guides) // 2]
+    return first // 4, (first + change) // 4
+
+
+NOTE_TXT = ("{t}: one fact per entry; merge {n} task-note lines, {c:,} bytes sharing a requirement ID "
+            "with a rules/owns line; expect about {s:,} bytes less ({pct}%); budget {b} KB{extra}")
+GUIDE_TXT = "{t}, with its notes: only lines its notes repeat; cited lines keep number and text{extra}"
+EXTRA = {
+    "app/payments/NOTES.md": "; nothing added or removed before line 227 (D-6762)",
+    "app/intake/NOTES.md": "; nothing added or removed before line 33 (D-6762)",
+    "app/businesses/NOTES.md": "; nothing added or removed before line 222 (D-6762)",
+    "app/adapters/NOTES.md": "; nothing added or removed before line 26 (D-6772)",
+    "app/jobs/NOTES.md": "; line 108 pinned (D-6772)",
+    "app/privacy/CLAUDE.md": "; over 7,392 bytes: trim to at most 5,500 (D-5080, D-6772)",
+    "app/jobs/CLAUDE.md": "; a citation names line 44 of this 30-line file (stale, T499 ignores it)",
+    "app/server/CLAUDE.md": "; its `(never 25)` pointer stays",
+}
+OWN = {
+    "CLAUDE.md": ("every session, auto", "T514: names `docs/decisions-current.md` before the log; under 200 lines; T171 adds its section later"),
+    "docs/code-docs.md": ("every task (reads), section 1 path", "T499: adds the writing standard (D-6770 items); line 3 still says the old brand (D-3347)"),
+    "docs/ai-operating-manual.md": ("every non-worker session, start", "T512: section 2 step 4 and step 6 become the state one-liners (D-4052), section 3 table cut, old brand in section 3; T514: digest pointer"),
+    "docs/owner-guide.md": ("Casey, daily and weekly", "T512: plain words kept, every section T123 names kept; no pointer sends a session here, so T514's budget is its only guard"),
+    "docs/build-notes.md": ("grep by task or ID", "T512: notes a crate `NOTES.md` now holds become links; line 1 stays; old brand x{oldname}"),
+    "docs/architecture.md": ("most tasks (reads), sections 3 to 6 locked", "T512: sections 7 to 12 only; nothing added or removed from section 7 to the last cited line (recompute at claim; 543 at GROK-PF6); {stale} citations point past its end"),
+    "docs/test-design.md": ("task prompts paste one entry", "T511: preambles only. Prose {prose:,} bytes, {free:,} in uncited lines; the whole uncited prose is {fpct}% of the file and the 1 to 2 KB Fable found cuttable is under 1% ({one:,} bytes), so T511 hands in nothing (D-3891 item 5). Last cited line is 942 (a pf-2026-11-28 hand-off), not 938"),
+    "docs/for-casey-review.md": ("Casey; tasks append", "T552: answered sections after the last line cited outside the log move byte-identical to `docs/archive/for-casey-review-phase1.md`; last `## ` section stays"),
+    "docs/decisions.md": ("grep by D-number", "digest pieces T500 to T506, T553 to T558: see `docs/reviews/decision-digest-plan.md` (T720); append-only"),
+    "docs/decisions-current.md": ("none yet; T514 points sessions here", "T720's plan (`docs/reviews/decision-digest-plan.md`); T626 brings it current after the war games"),
+    "docs/governance.md": ("every session, start (sections 1, 2)", "none: locked blueprint, plan change only"),
+    "docs/sources.md": ("every session, start", "none: locked blueprint, plan change only"),
+    "docs/constitution.md": ("every session, start", "none: locked blueprint, product rules"),
+}
+REST_REASON = {
+    "docs/": "none: no task of the pass owns them; reference files read by grep when a prompt lists them, locked ones (threat model) change only by plan change",
+    "docs/architecture/": "none: T512 reads the parts but changes only the index notes in `docs/architecture.md` (D-6761)",
+    "docs/audit/": "none: dated audit records, kept as evidence; cited lines pinned",
+    "docs/reviews/": "none: dated review records and inputs; this plan and the digest plan are task-owned (T498, T720)",
+    "docs/compliance/": "none: ISMS records Casey signs; changed by their own tasks",
+    "docs/copy/": "none: customer-copy sources, changed only with the copy they feed",
+    "docs/legal/": "none: legal text, changed only by a legal task and Casey",
+    "docs/pilot/": "none: pilot run sheets for Casey (tracker is a binary spreadsheet)",
+    "docs/design/": "none: the design spec (assets excluded); changed only by plan change",
+}
+
+
+def guide_row(p, r):
+    crate = p.split("/")[1]
+    t = CRATE_TASK.get(crate, "PLAN GAP: no task")
+    if p.endswith("CLAUDE.md"):
+        ch = GUIDE_TXT.format(t=t, extra=EXTRA.get(p, ""))
+        return row(f"`{crate}` guide", r, "auto", ch)
+    b = -(-int((r["bytes"] - r["save"]) * 1.1) // 1024)
+    nev = f"; {r['nevers']} `(never N)` entries keep their own lines" if r["nevers"] else ""
+    ch = NOTE_TXT.format(t=t, n=r["task_lines"], c=r["cand"], s=r["save"],
+                         pct=round(100 * r["save"] / r["bytes"]), b=b, extra=nev + EXTRA.get(p, ""))
+    return row(f"`{crate}` notes", r, "grep", ch)
+
+
+def render(rows, sha):
+    a, b = cold_start(rows)
+    out = [HEAD.format(sha=sha), "## Root and crate guides and notes\n", TH]
+    out.append(row("`CLAUDE.md`", rows["CLAUDE.md"], *OWN["CLAUDE.md"]))
+    for p in sorted(x for x in rows if x.startswith("app/")):
+        out.append(guide_row(p, rows[p]))
+    out += ["", "## Documents under `docs/`\n", TH]
+    for p, (rd, ch) in OWN.items():
+        if p == "CLAUDE.md":
+            continue
+        r = rows[p]
+        extra = {"oldname": r["oldname"], "stale": r["stale"]}
+        if p == "docs/test-design.md":
+            extra.update(prose=r["prose"], free=r["prose_free"], one=r["bytes"] // 100,
+                         fpct=round(100 * r["prose_free"] / r["bytes"], 1))
+        out.append(row(f"`{p}`", r, f"{rd}; reads {r['reads']}", ch.format(**extra)))
+    for p in sorted(x for x in rows if x.startswith("docs/brains/")):
+        t = "T513" if Path(p).name in BRAINS_T513 else "T551"
+        r = rows[p]
+        ch = (f"{t}: repeated advice said once, rule tags and checklist heading kept"
+              + (f"; nothing added or removed before line {r['last']}" if r["last"] else "; uncited, may reorganize")
+              + (f"; old brand x{r['oldname']}" if r["oldname"] else ""))
+        if Path(p).name == "README.md":
+            ch += "; fix the sentence calling brains locked (D-6765)"
+        out.append(row(f"`{p}`", r, f"reads {r['reads']}", ch))
+    out += ["", "Grouped rows (D-7071): files no task of the pass changes.\n",
+            "| Folder | Files | Bytes | Tokens | Cited lines | Planned change |", "|---|---|---|---|---|---|"]
+    taken = set(OWN) | {p for p in rows if p.startswith(("app/", "docs/brains/", "docs/handoff/"))}
+    for folder, why in REST_REASON.items():
+        sel = [v for p, v in rows.items() if p not in taken and (
+            p.startswith(folder) and (folder != "docs/" or p.count("/") == 1))]
+        out.append(f"| `{folder}` | {len(sel)} | {sum(v['bytes'] for v in sel):,} | "
+                   f"{sum(v['tokens'] for v in sel):,} | {sum(v['cited'] for v in sel)} | {why} |")
+    out += handoff_rows(rows)
+    out.append(TAIL.format(a=a, b=b, **budgets(rows)))
+    return "\n".join(out) + "\n"
+
+
+def handoff_rows(rows):
+    def grp(pred):
+        sel = [v for p, v in rows.items() if p.startswith("docs/handoff/") and pred(p[13:])]
+        return len(sel), sum(v["bytes"] for v in sel), sum(v["tokens"] for v in sel), sum(v["cited"] for v in sel)
+    dated = grp(lambda n: "/" not in n and n.startswith("20") and n.endswith(".md"))
+    drafts = grp(lambda n: n.startswith("drafts/"))
+    rest = grp(lambda n: not n.startswith("drafts/") and not ("/" not in n and n.startswith("20") and n.endswith(".md")))
+    f = lambda g, why: f"| {g[0]} | {g[1]:,} | {g[2]:,} | {g[3]} | {why} |"
+    return ["", "## `docs/handoff/` (three rows, D-7071)\n",
+            "| Set | Files | Bytes | Tokens | Cited lines | Planned change |", "|---|---|---|---|---|---|",
+            "| dated `20*.md` " + f(dated, "T514 archives by its own rule (newest four and cited ones stay)"),
+            "| `drafts/` " + f(drafts, "none: audit drafts, T499's scan skips them (D-6770)"),
+            "| undated files and `pf-*` folders " + f(rest, "none: `HANDOFF.md`, plans and review records stay (T514 rule)")]
+
+
+def budgets(rows):
+    kb = lambda n: -(-int(n * 1.1) // 1024) * 1024
+    g = lambda p: rows[p]["bytes"]
+    notes = sum(v["bytes"] for p, v in rows.items() if p.endswith("/NOTES.md"))
+    after = notes - sum(v["save"] for p, v in rows.items() if p.endswith("/NOTES.md"))
+    return {"claude": g("CLAUDE.md"), "claude_l": kb(g("CLAUDE.md") + 900), "cd": g("docs/code-docs.md"),
+            "cd_l": kb(g("docs/code-docs.md") + 1200), "man": g("docs/ai-operating-manual.md"),
+            "man_l": kb(g("docs/ai-operating-manual.md") * 0.9 + 300), "og": g("docs/owner-guide.md"),
+            "og_l": kb(g("docs/owner-guide.md") + 600), "arch": g("docs/architecture.md"),
+            "arch_l": kb(g("docs/architecture.md") * 0.9), "td": g("docs/test-design.md"),
+            "td_l": kb(g("docs/test-design.md")), "bn": g("docs/build-notes.md"),
+            "bn_l": kb(g("docs/build-notes.md") * 0.85), "fc": g("docs/for-casey-review.md"),
+            "notes": notes, "after": after, "dc": g("docs/decisions-current.md")}
+
+
+HEAD = """# Documentation efficiency plan (T498, D-3856)
+
+The per-file plan T499, T507 to T514, T551, T552 and T627 to T629 follow: every upkeep document (root and crate `CLAUDE.md`, `app/*/NOTES.md`, `docs/` except `docs/design/` assets, `docs/spec/` and `docs/catalog/`), measured on `main` {sha}. At claim, a task re-measures its own files; the numbers here are the plan's expectation.
+
+**Columns.** Bytes by `wc -c`; tokens = bytes / 4 (`BYTES_PER_TOKEN` in `scripts/gen_prompts.py`). Readers: who reads it and when (`auto` = Claude Code loads it; `grep` = read by requirement ID, never whole; `reads N` = tasks listing it). Pointer: what sends a reader there: C root `CLAUDE.md`, M `docs/ai-operating-manual.md`, D `docs/code-docs.md`, P `kit/prompts/TEMPLATE.md`, `-` none. Cited lines: lines other files cite as a backticked path and line number (outside `docs/decisions.md` and `docs/handoff/drafts/`, D-6770), with the last one in range; those keep number and text, and no line is added or removed before the last one (shorten in place there). "Old brand xN": the superseded name (D-3347) appears N times; the owner replaces it where it names the product and is not a quotation.
+
+**Every compaction task** (D-6770, D-3891): names lines in plain text, never as a backticked path and line; its map names every crate `CLAUDE.md` it changes; each `(never N)` entry keeps its own line and tag; a merged line stays within 600 characters with one section tag and keeps its `(task NNN)` tags; its acceptance command uses `--base $(git merge-base origin/main HEAD)`; work over budget goes, largest savings first, to the map's `left` field (D-6769). Expected notes savings are an estimate: 40% of the task-note lines that share a requirement ID with a `rules` or `owns` line, plus 10% of the rest. "Shrinks by what the plan expects" means at least half of it, or `left` says why.
+
+**Decision log.** The rows for `docs/decisions.md` and `docs/decisions-current.md` point to T720's `docs/reviews/decision-digest-plan.md` (areas, ranges, piece count, size target) and repeat none of it (D-4447).
+"""
+TH = "| File | Bytes | Tokens | Readers | Pointer | Cited lines | Planned change (task) |\n|---|---|---|---|---|---|---|"
+TAIL = """
+## What a cold session would miss
+
+- `docs/decisions-current.md` (the digest) is named by no pointer; T514 adds it to the root `CLAUDE.md`, the manual and the prompt template.
+- `docs/README.md`, step 2 of `docs/code-docs.md` section 1, does not exist until T141.
+- `docs/owner-guide.md` has no pointer from any of C, M, D or P; Casey reaches it from the hand-over (T141).
+- The manual's start routine reads all of `kit/state.json` (about 1.8 MB); T512 replaces it with the one-liners (D-4052).
+- Some citations point past their file's end (`docs/architecture.md`, the jobs guide); they pin nothing and T499 ignores them.
+
+## Cold-start baseline (T171)
+
+A fresh session reading the root `CLAUDE.md` list as written (itself; `BUILD_BRIEF.md` sections 2 and 7; `docs/constitution.md`; the changes file; `docs/sources.md`; `docs/governance.md`; `docs/ai-operating-manual.md`) spends about **{a:,} tokens** before any task file. Following `docs/code-docs.md` section 1 for a change (plus `docs/code-docs.md`, `docs/architecture.md` whole and a median crate guide; `docs/README.md` does not exist until T141; spec lines and grep hits not counted) brings it to about **{b:,} tokens** before the first edit. T171 compares its drill with these two numbers.
+
+## Size budgets (T514)
+
+T514 writes `kit/doc_budgets.json` at about 10% over each size at claim, after every dep; these are the proposed limits from today's sizes and the expected changes.
+
+| Path | Now | Proposed limit | Kind |
+|---|---|---|---|
+| `CLAUDE.md` | {claude:,} | {claude_l:,} (T141, T171 add a section; 200 lines stays) | fails |
+| `docs/code-docs.md` | {cd:,} | {cd_l:,} (T499's standard) | fails |
+| `docs/ai-operating-manual.md` | {man:,} | {man_l:,} (T512 cut, T514 pointer) | fails |
+| `docs/owner-guide.md` | {og:,} | {og_l:,} (room for T141, D-6772) | fails |
+| `docs/README.md` | none yet | target 12,288 (one line per folder and document plus common changes, T141) | fails |
+| app crate `CLAUDE.md` | at most 8,192 | the existing cap (`check_code_docs.py`) | reports |
+| `app/*/NOTES.md` | {notes:,} in all | per crate, the notes rows' budget (about {after:,} in all after the pass) | reports |
+| `docs/decisions-current.md` | {dc:,} | 204,800 (T720) | reports |
+| `docs/architecture.md` | {arch:,} | {arch_l:,} | reports |
+| `docs/test-design.md` | {td:,} | {td_l:,} (T511 changes nothing) | reports |
+| `docs/build-notes.md` | {bn:,} | {bn_l:,} | reports |
+| `docs/for-casey-review.md` | {fc:,} | 110% of its size after T552 | reports |
+"""
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--out", default=PLAN)
+    ap.add_argument("--json")
+    args = ap.parse_args()
+    files = git_files()
+    rows = measure(files, scan_citations(files), task_reads())
+    sha = subprocess.run(["git", "rev-parse", "--short=8", "HEAD"], capture_output=True,
+                         text=True, check=True).stdout.strip()
+    if args.json:
+        Path(args.json).write_text(json.dumps(rows, indent=1))
+    text = render(rows, sha)
+    Path(args.out).write_text(text)
+    print(f"{args.out}: {len(text.encode()):,} bytes, {len(rows)} files measured")
+
+
+if __name__ == "__main__":
+    main()

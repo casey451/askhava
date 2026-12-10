@@ -79,10 +79,14 @@ function phoneForms(phone: string): string[] {
   return [local, `1${local}`, `${area}-${prefix}-${end}`, `(${area}) ${prefix}-${end}`, `+1 ${area} ${prefix} ${end}`,
     `${area} ${prefix} ${end}`, `${area}.${prefix}.${end}`, `1-${area}-${prefix}-${end}`];
 }
-/** The 7-digit renderings of a fake E.164 phone (no area code); plain matches keep the literal separator (D-6875). */
+/**
+ * The separated 7-digit renderings of a fake E.164 phone (no area code); plain matches keep the literal separator (D-6875).
+ * The bare 7 digits are matched only on digit boundaries, per value, by `sevenDigitsAt`: a plain substring match also
+ * hit chance digit runs, such as the 9-digit nanoseconds of every request-log row in `core.task` (Ally's shared dump).
+ */
 function sevenForms(phone: string): string[] {
   const [prefix, end] = [phone.slice(5, 8), phone.slice(8)];
-  return [`${prefix}-${end}`, `${prefix} ${end}`, `${prefix}.${end}`, phone.slice(5)];
+  return [`${prefix}-${end}`, `${prefix} ${end}`, `${prefix}.${end}`];
 }
 
 /** A decoded escape; an escaped tab, line feed or return is a space, never a value separator (D-6875). */
@@ -99,8 +103,9 @@ function unescaped(value: string): string { return value.replace(/\\[ntr]/g, " "
  */
 function sevenDigitsAt(text: string, phone: string): string | undefined {
   const [prefix, end] = [phone.slice(5, 8), phone.slice(8)];
-  const folded = new RegExp(`(?<![0-9])${prefix}${end}(?![0-9])`);
-  const spaced = new RegExp(`(?<![0-9])${prefix}[^0-9a-z]*${end}(?![0-9])`);
+  const own = `(?:${phone.slice(3, 5)}|${phone.slice(4, 5)})?`;
+  const folded = new RegExp(`(?<![0-9])${own}${prefix}${end}(?![0-9])`);
+  const spaced = new RegExp(`(?<![0-9])${own}${prefix}[^0-9a-z]*${end}(?![0-9])`);
   const leaks = (cell: string): boolean => {
     const value = foldDigits(unescaped(cell));
     return folded.test(compact(value)) || spaced.test(value);
@@ -157,7 +162,8 @@ function scan(fake: Sentinel, run: string, capture: Capture, releasedRecipients:
   const forms = [...raw, ...phoneForms(fake.phone)].map((value) => value.toLowerCase());
   const sevens = sevenForms(fake.phone);
   const plain = (value: string): boolean => text.includes(value) || text.includes(Buffer.from(value).toString("hex"));
-  requireProof(!forms.some((value) => plain(value) || joined.includes(compact(value))) && !sevens.some(plain),
+  requireProof(!forms.some((value) => plain(value) || joined.includes(compact(value))) && !sevens.some(plain)
+    && !text.includes(Buffer.from(fake.phone.slice(5)).toString("hex")),
     `sentinel leak on ${capture.surface}`);
   const table = sevenDigitsAt(text, fake.phone);
   requireProof(table === undefined, `sentinel leak on ${capture.surface} (7-digit phone form in ${table ?? ""})`);
@@ -217,13 +223,23 @@ function verifyOutcome(want: Expected, got: Observed): void {
   same(got.audits, want.audits, auditKey, "audit");
 }
 
-/** Verify positive fixture/activity, exact outcomes and all pre-release surfaces. */
-export function proveJourney(fake: Sentinel, run: string, want: Expected, got: Observed): void {
+/**
+ * D-6923: the only surface a caller may exempt from the positive pre-release capture. The keyed web
+ * binary logs no line inside a web route's request span, so web-and-email journeys have no marker
+ * there (residual T958); any webLog capture still supplied is scanned like every other.
+ */
+export const NARROWABLE = ["webLog"] as const;
+export interface ProofOptions { narrowed?: readonly typeof NARROWABLE[number][] }
+
+/** Verify positive fixture/activity, exact outcomes and all pre-release surfaces not explicitly narrowed. */
+export function proveJourney(fake: Sentinel, run: string, want: Expected, got: Observed, options: ProofOptions = {}): void {
+  const narrowed: readonly string[] = options.narrowed ?? [];
+  requireProof(narrowed.every((surface) => (NARROWABLE as readonly string[]).includes(surface)), "invalid narrowed surface");
   requireProof(run.length > 0 && got.run === run, "foreign run");
   sentinelFields(fake);
   positiveFixture(fake, got.vault);
   verifyOutcome(want, got);
-  for (const surface of SURFACES) {
+  for (const surface of SURFACES.filter((row) => !narrowed.includes(row))) {
     requireProof(got.captures.some((row) => row.surface === surface && row.stage === "preRelease"),
       `missing ${surface} capture`);
   }
