@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T10:33:56Z by runner f86cb2245b9a (actions).
+Updated 2026-12-10T10:34:27Z by runner f86cb2245b9a (actions).
 
 **Building: T982 in progress since 09:37Z; 843 of 979 done; week 76% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 843 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T982 claimed 09:37Z, lease until 13:27Z; lane 2: T987 claimed 09:45Z, lease until 13:25Z; lane 5: T808 claimed 10:10Z, lease until 13:33Z
+- **Lane:** lane 1: T982 claimed 09:37Z, lease until 13:27Z; lane 2: T987 claimed 09:45Z, lease until 13:25Z; lane 5: T808 claimed 10:10Z, lease until 13:34Z
 - **Week:** 76% used, 40.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:27Z, 6 min before this update
+- **Last run:** 10:34Z, 0 min before this update
 - **Keeper:** last ran 09:58Z, next wake 12:52Z
 
 ## Needs attention
@@ -103,7 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T982 (lease until 2026-12-10T13:27:10Z)
 - lane 2: T987 (lease until 2026-12-10T13:25:54Z)
-- lane 5: T808 (lease until 2026-12-10T13:33:56Z)
+- lane 5: T808 (lease until 2026-12-10T13:34:27Z)
 
 ## Last usage reading
 - {"task": "T982", "at": "2026-12-10T08:56:27Z", "cache_read_input_tokens": 1462235, "output_tokens": 12540, "input_tokens": 73, "cache_creation_input_tokens": 91024}
