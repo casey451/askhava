@@ -17287,3 +17287,4 @@
 - 2026-12-10T09:59:22Z runner feb5b67cd22a (actions): {}
 - 2026-12-10T09:59:54Z runner feb5b67cd22a (actions): {}
 - 2026-12-10T10:05:34Z runner fab4071926f9 (actions): {"T296": "MERGE_PENDING -> DONE"}
+- 2026-12-10T10:10:40Z runner fab4071926f9 (actions): {"T808": "QUEUED -> IN_PROGRESS"}; T808 estimated 725k tokens (calibrated); week has 40.7M left (no five-hour budget, D-3056) after 1.3M still running in another lane (session_reading 2026-12-10T09:58:26Z (week)); claimed

@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T987",
+ "current": "T808",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -159707,13 +159707,13 @@
    "deps": [
     "T990"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "home-copy-fee-card",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-10T04:35:10Z",
-   "lane": "4",
+   "attempt_started_at": "2026-12-10T10:10:23Z",
+   "lane": "5",
    "decision_ids": [
     7043,
     7044,
@@ -159721,18 +159721,7 @@
     7046,
     7047
    ],
-   "progress": [
-    {
-     "at": "2026-12-10T04:38:20Z",
-     "attempt": 1,
-     "note": "edits; done: home.html H4-H6, site-copy, decisions, casey line; next: commit, screenshots, prehandin; tests: askhava-site 62 pass, check_copy 0, ai_smell 0; turns: 12"
-    },
-    {
-     "at": "2026-12-10T05:07:29Z",
-     "attempt": 1,
-     "note": "worker done; done: T808 commit made; next: suites then review; tests: scoped pass; turns: n/a"
-    }
-   ],
+   "progress": [],
    "history": [
     {
      "attempt": 1,
@@ -160176,7 +160165,7 @@
    "input_tokens": 73,
    "cache_creation_input_tokens": 91024
   },
-  "source": "session_reading 2026-12-10T09:43:59Z (week)",
+  "source": "session_reading 2026-12-10T09:58:26Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -170680,7 +170669,7 @@
    },
    "T808": {
     "estimated_bytes": 252571,
-    "estimated_tokens": 726289,
+    "estimated_tokens": 725381,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 99520,
     "output_tokens": 20545,
@@ -170785,7 +170774,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T10:05:34Z",
+ "updated_at": "2026-12-10T10:10:40Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -170886,14 +170875,6 @@
  "runner_sha": "fab4071926f9da17a7232f437d4f49f0d6b5587c",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "f4512739f7eb17070f140d444f052b697987ef44",
-   "ok": true,
-   "at": "2026-12-09T23:18:58Z",
-   "why": "start routine (ancestry reuse of 1ad0c186bde3, 2026-12-09T20:51:22Z)",
-   "reused": "2026-12-09T20:51:22Z",
-   "base": "1ad0c186bde36f4438e6eb9bd2032753dc4735ad"
-  },
   {
    "sha": "b61f99f9ad1ed6da3626becae8c134c3aa6c9821",
    "ok": true,
@@ -171039,24 +171020,32 @@
    "why": "start routine (ancestry reuse of 4b4ff50092c1, 2026-12-10T07:27:45Z)",
    "reused": "2026-12-10T07:27:45Z",
    "base": "4b4ff50092c14cb9c518483eacfcc2397c731e41"
+  },
+  {
+   "sha": "fab4071926f9da17a7232f437d4f49f0d6b5587c",
+   "ok": true,
+   "at": "2026-12-10T10:10:23Z",
+   "why": "start routine (ancestry reuse of 4b4ff50092c1, 2026-12-10T07:27:45Z)",
+   "reused": "2026-12-10T07:27:45Z",
+   "base": "4b4ff50092c14cb9c518483eacfcc2397c731e41"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T987 estimated 457k tokens (calibrated); week has 41.1M left (no five-hour budget, D-3056) after 869k still running in another lane (session_reading 2026-12-10T09:43:59Z (week)); claimed",
-  "at": "2026-12-10T09:45:53Z",
+  "last": "T808 estimated 725k tokens (calibrated); week has 40.7M left (no five-hour budget, D-3056) after 1.3M still running in another lane (session_reading 2026-12-10T09:58:26Z (week)); claimed",
+  "at": "2026-12-10T10:10:23Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 152869496,
+    "used": 153326038,
     "budget": 194000000,
-    "left": 41130504,
+    "left": 40673962,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 469189294,
-  "projected_finish": "2026-12-27T08:04:23Z"
+  "remaining_estimate": 467900935,
+  "projected_finish": "2026-12-27T07:21:56Z"
  },
  "main_red_history": [
   {
