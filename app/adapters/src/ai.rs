@@ -1,17 +1,17 @@
 //! The AI adapter: the Claude Messages API shape behind one trait, reachable
 //! during the build only at the deterministic stand-in (AI-009, SEC-018).
 //!
-//! [`StandInAi`] is the only client: it accepts only an `http` base URL on a
-//! loopback IP literal and sends the fixed non-key `stand-in`, so no real AI
-//! key can be used before the Phase 2 Railway test project (AI-009); that
-//! phase's task adds the real client. The request body is built by `ai` from `ScrubbedText` (AI-004) and
-//! passed through unchanged; this crate never sees homeowner text otherwise.
+//! Stand-in and real clients share the Messages API shape; endpoint settings fence the host,
+//! environment and credential (AI-001, AI-009, SEC-001, SEC-002, SEC-032). The request body
+//! is built by `ai` from `ScrubbedText` (AI-004) and passed through unchanged.
 
 use std::future::Future;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
-use reqwest::Method;
-use secrecy::SecretString;
+use askhava_core::api::{Environment, Settings, SettingsError};
+use reqwest::{Method, header::HeaderValue};
+use secrecy::{ExposeSecret, SecretString};
 
 use crate::base::{AdapterError, Auth, IdempotencyKey, VendorHttp};
 
@@ -72,5 +72,214 @@ impl AiAdapter for StandInAi {
             .request(Method::POST, &["v1", "messages"], Some(idempotency));
         let call = call.header("anthropic-version", API_VERSION).json(request);
         self.http.json(call).await
+    }
+}
+
+pub(crate) const MODE: &str = "ASKHAVA_ADAPTER_MODE_AI";
+pub(crate) const BASE: &str = "ASKHAVA_AI_BASE_URL";
+pub(crate) const API_KEY: &str = "ASKHAVA_AI_API_KEY";
+const STAND_IN_BASE: &str = "http://127.0.0.1:4010/anthropic";
+const API_BASE: &str = "https://api.anthropic.com";
+
+/// The selected destination class (AI-009, SEC-002, SEC-032).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AiMode {
+    /// The local deterministic stand-in.
+    StandIn,
+    /// The real Messages API, only in test or live.
+    Api,
+}
+
+/// Validated AI endpoint settings; the credential is never formatted (SEC-001).
+#[derive(Debug)]
+pub struct AiEndpointConfig {
+    mode: AiMode,
+    base: String,
+    key: Option<SecretString>,
+}
+
+impl AiEndpointConfig {
+    /// Reads the same pairs as `Settings::from_pairs` (AI-001, AI-009, SEC-002, SEC-032).
+    ///
+    /// # Errors
+    ///
+    /// Refused mode, base or key; names the setting only. Missing live key allows AI-off (D-2065).
+    pub fn from_settings<I>(settings: &Settings, pairs: I) -> Result<Self, SettingsError>
+    where
+        I: IntoIterator<Item = (String, String)>,
+    {
+        let (mut mode, mut base, mut key) = (None, None, None);
+        for (name, value) in pairs {
+            if value.trim().is_empty() {
+                continue;
+            }
+            match name.as_str() {
+                MODE => mode = Some(value),
+                BASE => base = Some(value),
+                API_KEY => key = Some(SecretString::from(value)),
+                _ => {}
+            }
+        }
+        let environment = settings.environment();
+        let mode = ai_mode(environment, mode.as_deref().map(str::trim))?;
+        let base = checked_base(mode, base.as_deref().map(str::trim))?;
+        check_key(environment, mode, key.as_ref())?;
+        Ok(Self { mode, base, key })
+    }
+
+    /// The validated mode (AI-009).
+    #[must_use]
+    pub fn mode(&self) -> AiMode {
+        self.mode
+    }
+
+    /// The validated base URL (AI-001, SEC-032).
+    #[must_use]
+    pub fn base_url(&self) -> &str {
+        &self.base
+    }
+
+    /// Builds a client or explicitly reports the missing live key (D-2065).
+    ///
+    /// # Errors
+    /// If the HTTP client cannot be built, names the base setting only.
+    pub fn endpoint(&self) -> Result<AiEndpoint, SettingsError> {
+        let client = match (self.mode, self.key.as_ref()) {
+            (AiMode::StandIn, _) => StandInAi::new(&self.base).map(AiEndpoint::StandIn),
+            (AiMode::Api, Some(key)) => ClaudeAi::new(key.clone()).map(AiEndpoint::Api),
+            (AiMode::Api, None) => return Ok(AiEndpoint::Off(API_KEY)),
+        };
+        client.map_err(|_| SettingsError::Invalid(BASE))
+    }
+}
+
+/// AI-009, SEC-002, SEC-032: API only in test/live, stand-in never in live.
+fn ai_mode(environment: Environment, raw: Option<&str>) -> Result<AiMode, SettingsError> {
+    let mode = match raw {
+        None if environment == Environment::Live => AiMode::Api,
+        None | Some("stand_in") => AiMode::StandIn,
+        Some("api") => AiMode::Api,
+        _ => return Err(SettingsError::Invalid(MODE)),
+    };
+    match (environment, mode) {
+        (Environment::Live, AiMode::StandIn) => Err(SettingsError::StandInInLive(MODE)),
+        (Environment::Dev | Environment::Ci, AiMode::Api) => Err(SettingsError::Invalid(MODE)),
+        _ => Ok(mode),
+    }
+}
+
+/// AI-001, SEC-032: do not permit URL normalization to hide extra path, userinfo or query.
+fn checked_base(mode: AiMode, raw: Option<&str>) -> Result<String, SettingsError> {
+    match mode {
+        AiMode::Api => match raw.unwrap_or(API_BASE) {
+            API_BASE
+            | "https://api.anthropic.com/"
+            | "https://api.anthropic.com:443"
+            | "https://api.anthropic.com:443/" => Ok(API_BASE.to_owned()),
+            _ => Err(SettingsError::Invalid(BASE)),
+        },
+        AiMode::StandIn => {
+            let base = raw.unwrap_or(STAND_IN_BASE);
+            if loopback_base(base) {
+                Ok(base.trim_end_matches('/').to_owned())
+            } else {
+                Err(SettingsError::Invalid(BASE))
+            }
+        }
+    }
+}
+
+/// AI-009: an HTTP loopback IP literal, not a DNS name or a shortened numeric spelling.
+fn loopback_base(base: &str) -> bool {
+    let Some(rest) = base.strip_prefix("http://") else {
+        return false;
+    };
+    let authority = rest.split('/').next().unwrap_or_default();
+    let ip = authority
+        .parse::<SocketAddr>()
+        .map(|addr| addr.ip())
+        .or_else(|_| authority.trim_matches(['[', ']']).parse::<IpAddr>());
+    ip.is_ok_and(|ip| ip.is_loopback())
+        && reqwest::Url::parse(base).is_ok_and(|url| {
+            url.query().is_none() && url.fragment().is_none() && url.host_str().is_some()
+        })
+}
+
+/// SEC-001, SEC-002: never send a real credential to a stand-in; only live may omit it.
+fn check_key(
+    environment: Environment,
+    mode: AiMode,
+    key: Option<&SecretString>,
+) -> Result<(), SettingsError> {
+    match (mode, key) {
+        (AiMode::StandIn, Some(_)) => Err(SettingsError::Invalid(API_KEY)),
+        (AiMode::Api, None) if environment != Environment::Live => {
+            Err(SettingsError::Missing(API_KEY))
+        }
+        (AiMode::Api, Some(key)) => sensitive_header(key)
+            .map(|_| ())
+            .map_err(|_| SettingsError::Invalid(API_KEY)),
+        _ => Ok(()),
+    }
+}
+
+/// Either checked HTTP client or a missing live key (AI-001, AI-009, D-2065).
+#[derive(Debug)]
+pub enum AiEndpoint {
+    /// The deterministic stand-in over HTTP.
+    StandIn(StandInAi),
+    /// The real Messages API over HTTPS.
+    Api(ClaudeAi),
+    /// The live key is missing; no HTTP client exists.
+    Off(&'static str),
+}
+
+/// The real Claude client; constructed only through validated endpoint settings (AI-001, SEC-001).
+#[derive(Debug, Clone)]
+pub struct ClaudeAi {
+    http: VendorHttp,
+    key: SecretString,
+}
+
+impl ClaudeAi {
+    /// AI-001: construction fixes the destination, regardless of the caller.
+    pub(crate) fn new(key: SecretString) -> Result<Self, AdapterError> {
+        let http = VendorHttp::new(API_BASE, Auth::None)?;
+        Ok(Self { http, key })
+    }
+
+    /// AI-001, SEC-001, SEC-018: the sole request path, with a sensitive header for redaction.
+    pub(crate) fn message_request(
+        &self,
+        idempotency: &IdempotencyKey,
+        request: &serde_json::Value,
+    ) -> Result<reqwest::RequestBuilder, AdapterError> {
+        let call = self
+            .http
+            .request(Method::POST, &["v1", "messages"], Some(idempotency));
+        Ok(call
+            .header("x-api-key", sensitive_header(&self.key)?)
+            .header("anthropic-version", API_VERSION)
+            .json(request))
+    }
+}
+
+/// SEC-001: never include the credential in a header's Debug or an error.
+fn sensitive_header(key: &SecretString) -> Result<HeaderValue, AdapterError> {
+    let mut header =
+        HeaderValue::from_str(key.expose_secret()).map_err(|_| AdapterError::BadConfig)?;
+    header.set_sensitive(true);
+    Ok(header)
+}
+
+impl AiAdapter for ClaudeAi {
+    async fn create_message(
+        &self,
+        idempotency: &IdempotencyKey,
+        request: &serde_json::Value,
+    ) -> Result<serde_json::Value, AdapterError> {
+        self.http
+            .json(self.message_request(idempotency, request)?)
+            .await
     }
 }
