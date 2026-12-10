@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T00:35:05Z by runner d60ded789930 (actions).
+Updated 2026-12-10T00:35:59Z by runner d60ded789930 (actions).
 
 **Building: T709 in progress since 23:58Z; 838 of 973 done; week 66% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 838 of 973 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T709 claimed 23:58Z, lease until 03:25Z; lane 2: T703 claimed 23:45Z, lease until 03:28Z
+- **Lane:** lane 1: T709 claimed 23:58Z, lease until 03:25Z
 - **Week:** 66% used, 61.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:29Z, 5 min before this update
+- **Last run:** 00:29Z, 6 min before this update
 - **Keeper:** last ran 23:39Z, next wake 23:59Z
 
 ## Needs attention
@@ -23,6 +23,7 @@ tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 st
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T703 | journey_proof: proveJourney takes an explicit webLog narrowi | MERGE_PENDING | 1 | 49 min | 00:35Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 3 | 18 min | 23:37Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T969 | Privacy sentinel: full J3 and J4 journeys | MERGE_PENDING | 2 | 51 min | 21:48Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192- |
 | T968 | Privacy sentinel: full J2 journey | check_failed | 2 | 55 min | 21:47Z |  |
@@ -107,7 +108,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T709 (lease until 2026-12-10T03:25:47Z)
-- lane 2: T703 (lease until 2026-12-10T03:28:30Z)
 
 ## Last usage reading
-- {"task": "T968", "at": "2026-12-09T23:37:51Z", "input_tokens": 132, "output_tokens": 19433, "cache_creation_input_tokens": 119024, "cache_read_input_tokens": 2943701}
+- {"task": "T703", "at": "2026-12-10T00:35:03Z", "cache_creation_input_tokens": 49906, "cache_read_input_tokens": 928901, "output_tokens": 9264, "input_tokens": 63}
