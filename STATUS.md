@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-10T17:04:11Z by runner 20bbc62a980c (actions).
+Updated 2026-12-10T17:04:28Z by runner 20bbc62a980c (actions).
 
 **Building: T298 in progress since 16:00Z; 848 of 981 done; week 80% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 848 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 4: T298 claimed 16:00Z, lease until 19:28Z; lane 5: T631 claimed 16:20Z, lease until 19:50Z
+- **Lane:** lane 4: T298 claimed 16:00Z, lease until 19:28Z
 - **Week:** 80% used, 32.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 16:50Z, 13 min before this update
 - **Keeper:** last ran 15:49Z, next wake 16:09Z
@@ -18,6 +18,7 @@ Updated 2026-12-10T17:04:11Z by runner 20bbc62a980c (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T631 | tests (harness): auto-confirm's signed-in business gets an A | MERGE_PENDING | 1 | 44 min | 17:04Z |  |
 | T987 | Owner digest: prevent unintended acknowledgment (O07) | MERGE_PENDING | 2 | 66 min | 15:03Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T845 | journey_proof: bare 7 digits only on digit boundaries, so re | MERGE_PENDING | 1 | 46 min | 14:42Z |  |
 | T844 | j1_full_variants: seed the urgent-case candidate after dayti | MERGE_PENDING | 1 | 34 min | 14:29Z |  |
@@ -99,7 +100,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 4: T298 (lease until 2026-12-10T19:28:54Z)
-- lane 5: T631 (lease until 2026-12-10T19:50:34Z)
 
 ## Last usage reading
-- {"task": "T987", "at": "2026-12-10T15:03:06Z", "cache_read_input_tokens": 856711, "cache_creation_input_tokens": 61781, "input_tokens": 54, "output_tokens": 11749}
+- {"task": "T631", "at": "2026-12-10T17:04:09Z", "input_tokens": 60, "cache_creation_input_tokens": 58531, "output_tokens": 9128, "cache_read_input_tokens": 897895}
