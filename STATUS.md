@@ -1,18 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-10T05:09:50Z by runner a3d86700aa54 (actions).
+Updated 2026-12-10T05:10:01Z by runner a3d86700aa54 (actions).
 
-**Building: T806 in progress since 04:24Z; 840 of 979 done; week 73% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T842 in progress since 05:05Z; 840 of 979 done; week 73% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 840 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T806 claimed 04:24Z, lease until 08:08Z; lane 3: T842 claimed 05:05Z, lease until 08:07Z; lane 4: T808 claimed 04:35Z, lease until 08:09Z
+- **Lane:** lane 3: T842 claimed 05:05Z, lease until 08:07Z; lane 4: T808 claimed 04:35Z, lease until 08:09Z
 - **Week:** 73% used, 46.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 05:09Z, 0 min before this update
 - **Keeper:** last ran 04:49Z, next wake 07:41Z
 
 ## Needs attention
 - BLOCKED T533: plan gap reported: PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside owne; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason "..."` (D-2859)
+- BLOCKED T806: plan gap reported: PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own) fails the S1 skip link hidden until focus (288 page states: "text is clipped" and "is hidden"). Smallest plan change: a harness task lets that check pass a .skip-link that shows on focus, then S1 goes back in. Reviewer confirmed. The other nine items (S2, B1, B2, B3, B5, B14, O1, O3, H12) are committed at a3d86700aa, reviewer-approved.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T806 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T809: plan gap reported: PLAN GAP: outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CON-025 WEB-006 WEB-014 AI-026, owner T594), so the reorder T809 asks for fails it. Smallest plan change: give T809 that file and change only that check to english < spanish < adult (title: English consent text, Spanish draft, ...), logged under D-7035. Reviewer confirmed: tests/e2e/web_chat.spec.ts:117-122, app/site/templates/request.html:48 and :52; T809 owns only request.html in kit/tasks.json.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T809 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T533 (since 2026-12-09T20:46:02Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239, 268) and dropping freshRoc's long jump; unproven.
@@ -22,6 +23,7 @@ Updated 2026-12-10T05:09:50Z by runner a3d86700aa54 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T806 | site.css: portal and shared-chrome polish from the UI audit  | BLOCKED | 1 | 44 min | 05:09Z | PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own)  |
 | T809 | English /request shows the English consent first, the Spanis | BLOCKED | 1 | 1 min | 04:37Z | PLAN GAP: outside ownership: tests/e2e/web_chat.spec.ts. Line 122 asserts spanish < english (test TD-CON-10 TD-WEB-01 CO |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | MERGE_PENDING | 2 | 2 h 22 min | 04:18Z | Worker reported PLAN GAP: with record_lookup setting checked_at = now, two older tests fail: daily_license_lists.rs (td_ |
 | T703 | journey_proof: proveJourney takes an explicit webLog narrowi | done | 2 | 45 min | 02:33Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
@@ -102,9 +104,8 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T806 (lease until 2026-12-10T08:08:36Z)
 - lane 3: T842 (lease until 2026-12-10T08:07:14Z)
 - lane 4: T808 (lease until 2026-12-10T08:09:03Z)
 
 ## Last usage reading
-- {"task": "T809", "at": "2026-12-10T04:37:25Z", "input_tokens": 27, "cache_creation_input_tokens": 38831, "output_tokens": 4839, "cache_read_input_tokens": 318701}
+- {"task": "T806", "at": "2026-12-10T05:09:16Z", "output_tokens": 63546, "input_tokens": 289, "cache_creation_input_tokens": 232911, "cache_read_input_tokens": 7746231}
