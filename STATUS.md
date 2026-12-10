@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T21:09:11Z by runner 7e09c188672f (actions).
+Updated 2026-12-10T21:09:27Z by runner 7e09c188672f (actions).
 
-**Building: T533 in progress since 20:08Z; 851 of 981 done; week 8% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T968 in progress since 20:31Z; 851 of 981 done; week 8% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 851 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T533 claimed 20:08Z, lease until 23:31Z; lane 3: T968 claimed 20:31Z, lease until 00:06Z
+- **Lane:** lane 3: T968 claimed 20:31Z, lease until 00:06Z
 - **Week:** 8% used, 182.3M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:06Z, 2 min before this update
+- **Last run:** 21:06Z, 3 min before this update
 - **Keeper:** last ran 21:01Z, next wake 23:34Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-10T21:09:11Z by runner 7e09c188672f (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | MERGE_PENDING | 4 | 61 min | 21:09Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | MERGE_PENDING | 2 | 59 min | 20:50Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
 | T298 | adapters: the AI endpoint settings and the real Claude clien | MERGE_PENDING | 1 | 66 min | 17:07Z |  |
 | T631 | tests (harness): auto-confirm's signed-in business gets an A | MERGE_PENDING | 1 | 44 min | 17:04Z |  |
@@ -99,8 +100,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T533 (lease until 2026-12-10T23:31:55Z)
+- nothing
 - lane 3: T968 (lease until 2026-12-11T00:06:04Z)
 
 ## Last usage reading
-- {"task": "T818", "at": "2026-12-10T20:50:44Z", "cache_creation_input_tokens": 64284, "cache_read_input_tokens": 1155875, "input_tokens": 73, "output_tokens": 11375}
+- {"task": "T533", "at": "2026-12-10T21:09:09Z", "cache_read_input_tokens": 2469508, "output_tokens": 20644, "input_tokens": 96, "cache_creation_input_tokens": 104820}
