@@ -152,9 +152,10 @@ const CONTROLS: Rows = &[
     ("my son said, 'I'm 12'", U13),
 ];
 
-/// Rows T919 may change that still read Under13 here (vectors 017 and 020, RULINGS.md section 5).
+/// Rows T919 left open (vectors 017 and 020, RULINGS.md section 5): T934 moves only 017 to None,
+/// a closed non-age unit tail; the other three stay Under13, the stop winning (D-6215, D-6237).
 const KEPT_UNTIL_T919: Rows = &[
-    ("I'm 12, minutes away", U13),
+    ("I'm 12, minutes away", NO),
     ("I'm 12 and 15 minutes away", U13),
     ("I'm 12 and 15 minutes away from home", U13),
     ("I'm 12, minutes matter when you're home alone", U13),
