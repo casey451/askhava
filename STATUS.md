@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T21:19:54Z by runner 51235bf11b94 (actions).
+Updated 2026-12-10T21:20:23Z by runner be992c565909 (actions).
 
 **Idle since 21:18Z; 851 of 981 done; week 9% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-10T21:19:54Z by runner 51235bf11b94 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 21:18Z (no task in progress)
 - **Week:** 9% used, 182.3M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:19Z, 0 min before this update
-- **Keeper:** last ran 21:10Z, next wake 00:09Z
+- **Last run:** 21:20Z, 0 min before this update
+- **Keeper:** last ran 21:20Z, next wake 21:40Z
 
 ## Needs attention
 - BLOCKED T968: Reviewer 2 on head 51235bf11b94fa5cd686381a2e4040e4bf698344: FINDINGS. tests/e2e/sentinel_j2.spec.ts:53 keeps only text/html responses, so non-HTML /b/ replies are not scanned: the JSON reply of POST /b/picks/{pick}/confirm (app/portals/static/confirm_pay.ts:79/84, app/portals/src/confirm_pay.rs:1314-1318, its message is shown in #confirm-status) and /b/contact-card.vcf. Counterexample: {"state":"paid","message":"Call Zinqara at 928-555-0149"} is dropped and the test stays green (PRIV-016, PICK-024). Fix: scan every non-redirect /b/ response that is text-like (text/*, application/json, +json, text/vcard); add a positive control planting the canary phone in a JSON press reply; correct D-6987 wording to the new scope and cite the 21:13 run. Prior markup finding is fixed.
