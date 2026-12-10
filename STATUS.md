@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-10T12:23:45Z by runner 40d8305cf789 (actions).
+Updated 2026-12-10T12:24:00Z by runner 40d8305cf789 (actions).
 
-**Building: T807 in progress since 11:11Z; 845 of 981 done; week 77% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 12:23Z; 845 of 981 done; week 77% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 845 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 4: T807 claimed 11:11Z, lease until 14:46Z
+- **Lane:** idle since 12:23Z (no task in progress)
 - **Week:** 77% used, 39.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 12:17Z, 6 min before this update
 - **Keeper:** last ran 11:56Z, next wake 12:16Z
@@ -23,6 +23,7 @@ Updated 2026-12-10T12:23:45Z by runner 40d8305cf789 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T807 | Portal job page and homeowner home: the main action is the b | MERGE_PENDING | 1 | 72 min | 12:23Z |  |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | BLOCKED | 1 | 1 min | 11:56Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | MERGE_PENDING | 2 | 63 min | 11:13Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T987 | Owner digest: prevent unintended acknowledgment (O07) | MERGE_PENDING | 1 | 78 min | 11:04Z |  |
@@ -104,7 +105,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 4: T807 (lease until 2026-12-10T14:46:36Z)
 
 ## Last usage reading
-- {"task": "T818", "at": "2026-12-10T11:56:00Z", "input_tokens": 20, "output_tokens": 3659, "cache_creation_input_tokens": 32344, "cache_read_input_tokens": 196231}
+- {"task": "T807", "at": "2026-12-10T12:23:43Z", "output_tokens": 21391, "cache_creation_input_tokens": 99792, "input_tokens": 118, "cache_read_input_tokens": 3566261}
