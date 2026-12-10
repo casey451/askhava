@@ -3,7 +3,7 @@
 //! FEE-028, SEC-005, SEC-034, SEC-042, SEC-048; T305, D-2128, D-3890, D-4897, D-5318).
 //!
 //! [`routes`] serves `portals`' pages: `GET` [`OWNER_SCORECARD_ROUTE`], [`OWNER_INTAKE_REPORT_ROUTE`],
-//! [`OWNER_MONEY_ROUTE`] and [`OWNER_MONEY_CSV_ROUTE`] (each reads only; the month a
+//! [`OWNER_MONEY_ROUTE`] and [`OWNER_MONEY_CSV_ROUTE`] (reads only; CSV requires a fresh factor; the month a
 //! `?month=YYYY-MM` query value, this Arizona month when absent or unreadable) and the `POST`s
 //! [`OWNER_SCORECARD_MINUTES_ROUTE`] and [`OWNER_EXPENSE_ROUTE`]. The layers are `owner_ai_routes`':
 //! every response is `no-store`; every `POST` passes `refuse_cross_site` and the CSRF form check
@@ -19,10 +19,11 @@ use askhava_core::api::{Clock, Settings, SystemClock, arizona_time};
 use askhava_portals::api::{
     CookieJar, CsrfField, CsrfForm, ExpenseAnswer, ExpenseForm, LinesError, MinutesForm,
     MinutesNotice, OWNER_EXPENSE_ROUTE, OWNER_INTAKE_REPORT_ROUTE, OWNER_MONEY_CSV_ROUTE,
-    OWNER_MONEY_ROUTE, OWNER_SCORECARD_MINUTES_ROUTE, OWNER_SCORECARD_ROUTE, OwnerToolError,
-    ScorecardInputs, ScorecardLines, WebSecurity, csrf_token, intake_report_page,
-    money_view_csv_file, money_view_page, month_start, no_store, owner_record_minutes,
-    owner_scorecard_page, post_expense, refuse_cross_site,
+    OWNER_MONEY_ROUTE, OWNER_SCORECARD_MINUTES_ROUTE, OWNER_SCORECARD_ROUTE, OwnerAction,
+    OwnerAuthError, OwnerToolError, ScorecardInputs, ScorecardLines, StepUpScreen, WebSecurity,
+    csrf_token, intake_report_page, money_view_csv_file, money_view_page, month_start, no_store,
+    owner_record_minutes, owner_scorecard_page, owner_step_up_page, post_expense,
+    refuse_cross_site, require_owner_step_up,
 };
 use axum::Router;
 use axum::extract::{Extension, FromRef, Query, State};
@@ -314,7 +315,7 @@ async fn money(
 }
 
 /// `GET` [`OWNER_MONEY_CSV_ROUTE`]: the month's CSV as `payments` makes it, a download
-/// (FEE-046, SEC-034). Reads only.
+/// (FEE-046, SEC-034, SEC-043). Requires a fresh factor before export.
 async fn money_csv(
     State(reports): State<Reports>,
     Extension(site): Extension<OwnerSite>,
@@ -322,8 +323,25 @@ async fn money_csv(
     Query(query): Query<MonthBody>,
 ) -> Response {
     let now = reports.clock.now();
-    if let Err(refused) = require_owner(&reports.pool, &jar, &site, now).await {
-        return *refused;
+    let principal = match require_owner(&reports.pool, &jar, &site, now).await {
+        Ok(principal) => principal,
+        Err(refused) => return *refused,
+    };
+    let Ok(mut db) = reports.pool.acquire().await else {
+        return failed("database");
+    };
+    let gate = require_owner_step_up(
+        &mut db,
+        &principal,
+        (OwnerAction::DataExport, OWNER_MONEY_CSV_ROUTE),
+        now,
+    )
+    .await;
+    drop(db);
+    match gate {
+        Ok(()) => {}
+        Err(OwnerAuthError::NeedsFreshFactor) => return csv_step_up(&jar),
+        Err(_) => return failed("money csv authorization"),
     }
     let Some(first) = month_of(&query, now) else {
         return StatusCode::BAD_REQUEST.into_response();
@@ -339,6 +357,17 @@ async fn money_csv(
         }
         Err(OwnerToolError::Refused) => StatusCode::BAD_REQUEST.into_response(),
         Err(_) => failed("money csv"),
+    }
+}
+
+/// SEC-043: the standard fresh-factor form, never CSV or an attachment.
+fn csv_step_up(jar: &CookieJar) -> Response {
+    let Some(csrf) = csrf_token(jar) else {
+        return failed("csrf token");
+    };
+    match owner_step_up_page(&csrf, StepUpScreen::Ask) {
+        Ok(html) => (StatusCode::UNAUTHORIZED, Html(html)).into_response(),
+        Err(_) => failed("step-up render"),
     }
 }
 
