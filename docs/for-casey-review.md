@@ -3913,3 +3913,8 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - D-6924 (Fable, stage 6): every web-chat reply shows the brand twice ("Laftly: Laftly: ..."), because `request.html` adds the brand to text that already starts with it; done tests pin the page prefix, so the fix waits for a stage-6 harness task.
 - D-6926 (Fable): who's-calling and missed-call texts will no longer be queued for a request that has only web-chat consent. Open for stage 6: a homeowner on web-and-email then gets no who's-calling message at all, since that text has no email form.
 - D-6949 (T693): built D-6926's fix. A request opened only through the web chat now gets no who's-calling text and no missed-call text; the missed-call message goes by email when she has one on file. Still open for stage 6: such a homeowner gets no who's-calling message at all, because that text has no email version. Not urgent.
+
+## Home page copy touch-ups (T808, D-7043, December 10)
+
+- Your home-page wording (D-3331) changed in three places: the first fairness promise no longer says the number point twice, the business heading now reads "Pay only when you confirm a pick" (the design spec and BIZ-030 require it), and the business fees show as the same fee card the business page uses. The amounts ($25 / $75 / $199) and the launch-offer line are unchanged.
+- Left unchanged, because the spec fixes their wording (audit C items, H1 aside): H10 (quote page order line), B6 ("an Laftly masked number"), B8 ("This inbox is shared" heading), B11 (fee said three times on the business page), L1 (decision number in the legal version line), L2 (the "not reviewed by a lawyer" draft note), L3 (the "Hava" help question).
