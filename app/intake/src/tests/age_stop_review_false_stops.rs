@@ -402,6 +402,10 @@ vectors! {
     td_int_61_t934_child_compare_more: "I'm 12 years, older than my brother and alone" => U13;
     td_int_61_t934_child_compare_not_person: "I'm 12 years, older than the gate" => U13;
     td_int_61_t934_child_compare_full_unit: "I'm 12 years old, younger than my sister" => U13;
+    td_int_61_t934_child_compare_anos_mayor: "tengo 12 años, mayor que mi hermano" => U13;
+    td_int_61_t934_child_compare_anos_menor: "tengo 12 años menor que mi hermana" => U13;
+    td_int_61_t934_child_compare_anos_plain: "tengo 12 anos, menor que mi hermana" => U13;
+    td_int_61_t934_child_compare_doce_anos: "tengo doce años, mayor que mi primo" => U13;
     td_int_61_t934_child_under_compare_more: "I'm not even 13 years older than my sister lol" => U13;
     td_int_61_t934_child_experiencia_more: "tengo 12 años, de experiencia no sé nada" => U13;
     td_int_61_t934_child_menor_que_more: "soy un menor que mi hermano cuida" => U18;

@@ -1042,8 +1042,9 @@ const ROLES: &[&str] = &[
     "parent", "mom", "mother", "dad", "father", "guardian", "teacher", "coach", "babysitter",
     "nanny", "aunt", "uncle", "grandma", "grandpa",
 ];
-/// The comparisons a closed tail reads after a bare year unit or `menor` (D-6237), folded.
-const COMPARE: &[&str] = &["older than", "younger than", "mayor que", "menor que"];
+/// The comparisons a closed tail reads after an English bare year unit (D-6237), folded; never
+/// after `años`, where `tengo 12 años, mayor que mi hermano` is a child's own age.
+const COMPARE: &[&str] = &["older than", "younger than"];
 /// The words that may come before a compared person (D-6237), folded.
 #[rustfmt::skip]
 const DETERMINERS: &[&str] = &[
@@ -1111,15 +1112,15 @@ fn range_tail(t: &Text, k: usize) -> bool {
         .is_some_and(|(end, _)| t.is(end, "away") && tail_end(t, end + 1))
 }
 
-/// A year unit at `k`, then a joined possessive role ("I'm 15yo's dad"), a comparison with a
-/// person ("I'm 12 years, older than my wife") or `de experiencia` ("tengo 12 años y tres meses
+/// A year unit at `k`, then a joined possessive role ("I'm 15yo's dad"), after an English bare
+/// unit only a comparison with a person ("I'm 12 years, older than my wife") or `de experiencia` ("tengo 12 años y tres meses
 /// de experiencia"), then the end (INT-038, D-6237).
 fn year_tail(t: &Text, k: usize) -> bool {
     let Some((end, n)) = t.longest(k, AGE_UNITS.iter().map(|u| u.0)) else {
         return false;
     };
     let (name, unit) = AGE_UNITS[n];
-    let bare = !unit.full || unit.bare;
+    let bare = !unit.full;
     let comma = usize::from(t.mark(end) == Some(","));
     let compared = compare_tail(t, end + comma);
     possessive(t, end, name) || (bare && compared) || (unit.spanish && experiencia(t, end))
