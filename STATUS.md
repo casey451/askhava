@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T01:01:45Z by runner 215005ff8931 (manual).
+Updated 2026-12-10T01:11:25Z by runner 215005ff8931 (actions).
 
 **Building: T969 in progress since 00:39Z; 838 of 973 done; week 68% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-10T01:01:45Z by runner 215005ff8931 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T969 claimed 00:39Z, lease until 03:51Z
 - **Week:** 68% used, 59.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:01Z, 0 min before this update
+- **Last run:** 01:01Z, 9 min before this update
 - **Keeper:** last ran 01:01Z, next wake 01:21Z
 
 ## Needs attention
@@ -21,7 +21,7 @@ Updated 2026-12-10T01:01:45Z by runner 215005ff8931 (manual).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | QUEUED | 1 | 61 min | 00:59Z | Worker reported PLAN GAP: with record_lookup setting checked_at = now, two older tests fail: daily_license_lists.rs (td_ |
-| T703 | journey_proof: proveJourney takes an explicit webLog narrowi | MERGE_PENDING | 1 | 49 min | 00:35Z |  |
+| T703 | journey_proof: proveJourney takes an explicit webLog narrowi | check_failed | 1 | 49 min | 00:35Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 3 | 18 min | 23:37Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T969 | Privacy sentinel: full J3 and J4 journeys | check_failed | 2 | 51 min | 21:48Z | Ci: failure; E2e: failure; Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, ke |
 | T968 | Privacy sentinel: full J2 journey | check_failed | 2 | 55 min | 21:47Z |  |
