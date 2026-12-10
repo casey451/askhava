@@ -92,6 +92,19 @@ test("M04 missing, truncated, foreign range fails closed", () => {
   expect(() => { proof({ ...got, run: "other-run" }); }).toThrow("foreign run");
 });
 
+test("D-6923 only an explicit webLog narrowing waives that positive capture; scans stay", () => {
+  const got = observed();
+  const noWeb = { ...got, captures: got.captures.filter((row) => row.surface !== "webLog") };
+  expect(() => { proof(noWeb); }).toThrow("missing webLog capture");
+  expect(() => { proveJourney(fake, run, expected(), noWeb, { narrowed: ["webLog"] }); }).not.toThrow();
+  const noWorker = { ...got, captures: got.captures.filter((row) => row.surface !== "workerLog") };
+  expect(() => { proveJourney(fake, run, expected(), noWorker, { narrowed: ["webLog"] }); }).toThrow("missing workerLog capture");
+  const wider = { narrowed: ["workerLog"] } as unknown as Parameters<typeof proveJourney>[4];
+  expect(() => { proveJourney(fake, run, expected(), noWeb, wider); }).toThrow("invalid narrowed surface");
+  expect(() => { proveJourney(fake, run, expected(), plant("webLog", `fake activity ${fake.phone}`), { narrowed: ["webLog"] }); })
+    .toThrow("sentinel leak on webLog");
+});
+
 /** PRIV-020: an authorized post-release business message carrying `text`. */
 function releasedMessage(text: string): Capture {
   return { ...capture("businessMessage", text), stage: "postRelease", authorizedRelease: true, recipient: "fake-release" };
