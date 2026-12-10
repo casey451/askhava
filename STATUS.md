@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-10T06:07:32Z by runner ec23659c4108 (actions).
+Updated 2026-12-10T06:07:47Z by runner ec23659c4108 (actions).
 
 **Building: T934 in progress since 05:21Z; 840 of 979 done; week 74% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 840 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T934 claimed 05:21Z, lease until 09:06Z; lane 5: T296 claimed 05:17Z, lease until 08:53Z
+- **Lane:** lane 2: T934 claimed 05:21Z, lease until 09:06Z
 - **Week:** 74% used, 44.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 06:07Z, 0 min before this update
 - **Keeper:** last ran 06:01Z, next wake 08:56Z
@@ -23,6 +23,7 @@ Updated 2026-12-10T06:07:32Z by runner ec23659c4108 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T296 | ai: a 3-second reply budget for AI calls a homeowner's reply | MERGE_PENDING | 1 | 49 min | 06:07Z |  |
 | T842 | j1_full: J2's cardDay guard before importRoc so the open-car | MERGE_PENDING | 1 | 47 min | 05:52Z |  |
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | MERGE_PENDING | 1 | 72 min | 05:47Z |  |
 | T806 | site.css: portal and shared-chrome polish from the UI audit  | BLOCKED | 1 | 44 min | 05:09Z | PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own)  |
@@ -107,7 +108,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T934 (lease until 2026-12-10T09:06:59Z)
-- lane 5: T296 (lease until 2026-12-10T08:53:47Z)
 
 ## Last usage reading
-- {"task": "T842", "at": "2026-12-10T05:52:26Z", "input_tokens": 40, "cache_read_input_tokens": 530235, "output_tokens": 8736, "cache_creation_input_tokens": 44622}
+- {"task": "T296", "at": "2026-12-10T06:07:29Z", "cache_read_input_tokens": 1923582, "cache_creation_input_tokens": 95378, "output_tokens": 16741, "input_tokens": 86}
