@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T00:39:09Z by runner d60ded789930 (actions).
+Updated 2026-12-10T00:39:56Z by runner b61f99f9ad1e (actions).
 
 **Building: T709 in progress since 23:58Z; 838 of 973 done; week 67% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-10T00:39:09Z by runner d60ded789930 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T709 claimed 23:58Z, lease until 03:25Z
 - **Week:** 67% used, 61.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:36Z, 2 min before this update
+- **Last run:** 00:39Z, 0 min before this update
 - **Keeper:** last ran 23:39Z, next wake 23:59Z
 
 ## Needs attention
@@ -25,7 +25,7 @@ tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 st
 |---|---|---|---|---|---|---|
 | T703 | journey_proof: proveJourney takes an explicit webLog narrowi | MERGE_PENDING | 1 | 49 min | 00:35Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 3 | 18 min | 23:37Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
-| T969 | Privacy sentinel: full J3 and J4 journeys | MERGE_PENDING | 2 | 51 min | 21:48Z | PLAN GAP: tests/e2e/sentinel_helpers.ts:197 owner T967 (owned file, not T969's). scanProcesses (sentinel_helpers.ts:192- |
+| T969 | Privacy sentinel: full J3 and J4 journeys | check_failed | 2 | 51 min | 21:48Z | Ci: failure; E2e: failure; Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, ke |
 | T968 | Privacy sentinel: full J2 journey | check_failed | 2 | 55 min | 21:47Z |  |
 | T699 | J1 keyboard journey imports the ROC list before its request, | done | 1 | 38 min | 21:24Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 3 | 39 min | 20:46Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
