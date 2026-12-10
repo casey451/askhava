@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T14:44:06Z by runner 1d0cd61a60c5 (actions).
+Updated 2026-12-10T14:48:27Z by runner 1d0cd61a60c5 (actions).
 
 **Building: T987 in progress since 13:56Z; 846 of 981 done; week 79% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-10T14:44:06Z by runner 1d0cd61a60c5 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T987 claimed 13:56Z, lease until 17:23Z
 - **Week:** 79% used, 37.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:43Z, 0 min before this update
+- **Last run:** 14:48Z, 0 min before this update
 - **Keeper:** last ran 14:44Z, next wake 17:26Z
 
 ## Needs attention
@@ -46,8 +46,6 @@ Updated 2026-12-10T14:44:06Z by runner 1d0cd61a60c5 (actions).
 | T968 | Privacy sentinel: full J2 journey | check_failed | 2 | 55 min | 21:47Z |  |
 | T699 | J1 keyboard journey imports the ROC list before its request, | done | 1 | 38 min | 21:24Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | BLOCKED | 3 | 39 min | 20:46Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
-| T697 | Ci's E2e job gets 120 minutes, so the sentinel and web-and-e | done | 1 | 44 min | 14:47Z |  |
-| T532 | Journeys J1 and J2 full variants, keyboard-only | done | 4 | 71 min | 14:44Z | Reviewer 2 on head b21c5500a58061cb2445c85428d49546b4a289b1: REVIEW-VERDICT: FINDINGS. Finding (1) J2-after-J1 is fixed  |
 
 ### Plan and harness merges on main
 - none
