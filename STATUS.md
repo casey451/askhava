@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-10T11:54:39Z by runner c4800c16d40e (actions).
+Updated 2026-12-10T11:55:35Z by runner c4800c16d40e (actions).
 
 **Building: T818 in progress since 11:54Z; 845 of 979 done; week 77% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 845 of 979 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T818 claimed 11:54Z, lease until 14:54Z; lane 4: T807 claimed 11:11Z, lease until 14:46Z
+- **Lane:** lane 3: T818 claimed 11:54Z, lease until 14:55Z; lane 4: T807 claimed 11:11Z, lease until 14:46Z
 - **Week:** 77% used, 39.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:46Z, 7 min before this update
+- **Last run:** 11:54Z, 0 min before this update
 - **Keeper:** last ran 11:42Z, next wake 14:20Z
 
 ## Needs attention
@@ -102,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T818 (lease until 2026-12-10T14:54:07Z)
+- lane 3: T818 (lease until 2026-12-10T14:55:35Z)
 - lane 4: T807 (lease until 2026-12-10T14:46:36Z)
 
 ## Last usage reading
