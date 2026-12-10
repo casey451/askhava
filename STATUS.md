@@ -1,23 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-10T21:19:16Z by runner 51235bf11b94 (actions).
+Updated 2026-12-10T21:19:30Z by runner 51235bf11b94 (actions).
 
-**Building: T968 in progress since 20:31Z; 851 of 981 done; week 9% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 21:18Z; 851 of 981 done; week 9% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 851 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T968 claimed 20:31Z, lease until 00:17Z
+- **Lane:** idle since 21:18Z (no task in progress)
 - **Week:** 9% used, 182.3M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 21:17Z, 1 min before this update
 - **Keeper:** last ran 21:10Z, next wake 00:09Z
 
 ## Needs attention
+- BLOCKED T968: Reviewer 2 on head 51235bf11b94fa5cd686381a2e4040e4bf698344: FINDINGS. tests/e2e/sentinel_j2.spec.ts:53 keeps only text/html responses, so non-HTML /b/ replies are not scanned: the JSON reply of POST /b/picks/{pick}/confirm (app/portals/static/confirm_pay.ts:79/84, app/portals/src/confirm_pay.rs:1314-1318, its message is shown in #confirm-status) and /b/contact-card.vcf. Counterexample: {"state":"paid","message":"Call Zinqara at 928-555-0149"} is dropped and the test stays green (PRIV-016, PICK-024). Fix: scan every non-redirect /b/ response that is text-like (text/*, application/json, +json, text/vcard); add a positive control planting the canary phone in a JSON press reply; correct D-6987 wording to the new scope and cite the 21:13 run. Prior markup finding is fixed.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 6 problem(s) on tasks still to run (+70 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T968 | Privacy sentinel: full J2 journey | BLOCKED | 4 | 47 min | 21:18Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | MERGE_PENDING | 4 | 61 min | 21:09Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | MERGE_PENDING | 2 | 59 min | 20:50Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
 | T298 | adapters: the AI endpoint settings and the real Claude clien | MERGE_PENDING | 1 | 66 min | 17:07Z |  |
@@ -46,7 +48,7 @@ Updated 2026-12-10T21:19:16Z by runner 51235bf11b94 (actions).
 | T969 | Privacy sentinel: full J3 and J4 journeys | done | 3 | 49 min | 01:29Z | Ci: failure; E2e: failure; Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, ke |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | QUEUED | 1 | 61 min | 00:59Z |  |
 | T703 | journey_proof: proveJourney takes an explicit webLog narrowi | check_failed | 1 | 49 min | 00:35Z |  |
-| T968 | Privacy sentinel: full J2 journey | BLOCKED | 3 | 18 min | 23:37Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
+| T968 | Privacy sentinel: full J2 journey | BLOCKED | 3 | 18 min | 23:37Z |  |
 | T969 | Privacy sentinel: full J3 and J4 journeys | check_failed | 2 | 51 min | 21:48Z |  |
 | T968 | Privacy sentinel: full J2 journey | check_failed | 2 | 55 min | 21:47Z |  |
 | T699 | J1 keyboard journey imports the ROC list before its request, | done | 1 | 38 min | 21:24Z |  |
@@ -101,7 +103,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T968 (lease until 2026-12-11T00:17:42Z)
 
 ## Last usage reading
-- {"task": "T533", "at": "2026-12-10T21:09:09Z", "cache_read_input_tokens": 2469508, "output_tokens": 20644, "input_tokens": 96, "cache_creation_input_tokens": 104820}
+- {"task": "T968", "at": "2026-12-10T21:18:17Z", "cache_creation_input_tokens": 163651, "input_tokens": 168, "output_tokens": 39414, "cache_read_input_tokens": 3294694}

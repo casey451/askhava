@@ -150526,8 +150526,8 @@
     "T697",
     "T709"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 3,
+   "status": "BLOCKED",
+   "attempts": 4,
    "slug": "sentinel-j2",
    "type": "harness",
    "stage": "5",
@@ -150572,7 +150572,7 @@
      "note": "T968 review: diff read, one counterexample under check (non-HTML business replies)"
     }
    ],
-   "reason": null,
+   "reason": "Reviewer 2 on head 51235bf11b94fa5cd686381a2e4040e4bf698344: FINDINGS. tests/e2e/sentinel_j2.spec.ts:53 keeps only text/html responses, so non-HTML /b/ replies are not scanned: the JSON reply of POST /b/picks/{pick}/confirm (app/portals/static/confirm_pay.ts:79/84, app/portals/src/confirm_pay.rs:1314-1318, its message is shown in #confirm-status) and /b/contact-card.vcf. Counterexample: {\"state\":\"paid\",\"message\":\"Call Zinqara at 928-555-0149\"} is dropped and the test stays green (PRIV-016, PICK-024). Fix: scan every non-redirect /b/ response that is text-like (text/*, application/json, +json, text/vcard); add a positive control planting the canary phone in a JSON press reply; correct D-6987 wording to the new scope and cite the 21:13 run. Prior markup finding is fixed.",
    "last_failure": "PLAN GAP: outside ownership: tests/e2e/j2_full.ts\ntests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 starts after 16:00 Arizona, cardDay jumps to 8:30 next day and digestSlot to 17:00, so Confirm lands about 24.6h after signup's ROC check. app/picks/src/confirm.rs check_at_confirm (DAILY_FRESH 24h, lines 203-220) then ends the pick as ineligible: \"This pick can't be confirmed anymore.\" Unchanged main j2_full.spec.ts fails the same way at about 16:25 AZ. T968 prompt forbids clock moves or waits in the sentinel spec. Fix needs a harness task on j2_full.ts (renew the ROC check before Confirm, as D-7015 did for J1). Reviewer confirmed the ownership and the code behaviour; it did not re-run the spec.\nre-queued after plan fix D-7032: D-7032: T968 waits on T709 (license check on app clock); resume 7b13c1c spec unchanged",
    "history": [
     {
@@ -150690,6 +150690,29 @@
       }
      },
      "wip_skipped": "the head is not ahead of 7b13c1c0cd38 (origin's task branch tip at the claim)"
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 83,
+     "head_sha": "51235bf11b94fa5cd686381a2e4040e4bf698344",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-10T20:31:15Z",
+     "ended_at": "2026-12-10T21:18:17Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 2091485,
+       "turns": 51
+      },
+      "reviewer": {
+       "tokens": 1406442,
+       "turns": 37
+      }
+     }
     }
    ],
    "requeues": [
@@ -150760,10 +150783,6 @@
    "runner_closed_prs": [
     2013
    ],
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": "7b13c1c0cd38c8d16c57779d3d5d832dffb53753"
-   },
    "wip": {
     "ref": "claude/wip/T968-a4",
     "sha": "51235bf11b94fa5cd686381a2e4040e4bf698344",
@@ -161631,12 +161650,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T533",
-   "at": "2026-12-10T21:09:09Z",
-   "cache_read_input_tokens": 2469508,
-   "output_tokens": 20644,
-   "input_tokens": 96,
-   "cache_creation_input_tokens": 104820
+   "task": "T968",
+   "at": "2026-12-10T21:18:17Z",
+   "cache_creation_input_tokens": 163651,
+   "input_tokens": 168,
+   "output_tokens": 39414,
+   "cache_read_input_tokens": 3294694
   },
   "source": "session_reading 2026-12-10T19:26:13Z (week)",
   "by_task": {
@@ -172018,14 +172037,14 @@
     "estimated_bytes": 717126,
     "estimated_tokens": 2056787,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 9417391,
-    "cache_creation_input_tokens": 316646,
-    "output_tokens": 62443,
-    "input_tokens": 350,
-    "worker_tokens": 8514734,
-    "worker_turns": 136,
-    "reviewer_tokens": 1282096,
-    "reviewer_turns": 42,
+    "cache_read_input_tokens": 12712085,
+    "cache_creation_input_tokens": 480297,
+    "output_tokens": 101857,
+    "input_tokens": 518,
+    "worker_tokens": 10606219,
+    "worker_turns": 187,
+    "reviewer_tokens": 2688538,
+    "reviewer_turns": 79,
     "last_model": "claude-opus-5-5"
    },
    "T969": {
@@ -172326,11 +172345,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-10T20:50:44Z",
-    "tokens": 563829
+    "tokens": 1096531
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 134970703
+    "tokens": 135503405
    }
   },
   "session_reading": {
@@ -172341,7 +172360,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T21:19:16Z",
+ "updated_at": "2026-12-10T21:19:30Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
