@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-10T00:59:34Z by runner b61f99f9ad1e (actions).
+Updated 2026-12-10T00:59:59Z by runner b61f99f9ad1e (actions).
 
-**Building: T709 in progress since 23:58Z; 838 of 973 done; week 67% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T969 in progress since 00:39Z; 838 of 973 done; week 67% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 838 of 973 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T709 claimed 23:58Z, lease until 03:59Z; lane 3: T969 claimed 00:39Z, lease until 03:51Z
+- **Lane:** lane 3: T969 claimed 00:39Z, lease until 03:51Z
 - **Week:** 67% used, 59.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 00:59Z, 0 min before this update
 - **Keeper:** last ran 00:39Z, next wake 03:28Z
@@ -23,6 +23,7 @@ tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 st
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T709 | licensing: a ROC check's checked_at follows the caller's clo | QUEUED | 1 | 61 min | 00:59Z | Worker reported PLAN GAP: with record_lookup setting checked_at = now, two older tests fail: daily_license_lists.rs (td_ |
 | T703 | journey_proof: proveJourney takes an explicit webLog narrowi | MERGE_PENDING | 1 | 49 min | 00:35Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 3 | 18 min | 23:37Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T969 | Privacy sentinel: full J3 and J4 journeys | check_failed | 2 | 51 min | 21:48Z | Ci: failure; E2e: failure; Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, ke |
@@ -106,8 +107,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T709 (lease until 2026-12-10T03:59:34Z)
+- nothing
 - lane 3: T969 (lease until 2026-12-10T03:51:55Z)
 
 ## Last usage reading
-- {"task": "T703", "at": "2026-12-10T00:35:03Z", "cache_creation_input_tokens": 49906, "cache_read_input_tokens": 928901, "output_tokens": 9264, "input_tokens": 63}
+- {"task": "T709", "at": "2026-12-10T00:59:58Z", "cache_read_input_tokens": 3961305, "input_tokens": 128, "cache_creation_input_tokens": 118614, "output_tokens": 32984}

@@ -158596,8 +158596,8 @@
     "T180",
     "T849"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "license-check-app-clock",
    "type": "build",
    "stage": "5",
@@ -158609,10 +158609,6 @@
     7030,
     7031
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-10T00:05:27Z",
@@ -158638,6 +158634,32 @@
      "at": "2026-12-10T00:59:34Z",
      "attempt": 1,
      "note": "worker returned PLAN GAP claim; reviewer not confirmed; done: fix written uncommitted; next: after tests_failed; tests: 2 old tests fail; turns: 2"
+    }
+   ],
+   "last_failure": "Worker reported PLAN GAP: with record_lookup setting checked_at = now, two older tests fail: daily_license_lists.rs (td_lic_28_a..., :249, wall-time seeded check_license row at :146 sorts ahead of past-clock lookups) and license_lookup_failures.rs (:264, two lookups at the same now tie on checked_at, id DESC is a random UUID). The reviewer did not confirm the gap: both tests are not owned, but a fix exists in owned code. Store checked_at as GREATEST(now, clock_timestamp()) in record_lookup and check_license_at (service.rs, regenerate .sqlx), so a past clock gets database time as on main and a clock 25h ahead gets now. Log the departure from step (2)'s wording in docs/decisions.md and do not edit either test. The worker's uncommitted work is at /tmp/T709-wip.patch (may be gone on a new runner).",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 91,
+     "head_sha": "b61f99f9ad1ed6da3626becae8c134c3aa6c9821",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-09T23:58:03Z",
+     "ended_at": "2026-12-10T00:59:58Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 3776854,
+       "turns": 52
+      },
+      "reviewer": {
+       "tokens": 336177,
+       "turns": 12
+      }
+     }
     }
    ]
   }
@@ -158667,12 +158689,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T703",
-   "at": "2026-12-10T00:35:03Z",
-   "cache_creation_input_tokens": 49906,
-   "cache_read_input_tokens": 928901,
-   "output_tokens": 9264,
-   "input_tokens": 63
+   "task": "T709",
+   "at": "2026-12-10T00:59:58Z",
+   "cache_read_input_tokens": 3961305,
+   "input_tokens": 128,
+   "cache_creation_input_tokens": 118614,
+   "output_tokens": 32984
   },
   "source": "session_reading 2026-12-10T00:38:21Z (week)",
   "by_task": {
@@ -169150,17 +169172,27 @@
    },
    "T709": {
     "estimated_bytes": 195478,
-    "estimated_tokens": 562113
+    "estimated_tokens": 562113,
+    "usage_counting": "message_id",
+    "cache_read_input_tokens": 3961305,
+    "input_tokens": 128,
+    "cache_creation_input_tokens": 118614,
+    "output_tokens": 32984,
+    "worker_tokens": 3776854,
+    "worker_turns": 52,
+    "reviewer_tokens": 336177,
+    "reviewer_turns": 12,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-09T20:46:02Z",
-    "tokens": 2419835
+    "tokens": 2967691
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 126715553
+    "tokens": 127263409
    }
   },
   "session_reading": {
@@ -169171,7 +169203,7 @@
    }
   }
  },
- "updated_at": "2026-12-10T00:59:34Z",
+ "updated_at": "2026-12-10T00:59:59Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
