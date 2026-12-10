@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-09T23:59:20Z by runner b61f99f9ad1e (actions).
+Updated 2026-12-10T00:05:27Z by runner b61f99f9ad1e (actions).
 
 **Building: T709 in progress since 23:58Z; 838 of 973 done; week 66% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 838 of 973 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T709 claimed 23:58Z, lease until 02:58Z; lane 2: T703 claimed 23:45Z, lease until 02:55Z
+- **Lane:** lane 1: T709 claimed 23:58Z, lease until 03:05Z; lane 2: T703 claimed 23:45Z, lease until 02:55Z
 - **Week:** 66% used, 61.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:56Z, 3 min before this update
+- **Last run:** 23:59Z, 6 min before this update
 - **Keeper:** last ran 23:39Z, next wake 23:59Z
 
 ## Needs attention
@@ -18,7 +18,7 @@ tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 st
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T533 (since 2026-12-09T20:46:02Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239, 268) and dropping freshRoc's long jump; unproven.
 - PLAN GAP T968 (since 2026-12-09T23:37:51Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/j2_full.ts
-- Strict plan check red: 10 problem(s) on tasks still to run (+64 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+65 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -106,7 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T709 (lease until 2026-12-10T02:58:03Z)
+- T709 (lease until 2026-12-10T03:05:27Z)
 - lane 2: T703 (lease until 2026-12-10T02:55:30Z)
 
 ## Last usage reading
