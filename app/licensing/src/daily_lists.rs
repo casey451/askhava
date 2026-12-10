@@ -397,16 +397,21 @@ pub async fn roc_standing(
 /// LIC-008, CARD-015, D-4310: the daily check of a business the list run skips because it is
 /// paused: `check_once` of its bound ROC number against the latest recorded ROC list, a database
 /// read only, never a lookup. True when it recorded a check; false with no number, no list yet or
-/// a check already dated that list's day.
+/// a check already dated that list's day. A recorded check carries `now` as `checked_at` when it
+/// is later than database time (D-7021).
 ///
 /// # Errors
 ///
 /// [`ImportError::Database`].
-pub async fn recheck_paused(conn: &mut PgConnection, business: Uuid) -> Result<bool, ImportError> {
+pub async fn recheck_paused(
+    conn: &mut PgConnection,
+    business: Uuid,
+    now: Timestamp,
+) -> Result<bool, ImportError> {
     let Some(number) = bound_roc_number(conn, business).await? else {
         return Ok(false);
     };
-    match check_once(conn, business, &number).await {
+    match check_once(conn, business, &number, now).await {
         Err(ImportError::NoList) => Ok(false),
         other => other,
     }
@@ -492,12 +497,13 @@ fn check_cursor(state: ListState, day: Date) -> (Option<Uuid>, ListState) {
 /// CARD-015, LIC-007, D-4310: the daily check of every active ROC business against the list just
 /// recorded, by ID from `after`, a page of `batch` at a time until `sweep_budget` is spent (at
 /// least one page a run); a business already checked against that list's date is skipped. Returns
-/// the cursor the next run goes on from, or `None` when every business is checked.
+/// the cursor the next run goes on from, or `None` when every business is checked. Each check
+/// carries the run's `now` (D-7021).
 async fn check_active<A: ActiveLicenses + Sync>(
     conn: &mut PgConnection,
     active: &A,
     mut after: Option<Uuid>,
-    settings: DailyListSettings,
+    (now, settings): (Timestamp, DailyListSettings),
 ) -> Result<Option<Uuid>, HandlerError> {
     let began = std::time::Instant::now();
     let budget = std::time::Duration::try_from(settings.sweep_budget).unwrap_or_default();
@@ -506,7 +512,9 @@ async fn check_active<A: ActiveLicenses + Sync>(
         let page = active.active_after(conn, after, settings.batch).await;
         let page = page.map_err(|_| FAILED)?;
         for (id, number) in &page {
-            check_once(conn, *id, number).await.map_err(|_| FAILED)?;
+            check_once(conn, *id, number, now)
+                .await
+                .map_err(|_| FAILED)?;
         }
         if page.len() < full {
             return Ok(None);
@@ -546,7 +554,7 @@ where
         return run_failing(&mut conn, parts, state, (now, settings)).await;
     }
     let left = match state.list {
-        DailyList::Roc => check_active(&mut conn, parts.1, after, settings).await?,
+        DailyList::Roc => check_active(&mut conn, parts.1, after, (now, settings)).await?,
         DailyList::City => None,
     };
     let every = if left.is_some() {

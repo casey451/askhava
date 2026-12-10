@@ -235,7 +235,7 @@ async fn lift(
     now: Timestamp,
     run_hour: i8,
 ) -> Result<(), BusinessesError> {
-    let checked = recheck_paused(conn, id).await;
+    let checked = recheck_paused(conn, id, now).await;
     checked.map_err(|_| BusinessesError::Database)?;
     let read = roc_standing(conn, id, run_hour).await;
     let Some(check) = read.map_err(|_| BusinessesError::Database)? else {
