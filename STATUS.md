@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-10T07:22:31Z by runner 4b4ff50092c1 (manual).
+Updated 2026-12-10T07:22:54Z by runner 4b4ff50092c1 (manual).
 
 **Building: T709 in progress since 07:16Z; 840 of 979 done; week 75% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-10T07:22:31Z by runner 4b4ff50092c1 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T709 claimed 07:16Z, lease until 10:17Z
 - **Week:** 75% used, 44.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:18Z, 4 min before this update
+- **Last run:** 07:22Z, 0 min before this update
 - **Keeper:** last ran 06:51Z, next wake 07:11Z
 
 ## Needs attention
