@@ -1,0 +1,1767 @@
+diff --git a/.sqlx/query-382eaf1531e01444fc772aeceba2686d9fc188327f4d59f92d3315f85803e9e8.json b/.sqlx/query-382eaf1531e01444fc772aeceba2686d9fc188327f4d59f92d3315f85803e9e8.json
+new file mode 100644
+index 00000000..3e648ea6
+--- /dev/null
++++ b/.sqlx/query-382eaf1531e01444fc772aeceba2686d9fc188327f4d59f92d3315f85803e9e8.json
+@@ -0,0 +1,15 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "UPDATE intake.web_chat_session SET pre_code_turns = pre_code_turns + 1, last_turn_id = $2 WHERE id = $1",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Uuid",
++        "Uuid"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "382eaf1531e01444fc772aeceba2686d9fc188327f4d59f92d3315f85803e9e8"
++}
+diff --git a/.sqlx/query-608fd78b4eb8a5ffbee4b981fc482ed9fa9e35b74458f3bb47f8089bac99bcc7.json b/.sqlx/query-608fd78b4eb8a5ffbee4b981fc482ed9fa9e35b74458f3bb47f8089bac99bcc7.json
+new file mode 100644
+index 00000000..75391371
+--- /dev/null
++++ b/.sqlx/query-608fd78b4eb8a5ffbee4b981fc482ed9fa9e35b74458f3bb47f8089bac99bcc7.json
+@@ -0,0 +1,14 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "UPDATE intake.web_chat_session SET contact_id = gen_random_uuid(), code_sent_at = $1, verified_at = $1",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Timestamptz"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "608fd78b4eb8a5ffbee4b981fc482ed9fa9e35b74458f3bb47f8089bac99bcc7"
++}
+diff --git a/.sqlx/query-62fa20fb0bf09c8d82dff4eff14d02ba58e881fe34e3af7a632209672db28d18.json b/.sqlx/query-62fa20fb0bf09c8d82dff4eff14d02ba58e881fe34e3af7a632209672db28d18.json
+new file mode 100644
+index 00000000..d21b17c5
+--- /dev/null
++++ b/.sqlx/query-62fa20fb0bf09c8d82dff4eff14d02ba58e881fe34e3af7a632209672db28d18.json
+@@ -0,0 +1,76 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT id, browser_digest IS NOT DISTINCT FROM $2 AS \"mine!\", CASE WHEN verified_at IS NULL THEN started_at > $4 ELSE verified_at > $3 END AS \"live!\", conversation_id IS NULL AS \"pre_code!\", pre_code_turns, last_turn_id FROM intake.web_chat_session WHERE key_digest = $1 FOR UPDATE",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "id",
++        "type_info": "Uuid",
++        "origin": {
++          "Table": {
++            "table": "intake.web_chat_session",
++            "name": "id"
++          }
++        }
++      },
++      {
++        "ordinal": 1,
++        "name": "mine!",
++        "type_info": "Bool",
++        "origin": "Expression"
++      },
++      {
++        "ordinal": 2,
++        "name": "live!",
++        "type_info": "Bool",
++        "origin": "Expression"
++      },
++      {
++        "ordinal": 3,
++        "name": "pre_code!",
++        "type_info": "Bool",
++        "origin": "Expression"
++      },
++      {
++        "ordinal": 4,
++        "name": "pre_code_turns",
++        "type_info": "Int4",
++        "origin": {
++          "Table": {
++            "table": "intake.web_chat_session",
++            "name": "pre_code_turns"
++          }
++        }
++      },
++      {
++        "ordinal": 5,
++        "name": "last_turn_id",
++        "type_info": "Uuid",
++        "origin": {
++          "Table": {
++            "table": "intake.web_chat_session",
++            "name": "last_turn_id"
++          }
++        }
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Bytea",
++        "Bytea",
++        "Timestamptz",
++        "Timestamptz"
++      ]
++    },
++    "nullable": [
++      false,
++      null,
++      null,
++      null,
++      false,
++      true
++    ]
++  },
++  "hash": "62fa20fb0bf09c8d82dff4eff14d02ba58e881fe34e3af7a632209672db28d18"
++}
+diff --git a/.sqlx/query-c3276f6ffbb06ece5f8b439bfa0253408d746d23a15de6f55ae89ee5b7fc19fa.json b/.sqlx/query-c3276f6ffbb06ece5f8b439bfa0253408d746d23a15de6f55ae89ee5b7fc19fa.json
+new file mode 100644
+index 00000000..418c1713
+--- /dev/null
++++ b/.sqlx/query-c3276f6ffbb06ece5f8b439bfa0253408d746d23a15de6f55ae89ee5b7fc19fa.json
+@@ -0,0 +1,32 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "INSERT INTO intake.web_chat_session (key_digest, request_source, started_at, browser_digest, pre_code_turns, last_turn_id) VALUES ($1, $2, $3, $4, 1, $5) ON CONFLICT (key_digest) DO NOTHING RETURNING id",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "id",
++        "type_info": "Uuid",
++        "origin": {
++          "Table": {
++            "table": "intake.web_chat_session",
++            "name": "id"
++          }
++        }
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Bytea",
++        "Text",
++        "Timestamptz",
++        "Bytea",
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      false
++    ]
++  },
++  "hash": "c3276f6ffbb06ece5f8b439bfa0253408d746d23a15de6f55ae89ee5b7fc19fa"
++}
+diff --git a/.sqlx/query-c742847144b60fefd9d3c926e98a03000e0914f893ccbf31a55ce264b2bdeafe.json b/.sqlx/query-c742847144b60fefd9d3c926e98a03000e0914f893ccbf31a55ce264b2bdeafe.json
+new file mode 100644
+index 00000000..882c8c32
+--- /dev/null
++++ b/.sqlx/query-c742847144b60fefd9d3c926e98a03000e0914f893ccbf31a55ce264b2bdeafe.json
+@@ -0,0 +1,14 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "DELETE FROM intake.web_chat_session WHERE id = $1",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "c742847144b60fefd9d3c926e98a03000e0914f893ccbf31a55ce264b2bdeafe"
++}
+diff --git a/.sqlx/query-dce6697457b1984902691561a806ccd39826d422d85d02d39cd8c0bd6a4aea3f.json b/.sqlx/query-dce6697457b1984902691561a806ccd39826d422d85d02d39cd8c0bd6a4aea3f.json
+new file mode 100644
+index 00000000..d14235b9
+--- /dev/null
++++ b/.sqlx/query-dce6697457b1984902691561a806ccd39826d422d85d02d39cd8c0bd6a4aea3f.json
+@@ -0,0 +1,21 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT count(*) AS \"n!\" FROM intake.web_chat_session",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "n!",
++        "type_info": "Int8",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": []
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "dce6697457b1984902691561a806ccd39826d422d85d02d39cd8c0bd6a4aea3f"
++}
+diff --git a/app/intake/NOTES.md b/app/intake/NOTES.md
+index d50a67d5..a8ab5995 100644
+--- a/app/intake/NOTES.md
++++ b/app/intake/NOTES.md
+@@ -604,3 +604,4 @@
+ - [INT-038] (task 934) D-6237, D-6847, D-7064: `age.rs::closed_tail` drops a candidate only when the rest of the text is one closed form: non-age unit + `away` (or comma + unit alone), dash range + non-age unit + `away`, or after a year unit a `-year-old's`/`yo's` role, `de experiencia` (Spanish unit), or after an English bare unit `older|younger than` a person (never `mayor|menor que` after `años`, a child's own age, D-7064); only . ? ! may follow.
+ - [INT-038] (never 132) A false-stop relaxation is a closed tail of `age.rs::closed_tail` or `menor_tail` ending the text (only . ? ! after it); any other tail keeps main's stop (D-6237, D-6847): `tests::age_stop_review_false_stops::td_int_61_t934_*`.
+ - [SEC-055 CON-025] (task 975) Code challenge on `intake.web_chat_session` (0226): `send_code` claims before Verify (`claim_send`, live same-contact keeps generation/expiry/tries, else new generation) and completes only its generation (`sent`); `check_code` reserves a try (`reserve`, `wrong_tries < 5`, unexpired) before Verify and `verified()` uses it once in the opening transaction. Ten-minute life from the first successful send. Tests: `webchat_w01_*`, `webchat_w02_*`, `webchat_w03_*`.
++- [SEC-014 SEC-040 SEC-042] (task 976) `web_chat::admit_chat` (0227): first message binds the session to SHA256 of the guard's `ChatCsrf` and counts `limits::WEB_CHATS_PER_IP` (10/IP/clock hour; no IP: shared `:all`, refused live); later POSTs need the same digest within 1h of first admission (unverified) or 24h of `verified_at`; unverified messages spend `PRE_CODE_TURNS` (10): `web_chat::admission_tests`.
+diff --git a/app/intake/src/api.rs b/app/intake/src/api.rs
+index c64c4770..e4ff5c40 100644
+--- a/app/intake/src/api.rs
++++ b/app/intake/src/api.rs
+@@ -87,6 +87,8 @@ pub use crate::job_texts::{
+     UNREACHABLE_CLOSED_TEMPLATE, job_homeowner, job_text_body, job_text_step, parse_job_text,
+     paused_under_lock, run_job_text,
+ };
++pub use crate::limits::PRE_CODE_TURNS;
++pub use crate::limits::WEB_CHATS_PER_IP;
+ pub use crate::limits::{
+     ALERT_TRIES, Admission, Key, Limit, LimitError, REQUESTS_ALL, REQUESTS_PER_IP,
+     REQUESTS_PER_PHONE, Window, admit, admit_new_request, count_emergency_request,
+@@ -182,6 +184,10 @@ pub use crate::summary_step::{
+ };
+ pub use crate::text_failed_urgency::contact_urgent;
+ pub use crate::text_pick_reply::answer_opted_out_pick;
++pub use crate::web_chat::ChatAdmit;
++pub use crate::web_chat::ChatBrowser;
++pub use crate::web_chat::ChatPost;
++pub use crate::web_chat::admit_chat;
+ pub use crate::web_chat::{
+     ChatAnswer, ChatError, ChatIn, ChatSettings, ChatStep, Checked, CodeStep, MAX_CODE_TRIES,
+     chat_message, check_code, check_code_replay, request_source, screen as web_chat_screen,
+diff --git a/app/intake/src/limits.rs b/app/intake/src/limits.rs
+index 6e2b53f3..1beeb07b 100644
+--- a/app/intake/src/limits.rs
++++ b/app/intake/src/limits.rs
+@@ -18,6 +18,11 @@
+ //! 911-list first text's new request in [`REQUESTS_ALL`] only, after the delivery committed, and
+ //! never refuses (SEC-015, INT-002, D-3613). `portals` keeps the sign-in, code,
+ //! sign-up and quote limits and runs them through [`admit`] (D-491).
++//!
++//! T976 (SEC-014, SEC-040, D-6342): [`admit_web_chat`] counts each new web-chat session in its
++//! own [`WEB_CHATS_PER_IP`] namespace (10 per trusted IP per clock hour; with no IP one shared
++//! bucket, outside the live environment only) on the caller's transaction, and
++//! [`PRE_CODE_TURNS`] is the message turns one session gets before its request opens.
+ 
+ use std::net::IpAddr;
+ 
+@@ -36,6 +41,11 @@ pub const REQUESTS_PER_IP: Limit = Limit::hourly("intake.requests_per_ip", 10);
+ /// New requests all numbers together may open per hour; past it a burst is refused and
+ /// alerted (SEC-015, D-1950).
+ pub const REQUESTS_ALL: Limit = Limit::hourly("intake.requests_all", 40);
++/// New web-chat sessions one trusted client IP may start per clock hour, apart from the
++/// new-request and code-send counters (SEC-014, SEC-040, D-6342).
++pub const WEB_CHATS_PER_IP: Limit = Limit::hourly("intake.web_chats_per_ip", 10).quiet();
++/// Message turns one web-chat session is admitted before its request opens (D-6342).
++pub const PRE_CODE_TURNS: i32 = 10;
+ 
+ /// Why a limit could not be checked; no variant carries a value (SEC-001).
+ #[derive(Debug, Error, PartialEq, Eq)]
+@@ -263,6 +273,22 @@ where
+     }
+ }
+ 
++/// SEC-014, SEC-040, D-6342: counts one new web-chat session from `ip` in [`WEB_CHATS_PER_IP`]
++/// on `conn` (the caller's transaction, so a session row and its count commit together); with no
++/// trusted IP every caller shares the one `:all` bucket (the caller refuses that in live).
++///
++/// # Errors
++///
++/// [`LimitError::Counter`] or [`LimitError::Alert`]; the caller refuses the session on either.
++pub async fn admit_web_chat(
++    conn: &mut PgConnection,
++    ip: Option<IpAddr>,
++    now: Timestamp,
++) -> Result<Admission, LimitError> {
++    let key = ip.map_or(Key::All, Key::Ip);
++    admit_on(conn, &[(WEB_CHATS_PER_IP, key)], now).await
++}
++
+ /// [`admit`] on one connection: the counts, the `<scope>:alerted` marker and the one alert all
+ /// commit or roll back together, so the alert needs no retry and a lost alert leaves no marker
+ /// (SEC-014, SEC-015, D-2206).
+diff --git a/app/intake/src/web_chat.rs b/app/intake/src/web_chat.rs
+index 8fa3d066..3cbd05ce 100644
+--- a/app/intake/src/web_chat.rs
++++ b/app/intake/src/web_chat.rs
+@@ -40,6 +40,11 @@
+ //! successful send completes only its own generation; [`check_code`] reserves one of five tries
+ //! on the exact live challenge before Verify, then revalidates and uses it once in the opening
+ //! transaction. No row lock is held across Verify.
++//!
++//! T976 (SEC-014, SEC-040, SEC-042, D-6342): [`admit_chat`] runs first on every route `POST`.
++//! A new key's first message creates the session bound to the digest of the guard's
++//! cookie-derived token and counts it per trusted IP; every later `POST` must come from that
++//! browser within the binding's life, and unverified messages spend [`PRE_CODE_TURNS`].
+ 
+ use std::net::IpAddr;
+ 
+@@ -62,7 +67,9 @@ use thiserror::Error;
+ use crate::conversation::{BUSINESS_SIGNUP_TEMPLATE, shows_business_intent};
+ use crate::emergency::{Check, check};
+ use crate::handlers::{PageReply, page_reply};
+-use crate::limits::{Admission, admit_new_request};
++use crate::limits::{
++    Admission, PRE_CODE_TURNS, WEB_CHATS_PER_IP, admit_new_request, admit_web_chat,
++};
+ use crate::models::{self, IntakeError};
+ use crate::order::{Path, SPANISH_NOT_YET_TEMPLATE, Step, order};
+ use crate::replies::RawReply;
+@@ -285,6 +292,186 @@ fn digest(key: &SecretString) -> Vec<u8> {
+     Sha256::digest(key.expose_secret().as_bytes()).to_vec()
+ }
+ 
++/// D-6342: what one web-chat `POST` is to [`admit_chat`].
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum ChatPost {
++    /// A chat message under its page-sent ID: it may start a session bound to this browser and
++    /// spends one of the session's [`PRE_CODE_TURNS`] (a resent ID spends none).
++    Message(Uuid),
++    /// CON-025, TD-CON-36: a message while homeowner texting is live: screened only, so it never
++    /// creates a session (a new key goes on with none); an existing one is checked as `Message`.
++    Screen(Uuid),
++    /// The number, code or photo step: only this browser's existing live session.
++    Step,
++}
++
++/// SEC-040, SEC-042, D-6342: the browser behind one `POST`, as `server`'s guard vouched for it.
++/// No `Debug`, so the proof cannot reach a log.
++#[derive(Clone, Copy)]
++pub struct ChatBrowser<'a> {
++    /// The guard's cookie-derived `ChatCsrf` token, never a posted field; empty when missing.
++    pub proof: &'a str,
++    /// The trusted client IP, when the guard read one.
++    pub ip: Option<IpAddr>,
++    /// The live environment, where a `POST` with no trusted IP starts no session.
++    pub live: bool,
++}
++
++/// D-6342: what [`admit_chat`] lets one `POST` do; every answer but `Go` ran nothing else.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum ChatAdmit {
++    /// The post goes on.
++    Go,
++    /// The session spent its [`PRE_CODE_TURNS`]: only the local safety screen may run.
++    Spent,
++    /// Not this browser's live session (another browser, a lost cookie, a changed portal
++    /// session, expired, purged or an unbound old row): the page starts a fresh chat.
++    Fresh,
++    /// No new session now: [`WEB_CHATS_PER_IP`] is spent, live had no trusted IP, or a number
++    /// or code step names no session (its first message was refused; a step creates none).
++    Busy,
++    /// No browser proof at all.
++    Refused,
++}
++
++/// Unverified bindings end this long after the first admitted `POST` (D-6342).
++const UNVERIFIED_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_hours(1);
++/// Verified bindings end this long after verification (D-6342).
++const VERIFIED_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_hours(24);
++
++/// SEC-014, SEC-040, SEC-042, D-6342: admit one web-chat `POST` before any read, scrub, code,
++/// opt-out, vault or dispatch step. A message whose key is new creates the session bound to the
++/// SHA256 digest of `browser.proof` and counts it in [`WEB_CHATS_PER_IP`] in the same transaction
++/// (refused: the row is removed, the count and alert stay); any other `POST` must match the
++/// stored digest within the binding's life (an hour from the first admission, 24 hours from
++/// verification, never renewed). An unverified message then spends one of [`PRE_CODE_TURNS`].
++///
++/// # Errors
++///
++/// [`IntakeError::Database`] or [`ChatError::Limit`]; nothing of the call is kept.
++pub async fn admit_chat(
++    db: &mut PgConnection,
++    key: &SecretString,
++    browser: ChatBrowser<'_>,
++    (post, g_code, now): (ChatPost, Option<&str>, Timestamp),
++) -> Result<ChatAdmit, ChatError> {
++    if browser.proof.is_empty() {
++        return Ok(ChatAdmit::Refused);
++    }
++    let proof = Sha256::digest([b"askhava.web_chat.browser\0", browser.proof.as_bytes()].concat());
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    let admit = admit_in(&mut tx, key, (browser, &proof), (post, g_code, now)).await;
++    match admit {
++        Ok(_) => tx.commit().await.map_err(|_| IntakeError::Database)?,
++        Err(_) => tx.rollback().await.map_err(|_| IntakeError::Database)?,
++    }
++    admit
++}
++
++/// [`admit_chat`]'s steps inside its transaction.
++async fn admit_in(
++    tx: &mut PgConnection,
++    key: &SecretString,
++    (browser, proof): (ChatBrowser<'_>, &[u8]),
++    (post, g_code, now): (ChatPost, Option<&str>, Timestamp),
++) -> Result<ChatAdmit, ChatError> {
++    if let ChatPost::Message(turn) = post
++        && let Some(id) = sqlx::query_scalar!(
++            "INSERT INTO intake.web_chat_session (key_digest, request_source, started_at, \
++             browser_digest, pre_code_turns, last_turn_id) VALUES ($1, $2, $3, $4, 1, $5) \
++             ON CONFLICT (key_digest) DO NOTHING RETURNING id",
++            digest(key),
++            request_source(g_code),
++            now.to_sqlx() as _,
++            proof,
++            turn
++        )
++        .fetch_optional(&mut *tx)
++        .await
++        .map_err(|_| IntakeError::Database)?
++    {
++        return new_session(tx, id, browser, now).await;
++    }
++    bound(tx, key, proof, (post, now)).await
++}
++
++/// SEC-014, SEC-040, D-6342: count the session just created in [`WEB_CHATS_PER_IP`]; refused (or
++/// no trusted IP in live) removes it again.
++async fn new_session(
++    tx: &mut PgConnection,
++    id: Uuid,
++    browser: ChatBrowser<'_>,
++    now: Timestamp,
++) -> Result<ChatAdmit, ChatError> {
++    let admitted = match browser.ip {
++        None if browser.live => Admission::Refused(WEB_CHATS_PER_IP),
++        ip => admit_web_chat(tx, ip, now)
++            .await
++            .map_err(|_| ChatError::Limit)?,
++    };
++    if admitted == Admission::Admitted {
++        return Ok(ChatAdmit::Go);
++    }
++    sqlx::query!("DELETE FROM intake.web_chat_session WHERE id = $1", id)
++        .execute(tx)
++        .await
++        .map_err(|_| IntakeError::Database)?;
++    Ok(ChatAdmit::Busy)
++}
++
++/// SEC-042, D-6342: the existing session of `key`, locked, only when `proof` is its browser and
++/// its binding is live; an unverified message then spends one pre-code turn.
++async fn bound(
++    tx: &mut PgConnection,
++    key: &SecretString,
++    proof: &[u8],
++    (post, now): (ChatPost, Timestamp),
++) -> Result<ChatAdmit, ChatError> {
++    let row = sqlx::query!(
++        "SELECT id, browser_digest IS NOT DISTINCT FROM $2 AS \"mine!\", \
++         CASE WHEN verified_at IS NULL THEN started_at > $4 ELSE verified_at > $3 END \
++         AS \"live!\", \
++         conversation_id IS NULL AS \"pre_code!\", pre_code_turns, last_turn_id \
++         FROM intake.web_chat_session WHERE key_digest = $1 FOR UPDATE",
++        digest(key),
++        proof,
++        (now - VERIFIED_LIFE).to_sqlx() as _,
++        (now - UNVERIFIED_LIFE).to_sqlx() as _
++    )
++    .fetch_optional(&mut *tx)
++    .await
++    .map_err(|_| IntakeError::Database)?;
++    let Some(row) = row else {
++        return Ok(match post {
++            ChatPost::Screen(_) => ChatAdmit::Go,
++            ChatPost::Step => ChatAdmit::Busy,
++            ChatPost::Message(_) => ChatAdmit::Fresh,
++        });
++    };
++    if !(row.mine && row.live) {
++        return Ok(ChatAdmit::Fresh);
++    }
++    let (ChatPost::Message(turn) | ChatPost::Screen(turn)) = post else {
++        return Ok(ChatAdmit::Go);
++    };
++    if !row.pre_code || row.last_turn_id == Some(turn) {
++        return Ok(ChatAdmit::Go);
++    }
++    if row.pre_code_turns >= PRE_CODE_TURNS {
++        return Ok(ChatAdmit::Spent);
++    }
++    sqlx::query!(
++        "UPDATE intake.web_chat_session SET pre_code_turns = pre_code_turns + 1, \
++         last_turn_id = $2 WHERE id = $1",
++        row.id,
++        turn
++    )
++    .execute(tx)
++    .await
++    .map_err(|_| IntakeError::Database)?;
++    Ok(ChatAdmit::Go)
++}
++
+ async fn session(db: &mut PgConnection, key: &SecretString) -> Result<Session, ChatError> {
+     let row = sqlx::query!(
+         "SELECT id, request_source, first_message_id, contact_id, wrong_tries, conversation_id, \
+@@ -1607,3 +1794,176 @@ pub fn web_chat_order(path: Path, emergency: bool) -> Vec<ChatStep> {
+         .filter(|s| !shown.contains(s));
+     page.into_iter().chain(rest.map(ChatStep::Then)).collect()
+ }
++
++#[cfg(test)]
++mod admission_tests {
++    //! T976 (SEC-014, SEC-040, SEC-042, D-6342): [`admit_chat`]'s binding life, browser match,
++    //! per-IP clock hour, shared missing-IP bucket, live refusal and pre-code turns. Fake data.
++    use super::*;
++    use sqlx::PgPool;
++
++    const A: &str = "fake-proof-browser-a";
++    const B: &str = "fake-proof-browser-b";
++
++    fn key(n: u8) -> SecretString {
++        SecretString::from(format!("{:032x}", 0xfe00 + u32::from(n)))
++    }
++
++    fn at(minutes: i64) -> Timestamp {
++        "2026-06-01T15:00:00Z".parse::<Timestamp>().expect("time")
++            + jiff::SignedDuration::from_mins(minutes)
++    }
++
++    fn browser(proof: &str, ip: u8, live: bool) -> ChatBrowser<'_> {
++        let ip = (ip > 0).then(|| IpAddr::from([198, 51, 100, ip]));
++        ChatBrowser { proof, ip, live }
++    }
++
++    async fn admit(
++        pool: &PgPool,
++        n: u8,
++        (b, post): (ChatBrowser<'_>, ChatPost),
++        now: i64,
++    ) -> ChatAdmit {
++        let mut db = pool.acquire().await.expect("db");
++        admit_chat(&mut db, &key(n), b, (post, None, at(now)))
++            .await
++            .expect("admit")
++    }
++
++    async fn rows(pool: &PgPool) -> i64 {
++        let n = sqlx::query_scalar!("SELECT count(*) AS \"n!\" FROM intake.web_chat_session");
++        n.fetch_one(pool).await.expect("rows")
++    }
++
++    fn message() -> ChatPost {
++        ChatPost::Message(Uuid::new_v4())
++    }
++
++    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++    async fn binding_is_this_browser_and_ends_without_renewal(pool: PgPool) {
++        assert_eq!(
++            admit(&pool, 1, (browser(A, 1, false), message()), 0).await,
++            ChatAdmit::Go
++        );
++        assert_eq!(
++            admit(&pool, 1, (browser("", 1, false), ChatPost::Step), 1).await,
++            ChatAdmit::Refused
++        );
++        assert_eq!(
++            admit(&pool, 1, (browser(B, 1, false), ChatPost::Step), 1).await,
++            ChatAdmit::Fresh
++        );
++        assert_eq!(
++            admit(&pool, 1, (browser(B, 1, false), message()), 1).await,
++            ChatAdmit::Fresh
++        );
++        assert_eq!(
++            admit(&pool, 1, (browser(A, 2, false), ChatPost::Step), 59).await,
++            ChatAdmit::Go
++        );
++        assert_eq!(
++            admit(&pool, 1, (browser(A, 1, false), ChatPost::Step), 60).await,
++            ChatAdmit::Fresh
++        );
++        assert_eq!(
++            admit(&pool, 2, (browser(A, 1, false), ChatPost::Step), 0).await,
++            ChatAdmit::Busy
++        );
++        assert_eq!(rows(&pool).await, 1, "a step never creates a session");
++        let verified = sqlx::query!(
++            "UPDATE intake.web_chat_session SET contact_id = gen_random_uuid(), \
++             code_sent_at = $1, verified_at = $1",
++            at(50).to_sqlx() as _
++        );
++        verified.execute(&pool).await.expect("verify");
++        let day = 50 + 24 * 60;
++        assert_eq!(
++            admit(&pool, 1, (browser(A, 1, false), ChatPost::Step), day - 1).await,
++            ChatAdmit::Go
++        );
++        assert_eq!(
++            admit(&pool, 1, (browser(A, 1, false), ChatPost::Step), day).await,
++            ChatAdmit::Fresh
++        );
++    }
++
++    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++    async fn ten_sessions_per_ip_per_clock_hour(pool: PgPool) {
++        for n in 1..=10 {
++            assert_eq!(
++                admit(&pool, n, (browser(A, 1, true), message()), 5).await,
++                ChatAdmit::Go
++            );
++        }
++        assert_eq!(
++            admit(&pool, 11, (browser(A, 1, true), message()), 59).await,
++            ChatAdmit::Busy
++        );
++        assert_eq!(rows(&pool).await, 10);
++        assert_eq!(
++            admit(&pool, 12, (browser(A, 2, true), message()), 59).await,
++            ChatAdmit::Go
++        );
++        assert_eq!(
++            admit(&pool, 11, (browser(A, 1, true), message()), 60).await,
++            ChatAdmit::Go
++        );
++        assert_eq!(rows(&pool).await, 12);
++    }
++
++    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++    async fn missing_ip_is_refused_live_and_shared_elsewhere(pool: PgPool) {
++        assert_eq!(
++            admit(&pool, 1, (browser(A, 0, true), message()), 0).await,
++            ChatAdmit::Busy
++        );
++        assert_eq!(rows(&pool).await, 0);
++        for n in 1..=10 {
++            let proof = if n % 2 == 0 { A } else { B };
++            assert_eq!(
++                admit(&pool, n, (browser(proof, 0, false), message()), 0).await,
++                ChatAdmit::Go
++            );
++        }
++        assert_eq!(
++            admit(&pool, 11, (browser(B, 0, false), message()), 0).await,
++            ChatAdmit::Busy
++        );
++        assert_eq!(
++            admit(&pool, 12, (browser(B, 3, false), message()), 0).await,
++            ChatAdmit::Go
++        );
++    }
++
++    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++    async fn ten_pre_code_turns_and_a_resent_turn_counts_once(pool: PgPool) {
++        let first = Uuid::new_v4();
++        let a = browser(A, 1, false);
++        assert_eq!(
++            admit(&pool, 1, (a, ChatPost::Message(first)), 0).await,
++            ChatAdmit::Go
++        );
++        assert_eq!(
++            admit(&pool, 1, (a, ChatPost::Message(first)), 0).await,
++            ChatAdmit::Go
++        );
++        for _ in 2..=10 {
++            assert_eq!(
++                admit(&pool, 1, (a, ChatPost::Screen(Uuid::new_v4())), 1).await,
++                ChatAdmit::Go
++            );
++        }
++        assert_eq!(admit(&pool, 1, (a, message()), 2).await, ChatAdmit::Spent);
++        assert_eq!(admit(&pool, 1, (a, ChatPost::Step), 2).await, ChatAdmit::Go);
++        assert_eq!(
++            admit(&pool, 2, (a, ChatPost::Screen(Uuid::new_v4())), 2).await,
++            ChatAdmit::Go
++        );
++        assert_eq!(
++            rows(&pool).await,
++            1,
++            "a live-texting screen creates no session"
++        );
++    }
++}
+diff --git a/app/server/tests/home_request_box.rs b/app/server/tests/home_request_box.rs
+index ef87d3c3..431024a1 100644
+--- a/app/server/tests/home_request_box.rs
++++ b/app/server/tests/home_request_box.rs
+@@ -621,6 +621,15 @@ struct LiveVerified {
+     request: Uuid,
+ }
+ 
++/// D-6929: bind `chat` to this browser through the route's first message, before the steps.
++async fn bind(app: &Router, (cookie, token): (&str, &str), chat: &str) {
++    let first = format!(
++        "csrf={token}&chat={chat}&message={}&step=message&words=my+sink+leaks",
++        Uuid::new_v4()
++    );
++    let _bound = send(app, ("POST", "/request"), (cookie, "same-origin"), &first).await;
++}
++
+ async fn verified_then_live(pool: &PgPool) -> LiveVerified {
+     let now = Timestamp::now();
+     let code = FlipCode {
+@@ -644,6 +653,7 @@ async fn verified_then_live(pool: &PgPool) -> LiveVerified {
+     let number = SecretString::from("+19285550101".to_owned());
+     let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
+     let vault = fake_vault();
++    bind(&app, (&cookie, &token), chat).await;
+     start_chat(&mut db, &key, None, now).await.expect("session");
+     assert_eq!(
+         send_code(&mut db, (&vault, &code), &key, &number, now).await,
+diff --git a/app/site/NOTES.md b/app/site/NOTES.md
+index d8ca03e3..be614183 100644
+--- a/app/site/NOTES.md
++++ b/app/site/NOTES.md
+@@ -91,3 +91,4 @@
+ - [A11Y-008 A11Y-001] (task 637) `site.css`: the `/request` transcript `ol` grid uses `grid-template-columns: minmax(0, 1fr)` and its `.said-ours`/`.said-hers` items `min-width: 0; overflow-wrap: anywhere`, so a full quote link or long word wraps at 320px (D-6924, D-6938). Tests: `tests/a11y/request_transcript_reflow.spec.ts`.
+ - [INT-050] (task 692) D-6957: `ChatKeys::now` (provided, default `Timestamp::now()`) is the instant `chat.rs` stamps the opt-out and live screens' `received_at`, the message turn and the number and code steps with when keys are set; with no keys system time (`Chat::now`).
+ - [WEB-027 A11Y-005] (task 806) `site.css` (D-7035, D-7038; S1 skip link not applied): site `main` has no bottom padding, footer gap 56/96 px; portal cards ignore the hidden CSRF input for top margin, fields full width, legends bold, `dl` two columns from 768, buttons full width under 768, owner switch lists (items that are only a one-button form) ruled with quiet buttons; checkbox rows a 24px/1fr grid; table regions wrap by word.
++- [SEC-042 SEC-014] (task 976) `chat.rs::post` and `photo_post` call `intake::api::admit_chat` first with `ChatCsrf` (never the posted field): no proof 403, another browser/expired a fresh chat, refused session or stepless key `TRY_LATER`, spent pre-code turns only the pre-code screen via `Scrub`: `tests/integration/tests/webchat_w04_bearer_binding.rs`, `webchat_w05_admission.rs`.
+diff --git a/app/site/src/chat.rs b/app/site/src/chat.rs
+index 92e0feac..a9df77cf 100644
+--- a/app/site/src/chat.rs
++++ b/app/site/src/chat.rs
+@@ -17,6 +17,11 @@
+ //! `check_code` over the vault and Verify, D-963, D-3144); without it (dev and `Ci`) the code step sends and stores nothing and
+ //! says codes can't be sent right now, answering 200 (D-3744). A new request SEC-014's limit
+ //! refuses opens nothing and the page says to try again later. The cross-site and CSRF checks are `server`'s layer, which hands the page its token as [`ChatCsrf`] (D-3882) and a `POST` its client IP as [`ChatClientIp`] (SEC-040, D-4292); [`carry`] takes the home request box's post (T593).
++//!
++//! T976 (SEC-014, SEC-040, SEC-042, D-6342): every chat and photo `POST` first passes intake's
++//! `admit_chat` with [`ChatCsrf`] as the browser proof: no proof is a 403, another browser's or
++//! an expired session a fresh chat, a spent IP allowance [`TRY_LATER`], and a spent pre-code
++//! allowance only the local pre-code screen.
+ 
+ use std::future::Future;
+ use std::net::IpAddr;
+@@ -26,9 +31,10 @@ use askama::Template;
+ use askhava_core::api::Environment;
+ use askhava_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
+ use askhava_intake::api::{
+-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, IntakeError, PagePhoto, PagePhotoAction,
+-    PagePhotoPost, PageReply, WebTurn, chat_contact, chat_existing_text, chat_message,
+-    chat_opt_out, chat_web_open, start_chat, web_chat_consent_text, web_chat_screen,
++    ChatAdmit, ChatAnswer, ChatBrowser, ChatError, ChatIn, ChatPost, ChatSettings, Checked,
++    IntakeError, PagePhoto, PagePhotoAction, PagePhotoPost, PageReply, WebTurn, admit_chat,
++    chat_contact, chat_existing_text, chat_message, chat_opt_out, chat_web_open, start_chat,
++    web_chat_consent_text, web_chat_screen,
+ };
+ use axum::extract::{Query, Request, State};
+ use axum::http::StatusCode;
+@@ -474,8 +480,21 @@ async fn photo_post<C: ChatKeys>(
+     let Ok(mut db) = chat.pool.acquire().await else {
+         return StatusCode::SERVICE_UNAVAILABLE.into_response();
+     };
++    let csrf = token(csrf);
++    let browser = ChatBrowser {
++        proof: &csrf,
++        ip: None,
++        live: chat.env == Environment::Live,
++    };
++    let at = (ChatPost::Step, None, chat.now());
++    match admit_chat(&mut db, &checked.key, browser, at).await {
++        Ok(ChatAdmit::Go) => {}
++        Ok(ChatAdmit::Refused) => return StatusCode::FORBIDDEN.into_response(),
++        Ok(_) => return StatusCode::CONFLICT.into_response(),
++        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
++    }
+     let mut turn = Turn {
+-        csrf: token(csrf),
++        csrf,
+         chat: checked.key.expose_secret().to_owned(),
+         g: String::new(),
+         said: Vec::new(),
+@@ -562,10 +581,16 @@ async fn post<C: ChatKeys>(
+     let (Some(mut turn), Ok(id)) = (turn, id) else {
+         return StatusCode::BAD_REQUEST.into_response();
+     };
++    let ip = client.map(|Extension(ChatClientIp(ip))| ip);
++    match chat.admitted(&turn, &form, (id, ip)).await {
++        Ok(ChatAdmit::Go) => {}
++        Ok(ChatAdmit::Refused) => return StatusCode::FORBIDDEN.into_response(),
++        Ok(ChatAdmit::Fresh) => return chat.fresh(turn).await,
++        held => return chat.held(turn, &form, id, held).await,
++    }
+     if let Some(response) = chat.try_rendered(&turn, &form, id).await {
+         return response;
+     }
+-    let ip = client.map(|Extension(ChatClientIp(ip))| ip);
+     let (ask, notice) = match chat.pool.acquire().await {
+         Ok(mut db) => chat.turned(&mut db, &mut turn, &form, (id, ip)).await,
+         Err(_) => (Ask::Message, Some(FAILED)),
+@@ -624,6 +649,105 @@ impl<C: ChatKeys> Chat<C> {
+             .map_or_else(Timestamp::now, |keys| keys.now())
+     }
+ 
++    /// SEC-014, SEC-040, SEC-042, D-6342: intake's [`admit_chat`] for this `POST`, keyed on the
++    /// guard's cookie-derived [`ChatCsrf`] (never the posted `csrf` field) and trusted IP, before
++    /// any read, scrub, code, opt-out, vault or dispatch step.
++    async fn admitted(
++        &self,
++        turn: &Turn,
++        form: &Posted,
++        (id, ip): (Uuid, Option<IpAddr>),
++    ) -> Result<ChatAdmit, ChatError> {
++        let mut db = self
++            .pool
++            .acquire()
++            .await
++            .map_err(|_| IntakeError::Database)?;
++        let texting = match &self.keys {
++            Some(keys) => keys.live_number(&mut db).await?.is_some(),
++            None => false,
++        };
++        let post = match form.step.as_str() {
++            "number" | "code" => ChatPost::Step,
++            _ if texting => ChatPost::Screen(id),
++            _ => ChatPost::Message(id),
++        };
++        let browser = ChatBrowser {
++            proof: &turn.csrf,
++            ip,
++            live: self.env == Environment::Live,
++        };
++        let g = Some(turn.g.as_str()).filter(|g| !g.is_empty());
++        admit_chat(&mut db, &turn.key(), browser, (post, g, self.now())).await
++    }
++
++    /// D-6342: a fresh chat (a new key, nothing carried) for a `POST` that is not this browser's
++    /// live session; nothing of the post ran.
++    async fn fresh(&self, turn: Turn) -> Response {
++        let fresh = Turn {
++            csrf: turn.csrf,
++            chat: fresh_id().simple().to_string(),
++            g: turn.g,
++            said: Vec::new(),
++            number: String::new(),
++            photo: None,
++        };
++        self.render(fresh, (Ask::Message, None), String::new())
++            .await
++    }
++
++    /// SEC-014, INT-004, INT-038, D-6342: a held `POST`: a spent session gets only the pre-code
++    /// screen (911, opt-out and age words still answer, the age bar is kept; nothing is read by
++    /// the keys), a refused new session [`TRY_LATER`], a failed admission [`FAILED`].
++    async fn held(
++        &self,
++        mut turn: Turn,
++        form: &Posted,
++        id: Uuid,
++        held: Result<ChatAdmit, ChatError>,
++    ) -> Response {
++        let (ask, notice) = match held {
++            Ok(ChatAdmit::Spent) => self
++                .spent(&mut turn, form, id)
++                .await
++                .unwrap_or_else(|error| {
++                    tracing::warn!(%error, "web-chat spent screen failed");
++                    (Ask::Message, Some(FAILED))
++                }),
++            Ok(_) => (Ask::Message, Some(TRY_LATER)),
++            Err(error) => {
++                tracing::warn!(%error, "web-chat admission failed");
++                (Ask::Message, Some(FAILED))
++            }
++        };
++        let words = refill(form, ask, notice);
++        self.render(turn, (ask, notice), words).await
++    }
++
++    /// INT-004, INT-038, D-6342: the spent session's message through T103's pre-code screen
++    /// only, scrubbed by [`Scrub`]; a screen answer shows, anything else is [`TRY_LATER`].
++    async fn spent(&self, turn: &mut Turn, form: &Posted, id: Uuid) -> Step {
++        let words = (self.scrub)(&form.words);
++        let msg = ChatIn {
++            message_id: id,
++            words: &words,
++            received_at: self.now(),
++        };
++        let mut db = self
++            .pool
++            .acquire()
++            .await
++            .map_err(|_| IntakeError::Database)?;
++        let none = SecretString::from(String::new());
++        match chat_message(&mut db, &none, &turn.key(), &msg, self.intake).await? {
++            ChatAnswer::Shown(_, body) => {
++                turn.add(true, &body);
++                Ok((Ask::Message, None))
++            }
++            _ => Ok((Ask::Message, Some(TRY_LATER))),
++        }
++    }
++
+     /// INT-041: prepare the actual page before taking the request locks; return precisely the HTML
+     /// whose successful render allows the card/notice commit, not a second later render.
+     async fn try_rendered(&self, turn: &Turn, form: &Posted, id: Uuid) -> Option<Response> {
+@@ -1306,11 +1430,16 @@ mod tests {
+         (env, request.expect("request"))
+     }
+ 
++    /// A form `POST` as `server`'s guard passes it on: with its cookie-derived token (D-6342).
+     fn post(body: &str) -> Request<Body> {
+-        Request::post("/request")
++        let mut request = Request::post("/request")
+             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+             .body(Body::from(body.to_owned()))
+-            .expect("request")
++            .expect("request");
++        request
++            .extensions_mut()
++            .insert(super::ChatCsrf("fake-browser-token".to_owned()));
++        request
+     }
+ 
+     /// AI-026 (TD-CON-10's off case), WEB-014, WEB-006: the AI line shows with the AI mode `Ai`
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 648f7c17..14be0c85 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -347,6 +347,7 @@ Moved verbatim to `docs/architecture/08-contact-vault.md` (D-6022). New notes fo
+ - D-6715 (T901, D-6047, D-6683; INT-038, PRIV-007, PRIV-008, CON-025): `migrations/0223_intake_web_chat_age_stop.sql` adds `intake.web_chat_session.age_stopped` (boolean, default false; no words, no age). Any stated age under 18 or school form on a web chat session sets it, before or after the code; `web_chat::send_code`, `check_code` and every chat turn read it first (before the Verified shortcut, again under the session lock that opens a request) and answer INT-038's line (a post-code opt-out is still handled first, and on a 911 match INT-004's words come before the line, D-6716), with no Verify call, request or outbox row. An under-13 stop keeps the current row as a detached marker (`web_chat::forget_session`: contact, request and code cleared, flag set, the first message's language code kept, D-6716) and `age_purge::purge_sender` deletes every other session of her contact, on the web and SMS paths alike; on the verified page paths (`web_dispatch`, `replies::page_address_turn`) `web_chat::bar_for_stop` detaches or marks the session in the turn's transaction before `conversation::stop_if_under_18_for_page` runs the purge. The mark lasts the session's normal expiry; a new session starts clean.
+ - D-6745 to D-6747 (T863; PICK-029, PICK-013, PICK-055, TXT-034, D-6325): the pick code reads her conversation address only through `privacy::api::read_conversation_for_pick_code` (in `picks::email_code`); `picks.code_attempt.channel` is `sms`, `call` or `email` and an email attempt stores `dest_digest`, an HMAC-SHA256 under `ID_SECRET` (label `picks.code_dest`, attempt id, lowercased address), never the address (`migrations/0222_picks_code_email.sql`); a check compares channel and digest under the attempt lock. `portals::pick_flow::route_code` picks SMS, email or a tapped Verify call from `businesses::api::homeowner_texting_number` with the keys `server::pick_code_keys` builds from `ASKHAVA_HOMEOWNER_NUMBER` and `ASKHAVA_LAUNCH_DATE`.
+ - D-XXXX (T975, D-6342, D-6930, D-7071; SEC-055, CON-025): `migrations/0226_intake_web_chat_challenge.sql` adds the web chat's code challenge to `intake.web_chat_session` (`code_purpose`, `code_generation`, `code_expires_at`, `code_sid`, `code_used_at`; IDs, a SID and times only). `intake::web_chat::send_code` claims it before Verify and completes only its generation; `check_code` reserves one of five tries (`wrong_tries`) on the live challenge before Verify and uses it once in the opening transaction. `intake::api::CodeStep::send_sid` (default: `send`, no SID) carries the Verify SID; only `server::chat_codes::ChatCodes` overrides it. No row lock is held across Verify.
++- D-YYYY (T976, D-6342, D-6929; SEC-014, SEC-040, SEC-042): `migrations/0227_intake_web_chat_browser_admission.sql` adds `browser_digest` (SHA256 of the guard's cookie-derived `ChatCsrf`), `pre_code_turns` and `last_turn_id` to `intake.web_chat_session`. `site::chat` calls `intake::api::admit_chat` before any read, scrub, code, opt-out, vault or dispatch step on `POST /request` and `/request/photos`; new sessions count in `intake::limits::WEB_CHATS_PER_IP` (10 per trusted IP per clock hour) and unverified messages in `PRE_CODE_TURNS` (10 per session).
+ 
+ ## 9. Environments and deployment shape
+ 
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 0ce33dae..645d57c1 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3722,3 +3722,4 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-7087** Choice (Fable, December 10, 2026; cause found by a helper, `docs/handoff/drafts/ALLY-LEAK/NOTES.md`, evidence checked by the overseer at `tests/e2e/journey_proof.ts:83-86`, `:159-160` and `app/ops/src/api.rs:112`): Ally's late "journey proof: sentinel leak on database" (T969, T703 and T982 on unrelated PRs) is a chance match, not a leak. `sevenForms` included the bare 7 digits, matched as an unbounded substring of the whole dump, and each `ops.offdb_stream` request row carries a 9-digit nanosecond `at`, about 0.5% per fake number per run (49,473 distinct 7-digit windows in a 4.4 MB local dump, 85% from those fields). New harness task **T845** (Opus review, privacy): the bare plain form is removed; bare digits are matched only per value on digit boundaries by `sevenDigitsAt` (D-6873, D-6876), widened to the phone's own 8- and 9-digit suffixes; the hex of the bare digits and the separated plain forms (D-6875) are kept. Given up: the 7 digits glued to unrelated digits inside one value, the boundary D-6873 already accepted for the compacted dump. Rejected: stripping timestamp fractions (still about 0.45% of Ally runs red), coarsening `at` in the app (out of scope), dropping the 7-digit forms (weakens TD-PRIV-02). T958 and T971 wait on T845.
+ - **D-7088** Choice (Casey, live December 10, 2026, about 4:40 am MST, answering D-7053's question: "English first."): on `/request` the English consent text comes first, then the Spanish consent draft with its native-speaker review mark; both stay above the chat box with no agree button (CON-025, WEB-014). Spec change: WEB-006 (`docs/spec/website.md:10`) and TD-WEB-01 (`docs/test-design.md:692`) now say English first; the source line `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:146` only adds the draft, and the revision note's "above the English one" (`sources/03_business_and_design/Ask_Hava_Prototype_Revision_Notes_for_ChatGPT.md:53`) is superseded by Casey's ruling. T809 is un-parked (back to stage 5, phase 1, ahead of T971), becomes a harness task with an Opus review (consent area) and also owns the two checks that pinned the old order, changing only those: `app/site/src/chat.rs` test `ai_line_follows_the_switch_and_consent_comes_first` and `tests/e2e/web_chat.spec.ts:111-122`; every other assertion stays and both consent strings stay byte-identical. The stage-6 owners of `chat.rs` T635, T976, T977 and T980 wait on T809; T299 and T950 follow it by stage order. Requeued with `--plan-fix D-7088` after merge. Twilio: Casey will create the account another time, so the account-checkpoint batch stays open.
+ - **D-XXXX** Choice (T975, from the claim's decision block; D-6342, D-6930, D-7071, SEC-055, D-2348): the web chat's code challenge lives on `intake.web_chat_session` (migration `0226_intake_web_chat_challenge.sql`: `code_purpose`, `code_generation`, `code_expires_at`, `code_sid`, `code_used_at`, all defaulted or nullable); `wrong_tries` stays the reserved-try count so W02/W03 copy unchanged (D-7071 (1)) and `code_sent_at` is the generation's first successful send (D-7071 (3)). `send_code` claims the challenge in a short `FOR UPDATE` transaction before Verify (same contact, sent, unused and unexpired keeps generation, expiry and tries; anything else bumps the generation and clears tries, send, SID and use), sends under a generation-specific idempotency key through the new `CodeStep::send_sid` (default: `send`, no SID; only `ChatCodes` overrides, D-6930), and completes only its own generation. `check_code` reserves a try with one conditional `UPDATE` (exact generation and contact, sent, unused, `code_expires_at > now`, `wrong_tries < 5`) before Verify; a provider error keeps the try. The opening transaction relocks, rechecks generation, liveness and suppression, and `verified()` sets `code_used_at` fenced on the generation; a refused relock now rolls back at once (on main it dropped the transaction, leaving the session row locked on the connection, which hung W01 `w01_check_paused_then_other_send`). `start_again` and the under-13 marker bump the generation. Old rows fail closed: none has an expiry, so no unverified legacy challenge can be checked. W01's lock fixture is unchanged (D-7071 (2) not needed). Not covered here: Verify checks by number only, so a code from another session or purpose sent to the same number at the same time is still accepted by the provider; the local generation and contact fences stop a stale result, and the SID comparison is T939's (D-6693).
++- **D-YYYY** Choice (T976, from the claim's decision block; D-6342 Q1 A and Q2 A, D-6929; SEC-014, SEC-040, SEC-042): the web chat is bound to its browser and admitted before any work by `intake::web_chat::admit_chat`, which `site::chat` calls first on every chat `POST` and on `/request/photos`. Its browser proof is the guard's cookie-derived `ChatCsrf` (never the posted `csrf` field); `intake.web_chat_session` keeps only the SHA256 digest (`browser_digest`, migration `0227_intake_web_chat_browser_admission.sql`, with `pre_code_turns` and `last_turn_id`). A new key's first message inserts the bound row and counts it in `intake.web_chats_per_ip` (10 per trusted IP per clock hour through `core`'s counter on the same transaction; with no trusted IP one shared `:all` bucket, refused in `Environment::Live`); refused, the row is deleted again and `TRY_LATER` shows. Any other `POST` must match the digest while the binding lives: an hour from the first admission (`started_at`) unverified, 24 hours from `verified_at` verified, never renewed; another browser, a lost pre-session cookie, a new portal session cookie, expiry and old unbound rows all get a fresh chat (a new key) with nothing run, and no proof is a 403. A number or code step never creates a session: with no session it shows `TRY_LATER` (so TD-SEC-74's eleventh chat from one IP is still refused, now at its first message). An unverified message spends one of 10 pre-code turns (a resent message ID spends none); a spent session gets only T103's pre-code screen over the composition scrubber, so 911, opt-out and age words still answer and the age bar is kept, with no keys read or Verify. While homeowner texting is live a message is screened only and creates no session (TD-CON-36). Close: `start_again` clears `verified_at`, so the unverified hour from the first admission applies again; purge deletes the row. No row is changed by expiry, so age bars and retention records stay. The 64 KiB guard and field sizes (T980) are unchanged.
+diff --git a/migrations/0227_intake_web_chat_browser_admission.sql b/migrations/0227_intake_web_chat_browser_admission.sql
+new file mode 100644
+index 00000000..7a0990f1
+--- /dev/null
++++ b/migrations/0227_intake_web_chat_browser_admission.sql
+@@ -0,0 +1,13 @@
++-- intake (T976): the web chat's browser binding and pre-code turn allowance (SEC-014, SEC-040,
++-- SEC-042, D-6342). `browser_digest` is the SHA256 digest of the server guard's cookie-derived
++-- ChatCsrf token (never the token or the cookie), set when the route's first admitted POST
++-- creates the session; a POST from any other browser, a lost cookie or a changed portal session
++-- gets a fresh chat. Old rows have none, so no route POST can use them (no silent claim).
++-- `started_at` is the first admission: unverified bindings end an hour after it, verified ones
++-- 24 hours after `verified_at`; nothing slides. `pre_code_turns` counts the message turns the
++-- session was admitted before a request opened (ten per lifetime) and `last_turn_id` lets a
++-- resent message pass without a second count. A digest, a counter, an ID and times only.
++ALTER TABLE intake.web_chat_session
++  ADD COLUMN browser_digest bytea CHECK (browser_digest IS NULL OR length(browser_digest) = 32),
++  ADD COLUMN pre_code_turns integer NOT NULL DEFAULT 0 CHECK (pre_code_turns >= 0),
++  ADD COLUMN last_turn_id uuid;
+diff --git a/tests/integration/tests/web_chat_photos.rs b/tests/integration/tests/web_chat_photos.rs
+index 17031de0..f130e9f2 100644
+--- a/tests/integration/tests/web_chat_photos.rs
++++ b/tests/integration/tests/web_chat_photos.rs
+@@ -1012,6 +1012,22 @@ async fn photo_kit(pool: &PgPool) -> PhotoKit {
+         .route(UPLOAD, upload);
+     let app = photo_guard(chat, pool.clone());
+     let (cookie, token) = browser(&app).await;
++    // D-6929: bind KEY to this browser through the kit's page route before step nine.
++    let first = format!(
++        "csrf={token}&chat={KEY}&message={}&step=message&words=my+sink+leaks",
++        Uuid::new_v4()
++    );
++    let form = "application/x-www-form-urlencoded";
++    let _bound = send(
++        &app,
++        "POST",
++        "/request",
++        &cookie,
++        "same-origin",
++        form,
++        first.into(),
++    )
++    .await;
+     let (session, request, job) = step_nine(&mut pool.acquire().await.expect("db")).await;
+     PhotoKit {
+         app,
+diff --git a/tests/integration/tests/webchat_w04_bearer_binding.rs b/tests/integration/tests/webchat_w04_bearer_binding.rs
+new file mode 100644
+index 00000000..94964e05
+--- /dev/null
++++ b/tests/integration/tests/webchat_w04_bearer_binding.rs
+@@ -0,0 +1,376 @@
++//! CR-WEBCHAT W04_BEARER_BINDING; SEC-042, SEC-048, TD-SEC-72; D-3882, D-4174. Fake data only.
++//! Tests-first against main 3cb8aef; no implementation changes.
++
++use askhava_intake::api::rules::Settings;
++use askhava_intake::api::{
++    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code,
++};
++use askhava_privacy::api::Vault;
++use base64::{Engine as _, engine::general_purpose::STANDARD};
++use jiff::Timestamp;
++use secrecy::SecretString;
++use sqlx::{PgConnection, PgPool, types::Uuid};
++use std::sync::atomic::{AtomicUsize, Ordering};
++
++const RIGHT: &str = "246810";
++const A: &str = "928-555-0121";
++
++/// Recording Verify stand-in; no network.
++#[derive(Default)]
++struct Verify {
++    sends: AtomicUsize,
++    checks: AtomicUsize,
++    fail_send: bool,
++    fail_check: bool,
++}
++impl CodeStep for Verify {
++    /// Record a send, optionally failing definitively.
++    async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
++        self.sends.fetch_add(1, Ordering::SeqCst);
++        if self.fail_send {
++            Err(ChatError::CodeStep)
++        } else {
++            Ok(())
++        }
++    }
++    /// Record a check, independent of the local challenge lifetime.
++    async fn check(&self, _: &SecretString, code: &str) -> Result<bool, ChatError> {
++        self.checks.fetch_add(1, Ordering::SeqCst);
++        if self.fail_check {
++            Err(ChatError::CodeStep)
++        } else {
++            Ok(code == RIGHT)
++        }
++    }
++}
++/// Fixed fixture secret.
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key")
++}
++/// Fixed synthetic session key.
++fn key(n: u8) -> SecretString {
++    SecretString::from(format!("{:032x}", 0xabc0 + u32::from(n)))
++}
++/// The existing vault fixture with fake keys.
++fn vault() -> Vault {
++    let k = |b| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    Vault::new(
++        &k(0x31),
++        &k(0x32),
++        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
++    )
++    .expect("vault")
++}
++
++use askhava_core::api::Environment;
++use askhava_intake::api::{RawReply, chat_raw_message};
++use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
++use askhava_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
++use axum::{
++    Router,
++    body::{Body, to_bytes},
++    http::{Request, header},
++};
++use secrecy::ExposeSecret;
++use std::{
++    net::{IpAddr, Ipv4Addr},
++    sync::{Arc, Mutex},
++};
++use tower::ServiceExt;
++
++/// Recorder at the actual site's composition seam; all effects are real intake calls.
++#[derive(Default)]
++struct Calls {
++    reads: Mutex<Vec<usize>>,
++    code: Verify,
++}
++struct Keys {
++    secret: SecretString,
++    vault: Vault,
++    calls: Arc<Calls>,
++}
++impl ChatKeys for Keys {
++    /// Fixture secret.
++    fn secret(&self) -> &SecretString {
++        &self.secret
++    }
++    /// Delegate to real intake send with recorded Verify.
++    async fn send(
++        &self,
++        db: &mut PgConnection,
++        key: &SecretString,
++        number: &SecretString,
++        now: Timestamp,
++    ) -> Result<bool, ChatError> {
++        send_code(db, (&self.vault, &self.calls.code), key, number, now).await
++    }
++    /// Delegate to real intake check.
++    async fn check(
++        &self,
++        db: &mut PgConnection,
++        key: &SecretString,
++        typed: (&SecretString, &str),
++        at: (ChatSettings, Timestamp),
++    ) -> Result<Checked, ChatError> {
++        check_code(
++            db,
++            (&self.secret, &self.vault, &self.calls.code),
++            key,
++            typed,
++            at,
++        )
++        .await
++    }
++    /// Record raw length only; use the real empty-context scrub as on pre-code messages.
++    async fn read(
++        &self,
++        _: &mut PgConnection,
++        _: &SecretString,
++        raw: &SecretString,
++    ) -> Result<ChatRead, ChatError> {
++        self.calls
++            .reads
++            .lock()
++            .expect("reads")
++            .push(raw.expose_secret().chars().count());
++        Ok(ChatRead {
++            words: scrubbed(raw.expose_secret()),
++            go_on: true,
++        })
++    }
++    /// Drive the actual raw chat service, not a fake answer.
++    async fn turn(
++        &self,
++        db: &mut PgConnection,
++        key: &SecretString,
++        (msg, raw): (&ChatIn<'_>, &SecretString),
++        settings: Settings,
++    ) -> Result<ChatAnswer, ChatError> {
++        chat_raw_message(
++            db,
++            (&self.secret, key),
++            (
++                msg,
++                (
++                    RawReply {
++                        raw,
++                        vault: &self.vault,
++                    },
++                    &[],
++                ),
++            ),
++            settings,
++        )
++        .await
++    }
++}
++/// Empty-context scrub used by the server before verification.
++fn scrubbed(raw: &str) -> String {
++    scrub(
++        raw,
++        &Known {
++            common: &CommonWords::default(),
++            vault_name: None,
++        },
++        &mut NameMemory::default(),
++    )
++    .as_str()
++    .to_owned()
++}
++/// Actual site router; server guard is not linked by this integration crate.
++fn router(pool: &PgPool, calls: Arc<Calls>) -> Router {
++    chat_routes(
++        pool.clone(),
++        (Environment::Dev, Settings::default()),
++        (
++            scrubbed,
++            Some(Keys {
++                secret: secret(),
++                vault: vault(),
++                calls,
++            }),
++        ),
++    )
++}
++/// URL-encode bytes, including Unicode; no unescaped delimiters.
++fn encode(raw: &str) -> String {
++    raw.bytes()
++        .map(|b| {
++            if b.is_ascii_alphanumeric() || b == b'-' {
++                (b as char).to_string()
++            } else {
++                format!("%{b:02X}")
++            }
++        })
++        .collect()
++}
++/// Posted form with synthetic defaults.
++struct Form<'a> {
++    key: u8,
++    message: Uuid,
++    words: &'a str,
++    step: &'a str,
++    number: &'a str,
++    code: &'a str,
++    g: &'a str,
++    said: &'a str,
++    token: &'a str,
++    client: u8,
++}
++impl Default for Form<'_> {
++    /// One ordinary first message.
++    fn default() -> Self {
++        Self {
++            key: 1,
++            message: Uuid::new_v4(),
++            words: "my sink leaks",
++            step: "message",
++            number: "",
++            code: "",
++            g: "",
++            said: "",
++            token: "fake-token",
++            client: 1,
++        }
++    }
++}
++/// POST to the production site handler after the guard extension boundary.
++async fn post(app: &Router, f: Form<'_>) -> (u16, String) {
++    let k = key(f.key);
++    let message = f.message.to_string();
++    let fields = [
++        ("chat", k.expose_secret()),
++        ("message", &message),
++        ("words", f.words),
++        ("step", f.step),
++        ("number", f.number),
++        ("code", f.code),
++        ("g", f.g),
++        ("said", f.said),
++        ("csrf", f.token),
++    ];
++    let body = fields
++        .iter()
++        .map(|(k, v)| format!("{k}={}", encode(v)))
++        .collect::<Vec<_>>()
++        .join("&");
++    let mut req = Request::post("/request")
++        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
++        .body(Body::from(body))
++        .expect("request");
++    req.extensions_mut().insert(ChatCsrf(f.token.to_owned()));
++    req.extensions_mut()
++        .insert(ChatClientIp(IpAddr::V4(Ipv4Addr::new(
++            198, 51, 100, f.client,
++        ))));
++    let r = app.clone().oneshot(req).await.expect("response");
++    let status = r.status().as_u16();
++    let bytes = to_bytes(r.into_body(), 1 << 20).await.expect("body");
++    (status, String::from_utf8(bytes.to_vec()).expect("html"))
++}
++/// Complete ordinary verification through the real site's forms.
++async fn verified(app: &Router, token: &str, g: &str) {
++    for step in ["message", "number", "code"] {
++        let (status, _) = post(
++            app,
++            Form {
++                step,
++                number: A,
++                code: RIGHT,
++                token,
++                g,
++                ..Form::default()
++            },
++        )
++        .await;
++        assert_eq!(status, 200);
++    }
++}
++
++use askhava_messaging::api::{SendWindow, send_window};
++use askhava_portals::api::{CookieJar, csrf_matches, csrf_token, ensure_pre_session};
++/// Two genuinely independent pre-session cookie proofs (guard unit boundary only).
++fn tokens() -> (String, String) {
++    let a = ensure_pre_session(CookieJar::new()).expect("jar A");
++    let b = ensure_pre_session(CookieJar::new()).expect("jar B");
++    let ta = csrf_token(&a).expect("token A");
++    let tb = csrf_token(&b).expect("token B");
++    assert!(csrf_matches(&a, &ta) && csrf_matches(&b, &tb) && !csrf_matches(&b, &ta));
++    (ta, tb)
++}
++/// Observe the synthetic contact's suppression state, not its number.
++async fn opted(pool: &PgPool) -> bool {
++    let mut db = pool.acquire().await.expect("db");
++    let c = askhava_intake::api::chat_contact(&mut db, &key(1))
++        .await
++        .expect("contact")
++        .expect("verified");
++    send_window(&mut db, &vault(), c, Timestamp::now())
++        .await
++        .expect("window")
++        == SendWindow::OptedOut
++}
++/// Same-browser STOP remains effective.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w04_same_browser_control(pool: PgPool) {
++    let (a, _) = tokens();
++    let app = router(&pool, Arc::new(Calls::default()));
++    verified(&app, &a, "").await;
++    assert!(!opted(&pool).await);
++    let _reply = post(
++        &app,
++        Form {
++            token: &a,
++            words: "STOP",
++            ..Form::default()
++        },
++    )
++    .await;
++    assert!(opted(&pool).await);
++}
++/// Unknown bearer cannot act on A's existing request.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w04_unknown_bearer_control(pool: PgPool) {
++    let (a, b) = tokens();
++    let app = router(&pool, Arc::new(Calls::default()));
++    verified(&app, &a, "").await;
++    let _reply = post(
++        &app,
++        Form {
++            key: 9,
++            token: &b,
++            words: "STOP",
++            ..Form::default()
++        },
++    )
++    .await;
++    assert!(!opted(&pool).await);
++}
++/// A different browser's own valid proof must not authorize A's bearer (site-seam diagnostic).
++// BLOCKED: full assembled server guard is not a dependency of this integration crate.
++// If ownership is enforced in the server guard, move this vector to app/server/tests/web_chat_route.rs.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w04_other_browser_cannot_opt_out(pool: PgPool) {
++    let (a, b) = tokens();
++    let app = router(&pool, Arc::new(Calls::default()));
++    verified(&app, &a, "").await;
++    let _reply = post(
++        &app,
++        Form {
++            token: &b,
++            words: "STOP",
++            ..Form::default()
++        },
++    )
++    .await;
++    assert!(
++        !opted(&pool).await,
++        "other browser changed verified contact state"
++    );
++}
++/// Wrong-cookie CSRF is invalid at the actual public cookie verification seam.
++#[test]
++fn w04_wrong_cookie_proof_control() {
++    let _proofs = tokens();
++}
++// BLOCKED: no approved browser-session expiry duration or route clock seam; add expired-cookie/bearer test after ruling.
+diff --git a/tests/integration/tests/webchat_w05_admission.rs b/tests/integration/tests/webchat_w05_admission.rs
+new file mode 100644
+index 00000000..3ef71163
+--- /dev/null
++++ b/tests/integration/tests/webchat_w05_admission.rs
+@@ -0,0 +1,396 @@
++//! CR-WEBCHAT W05_ADMISSION; SEC-014, SEC-040, TD-AI-10, TD-SEC-74; D-4292. Fake data only.
++//! Tests-first against main 3cb8aef; no implementation changes.
++
++use askhava_intake::api::rules::Settings;
++use askhava_intake::api::{
++    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code,
++};
++use askhava_privacy::api::Vault;
++use base64::{Engine as _, engine::general_purpose::STANDARD};
++use jiff::Timestamp;
++use secrecy::SecretString;
++use sqlx::{PgConnection, PgPool, types::Uuid};
++use std::sync::atomic::{AtomicUsize, Ordering};
++
++const RIGHT: &str = "246810";
++
++/// Recording Verify stand-in; no network.
++#[derive(Default)]
++struct Verify {
++    sends: AtomicUsize,
++    checks: AtomicUsize,
++    fail_send: bool,
++    fail_check: bool,
++}
++impl CodeStep for Verify {
++    /// Record a send, optionally failing definitively.
++    async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
++        self.sends.fetch_add(1, Ordering::SeqCst);
++        if self.fail_send {
++            Err(ChatError::CodeStep)
++        } else {
++            Ok(())
++        }
++    }
++    /// Record a check, independent of the local challenge lifetime.
++    async fn check(&self, _: &SecretString, code: &str) -> Result<bool, ChatError> {
++        self.checks.fetch_add(1, Ordering::SeqCst);
++        if self.fail_check {
++            Err(ChatError::CodeStep)
++        } else {
++            Ok(code == RIGHT)
++        }
++    }
++}
++/// Fixed fixture secret.
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key")
++}
++/// Fixed synthetic session key.
++fn key(n: u8) -> SecretString {
++    SecretString::from(format!("{:032x}", 0xabc0 + u32::from(n)))
++}
++/// The existing vault fixture with fake keys.
++fn vault() -> Vault {
++    let k = |b| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    Vault::new(
++        &k(0x31),
++        &k(0x32),
++        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
++    )
++    .expect("vault")
++}
++
++/// Count only with a fixed SQL literal.
++async fn count(db: &mut PgConnection, sql: &'static str) -> i64 {
++    sqlx::query_scalar(sql).fetch_one(db).await.expect("count")
++}
++/// Durable failure invariant.
++async fn no_effects(db: &mut PgConnection) {
++    for sql in [
++        "SELECT count(*) FROM intake.conversation",
++        "SELECT count(*) FROM intake.consent_record",
++        "SELECT count(*) FROM messaging.outbox",
++        "SELECT count(*) FROM intake.web_chat_session WHERE verified_at IS NOT NULL",
++    ] {
++        assert_eq!(count(db, sql).await, 0, "unexpected effect");
++    }
++}
++
++use askhava_core::api::Environment;
++use askhava_intake::api::{RawReply, chat_raw_message};
++use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
++use askhava_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
++use axum::{
++    Router,
++    body::{Body, to_bytes},
++    http::{Request, header},
++};
++use secrecy::ExposeSecret;
++use std::{
++    net::{IpAddr, Ipv4Addr},
++    sync::{Arc, Mutex},
++};
++use tower::ServiceExt;
++
++/// Recorder at the actual site's composition seam; all effects are real intake calls.
++#[derive(Default)]
++struct Calls {
++    reads: Mutex<Vec<usize>>,
++    code: Verify,
++}
++struct Keys {
++    secret: SecretString,
++    vault: Vault,
++    calls: Arc<Calls>,
++}
++impl ChatKeys for Keys {
++    /// Fixture secret.
++    fn secret(&self) -> &SecretString {
++        &self.secret
++    }
++    /// Delegate to real intake send with recorded Verify.
++    async fn send(
++        &self,
++        db: &mut PgConnection,
++        key: &SecretString,
++        number: &SecretString,
++        now: Timestamp,
++    ) -> Result<bool, ChatError> {
++        send_code(db, (&self.vault, &self.calls.code), key, number, now).await
++    }
++    /// Delegate to real intake check.
++    async fn check(
++        &self,
++        db: &mut PgConnection,
++        key: &SecretString,
++        typed: (&SecretString, &str),
++        at: (ChatSettings, Timestamp),
++    ) -> Result<Checked, ChatError> {
++        check_code(
++            db,
++            (&self.secret, &self.vault, &self.calls.code),
++            key,
++            typed,
++            at,
++        )
++        .await
++    }
++    /// Record raw length only; use the real empty-context scrub as on pre-code messages.
++    async fn read(
++        &self,
++        _: &mut PgConnection,
++        _: &SecretString,
++        raw: &SecretString,
++    ) -> Result<ChatRead, ChatError> {
++        self.calls
++            .reads
++            .lock()
++            .expect("reads")
++            .push(raw.expose_secret().chars().count());
++        Ok(ChatRead {
++            words: scrubbed(raw.expose_secret()),
++            go_on: true,
++        })
++    }
++    /// Drive the actual raw chat service, not a fake answer.
++    async fn turn(
++        &self,
++        db: &mut PgConnection,
++        key: &SecretString,
++        (msg, raw): (&ChatIn<'_>, &SecretString),
++        settings: Settings,
++    ) -> Result<ChatAnswer, ChatError> {
++        chat_raw_message(
++            db,
++            (&self.secret, key),
++            (
++                msg,
++                (
++                    RawReply {
++                        raw,
++                        vault: &self.vault,
++                    },
++                    &[],
++                ),
++            ),
++            settings,
++        )
++        .await
++    }
++}
++/// Empty-context scrub used by the server before verification.
++fn scrubbed(raw: &str) -> String {
++    scrub(
++        raw,
++        &Known {
++            common: &CommonWords::default(),
++            vault_name: None,
++        },
++        &mut NameMemory::default(),
++    )
++    .as_str()
++    .to_owned()
++}
++/// Actual site router; server guard is not linked by this integration crate.
++fn router(pool: &PgPool, calls: Arc<Calls>) -> Router {
++    chat_routes(
++        pool.clone(),
++        (Environment::Dev, Settings::default()),
++        (
++            scrubbed,
++            Some(Keys {
++                secret: secret(),
++                vault: vault(),
++                calls,
++            }),
++        ),
++    )
++}
++/// URL-encode bytes, including Unicode; no unescaped delimiters.
++fn encode(raw: &str) -> String {
++    raw.bytes()
++        .map(|b| {
++            if b.is_ascii_alphanumeric() || b == b'-' {
++                (b as char).to_string()
++            } else {
++                format!("%{b:02X}")
++            }
++        })
++        .collect()
++}
++/// Posted form with synthetic defaults.
++struct Form<'a> {
++    key: u8,
++    message: Uuid,
++    words: &'a str,
++    step: &'a str,
++    number: &'a str,
++    code: &'a str,
++    g: &'a str,
++    said: &'a str,
++    token: &'a str,
++    client: u8,
++}
++impl Default for Form<'_> {
++    /// One ordinary first message.
++    fn default() -> Self {
++        Self {
++            key: 1,
++            message: Uuid::new_v4(),
++            words: "my sink leaks",
++            step: "message",
++            number: "",
++            code: "",
++            g: "",
++            said: "",
++            token: "fake-token",
++            client: 1,
++        }
++    }
++}
++/// POST to the production site handler after the guard extension boundary.
++async fn post(app: &Router, f: Form<'_>) -> (u16, String) {
++    let k = key(f.key);
++    let message = f.message.to_string();
++    let fields = [
++        ("chat", k.expose_secret()),
++        ("message", &message),
++        ("words", f.words),
++        ("step", f.step),
++        ("number", f.number),
++        ("code", f.code),
++        ("g", f.g),
++        ("said", f.said),
++        ("csrf", f.token),
++    ];
++    let body = fields
++        .iter()
++        .map(|(k, v)| format!("{k}={}", encode(v)))
++        .collect::<Vec<_>>()
++        .join("&");
++    let mut req = Request::post("/request")
++        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
++        .body(Body::from(body))
++        .expect("request");
++    req.extensions_mut().insert(ChatCsrf(f.token.to_owned()));
++    req.extensions_mut()
++        .insert(ChatClientIp(IpAddr::V4(Ipv4Addr::new(
++            198, 51, 100, f.client,
++        ))));
++    let r = app.clone().oneshot(req).await.expect("response");
++    let status = r.status().as_u16();
++    let bytes = to_bytes(r.into_body(), 1 << 20).await.expect("body");
++    (status, String::from_utf8(bytes.to_vec()).expect("html"))
++}
++
++/// Count scrub invocations without retaining raw words.
++fn reads(c: &Calls) -> usize {
++    c.reads.lock().expect("reads").len()
++}
++
++// Policy assumption only: at most ten new pre-code sessions per trusted IP per hour,
++// and at most ten pre-code message turns per session, with no Verify or intake effects.
++const ALLOW: usize = 10;
++/// Normal first message and a follow-up proceed without code or request effects.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w05_small_chat_control(pool: PgPool) {
++    let calls = Arc::new(Calls::default());
++    let app = router(&pool, calls.clone());
++    for _ in 0..2 {
++        assert_eq!(post(&app, Form::default()).await.0, 200);
++    }
++    let mut db = pool.acquire().await.expect("db");
++    assert_eq!(
++        count(&mut db, "SELECT count(*) FROM intake.web_chat_session").await,
++        1
++    );
++    assert_eq!(reads(&calls), 2);
++    no_effects(&mut db).await;
++    assert_eq!(calls.code.sends.load(Ordering::SeqCst), 0);
++    assert_eq!(calls.code.checks.load(Ordering::SeqCst), 0);
++}
++/// Opening a page without a message spends no session allowance.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w05_get_does_not_create_session(pool: PgPool) {
++    let calls = Arc::new(Calls::default());
++    let app = router(&pool, calls.clone());
++    for _ in 0..2 {
++        let req = Request::get("/request").body(Body::empty()).expect("get");
++        assert_eq!(
++            app.clone()
++                .oneshot(req)
++                .await
++                .expect("response")
++                .status()
++                .as_u16(),
++            200
++        );
++    }
++    let mut db = pool.acquire().await.expect("db");
++    assert_eq!(
++        count(&mut db, "SELECT count(*) FROM intake.web_chat_session").await,
++        0
++    );
++    assert_eq!(reads(&calls), 0);
++}
++/// Refuse the eleventh distinct session before the scrubber and session insert.
++// BLOCKED: if admission is implemented in the assembled server guard, repeat there with real cookie and trusted edge header.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w05_new_session_ip_allowance(pool: PgPool) {
++    let calls = Arc::new(Calls::default());
++    let app = router(&pool, calls.clone());
++    for n in 1..=ALLOW + 1 {
++        let _reply = post(
++            &app,
++            Form {
++                key: u8::try_from(n).expect("small"),
++                ..Form::default()
++            },
++        )
++        .await;
++    }
++    let mut db = pool.acquire().await.expect("db");
++    no_effects(&mut db).await;
++    let rows = count(&mut db, "SELECT count(*) FROM intake.web_chat_session").await;
++    let scrub_count = reads(&calls);
++    assert_eq!(
++        calls.code.checks.load(Ordering::SeqCst) + calls.code.sends.load(Ordering::SeqCst),
++        0
++    );
++    assert_eq!(rows, i64::try_from(ALLOW).expect("small"));
++    assert_eq!(scrub_count, ALLOW);
++    let _reply = post(
++        &app,
++        Form {
++            key: 99,
++            client: 2,
++            ..Form::default()
++        },
++    )
++    .await;
++    assert_eq!(
++        count(&mut db, "SELECT count(*) FROM intake.web_chat_session").await,
++        rows + 1
++    );
++}
++/// Repeated pre-code turns have their own work cap, not just a row cap.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn w05_repeated_turn_allowance(pool: PgPool) {
++    let calls = Arc::new(Calls::default());
++    let app = router(&pool, calls.clone());
++    for _ in 0..ALLOW + 1 {
++        let _reply = post(&app, Form::default()).await;
++    }
++    let mut db = pool.acquire().await.expect("db");
++    no_effects(&mut db).await;
++    assert_eq!(
++        count(&mut db, "SELECT count(*) FROM intake.web_chat_session").await,
++        1
++    );
++    assert_eq!(reads(&calls), ALLOW);
++    assert_eq!(
++        calls.code.checks.load(Ordering::SeqCst) + calls.code.sends.load(Ordering::SeqCst),
++        0
++    );
++}
