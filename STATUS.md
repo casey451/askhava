@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T06:51:24Z by runner 2330cf778add (actions).
+Updated 2026-12-11T06:52:09Z by runner 2330cf778add (actions).
 
-**Building: T120 in progress since 06:21Z; 856 of 981 done; week 15% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 06:50Z; 856 of 981 done; week 15% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 856 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T120 claimed 06:21Z, lease until 09:49Z
+- **Lane:** idle since 06:50Z (no task in progress)
 - **Week:** 15% used, 164.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:50Z, 1 min before this update
+- **Last run:** 06:50Z, 2 min before this update
 - **Keeper:** last ran 06:12Z, next wake 06:32Z
 
 ## Needs attention
@@ -30,7 +30,8 @@ Ci failed at step: All five jobs passed
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 1 | 45 min | 06:09Z | Reviewer after the findings round, head 738a68760ddd2efe1d8b002bdcfefee639599a46, still ended FINDINGS: / - tests/e2e/se |
+| T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 2 | 29 min | 06:50Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
+| T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 1 | 45 min | 06:09Z |  |
 | T968 | Privacy sentinel: full J2 journey | done | 5 | 56 min | 04:08Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T809 | English /request shows the English consent first, the Spanis | check_failed | 3 | 54 min | 00:51Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T809 | English /request shows the English consent first, the Spanis | check_failed | 2 | 68 min | 23:02Z |  |
@@ -102,7 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T120 (lease until 2026-12-11T09:49:21Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T120", "at": "2026-12-11T06:09:17Z", "output_tokens": 47248, "cache_read_input_tokens": 4814208, "input_tokens": 195, "cache_creation_input_tokens": 192011}
+- {"task": "T120", "at": "2026-12-11T06:50:43Z", "output_tokens": 44041, "cache_read_input_tokens": 4036863, "cache_creation_input_tokens": 164447, "input_tokens": 151}

@@ -27316,8 +27316,8 @@
     "T697",
     "T699"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "privacy-sentinel",
    "type": "harness",
    "stage": "5",
@@ -27361,7 +27361,7 @@
      "note": "fix round done; done: redirect/header scan; next: re-suites, new reviewer; tests: e2e sentinel 4 pass; turns: 5"
     }
    ],
-   "last_failure": "Reviewer after the findings round, head 738a68760ddd2efe1d8b002bdcfefee639599a46, still ended FINDINGS:\n- tests/e2e/sentinel.spec.ts:87-92 withLoaded excuses an unreadable text/html reply by path, so one readable DOM of /b/sign-in/{token} (GET) lets the unreadable POST code-page reply on the same path go unscanned. Nothing tests the fallback. Fix: require per path at least as many readable DOMs as unreadable HTML replies (or pair each navigation response with its own domcontentloaded); add synthetic controls for withLoaded (no DOM keeps failure; two unreadable replies with one DOM keep one failure).\n- tests/e2e/sentinel.spec.ts:70-74 page.content() stand-in not checked to belong to the same document (no page.url() check after the read), so a read landing on the next page can cover the earlier page's path.",
+   "last_failure": "Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS:\n- tests/e2e/sentinel.spec.ts:103 builds each reply head from response.headers(), which Playwright documents as omitting security-related headers including cookie ones (node_modules/playwright-core/types/types.d.ts:22921-22925). Set-Cookie never reaches replyHead, so a 303 with a flash cookie holding the homeowner phone passes. headControls hand-builds a set-cookie entry so it proves nothing about real capture. Fix: await response.allHeaders() (push the promise like bodies), add a control planting the phone in a Set-Cookie value that must be caught, keep the session-cookie harmless contrast.\n- docs/decisions.md D-7123 says every header line is scanned and the controls cover a session Set-Cookie; correct the wording together with the code fix.",
    "history": [
     {
      "attempt": 1,
@@ -27385,14 +27385,32 @@
        "turns": 24
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 89,
+     "head_sha": "2330cf778addcc6ad27d47c6c833d76bd1cf8a11",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-11T06:21:01Z",
+     "ended_at": "2026-12-11T06:50:43Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 3707685,
+       "turns": 62
+      },
+      "reviewer": {
+       "tokens": 537817,
+       "turns": 17
+      }
+     },
+     "continued_from": "claude/wip/T120-a1"
     }
    ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": "",
-    "continued_sha": "738a68760ddd2efe1d8b002bdcfefee639599a46",
-    "continued_from": "claude/wip/T120-a1"
-   },
    "wip_used": true,
    "wip": {
     "ref": "claude/wip/T120-a2",
@@ -162314,11 +162332,11 @@
  "usage": {
   "last_reading": {
    "task": "T120",
-   "at": "2026-12-11T06:09:17Z",
-   "output_tokens": 47248,
-   "cache_read_input_tokens": 4814208,
-   "input_tokens": 195,
-   "cache_creation_input_tokens": 192011
+   "at": "2026-12-11T06:50:43Z",
+   "output_tokens": 44041,
+   "cache_read_input_tokens": 4036863,
+   "cache_creation_input_tokens": 164447,
+   "input_tokens": 151
   },
   "source": "session_reading 2026-12-11T06:11:27Z (week)",
   "by_task": {
@@ -173008,25 +173026,25 @@
     "estimated_bytes": 277398,
     "estimated_tokens": 795521,
     "usage_counting": "message_id",
-    "output_tokens": 47248,
-    "cache_read_input_tokens": 4814208,
-    "input_tokens": 195,
-    "cache_creation_input_tokens": 192011,
-    "worker_tokens": 4323150,
-    "worker_turns": 78,
-    "reviewer_tokens": 730512,
-    "reviewer_turns": 24,
+    "output_tokens": 91289,
+    "cache_read_input_tokens": 8851071,
+    "input_tokens": 346,
+    "cache_creation_input_tokens": 356458,
+    "worker_tokens": 8030835,
+    "worker_turns": 140,
+    "reviewer_tokens": 1268329,
+    "reviewer_turns": 41,
     "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-11T04:08:58Z",
-    "tokens": 1023813
+    "tokens": 1636138
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 1566417
+    "tokens": 2178742
    }
   },
   "session_reading": {
@@ -173037,7 +173055,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T06:51:24Z",
+ "updated_at": "2026-12-11T06:52:09Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
