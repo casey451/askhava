@@ -154,8 +154,8 @@ def reduce_request_page(html: str) -> str:
     keep = [
         re.search(r"<h1\b.*?</h1>", body, FLAGS),
         re.search(r"<h2>How we.ll text you</h2>", body, FLAGS),
-        re.search(r"<div lang=\"es\">.*?</div>", body, FLAGS),
         re.search(r"<p data-fixed=\"WEB-014\">.*?</p>", body, FLAGS),
+        re.search(r"<div lang=\"es\">.*?</div>", body, FLAGS),
         re.search(r"<p>You must be 18 or older[^<]*</p>", body, FLAGS),
     ]
     if not all(keep):
