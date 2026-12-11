@@ -83,10 +83,10 @@ use askhava_payments::api::{
 use askhava_picks::api::{Backup, ChosenTier, cant_take_job, end_for_fee_terms};
 use axum::Extension;
 use axum::Router;
-use axum::extract::{FromRef, Path, Request, State};
+use axum::extract::{FromRef, Path, State};
 use axum::http::header::{ACCEPT, VARY};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
-use axum::middleware::{Next, from_fn, from_fn_with_state};
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Json, Response};
 use axum::routing::{get, post};
 use axum_extra::extract::CookieJar;
@@ -111,10 +111,10 @@ use crate::confirm_waiver::{
 };
 use crate::limits::{admit_code_send, admit_code_try};
 use crate::pick_flow::VERIFY_DAILY_THRESHOLD;
+use crate::security::RequestSite as Site;
 use crate::security::{
     CsrfField, CsrfForm, SecurityEvent, SecurityEventKind, StripeConfirmCsp, WebSecurity,
-    admit_security_event, no_store, record_security_event, refuse_cross_site,
-    security_event_client,
+    admit_security_event, no_store, note_request_site, record_security_event, refuse_cross_site,
 };
 use crate::session::{PortalsError, csrf_token};
 use crate::step_up_page::BUSINESS_STEP_UP_ROUTE;
@@ -1139,29 +1139,29 @@ where
     Router::new()
         .route(CONFIRM_ROUTE, get(load::<S, R>).post(press::<S, R>))
         .route(CONFIRM_SEND_ROUTE, post(send_code::<S, R>))
-        .route_layer(from_fn(note_site))
+        .route_layer(from_fn(note_request_site))
         .with_state(state)
         .layer(from_fn(no_store))
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
 
-/// The request ID and client address of a request, for its security event (SEC-048); the client
-/// address only keys the per-client cap and is never stored or logged.
-#[derive(Clone, Copy)]
-struct Site {
-    request_id: Option<Uuid>,
-    client: IpAddr,
-}
-
-/// Notes the request ID and the client address for the handlers.
-async fn note_site(mut request: Request, next: Next) -> Response {
-    let request_id = request
-        .headers()
-        .get("x-request-id")
-        .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
-    let client = security_event_client(&request);
-    request.extensions_mut().insert(Site { request_id, client });
-    next.run(request).await
+/// FEE-011, D-151, D-6225 (T929): records `fingerprint` as the pick's business's entity key
+/// through `payments::api::record_card_fingerprint` (digest only, a shared card after a free win
+/// flagged for owner review there); `true` when recorded or when Stripe gave none.
+async fn card_key(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    mine: &Mine,
+    fingerprint: Option<&SecretString>,
+) -> bool {
+    let Some(fingerprint) = fingerprint else {
+        return true;
+    };
+    let recorded = record_card_fingerprint(db, secret, mine.fee.business, fingerprint).await;
+    if recorded.is_err() {
+        tracing::warn!("saved card: card key not recorded");
+    }
+    recorded.is_ok()
 }
 
 /// SEC-019, SEC-048: [`not_found`] for the signed-in `who`, recorded as an `authz_denied` event
@@ -2251,25 +2251,6 @@ async fn store_reported<S, R>(
         tracing::warn!("saved card: not stored");
     }
     stored
-}
-
-/// FEE-011, D-151, D-6225 (T929): records `fingerprint` as the pick's business's entity key
-/// through `payments::api::record_card_fingerprint` (digest only, a shared card after a free win
-/// flagged for owner review there); `true` when recorded or when Stripe gave none.
-async fn card_key(
-    db: &mut PgConnection,
-    secret: &SecretString,
-    mine: &Mine,
-    fingerprint: Option<&SecretString>,
-) -> bool {
-    let Some(fingerprint) = fingerprint else {
-        return true;
-    };
-    let recorded = record_card_fingerprint(db, secret, mine.fee.business, fingerprint).await;
-    if recorded.is_err() {
-        tracing::warn!("saved card: card key not recorded");
-    }
-    recorded.is_ok()
 }
 
 /// T541 (FEE-014, SEC-038): `reply` with what became of a ticked save box: saved, not saved, or
