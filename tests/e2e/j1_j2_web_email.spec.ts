@@ -469,7 +469,10 @@ async function action(j: Journey, kind: string, amount?: string): Promise<boolea
 
 /** HOLD extends a real live pick; Away, Busy and Pause persist account state. */
 async function hold(j: Journey): Promise<void> {
-  const due = psql(`SELECT confirm_due FROM picks.pick WHERE id='${j.pick}'`);
+  // D-7125: confirm_due is NULL until the worker's pick-notice task stores it.
+  const read = (): string => psql(`SELECT confirm_due FROM picks.pick WHERE id='${j.pick}'`);
+  await expect.poll(read, { timeout: 60_000 }).not.toBe("");
+  const due = read();
   expect(due).not.toBe("");
   if (await action(j, "hold")) expect(psql(`SELECT count(*) FROM picks.pick WHERE id='${j.pick}' AND confirm_due>'${due}'`)).toBe("1");
 }
