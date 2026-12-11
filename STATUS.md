@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-11T11:13:14Z by runner a2e3502b7a36 (actions).
+Updated 2026-12-11T11:14:06Z by runner a2e3502b7a36 (actions).
 
 **Idle since 08:09Z; 856 of 981 done; week 16% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-11T11:13:14Z by runner a2e3502b7a36 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 08:09Z (no task in progress)
 - **Week:** 16% used, 164.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:38Z, 34 min before this update
+- **Last run:** 11:13Z, 0 min before this update
 - **Keeper:** last ran 09:59Z, next wake 15:39Z
 
 ## Needs attention
@@ -66,7 +66,6 @@ Ci failed at step: All five jobs passed
 | T844 | j1_full_variants: seed the urgent-case candidate after dayti | done | 1 | 34 min | 14:29Z |  |
 | T807 | Portal job page and homeowner home: the main action is the b | done | 1 | 72 min | 12:23Z |  |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | BLOCKED | 1 | 1 min | 11:56Z |  |
-| T808 | Home page: one promise said once, the fee card, and BIZ-030' | done | 2 | 63 min | 11:13Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 
 ### Plan and harness merges on main
 - none
