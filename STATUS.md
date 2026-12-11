@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T05:01:30Z by runner afcf5cd3787f (actions).
+Updated 2026-12-11T05:21:04Z by runner a2e3502b7a36 (actions).
 
-**Idle since 04:08Z; 855 of 981 done; week 15% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 05:15Z; 856 of 981 done; week 15% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 855 of 981 build tasks (owner gates not counted)
+- **Tasks done:** 856 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 04:08Z (no task in progress)
+- **Lane:** idle since 05:15Z (no task in progress)
 - **Week:** 15% used, 166.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:01Z, 0 min before this update
+- **Last run:** 05:02Z, 18 min before this update
 - **Keeper:** last ran 05:01Z, next wake 10:41Z
 
 ## Needs attention
@@ -25,12 +25,12 @@ E2e failed at step: The journeys (npx playwright test tests/e2e --project main)
 ##[error]  1) [main] › tests/e2e/site_speed.spec.ts:227:1 › WEB-030: planted script elements, script requests and font preloads fail 
 Ci failed at step: All five jobs passed
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+71 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+72 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T968 | Privacy sentinel: full J2 journey | MERGE_PENDING | 5 | 56 min | 04:08Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
+| T968 | Privacy sentinel: full J2 journey | done | 5 | 56 min | 04:08Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T809 | English /request shows the English consent first, the Spanis | check_failed | 3 | 54 min | 00:51Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T809 | English /request shows the English consent first, the Spanis | check_failed | 2 | 68 min | 23:02Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 4 | 47 min | 21:18Z |  |
@@ -55,7 +55,6 @@ Ci failed at step: All five jobs passed
 | T296 | ai: a 3-second reply budget for AI calls a homeowner's reply | check_failed | 1 | 49 min | 06:07Z |  |
 | T842 | j1_full: J2's cardDay guard before importRoc so the open-car | check_failed | 1 | 47 min | 05:52Z |  |
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | check_failed | 1 | 72 min | 05:47Z |  |
-| T806 | site.css: portal and shared-chrome polish from the UI audit  | BLOCKED | 1 | 44 min | 05:09Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -63,7 +62,7 @@ Ci failed at step: All five jobs passed
 ## Progress (requirements verified)
 
 **Requirements verified:** 486 of 736 (66.0%) · partial 243 · unstarted 7
-**Tasks merged (throughput only):** 855 of 981
+**Tasks merged (throughput only):** 856 of 981
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -99,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 498 of 508 done
+- stage 5: 499 of 508 done
 - stage 6: 0 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
