@@ -172866,14 +172866,14 @@
    }
   },
   "session_reading": {
-   "at": "2026-12-11T03:21:26Z",
+   "at": "2026-12-11T04:02:05Z",
    "week": {
-    "utilization": 0.14,
+    "utilization": 0.15,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   }
  },
- "updated_at": "2026-12-11T03:43:21Z",
+ "updated_at": "2026-12-11T04:02:06Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -172971,7 +172971,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b439a30667d695da5f963862eacfddb053734546",
+ "runner_sha": "afcf5cd3787f4783baa40056e5216c7ee6cc330d",
  "starter": "actions",
  "smoke_runs": [
   {
