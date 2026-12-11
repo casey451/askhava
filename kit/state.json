@@ -161787,11 +161787,11 @@
      "note": "hand-in; done: reviewed, approved; next: smoke verdict; tests: specs green; turns: 2"
     }
    ],
-   "reviewed_sha": "c201dd0fd0f4ca970535f16c821c826d8e721974",
+   "reviewed_sha": "7935fdce80321994fd1cdcd0c5909dfc7edba1fa",
    "review_lease": {
     "task": "T809",
-    "session": "actions-48676098657",
-    "expires": "2026-12-11T03:37:53Z"
+    "session": "actions-48791964735",
+    "expires": "2026-12-11T18:06:04Z"
    },
    "branch": "claude/task/T809-request-consent-order",
    "auto_merge": {
@@ -161803,34 +161803,11 @@
     2053,
     2054
    ],
-   "update_merges": [
-    {
-     "from": "98da6ced1a6e1edfcbee906dc62402247bc8b668",
-     "to": "f9db8a8afeb4dae211824714c6e36521eaf749de",
-     "main": "16bf22c8b2250c13511dd29836ee1ec5f689c31d",
-     "how": "hand-in",
-     "at": "2026-12-11T00:51:30Z"
-    },
-    {
-     "from": "f9db8a8afeb4dae211824714c6e36521eaf749de",
-     "to": "c201dd0fd0f4ca970535f16c821c826d8e721974",
-     "main": "770664e03482586b1a8a64ca154ff368278ddfc5",
-     "how": "runner",
-     "checks": {
-      "Ci": "success",
-      "Twin": "success",
-      "Ally": "success"
-     },
-     "at": "2026-12-11T02:23:31Z"
-    }
-   ],
-   "update_waiting_since": null,
-   "update_push_failures": null,
-   "merge_turn_since": "2026-12-11T03:12:00Z",
    "wip_claim": {
     "attempt": 4,
     "remote_sha": "c201dd0fd0f4ca970535f16c821c826d8e721974"
-   }
+   },
+   "head_check_since": null
   },
   {
    "id": "T842",
@@ -173202,7 +173179,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T15:06:05Z",
+ "updated_at": "2026-12-11T15:12:06Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
