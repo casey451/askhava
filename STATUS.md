@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-11T08:27:16Z by runner a2e3502b7a36 (actions).
+Updated 2026-12-11T08:57:46Z by runner a2e3502b7a36 (actions).
 
 **Idle since 08:09Z; 856 of 981 done; week 16% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-11T08:27:16Z by runner a2e3502b7a36 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 08:09Z (no task in progress)
 - **Week:** 16% used, 164.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:26Z, 0 min before this update
+- **Last run:** 08:57Z, 0 min before this update
 - **Keeper:** last ran 08:27Z, next wake 08:47Z
 
 ## Needs attention
@@ -49,9 +49,6 @@ Ci failed at step: All five jobs passed
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | done | 2 | 63 min | 11:13Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T987 | Owner digest: prevent unintended acknowledgment (O07) | check_failed | 1 | 78 min | 11:04Z |  |
 | T982 | Owner CSV: fresh factor before export (O01) | done | 2 | 62 min | 10:40Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
-| T982 | Owner CSV: fresh factor before export (O01) | check_failed | 1 | 65 min | 08:56Z |  |
-| T709 | licensing: a ROC check's checked_at follows the caller's clo | done | 3 | 99 min | 08:56Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
-| T806 | site.css: portal and shared-chrome polish from the UI audit  | done | 2 | 74 min | 08:41Z | PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own)  |
 
 ### Plan and harness merges on main
 - none
