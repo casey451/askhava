@@ -38,9 +38,7 @@ use std::sync::{Arc, LazyLock};
 
 use askhava_adapters::api::SmsAdapter;
 use askhava_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
-use askhava_ops::api::{
-    Actor, AuditEntry, Change, NewAlert, Severity, Switch, audit, is_paused, raise_alert,
-};
+use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use askhava_privacy::api::{Field, Purpose, Reader, Vault, VaultError, read_contact};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
@@ -55,6 +53,7 @@ use crate::email::{
 use crate::mode::{LineSendError, Lines, SendingNumber, send_on_line};
 use crate::mode_state::load_lines;
 use crate::models::{self, Due, OutboxError};
+use crate::optout::texting_paused;
 use crate::retries::{
     self, IMPORTANT_TEMPLATES, NO_RUSH_CALL_BACK, Reach, Step, TEXT_FAILED_EMAIL, Urgency,
 };
@@ -357,7 +356,7 @@ async fn send_business<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
     now: Timestamp,
 ) -> Result<(), OutboxError> {
     let line = row.recipient;
-    if lines.line(Audience::Business).sender().is_none() || owner_paused(db).await? {
+    if lines.line(Audience::Business).sender().is_none() || texting_paused(db).await? {
         return Ok(());
     }
     if let (false, Some(until)) = (row.exempt, held_until(now)) {
@@ -376,20 +375,6 @@ async fn send_business<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
     };
     let to = To::Business(phone.expose_secret());
     in_window(db, s, (lines, row), (to, &phone), now).await
-}
-
-/// OPS-003: whether the owner's `texting` or `all` pause is on, as `mode::send_on_line` reads it;
-/// asked before a business number is read, so a paused row reads nothing (D-4913).
-async fn owner_paused(db: &mut PgConnection) -> Result<bool, OutboxError> {
-    for switch in [Switch::Texting, Switch::All] {
-        if is_paused(db, switch)
-            .await
-            .map_err(|_| OutboxError::Database)?
-        {
-            return Ok(true);
-        }
-    }
-    Ok(false)
 }
 
 /// QH-001, QH-003, QH-008, TXT-021: the last steps of a row whose number `phone` is read: held to
