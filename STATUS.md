@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-11T10:38:38Z by runner a2e3502b7a36 (manual).
+Updated 2026-12-11T11:13:14Z by runner a2e3502b7a36 (actions).
 
 **Idle since 08:09Z; 856 of 981 done; week 16% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,10 +8,30 @@ Updated 2026-12-11T10:38:38Z by runner a2e3502b7a36 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 08:09Z (no task in progress)
 - **Week:** 16% used, 164.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:00Z, 38 min before this update
+- **Last run:** 10:38Z, 34 min before this update
 - **Keeper:** last ran 09:59Z, next wake 15:39Z
 
 ## Needs attention
+- BLOCKED T120: Ci: failure; E2e: failure
+E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)
+late 4: j1_j2_web_email.spec.ts exit 0 in 143s
+passed 9
+NOTICE:  database "askhava_ci_late_5" does not exist, skipping
+late 5: j2_full.spec.ts exit 0 in 448s
+passed 1
+NOTICE:  database "askhava_ci_late_6" does not exist, skipping
+late 6: j2_full_variants.spec.ts exit 0 in 1328s
+passed 6
+NOTICE:  database "askhava_ci_late_7" does not exist, skipping
+late 7: j3_operator.spec.ts exit 0 in 180s
+passed 1
+NOTICE:  database "askhava_ci_late_8" does not exist, skipping
+late 8: j4_outage.spec.ts exit 0 in 98s
+passed 1
+NOTICE:  database "askhava_ci_late_9" does not exist, skipping
+Ci failed at step: All five jobs passed
+Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure
+##[error]Process completed with exit code 1.
 - BLOCKED T809: Ci: failure; E2e: failure
 E2e failed at step: The journeys (npx playwright test tests/e2e --project main)
   ✓  172 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /how-it-works loads no script and preloads the two first-screen fonts, each used (62ms)
@@ -30,7 +50,7 @@ Ci failed at step: All five jobs passed
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | MERGE_PENDING | 3 | 65 min | 08:09Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
+| T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | check_failed | 3 | 65 min | 08:09Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 2 | 29 min | 06:50Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 1 | 45 min | 06:09Z |  |
 | T968 | Privacy sentinel: full J2 journey | done | 5 | 56 min | 04:08Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
@@ -47,8 +67,6 @@ Ci failed at step: All five jobs passed
 | T807 | Portal job page and homeowner home: the main action is the b | done | 1 | 72 min | 12:23Z |  |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | BLOCKED | 1 | 1 min | 11:56Z |  |
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | done | 2 | 63 min | 11:13Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
-| T987 | Owner digest: prevent unintended acknowledgment (O07) | check_failed | 1 | 78 min | 11:04Z |  |
-| T982 | Owner CSV: fresh factor before export (O01) | done | 2 | 62 min | 10:40Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 
 ### Plan and harness merges on main
 - none
