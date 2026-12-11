@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T17:54:21Z by runner 4fda3ba62c9e (actions).
+Updated 2026-12-11T17:55:19Z by runner 4fda3ba62c9e (actions).
 
-**Building: T971 in progress since 16:25Z; 858 of 982 done; week 17% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 17:54Z; 858 of 982 done; week 17% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 858 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T971 claimed 16:25Z, lease until 20:14Z
+- **Lane:** idle since 17:54Z (no task in progress)
 - **Week:** 17% used, 160.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:43Z, 10 min before this update
+- **Last run:** 17:43Z, 11 min before this update
 - **Keeper:** last ran 17:38Z, next wake 20:16Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-11T17:54:21Z by runner 4fda3ba62c9e (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T971 | Stage 5 scan-driven cleanup: all app crates except server | MERGE_PENDING | 1 | 89 min | 17:54Z |  |
 | T855 | j1_full and j1_j2_web_email: wait for the worker before the  | done | 1 | 49 min | 15:14Z |  |
 | T809 | English /request shows the English consent first, the Spanis | done | 4 | 58 min | 15:12Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | check_failed | 3 | 65 min | 08:09Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
@@ -79,7 +80,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T971 (lease until 2026-12-11T20:14:06Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T855", "at": "2026-12-11T15:14:16Z", "cache_creation_input_tokens": 67423, "input_tokens": 74, "cache_read_input_tokens": 1305929, "output_tokens": 13479}
+- {"task": "T971", "at": "2026-12-11T17:54:18Z", "cache_read_input_tokens": 4594838, "cache_creation_input_tokens": 140203, "input_tokens": 144, "output_tokens": 31280}
