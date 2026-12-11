@@ -150766,7 +150766,7 @@
     "T697",
     "T709"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 4,
    "slug": "sentinel-j2",
    "type": "harness",
@@ -150812,8 +150812,8 @@
      "note": "T968 review: diff read, one counterexample under check (non-HTML business replies)"
     }
    ],
-   "reason": "Reviewer 2 on head 51235bf11b94fa5cd686381a2e4040e4bf698344: FINDINGS. tests/e2e/sentinel_j2.spec.ts:53 keeps only text/html responses, so non-HTML /b/ replies are not scanned: the JSON reply of POST /b/picks/{pick}/confirm (app/portals/static/confirm_pay.ts:79/84, app/portals/src/confirm_pay.rs:1314-1318, its message is shown in #confirm-status) and /b/contact-card.vcf. Counterexample: {\"state\":\"paid\",\"message\":\"Call Zinqara at 928-555-0149\"} is dropped and the test stays green (PRIV-016, PICK-024). Fix: scan every non-redirect /b/ response that is text-like (text/*, application/json, +json, text/vcard); add a positive control planting the canary phone in a JSON press reply; correct D-6987 wording to the new scope and cite the 21:13 run. Prior markup finding is fixed.",
-   "last_failure": "PLAN GAP: outside ownership: tests/e2e/j2_full.ts\ntests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 starts after 16:00 Arizona, cardDay jumps to 8:30 next day and digestSlot to 17:00, so Confirm lands about 24.6h after signup's ROC check. app/picks/src/confirm.rs check_at_confirm (DAILY_FRESH 24h, lines 203-220) then ends the pick as ineligible: \"This pick can't be confirmed anymore.\" Unchanged main j2_full.spec.ts fails the same way at about 16:25 AZ. T968 prompt forbids clock moves or waits in the sentinel spec. Fix needs a harness task on j2_full.ts (renew the ROC check before Confirm, as D-7015 did for J1). Reviewer confirmed the ownership and the code behaviour; it did not re-run the spec.\nre-queued after plan fix D-7032: D-7032: T968 waits on T709 (license check on app clock); resume 7b13c1c spec unchanged",
+   "reason": null,
+   "last_failure": "PLAN GAP: outside ownership: tests/e2e/j2_full.ts\ntests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968. When J2 starts after 16:00 Arizona, cardDay jumps to 8:30 next day and digestSlot to 17:00, so Confirm lands about 24.6h after signup's ROC check. app/picks/src/confirm.rs check_at_confirm (DAILY_FRESH 24h, lines 203-220) then ends the pick as ineligible: \"This pick can't be confirmed anymore.\" Unchanged main j2_full.spec.ts fails the same way at about 16:25 AZ. T968 prompt forbids clock moves or waits in the sentinel spec. Fix needs a harness task on j2_full.ts (renew the ROC check before Confirm, as D-7015 did for J1). Reviewer confirmed the ownership and the code behaviour; it did not re-run the spec.\nre-queued after plan fix D-7032: D-7032: T968 waits on T709 (license check on app clock); resume 7b13c1c spec unchanged\nre-queued after plan fix D-7118: D-7118 (#2052, 770664e): resume 51235bf; scan every text-like /b/ reply, prove JSON confirm capture",
    "history": [
     {
      "attempt": 1,
@@ -150981,6 +150981,19 @@
      "plan_head": "215005ff8931eb47440df3a10c3e3fe3be93969d",
      "plan_then": "e274a60dcabebde6d526d3a0b5eb28efac01a34f968eb4a06fc906ed25e3e670",
      "plan_now": "7a9e29d863d9c98fba8ee9448965d907171a916ec617dc6daf1a8419644a0b62"
+    },
+    {
+     "at": "2026-12-11T01:24:34Z",
+     "reason": "D-7118 (#2052, 770664e): resume 51235bf; scan every text-like /b/ reply, prove JSON confirm capture",
+     "by": "manual-39098f051e24",
+     "was": "Reviewer 2 on head 51235bf11b94fa5cd686381a2e4040e4bf698344: FINDINGS. tests/e2e/sentinel_j2.spec.ts:53 keeps only text/html responses, so non-HTML /b/ replies are not scanned: the JSON reply of POST /b/picks/{pick}/confirm (app/portals/static/confirm_pay.ts:79/84, app/portals/src/confirm_pay.rs:1314-1318, its message is shown in #confirm-status) and /b/contact-card.vcf. Counterexample: {\"state\":\"paid\",\"message\":\"Call Zinqara at 928-555-0149\"} is dropped and the test stays green (PRIV-016, PICK-024). Fix: scan every non-redirect /b/ response that is text-like (text/*, application/json, +json, text/vcard); add a positive control planting the canary phone in a JSON press reply; correct D-6987 wording to the new scope and cite the 21:13 run. Prior markup finding is fixed.",
+     "attempts": 4,
+     "plan_fix": "D-7118",
+     "plan_since": "2026-12-10T20:31:15Z",
+     "plan_base": "b3d450c3f5ae44e3b86365b4eb59f5ea397247aa",
+     "plan_head": "770664e03482586b1a8a64ca154ff368278ddfc5",
+     "plan_then": "7a9e29d863d9c98fba8ee9448965d907171a916ec617dc6daf1a8419644a0b62",
+     "plan_now": "8c39bec3894b073f6ee39bd36016bba89252a5436e94e94b7ca24c8393628f39"
     }
    ],
    "wip_used": true,
@@ -172814,7 +172827,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T01:22:16Z",
+ "updated_at": "2026-12-11T01:24:34Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -172912,8 +172925,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "16bf22c8b2250c13511dd29836ee1ec5f689c31d",
- "starter": "actions",
+ "runner_sha": "770664e03482586b1a8a64ca154ff368278ddfc5",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "4b4ff50092c14cb9c518483eacfcc2397c731e41",
