@@ -31,7 +31,7 @@ use sqlx::postgres::PgConnectOptions;
 use sqlx::{ConnectOptions, PgConnection, PgPool};
 use thiserror::Error;
 
-use crate::backup::pg_tool;
+use crate::backup::{percent_decode, pg_tool};
 
 /// The `core.task` kind of the monthly test restore (OPS-013).
 pub const RESTORE_KIND: &str = "recovery.test_restore";
@@ -168,21 +168,6 @@ impl RestoreSettings {
             _ => Err(RestoreError::Settings),
         }
     }
-}
-
-/// The percent-decoded form of a URL's password.
-fn percent_decode(text: &str) -> Option<String> {
-    let mut out = Vec::with_capacity(text.len());
-    let mut bytes = text.bytes();
-    while let Some(b) = bytes.next() {
-        if b == b'%' {
-            let hex = [bytes.next()?, bytes.next()?];
-            out.push(u8::from_str_radix(std::str::from_utf8(&hex).ok()?, 16).ok()?);
-        } else {
-            out.push(b);
-        }
-    }
-    String::from_utf8(out).ok()
 }
 
 /// SEC-052: the PostgreSQL 16 `tool` against `url` (its database replaced by `database` when

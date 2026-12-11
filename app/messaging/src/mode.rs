@@ -17,8 +17,7 @@
 
 use askhava_adapters::api::{SentText, SmsAdapter};
 use askhava_ops::api::{
-    Actor, AuditEntry, Change, NewAlert, OpsError, Severity, Switch, audit_once, is_paused,
-    raise_alert,
+    AuditEntry, NewAlert, OpsError, Severity, Switch, audit_once, is_paused, raise_alert,
 };
 use askhava_privacy::api::Vault;
 use jiff::Timestamp;
@@ -364,7 +363,12 @@ pub async fn raise_emergency(
     (plan, line): (&EmergencyPlan, &Line),
     (her, message): (Uuid, Uuid),
 ) -> Result<Option<Raised>, OpsError> {
-    if !audit_once(db, &claim(HANDLED_ACTION, "messaging.inbox", message)).await? {
+    if !audit_once(
+        db,
+        &AuditEntry::system_action(HANDLED_ACTION, ("messaging.inbox", message)),
+    )
+    .await?
+    {
         return Ok(None);
     }
     let alert = if plan.critical_alert {
@@ -383,22 +387,15 @@ pub async fn raise_emergency(
             // random v4 contact IDs make a clash between two homeowners practically impossible.
             let key =
                 Uuid::from_u128(her.as_u128() ^ u128::from(since.as_millisecond().cast_unsigned()));
-            audit_once(db, &claim(CALL_ACTION, "messaging.contact_suspension", key)).await?
+            audit_once(
+                db,
+                &AuditEntry::system_action(CALL_ACTION, ("messaging.contact_suspension", key)),
+            )
+            .await?
         }
         _ => false,
     };
     Ok(Some(Raised { alert, voice_call }))
-}
-
-/// A system audit row claiming `(kind, id)` for `action`.
-fn claim(action: &'static str, kind: &'static str, id: Uuid) -> AuditEntry {
-    AuditEntry {
-        actor: Actor::System,
-        action,
-        subject_kind: kind,
-        subject_id: id,
-        change: Change::Action,
-    }
 }
 
 /// Twilio's refusal code for third-party lead generation, which toll-free forbids too (CON-033,
