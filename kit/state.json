@@ -27482,11 +27482,12 @@
     }
    ],
    "wip_used": true,
-   "reviewed_sha": "2bf33e05d2f87b9e7bf8f14e4a24a3f8663287f9",
+   "reviewed_sha": "ea400e0573da9ecc642171a1bce949824ca24b13",
    "review_lease": {
     "task": "T120",
-    "session": "actions-48731773640",
-    "expires": "2026-12-11T10:31:02Z"
+    "session": "actions-48841724227",
+    "expires": "2026-12-11T22:01:09Z",
+    "lane": "2"
    },
    "branch": "claude/task/T120-privacy-sentinel",
    "auto_merge": {
@@ -27494,7 +27495,6 @@
     "why": "auto-merge on #2058 (gh pr merge)",
     "head": "2bf33e05d2f87b9e7bf8f14e4a24a3f8663287f9"
    },
-   "merge_turn_since": "2026-12-11T09:57:14Z",
    "reason": null,
    "requeues": [
     {
@@ -27518,7 +27518,19 @@
    },
    "runner_closed_prs": [
     2058
-   ]
+   ],
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "e91c667eb34df297ceb9d807d1afeeacf651ab68",
+     "to": "ea400e0573da9ecc642171a1bce949824ca24b13",
+     "main": "bcdbc1246c110b65edd6f60a4c9d8bd964489b1c",
+     "how": "hand-in",
+     "at": "2026-12-11T19:14:52Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T121",
@@ -173612,7 +173624,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T19:13:20Z",
+ "updated_at": "2026-12-11T19:14:53Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -173710,7 +173722,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "bcdbc1246c110b65edd6f60a4c9d8bd964489b1c",
+ "runner_sha": "e91c667eb34df297ceb9d807d1afeeacf651ab68",
  "starter": "actions",
  "smoke_runs": [
   {
