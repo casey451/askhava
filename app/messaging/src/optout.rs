@@ -435,8 +435,10 @@ async fn line_closed(db: &mut PgConnection, relation: Relation) -> Result<bool, 
     Ok(!line.texting_on || line.state.paused())
 }
 
-/// Whether the owner paused texting, alone or with everything (OPS-003, CON-030).
-async fn texting_paused(db: &mut PgConnection) -> Result<bool, OutboxError> {
+/// Whether the owner paused texting, alone or with everything (OPS-003, CON-030): the `texting` or
+/// `all` pause as `mode::send_on_line` reads it. The outbox sender asks it too, before a business
+/// number is read, so a paused row reads nothing (D-4913).
+pub(crate) async fn texting_paused(db: &mut PgConnection) -> Result<bool, OutboxError> {
     for switch in [Switch::Texting, Switch::All] {
         if is_paused(db, switch)
             .await

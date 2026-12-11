@@ -1,8 +1,9 @@
 //! Help requests: one row per request, its message references and the HELP keyword times
 //! (OPS-036, CON-034, PRIV-030; T151, D-348, D-3753, D-3881, D-3883, D-4044).
 //!
-//! This module is the only writer and reader of `ops.help_request`, `ops.help_message` and
-//! `ops.help_keyword` (`migrations/0194_help_requests.sql`). A message on an open request of the
+//! This module is the only writer of `ops.help_request`, `ops.help_message` and
+//! `ops.help_keyword` (`migrations/0194_help_requests.sql`) and their reader, beside
+//! `help_request_keys.rs`, which reads one homeowner's request IDs for "Delete my data" (T757). A message on an open request of the
 //! same asker within [`HelpLimits::join_within`] of its opening joins it with no new notification;
 //! any other opens a new request, notified at once unless [`HelpLimits::daily`] requests were
 //! already notified that Arizona day. Each request also gets one OPS-032 push item of

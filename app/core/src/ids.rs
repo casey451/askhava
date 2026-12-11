@@ -255,3 +255,13 @@ pub fn link_token(secret: &IdSecret, kind: LinkKind, record: Uuid, salt: &LinkSa
     let mac = secret.mac(kind.label(), &[record.as_bytes(), salt.as_bytes()]);
     LinkToken(mac.iter().map(|byte| format!("{byte:02x}")).collect())
 }
+
+/// The SHA256 of `text` as 64 lower-case hex digits: the one hex digest `intake`'s consent version
+/// (CON-005) and `messaging`'s Spanish template version (D-3844) both build on (T971).
+#[must_use]
+pub fn sha256_hex(text: &str) -> String {
+    Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
