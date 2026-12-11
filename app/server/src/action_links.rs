@@ -897,25 +897,31 @@ impl LinkCodeAddress {
     pub const fn new(vault: Option<Arc<Vault>>) -> Self {
         Self { vault }
     }
+}
 
-    /// SEC-004, D-5315: `member`'s own texting phone, else `member`'s sign-in address (the
-    /// `mailbox` of `sign_in_lines`), both read under `BusinessPurpose::SignInCode`.
-    async fn find(&self, db: &mut PgConnection, member: Uuid) -> Result<CodeTo, PortalsError> {
-        let lines = sign_in_lines(db, member).await;
-        let lines = lines.map_err(|_| PortalsError::Database)?;
-        let lines = lines.ok_or(PortalsError::Database)?;
-        let vault = self.vault.as_deref().ok_or(PortalsError::Database)?;
-        let purpose = BusinessPurpose::SignInCode;
-        let to = match lines.texting_lines.first() {
-            Some(line) => read_staff_phone(db, vault, purpose, *line)
-                .await
-                .map(CodeTo::Phone),
-            None => read_business_mailbox(db, vault, purpose, lines.mailbox)
-                .await
-                .map(CodeTo::Email),
-        };
-        to.map_err(|_| PortalsError::Database)
-    }
+/// SEC-004, D-5315: `member`'s own texting phone, else `member`'s sign-in address (the `mailbox`
+/// of `sign_in_lines`), both read under `BusinessPurpose::SignInCode`; no vault is a refusal. The
+/// one code address of the link sign-in ([`LinkCodeAddress`]) and of the business step-up
+/// (`business_step_up`'s `MemberStepUpAddress`).
+pub(crate) async fn member_code_to(
+    db: &mut PgConnection,
+    vault: Option<&Vault>,
+    member: Uuid,
+) -> Result<CodeTo, PortalsError> {
+    let lines = sign_in_lines(db, member).await;
+    let lines = lines.map_err(|_| PortalsError::Database)?;
+    let lines = lines.ok_or(PortalsError::Database)?;
+    let vault = vault.ok_or(PortalsError::Database)?;
+    let purpose = BusinessPurpose::SignInCode;
+    let to = match lines.texting_lines.first() {
+        Some(line) => read_staff_phone(db, vault, purpose, *line)
+            .await
+            .map(CodeTo::Phone),
+        None => read_business_mailbox(db, vault, purpose, lines.mailbox)
+            .await
+            .map(CodeTo::Email),
+    };
+    to.map_err(|_| PortalsError::Database)
 }
 
 impl CodeAddress for LinkCodeAddress {
@@ -924,7 +930,7 @@ impl CodeAddress for LinkCodeAddress {
         db: &'a mut PgConnection,
         member: Uuid,
     ) -> CodeFuture<'a, Result<CodeTo, PortalsError>> {
-        Box::pin(self.find(db, member))
+        Box::pin(member_code_to(db, self.vault.as_deref(), member))
     }
 }
 

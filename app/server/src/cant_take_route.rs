@@ -17,6 +17,7 @@
 
 use std::sync::Arc;
 
+use crate::business_portal::not_found;
 use askhava_core::api::{Clock, SystemClock};
 use askhava_jobs::api::job_number;
 use askhava_picks::api::cant_take_job;
@@ -75,18 +76,6 @@ pub fn routes_at(pool: PgPool, clock: Arc<dyn Clock>) -> Router {
         .with_state(state)
         .layer(from_fn(no_store))
         .layer(from_fn_with_state(security, refuse_cross_site))
-}
-
-/// SEC-019: the one not-found answer, the same for every refusal and unknown ID, as the business
-/// portal's; it never says which, and links to the portal home.
-fn not_found() -> Response {
-    let page = format!(
-        "<!doctype html><html lang=\"en\"><head><title>Page not found</title></head><body><main>\
-         <h1>We can't find that page</h1><p>The link may be old, or it may be for a different \
-         business account. <a href=\"{BUSINESS_HOME_ROUTE}\">Go to your business home</a>.</p>\
-         </main></body></html>"
-    );
-    (StatusCode::NOT_FOUND, Html(page)).into_response()
 }
 
 /// A failed read or render: a bare 500, logged once here without values (R5).

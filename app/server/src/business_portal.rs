@@ -265,9 +265,11 @@ async fn note_site(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// SEC-019: the one not-found answer, the same for every refusal and unknown ID; it never says
-/// which, and links to the portal home.
-fn not_found() -> Response {
+/// SEC-019: the business portal's one not-found answer, the same for every refusal and unknown ID
+/// on this file's routes and on every business route that imports it (address changes, guarded
+/// changes, step-up, can't take, job page, phone approval); it never says which, and links to the
+/// portal home.
+pub(crate) fn not_found() -> Response {
     let page = format!(
         "<!doctype html><html lang=\"en\"><head><title>Page not found</title></head><body><main>\
          <h1>We can't find that page</h1><p>The link may be old, or it may be for a different \
@@ -283,8 +285,9 @@ fn failed(what: &'static str) -> Response {
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
 
-/// A 303 to `path` after a stored change.
-fn see_other(path: &'static str) -> Response {
+/// A 303 to the fixed `path` after a stored change; also the business settings and owner portal
+/// and sign-in routes' one 303 to a route constant.
+pub(crate) fn see_other(path: &'static str) -> Response {
     (
         StatusCode::SEE_OTHER,
         [(LOCATION, HeaderValue::from_static(path))],

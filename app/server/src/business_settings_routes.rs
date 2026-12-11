@@ -33,7 +33,7 @@ use askhava_portals::api::{
 };
 use axum::Router;
 use axum::extract::{Extension, FromRef, Request, State};
-use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE, LOCATION};
+use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use axum::http::{HeaderValue, StatusCode};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
@@ -41,6 +41,7 @@ use axum::routing::{get, post};
 use secrecy::SecretString;
 use sqlx::PgPool;
 
+use crate::business_portal::see_other;
 use crate::inbound_voice::VoiceHooks;
 
 /// The routes' state.
@@ -100,15 +101,6 @@ async fn note_client(mut request: Request, next: Next) -> Response {
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "business settings route failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
-}
-
-/// A 303 to `path`.
-fn see_other(path: &'static str) -> Response {
-    (
-        StatusCode::SEE_OTHER,
-        [(LOCATION, HeaderValue::from_static(path))],
-    )
-        .into_response()
 }
 
 /// SEC-019, SEC-048: the portal's one not-found answer, recorded as an `authz_denied` event for
