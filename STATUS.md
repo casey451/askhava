@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T05:46:48Z by runner 766c63e0a3f5 (actions).
+Updated 2026-12-11T05:48:38Z by runner 766c63e0a3f5 (actions).
 
 **Building: T120 in progress since 05:24Z; 856 of 981 done; week 15% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 856 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T120 claimed 05:24Z, lease until 08:46Z
+- **Lane:** lane 1: T120 claimed 05:24Z, lease until 08:48Z
 - **Week:** 15% used, 164.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:46Z, 0 min before this update
+- **Last run:** 05:47Z, 1 min before this update
 - **Keeper:** last ran 05:27Z, next wake 08:28Z
 
 ## Needs attention
@@ -54,7 +54,6 @@ Ci failed at step: All five jobs passed
 | T934 | intake: the own-age stop stops purging adults on non-age num | done | 1 | 86 min | 06:48Z |  |
 | T296 | ai: a 3-second reply budget for AI calls a homeowner's reply | check_failed | 1 | 49 min | 06:07Z |  |
 | T842 | j1_full: J2's cardDay guard before importRoc so the open-car | check_failed | 1 | 47 min | 05:52Z |  |
-| T808 | Home page: one promise said once, the fee card, and BIZ-030' | check_failed | 1 | 72 min | 05:47Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -105,7 +104,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T120 (lease until 2026-12-11T08:46:48Z)
+- T120 (lease until 2026-12-11T08:48:38Z)
 
 ## Last usage reading
 - {"task": "T968", "at": "2026-12-11T04:08:58Z", "cache_read_input_tokens": 1916292, "cache_creation_input_tokens": 92411, "output_tokens": 18813, "input_tokens": 86}

@@ -27353,6 +27353,11 @@
      "at": "2026-12-11T05:46:48Z",
      "attempt": 1,
      "note": "T120 review: J1 released business page scanned only as main text; finding drafted"
+    },
+    {
+     "at": "2026-12-11T05:48:38Z",
+     "attempt": 1,
+     "note": "fix round; done: body/JSON phone scan added to sentinel.spec.ts + D-7121; next: e2e_late sentinel.spec.ts; tests: not run; turns: 8"
     }
    ]
   },
@@ -172981,7 +172986,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T05:46:48Z",
+ "updated_at": "2026-12-11T05:48:38Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
