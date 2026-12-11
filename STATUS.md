@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T03:22:34Z by runner b51ff3b84948 (actions).
+Updated 2026-12-11T03:39:27Z by runner b439a30667d6 (actions).
 
 **Building: T968 in progress since 03:12Z; 855 of 981 done; week 14% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 855 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T968 claimed 03:12Z, lease until 06:22Z
+- **Lane:** lane 2: T968 claimed 03:12Z, lease until 06:39Z
 - **Week:** 14% used, 166.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:21Z, 0 min before this update
+- **Last run:** 03:22Z, 16 min before this update
 - **Keeper:** last ran 03:21Z, next wake 06:16Z
 
 ## Needs attention
@@ -63,31 +63,31 @@ Ci failed at step: All five jobs passed
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 0 of 736 (0.0%) · partial 729 · unstarted 7
+**Requirements verified:** 486 of 736 (66.0%) · partial 243 · unstarted 7
 **Tasks merged (throughput only):** 855 of 981
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 0 | 35 | 0 | 35 |
-| ai | 0 | 26 | 3 | 29 |
-| businesses | 0 | 57 | 1 | 58 |
-| calls | 0 | 25 | 0 | 25 |
-| consent | 0 | 35 | 0 | 35 |
-| fees | 0 | 52 | 0 | 52 |
-| intake | 0 | 44 | 0 | 44 |
-| job-cards | 0 | 24 | 0 | 24 |
-| licensing | 0 | 48 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 0 | 45 | 0 | 45 |
-| ops-recovery | 0 | 53 | 1 | 54 |
-| privacy | 0 | 31 | 0 | 31 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 0 | 56 | 0 | 56 |
-| recurring | 0 | 11 | 0 | 11 |
-| security | 0 | 53 | 2 | 55 |
-| terms | 0 | 35 | 0 | 35 |
-| website | 0 | 30 | 0 | 30 |
-| wording | 0 | 32 | 0 | 32 |
+| accessibility | 32 | 3 | 0 | 35 |
+| ai | 14 | 12 | 3 | 29 |
+| businesses | 39 | 18 | 1 | 58 |
+| calls | 19 | 6 | 0 | 25 |
+| consent | 28 | 7 | 0 | 35 |
+| fees | 23 | 29 | 0 | 52 |
+| intake | 24 | 20 | 0 | 44 |
+| job-cards | 17 | 7 | 0 | 24 |
+| licensing | 25 | 23 | 0 | 48 |
+| lifecycle | 27 | 1 | 0 | 28 |
+| messaging | 32 | 13 | 0 | 45 |
+| ops-recovery | 31 | 22 | 1 | 54 |
+| privacy | 9 | 22 | 0 | 31 |
+| quiet-hours | 5 | 4 | 0 | 9 |
+| quotes-pick | 32 | 24 | 0 | 56 |
+| recurring | 10 | 1 | 0 | 11 |
+| security | 27 | 26 | 2 | 55 |
+| terms | 34 | 1 | 0 | 35 |
+| website | 28 | 2 | 0 | 30 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -108,7 +108,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T968 (lease until 2026-12-11T06:22:34Z)
+- lane 2: T968 (lease until 2026-12-11T06:39:27Z)
 
 ## Last usage reading
 - {"task": "T809", "at": "2026-12-11T00:51:30Z", "input_tokens": 45, "output_tokens": 7869, "cache_creation_input_tokens": 66195, "cache_read_input_tokens": 710995}

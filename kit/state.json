@@ -150790,6 +150790,11 @@
      "at": "2026-12-11T03:22:34Z",
      "attempt": 5,
      "note": "e2e rerun; done: scan widened, D-6987 reworded, built browser scripts and started stripe-mock; next: e2e result, commit, prehandin; tests: tsc/eslint clean, e2e env fail before fix; turns: 28"
+    },
+    {
+     "at": "2026-12-11T03:39:27Z",
+     "attempt": 5,
+     "note": "worker returned; done: T968 worker committed b439a30; next: suites then review; tests: worker reports green; turns: 1"
     }
    ],
    "reason": null,
@@ -172863,7 +172868,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T03:22:34Z",
+ "updated_at": "2026-12-11T03:39:27Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -172961,7 +172966,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b51ff3b8494802ec69b0f8dd90f84ccc9995ae86",
+ "runner_sha": "b439a30667d695da5f963862eacfddb053734546",
  "starter": "actions",
  "smoke_runs": [
   {
