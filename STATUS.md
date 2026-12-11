@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T14:36:20Z by runner fcf982596ee2 (actions).
+Updated 2026-12-11T15:06:05Z by runner 7935fdce8032 (actions).
 
 **Building: T809 in progress since 14:13Z; 856 of 982 done; week 16% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 856 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T809 claimed 14:13Z, lease until 17:35Z; lane 2: T855 claimed 14:24Z, lease until 17:36Z
+- **Lane:** lane 1: T809 claimed 14:13Z, lease until 18:06Z; lane 2: T855 claimed 14:24Z, lease until 17:36Z
 - **Week:** 16% used, 161.4M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:35Z, 1 min before this update
+- **Last run:** 14:37Z, 29 min before this update
 - **Keeper:** last ran 11:15Z, next wake 16:55Z
 
 ## Needs attention
@@ -49,8 +49,6 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | done | 2 | 59 min | 20:50Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
 | T298 | adapters: the AI endpoint settings and the real Claude clien | done | 1 | 66 min | 17:07Z |  |
 | T631 | tests (harness): auto-confirm's signed-in business gets an A | done | 1 | 44 min | 17:04Z |  |
-| T987 | Owner digest: prevent unintended acknowledgment (O07) | done | 2 | 66 min | 15:03Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
-| T845 | journey_proof: bare 7 digits only on digit boundaries, so re | done | 1 | 46 min | 14:42Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -101,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T809 (lease until 2026-12-11T17:35:12Z)
+- T809 (lease until 2026-12-11T18:06:04Z)
 - lane 2: T855 (lease until 2026-12-11T17:36:20Z)
 
 ## Last usage reading
