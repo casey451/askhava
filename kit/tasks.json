@@ -70003,7 +70003,7 @@
    "id": "T809",
    "slug": "request-consent-order",
    "title": "English /request shows the English consent first, the Spanish draft after it (D-7035)",
-   "goal": "Plan change D-7035 (Fable, from `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`, item H1). On the English request page `app/site/templates/request.html` (`:44-52`) the first screen shows the Spanish consent block with its bold \"Borrador en espa\u00f1ol, pendiente de revisi\u00f3n...\" mark before the English consent, which reads like an unfinished build. Reorder only: the English `data-fixed=\"WEB-014\"` consent paragraph first, then the `lang=\"es\"` block with its TXT-003 draft mark unchanged. CON-025 requires the consent above the chat box, which still holds. No word, attribute or id changes; both consent strings stay byte-identical; nothing else in the template moves. D-7088 (Casey, December 10, 2026: \"English first.\"): WEB-006 now reads English consent first, then the Spanish draft. This task also owns the two order checks that pinned the old order and changes only those: `app/site/src/chat.rs` test `ai_line_follows_the_switch_and_consent_comes_first` (:1316-1330) becomes `en < es && es < AI line && es < chat` (both consents still above the AI line and the chat box) with its doc comment saying the English consent sits above the Spanish draft, and `tests/e2e/web_chat.spec.ts:111-122` (TD-CON-10 TD-WEB-01 ...) becomes `english < spanish, spanish < adult` with its title saying the English consent text, then the Spanish draft; every other assertion in both tests stays. Update the order wording in the module doc `app/site/src/chat.rs:6` and the template comment `request.html:4`. Run `cargo test -p askhava-site`, `request_first_screen`, the `web_chat*` specs and the keyboard journeys plus the Ally project; any other test that needs the old order is a `PLAN GAP:`. Update `docs/decisions.md` and add one line to `docs/for-casey-review.md`. Fake data only.",
+   "goal": "Plan change D-7035 (Fable, from `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`, item H1). On the English request page `app/site/templates/request.html` (`:44-52`) the first screen shows the Spanish consent block with its bold \"Borrador en espa\u00f1ol, pendiente de revisi\u00f3n...\" mark before the English consent, which reads like an unfinished build. Reorder only: the English `data-fixed=\"WEB-014\"` consent paragraph first, then the `lang=\"es\"` block with its TXT-003 draft mark unchanged. CON-025 requires the consent above the chat box, which still holds. No word, attribute or id changes; both consent strings stay byte-identical; nothing else in the template moves. D-7088 (Casey, December 10, 2026: \"English first.\"): WEB-006 now reads English consent first, then the Spanish draft. This task also owns the two order checks that pinned the old order and changes only those: `app/site/src/chat.rs` test `ai_line_follows_the_switch_and_consent_comes_first` (:1316-1330) becomes `en < es && es < AI line && es < chat` (both consents still above the AI line and the chat box) with its doc comment saying the English consent sits above the Spanish draft, and `tests/e2e/web_chat.spec.ts:111-122` (TD-CON-10 TD-WEB-01 ...) becomes `english < spanish, spanish < adult` with its title saying the English consent text, then the Spanish draft; every other assertion in both tests stays. Update the order wording in the module doc `app/site/src/chat.rs:6` and the template comment `request.html:4`. Run `cargo test -p askhava-site`, `request_first_screen`, the `web_chat*` specs and the keyboard journeys plus the Ally project; any other test that needs the old order is a `PLAN GAP:`. Update `docs/decisions.md` and add one line to `docs/for-casey-review.md`. Fake data only. Plan change D-7119 (attempt 3 ended BLOCKED with the reviewed head c201dd0 green except one E2e `main` red): `tests/e2e/site_speed.spec.ts:233` (\"WEB-030: planted script elements, script requests and font preloads fail\") asserts the planted `<link rel=\"preload\" as=\"script\" href=\"/static/site/other.js\">` request right after `plant()` with no wait for that request, and it failed the same way on T842's unrelated run (Dec 10, 05:58Z) and T809's (Dec 11, 02:29Z): a race in that spec, not T809's change. This task also owns `tests/e2e/site_speed.spec.ts` for one fix only: start `page.waitForRequest` for the pathname `/static/site/other.js` before that second `plant()` and await it before the unchanged `toContain` assertion; no other line of the spec changes and no check is narrowed. Resume c201dd0.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -70026,7 +70026,8 @@
     "T609",
     "T644",
     "T763",
-    "T116"
+    "T116",
+    "T612"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -70040,7 +70041,8 @@
     "app/site/templates/request.html",
     "app/site/src/chat.rs",
     "tests/e2e/web_chat.spec.ts",
-    "scripts/build_stage05.py"
+    "scripts/build_stage05.py",
+    "tests/e2e/site_speed.spec.ts"
    ],
    "reads": [
     "docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md",
@@ -70058,13 +70060,14 @@
     "D-7035",
     "D-7053",
     "D-7088",
-    "D-7095"
+    "D-7095",
+    "D-7119"
    ],
    "cites": [],
    "budget": {
-    "files": 4,
-    "lines": 40,
-    "context_pct": 17
+    "files": 5,
+    "lines": 46,
+    "context_pct": 21
    },
    "checks": [
     "Ci",
@@ -70073,7 +70076,7 @@
    ],
    "branch": "claude/task/T809-request-consent-order",
    "prompt": "kit/prompts/T809.md",
-   "acceptance": "Diff is a pure move of the two blocks; both consent strings byte-identical; listed specs and Ally green with no test changed; decision and for-casey-review lines added. D-7088: only the two named order checks change, each to the new order with every other assertion intact; both consent strings byte-identical; the Opus reviewer checks consent text is unchanged and still above the chat box (CON-025). D-7095: read \"no test changed\" as \"no test changed beyond the two D-7088 order checks\". `scripts/build_stage05.py:156-157` rebuilds the Stage 0.5 `/request` page with the Spanish block first; swap those two `keep` entries so it also puts English first (a locked file: rewrite `kit/plan.lock` with your decision entry) and run `python3 -m pytest tests/docs/test_stage05.py`."
+   "acceptance": "Diff is a pure move of the two blocks; both consent strings byte-identical; listed specs and Ally green with no test changed; decision and for-casey-review lines added. D-7088: only the two named order checks change, each to the new order with every other assertion intact; both consent strings byte-identical; the Opus reviewer checks consent text is unchanged and still above the chat box (CON-025). D-7095: read \"no test changed\" as \"no test changed beyond the two D-7088 order checks\". `scripts/build_stage05.py:156-157` rebuilds the Stage 0.5 `/request` page with the Spanish block first; swap those two `keep` entries so it also puts English first (a locked file: rewrite `kit/plan.lock` with your decision entry) and run `python3 -m pytest tests/docs/test_stage05.py`. D-7119: the only change to `tests/e2e/site_speed.spec.ts` is the awaited `waitForRequest` for `/static/site/other.js` around the second planted page, every assertion kept; run `npx playwright test tests/e2e/site_speed.spec.ts --repeat-each=5` green."
   },
   {
    "id": "T631",
