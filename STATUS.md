@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T14:15:27Z by runner 196be096bce4 (actions).
+Updated 2026-12-11T14:15:41Z by runner a60d5834b599 (actions).
 
 **Building: T809 in progress since 14:13Z; 856 of 982 done; week 16% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 856 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T809 claimed 14:13Z, lease until 17:13Z
+- **Lane:** lane 1: T809 claimed 14:13Z, lease until 17:15Z
 - **Week:** 16% used, 162.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:26Z, 48 min before this update
+- **Last run:** 14:15Z, 0 min before this update
 - **Keeper:** last ran 11:15Z, next wake 16:55Z
 
 ## Needs attention
@@ -34,7 +34,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T855 (since 2026-12-11T14:13:40Z, no attempt used; a plan change fixes it): T855: prompt kit/prompts/T855.md is missing; run scripts/gen_prompts.py; T855: branch claude/task/T855-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 8 problem(s) on tasks still to run (+72 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+72 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -60,7 +60,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ## Progress (requirements verified)
 
 **Requirements verified:** 486 of 736 (66.0%) · partial 243 · unstarted 7
-**Tasks merged (throughput only):** 856 of 981
+**Tasks merged (throughput only):** 856 of 982
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -103,7 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T809 (lease until 2026-12-11T17:13:40Z)
+- T809 (lease until 2026-12-11T17:15:41Z)
 
 ## Last usage reading
 - {"task": "T120", "at": "2026-12-11T08:09:51Z", "cache_read_input_tokens": 3023995, "input_tokens": 122, "output_tokens": 28181, "cache_creation_input_tokens": 102732}
