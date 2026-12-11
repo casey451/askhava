@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T14:26:23Z by runner b958ea0de1c9 (actions).
+Updated 2026-12-11T14:30:40Z by runner fcf982596ee2 (actions).
 
 **Building: T809 in progress since 14:13Z; 856 of 982 done; week 16% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 856 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T809 claimed 14:13Z, lease until 17:17Z; lane 2: T855 claimed 14:24Z, lease until 17:26Z
+- **Lane:** lane 1: T809 claimed 14:13Z, lease until 17:17Z; lane 2: T855 claimed 14:24Z, lease until 17:30Z
 - **Week:** 16% used, 161.4M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:25Z, 0 min before this update
+- **Last run:** 14:27Z, 3 min before this update
 - **Keeper:** last ran 11:15Z, next wake 16:55Z
 
 ## Needs attention
@@ -51,7 +51,6 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 | T631 | tests (harness): auto-confirm's signed-in business gets an A | done | 1 | 44 min | 17:04Z |  |
 | T987 | Owner digest: prevent unintended acknowledgment (O07) | done | 2 | 66 min | 15:03Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T845 | journey_proof: bare 7 digits only on digit boundaries, so re | done | 1 | 46 min | 14:42Z |  |
-| T844 | j1_full_variants: seed the urgent-case candidate after dayti | done | 1 | 34 min | 14:29Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -103,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T809 (lease until 2026-12-11T17:17:17Z)
-- lane 2: T855 (lease until 2026-12-11T17:26:23Z)
+- lane 2: T855 (lease until 2026-12-11T17:30:40Z)
 
 ## Last usage reading
 - {"task": "T120", "at": "2026-12-11T08:09:51Z", "cache_read_input_tokens": 3023995, "input_tokens": 122, "output_tokens": 28181, "cache_creation_input_tokens": 102732}
