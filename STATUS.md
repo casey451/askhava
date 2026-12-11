@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T19:14:53Z by runner e91c667eb34d (actions).
+Updated 2026-12-11T19:15:45Z by runner e91c667eb34d (actions).
 
-**Building: T120 in progress since 18:09Z; 859 of 982 done; week 18% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T698 in progress since 19:10Z; 859 of 982 done; week 18% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 859 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T120 claimed 18:09Z, lease until 22:01Z; lane 3: T698 claimed 19:10Z, lease until 22:10Z
+- **Lane:** lane 3: T698 claimed 19:10Z, lease until 22:10Z
 - **Week:** 18% used, 157.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:14Z, 0 min before this update
+- **Last run:** 19:14Z, 1 min before this update
 - **Keeper:** last ran 19:13Z, next wake 22:03Z
 
 ## Needs attention
@@ -18,10 +18,11 @@ Updated 2026-12-11T19:14:53Z by runner e91c667eb34d (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | MERGE_PENDING | 4 | 65 min | 19:14Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
 | T971 | Stage 5 scan-driven cleanup: all app crates except server | done | 1 | 89 min | 17:54Z |  |
 | T855 | j1_full and j1_j2_web_email: wait for the worker before the  | done | 1 | 49 min | 15:14Z |  |
 | T809 | English /request shows the English consent first, the Spanis | done | 4 | 58 min | 15:12Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
-| T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | check_failed | 3 | 65 min | 08:09Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
+| T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | check_failed | 3 | 65 min | 08:09Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 2 | 29 min | 06:50Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 1 | 45 min | 06:09Z |  |
 | T968 | Privacy sentinel: full J2 journey | done | 5 | 56 min | 04:08Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
@@ -81,8 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T120 (lease until 2026-12-11T22:01:09Z)
 - lane 3: T698 (lease until 2026-12-11T22:10:13Z)
 
 ## Last usage reading
-- {"task": "T971", "at": "2026-12-11T17:54:18Z", "cache_read_input_tokens": 4594838, "cache_creation_input_tokens": 140203, "input_tokens": 144, "output_tokens": 31280}
+- {"task": "T120", "at": "2026-12-11T19:14:48Z", "input_tokens": 101, "cache_read_input_tokens": 2636836, "output_tokens": 19583, "cache_creation_input_tokens": 108023}
