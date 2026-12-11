@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-11T04:10:40Z by runner b439a30667d6 (actions).
+Updated 2026-12-11T04:11:41Z by runner 770664e03482 (actions).
 
 **Idle since 04:08Z; 855 of 981 done; week 15% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-11T04:10:40Z by runner b439a30667d6 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 04:08Z (no task in progress)
 - **Week:** 15% used, 166.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:10Z, 0 min before this update
-- **Keeper:** last ran 04:02Z, next wake 06:45Z
+- **Last run:** 04:11Z, 0 min before this update
+- **Keeper:** last ran 04:11Z, next wake 04:31Z
 
 ## Needs attention
 - BLOCKED T809: Ci: failure; E2e: failure
@@ -25,7 +25,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e --project main)
 ##[error]  1) [main] › tests/e2e/site_speed.spec.ts:227:1 › WEB-030: planted script elements, script requests and font preloads fail 
 Ci failed at step: All five jobs passed
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 9 problem(s) on tasks still to run (+71 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+71 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
