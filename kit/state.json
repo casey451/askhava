@@ -27349,6 +27349,11 @@
      "at": "2026-12-11T07:26:35Z",
      "attempt": 3,
      "note": "worker returned; done: header fix commits; next: suites then reviewer; tests: tsc/eslint/prehandin green, journey spec red locally (j1_full dayThree race); turns: 1"
+    },
+    {
+     "at": "2026-12-11T07:31:02Z",
+     "attempt": 3,
+     "note": "review; done: diff read, race checked; next: run tsc/eslint/doc/pii checks; tests: not run; turns: 8"
     }
    ],
    "last_failure": "Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS:\n- tests/e2e/sentinel.spec.ts:103 builds each reply head from response.headers(), which Playwright documents as omitting security-related headers including cookie ones (node_modules/playwright-core/types/types.d.ts:22921-22925). Set-Cookie never reaches replyHead, so a 303 with a flash cookie holding the homeowner phone passes. headControls hand-builds a set-cookie entry so it proves nothing about real capture. Fix: await response.allHeaders() (push the promise like bodies), add a control planting the phone in a Set-Cookie value that must be caught, keep the session-cookie harmless contrast.\n- docs/decisions.md D-7123 says every header line is scanned and the controls cover a session Set-Cookie; correct the wording together with the code fix.",
@@ -173044,7 +173049,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T07:29:13Z",
+ "updated_at": "2026-12-11T07:31:02Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
