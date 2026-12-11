@@ -12,15 +12,15 @@
 // Residuals for T958: the journey Sentry envelope and AI-stand-in input clauses (D-6792,
 // `journey_proof.ts:5`) and the per-checkpoint keyed-web log proof (D-6982); AI transport proof is T966's.
 import { expect } from "@playwright/test";
-import type { BrowserContext, Page, Response } from "@playwright/test";
+import type { BrowserContext, Response } from "@playwright/test";
 import { test } from "./fixtures";
 import { keyedUrl } from "./keyed";
 import { runSentinelJourney } from "./j1_full";
 import { canaries, captureControls, detectorControls, runSentinel } from "./sentinel_helpers";
 import { verifyCheckpoint } from "./sentinel_inventory";
 
-/** One served business reply's body and media type, or the reason it could not be read; `nav` names a page navigation's document. */
-interface Served { path: string; type: string; body?: string; error?: string; nav?: string | undefined }
+/** One served business reply's body and media type, or the reason it could not be read; `nav` marks a top-frame document. */
+interface Served { path: string; type: string; body?: string; error?: string; nav?: boolean }
 /** The reply's media type, lower-cased, without parameters. */
 function mediaType(headers: Record<string, string>): string {
   return (headers["content-type"] ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
@@ -48,105 +48,100 @@ function showsPhone(html: string, phone: string): boolean {
   const text = unescaped(html);
   return full.test(text) || local.test(text);
 }
-/** A business document's DOM as the browser loaded it, keyed by its own navigation; no `html` when it moved on before the read. */
-interface Loaded { path: string; nav: string; html?: string }
-/** Per page, the key of its latest main-frame navigation reply: `<page>:<n>`, the n-th document that page loaded. */
-class Navigations {
-  private readonly ids = new WeakMap<Page, number>();
-  private readonly counts = new WeakMap<Page, number>();
-  private next = 0;
-  /** The key of the page's current document, or undefined before its first recorded navigation. */
-  current(page: Page): string | undefined {
-    const n = this.counts.get(page);
-    return n === undefined ? undefined : `${String(this.id(page))}:${String(n)}`;
-  }
-  /** Count a new main-frame navigation reply on the page and return its document's key. */
-  advance(page: Page): string {
-    this.counts.set(page, (this.counts.get(page) ?? 0) + 1);
-    return this.current(page) ?? "";
-  }
-  private id(page: Page): number {
-    const known = this.ids.get(page);
-    if (known !== undefined) return known;
-    this.ids.set(page, ++this.next);
-    return this.next;
-  }
-}
-/** The page whose main frame this reply navigates, or undefined for a sub-resource, fetch or frame reply. */
-function navigatedPage(response: Response): Page | undefined {
+/** A top-frame business document's DOM, read inside that document at its own `DOMContentLoaded`. */
+interface Loaded { path: string; html: string }
+/** The page-side reporter's binding name; the reporter runs in every new document of the journey's context. */
+const DOM_BINDING = "__t120LoadedDom";
+/**
+ * Runs at each document's start: at its `DOMContentLoaded` a top-frame document sends its own URL and
+ * serialized DOM in one synchronous step, so the DOM always belongs to the URL sent with it (D-7122).
+ */
+const DOM_REPORTER = `(() => {
+  if (window !== window.top) return;
+  document.addEventListener("DOMContentLoaded", () => {
+    window.${DOM_BINDING}(location.href, document.documentElement.outerHTML);
+  }, { once: true });
+})();`;
+/** Whether this reply loads a page's top-frame document (a navigation, not a fetch, sub-resource or frame). */
+function topDocument(response: Response): boolean {
   const request = response.request();
-  if (!request.isNavigationRequest() || request.serviceWorker() !== null) return undefined;
-  const frame = request.frame();
-  return frame.parentFrame() === null ? frame.page() : undefined;
+  if (!request.isNavigationRequest() || request.serviceWorker() !== null) return false;
+  return request.frame().parentFrame() === null;
+}
+/** One served `/b/…` reply: a text-like body is read; a top-frame document of another type is counted, with nothing to scan. */
+function servedReply(response: Response, path: string): Promise<Served> | undefined {
+  const type = mediaType(response.headers());
+  const nav = topDocument(response);
+  if (!textLike(type)) return nav ? Promise.resolve({ path, type, nav, body: "" }) : undefined;
+  return response.text().then((body) => ({ path, type, nav, body }), (error: unknown) => ({ path, type, nav, error: String(error) }));
 }
 /**
  * Record the body of every text-like `/b/…` reply in this context, redirects aside, and the DOM of every
- * `/b/…` document as it loads, keyed to its own navigation reply: a page the journey leaves at once (the
- * emailed sign-in page) no longer has a readable body, so that document's DOM, with every attribute,
- * hidden input, meta tag and script, stands in, read only if no later navigation or URL change came
- * between its `domcontentloaded` and the end of the read (D-7121, D-7122).
+ * top-frame `/b/…` document as it loads: a page the journey leaves at once (the emailed sign-in link's
+ * "You're signed in" page) no longer has a readable body, so its DOM, with every attribute, hidden input,
+ * meta tag and script, stands in (D-7121, D-7122). Returns the function that stops recording.
  */
-function recordBusinessPages(context: BrowserContext, served: Promise<Served>[], loaded: Promise<Loaded>[]): () => void {
+async function recordBusinessPages(context: BrowserContext, served: Promise<Served>[], loaded: Loaded[]): Promise<() => void> {
   const origin = new URL(keyedUrl()).origin;
   const business = (url: URL): boolean => url.origin === origin && url.pathname.startsWith("/b/");
-  const navs = new Navigations();
+  let active = true;
+  await context.exposeBinding(DOM_BINDING, (_source, href: string, html: string) => {
+    const url = new URL(href);
+    if (active && business(url)) loaded.push({ path: url.pathname, html });
+  });
+  await context.addInitScript(DOM_REPORTER);
   const listener = (response: Response): void => {
     const url = new URL(response.url());
     const status = response.status();
-    if (status >= 300 && status < 400) return;
-    const navigated = navigatedPage(response);
-    const nav = navigated === undefined ? undefined : navs.advance(navigated);
-    const type = mediaType(response.headers());
-    if (!business(url) || !textLike(type)) return;
-    const path = url.pathname;
-    served.push(response.text().then((body) => ({ path, type, body, nav }), (error: unknown) => ({ path, type, error: String(error), nav })));
+    if (!business(url) || (status >= 300 && status < 400)) return;
+    const reply = servedReply(response, url.pathname);
+    if (reply !== undefined) served.push(reply);
   };
-  const handlers = new Map<Page, () => void>();
-  const watch = (page: Page): void => {
-    const onLoad = (): void => {
-      const nav = navs.current(page);
-      const before = page.url();
-      if (nav === undefined || !business(new URL(before))) return;
-      const path = new URL(before).pathname;
-      const same = (): boolean => page.url() === before && navs.current(page) === nav;
-      loaded.push(page.content().then((html) => (same() ? { path, nav, html } : { path, nav }), () => ({ path, nav })));
-    };
-    handlers.set(page, onLoad);
-    page.on("domcontentloaded", onLoad);
-  };
-  context.pages().forEach(watch);
-  context.on("page", watch);
   context.on("response", listener);
   return () => {
+    active = false;
     context.off("response", listener);
-    context.off("page", watch);
-    for (const [page, onLoad] of handlers) page.off("domcontentloaded", onLoad);
   };
 }
 /**
- * Every readable loaded DOM joins the scan; an unreadable HTML navigation reply is dropped only when the
- * DOM of that same document (same navigation key, same path) was read, never on another reply's DOM (D-7122).
+ * Every loaded DOM joins the scan. Each top-frame document reports its DOM once, so per path the DOMs
+ * beyond that path's readable (or non-HTML) document replies are the unreadable HTML documents' own; only
+ * that many unreadable `text/html` document replies are excused, so a GET's DOM never covers the POST
+ * reply on its path; a JSON or non-document reply is never excused (D-7122).
  */
 function withLoaded(served: readonly Served[], loaded: readonly Loaded[]): Served[] {
-  const doms = loaded.flatMap((l) => (l.html === undefined ? [] : [{ path: l.path, type: "loaded DOM", body: l.html, nav: l.nav }]));
-  const covered = new Set(doms.map((d) => `${d.nav} ${d.path}`));
-  const excused = (p: Served): boolean => p.error !== undefined && p.type === "text/html" && p.nav !== undefined && covered.has(`${p.nav} ${p.path}`);
-  return [...served.filter((p) => !excused(p)), ...doms];
+  const spare = new Map<string, number>();
+  const add = (path: string, n: number): void => {
+    spare.set(path, (spare.get(path) ?? 0) + n);
+  };
+  for (const l of loaded) add(l.path, 1);
+  for (const p of served) if (p.nav === true && (p.error === undefined || p.type !== "text/html")) add(p.path, -1);
+  const excused = (p: Served): boolean => {
+    if (p.error === undefined || p.type !== "text/html" || p.nav !== true || (spare.get(p.path) ?? 0) <= 0) return false;
+    add(p.path, -1);
+    return true;
+  };
+  return [...served.filter((p) => !excused(p)), ...loaded.map((l) => ({ path: l.path, type: "loaded DOM", body: l.html }))];
 }
-/** Synthetic controls: an unreadable reply stays a failure without its own document's DOM, even beside a DOM of its path (D-7122). */
+/** Synthetic controls: an unreadable reply stays a failure unless its own document's DOM is among those read (D-7122). */
 function withLoadedControls(): void {
-  const failed = (pages: Served[]): string[] => pages.filter((p) => p.error !== undefined).map((p) => `${p.nav ?? "-"} ${p.path}`);
-  const lost = (path: string, nav?: string): Served => ({ path, type: "text/html", error: "navigated away", nav });
+  const failed = (pages: Served[]): string[] => pages.filter((p) => p.error !== undefined).map((p) => `${p.type} ${p.path}`);
   const path = "/b/sign-in/t0";
-  expect(failed(withLoaded([lost(path, "1:1")], [])), "no DOM keeps the failure").toEqual(["1:1 /b/sign-in/t0"]);
-  expect(failed(withLoaded([lost(path, "1:1")], [{ path, nav: "1:1" }])), "an unread DOM keeps the failure").toEqual(["1:1 /b/sign-in/t0"]);
-  expect(failed(withLoaded([lost(path, "1:1")], [{ path, nav: "1:1", html: "<p></p>" }])), "its own DOM excuses it").toEqual([]);
-  const two = withLoaded([lost(path, "1:1"), lost(path, "1:2")], [{ path, nav: "1:1", html: "<p></p>" }]);
-  expect(failed(two), "two unreadable replies with one DOM keep one failure").toEqual(["1:2 /b/sign-in/t0"]);
-  const get = { path, type: "text/html", body: "<p></p>", nav: "1:1" };
-  expect(failed(withLoaded([get, lost(path, "1:2")], [{ path, nav: "1:1", html: "<p></p>" }])), "a GET's DOM never covers the POST reply").toEqual(["1:2 /b/sign-in/t0"]);
-  expect(failed(withLoaded([lost(path)], [{ path, nav: "1:1", html: "<p></p>" }])), "a non-navigation reply is never excused").toEqual(["- /b/sign-in/t0"]);
-  expect(failed(withLoaded([{ ...lost(path, "1:1"), type: "application/json" }], [{ path, nav: "1:1", html: "{}" }])), "JSON is never excused").toEqual(["1:1 /b/sign-in/t0"]);
+  const lost: Served = { path, type: "text/html", nav: true, error: "navigated away" };
+  const read: Served = { path, type: "text/html", nav: true, body: "<p></p>" };
+  const dom = (at = path): Loaded => ({ path: at, html: "<p></p>" });
+  const one = ["text/html /b/sign-in/t0"];
+  expect(failed(withLoaded([lost], [])), "no DOM keeps the failure").toEqual(one);
+  expect(failed(withLoaded([lost], [dom()])), "its own DOM excuses it").toEqual([]);
+  expect(failed(withLoaded([lost], [dom("/b/jobs/1")])), "another path's DOM never excuses it").toEqual(one);
+  expect(failed(withLoaded([lost, lost], [dom()])), "two unreadable replies with one DOM keep one failure").toEqual(one);
+  expect(failed(withLoaded([read, lost], [dom()])), "a GET's DOM never covers the POST reply").toEqual(one);
+  expect(failed(withLoaded([read, read, lost], [dom(), dom()])), "the signed-in page without its DOM fails").toEqual(one);
+  expect(failed(withLoaded([read, read, lost], [dom(), dom(), dom()])), "every document's DOM read passes").toEqual([]);
+  expect(failed(withLoaded([{ ...lost, nav: false }], [dom()])), "a non-document reply is never excused").toEqual(one);
+  const json: Served = { ...lost, type: "application/json" };
+  expect(failed(withLoaded([json], [dom()])), "JSON is never excused").toEqual(["application/json /b/sign-in/t0"]);
+  expect(failed(withLoaded([{ ...read, type: "image/png", body: "" }, lost], [dom()])), "a non-HTML document's DOM never excuses").toEqual(one);
 }
 /** A JSON Confirm reply carrying the phone is caught and one carrying another fake phone is not (D-6987, D-7118). */
 function jsonControls(reply: string, phone: string, other: string): void {
@@ -198,13 +193,12 @@ test("TD-PRIV-02 J1 full served journey, pre-release and closing privacy scans",
   test.setTimeout(1_800_000);
   // J1 signs the business in on the journey's own context, so every business reply passes through it.
   const pages: Promise<Served>[] = [];
-  const loaded: Promise<Loaded>[] = [];
-  const stop = recordBusinessPages(page.context(), pages, loaded);
+  const loaded: Loaded[] = [];
+  const stop = await recordBusinessPages(page.context(), pages, loaded);
   try {
     await runSentinel("J1", page, browser, control, runSentinelJourney, verifyCheckpoint);
   } finally {
     stop();
   }
-  const doms = await Promise.all(loaded);
-  scanBusinessPages(withLoaded(await Promise.all(pages), doms));
+  scanBusinessPages(withLoaded(await Promise.all(pages), loaded));
 });
