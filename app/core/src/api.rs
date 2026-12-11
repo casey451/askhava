@@ -23,7 +23,7 @@ pub use crate::db_metrics::{
 pub use crate::homeowner_terms::homeowner_terms;
 pub use crate::ids::{
     IdError, IdKind, IdSecret, LinkKind, LinkSalt, LinkToken, card_id, derive_id, link_token,
-    pick_id, quote_id,
+    pick_id, quote_id, sha256_hex,
 };
 pub use crate::logging::{
     LogGuard, LoggingError, REDACTED, Redacted, init as init_logging, json_filter, json_layer,

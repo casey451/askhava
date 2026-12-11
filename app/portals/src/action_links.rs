@@ -43,7 +43,7 @@ use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::business_auth::{
-    BUSINESS_SESSION_LIFE, BusinessPrincipal, LINK_LIFE, business_principal,
+    BUSINESS_SESSION_LIFE, BusinessPrincipal, LINK_LIFE, business_principal, well_formed,
 };
 use crate::confirm_pay::CodeStep;
 use crate::models;
@@ -285,15 +285,6 @@ const fn sends(kind: ActionKind) -> &'static [Sent] {
         ActionKind::Confirm => &[Sent::Email, Sent::Text],
         _ => &[Sent::Email],
     }
-}
-
-/// SEC-025, D-4425: a link token's shape, 64 lower-case hex characters (as sign-in links);
-/// anything else is refused before any read or hash.
-fn well_formed(token: &str) -> bool {
-    token.len() == 64
-        && token
-            .bytes()
-            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 async fn current_roles(
