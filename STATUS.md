@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-11T11:15:10Z by runner a2e3502b7a36 (actions).
+Updated 2026-12-11T13:26:16Z by runner 196be096bce4 (manual).
 
 **Idle since 08:09Z; 856 of 981 done; week 16% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,9 @@ Updated 2026-12-11T11:15:10Z by runner a2e3502b7a36 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 08:09Z (no task in progress)
 - **Week:** 16% used, 164.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:14Z, 0 min before this update
+- **Last run:** 11:15Z, 2 h 10 min before this update
 - **Keeper:** last ran 11:15Z, next wake 16:55Z
+- **WARNING:** no runner cycle logged for over 90 minutes before this update
 
 ## Needs attention
 - BLOCKED T120: Ci: failure; E2e: failure
@@ -32,18 +33,6 @@ NOTICE:  database "askhava_ci_late_9" does not exist, skipping
 Ci failed at step: All five jobs passed
 Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure
 ##[error]Process completed with exit code 1.
-- BLOCKED T809: Ci: failure; E2e: failure
-E2e failed at step: The journeys (npx playwright test tests/e2e --project main)
-  ✓  172 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /how-it-works loads no script and preloads the two first-screen fonts, each used (62ms)
-  ✓  173 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /es/how-it-works loads no script and preloads the two first-screen fonts, each used (73ms)
-  ✓  174 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /accessibility loads no script and preloads the two first-screen fonts, each used (70ms)
-  ✓  175 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /es loads no script and preloads the two first-screen fonts, each used (63ms)
-  ✓  176 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /business loads no script and preloads the two first-screen fonts, each used (80ms)
-  ✓  177 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /es/business loads no script and preloads the two first-screen fonts, each used (83ms)
-  ✓  178 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /business/help loads no script and preloads the two first-screen fonts, each used (67ms)
-  ✘  179 [main] › tests/e2e/site_speed.spec.ts:227:1 › WEB-030: planted script elements, script requests and font preloads fail (86ms)
-##[error]  1) [main] › tests/e2e/site_speed.spec.ts:227:1 › WEB-030: planted script elements, script requests and font preloads fail 
-Ci failed at step: All five jobs passed
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 8 problem(s) on tasks still to run (+72 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
@@ -64,8 +53,6 @@ Ci failed at step: All five jobs passed
 | T987 | Owner digest: prevent unintended acknowledgment (O07) | done | 2 | 66 min | 15:03Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T845 | journey_proof: bare 7 digits only on digit boundaries, so re | done | 1 | 46 min | 14:42Z |  |
 | T844 | j1_full_variants: seed the urgent-case candidate after dayti | done | 1 | 34 min | 14:29Z |  |
-| T807 | Portal job page and homeowner home: the main action is the b | done | 1 | 72 min | 12:23Z |  |
-| T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | BLOCKED | 1 | 1 min | 11:56Z |  |
 
 ### Plan and harness merges on main
 - none

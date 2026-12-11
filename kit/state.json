@@ -161550,7 +161550,7 @@
     "T763",
     "T116"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "request-consent-order",
    "type": "harness",
@@ -161564,8 +161564,8 @@
     7051,
     7052
    ],
-   "reason": "Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test tests/e2e --project main)\n  \u2713  172 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /how-it-works loads no script and preloads the two first-screen fonts, each used (62ms)\n  \u2713  173 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /es/how-it-works loads no script and preloads the two first-screen fonts, each used (73ms)\n  \u2713  174 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /accessibility loads no script and preloads the two first-screen fonts, each used (70ms)\n  \u2713  175 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /es loads no script and preloads the two first-screen fonts, each used (63ms)\n  \u2713  176 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /business loads no script and preloads the two first-screen fonts, each used (80ms)\n  \u2713  177 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /es/business loads no script and preloads the two first-screen fonts, each used (83ms)\n  \u2713  178 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /business/help loads no script and preloads the two first-screen fonts, each used (67ms)\n  \u2718  179 [main] \u203a tests/e2e/site_speed.spec.ts:227:1 \u203a WEB-030: planted script elements, script requests and font preloads fail (86ms)\n##[error]  1) [main] \u203a tests/e2e/site_speed.spec.ts:227:1 \u203a WEB-030: planted script elements, script requests and font preloads fail \nCi failed at step: All five jobs passed",
-   "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nlate 4: j2_full.spec.ts exit 0 in 444s\npassed 1\nNOTICE:  database \"askhava_ci_late_5\" does not exist, skipping\nlate 5: j2_full_variants.spec.ts exit 0 in 1332s\npassed 6\nNOTICE:  database \"askhava_ci_late_6\" does not exist, skipping\nlate 6: j3_operator.spec.ts exit 0 in 178s\npassed 1\nNOTICE:  database \"askhava_ci_late_7\" does not exist, skipping\nlate 7: j4_outage.spec.ts exit 0 in 90s\npassed 1\nNOTICE:  database \"askhava_ci_late_8\" does not exist, skipping\nlate 8: sentinel_j3.spec.ts exit 0 in 182s\npassed 3\nNOTICE:  database \"askhava_ci_late_9\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
+   "reason": null,
+   "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nlate 4: j2_full.spec.ts exit 0 in 444s\npassed 1\nNOTICE:  database \"askhava_ci_late_5\" does not exist, skipping\nlate 5: j2_full_variants.spec.ts exit 0 in 1332s\npassed 6\nNOTICE:  database \"askhava_ci_late_6\" does not exist, skipping\nlate 6: j3_operator.spec.ts exit 0 in 178s\npassed 1\nNOTICE:  database \"askhava_ci_late_7\" does not exist, skipping\nlate 7: j4_outage.spec.ts exit 0 in 90s\npassed 1\nNOTICE:  database \"askhava_ci_late_8\" does not exist, skipping\nlate 8: sentinel_j3.spec.ts exit 0 in 182s\npassed 3\nNOTICE:  database \"askhava_ci_late_9\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.\nre-queued after plan fix D-7119: D-7119 (PR #2057, 196be09): T809 also owns tests/e2e/site_speed.spec.ts for the awaited preload request; resume c201dd0",
    "history": [
     {
      "attempt": 1,
@@ -161740,6 +161740,19 @@
      "plan_head": "6e4594e4307ba9c7b6bfea21839a1a193284b48f",
      "plan_then": "44b39b40202b0b9faa931c73b868385a131ca0969f8e89ceac71d9b4fd09b225",
      "plan_now": "9358612ebfbd8b924ac15441fe029fe9875cbd8f5cd03b49012b9ac34a74c12e"
+    },
+    {
+     "at": "2026-12-11T13:26:16Z",
+     "reason": "D-7119 (PR #2057, 196be09): T809 also owns tests/e2e/site_speed.spec.ts for the awaited preload request; resume c201dd0",
+     "by": "manual-b24296496e22",
+     "was": "Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test tests/e2e --project main)\n  \u2713  172 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /how-it-works loads no script and preloads the two first-screen fonts, each used (62ms)\n  \u2713  173 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /es/how-it-works loads no script and preloads the two first-screen fonts, each used (73ms)\n  \u2713  174 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /accessibility loads no script and preloads the two first-screen fonts, each used (70ms)\n  \u2713  175 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /es loads no script and preloads the two first-screen fonts, each used (63ms)\n  \u2713  176 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /business loads no script and preloads the two first-screen fonts, each used (80ms)\n  \u2713  177 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /es/business loads no script and preloads the two first-screen fonts, each used (83ms)\n  \u2713  178 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /business/help loads no script and preloads the two first-screen fonts, each used (67ms)\n  \u2718  179 [main] \u203a tests/e2e/site_speed.spec.ts:227:1 \u203a WEB-030: planted script elements, script requests and font preloads fail (86ms)\n##[error]  1) [main] \u203a tests/e2e/site_speed.spec.ts:227:1 \u203a WEB-030: planted script elements, script requests and font preloads fail \nCi failed at step: All five jobs passed",
+     "attempts": 3,
+     "plan_fix": "D-7119",
+     "plan_since": "2026-12-10T23:57:01Z",
+     "plan_base": "1cd3051f7bf1a13ae9c392d598fa7141e6341c55",
+     "plan_head": "196be096bce454adde3fe614fe983b334c6f82b9",
+     "plan_then": "97000c0cbfc96a28db8341b823c1e0dd69ae3ad17834b22258ef448de4759f5e",
+     "plan_now": "813b6e28b57efe00cea7e7a3b77d3bf7e0db51e4d7af8a661ffba3a586d332dd"
     }
    ],
    "progress": [
@@ -173126,7 +173139,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T11:15:10Z",
+ "updated_at": "2026-12-11T13:26:16Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -173224,8 +173237,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "a2e3502b7a363e9964031db8fe2e1b17b9b5c688",
- "starter": "actions",
+ "runner_sha": "196be096bce454adde3fe614fe983b334c6f82b9",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "fab4071926f9da17a7232f437d4f49f0d6b5587c",
