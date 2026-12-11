@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-11T00:52:25Z by runner 1cd3051f7bf1 (actions).
+Updated 2026-12-11T01:21:38Z by runner 16bf22c8b225 (actions).
 
 **Idle since 00:51Z; 855 of 981 done; week 13% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-11T00:52:25Z by runner 1cd3051f7bf1 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 00:51Z (no task in progress)
 - **Week:** 13% used, 170.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:52Z, 0 min before this update
+- **Last run:** 00:52Z, 29 min before this update
 - **Keeper:** last ran 00:52Z, next wake 01:12Z
 
 ## Needs attention
@@ -48,7 +48,6 @@ Updated 2026-12-11T00:52:25Z by runner 1cd3051f7bf1 (actions).
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | check_failed | 2 | 2 h 22 min | 04:18Z |  |
 | T703 | journey_proof: proveJourney takes an explicit webLog narrowi | done | 2 | 45 min | 02:33Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T969 | Privacy sentinel: full J3 and J4 journeys | done | 3 | 49 min | 01:29Z | Ci: failure; E2e: failure; Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, ke |
-| T709 | licensing: a ROC check's checked_at follows the caller's clo | QUEUED | 1 | 61 min | 00:59Z |  |
 
 ### Plan and harness merges on main
 - none
