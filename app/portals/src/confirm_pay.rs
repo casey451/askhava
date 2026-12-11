@@ -1145,6 +1145,25 @@ where
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
 
+/// FEE-011, D-151, D-6225 (T929): records `fingerprint` as the pick's business's entity key
+/// through `payments::api::record_card_fingerprint` (digest only, a shared card after a free win
+/// flagged for owner review there); `true` when recorded or when Stripe gave none.
+async fn card_key(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    mine: &Mine,
+    fingerprint: Option<&SecretString>,
+) -> bool {
+    let Some(fingerprint) = fingerprint else {
+        return true;
+    };
+    let recorded = record_card_fingerprint(db, secret, mine.fee.business, fingerprint).await;
+    if recorded.is_err() {
+        tracing::warn!("saved card: card key not recorded");
+    }
+    recorded.is_ok()
+}
+
 /// SEC-019, SEC-048: [`not_found`] for the signed-in `who`, recorded as an `authz_denied` event
 /// on [`CONFIRM_ROUTE`] under the per-client cap; a failure to record is logged once and never
 /// changes the answer.
@@ -2232,25 +2251,6 @@ async fn store_reported<S, R>(
         tracing::warn!("saved card: not stored");
     }
     stored
-}
-
-/// FEE-011, D-151, D-6225 (T929): records `fingerprint` as the pick's business's entity key
-/// through `payments::api::record_card_fingerprint` (digest only, a shared card after a free win
-/// flagged for owner review there); `true` when recorded or when Stripe gave none.
-async fn card_key(
-    db: &mut PgConnection,
-    secret: &SecretString,
-    mine: &Mine,
-    fingerprint: Option<&SecretString>,
-) -> bool {
-    let Some(fingerprint) = fingerprint else {
-        return true;
-    };
-    let recorded = record_card_fingerprint(db, secret, mine.fee.business, fingerprint).await;
-    if recorded.is_err() {
-        tracing::warn!("saved card: card key not recorded");
-    }
-    recorded.is_ok()
 }
 
 /// T541 (FEE-014, SEC-038): `reply` with what became of a ticked save box: saved, not saved, or
