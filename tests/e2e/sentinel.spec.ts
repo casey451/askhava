@@ -1,5 +1,5 @@
 // T120, TD-PRIV-02 (TD-PRIV-13's panic, log-shape and schema cases are T966's Rust tests); PRIV-005/006/016/017/019/028;
-// D-3891, D-6334, D-6792, D-6982, D-6987, D-7006, D-7121, D-7122. Fake data only.
+// D-3891, D-6334, D-6792, D-6982, D-6987, D-7006, D-7121, D-7122, D-7123. Fake data only.
 // The J1 sentinel: `j1_full.ts`'s `runSentinelJourney` runs J1's own steps, unchanged, on the J1 canary
 // (`canaries("J1")`, +19285550148): intake, photo, name and address, card, both quotes, the page pick,
 // the settled Confirm and charge, the released pick, the masked call, day three and the closing checks.
@@ -8,7 +8,8 @@
 // checkpoints against `verifyCheckpoint`'s exact recipient, release and disclosure inventory, so only
 // the released business sees the spec-authorized fields and never her phone (PRIV-005, PRIV-006). This spec
 // also scans the full body of every text-like business reply (`/b/…` HTML with its attributes, hidden inputs
-// and scripts, and JSON such as Confirm's state) for the J1 canary phone, as the J2 sentinel does (D-6987, D-7121).
+// and scripts, and JSON such as Confirm's state) for the J1 canary phone, as the J2 sentinel does (D-6987, D-7121),
+// and the full URL (query included) and every header of every `/b/…` reply, redirects included (D-7123).
 // Residuals for T958: the journey Sentry envelope and AI-stand-in input clauses (D-6792,
 // `journey_proof.ts:5`) and the per-checkpoint keyed-web log proof (D-6982); AI transport proof is T966's.
 import { expect } from "@playwright/test";
@@ -49,7 +50,7 @@ function showsPhone(html: string, phone: string): boolean {
   return full.test(text) || local.test(text);
 }
 /** A top-frame business document's DOM, read inside that document at its own `DOMContentLoaded`. */
-interface Loaded { path: string; html: string }
+interface Loaded { path: string; href: string; html: string }
 /** The page-side reporter's binding name; the reporter runs in every new document of the journey's context. */
 const DOM_BINDING = "__t120LoadedDom";
 /**
@@ -68,6 +69,10 @@ function topDocument(response: Response): boolean {
   if (!request.isNavigationRequest() || request.serviceWorker() !== null) return false;
   return request.frame().parentFrame() === null;
 }
+/** A reply's head as one scannable text: its full URL with the query, its status and every header line (D-7123). */
+function replyHead(href: string, status: number, headers: Record<string, string>): string {
+  return [`${String(status)} ${href}`, ...Object.entries(headers).map(([name, value]) => `${name}: ${value}`)].join("\n");
+}
 /** One served `/b/…` reply: a text-like body is read; a top-frame document of another type is counted, with nothing to scan. */
 function servedReply(response: Response, path: string): Promise<Served> | undefined {
   const type = mediaType(response.headers());
@@ -76,7 +81,8 @@ function servedReply(response: Response, path: string): Promise<Served> | undefi
   return response.text().then((body) => ({ path, type, nav, body }), (error: unknown) => ({ path, type, nav, error: String(error) }));
 }
 /**
- * Record the body of every text-like `/b/…` reply in this context, redirects aside, and the DOM of every
+ * Record the head (full URL, status, headers; redirects included) of every `/b/…` reply in this context,
+ * the body of every text-like non-redirect one, and the DOM of every
  * top-frame `/b/…` document as it loads: a page the journey leaves at once (the emailed sign-in link's
  * "You're signed in" page) no longer has a readable body, so its DOM, with every attribute, hidden input,
  * meta tag and script, stands in (D-7121, D-7122). Returns the function that stops recording.
@@ -87,13 +93,15 @@ async function recordBusinessPages(context: BrowserContext, served: Promise<Serv
   let active = true;
   await context.exposeBinding(DOM_BINDING, (_source, href: string, html: string) => {
     const url = new URL(href);
-    if (active && business(url)) loaded.push({ path: url.pathname, html });
+    if (active && business(url)) loaded.push({ path: url.pathname, href, html });
   });
   await context.addInitScript(DOM_REPORTER);
   const listener = (response: Response): void => {
     const url = new URL(response.url());
     const status = response.status();
-    if (!business(url) || (status >= 300 && status < 400)) return;
+    if (!business(url)) return;
+    served.push(Promise.resolve({ path: url.pathname, type: "reply head", body: replyHead(url.href, status, response.headers()) }));
+    if (status >= 300 && status < 400) return;
     const reply = servedReply(response, url.pathname);
     if (reply !== undefined) served.push(reply);
   };
@@ -121,7 +129,7 @@ function withLoaded(served: readonly Served[], loaded: readonly Loaded[]): Serve
     add(p.path, -1);
     return true;
   };
-  return [...served.filter((p) => !excused(p)), ...loaded.map((l) => ({ path: l.path, type: "loaded DOM", body: l.html }))];
+  return [...served.filter((p) => !excused(p)), ...loaded.map((l) => ({ path: l.path, type: "loaded DOM", body: `${l.href}\n${l.html}` }))];
 }
 /** Synthetic controls: an unreadable reply stays a failure unless its own document's DOM is among those read (D-7122). */
 function withLoadedControls(): void {
@@ -129,7 +137,7 @@ function withLoadedControls(): void {
   const path = "/b/sign-in/t0";
   const lost: Served = { path, type: "text/html", nav: true, error: "navigated away" };
   const read: Served = { path, type: "text/html", nav: true, body: "<p></p>" };
-  const dom = (at = path): Loaded => ({ path: at, html: "<p></p>" });
+  const dom = (at = path): Loaded => ({ path: at, href: `http://127.0.0.1${at}`, html: "<p></p>" });
   const one = ["text/html /b/sign-in/t0"];
   expect(failed(withLoaded([lost], [])), "no DOM keeps the failure").toEqual(one);
   expect(failed(withLoaded([lost], [dom()])), "its own DOM excuses it").toEqual([]);
@@ -154,6 +162,19 @@ function jsonControls(reply: string, phone: string, other: string): void {
   expect(showsPhone(reply.replace(/\}\s*$/, `,"phone":"\\u002b1${d}"}`), phone), "escaped JSON confirm phone missed").toBe(true);
   expect(showsPhone(JSON.stringify({ ...state, message: `Call +1${other}` }), phone), "harmless other phone flagged in JSON").toBe(false);
 }
+/** A phone in a redirect `Location`, any header or a reply URL's query is caught; a session cookie and another fake phone are not (D-7123). */
+function headControls(phone: string, other: string): void {
+  const d = phone.slice(-10);
+  const job = "http://127.0.0.1/b/jobs/j0";
+  const cookie = { "set-cookie": "laftly_session=Zk3qP9x0Rr2LmT8wYc5Nb1Hd; Path=/; HttpOnly; SameSite=Lax", date: "Fri, 11 Dec 2026 06:42:28 GMT" };
+  for (const location of [`/b/jobs/j0?call=${encodeURIComponent(phone)}`, `tel:${phone}`, `/b/jobs/j0#${d.slice(3, 6)}-${d.slice(6)}`]) {
+    expect(showsPhone(replyHead(job, 303, { ...cookie, location }), phone), `planted Location ${location} missed`).toBe(true);
+  }
+  expect(showsPhone(replyHead(job, 200, { ...cookie, "x-call": `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` }), phone), "planted header phone missed").toBe(true);
+  expect(showsPhone(replyHead(`${job}?call=%2B1${d}`, 200, cookie), phone), "planted URL query phone missed").toBe(true);
+  expect(showsPhone(replyHead(job, 303, { ...cookie, location: `/b/jobs/j0?call=%2B1${other}` }), phone), "harmless other phone in Location flagged").toBe(false);
+  expect(showsPhone(replyHead(job, 303, { ...cookie, location: "/b/jobs/j0" }), phone), "harmless session cookie and date flagged").toBe(false);
+}
 /** Every business reply is readable and phone-free; planted markup and JSON leaks are caught and another fake phone is not (D-6987). */
 function scanBusinessPages(pages: readonly Served[]): void {
   const phones = canaries("J1").map((c) => c.phone);
@@ -162,6 +183,7 @@ function scanBusinessPages(pages: readonly Served[]): void {
   expect(released, "the released-pick page was served").toBeDefined();
   const confirm = pages.find((p) => /^\/b\/picks\/[^/]+\/confirm$/.test(p.path) && p.type === "application/json");
   expect(confirm, "a JSON Confirm reply was captured").toBeDefined();
+  expect(pages.some((p) => p.type === "reply head" && /^3\d\d /.test(p.body ?? "")), "a business redirect's head was captured").toBe(true);
   for (const p of pages) for (const phone of phones) expect(showsPhone(p.body ?? "", phone), `business reply ${p.path} (${p.type}): forbidden phone`).toBe(false);
   const base = released?.body ?? "";
   for (const phone of phones) {
@@ -174,6 +196,7 @@ function scanBusinessPages(pages: readonly Served[]): void {
     const other = `${d.slice(0, 6)}${String((Number(d.slice(6)) + 7) % 10_000).padStart(4, "0")}`;
     expect(showsPhone(`${base}<a href="tel:+1${other}">`, phone), "harmless other phone flagged").toBe(false);
     jsonControls(confirm?.body ?? "{}", phone, other);
+    headControls(phone, other);
   }
 }
 
