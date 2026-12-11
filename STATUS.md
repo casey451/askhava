@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T00:14:44Z by runner 98da6ced1a6e (actions).
+Updated 2026-12-11T00:37:53Z by runner 98da6ced1a6e (actions).
 
 **Building: T809 in progress since 23:57Z; 855 of 981 done; week 13% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 855 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T809 claimed 23:57Z, lease until 03:14Z
+- **Lane:** lane 1: T809 claimed 23:57Z, lease until 03:37Z
 - **Week:** 13% used, 170.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:14Z, 0 min before this update
+- **Last run:** 00:14Z, 23 min before this update
 - **Keeper:** last ran 00:12Z, next wake 03:01Z
 
 ## Needs attention
@@ -48,7 +48,6 @@ Updated 2026-12-11T00:14:44Z by runner 98da6ced1a6e (actions).
 | T703 | journey_proof: proveJourney takes an explicit webLog narrowi | done | 2 | 45 min | 02:33Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T969 | Privacy sentinel: full J3 and J4 journeys | done | 3 | 49 min | 01:29Z | Ci: failure; E2e: failure; Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, ke |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | QUEUED | 1 | 61 min | 00:59Z |  |
-| T703 | journey_proof: proveJourney takes an explicit webLog narrowi | check_failed | 1 | 49 min | 00:35Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -99,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T809 (lease until 2026-12-11T03:14:44Z)
+- T809 (lease until 2026-12-11T03:37:53Z)
 
 ## Last usage reading
 - {"task": "T809", "at": "2026-12-10T23:02:54Z", "cache_read_input_tokens": 2338428, "output_tokens": 21434, "input_tokens": 121, "cache_creation_input_tokens": 141999}
