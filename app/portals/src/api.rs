@@ -296,6 +296,7 @@ pub use crate::security::{
     no_store, record_security_event, refuse_cross_site, security_event_cap, security_event_client,
     security_headers,
 };
+pub use crate::security::{RequestSite, note_request_site};
 pub use crate::session::{
     PRE_SESSION_COOKIE, PortalsError, Realm, SESSION_COOKIE, SWEEP_BATCH as SESSION_SWEEP_BATCH,
     SWEEP_KIND as SESSION_SWEEP_KIND, Session, csrf_matches, csrf_token, current_session,

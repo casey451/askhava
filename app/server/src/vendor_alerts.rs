@@ -31,8 +31,8 @@ use std::sync::Arc;
 
 use askhava_core::api::{Clock, Environment, HandlerError, NewTask, Registry, TaskError, enqueue};
 use askhava_ops::api::{
-    Actor, AuditEntry, Change, Severity, VENDOR_ALERT, VENDOR_QUIET, acknowledge_cleared, audit,
-    audit_once, audit_subjects, raise_kind_once, vendor_quiet,
+    AuditEntry, Severity, VENDOR_ALERT, VENDOR_QUIET, acknowledge_cleared, audit, audit_once,
+    audit_subjects, raise_kind_once, vendor_quiet,
 };
 use askhava_payments::api::{STRIPE_WEBHOOK_PATH, stripe_calls};
 use axum::Router;
@@ -174,25 +174,14 @@ fn spawn_write(pool: PgPool, route: Route, slot: Option<i64>) {
 async fn write_outcome(pool: &PgPool, route: Route, slot: Option<i64>) -> Option<()> {
     let mut conn = pool.acquire().await.ok()?;
     let Some(slot) = slot else {
-        let entry = entry(WEBHOOK_ERROR_ACTION, route.name, Uuid::new_v4());
+        let entry = AuditEntry::system_action(WEBHOOK_ERROR_ACTION, (route.name, Uuid::new_v4()));
         let mut tx = conn.begin().await.ok()?;
         audit(&mut tx, &entry).await.ok()?;
         return tx.commit().await.ok();
     };
     let subject = Uuid::from_u64_pair(route.index, u64::from_ne_bytes(slot.to_ne_bytes()));
-    let entry = entry(WEBHOOK_OK_ACTION, route.name, subject);
+    let entry = AuditEntry::system_action(WEBHOOK_OK_ACTION, (route.name, subject));
     audit_once(&mut conn, &entry).await.ok().map(|_| ())
-}
-
-/// A system audit entry of `action` about `(kind, id)`.
-fn entry(action: &'static str, kind: &'static str, id: Uuid) -> AuditEntry {
-    AuditEntry {
-        actor: Actor::System,
-        action,
-        subject_kind: kind,
-        subject_id: id,
-        change: Change::Action,
-    }
 }
 
 /// What one 5-minute run hands the next (D-4280): its slot, the end of the window it read, the

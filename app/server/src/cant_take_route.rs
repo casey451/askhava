@@ -15,23 +15,23 @@
 //! `POST` changes nothing (SEC-019, SEC-048). Every response is `no-store` (SEC-034). The page
 //! links `/static/portals/forms.css` (T301, D-3700) for its contrast (A11Y-007).
 
-use std::net::IpAddr;
 use std::sync::Arc;
 
 use askhava_core::api::{Clock, SystemClock};
 use askhava_jobs::api::job_number;
 use askhava_picks::api::cant_take_job;
+use askhava_portals::api::RequestSite as Site;
 use askhava_portals::api::{
     BUSINESS_HOME_ROUTE, BusinessPrincipal, ButtonForm, CookieJar, CsrfForm, Need, SESSION_COOKIE,
     SecurityEvent, SecurityEventKind, WebSecurity, admit_security_event, business_principal,
-    cant_take_page, cant_take_pick, csrf_token, no_store, record_security_event, refuse_cross_site,
-    security_event_client, signed_out,
+    cant_take_page, cant_take_pick, csrf_token, no_store, note_request_site, record_security_event,
+    refuse_cross_site, signed_out,
 };
 use axum::Router;
-use axum::extract::{Extension, FromRef, Path, Request, State};
+use axum::extract::{Extension, FromRef, Path, State};
 use axum::http::StatusCode;
 use axum::http::header::{HeaderValue, LOCATION};
-use axum::middleware::{Next, from_fn, from_fn_with_state};
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use sqlx::PgPool;
@@ -54,14 +54,6 @@ impl FromRef<Served> for WebSecurity {
     }
 }
 
-/// The request ID and client address of a request, for its security events; the address only
-/// keys the cap and is never stored (SEC-048, SEC-040).
-#[derive(Clone, Copy)]
-struct Site {
-    request_id: Option<Uuid>,
-    client: IpAddr,
-}
-
 /// PICK-050, SEC-026, SEC-034, SEC-042: `GET` and `POST` [`CANT_TAKE_ROUTE`] over `pool`, behind
 /// `no-store` and the cross-site refusal, timed by the system clock.
 pub fn routes(pool: PgPool) -> Router {
@@ -79,21 +71,10 @@ pub fn routes_at(pool: PgPool, clock: Arc<dyn Clock>) -> Router {
     };
     Router::new()
         .route(CANT_TAKE_ROUTE, get(page).post(press))
-        .route_layer(from_fn(note_site))
+        .route_layer(from_fn(note_request_site))
         .with_state(state)
         .layer(from_fn(no_store))
         .layer(from_fn_with_state(security, refuse_cross_site))
-}
-
-/// Notes the request ID and the client address for the handlers.
-async fn note_site(mut request: Request, next: Next) -> Response {
-    let request_id = request
-        .headers()
-        .get("x-request-id")
-        .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
-    let client = security_event_client(&request);
-    request.extensions_mut().insert(Site { request_id, client });
-    next.run(request).await
 }
 
 /// SEC-019: the one not-found answer, the same for every refusal and unknown ID, as the business

@@ -130,7 +130,9 @@ fn split_password(url: &SecretString) -> Result<(String, Option<String>), Recove
     Ok((parsed.into(), password))
 }
 
-fn percent_decode(text: &str) -> Option<String> {
+/// The percent-decoded form of a URL's password, for `PGPASSWORD` (SEC-052): `None` on a bad
+/// escape or bytes that are not UTF-8, so a garbled password is a settings error, never a guess.
+pub(crate) fn percent_decode(text: &str) -> Option<String> {
     let mut out = Vec::with_capacity(text.len());
     let mut bytes = text.bytes();
     while let Some(b) = bytes.next() {

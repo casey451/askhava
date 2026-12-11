@@ -127,6 +127,19 @@ impl AuditEntry {
         }
     }
 
+    /// The system's entry of `action` about `subject` (kind, ID) with no status move or field:
+    /// the row a background run writes, or claims once through `audit_once` (OPS-010).
+    #[must_use]
+    pub fn system_action(action: &'static str, subject: (&'static str, Uuid)) -> Self {
+        Self {
+            actor: Actor::System,
+            action,
+            subject_kind: subject.0,
+            subject_id: subject.1,
+            change: Change::Action,
+        }
+    }
+
     /// Checks every name in the entry is a code name (PRIV-028).
     ///
     /// # Errors
