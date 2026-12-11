@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T16:52:26Z by runner 4fda3ba62c9e (actions).
+Updated 2026-12-11T17:09:59Z by runner 4fda3ba62c9e (actions).
 
 **Building: T971 in progress since 16:25Z; 857 of 982 done; week 17% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 857 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T971 claimed 16:25Z, lease until 19:52Z
+- **Lane:** lane 1: T971 claimed 16:25Z, lease until 20:09Z
 - **Week:** 17% used, 160.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:38Z, 14 min before this update
+- **Last run:** 16:53Z, 16 min before this update
 - **Keeper:** last ran 16:37Z, next wake 19:33Z
 
 ## Needs attention
@@ -49,8 +49,6 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 4 | 47 min | 21:18Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | done | 4 | 61 min | 21:09Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | done | 2 | 59 min | 20:50Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
-| T298 | adapters: the AI endpoint settings and the real Claude clien | done | 1 | 66 min | 17:07Z |  |
-| T631 | tests (harness): auto-confirm's signed-in business gets an A | done | 1 | 44 min | 17:04Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -101,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T971 (lease until 2026-12-11T19:52:26Z)
+- T971 (lease until 2026-12-11T20:09:59Z)
 
 ## Last usage reading
 - {"task": "T855", "at": "2026-12-11T15:14:16Z", "cache_creation_input_tokens": 67423, "input_tokens": 74, "cache_read_input_tokens": 1305929, "output_tokens": 13479}
