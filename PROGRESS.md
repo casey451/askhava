@@ -17715,3 +17715,4 @@
 - 2026-12-11T18:37:18Z runner e91c667eb34d (actions): {}
 - 2026-12-11T19:01:09Z runner e91c667eb34d (actions): {}
 - 2026-12-11T19:03:57Z runner bcdbc1246c11 (actions): {"T971": "MERGE_PENDING -> DONE"}
+- 2026-12-11T19:10:33Z runner bcdbc1246c11 (actions): {"T698": "QUEUED -> IN_PROGRESS"}; T698 estimated 37.0M tokens (calibrated); week has 157.2M left (no five-hour budget, D-3056) after 798k still running in another lane (session_reading 2026-12-11T18:10:56Z (week)); claimed
