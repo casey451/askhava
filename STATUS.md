@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T16:22:09Z by runner b6226f4316ea (actions).
+Updated 2026-12-11T16:25:31Z by runner b6226f4316ea (actions).
 
-**Idle since 16:16Z; 857 of 982 done; week 17% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T971 in progress since 16:25Z; 857 of 982 done; week 17% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 857 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 16:16Z (no task in progress)
-- **Week:** 17% used, 161.4M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:58Z, 24 min before this update
+- **Lane:** lane 1: T971 claimed 16:25Z, lease until 19:25Z
+- **Week:** 17% used, 160.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 16:22Z, 2 min before this update
 - **Keeper:** last ran 15:57Z, next wake 21:37Z
 
 ## Needs attention
@@ -86,7 +86,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-11T11:14:05Z (week)): week: 32.6M used, 161.4M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-28T05:44:29Z.
+- Pacing (session_reading 2026-12-11T15:56:09Z (week)): week: 34.0M used, 160.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-28T07:15:06Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -101,7 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T971 (lease until 2026-12-11T19:25:11Z)
 
 ## Last usage reading
 - {"task": "T855", "at": "2026-12-11T15:14:16Z", "cache_creation_input_tokens": 67423, "input_tokens": 74, "cache_read_input_tokens": 1305929, "output_tokens": 13479}
