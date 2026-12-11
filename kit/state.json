@@ -162429,7 +162429,16 @@
      "attempt": 1,
      "note": "worker done; done: T855 committed; next: suites then review; tests: late e2e pass; turns: 3"
     }
-   ]
+   ],
+   "reviewed_sha": "fcf982596ee28b8aa41a100668ef5f752c7f5aab",
+   "review_lease": {
+    "task": "T855",
+    "session": "actions-48800568006",
+    "expires": "2026-12-11T17:36:20Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T855-j1-closing-waits",
+   "head_check_since": null
   }
  ],
  "owner_waits": [],
@@ -173197,7 +173206,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T15:13:52Z",
+ "updated_at": "2026-12-11T15:15:01Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -173295,7 +173304,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "7935fdce80321994fd1cdcd0c5909dfc7edba1fa",
+ "runner_sha": "fcf982596ee28b8aa41a100668ef5f752c7f5aab",
  "starter": "actions",
  "smoke_runs": [
   {
