@@ -139,6 +139,30 @@ pub fn security_event_client(request: &Request) -> IpAddr {
     }
 }
 
+/// The request ID and client address of a request, for its security events; the address only
+/// keys the cap and is never stored or logged (SEC-048, SEC-040).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RequestSite {
+    /// The request's `x-request-id`, when it is a UUID.
+    pub request_id: Option<Uuid>,
+    /// The client address as [`security_event_client`] reads it.
+    pub client: IpAddr,
+}
+
+/// Notes the request's [`RequestSite`] in its extensions for the handlers behind this route layer
+/// (SEC-048, SEC-040).
+pub async fn note_request_site(mut request: Request, next: Next) -> Response {
+    let request_id = request
+        .headers()
+        .get("x-request-id")
+        .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
+    let client = security_event_client(&request);
+    request
+        .extensions_mut()
+        .insert(RequestSite { request_id, client });
+    next.run(request).await
+}
+
 /// Whether a security event of `kind` from `client` on `route` at `now` may store its row: true
 /// for the first N per (kind, client, route) and per (kind, route) in its minute; the rest are
 /// counted and logged once per minute, count only (SEC-048, SEC-016, D-2207). Checked before any

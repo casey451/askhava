@@ -62,6 +62,11 @@ KEEP: tuple[tuple[frozenset[str], str], ...] = (
         frozenset({"app/site/src/not_found.rs new", "app/site/src/pages.rs new"}),
         "constructors of two different caches (BannerCache keeps a bool, HomeNumbersCache the numbers)",
     ),
+    (
+        frozenset({"app/privacy/src/conversation_email.rs record", "app/privacy/src/update_email.rs record"}),
+        "each audits under its own SUBJECT (privacy.conversation_email, privacy.update_email), so a row "
+        "names the vault table its ID is in (PRIV-003, PRIV-028)",
+    ),
 )
 
 FN_NAME = re.compile(r"\bfn\s+(\w+)")

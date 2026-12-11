@@ -28,18 +28,18 @@
 //! already withdrawn is a 303 back to the page, which then offers "Send a new quote"; a closed job
 //! or no quote is a 409 with the page again and one line saying why, nothing changed.
 
-use std::net::IpAddr;
 use std::sync::Arc;
 
 use askhava_core::api::{Clock, IdSecret, SystemClock};
 use askhava_jobs::api::job_number;
 use askhava_picks::api::accepted_pick;
+use askhava_portals::api::RequestSite as Site;
 use askhava_portals::api::{
     BUSINESS_HOME_ROUTE, BusinessPrincipal, ButtonForm, CookieJar, CsrfForm, JOB_RELEASE_ROUTE,
     JobPageLinks, Need, NotAFitChoice, OwnQuote, QuoteControls, SESSION_COOKIE, SecurityEvent,
     SecurityEventKind, WebSecurity, admit_security_event, business_principal, csrf_token,
-    job_details_page_choice, no_store, not_a_fit_action, record_security_event, refuse_cross_site,
-    security_event_client, signed_out,
+    job_details_page_choice, no_store, not_a_fit_action, note_request_site, record_security_event,
+    refuse_cross_site, signed_out,
 };
 use askhava_privacy::api::{issue_link, photo_path};
 use askhava_quotes::api::{
@@ -47,10 +47,10 @@ use askhava_quotes::api::{
     quote_standing, sent_card, withdraw_quote,
 };
 use axum::Router;
-use axum::extract::{Extension, FromRef, Path, Request, State};
+use axum::extract::{Extension, FromRef, Path, State};
 use axum::http::StatusCode;
 use axum::http::header::LOCATION;
-use axum::middleware::{Next, from_fn, from_fn_with_state};
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use jiff::Timestamp;
@@ -92,14 +92,6 @@ impl FromRef<Served> for WebSecurity {
     }
 }
 
-/// The request ID and client address of a request, for its security events; the address only
-/// keys the cap and is never stored (SEC-048, SEC-040).
-#[derive(Clone, Copy)]
-struct Site {
-    request_id: Option<Uuid>,
-    client: IpAddr,
-}
-
 /// What `{j}` names, parsed once at the edge (R1): a job number or a job ID (D-5526).
 #[derive(Clone, Copy)]
 enum Asked {
@@ -133,21 +125,10 @@ pub fn routes(pool: PgPool, id_secret: Option<&SecretString>) -> Router {
     Router::new()
         .route(JOB_PAGE_ROUTE, get(page))
         .route(WITHDRAW_ROUTE, post(withdraw))
-        .route_layer(from_fn(note_site))
+        .route_layer(from_fn(note_request_site))
         .with_state(state)
         .layer(from_fn(no_store))
         .layer(from_fn_with_state(security, refuse_cross_site))
-}
-
-/// Notes the request ID and the client address for the handler.
-async fn note_site(mut request: Request, next: Next) -> Response {
-    let request_id = request
-        .headers()
-        .get("x-request-id")
-        .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
-    let client = security_event_client(&request);
-    request.extensions_mut().insert(Site { request_id, client });
-    next.run(request).await
 }
 
 /// SEC-019: the one not-found answer, the same for every refusal, unknown or malformed `{j}`, as
