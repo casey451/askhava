@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T06:09:52Z by runner 738a68760ddd (actions).
+Updated 2026-12-11T06:10:36Z by runner 738a68760ddd (actions).
 
-**Building: T120 in progress since 05:24Z; 856 of 981 done; week 15% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 06:09Z; 856 of 981 done; week 15% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 856 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T120 claimed 05:24Z, lease until 09:07Z
+- **Lane:** idle since 06:09Z (no task in progress)
 - **Week:** 15% used, 164.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:08Z, 1 min before this update
+- **Last run:** 06:08Z, 2 min before this update
 - **Keeper:** last ran 05:27Z, next wake 08:28Z
 
 ## Needs attention
@@ -30,6 +30,7 @@ Ci failed at step: All five jobs passed
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 1 | 45 min | 06:09Z | Reviewer after the findings round, head 738a68760ddd2efe1d8b002bdcfefee639599a46, still ended FINDINGS: / - tests/e2e/se |
 | T968 | Privacy sentinel: full J2 journey | done | 5 | 56 min | 04:08Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T809 | English /request shows the English consent first, the Spanis | check_failed | 3 | 54 min | 00:51Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T809 | English /request shows the English consent first, the Spanis | check_failed | 2 | 68 min | 23:02Z |  |
@@ -102,7 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T120 (lease until 2026-12-11T09:07:54Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T968", "at": "2026-12-11T04:08:58Z", "cache_read_input_tokens": 1916292, "cache_creation_input_tokens": 92411, "output_tokens": 18813, "input_tokens": 86}
+- {"task": "T120", "at": "2026-12-11T06:09:17Z", "output_tokens": 47248, "cache_read_input_tokens": 4814208, "input_tokens": 195, "cache_creation_input_tokens": 192011}
