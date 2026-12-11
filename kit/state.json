@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T971",
+ "current": "T120",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -27317,12 +27317,12 @@
     "T699",
     "T855"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 3,
    "slug": "privacy-sentinel",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-11T07:04:45Z",
+   "attempt_started_at": "2026-12-11T18:09:27Z",
    "decision_ids": [
     7120,
     7121,
@@ -27330,33 +27330,7 @@
     7123,
     7124
    ],
-   "progress": [
-    {
-     "at": "2026-12-11T07:08:28Z",
-     "attempt": 3,
-     "note": "fix round; done: headersArray capture and Set-Cookie controls; next: run sentinel.spec; tests: tsc pass; turns: 12"
-    },
-    {
-     "at": "2026-12-11T07:15:34Z",
-     "attempt": 3,
-     "note": "fix round; done: headersArray capture, cookie controls, D-7124; next: await sentinel e2e run then commit; tests: tsc/eslint pass, e2e running; turns: 22"
-    },
-    {
-     "at": "2026-12-11T07:23:35Z",
-     "attempt": 3,
-     "note": "hand-in; done: D-7124 fix committed, prehandin and ally green; next: report; tests: sentinel 3 pass 1 fail (pre-existing receipt race in j1_full dayThree); turns: 40"
-    },
-    {
-     "at": "2026-12-11T07:26:35Z",
-     "attempt": 3,
-     "note": "worker returned; done: header fix commits; next: suites then reviewer; tests: tsc/eslint/prehandin green, journey spec red locally (j1_full dayThree race); turns: 1"
-    },
-    {
-     "at": "2026-12-11T07:31:02Z",
-     "attempt": 3,
-     "note": "review; done: diff read, race checked; next: run tsc/eslint/doc/pii checks; tests: not run; turns: 8"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS:\n- tests/e2e/sentinel.spec.ts:103 builds each reply head from response.headers(), which Playwright documents as omitting security-related headers including cookie ones (node_modules/playwright-core/types/types.d.ts:22921-22925). Set-Cookie never reaches replyHead, so a 303 with a flash cookie holding the homeowner phone passes. headControls hand-builds a set-cookie entry so it proves nothing about real capture. Fix: await response.allHeaders() (push the promise like bodies), add a control planting the phone in a Set-Cookie value that must be caught, keep the session-cookie harmless contrast.\n- docs/decisions.md D-7123 says every header line is scanned and the controls cover a session Set-Cookie; correct the wording together with the code fix.\nre-queued after plan fix D-7125: D-7125 (#2059, b958ea0): T855 fixed the j1_full closing receipt race and the j1_j2_web_email hold race; resume reviewed head 2330cf7",
    "history": [
     {
@@ -27505,7 +27479,8 @@
      "plan_then": "e3c917436e68df6122f999a4e7229365006f894b5b98606d27f9ce069f778aad",
      "plan_now": "54532493ee80b88531f030e12e77bc41c450e162318ac3d6eef52b326aeef6dd"
     }
-   ]
+   ],
+   "lane": "2"
   },
   {
    "id": "T121",
@@ -162756,7 +162731,7 @@
    "input_tokens": 144,
    "output_tokens": 31280
   },
-  "source": "session_reading 2026-12-11T15:56:09Z (week)",
+  "source": "session_reading 2026-12-11T17:57:44Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -173441,8 +173416,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T120": {
-    "estimated_bytes": 277398,
-    "estimated_tokens": 795521,
+    "estimated_bytes": 278189,
+    "estimated_tokens": 797789,
     "usage_counting": "message_id",
     "output_tokens": 119470,
     "cache_read_input_tokens": 11875066,
@@ -173501,7 +173476,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T18:09:30Z",
+ "updated_at": "2026-12-11T18:11:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -173602,13 +173577,6 @@
  "runner_sha": "dcc71fd4cdc968c763d3aa90a71ecf8156b09343",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "3ef42d9c5ca03da37f22cc398ca3397cbdbf634b",
-   "ok": true,
-   "at": "2026-12-10T13:55:18Z",
-   "why": "start routine (pre-session)",
-   "seconds": 1505
-  },
   {
    "sha": "3ef42d9c5ca03da37f22cc398ca3397cbdbf634b",
    "ok": true,
@@ -173755,24 +173723,32 @@
    "why": "start routine (ancestry reuse of 196be096bce4, 2026-12-11T14:13:17Z)",
    "reused": "2026-12-11T14:13:17Z",
    "base": "196be096bce454adde3fe614fe983b334c6f82b9"
+  },
+  {
+   "sha": "dcc71fd4cdc968c763d3aa90a71ecf8156b09343",
+   "ok": true,
+   "at": "2026-12-11T18:09:27Z",
+   "why": "start routine (ancestry reuse of 196be096bce4, 2026-12-11T14:13:17Z)",
+   "reused": "2026-12-11T14:13:17Z",
+   "base": "196be096bce454adde3fe614fe983b334c6f82b9"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T971 estimated 37.1M tokens (calibrated); week has 160.0M left (no five-hour budget, D-3056) (session_reading 2026-12-11T15:56:09Z (week)); claimed",
-  "at": "2026-12-11T16:25:11Z",
+  "last": "T120 estimated 798k tokens (calibrated); week has 158.0M left (no five-hour budget, D-3056) (session_reading 2026-12-11T17:57:44Z (week)); claimed",
+  "at": "2026-12-11T18:09:27Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 34000000,
+    "used": 36000000,
     "budget": 194000000,
-    "left": 160000000,
+    "left": 158000000,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   },
-  "remaining_estimate": 460555850,
-  "projected_finish": "2026-12-28T07:15:06Z"
+  "remaining_estimate": 460138112,
+  "projected_finish": "2026-12-28T08:37:40Z"
  },
  "main_red_history": [
   {
