@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T22:45:33Z by runner c95c476a51db (actions).
+Updated 2026-12-11T23:08:21Z by runner 9732ab9fbddb (actions).
 
-**Idle since 21:40Z; 861 of 982 done; week 19% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T972 in progress since 23:08Z; 861 of 982 done; week 19% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 861 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 21:40Z (no task in progress)
-- **Week:** 19% used, 157.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:45Z, 0 min before this update
+- **Lane:** lane 4: T972 claimed 23:08Z, lease until 02:08Z
+- **Week:** 19% used, 156.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 23:06Z, 1 min before this update
 - **Keeper:** last ran 22:45Z, next wake 23:05Z
 
 ## Needs attention
@@ -28,7 +28,6 @@ Updated 2026-12-11T22:45:33Z by runner c95c476a51db (actions).
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 1 | 45 min | 06:09Z |  |
 | T968 | Privacy sentinel: full J2 journey | done | 5 | 56 min | 04:08Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T809 | English /request shows the English consent first, the Spanis | check_failed | 3 | 54 min | 00:51Z |  |
-| T809 | English /request shows the English consent first, the Spanis | check_failed | 2 | 68 min | 23:02Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -64,7 +63,7 @@ Updated 2026-12-11T22:45:33Z by runner c95c476a51db (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-11T18:10:56Z (week)): week: 36.8M used, 157.2M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-27T00:39:42Z.
+- Pacing (session_reading 2026-12-11T22:44:27Z (week)): week: 38.0M used, 156.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-25T20:00:23Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -80,6 +79,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 4: T972 (lease until 2026-12-12T02:08:05Z)
 
 ## Last usage reading
 - {"task": "T698", "at": "2026-12-11T20:32:21Z", "cache_read_input_tokens": 5209718, "cache_creation_input_tokens": 131911, "output_tokens": 36790, "input_tokens": 154}
