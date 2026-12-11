@@ -42,6 +42,26 @@ KEEP: tuple[tuple[frozenset[str], str], ...] = (
         frozenset({"app/messaging/src/mailbox_code_mail.rs new", "app/messaging/src/signin_mail.rs new"}),
         "constructors of two different mailers (Self is MailboxCodeSender, SignInLinkSender)",
     ),
+    (
+        frozenset({"app/businesses/src/status.rs counts_for_coverage", "app/businesses/src/status.rs receives_cards"}),
+        "two named rules that today give the same answer (OPS-006 coverage, CARD-001 cards; SEC-031)",
+    ),
+    (
+        frozenset({"app/picks/src/status.rs steps_run", "app/picks/src/status.rs connected"}),
+        "two named rules that today give the same answer (FEE-022 unreachable steps, FEE-052 settle)",
+    ),
+    (
+        frozenset({"app/portals/src/address_changes.rs from", "app/portals/src/guarded_changes.rs from"}),
+        "From<StepUpError> for two different error types (AddressChangeError, GuardedChangeError)",
+    ),
+    (
+        frozenset({"app/portals/src/business_auth.rs new", "app/portals/src/step_up_page.rs new"}),
+        "constructors of two different code senders (DeviceCodes over Codes, StepUpCodes over StepUpVerify)",
+    ),
+    (
+        frozenset({"app/site/src/not_found.rs new", "app/site/src/pages.rs new"}),
+        "constructors of two different caches (BannerCache keeps a bool, HomeNumbersCache the numbers)",
+    ),
 )
 
 FN_NAME = re.compile(r"\bfn\s+(\w+)")

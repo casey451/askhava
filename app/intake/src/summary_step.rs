@@ -20,7 +20,7 @@
 //! she was shown (TD-INT-23, TD-AI-17).
 
 use askhava_core::api::{
-    Claimed, Clock, HandlerError, NewTask, SystemClock, enqueue as enqueue_task,
+    Claimed, Clock, HandlerError, NewTask, SystemClock, enqueue as enqueue_task, sha256_hex,
 };
 use askhava_jobs::api::job_number;
 use askhava_messaging::api::{Language, count_segments, delivery_status, render};
@@ -35,7 +35,7 @@ use sqlx::{Connection, PgConnection, PgPool};
 use crate::handlers::queue_body as queue;
 use crate::models::{self, IntakeError};
 use crate::rules::language_from_code;
-use crate::service::{Queued, TextIn, audit_action, card_allowed, sha256_hex};
+use crate::service::{Queued, TextIn, audit_action, card_allowed};
 use crate::status::card_text_watch;
 
 /// The card texted in full (INT-041); its `[card]` slot takes the card text.

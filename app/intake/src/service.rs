@@ -18,7 +18,7 @@
 //! (CON-012, JOB-020, D-005), marks the live jobs paused by the homeowner on a sole-word CANCEL or
 //! CANCELAR (CON-029) and enqueues [`OPTED_OUT_LIVE_KIND`] for the CON-028 notice (D-129, D-372).
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue as enqueue_task};
+use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue as enqueue_task, sha256_hex};
 use askhava_jobs::api::{current, mark_emergency};
 use askhava_messaging::api::{
     CALL_BACK_ALERT, Detected, EmergencyFacts, Exemption, Language, Line, NewText, Relation,
@@ -34,7 +34,6 @@ use askhava_picks::api::{
 };
 use jiff::Timestamp;
 use secrecy::SecretString;
-use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
@@ -927,14 +926,6 @@ async fn beep_open(tx: &mut PgConnection, id: Uuid) -> Result<bool, IntakeError>
         && models::latest_answer(tx, id, BEEP_QUESTION)
             .await?
             .is_none())
-}
-
-/// SHA256 of `text` as 64 lower-case hex digits.
-pub(crate) fn sha256_hex(text: &str) -> String {
-    Sha256::digest(text.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
 }
 
 /// The consent-text version (CON-005): template, language and the first 12 hex digits of the

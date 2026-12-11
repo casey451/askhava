@@ -338,6 +338,10 @@ pub enum Release {
 /// own check (`messaging` cannot read `jobs`): a held message for a closed job is dropped unless it
 /// announces the close (QH-007, D-461); the rest of the held updates for one job and recipient merge
 /// into one text (TXT-025, D-158). Order follows each group's first message.
+///
+/// It has no production caller by design (D-4052, D-5385): the sender merges TXT-025's updates by
+/// re-reading the count at send time; only `tests::quiet_hours` (TD-QH-02) calls it, and deleting
+/// it needs the decision D-4052 asks for.
 pub fn plan_release(held: &[Held], job_closed: impl Fn(u64) -> bool) -> Vec<Release> {
     let mut out: Vec<Slot> = Vec::new();
     let mut groups: HashMap<(u64, u64), usize> = HashMap::new();
