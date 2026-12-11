@@ -684,11 +684,18 @@ async function settled(j: Journey): Promise<string> {
   expect(emails.length, "the job's emails").toBeGreaterThan(0);
   return `${(await messages(j)).map((m) => m.id).join(",")}|${tasks}|${audits}|${emails}`;
 }
+/** D-7125: waits (60 s) until no `core.task` row matching `where` is due at the app clock and still open. */
+async function dueDone(control: Control, where: string): Promise<void> {
+  const open = `SELECT count(*) FROM core.task WHERE (${where}) AND done_at IS NULL AND dead_at IS NULL AND run_at <= `;
+  await expect.poll(async () => psql(`${open}'${await control.now()}'`), { timeout: 60_000 }).toBe("0");
+}
 /** Day-three worker task, real DONE and idempotent second DONE. */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
 export async function dayThree(j: Journey, _drive: Driver = MOUSE, locale: Locale = ENGLISH): Promise<void> {
   // The release's emails (PICK-026 notice, release notice, receipt) go before the clock moves on:
   // the drain drops an email still queued 72 hours later (messaging::email_due EXPIRE_AFTER).
+  // D-7125: the receipt row exists only after payments.receipt then messaging.charge_receipt run.
+  await dueDone(j.control, `payload->>'job'='${j.job}' OR payload->>'pick'='${j.pick}'`);
   await expect.poll(() => psql(`SELECT count(*) FROM messaging.email_outbox WHERE status IN ('queued','sending')
     AND subject_ids && ARRAY['${j.job}','${j.pick}']::uuid[]`), { timeout: 150_000 }).toBe("0");
   expect(psql(`SELECT count(*) FROM messaging.email_outbox WHERE status='dropped' AND subject_ids && ARRAY['${j.job}','${j.pick}']::uuid[]`)).toBe("0");
@@ -971,6 +978,8 @@ export async function runSentinelJourney(options: JourneyOptions): Promise<void>
     await dayThree(j);
     await closingChecks(j);
     sentinelClosing(j, inventory);
+    // D-7125: the ROC run's license-change emails name no job; let that due work finish first.
+    await dueDone(j.control, "kind IN ('businesses.license_change','licensing.daily_lists')");
     await inventory.checkpoint("closing");
   } finally {
     sentinels.delete(j);
