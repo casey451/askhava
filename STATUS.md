@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-11T17:39:06Z by runner dcc71fd4cdc9 (actions).
+Updated 2026-12-11T17:43:36Z by runner dcc71fd4cdc9 (manual).
 
 **Building: T971 in progress since 16:25Z; 858 of 982 done; week 17% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,30 +8,10 @@ Updated 2026-12-11T17:39:06Z by runner dcc71fd4cdc9 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T971 claimed 16:25Z, lease until 20:14Z
 - **Week:** 17% used, 160.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:38Z, 0 min before this update
+- **Last run:** 17:39Z, 4 min before this update
 - **Keeper:** last ran 17:38Z, next wake 20:16Z
 
 ## Needs attention
-- BLOCKED T120: Ci: failure; E2e: failure
-E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)
-late 4: j1_j2_web_email.spec.ts exit 0 in 143s
-passed 9
-NOTICE:  database "askhava_ci_late_5" does not exist, skipping
-late 5: j2_full.spec.ts exit 0 in 448s
-passed 1
-NOTICE:  database "askhava_ci_late_6" does not exist, skipping
-late 6: j2_full_variants.spec.ts exit 0 in 1328s
-passed 6
-NOTICE:  database "askhava_ci_late_7" does not exist, skipping
-late 7: j3_operator.spec.ts exit 0 in 180s
-passed 1
-NOTICE:  database "askhava_ci_late_8" does not exist, skipping
-late 8: j4_outage.spec.ts exit 0 in 98s
-passed 1
-NOTICE:  database "askhava_ci_late_9" does not exist, skipping
-Ci failed at step: All five jobs passed
-Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure
-##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 6 problem(s) on tasks still to run (+72 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
