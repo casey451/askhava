@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-11T03:13:54Z by runner b51ff3b84948 (actions).
+Updated 2026-12-11T03:21:09Z by runner 770664e03482 (actions).
 
 **Building: T968 in progress since 03:12Z; 855 of 981 done; week 14% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,17 +8,29 @@ Updated 2026-12-11T03:13:54Z by runner b51ff3b84948 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T968 claimed 03:12Z, lease until 06:13Z
 - **Week:** 14% used, 166.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:12Z, 1 min before this update
+- **Last run:** 03:14Z, 7 min before this update
 - **Keeper:** last ran 02:24Z, next wake 02:44Z
 
 ## Needs attention
+- BLOCKED T809: Ci: failure; E2e: failure
+E2e failed at step: The journeys (npx playwright test tests/e2e --project main)
+  ✓  172 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /how-it-works loads no script and preloads the two first-screen fonts, each used (62ms)
+  ✓  173 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /es/how-it-works loads no script and preloads the two first-screen fonts, each used (73ms)
+  ✓  174 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /accessibility loads no script and preloads the two first-screen fonts, each used (70ms)
+  ✓  175 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /es loads no script and preloads the two first-screen fonts, each used (63ms)
+  ✓  176 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /business loads no script and preloads the two first-screen fonts, each used (80ms)
+  ✓  177 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /es/business loads no script and preloads the two first-screen fonts, each used (83ms)
+  ✓  178 [main] › tests/e2e/site_speed.spec.ts:219:3 › WEB-030: /business/help loads no script and preloads the two first-screen fonts, each used (67ms)
+  ✘  179 [main] › tests/e2e/site_speed.spec.ts:227:1 › WEB-030: planted script elements, script requests and font preloads fail (86ms)
+##[error]  1) [main] › tests/e2e/site_speed.spec.ts:227:1 › WEB-030: planted script elements, script requests and font preloads fail 
+Ci failed at step: All five jobs passed
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 9 problem(s) on tasks still to run (+71 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+71 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T809 | English /request shows the English consent first, the Spanis | MERGE_PENDING | 3 | 54 min | 00:51Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
+| T809 | English /request shows the English consent first, the Spanis | check_failed | 3 | 54 min | 00:51Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T809 | English /request shows the English consent first, the Spanis | check_failed | 2 | 68 min | 23:02Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 4 | 47 min | 21:18Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | done | 4 | 61 min | 21:09Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
