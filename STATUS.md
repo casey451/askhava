@@ -1,24 +1,24 @@
 # Ask Hava build status
 
-Updated 2026-12-11T19:01:09Z by runner e91c667eb34d (actions).
+Updated 2026-12-11T19:03:57Z by runner bcdbc1246c11 (actions).
 
-**Building: T120 in progress since 18:09Z; 858 of 982 done; week 18% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T120 in progress since 18:09Z; 859 of 982 done; week 18% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 858 of 982 build tasks (owner gates not counted)
+- **Tasks done:** 859 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T120 claimed 18:09Z, lease until 22:01Z
 - **Week:** 18% used, 158.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:38Z, 23 min before this update
+- **Last run:** 19:02Z, 1 min before this update
 - **Keeper:** last ran 18:12Z, next wake 21:12Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+72 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+71 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T971 | Stage 5 scan-driven cleanup: all app crates except server | MERGE_PENDING | 1 | 89 min | 17:54Z |  |
+| T971 | Stage 5 scan-driven cleanup: all app crates except server | done | 1 | 89 min | 17:54Z |  |
 | T855 | j1_full and j1_j2_web_email: wait for the worker before the  | done | 1 | 49 min | 15:14Z |  |
 | T809 | English /request shows the English consent first, the Spanis | done | 4 | 58 min | 15:12Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | check_failed | 3 | 65 min | 08:09Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
@@ -37,7 +37,7 @@ Updated 2026-12-11T19:01:09Z by runner e91c667eb34d (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 486 of 736 (66.0%) · partial 243 · unstarted 7
-**Tasks merged (throughput only):** 858 of 982
+**Tasks merged (throughput only):** 859 of 982
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -73,7 +73,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 501 of 509 done
+- stage 5: 502 of 509 done
 - stage 6: 0 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
