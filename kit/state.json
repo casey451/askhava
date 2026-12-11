@@ -27412,7 +27412,15 @@
     "remote_sha": "",
     "continued_sha": "2330cf778addcc6ad27d47c6c833d76bd1cf8a11",
     "continued_from": "claude/wip/T120-a2"
-   }
+   },
+   "reviewed_sha": "2bf33e05d2f87b9e7bf8f14e4a24a3f8663287f9",
+   "review_lease": {
+    "task": "T120",
+    "session": "actions-48731773640",
+    "expires": "2026-12-11T10:31:02Z"
+   },
+   "branch": "claude/task/T120-privacy-sentinel",
+   "head_check_since": null
   },
   {
    "id": "T121",
@@ -173049,7 +173057,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T07:31:02Z",
+ "updated_at": "2026-12-11T08:09:53Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
