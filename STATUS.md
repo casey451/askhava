@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T06:48:23Z by runner 2330cf778add (actions).
+Updated 2026-12-11T06:49:21Z by runner 2330cf778add (actions).
 
 **Building: T120 in progress since 06:21Z; 856 of 981 done; week 15% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 856 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T120 claimed 06:21Z, lease until 09:48Z
+- **Lane:** lane 1: T120 claimed 06:21Z, lease until 09:49Z
 - **Week:** 15% used, 164.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:43Z, 4 min before this update
+- **Last run:** 06:49Z, 0 min before this update
 - **Keeper:** last ran 06:12Z, next wake 06:32Z
 
 ## Needs attention
@@ -52,7 +52,6 @@ Ci failed at step: All five jobs passed
 | T806 | site.css: portal and shared-chrome polish from the UI audit  | done | 2 | 74 min | 08:41Z | PLAN GAP: tests/a11y/reflow_spacing.spec.ts:74 (A11Y-009 hidden-control check, a protected test this task does not own)  |
 | T296 | ai: a 3-second reply budget for AI calls a homeowner's reply | done | 2 | 45 min | 08:15Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T842 | j1_full: J2's cardDay guard before importRoc so the open-car | done | 2 | 33 min | 08:00Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e --project main), The late jo |
-| T934 | intake: the own-age stop stops purging adults on non-age num | done | 1 | 86 min | 06:48Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -103,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T120 (lease until 2026-12-11T09:48:23Z)
+- T120 (lease until 2026-12-11T09:49:21Z)
 
 ## Last usage reading
 - {"task": "T120", "at": "2026-12-11T06:09:17Z", "output_tokens": 47248, "cache_read_input_tokens": 4814208, "input_tokens": 195, "cache_creation_input_tokens": 192011}
