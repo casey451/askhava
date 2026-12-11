@@ -229,7 +229,9 @@ test("WEB-030: planted script elements, script requests and font preloads fail",
   await plant(page, '<!doctype html><title>Planted</title><script src="/static/site/planted.js"></script>');
   expect([...(await page.evaluate(scriptElements)), ...scripts]).toEqual([expect.stringContaining("<script>"), "requests script /static/site/planted.js"]);
   scripts = watchScripts(page);
+  const preloaded = page.waitForRequest((r) => new URL(r.url()).pathname === "/static/site/other.js");
   await plant(page, '<!doctype html><title>Planted</title><link rel="preload" as="script" href="/static/site/other.js">');
+  await preloaded;
   expect(scripts).toContain("requests script /static/site/other.js");
   const home = await (await page.request.get("/")).text();
   const dropped = home.replace(/<link rel="preload"[^>]*dm-sans[^>]*>/, "")
