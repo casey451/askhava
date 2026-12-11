@@ -27442,7 +27442,8 @@
     "enabled": true,
     "why": "auto-merge on #2058 (gh pr merge)",
     "head": "2bf33e05d2f87b9e7bf8f14e4a24a3f8663287f9"
-   }
+   },
+   "merge_turn_since": "2026-12-11T08:25:20Z"
   },
   {
    "id": "T121",
@@ -173079,7 +173080,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T08:14:20Z",
+ "updated_at": "2026-12-11T08:25:23Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
