@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-11T20:35:02Z by runner bcdbc1246c11 (actions).
+Updated 2026-12-11T21:13:19Z by runner 50f3dd37c4bf (actions).
 
 **Idle since 20:32Z; 860 of 982 done; week 19% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-11T20:35:02Z by runner bcdbc1246c11 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 20:32Z (no task in progress)
 - **Week:** 19% used, 157.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:34Z, 0 min before this update
+- **Last run:** 20:35Z, 37 min before this update
 - **Keeper:** last ran 20:35Z, next wake 20:55Z
 
 ## Needs attention
@@ -30,8 +30,6 @@ Updated 2026-12-11T20:35:02Z by runner bcdbc1246c11 (actions).
 | T809 | English /request shows the English consent first, the Spanis | check_failed | 3 | 54 min | 00:51Z |  |
 | T809 | English /request shows the English consent first, the Spanis | check_failed | 2 | 68 min | 23:02Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 4 | 47 min | 21:18Z |  |
-| T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | done | 4 | 61 min | 21:09Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
-| T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | done | 2 | 59 min | 20:50Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
 
 ### Plan and harness merges on main
 - none
