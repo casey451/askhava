@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-11T02:24:45Z by runner 770664e03482 (actions).
+Updated 2026-12-11T03:12:03Z by runner 770664e03482 (actions).
 
 **Idle since 00:51Z; 855 of 981 done; week 14% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-11T02:24:45Z by runner 770664e03482 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 00:51Z (no task in progress)
 - **Week:** 14% used, 170.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:24Z, 0 min before this update
+- **Last run:** 02:24Z, 47 min before this update
 - **Keeper:** last ran 02:24Z, next wake 02:44Z
 
 ## Needs attention
@@ -45,7 +45,6 @@ Updated 2026-12-11T02:24:45Z by runner 770664e03482 (actions).
 | T806 | site.css: portal and shared-chrome polish from the UI audit  | BLOCKED | 1 | 44 min | 05:09Z |  |
 | T809 | English /request shows the English consent first, the Spanis | BLOCKED | 1 | 1 min | 04:37Z |  |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | check_failed | 2 | 2 h 22 min | 04:18Z |  |
-| T703 | journey_proof: proveJourney takes an explicit webLog narrowi | done | 2 | 45 min | 02:33Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 
 ### Plan and harness merges on main
 - none
