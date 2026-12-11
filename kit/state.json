@@ -27350,6 +27350,11 @@
      "at": "2026-12-11T18:34:32Z",
      "attempt": 4,
      "note": "read diff; done: spec+decisions read; next: counterexamples in j1_full and app routes; tests: not run; turns: 6"
+    },
+    {
+     "at": "2026-12-11T18:37:18Z",
+     "attempt": 4,
+     "note": "review done; done: diff, counterexamples, tsc/docs/pii; next: report; tests: tsc 0, check_code_docs 0, pii 0, e2e not run; turns: 18"
     }
    ],
    "last_failure": "Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS:\n- tests/e2e/sentinel.spec.ts:103 builds each reply head from response.headers(), which Playwright documents as omitting security-related headers including cookie ones (node_modules/playwright-core/types/types.d.ts:22921-22925). Set-Cookie never reaches replyHead, so a 303 with a flash cookie holding the homeowner phone passes. headControls hand-builds a set-cookie entry so it proves nothing about real capture. Fix: await response.allHeaders() (push the promise like bodies), add a control planting the phone in a Set-Cookie value that must be caught, keep the session-cookie harmless contrast.\n- docs/decisions.md D-7123 says every header line is scanned and the controls cover a session Set-Cookie; correct the wording together with the code fix.\nre-queued after plan fix D-7125: D-7125 (#2059, b958ea0): T855 fixed the j1_full closing receipt race and the j1_j2_web_email hold race; resume reviewed head 2330cf7",
@@ -173504,7 +173509,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T18:34:33Z",
+ "updated_at": "2026-12-11T18:37:18Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
