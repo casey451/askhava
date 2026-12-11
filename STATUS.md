@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T20:32:23Z by runner 92b5bbe09987 (actions).
+Updated 2026-12-11T20:33:11Z by runner 92b5bbe09987 (actions).
 
-**Building: T698 in progress since 19:10Z; 860 of 982 done; week 18% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 20:32Z; 860 of 982 done; week 18% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 860 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T698 claimed 19:10Z, lease until 22:53Z
+- **Lane:** idle since 20:32Z (no task in progress)
 - **Week:** 18% used, 157.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:29Z, 2 min before this update
+- **Last run:** 20:29Z, 3 min before this update
 - **Keeper:** last ran 19:32Z, next wake 22:20Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-11T20:32:23Z by runner 92b5bbe09987 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T698 | Stage 5 scan-driven cleanup: the cross-shard, privacy and re | MERGE_PENDING | 1 | 82 min | 20:32Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | done | 4 | 65 min | 19:14Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
 | T971 | Stage 5 scan-driven cleanup: all app crates except server | done | 1 | 89 min | 17:54Z |  |
 | T855 | j1_full and j1_j2_web_email: wait for the worker before the  | done | 1 | 49 min | 15:14Z |  |
@@ -82,7 +83,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T698 (lease until 2026-12-11T22:53:10Z)
 
 ## Last usage reading
-- {"task": "T120", "at": "2026-12-11T19:14:48Z", "input_tokens": 101, "cache_read_input_tokens": 2636836, "output_tokens": 19583, "cache_creation_input_tokens": 108023}
+- {"task": "T698", "at": "2026-12-11T20:32:21Z", "cache_read_input_tokens": 5209718, "cache_creation_input_tokens": 131911, "output_tokens": 36790, "input_tokens": 154}
