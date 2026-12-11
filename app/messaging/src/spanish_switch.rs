@@ -19,11 +19,11 @@
 
 use std::collections::BTreeMap;
 
+use askhava_core::api::sha256_hex;
 use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
-use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -139,13 +139,11 @@ impl SpanishSwitch {
     }
 }
 
-/// D-3844: a Spanish template's version, the lowercase hex SHA256 of its Spanish text.
+/// D-3844: a Spanish template's version, the lowercase hex SHA256 of its Spanish text
+/// (`core::api::sha256_hex`, T971).
 #[must_use]
 pub fn template_version(text: &str) -> String {
-    Sha256::digest(text.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    sha256_hex(text)
 }
 
 /// TXT-039, D-3844: every Spanish template ID in the embedded registry with its current version.
