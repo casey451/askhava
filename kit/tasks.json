@@ -32306,7 +32306,7 @@
    "id": "T120",
    "slug": "privacy-sentinel",
    "title": "Sentinel test: J1 to J4 leave no contact detail outside the vault",
-   "goal": "Final privacy sentinel for J1\u2013J4 (PRIV-005, PRIV-006, PRIV-016, PRIV-017, PRIV-019, PRIV-028; TD-PRIV-02 and TD-PRIV-13). T966 owns the ahead-written TESTS-15 Rust tests and manifest exception (D-3891, D-3892, D-6223), T967 owns the shared fixture/log capture and LATE config (D-5876), T968 owns full J2 and T969 owns full J3/J4; T120 owns the TESTS-15 sentinel.spec.ts and completes full J1 through real Connected, masked call and closing checks, plus verifies the aggregate evidence. Copy its ahead-written assertions and correct only toward goal, spec and TD rows; do not weaken. Use real intake, photo, name/address/card and settled Confirm after T663/T664/T675; sign owner in only through T303 helper. Run the actual served journey using T967 shared sentinel fixture and scan, not direct database edits to manufacture a transition. Follow docs/test-design.md:559 and closing rule :75. Assert sentinel values inserted and authorized readback, then all non-vault tables, relevant logs/Sentry, rendered pre-release cards and all relevant pre-release business text/email records clean, with positive expected deliveries and exact recipient/state inventories, known leak controls and harmless contrast. Check pre-release and after actual journey end; allow only exact authorized homeowner/owner/released business disclosure, never homeowner phone to business, no broad table/recipient exclusion. AI proof is T966 separate authorized transport. No unbounded polls, clock drift, shared rate-limit mutation, fake provider calls or sensitive logging. Use owner_session helper only. All original journey assertions remain; preserve existing tests, restore clock/vendor/mode/fixture state, run full E2E on shared change. If scope cannot fit stop for bounded split, never claim full TD-PRIV-02 from a partial pass. Aggregate proof requires every J1\u2013J4 case and T966 in-process log/Sentry and actual gated AI transport evidence, all on one claim-base code tree; T549/T550 rerun the unchanged sentinel suite on the final code after T972 (D-6334); PII scanner and gitleaks must run. No stage-6 served AI claim. Two residuals are allowed, both recorded for T958, which closes TD-PRIV-02: the journey Sentry and AI-input clauses (D-6792) and the keyed-web log proof at each checkpoint (D-6982); any other residual or unavailable capture blocks closure. D-3744 600-line ceiling stays; if reuse does not fit, stop for another bounded task. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass.",
+   "goal": "Final privacy sentinel for J1\u2013J4 (PRIV-005, PRIV-006, PRIV-016, PRIV-017, PRIV-019, PRIV-028; TD-PRIV-02 and TD-PRIV-13). T966 owns the ahead-written TESTS-15 Rust tests and manifest exception (D-3891, D-3892, D-6223), T967 owns the shared fixture/log capture and LATE config (D-5876), T968 owns full J2 and T969 owns full J3/J4; T120 owns the TESTS-15 sentinel.spec.ts and completes full J1 through real Connected, masked call and closing checks, plus verifies the aggregate evidence. Copy its ahead-written assertions and correct only toward goal, spec and TD rows; do not weaken. Use real intake, photo, name/address/card and settled Confirm after T663/T664/T675; sign owner in only through T303 helper. Run the actual served journey using T967 shared sentinel fixture and scan, not direct database edits to manufacture a transition. Follow docs/test-design.md:559 and closing rule :75. Assert sentinel values inserted and authorized readback, then all non-vault tables, relevant logs/Sentry, rendered pre-release cards and all relevant pre-release business text/email records clean, with positive expected deliveries and exact recipient/state inventories, known leak controls and harmless contrast. Check pre-release and after actual journey end; allow only exact authorized homeowner/owner/released business disclosure, never homeowner phone to business, no broad table/recipient exclusion. AI proof is T966 separate authorized transport. No unbounded polls, clock drift, shared rate-limit mutation, fake provider calls or sensitive logging. Use owner_session helper only. All original journey assertions remain; preserve existing tests, restore clock/vendor/mode/fixture state, run full E2E on shared change. If scope cannot fit stop for bounded split, never claim full TD-PRIV-02 from a partial pass. Aggregate proof requires every J1\u2013J4 case and T966 in-process log/Sentry and actual gated AI transport evidence, all on one claim-base code tree; T549/T550 rerun the unchanged sentinel suite on the final code after T972 (D-6334); PII scanner and gitleaks must run. No stage-6 served AI claim. Two residuals are allowed, both recorded for T958, which closes TD-PRIV-02: the journey Sentry and AI-input clauses (D-6792) and the keyed-web log proof at each checkpoint (D-6982); any other residual or unavailable capture blocks closure. D-3744 600-line ceiling stays; if reuse does not fit, stop for another bounded task. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. Plan change D-7125: attempt 3's head was green except the J1 sentinel closing checkpoint (\"a declared message never sent\"), a receipt race in `tests/e2e/j1_full.ts` `dayThree` that T855 fixes first (and the `j1_j2_web_email.spec.ts:473` hold race on the same run). Resume the reviewed head; no change to `tests/e2e/sentinel.spec.ts` is needed for it.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -32327,7 +32327,8 @@
     "T973",
     "T696",
     "T697",
-    "T699"
+    "T699",
+    "T855"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -32388,7 +32389,8 @@
     "D-6982",
     "D-7005",
     "D-7006",
-    "D-7015"
+    "D-7015",
+    "D-7125"
    ],
    "cites": [],
    "budget": {
@@ -40427,7 +40429,8 @@
     "T969",
     "T703",
     "T960",
-    "T845"
+    "T845",
+    "T855"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -40467,7 +40470,7 @@
    "budget": {
     "files": 7,
     "lines": 500,
-    "context_pct": 24
+    "context_pct": 29
    },
    "checks": [
     "Ci",
@@ -40630,7 +40633,8 @@
     "T994",
     "T577",
     "T636",
-    "T842"
+    "T842",
+    "T855"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -40666,7 +40670,7 @@
    "budget": {
     "files": 6,
     "lines": 450,
-    "context_pct": 39
+    "context_pct": 44
    },
    "checks": [
     "Ci",
@@ -40691,7 +40695,8 @@
     "T958",
     "T222",
     "T413",
-    "T842"
+    "T842",
+    "T855"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -69558,6 +69563,54 @@
    "acceptance": "The patch applied as is; tsc and eslint clean; `scripts/e2e_late.sh j1_full.spec.ts` passes; no other line, assertion or timeout changed. Reviewer checks the diff is exactly the patch."
   },
   {
+   "id": "T855",
+   "slug": "j1-closing-waits",
+   "title": "j1_full and j1_j2_web_email: wait for the worker before the closing scan and the hold read (D-7125)",
+   "goal": "Plan change D-7125 (overseer; two late-journey races that turned T120's last attempt red, diagnosed from code and the CI logs of run 48742527677). (1) `tests/e2e/j1_full.ts` `dayThree` (`:688-694`) waits only for email rows that already exist and are `queued`/`sending`, but the charge receipt is two worker tasks behind the charge (`payments.receipt`, `app/payments/src/charge.rs:743`, then `messaging.charge_receipt`, `app/picks/src/money_notices.rs:140`; only the second inserts the row, `app/messaging/src/receipt_email.rs:221`), so the poll can pass before the row exists; that row is stamped `queued_at` with system time (`receipt_email.rs:224`), and once `dayThree` moves the app clock three days the drain drops it (`app/messaging/src/email_due.rs:254`, EXPIRE_AFTER 72 h), so the J1 sentinel's closing checkpoint (`j1_full.ts:973-974`, `sentinel_inventory.ts:160`) fails \"a declared message never sent\" (T120 run 48742527677 attempt 2; passed on attempt 1). Fix in `dayThree`, before the existing email poll: poll until no `core.task` row whose payload names the job or the pick is due (`run_at` at or before `await j.control.now()`) and not done or dead (`done_at IS NULL AND dead_at IS NULL`), 60 s timeout. In `runSentinelJourney`, after `sentinelClosing` and before `inventory.checkpoint(\"closing\")`, also poll until no due `businesses.license_change` task (or `licensing.daily_lists` task due at or before the app clock) is pending, since the license-change emails come from the ROC run inside the clock move and name no job. (2) `tests/e2e/j1_j2_web_email.spec.ts` `hold()` (`:471-475`) reads `picks.pick.confirm_due` right after `emailPick`, but it is NULL until the worker's pick-notice task stores it (`migrations/0205_picks_hold_away.sql:2-5`; `picks::handlers::notice_sent`, `app/picks/src/handlers.rs:168-302`); it failed on T631's train (Dec 10 23:03Z) and T120's run. Fix: `expect.poll` the read until it is not empty (60 s) before taking `due`. No assertion, declared message or existing timeout is removed or narrowed; the app is not changed (the receipt's system-time `queued_at` is left for a later build task, D-7125). Run `npx tsc --noEmit -p .`, eslint on both files, then `scripts/e2e_late.sh j1_full.spec.ts j1_j2_web_email.spec.ts` and, from T120's branch if merged, `sentinel.spec.ts`; each once.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T222",
+    "T970",
+    "T842",
+    "T533"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "tests/e2e/j1_full.ts",
+    "tests/e2e/j1_j2_web_email.spec.ts"
+   ],
+   "reads": [
+    "docs/code-docs.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-7125"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 30,
+    "context_pct": 17
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T855-j1-closing-waits",
+   "prompt": "kit/prompts/T855.md",
+   "acceptance": "Only the two waits in `j1_full.ts` and the polled read in `hold()` change; tsc and eslint clean; the named late specs pass; no assertion, declaration or timeout removed or narrowed. Reviewer checks each wait is bounded and keyed to this journey's job, pick or the app clock."
+  },
+  {
    "id": "T982",
    "slug": "owner-csv-step-up",
    "title": "Owner CSV: fresh factor before export (O01)",
@@ -69950,7 +70003,7 @@
    "id": "T809",
    "slug": "request-consent-order",
    "title": "English /request shows the English consent first, the Spanish draft after it (D-7035)",
-   "goal": "Plan change D-7035 (Fable, from `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`, item H1). On the English request page `app/site/templates/request.html` (`:44-52`) the first screen shows the Spanish consent block with its bold \"Borrador en espa\u00f1ol, pendiente de revisi\u00f3n...\" mark before the English consent, which reads like an unfinished build. Reorder only: the English `data-fixed=\"WEB-014\"` consent paragraph first, then the `lang=\"es\"` block with its TXT-003 draft mark unchanged. CON-025 requires the consent above the chat box, which still holds. No word, attribute or id changes; both consent strings stay byte-identical; nothing else in the template moves. D-7088 (Casey, December 10, 2026: \"English first.\"): WEB-006 now reads English consent first, then the Spanish draft. This task also owns the two order checks that pinned the old order and changes only those: `app/site/src/chat.rs` test `ai_line_follows_the_switch_and_consent_comes_first` (:1316-1330) becomes `en < es && es < AI line && es < chat` (both consents still above the AI line and the chat box) with its doc comment saying the English consent sits above the Spanish draft, and `tests/e2e/web_chat.spec.ts:111-122` (TD-CON-10 TD-WEB-01 ...) becomes `english < spanish, spanish < adult` with its title saying the English consent text, then the Spanish draft; every other assertion in both tests stays. Update the order wording in the module doc `app/site/src/chat.rs:6` and the template comment `request.html:4`. Run `cargo test -p askhava-site`, `request_first_screen`, the `web_chat*` specs and the keyboard journeys plus the Ally project; any other test that needs the old order is a `PLAN GAP:`. Update `docs/decisions.md` and add one line to `docs/for-casey-review.md`. Fake data only.",
+   "goal": "Plan change D-7035 (Fable, from `docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md`, item H1). On the English request page `app/site/templates/request.html` (`:44-52`) the first screen shows the Spanish consent block with its bold \"Borrador en espa\u00f1ol, pendiente de revisi\u00f3n...\" mark before the English consent, which reads like an unfinished build. Reorder only: the English `data-fixed=\"WEB-014\"` consent paragraph first, then the `lang=\"es\"` block with its TXT-003 draft mark unchanged. CON-025 requires the consent above the chat box, which still holds. No word, attribute or id changes; both consent strings stay byte-identical; nothing else in the template moves. D-7088 (Casey, December 10, 2026: \"English first.\"): WEB-006 now reads English consent first, then the Spanish draft. This task also owns the two order checks that pinned the old order and changes only those: `app/site/src/chat.rs` test `ai_line_follows_the_switch_and_consent_comes_first` (:1316-1330) becomes `en < es && es < AI line && es < chat` (both consents still above the AI line and the chat box) with its doc comment saying the English consent sits above the Spanish draft, and `tests/e2e/web_chat.spec.ts:111-122` (TD-CON-10 TD-WEB-01 ...) becomes `english < spanish, spanish < adult` with its title saying the English consent text, then the Spanish draft; every other assertion in both tests stays. Update the order wording in the module doc `app/site/src/chat.rs:6` and the template comment `request.html:4`. Run `cargo test -p askhava-site`, `request_first_screen`, the `web_chat*` specs and the keyboard journeys plus the Ally project; any other test that needs the old order is a `PLAN GAP:`. Update `docs/decisions.md` and add one line to `docs/for-casey-review.md`. Fake data only. Plan change D-7119 (attempt 3 ended BLOCKED with the reviewed head c201dd0 green except one E2e `main` red): `tests/e2e/site_speed.spec.ts:233` (\"WEB-030: planted script elements, script requests and font preloads fail\") asserts the planted `<link rel=\"preload\" as=\"script\" href=\"/static/site/other.js\">` request right after `plant()` with no wait for that request, and it failed the same way on T842's unrelated run (Dec 10, 05:58Z) and T809's (Dec 11, 02:29Z): a race in that spec, not T809's change. This task also owns `tests/e2e/site_speed.spec.ts` for one fix only: start `page.waitForRequest` for the pathname `/static/site/other.js` before that second `plant()` and await it before the unchanged `toContain` assertion; no other line of the spec changes and no check is narrowed. Resume c201dd0.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -69973,7 +70026,8 @@
     "T609",
     "T644",
     "T763",
-    "T116"
+    "T116",
+    "T612"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -69987,7 +70041,8 @@
     "app/site/templates/request.html",
     "app/site/src/chat.rs",
     "tests/e2e/web_chat.spec.ts",
-    "scripts/build_stage05.py"
+    "scripts/build_stage05.py",
+    "tests/e2e/site_speed.spec.ts"
    ],
    "reads": [
     "docs/handoff/drafts/AUDIT-C-ui-copy/NOTES.md",
@@ -70005,13 +70060,14 @@
     "D-7035",
     "D-7053",
     "D-7088",
-    "D-7095"
+    "D-7095",
+    "D-7119"
    ],
    "cites": [],
    "budget": {
-    "files": 4,
-    "lines": 40,
-    "context_pct": 17
+    "files": 5,
+    "lines": 46,
+    "context_pct": 21
    },
    "checks": [
     "Ci",
@@ -70020,7 +70076,7 @@
    ],
    "branch": "claude/task/T809-request-consent-order",
    "prompt": "kit/prompts/T809.md",
-   "acceptance": "Diff is a pure move of the two blocks; both consent strings byte-identical; listed specs and Ally green with no test changed; decision and for-casey-review lines added. D-7088: only the two named order checks change, each to the new order with every other assertion intact; both consent strings byte-identical; the Opus reviewer checks consent text is unchanged and still above the chat box (CON-025). D-7095: read \"no test changed\" as \"no test changed beyond the two D-7088 order checks\". `scripts/build_stage05.py:156-157` rebuilds the Stage 0.5 `/request` page with the Spanish block first; swap those two `keep` entries so it also puts English first (a locked file: rewrite `kit/plan.lock` with your decision entry) and run `python3 -m pytest tests/docs/test_stage05.py`."
+   "acceptance": "Diff is a pure move of the two blocks; both consent strings byte-identical; listed specs and Ally green with no test changed; decision and for-casey-review lines added. D-7088: only the two named order checks change, each to the new order with every other assertion intact; both consent strings byte-identical; the Opus reviewer checks consent text is unchanged and still above the chat box (CON-025). D-7095: read \"no test changed\" as \"no test changed beyond the two D-7088 order checks\". `scripts/build_stage05.py:156-157` rebuilds the Stage 0.5 `/request` page with the Spanish block first; swap those two `keep` entries so it also puts English first (a locked file: rewrite `kit/plan.lock` with your decision entry) and run `python3 -m pytest tests/docs/test_stage05.py`. D-7119: the only change to `tests/e2e/site_speed.spec.ts` is the awaited `waitForRequest` for `/static/site/other.js` around the second planted page, every assertion kept; run `npx playwright test tests/e2e/site_speed.spec.ts --repeat-each=5` green."
   },
   {
    "id": "T631",
