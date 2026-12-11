@@ -798,9 +798,7 @@ async fn mail_link<M: SignInMail>(
     mail.send_link(db, to, &link).await
 }
 
-/// A link token's shape: 64 lower-case hex characters. Sign-in links and action links
-/// (`action_links`, SEC-025, D-4425) both ask it, so anything else is refused before any read or
-/// hash.
+/// A link token's shape, 64 lower-case hex (SEC-025, D-4425): sign-in and action links ask it.
 pub(crate) fn well_formed(token: &str) -> bool {
     token.len() == 64
         && token
