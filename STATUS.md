@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T04:09:00Z by runner b439a30667d6 (actions).
+Updated 2026-12-11T04:09:49Z by runner b439a30667d6 (actions).
 
-**Building: T968 in progress since 03:12Z; 855 of 981 done; week 15% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 04:08Z; 855 of 981 done; week 15% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 855 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T968 claimed 03:12Z, lease until 06:43Z
+- **Lane:** idle since 04:08Z (no task in progress)
 - **Week:** 15% used, 166.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:08Z, 0 min before this update
+- **Last run:** 04:08Z, 1 min before this update
 - **Keeper:** last ran 04:02Z, next wake 06:45Z
 
 ## Needs attention
@@ -30,9 +30,10 @@ Ci failed at step: All five jobs passed
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T968 | Privacy sentinel: full J2 journey | MERGE_PENDING | 5 | 56 min | 04:08Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T809 | English /request shows the English consent first, the Spanis | check_failed | 3 | 54 min | 00:51Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T809 | English /request shows the English consent first, the Spanis | check_failed | 2 | 68 min | 23:02Z |  |
-| T968 | Privacy sentinel: full J2 journey | BLOCKED | 4 | 47 min | 21:18Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
+| T968 | Privacy sentinel: full J2 journey | BLOCKED | 4 | 47 min | 21:18Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | done | 4 | 61 min | 21:09Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | done | 2 | 59 min | 20:50Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
 | T298 | adapters: the AI endpoint settings and the real Claude clien | done | 1 | 66 min | 17:07Z |  |
@@ -108,7 +109,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T968 (lease until 2026-12-11T06:43:21Z)
 
 ## Last usage reading
-- {"task": "T809", "at": "2026-12-11T00:51:30Z", "input_tokens": 45, "output_tokens": 7869, "cache_creation_input_tokens": 66195, "cache_read_input_tokens": 710995}
+- {"task": "T968", "at": "2026-12-11T04:08:58Z", "cache_read_input_tokens": 1916292, "cache_creation_input_tokens": 92411, "output_tokens": 18813, "input_tokens": 86}
