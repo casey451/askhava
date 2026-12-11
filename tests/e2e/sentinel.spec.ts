@@ -1,5 +1,5 @@
 // T120, TD-PRIV-02 (TD-PRIV-13's panic, log-shape and schema cases are T966's Rust tests); PRIV-005/006/016/017/019/028;
-// D-3891, D-6334, D-6792, D-6982, D-6987, D-7006, D-7121, D-7122, D-7123. Fake data only.
+// D-3891, D-6334, D-6792, D-6982, D-6987, D-7006, D-7121, D-7122, D-7123, D-7124. Fake data only.
 // The J1 sentinel: `j1_full.ts`'s `runSentinelJourney` runs J1's own steps, unchanged, on the J1 canary
 // (`canaries("J1")`, +19285550148): intake, photo, name and address, card, both quotes, the page pick,
 // the settled Confirm and charge, the released pick, the masked call, day three and the closing checks.
@@ -9,7 +9,8 @@
 // the released business sees the spec-authorized fields and never her phone (PRIV-005, PRIV-006). This spec
 // also scans the full body of every text-like business reply (`/b/…` HTML with its attributes, hidden inputs
 // and scripts, and JSON such as Confirm's state) for the J1 canary phone, as the J2 sentinel does (D-6987, D-7121),
-// and the full URL (query included) and every header of every `/b/…` reply, redirects included (D-7123).
+// and the full URL (query included) and every raw header line, `Set-Cookie` included, of every `/b/…` reply,
+// redirects included (D-7123, D-7124).
 // Residuals for T958: the journey Sentry envelope and AI-stand-in input clauses (D-6792,
 // `journey_proof.ts:5`) and the per-checkpoint keyed-web log proof (D-6982); AI transport proof is T966's.
 import { expect } from "@playwright/test";
@@ -69,9 +70,19 @@ function topDocument(response: Response): boolean {
   if (!request.isNavigationRequest() || request.serviceWorker() !== null) return false;
   return request.frame().parentFrame() === null;
 }
-/** A reply's head as one scannable text: its full URL with the query, its status and every header line (D-7123). */
-function replyHead(href: string, status: number, headers: Record<string, string>): string {
-  return [`${String(status)} ${href}`, ...Object.entries(headers).map(([name, value]) => `${name}: ${value}`)].join("\n");
+/** One raw header line, as `Response.headersArray()` gives it: cookie headers included, repeats kept apart. */
+interface HeaderLine { name: string; value: string }
+/** A reply's head as one scannable text: its full URL with the query, its status and every header line (D-7123, D-7124). */
+function replyHead(href: string, status: number, headers: readonly HeaderLine[]): string {
+  return [`${String(status)} ${href}`, ...headers.map(({ name, value }) => `${name.toLowerCase()}: ${value}`)].join("\n");
+}
+/**
+ * The reply's head with every raw header line: `headers()` omits security-related ones such as
+ * `Set-Cookie` (Playwright's `Response.headers` doc), so `headersArray()` is awaited; an unread head fails (D-7124).
+ */
+function servedHead(response: Response, url: URL): Promise<Served> {
+  const head = (lines: readonly HeaderLine[]): Served => ({ path: url.pathname, type: "reply head", body: replyHead(url.href, response.status(), lines) });
+  return response.headersArray().then(head, (error: unknown) => ({ path: url.pathname, type: "reply head", error: String(error) }));
 }
 /** One served `/b/…` reply: a text-like body is read; a top-frame document of another type is counted, with nothing to scan. */
 function servedReply(response: Response, path: string): Promise<Served> | undefined {
@@ -100,7 +111,7 @@ async function recordBusinessPages(context: BrowserContext, served: Promise<Serv
     const url = new URL(response.url());
     const status = response.status();
     if (!business(url)) return;
-    served.push(Promise.resolve({ path: url.pathname, type: "reply head", body: replyHead(url.href, status, response.headers()) }));
+    served.push(servedHead(response, url));
     if (status >= 300 && status < 400) return;
     const reply = servedReply(response, url.pathname);
     if (reply !== undefined) served.push(reply);
@@ -166,14 +177,32 @@ function jsonControls(reply: string, phone: string, other: string): void {
 function headControls(phone: string, other: string): void {
   const d = phone.slice(-10);
   const job = "http://127.0.0.1/b/jobs/j0";
-  const cookie = { "set-cookie": "laftly_session=Zk3qP9x0Rr2LmT8wYc5Nb1Hd; Path=/; HttpOnly; SameSite=Lax", date: "Fri, 11 Dec 2026 06:42:28 GMT" };
+  const base = [{ name: "Set-Cookie", value: "laftly_session=Zk3qP9x0Rr2LmT8wYc5Nb1Hd; Path=/; HttpOnly; SameSite=Lax" }, { name: "Date", value: "Fri, 11 Dec 2026 06:42:28 GMT" }];
+  const head = (status: number, extra: HeaderLine[], href = job): string => replyHead(href, status, [...base, ...extra]);
   for (const location of [`/b/jobs/j0?call=${encodeURIComponent(phone)}`, `tel:${phone}`, `/b/jobs/j0#${d.slice(3, 6)}-${d.slice(6)}`]) {
-    expect(showsPhone(replyHead(job, 303, { ...cookie, location }), phone), `planted Location ${location} missed`).toBe(true);
+    expect(showsPhone(head(303, [{ name: "Location", value: location }]), phone), `planted Location ${location} missed`).toBe(true);
   }
-  expect(showsPhone(replyHead(job, 200, { ...cookie, "x-call": `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` }), phone), "planted header phone missed").toBe(true);
-  expect(showsPhone(replyHead(`${job}?call=%2B1${d}`, 200, cookie), phone), "planted URL query phone missed").toBe(true);
-  expect(showsPhone(replyHead(job, 303, { ...cookie, location: `/b/jobs/j0?call=%2B1${other}` }), phone), "harmless other phone in Location flagged").toBe(false);
-  expect(showsPhone(replyHead(job, 303, { ...cookie, location: "/b/jobs/j0" }), phone), "harmless session cookie and date flagged").toBe(false);
+  expect(showsPhone(head(200, [{ name: "X-Call", value: `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` }]), phone), "planted header phone missed").toBe(true);
+  expect(showsPhone(head(200, [], `${job}?call=%2B1${d}`), phone), "planted URL query phone missed").toBe(true);
+  expect(showsPhone(head(303, [{ name: "Location", value: `/b/jobs/j0?call=%2B1${other}` }]), phone), "harmless other phone in Location flagged").toBe(false);
+  expect(showsPhone(head(303, [{ name: "Location", value: "/b/jobs/j0" }]), phone), "harmless session cookie and date flagged").toBe(false);
+}
+/**
+ * On a real captured head carrying `Set-Cookie` (the business sign-in's session cookie), a flash cookie
+ * holding the phone is caught, in a second `Set-Cookie` line or inside the real cookie's own value, while
+ * the real head itself stays clean; this proves cookie headers reach the scan (D-7124).
+ */
+function cookieControls(pages: readonly Served[], phone: string, other: string): void {
+  const real = pages.find((p) => p.type === "reply head" && /^set-cookie: [^=\n]+=/m.test(p.body ?? ""))?.body ?? "";
+  expect(real, "a business reply's real Set-Cookie line was captured").not.toBe("");
+  const d = phone.slice(-10);
+  const flash = (shown: string): string => `${real}\nset-cookie: laftly_flash=${encodeURIComponent(`Call ${shown}`)}; Path=/; HttpOnly`;
+  for (const shown of [phone, `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`, `${d.slice(3, 6)}-${d.slice(6)}`]) {
+    expect(showsPhone(flash(shown), phone), `planted Set-Cookie phone ${shown} missed`).toBe(true);
+  }
+  expect(showsPhone(real.replace(/^(set-cookie: [^=\n]+=)/m, `$1${encodeURIComponent(phone)}.`), phone), "phone inside the real cookie value missed").toBe(true);
+  expect(showsPhone(flash(`+1${other}`), phone), "harmless other phone in Set-Cookie flagged").toBe(false);
+  expect(showsPhone(real, phone), "harmless real session cookie flagged").toBe(false);
 }
 /** Every business reply is readable and phone-free; planted markup and JSON leaks are caught and another fake phone is not (D-6987). */
 function scanBusinessPages(pages: readonly Served[]): void {
@@ -197,6 +226,7 @@ function scanBusinessPages(pages: readonly Served[]): void {
     expect(showsPhone(`${base}<a href="tel:+1${other}">`, phone), "harmless other phone flagged").toBe(false);
     jsonControls(confirm?.body ?? "{}", phone, other);
     headControls(phone, other);
+    cookieControls(pages, phone, other);
   }
 }
 
