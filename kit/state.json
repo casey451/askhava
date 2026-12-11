@@ -27349,6 +27349,11 @@
      "at": "2026-12-11T06:41:11Z",
      "attempt": 2,
      "note": "T120 review: prior findings fixed; one new finding on unscanned redirects and URLs"
+    },
+    {
+     "at": "2026-12-11T06:42:49Z",
+     "attempt": 2,
+     "note": "fix round; done: read finding; next: scan /b/ reply URL+headers incl 3xx; tests: not run; turns: 4"
     }
    ],
    "last_failure": "Reviewer after the findings round, head 738a68760ddd2efe1d8b002bdcfefee639599a46, still ended FINDINGS:\n- tests/e2e/sentinel.spec.ts:87-92 withLoaded excuses an unreadable text/html reply by path, so one readable DOM of /b/sign-in/{token} (GET) lets the unreadable POST code-page reply on the same path go unscanned. Nothing tests the fallback. Fix: require per path at least as many readable DOMs as unreadable HTML replies (or pair each navigation response with its own domcontentloaded); add synthetic controls for withLoaded (no DOM keeps failure; two unreadable replies with one DOM keep one failure).\n- tests/e2e/sentinel.spec.ts:70-74 page.content() stand-in not checked to belong to the same document (no page.url() check after the read), so a read landing on the next page can cover the earlier page's path.",
@@ -173020,7 +173025,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T06:41:11Z",
+ "updated_at": "2026-12-11T06:42:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
