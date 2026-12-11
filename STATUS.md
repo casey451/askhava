@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-11T01:24:34Z by runner 770664e03482 (manual).
+Updated 2026-12-11T02:23:45Z by runner 770664e03482 (actions).
 
 **Idle since 00:51Z; 855 of 981 done; week 14% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-11T01:24:34Z by runner 770664e03482 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 00:51Z (no task in progress)
 - **Week:** 14% used, 170.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:22Z, 2 min before this update
+- **Last run:** 01:24Z, 59 min before this update
 - **Keeper:** last ran 01:22Z, next wake 07:02Z
 
 ## Needs attention
@@ -46,7 +46,6 @@ Updated 2026-12-11T01:24:34Z by runner 770664e03482 (manual).
 | T809 | English /request shows the English consent first, the Spanis | BLOCKED | 1 | 1 min | 04:37Z |  |
 | T709 | licensing: a ROC check's checked_at follows the caller's clo | check_failed | 2 | 2 h 22 min | 04:18Z |  |
 | T703 | journey_proof: proveJourney takes an explicit webLog narrowi | done | 2 | 45 min | 02:33Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
-| T969 | Privacy sentinel: full J3 and J4 journeys | done | 3 | 49 min | 01:29Z | Ci: failure; E2e: failure; Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, ke |
 
 ### Plan and harness merges on main
 - none
