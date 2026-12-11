@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-11T15:15:01Z by runner fcf982596ee2 (actions).
+Updated 2026-12-11T15:15:34Z by runner 196be096bce4 (actions).
 
 **Building: T855 in progress since 14:24Z; 856 of 982 done; week 16% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-11T15:15:01Z by runner fcf982596ee2 (actions).
 - **Lane:** lane 2: T855 claimed 14:24Z, lease until 17:36Z
 - **Week:** 16% used, 161.4M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 15:14Z, 0 min before this update
-- **Keeper:** last ran 11:15Z, next wake 16:55Z
+- **Keeper:** last ran 15:14Z, next wake 17:38Z
 
 ## Needs attention
 - BLOCKED T120: Ci: failure; E2e: failure
@@ -33,7 +33,7 @@ Ci failed at step: All five jobs passed
 Checks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+72 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+72 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -57,7 +57,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ## Progress (requirements verified)
 
 **Requirements verified:** 486 of 736 (66.0%) · partial 243 · unstarted 7
-**Tasks merged (throughput only):** 856 of 982
+**Tasks merged (throughput only):** 856 of 981
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
