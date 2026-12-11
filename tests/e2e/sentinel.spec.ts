@@ -1,18 +1,128 @@
 // T120, TD-PRIV-02 (TD-PRIV-13's panic, log-shape and schema cases are T966's Rust tests); PRIV-005/006/016/017/019/028;
-// D-3891, D-6334, D-6792, D-6982, D-7006. Fake data only.
+// D-3891, D-6334, D-6792, D-6982, D-6987, D-7006, D-7121. Fake data only.
 // The J1 sentinel: `j1_full.ts`'s `runSentinelJourney` runs J1's own steps, unchanged, on the J1 canary
 // (`canaries("J1")`, +19285550148): intake, photo, name and address, card, both quotes, the page pick,
 // the settled Confirm and charge, the released pick, the masked call, day three and the closing checks.
 // T967's `runSentinel` scans every non-vault table, the server logs, cards, pages and pre-release
 // business texts and emails at the pre-release (business Confirm page, before the press) and closing
 // checkpoints against `verifyCheckpoint`'s exact recipient, release and disclosure inventory, so only
-// the released business sees the spec-authorized fields and never her phone (PRIV-005, PRIV-006).
+// the released business sees the spec-authorized fields and never her phone (PRIV-005, PRIV-006). This spec
+// also scans the full body of every text-like business reply (`/b/…` HTML with its attributes, hidden inputs
+// and scripts, and JSON such as Confirm's state) for the J1 canary phone, as the J2 sentinel does (D-6987, D-7121).
 // Residuals for T958: the journey Sentry envelope and AI-stand-in input clauses (D-6792,
 // `journey_proof.ts:5`) and the per-checkpoint keyed-web log proof (D-6982); AI transport proof is T966's.
+import { expect } from "@playwright/test";
+import type { BrowserContext, Page, Response } from "@playwright/test";
 import { test } from "./fixtures";
+import { keyedUrl } from "./keyed";
 import { runSentinelJourney } from "./j1_full";
-import { captureControls, detectorControls, runSentinel } from "./sentinel_helpers";
+import { canaries, captureControls, detectorControls, runSentinel } from "./sentinel_helpers";
 import { verifyCheckpoint } from "./sentinel_inventory";
+
+/** One served business reply's body and media type, or the reason it could not be read. */
+interface Served { path: string; type: string; body?: string; error?: string }
+/** The reply's media type, lower-cased, without parameters. */
+function mediaType(headers: Record<string, string>): string {
+  return (headers["content-type"] ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+}
+/** Whether a media type carries text a phone could be written in: `text/*`, `application/json` or any `+json` (D-6987). */
+function textLike(type: string): boolean {
+  return type.startsWith("text/") || type === "application/json" || type.endsWith("+json");
+}
+/** Separators a phone may be written with between digit groups (same class as `sentinel_helpers.ts` `localPhone`). */
+const SEP = "[ \\u00a0.()\\-\\u2010-\\u2015/]{0,3}";
+/** Undo percent, `\uXXXX` and HTML numeric-entity escapes, as `tel:%2B1…`, script JSON or entity-encoded attributes carry them. */
+function unescaped(html: string): string {
+  return html.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/&#(?:x([0-9a-f]{1,6})|([0-9]{1,7}));/gi, (whole: string, hex: string | undefined, dec: string | undefined) => {
+      const code = hex === undefined ? Number(dec) : Number.parseInt(hex, 16);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    });
+}
+/** PRIV-016, PICK-024: the canary phone in its 10-digit (optionally +1) or bare 7-digit local form, on digit boundaries. */
+function showsPhone(html: string, phone: string): boolean {
+  const d = phone.slice(-10);
+  const full = new RegExp(`(?<!\\d)(?:\\+?1${SEP})?${d.slice(0, 3)}${SEP}${d.slice(3, 6)}${SEP}${d.slice(6)}(?!\\d)`);
+  const local = new RegExp(`(?<!\\d)${d.slice(3, 6)}${SEP}${d.slice(6)}(?!\\d)`);
+  const text = unescaped(html);
+  return full.test(text) || local.test(text);
+}
+/** A business page's DOM as the browser loaded it; no `html` when the page moved on before it could be read. */
+interface Loaded { path: string; html?: string }
+/**
+ * Record the body of every text-like `/b/…` reply in this context, redirects aside, and the DOM of every
+ * `/b/…` page as it loads: a page the journey leaves at once (the emailed sign-in page) no longer has a
+ * readable body, so its loaded DOM, with every attribute, hidden input, meta tag and script, stands in (D-7121).
+ */
+function recordBusinessPages(context: BrowserContext, served: Promise<Served>[], loaded: Promise<Loaded>[]): () => void {
+  const origin = new URL(keyedUrl()).origin;
+  const business = (url: URL): boolean => url.origin === origin && url.pathname.startsWith("/b/");
+  const listener = (response: Response): void => {
+    const url = new URL(response.url());
+    const status = response.status();
+    if (!business(url) || (status >= 300 && status < 400)) return;
+    const type = mediaType(response.headers());
+    if (!textLike(type)) return;
+    const path = url.pathname;
+    served.push(response.text().then((body) => ({ path, type, body }), (error: unknown) => ({ path, type, error: String(error) })));
+  };
+  const onLoad = (page: Page): void => {
+    const url = new URL(page.url());
+    if (!business(url)) return;
+    loaded.push(page.content().then((html) => ({ path: url.pathname, html }), () => ({ path: url.pathname })));
+  };
+  const watch = (page: Page): void => {
+    page.on("domcontentloaded", onLoad);
+  };
+  context.pages().forEach(watch);
+  context.on("page", watch);
+  context.on("response", listener);
+  return () => {
+    context.off("response", listener);
+    context.off("page", watch);
+    for (const page of context.pages()) page.off("domcontentloaded", onLoad);
+  };
+}
+/** Every readable loaded DOM joins the scan; an unreadable HTML reply is dropped only when a DOM of its path was read (D-7121). */
+function withLoaded(served: readonly Served[], loaded: readonly Loaded[]): Served[] {
+  const doms = loaded.flatMap((l) => (l.html === undefined ? [] : [{ path: l.path, type: "loaded DOM", body: l.html }]));
+  const covered = new Set(doms.map((d) => d.path));
+  return [...served.filter((p) => p.error === undefined || p.type !== "text/html" || !covered.has(p.path)), ...doms];
+}
+/** A JSON Confirm reply carrying the phone is caught and one carrying another fake phone is not (D-6987, D-7118). */
+function jsonControls(reply: string, phone: string, other: string): void {
+  const d = phone.slice(-10);
+  const state = JSON.parse(reply) as Record<string, unknown>;
+  for (const shown of [phone, `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`, `${d.slice(3, 6)}-${d.slice(6)}`]) {
+    const planted = JSON.stringify({ ...state, state: "paid", message: `Call the homeowner at ${shown}` });
+    expect(showsPhone(planted, phone), "planted JSON confirm phone missed").toBe(true);
+  }
+  expect(showsPhone(reply.replace(/\}\s*$/, `,"phone":"\\u002b1${d}"}`), phone), "escaped JSON confirm phone missed").toBe(true);
+  expect(showsPhone(JSON.stringify({ ...state, message: `Call +1${other}` }), phone), "harmless other phone flagged in JSON").toBe(false);
+}
+/** Every business reply is readable and phone-free; planted markup and JSON leaks are caught and another fake phone is not (D-6987). */
+function scanBusinessPages(pages: readonly Served[]): void {
+  const phones = canaries("J1").map((c) => c.phone);
+  expect(pages.filter((p) => p.error !== undefined).map((p) => `${p.path}: ${p.error ?? ""}`)).toEqual([]);
+  const released = pages.find((p) => /^\/b\/picks\/[^/]+$/.test(p.path) && p.type === "text/html");
+  expect(released, "the released-pick page was served").toBeDefined();
+  const confirm = pages.find((p) => /^\/b\/picks\/[^/]+\/confirm$/.test(p.path) && p.type === "application/json");
+  expect(confirm, "a JSON Confirm reply was captured").toBeDefined();
+  for (const p of pages) for (const phone of phones) expect(showsPhone(p.body ?? "", phone), `business reply ${p.path} (${p.type}): forbidden phone`).toBe(false);
+  const base = released?.body ?? "";
+  for (const phone of phones) {
+    const d = phone.slice(-10);
+    const planted = [`<a href="tel:${phone}">Call</a>`, `<div data-phone="${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}"></div>`,
+      `<input type="hidden" name="p" value="(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}">`, `<script>{"phone":"\\u002b1${d}"}</script>`,
+      `<a href="tel:${encodeURIComponent(phone)}">`, `<span title="${Array.from(d, (c) => `&#${String(c.charCodeAt(0))};`).join("")}"></span>`,
+      `<meta content="${d.slice(3, 6)}.${d.slice(6)}">`];
+    for (const leak of planted) expect(showsPhone(base.replace("</main>", `${leak}</main>`), phone), "planted business page phone missed").toBe(true);
+    const other = `${d.slice(0, 6)}${String((Number(d.slice(6)) + 7) % 10_000).padStart(4, "0")}`;
+    expect(showsPhone(`${base}<a href="tel:+1${other}">`, phone), "harmless other phone flagged").toBe(false);
+    jsonControls(confirm?.body ?? "{}", phone, other);
+  }
+}
 
 test("TD-PRIV-02 J1 detector positive and harmless controls", () => {
   detectorControls();
@@ -24,5 +134,15 @@ test("TD-PRIV-02 J1 bounded process capture controls", () => {
 
 test("TD-PRIV-02 J1 full served journey, pre-release and closing privacy scans", async ({ page, browser, control }) => {
   test.setTimeout(1_800_000);
-  await runSentinel("J1", page, browser, control, runSentinelJourney, verifyCheckpoint);
+  // J1 signs the business in on the journey's own context, so every business reply passes through it.
+  const pages: Promise<Served>[] = [];
+  const loaded: Promise<Loaded>[] = [];
+  const stop = recordBusinessPages(page.context(), pages, loaded);
+  try {
+    await runSentinel("J1", page, browser, control, runSentinelJourney, verifyCheckpoint);
+  } finally {
+    stop();
+  }
+  const doms = await Promise.all(loaded);
+  scanBusinessPages(withLoaded(await Promise.all(pages), doms));
 });
