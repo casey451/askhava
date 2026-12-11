@@ -27314,7 +27314,8 @@
     "T973",
     "T696",
     "T697",
-    "T699"
+    "T699",
+    "T855"
    ],
    "status": "BLOCKED",
    "attempts": 3,
@@ -149354,7 +149355,8 @@
     "T969",
     "T703",
     "T960",
-    "T845"
+    "T845",
+    "T855"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -149395,7 +149397,8 @@
     "T994",
     "T577",
     "T636",
-    "T842"
+    "T842",
+    "T855"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -149410,7 +149413,8 @@
     "T958",
     "T222",
     "T413",
-    "T842"
+    "T842",
+    "T855"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -161548,7 +161552,8 @@
     "T609",
     "T644",
     "T763",
-    "T116"
+    "T116",
+    "T612"
    ],
    "status": "QUEUED",
    "attempts": 3,
@@ -162376,6 +162381,20 @@
     "tests/e2e/journey_proof.spec.ts",
     "tests/e2e/journey_proof.ts"
    ]
+  },
+  {
+   "id": "T855",
+   "deps": [
+    "T222",
+    "T970",
+    "T842",
+    "T533"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "j1-closing-waits",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -173139,7 +173158,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T13:26:16Z",
+ "updated_at": "2026-12-11T14:13:44Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -173238,7 +173257,7 @@
   ]
  },
  "runner_sha": "196be096bce454adde3fe614fe983b334c6f82b9",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "fab4071926f9da17a7232f437d4f49f0d6b5587c",
