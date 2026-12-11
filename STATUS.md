@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-11T04:21:44Z by runner afcf5cd3787f (actions).
+Updated 2026-12-11T04:50:41Z by runner afcf5cd3787f (actions).
 
 **Idle since 04:08Z; 855 of 981 done; week 15% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-11T04:21:44Z by runner afcf5cd3787f (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 04:08Z (no task in progress)
 - **Week:** 15% used, 166.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:21Z, 0 min before this update
+- **Last run:** 04:50Z, 0 min before this update
 - **Keeper:** last ran 04:21Z, next wake 04:41Z
 
 ## Needs attention
@@ -56,7 +56,6 @@ Ci failed at step: All five jobs passed
 | T842 | j1_full: J2's cardDay guard before importRoc so the open-car | check_failed | 1 | 47 min | 05:52Z |  |
 | T808 | Home page: one promise said once, the fee card, and BIZ-030' | check_failed | 1 | 72 min | 05:47Z |  |
 | T806 | site.css: portal and shared-chrome polish from the UI audit  | BLOCKED | 1 | 44 min | 05:09Z |  |
-| T809 | English /request shows the English consent first, the Spanis | BLOCKED | 1 | 1 min | 04:37Z |  |
 
 ### Plan and harness merges on main
 - none
