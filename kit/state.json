@@ -172873,7 +172873,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T04:03:00Z",
+ "updated_at": "2026-12-11T04:08:36Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -172972,7 +172972,7 @@
   ]
  },
  "runner_sha": "afcf5cd3787f4783baa40056e5216c7ee6cc330d",
- "starter": "actions",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "01f098ba5cdc94a75d0b3811019ae824fbbd7a62",
@@ -173263,7 +173263,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 7119,
+ "next_decision": 7120,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
@@ -177480,6 +177480,12 @@
    "at": "2026-12-10T21:28:09Z",
    "reason": "T968 plan fix: sentinel_j2 scans every text-like /b/ response (reviewer 2 finding on 51235bf)",
    "session": "manual-560b0bb0341f"
+  },
+  {
+   "number": 7119,
+   "at": "2026-12-11T04:08:36Z",
+   "reason": "t809-site-speed-race",
+   "session": "manual-74cb62c07daa"
   }
  ],
  "lanes_fallback_history": [
