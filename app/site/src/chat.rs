@@ -3,8 +3,8 @@
 //!
 //! [`chat_routes`] serves `GET` and `POST` [`REQUEST_PATH`] (the path the footer's "Get quotes"
 //! link uses, never `/chat`, WEB-003). The page shows `intake::api::web_chat_consent_text`, the
-//! Spanish draft (`lang="es"`, marked for review) above the English, with no agree button, then,
-//! while the AI switch is on (`intake::api::ai_on`), AI-026's line, then one question per
+//! English above the Spanish draft (`lang="es"`, marked for review, D-7088), with no agree
+//! button, then, while the AI switch is on (`intake::api::ai_on`), AI-026's line, then one question per
 //! server-rendered page with the chat so far above it (A11Y-035): the job, then the mobile number,
 //! then the Verify code. Each form carries a fresh message ID that T103's `chat_message` keeps as
 //! the PRIV-008 message ID, so a retried `POST` stores nothing twice (D-3189). The typed words are
@@ -1314,8 +1314,8 @@ mod tests {
     }
 
     /// AI-026 (TD-CON-10's off case), WEB-014, WEB-006: the AI line shows with the AI mode `Ai`
-    /// (dev, no records) and not with it `KeywordOnly` (live, no records); the Spanish consent
-    /// draft sits above the English, both above the chat box, with no agree button.
+    /// (dev, no records) and not with it `KeywordOnly` (live, no records); the English consent
+    /// sits above the Spanish draft, both above the chat box, with no agree button.
     #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
     async fn ai_line_follows_the_switch_and_consent_comes_first(pool: PgPool) {
         let (env, request) = get(Environment::Dev);
@@ -1327,7 +1327,7 @@ mod tests {
         let es = on.find("<div lang=\"es\"").expect("Spanish draft");
         let en = on.find("data-fixed=\"WEB-014\"").expect("English consent");
         let chat = on.find("<form").expect("chat box");
-        assert!(es < en && en < on.find(AI_LINE).expect("AI line") && en < chat);
+        assert!(en < es && es < on.find(AI_LINE).expect("AI line") && es < chat);
         assert!(on.contains("name=\"g\" value=\"lake-flyer\""));
         assert_eq!(on.matches("<button").count(), 1, "no agree button");
     }
