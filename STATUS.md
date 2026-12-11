@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-11T00:51:31Z by runner 98da6ced1a6e (actions).
+Updated 2026-12-11T00:51:44Z by runner 98da6ced1a6e (actions).
 
-**Building: T809 in progress since 23:57Z; 855 of 981 done; week 13% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 00:51Z; 855 of 981 done; week 13% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 855 of 981 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T809 claimed 23:57Z, lease until 03:37Z
+- **Lane:** idle since 00:51Z (no task in progress)
 - **Week:** 13% used, 170.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 00:38Z, 13 min before this update
 - **Keeper:** last ran 00:12Z, next wake 03:01Z
@@ -19,7 +19,8 @@ Updated 2026-12-11T00:51:31Z by runner 98da6ced1a6e (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T809 | English /request shows the English consent first, the Spanis | check_failed | 2 | 68 min | 23:02Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
+| T809 | English /request shows the English consent first, the Spanis | MERGE_PENDING | 3 | 54 min | 00:51Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
+| T809 | English /request shows the English consent first, the Spanis | check_failed | 2 | 68 min | 23:02Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 4 | 47 min | 21:18Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | done | 4 | 61 min | 21:09Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
 | T818 | BIZ-046 consent text: "a Laftly masked number", not "an" (re | done | 2 | 59 min | 20:50Z | PLAN GAP: app/portals/src/business_portal.rs:405, tests/integration/tests/no_business_calls.rs:219 outside T818 ownershi |
@@ -98,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T809 (lease until 2026-12-11T03:37:53Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T809", "at": "2026-12-10T23:02:54Z", "cache_read_input_tokens": 2338428, "output_tokens": 21434, "input_tokens": 121, "cache_creation_input_tokens": 141999}
+- {"task": "T809", "at": "2026-12-11T00:51:30Z", "input_tokens": 45, "output_tokens": 7869, "cache_creation_input_tokens": 66195, "cache_read_input_tokens": 710995}
