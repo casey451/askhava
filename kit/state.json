@@ -160528,7 +160528,27 @@
      "attempt": 1,
      "note": "T698 review: diff read, verifying privacy KEEP and running scan"
     }
-   ]
+   ],
+   "reviewed_sha": "ba72b65abdcb6a4161196391e5f1c1bfc899d460",
+   "review_lease": {
+    "task": "T698",
+    "session": "actions-48852338845",
+    "expires": "2026-12-11T22:53:10Z",
+    "lane": "3"
+   },
+   "branch": "claude/task/T698-cleanup-cross-shard",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "92b5bbe09987af7304723accf4da81d857802032",
+     "to": "ba72b65abdcb6a4161196391e5f1c1bfc899d460",
+     "main": "50f3dd37c4bf40bb39b3cd1468602bebe5355261",
+     "how": "hand-in",
+     "at": "2026-12-11T20:32:23Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T699",
@@ -173728,7 +173748,7 @@
    }
   }
  },
- "updated_at": "2026-12-11T20:29:05Z",
+ "updated_at": "2026-12-11T20:32:23Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -173826,7 +173846,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "50f3dd37c4bf40bb39b3cd1468602bebe5355261",
+ "runner_sha": "92b5bbe09987af7304723accf4da81d857802032",
  "starter": "actions",
  "smoke_runs": [
   {
