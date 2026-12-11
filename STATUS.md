@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T15:12:06Z by runner 7935fdce8032 (actions).
+Updated 2026-12-11T15:12:56Z by runner 7935fdce8032 (actions).
 
-**Building: T809 in progress since 14:13Z; 856 of 982 done; week 16% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T855 in progress since 14:24Z; 856 of 982 done; week 16% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 856 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T809 claimed 14:13Z, lease until 18:06Z; lane 2: T855 claimed 14:24Z, lease until 17:36Z
+- **Lane:** lane 2: T855 claimed 14:24Z, lease until 17:36Z
 - **Week:** 16% used, 161.4M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:07Z, 4 min before this update
+- **Last run:** 15:07Z, 5 min before this update
 - **Keeper:** last ran 11:15Z, next wake 16:55Z
 
 ## Needs attention
@@ -38,11 +38,12 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T809 | English /request shows the English consent first, the Spanis | MERGE_PENDING | 4 | 58 min | 15:12Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | check_failed | 3 | 65 min | 08:09Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 2 | 29 min | 06:50Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 1 | 45 min | 06:09Z |  |
 | T968 | Privacy sentinel: full J2 journey | done | 5 | 56 min | 04:08Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
-| T809 | English /request shows the English consent first, the Spanis | check_failed | 3 | 54 min | 00:51Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
+| T809 | English /request shows the English consent first, the Spanis | check_failed | 3 | 54 min | 00:51Z |  |
 | T809 | English /request shows the English consent first, the Spanis | check_failed | 2 | 68 min | 23:02Z |  |
 | T968 | Privacy sentinel: full J2 journey | BLOCKED | 4 | 47 min | 21:18Z |  |
 | T533 | Journeys J1 and J2 in web-and-email mode (TD-TXT-15's J1 and | done | 4 | 61 min | 21:09Z | PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRele |
@@ -99,8 +100,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T809 (lease until 2026-12-11T18:06:04Z)
+- nothing
 - lane 2: T855 (lease until 2026-12-11T17:36:20Z)
 
 ## Last usage reading
-- {"task": "T120", "at": "2026-12-11T08:09:51Z", "cache_read_input_tokens": 3023995, "input_tokens": 122, "output_tokens": 28181, "cache_creation_input_tokens": 102732}
+- {"task": "T809", "at": "2026-12-11T15:12:05Z", "output_tokens": 9412, "cache_read_input_tokens": 875254, "input_tokens": 52, "cache_creation_input_tokens": 71942}
