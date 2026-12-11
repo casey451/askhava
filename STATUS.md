@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-11T15:57:12Z by runner b958ea0de1c9 (actions).
+Updated 2026-12-11T16:22:09Z by runner b6226f4316ea (actions).
 
-**Idle since 15:14Z; 856 of 982 done; week 17% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 16:16Z; 857 of 982 done; week 17% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 856 of 982 build tasks (owner gates not counted)
+- **Tasks done:** 857 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 15:14Z (no task in progress)
+- **Lane:** idle since 16:16Z (no task in progress)
 - **Week:** 17% used, 161.4M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:56Z, 0 min before this update
+- **Last run:** 15:58Z, 24 min before this update
 - **Keeper:** last ran 15:57Z, next wake 21:37Z
 
 ## Needs attention
@@ -39,7 +39,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T855 | j1_full and j1_j2_web_email: wait for the worker before the  | MERGE_PENDING | 1 | 49 min | 15:14Z |  |
-| T809 | English /request shows the English consent first, the Spanis | MERGE_PENDING | 4 | 58 min | 15:12Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
+| T809 | English /request shows the English consent first, the Spanis | done | 4 | 58 min | 15:12Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | check_failed | 3 | 65 min | 08:09Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 2 | 29 min | 06:50Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 1 | 45 min | 06:09Z |  |
@@ -58,7 +58,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: succes
 ## Progress (requirements verified)
 
 **Requirements verified:** 486 of 736 (66.0%) · partial 243 · unstarted 7
-**Tasks merged (throughput only):** 856 of 982
+**Tasks merged (throughput only):** 857 of 982
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -94,7 +94,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 499 of 509 done
+- stage 5: 500 of 509 done
 - stage 6: 0 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
