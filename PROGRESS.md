@@ -17652,3 +17652,4 @@
 - 2026-12-11T11:15:10Z runner a2e3502b7a36 (actions): {}
 - 2026-12-11T13:26:16Z runner 196be096bce4 (manual): {"T809": "BLOCKED -> QUEUED"}
 - 2026-12-11T14:13:44Z runner 196be096bce4 (actions): {"T855": "None -> QUEUED"}
+- 2026-12-11T14:14:43Z runner 196be096bce4 (actions): {"T809": "QUEUED -> IN_PROGRESS"}; T809 estimated 629k tokens (calibrated); week has 162.0M left (no five-hour budget, D-3056) (session_reading 2026-12-11T11:14:05Z (week)); claimed
