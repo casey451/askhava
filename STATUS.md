@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T17:00:19Z by runner 212ab420a3d7 (actions).
+Updated 2026-12-12T17:04:46Z by runner 212ab420a3d7 (actions).
 
-**Building: T126 in progress since 16:11Z; 865 of 982 done; week 24% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 17:04Z; 865 of 982 done; week 24% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 865 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T126 claimed 16:11Z, lease until 20:00Z
+- **Lane:** idle since 17:04Z (no task in progress)
 - **Week:** 24% used, 146.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:00Z, 0 min before this update
+- **Last run:** 17:01Z, 3 min before this update
 - **Keeper:** last ran 16:19Z, next wake 19:20Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-12T17:00:19Z by runner 212ab420a3d7 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | QUEUED | 1 | 53 min | 17:04Z | runner smoke red on 212ab420a3d7 (bash scripts/smoke.sh, D-3530): / test td_ai_32_a_bad_field_keeps_the_values ... ok /  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | done | 4 | 44 min | 15:46Z | review_missing on a36e7c18ccd9 (D-3728): not proven reviewed or worker-made / (b) 85cca0286b81 T125 review: P3-06 names  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | BLOCKED | 3 | 14 min | 13:14Z |  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | QUEUED | 2 | 13 min | 12:57Z |  |
@@ -81,7 +82,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T126 (lease until 2026-12-12T20:00:18Z)
 
 ## Last usage reading
-- {"task": "T125", "at": "2026-12-12T15:46:57Z", "output_tokens": 9075, "input_tokens": 61, "cache_read_input_tokens": 1045216, "cache_creation_input_tokens": 84018}
+- {"task": "T126", "at": "2026-12-12T17:04:45Z", "output_tokens": 47132, "cache_read_input_tokens": 6303445, "cache_creation_input_tokens": 205891, "input_tokens": 241}
