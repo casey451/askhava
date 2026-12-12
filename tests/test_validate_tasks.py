@@ -193,7 +193,15 @@ def write_repo(root: Path, tasks: list[dict[str, Any]], **header: Any) -> Path:
 
 
 def errors_for(tmp_path: Path, tasks: list[dict[str, Any]], **header: Any) -> list[str]:
-    return list(vt.run(write_repo(tmp_path, tasks, **header)).errors)
+    """Errors for a fake graph; the real BEFORE_ACCOUNTS list is emptied for the call (D-7171).
+
+    The autouse fixture covers only this module, so importers (test_runner_fable_model.py)
+    would see the real IDs; a test that set its own list keeps it.
+    """
+    with pytest.MonkeyPatch.context() as mp:
+        if vt.BEFORE_ACCOUNTS is REAL_BEFORE_ACCOUNTS:
+            mp.setattr(vt, "BEFORE_ACCOUNTS", frozenset())
+        return list(vt.run(write_repo(tmp_path, tasks, **header)).errors)
 
 
 def assert_error(errors: list[str], fragment: str) -> None:
