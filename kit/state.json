@@ -28295,7 +28295,13 @@
     7160,
     7161
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-12T13:02:01Z",
+     "attempt": 3,
+     "note": "commit report; done: report from WIP plus P3-06 fix committed f2588be4de; next: prehandin; tests: not run; turns: 14"
+    }
+   ],
    "reason": null,
    "last_failure": "review_missing on a36e7c18ccd9 (D-3728): not proven reviewed or worker-made\n(b) 85cca0286b81 T125 review: P3-06 names no false guarding test (DOC-ONLY): no --worker-agent transcript holds Git's `[claude/task/T125-phase1-audit <abbrev>]` line for it",
    "history": [
@@ -174508,7 +174514,7 @@
    }
   }
  },
- "updated_at": "2026-12-12T13:01:52Z",
+ "updated_at": "2026-12-12T13:02:03Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -174606,7 +174612,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "66cf7a7334329d2b479d3c1c2f31bca011c45300",
+ "runner_sha": "f2588be4de1cd82abceaa0ee3c472f4b7e5ebb93",
  "starter": "actions",
  "smoke_runs": [
   {
