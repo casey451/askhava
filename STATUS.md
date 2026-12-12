@@ -1,23 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-12T01:54:46Z by runner 74dd403f6d85 (actions).
+Updated 2026-12-12T01:55:14Z by runner b112e7dbbea2 (actions).
 
-**Building: T550 in progress since 01:42Z; 862 of 982 done; week 20% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T549 in progress since 01:39Z; 862 of 982 done; week 20% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 862 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T550 claimed 01:42Z, lease until 04:51Z; lane 4: T549 claimed 01:39Z, lease until 04:54Z
+- **Lane:** lane 4: T549 claimed 01:39Z, lease until 04:54Z
 - **Week:** 20% used, 153.6M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:53Z, 0 min before this update
+- **Last run:** 01:54Z, 0 min before this update
 - **Keeper:** last ran 01:48Z, next wake 04:46Z
 
 ## Needs attention
+- BLOCKED T550: over budget: Worker hit budget: stop. Committed b112e7dbbe docs/audits/phase1-audit-part-2.md (P2-01..P2-14, no Critical/High; one Medium). prehandin and prehandin --ally not run. Not reviewed: message-log retention, inbox dedupe query, parts of intake/businesses/calls, job_texts consent race. Missing Ci E2e/Ally run IDs on audited SHA for D-7034.; split the task or fix the plan, then run `python3 -m runner --requeue T550 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+71 on DONE tasks); first: T549: stored context_pct 6% but it measures 10%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+71 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | BLOCKED | 1 | 10 min | 01:52Z | Worker hit budget: stop. Committed b112e7dbbe docs/audits/phase1-audit-part-2.md (P2-01..P2-14, no Critical/High; one Me |
 | T972 | Stage 5 scan-driven cleanup: server | done | 1 | 73 min | 00:21Z |  |
 | T698 | Stage 5 scan-driven cleanup: the cross-shard, privacy and re | done | 1 | 82 min | 20:32Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | done | 4 | 65 min | 19:14Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
@@ -78,8 +80,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T550 (lease until 2026-12-12T04:51:44Z)
+- nothing
 - lane 4: T549 (lease until 2026-12-12T04:54:46Z)
 
 ## Last usage reading
-- {"task": "T972", "at": "2026-12-12T00:21:09Z", "cache_creation_input_tokens": 140088, "output_tokens": 34254, "cache_read_input_tokens": 4413709, "input_tokens": 133}
+- {"task": "T550", "at": "2026-12-12T01:52:43Z", "cache_read_input_tokens": 1211835, "cache_creation_input_tokens": 82654, "output_tokens": 15388, "input_tokens": 48}
