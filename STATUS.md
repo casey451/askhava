@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T02:29:14Z by runner 74dd403f6d85 (actions).
+Updated 2026-12-12T02:30:00Z by runner 74dd403f6d85 (actions).
 
-**Building: T549 in progress since 01:39Z; 862 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 02:29Z; 862 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 862 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 4: T549 claimed 01:39Z, lease until 04:54Z
+- **Lane:** idle since 02:29Z (no task in progress)
 - **Week:** 21% used, 153.6M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:24Z, 4 min before this update
+- **Last run:** 02:24Z, 5 min before this update
 - **Keeper:** last ran 02:10Z, next wake 04:57Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-12T02:29:14Z by runner 74dd403f6d85 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T549 | Fresh Opus audit, part 1 of 3: payments, picks, quotes, jobs | MERGE_PENDING | 1 | 49 min | 02:29Z |  |
 | T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | BLOCKED | 1 | 10 min | 01:52Z | Worker hit budget: stop. Committed b112e7dbbe docs/audits/phase1-audit-part-2.md (P2-01..P2-14, no Critical/High; one Me |
 | T972 | Stage 5 scan-driven cleanup: server | done | 1 | 73 min | 00:21Z |  |
 | T698 | Stage 5 scan-driven cleanup: the cross-shard, privacy and re | done | 1 | 82 min | 20:32Z |  |
@@ -81,7 +82,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 4: T549 (lease until 2026-12-12T04:54:46Z)
 
 ## Last usage reading
-- {"task": "T550", "at": "2026-12-12T01:52:43Z", "cache_read_input_tokens": 1211835, "cache_creation_input_tokens": 82654, "output_tokens": 15388, "input_tokens": 48}
+- {"task": "T549", "at": "2026-12-12T02:29:12Z", "input_tokens": 180, "output_tokens": 36496, "cache_creation_input_tokens": 214159, "cache_read_input_tokens": 7211669}
