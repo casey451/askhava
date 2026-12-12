@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T20:14:20Z by runner 4db9706ebaf2 (actions).
+Updated 2026-12-12T21:05:45Z by runner e8bdf7235757 (actions).
 
-**Idle since 18:28Z; 866 of 982 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 18:28Z; 866 of 983 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 866 of 982 build tasks (owner gates not counted)
+- **Tasks done:** 866 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 18:28Z (no task in progress)
 - **Week:** 25% used, 146.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:14Z, 0 min before this update
+- **Last run:** 20:15Z, 50 min before this update
 - **Keeper:** last ran 20:14Z, next wake 01:54Z
 
 ## Needs attention
@@ -30,7 +30,6 @@ Updated 2026-12-12T20:14:20Z by runner 4db9706ebaf2 (actions).
 | T549 | Fresh Opus audit, part 1 of 3: payments, picks, quotes, jobs | done | 1 | 49 min | 02:29Z |  |
 | T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | BLOCKED | 1 | 10 min | 01:52Z |  |
 | T972 | Stage 5 scan-driven cleanup: server | done | 1 | 73 min | 00:21Z |  |
-| T698 | Stage 5 scan-driven cleanup: the cross-shard, privacy and re | done | 1 | 82 min | 20:32Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -77,7 +76,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 5: 509 of 509 done
 - stage 6: 0 of 121 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 0 of 1 done
+- stage checkpoint: 0 of 2 done
 - stage kit: 14 of 15 done
 
 ## Running
