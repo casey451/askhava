@@ -1,24 +1,24 @@
 # Ask Hava build status
 
-Updated 2026-12-12T02:58:19Z by runner 1831c0b0b2d5 (actions).
+Updated 2026-12-12T03:03:14Z by runner 2301188c619b (actions).
 
-**Building: T550 in progress since 02:45Z; 862 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T550 in progress since 02:45Z; 863 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 862 of 982 build tasks (owner gates not counted)
+- **Tasks done:** 863 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T550 claimed 02:45Z, lease until 05:58Z
 - **Week:** 21% used, 152.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:57Z, 0 min before this update
+- **Last run:** 03:01Z, 1 min before this update
 - **Keeper:** last ran 02:31Z, next wake 02:51Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+71 on DONE tasks); first: T550: stored context_pct 6% but it measures 10%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+72 on DONE tasks); first: T125: stored context_pct 6% but it measures 10%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T549 | Fresh Opus audit, part 1 of 3: payments, picks, quotes, jobs | MERGE_PENDING | 1 | 49 min | 02:29Z |  |
+| T549 | Fresh Opus audit, part 1 of 3: payments, picks, quotes, jobs | done | 1 | 49 min | 02:29Z |  |
 | T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | BLOCKED | 1 | 10 min | 01:52Z | Worker hit budget: stop. Committed b112e7dbbe docs/audits/phase1-audit-part-2.md (P2-01..P2-14, no Critical/High; one Me |
 | T972 | Stage 5 scan-driven cleanup: server | done | 1 | 73 min | 00:21Z |  |
 | T698 | Stage 5 scan-driven cleanup: the cross-shard, privacy and re | done | 1 | 82 min | 20:32Z |  |
@@ -37,7 +37,7 @@ Updated 2026-12-12T02:58:19Z by runner 1831c0b0b2d5 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 486 of 736 (66.0%) · partial 243 · unstarted 7
-**Tasks merged (throughput only):** 862 of 982
+**Tasks merged (throughput only):** 863 of 982
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -73,7 +73,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 505 of 509 done
+- stage 5: 506 of 509 done
 - stage 6: 0 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
