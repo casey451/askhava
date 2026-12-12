@@ -17803,3 +17803,4 @@
 - 2026-12-12T02:31:47Z runner 9b81b47eadf6 (actions): {}
 - 2026-12-12T02:36:07Z runner f3343bdf877d (manual): {"T550": "BLOCKED -> QUEUED"}
 - 2026-12-12T02:45:44Z runner f3343bdf877d (actions): {}
+- 2026-12-12T02:46:55Z runner f3343bdf877d (actions): {"T550": "QUEUED -> IN_PROGRESS"}; T550 estimated 426k tokens (calibrated); week has 152.0M left (no five-hour budget, D-3056) (session_reading 2026-12-12T02:30:50Z (week)); claimed

@@ -85253,12 +85253,12 @@
     "T560",
     "T974"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "phase1-audit-people",
    "type": "audit",
    "stage": "5",
-   "attempt_started_at": "2026-12-12T01:42:40Z",
+   "attempt_started_at": "2026-12-12T02:45:38Z",
    "decision_ids": [
     7151,
     7152,
@@ -85266,28 +85266,7 @@
     7154,
     7155
    ],
-   "progress": [
-    {
-     "at": "2026-12-12T01:43:28Z",
-     "attempt": 1,
-     "note": "start; done: read prompt; next: run checks; tests: not run; turns: 3"
-    },
-    {
-     "at": "2026-12-12T01:49:31Z",
-     "attempt": 1,
-     "note": "audit; done: checks run, 5 crates reviewed; next: suite evidence, write part; tests: not run; turns: 12"
-    },
-    {
-     "at": "2026-12-12T01:51:19Z",
-     "attempt": 1,
-     "note": "stop; done: part-2 audit committed b112e7dbbe; next: hand in; tests: 5 static checks exit 0, prehandin not run (budget stop); turns: 18"
-    },
-    {
-     "at": "2026-12-12T01:51:44Z",
-     "attempt": 1,
-     "note": "worker returned; done: part-2 audit committed; next: after; tests: not run; turns: 1"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "Worker hit budget: stop. Committed b112e7dbbe docs/audits/phase1-audit-part-2.md (P2-01..P2-14, no Critical/High; one Medium). prehandin and prehandin --ally not run. Not reviewed: message-log retention, inbox dedupe query, parts of intake/businesses/calls, job_texts consent race. Missing Ci E2e/Ally run IDs on audited SHA for D-7034.\nre-queued after plan fix D-7156: D-7156 (#2069, f3343bd): attempt budget 260 turns/16M tokens for the fan-out audit; resume WIP claude/wip/T550-a1 b112e7dbbe",
    "history": [
@@ -163424,7 +163403,7 @@
    "cache_creation_input_tokens": 214159,
    "cache_read_input_tokens": 7211669
   },
-  "source": "session_reading 2026-12-12T00:56:14Z (week)",
+  "source": "session_reading 2026-12-12T02:30:50Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -174193,8 +174172,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T550": {
-    "estimated_bytes": 148426,
-    "estimated_tokens": 423665,
+    "estimated_bytes": 149222,
+    "estimated_tokens": 425937,
     "usage_counting": "message_id",
     "cache_read_input_tokens": 1211835,
     "cache_creation_input_tokens": 82654,
@@ -174225,7 +174204,7 @@
    }
   }
  },
- "updated_at": "2026-12-12T02:45:44Z",
+ "updated_at": "2026-12-12T02:46:55Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -174326,14 +174305,6 @@
  "runner_sha": "f3343bdf877d44faaf6a399dceb8b55801f4d1c8",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "b3d450c3f5ae44e3b86365b4eb59f5ea397247aa",
-   "ok": true,
-   "at": "2026-12-10T20:08:00Z",
-   "why": "start routine (ancestry reuse of be992c565909, 2026-12-10T19:51:12Z)",
-   "reused": "2026-12-10T19:51:12Z",
-   "base": "be992c565909fd90574644d4752698ae04ca9127"
-  },
   {
    "sha": "b3d450c3f5ae44e3b86365b4eb59f5ea397247aa",
    "ok": true,
@@ -174482,24 +174453,32 @@
    "why": "start routine (ancestry reuse of 9732ab9fbddb, 2026-12-11T23:07:39Z)",
    "reused": "2026-12-11T23:07:39Z",
    "base": "9732ab9fbddb443957601d79e4880f21a39b2f28"
+  },
+  {
+   "sha": "f3343bdf877d44faaf6a399dceb8b55801f4d1c8",
+   "ok": true,
+   "at": "2026-12-12T02:45:38Z",
+   "why": "start routine (ancestry reuse of 9732ab9fbddb, 2026-12-11T23:07:39Z)",
+   "reused": "2026-12-11T23:07:39Z",
+   "base": "9732ab9fbddb443957601d79e4880f21a39b2f28"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T550 estimated 424k tokens (calibrated); week has 153.6M left (no five-hour budget, D-3056) after 427k still running in another lane (session_reading 2026-12-12T00:56:14Z (week)); claimed",
-  "at": "2026-12-12T01:42:40Z",
+  "last": "T550 estimated 426k tokens (calibrated); week has 152.0M left (no five-hour budget, D-3056) (session_reading 2026-12-12T02:30:50Z (week)); claimed",
+  "at": "2026-12-12T02:45:38Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 40427062,
+    "used": 42000000,
     "budget": 194000000,
-    "left": 153572938,
+    "left": 152000000,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   },
-  "remaining_estimate": 374591217,
-  "projected_finish": "2026-12-25T14:05:58Z"
+  "remaining_estimate": 374594534,
+  "projected_finish": "2026-12-25T15:09:06Z"
  },
  "main_red_history": [
   {
