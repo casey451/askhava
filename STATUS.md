@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-12T00:23:51Z by runner 9732ab9fbddb (actions).
+Updated 2026-12-12T00:55:14Z by runner baaf31eb498b (actions).
 
 **Idle since 00:21Z; 861 of 982 done; week 20% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-12T00:23:51Z by runner 9732ab9fbddb (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 00:21Z (no task in progress)
 - **Week:** 20% used, 156.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:23Z, 0 min before this update
+- **Last run:** 00:24Z, 30 min before this update
 - **Keeper:** last ran 00:23Z, next wake 00:43Z
 
 ## Needs attention
@@ -28,7 +28,6 @@ Updated 2026-12-12T00:23:51Z by runner 9732ab9fbddb (actions).
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 2 | 29 min | 06:50Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 1 | 45 min | 06:09Z |  |
 | T968 | Privacy sentinel: full J2 journey | done | 5 | 56 min | 04:08Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
-| T809 | English /request shows the English consent first, the Spanis | check_failed | 3 | 54 min | 00:51Z |  |
 
 ### Plan and harness merges on main
 - none
