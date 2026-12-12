@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T15:09:10Z by runner 45930af0aeb7 (actions).
+Updated 2026-12-12T15:33:17Z by runner 45930af0aeb7 (actions).
 
 **Building: T125 in progress since 15:02Z; 864 of 982 done; week 24% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 864 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T125 claimed 15:02Z, lease until 18:09Z
+- **Lane:** lane 1: T125 claimed 15:02Z, lease until 18:33Z
 - **Week:** 24% used, 146.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:08Z, 0 min before this update
+- **Last run:** 15:09Z, 23 min before this update
 - **Keeper:** last ran 14:43Z, next wake 20:23Z
 
 ## Needs attention
@@ -29,8 +29,6 @@ Updated 2026-12-12T15:09:10Z by runner 45930af0aeb7 (actions).
 | T698 | Stage 5 scan-driven cleanup: the cross-shard, privacy and re | done | 1 | 82 min | 20:32Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | done | 4 | 65 min | 19:14Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
 | T971 | Stage 5 scan-driven cleanup: all app crates except server | done | 1 | 89 min | 17:54Z |  |
-| T855 | j1_full and j1_j2_web_email: wait for the worker before the  | done | 1 | 49 min | 15:14Z |  |
-| T809 | English /request shows the English consent first, the Spanis | done | 4 | 58 min | 15:12Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 
 ### Plan and harness merges on main
 - none
@@ -81,7 +79,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T125 (lease until 2026-12-12T18:09:10Z)
+- T125 (lease until 2026-12-12T18:33:17Z)
 
 ## Last usage reading
 - {"task": "T125", "at": "2026-12-12T13:14:23Z", "cache_read_input_tokens": 2417563, "input_tokens": 141, "cache_creation_input_tokens": 129318, "output_tokens": 20997}
