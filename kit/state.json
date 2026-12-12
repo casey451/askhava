@@ -164016,7 +164016,15 @@
      "attempt": 1,
      "note": "smoke-red fix done; done: errors_for fix committed; next: reviewer then --after; tests: scoped 312 pass; turns: 3"
     }
-   ]
+   ],
+   "reviewed_sha": "2aa80aa3ecb7ab32de36aeb1c116b17ac77b4948",
+   "review_lease": {
+    "task": "T620",
+    "session": "actions-49031525141",
+    "expires": "2026-12-13T02:08:21Z"
+   },
+   "branch": "claude/task/T620-before-accounts-list",
+   "head_check_since": null
   }
  ],
  "owner_waits": [],
@@ -174896,7 +174904,7 @@
    }
   }
  },
- "updated_at": "2026-12-12T23:08:21Z",
+ "updated_at": "2026-12-12T23:39:34Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
