@@ -28281,7 +28281,7 @@
     "T550",
     "T769"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "phase1-audit",
    "type": "audit",
@@ -28322,8 +28322,8 @@
      "note": "reviewer: counts and parts verified, checking a privacy counterexample"
     }
    ],
-   "reason": "review_missing on ceb981a3cadf (D-3728): not proven reviewed or worker-made\n(b) 3fc0de612ad5 T125: P3-01 names the real action-links route test path (review): no --worker-agent transcript holds Git's `[claude/task/T125-phase1-audit <abbrev>]` line for it",
-   "last_failure": "review_missing on a36e7c18ccd9 (D-3728): not proven reviewed or worker-made\n(b) 85cca0286b81 T125 review: P3-06 names no false guarding test (DOC-ONLY): no --worker-agent transcript holds Git's `[claude/task/T125-phase1-audit <abbrev>]` line for it",
+   "reason": null,
+   "last_failure": "review_missing on a36e7c18ccd9 (D-3728): not proven reviewed or worker-made\n(b) 85cca0286b81 T125 review: P3-06 names no false guarding test (DOC-ONLY): no --worker-agent transcript holds Git's `[claude/task/T125-phase1-audit <abbrev>]` line for it\nre-queued after plan fix D-7163: D-7163 (#2075, 6dc26ae): resume WIP claude/wip/T125-a3 ceb981a3ca (below branch_start, so rule (b) skips its commits); no audit fan-out; the reviewer never commits, every review fix by a fix-round worker named in --after",
    "history": [
     {
      "attempt": 1,
@@ -28410,6 +28410,19 @@
      "plan_head": "a38032b9cd5bdf2a7bcff64da89416cf1f25efac",
      "plan_then": "629f4afa871afea0a89850abd6ea1eddbe01a50fec1dddc5a419b2db8a4f6e78",
      "plan_now": "80153dac56c6d15aa2546e2669f494871716adb5e822b8f3c5f76d9d9d650155"
+    },
+    {
+     "at": "2026-12-12T14:54:16Z",
+     "reason": "D-7163 (#2075, 6dc26ae): resume WIP claude/wip/T125-a3 ceb981a3ca (below branch_start, so rule (b) skips its commits); no audit fan-out; the reviewer never commits, every review fix by a fix-round worker named in --after",
+     "by": "manual-4a1d6f5361f3",
+     "was": "review_missing on ceb981a3cadf (D-3728): not proven reviewed or worker-made\n(b) 3fc0de612ad5 T125: P3-01 names the real action-links route test path (review): no --worker-agent transcript holds Git's `[claude/task/T125-phase1-audit <abbrev>]` line for it",
+     "attempts": 3,
+     "plan_fix": "D-7163",
+     "plan_since": "2026-12-12T12:59:51Z",
+     "plan_base": "a38032b9cd5bdf2a7bcff64da89416cf1f25efac",
+     "plan_head": "6dc26ae3baaafa7f4bf9c14428f4bf2e5f495970",
+     "plan_then": "80153dac56c6d15aa2546e2669f494871716adb5e822b8f3c5f76d9d9d650155",
+     "plan_now": "142aba8ef8fac2b34f05150ba6c1085aff3d9937191a25789953a5c6524632ca"
     }
    ],
    "wip_used": true,
@@ -174560,7 +174573,7 @@
    }
   }
  },
- "updated_at": "2026-12-12T14:43:10Z",
+ "updated_at": "2026-12-12T14:54:16Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -174658,8 +174671,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e4b5e0f2761daa69678294a68ebb9a3016f0e11b",
- "starter": "actions",
+ "runner_sha": "6dc26ae3baaafa7f4bf9c14428f4bf2e5f495970",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "a2e3502b7a363e9964031db8fe2e1b17b9b5c688",
