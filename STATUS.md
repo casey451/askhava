@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-12T02:24:23Z by runner 9b81b47eadf6 (manual).
+Updated 2026-12-12T02:29:14Z by runner 74dd403f6d85 (actions).
 
 **Building: T549 in progress since 01:39Z; 862 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-12T02:24:23Z by runner 9b81b47eadf6 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 4: T549 claimed 01:39Z, lease until 04:54Z
 - **Week:** 21% used, 153.6M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:11Z, 13 min before this update
+- **Last run:** 02:24Z, 4 min before this update
 - **Keeper:** last ran 02:10Z, next wake 04:57Z
 
 ## Needs attention
 - BLOCKED T550: over budget: Worker hit budget: stop. Committed b112e7dbbe docs/audits/phase1-audit-part-2.md (P2-01..P2-14, no Critical/High; one Medium). prehandin and prehandin --ally not run. Not reviewed: message-log retention, inbox dedupe query, parts of intake/businesses/calls, job_texts consent race. Missing Ci E2e/Ally run IDs on audited SHA for D-7034.; split the task or fix the plan, then run `python3 -m runner --requeue T550 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+71 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+71 on DONE tasks); first: T549: stored context_pct 6% but it measures 10%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |

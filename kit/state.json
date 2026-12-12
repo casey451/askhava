@@ -84983,7 +84983,16 @@
      "attempt": 1,
      "note": "redo commit; done: none; next: amend; tests: not run; turns: 1"
     }
-   ]
+   ],
+   "reviewed_sha": "74dd403f6d8516a009638c061e05ea6b22384ce9",
+   "review_lease": {
+    "task": "T549",
+    "session": "actions-48913025334",
+    "expires": "2026-12-12T04:54:46Z",
+    "lane": "4"
+   },
+   "branch": "claude/task/T549-phase1-audit-money",
+   "head_check_since": null
   },
   {
    "id": "T550",
@@ -174149,7 +174158,7 @@
    }
   }
  },
- "updated_at": "2026-12-12T02:24:23Z",
+ "updated_at": "2026-12-12T02:29:14Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -174247,8 +174256,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "9b81b47eadf67dd06bf8632c39f8ae35c9aa17fe",
- "starter": "manual",
+ "runner_sha": "74dd403f6d8516a009638c061e05ea6b22384ce9",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "b3d450c3f5ae44e3b86365b4eb59f5ea397247aa",
