@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T12:56:38Z by runner a36e7c18ccd9 (actions).
+Updated 2026-12-12T12:57:57Z by runner a36e7c18ccd9 (actions).
 
-**Building: T125 in progress since 12:44Z; 864 of 982 done; week 23% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 12:57Z; 864 of 982 done; week 23% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 864 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T125 claimed 12:44Z, lease until 15:56Z
+- **Lane:** idle since 12:57Z (no task in progress)
 - **Week:** 23% used, 148.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:56Z, 0 min before this update
+- **Last run:** 12:57Z, 0 min before this update
 - **Keeper:** last ran 12:53Z, next wake 15:53Z
 
 ## Needs attention
@@ -18,7 +18,8 @@ Updated 2026-12-12T12:56:38Z by runner a36e7c18ccd9 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | BLOCKED | 1 | 11 min | 04:49Z | Worker hit budget: stop after committing docs/audits/phase1-audit.md (bec0a77b0e, 376 lines). Report: no Critical or Hig |
+| T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | QUEUED | 2 | 13 min | 12:57Z | review_missing on a36e7c18ccd9 (D-3728): not proven reviewed or worker-made / (b) 85cca0286b81 T125 review: P3-06 names  |
+| T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | BLOCKED | 1 | 11 min | 04:49Z |  |
 | T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | done | 3 | 53 min | 04:13Z | review_missing on 572c71c80bb0 (D-3728): not proven reviewed or worker-made / (b) 572c71c80bb0 T550 review: P2-17 fold m |
 | T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | QUEUED | 2 | 23 min | 03:09Z |  |
 | T549 | Fresh Opus audit, part 1 of 3: payments, picks, quotes, jobs | done | 1 | 49 min | 02:29Z |  |
@@ -80,7 +81,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T125 (lease until 2026-12-12T15:56:38Z)
 
 ## Last usage reading
-- {"task": "T125", "at": "2026-12-12T04:49:13Z", "cache_creation_input_tokens": 106267, "output_tokens": 26831, "input_tokens": 36, "cache_read_input_tokens": 1157858}
+- {"task": "T125", "at": "2026-12-12T12:57:56Z", "cache_read_input_tokens": 2440311, "output_tokens": 17955, "cache_creation_input_tokens": 173978, "input_tokens": 103}
