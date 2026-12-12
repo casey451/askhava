@@ -2,7 +2,7 @@
 id: T851-plan-gap
 title: T851: plan gap reported, blocked for a plan fix
 kind: blocked
-dispatched: 2026-12-11
+dispatched: 2026-12-12
 ---
 T851's worker reported that only a plan change can unblock it; the task is BLOCKED and is not retried on its unchanged prompt.
 
