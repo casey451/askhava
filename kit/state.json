@@ -85266,7 +85266,13 @@
     7154,
     7155
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-12T02:48:16Z",
+     "attempt": 2,
+     "note": "start; done: switched to branch, read prompt+WIP; next: audit gap areas; tests: not run; turns: 4"
+    }
+   ],
    "reason": null,
    "last_failure": "Worker hit budget: stop. Committed b112e7dbbe docs/audits/phase1-audit-part-2.md (P2-01..P2-14, no Critical/High; one Medium). prehandin and prehandin --ally not run. Not reviewed: message-log retention, inbox dedupe query, parts of intake/businesses/calls, job_texts consent race. Missing Ci E2e/Ally run IDs on audited SHA for D-7034.\nre-queued after plan fix D-7156: D-7156 (#2069, f3343bd): attempt budget 260 turns/16M tokens for the fan-out audit; resume WIP claude/wip/T550-a1 b112e7dbbe",
    "history": [
@@ -174204,7 +174210,7 @@
    }
   }
  },
- "updated_at": "2026-12-12T02:47:43Z",
+ "updated_at": "2026-12-12T02:48:16Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -174302,7 +174308,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "f3343bdf877d44faaf6a399dceb8b55801f4d1c8",
+ "runner_sha": "e571ca7f0e11b8dc1ce6bf69debd5d2ce812ffcd",
  "starter": "actions",
  "smoke_runs": [
   {
