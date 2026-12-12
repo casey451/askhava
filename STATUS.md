@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T00:57:21Z by runner baaf31eb498b (actions).
+Updated 2026-12-12T01:34:11Z by runner 9b81b47eadf6 (actions).
 
-**Idle since 00:21Z; 861 of 982 done; week 20% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 01:28Z; 862 of 982 done; week 20% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 861 of 982 build tasks (owner gates not counted)
+- **Tasks done:** 862 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 00:21Z (no task in progress)
+- **Lane:** idle since 01:28Z (no task in progress)
 - **Week:** 20% used, 156.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:57Z, 0 min before this update
+- **Last run:** 00:58Z, 35 min before this update
 - **Keeper:** last ran 00:57Z, next wake 06:37Z
 
 ## Needs attention
@@ -18,7 +18,7 @@ Updated 2026-12-12T00:57:21Z by runner baaf31eb498b (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T972 | Stage 5 scan-driven cleanup: server | MERGE_PENDING | 1 | 73 min | 00:21Z |  |
+| T972 | Stage 5 scan-driven cleanup: server | done | 1 | 73 min | 00:21Z |  |
 | T698 | Stage 5 scan-driven cleanup: the cross-shard, privacy and re | done | 1 | 82 min | 20:32Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | done | 4 | 65 min | 19:14Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
 | T971 | Stage 5 scan-driven cleanup: all app crates except server | done | 1 | 89 min | 17:54Z |  |
@@ -35,7 +35,7 @@ Updated 2026-12-12T00:57:21Z by runner baaf31eb498b (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 486 of 736 (66.0%) · partial 243 · unstarted 7
-**Tasks merged (throughput only):** 861 of 982
+**Tasks merged (throughput only):** 862 of 982
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 504 of 509 done
+- stage 5: 505 of 509 done
 - stage 6: 0 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
