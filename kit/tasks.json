@@ -36911,6 +36911,51 @@
    "acceptance": "`tests/test_check_doc_budgets.py` passes; `check_doc_budgets.py` and `check_decision_digest.py` run in smoke and `Ci` and pass on the branch (the digest check only on a branch that changes the digest or the pair file, D-4447; the gate's run, skip and fail cases pass in `tests/test_check_doc_budgets.py`); `check_doc_compaction.py` passes the archive moves; no archived hand-off is cited outside `docs/decisions.md` and the dated hand-offs; root `CLAUDE.md` is under 200 lines and names the digest; `gen_prompts.py --check` passes after regeneration."
   },
   {
+   "id": "T620",
+   "slug": "before-accounts-list",
+   "title": "validate_tasks (harness): a named list of Phase 2 tasks may run before the account checkpoint (D-7165)",
+   "goal": "Plan change D-7165 (Casey, December 12, 2026: \"I cant set up accounts right now. Build what you can until im ready\"). The account checkpoint T127 is WAITING_FOR_OWNER and `scripts/validate_tasks.py` `check_gate_order` (`:986-998`) requires every Phase 2 work task to have the account checkpoint as an ancestor, so a plan change cannot let stage-6 work that needs no vendor account run before \"accounts done\". Add one module constant `BEFORE_ACCOUNTS: frozenset[str]` with a comment naming D-7165, holding exactly these 20 task IDs: T236, T299, T394, T498, T499, T508, T511, T513, T537, T551, T552, T628, T632, T685, T975, T976, T977, T978, T980, T985. In `check_gate_order`, the \"Phase 2 task must come after the account checkpoint\" error is not raised for a task in `BEFORE_ACCOUNTS`; every other rule there, including \"Phase 2 task must finish before 'Finished'\" and the `must_follow` pairs, still applies to them. Add a check (in `check_gate_order` or a small helper it calls) that every ID in `BEFORE_ACCOUNTS` is in the graph, is a work task (type not gate) and is Phase 2, with an error naming the ID otherwise, so the list cannot hold a stale or Phase 1 entry. Keep functions under 50 lines. In `tests/test_validate_tasks.py`, next to `test_gate_order` (`:430`), add tests: a listed Phase 2 work task with no checkpoint ancestor gives no checkpoint-order error; an unlisted one still gives it; a listed ID missing from the graph, a listed gate and a listed Phase 1 task each give the new error (patch the constant with `monkeypatch` for the synthetic graphs). No existing assertion is removed or narrowed. This task does not change `kit/tasks.json`; the overseer's follow-up plan change drops T127 from the deps of T498, T537, T975, T976, T977, T978, T980 and T985 after this merges. Run `python3 -m pytest tests/test_validate_tasks.py -q` and `python3 scripts/validate_tasks.py` (must stay at 0 errors on main's graph), then `scripts/prehandin.sh --quick`.",
+   "type": "harness",
+   "phase": 0,
+   "stage": "checkpoint",
+   "module": null,
+   "deps": [
+    "T126"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "scripts/validate_tasks.py",
+    "tests/test_validate_tasks.py"
+   ],
+   "reads": [
+    "docs/code-docs.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-7165"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 80,
+    "context_pct": 15
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T620-before-accounts-list",
+   "prompt": "kit/prompts/T620.md",
+   "acceptance": "`BEFORE_ACCOUNTS` holds exactly the 20 IDs named in the goal; only the after-checkpoint error is waived for them; a stale, gate or Phase 1 entry in the list is an error; the new tests pass, no existing test assertion is removed or narrowed; `validate_tasks.py` reports 0 errors on main. Reviewer checks no other rule in `check_gate_order` was loosened."
+  },
+  {
    "id": "T127",
    "slug": "account-checkpoint",
    "title": "Account checkpoint: 'Your turn: set up accounts'",
