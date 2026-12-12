@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T04:17:36Z by runner 2301188c619b (actions).
+Updated 2026-12-12T04:29:51Z by runner 2301188c619b (actions).
 
-**Idle since 04:13Z; 863 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 04:26Z; 864 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 863 of 982 build tasks (owner gates not counted)
+- **Tasks done:** 864 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 04:13Z (no task in progress)
+- **Lane:** idle since 04:26Z (no task in progress)
 - **Week:** 21% used, 152.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:17Z, 0 min before this update
+- **Last run:** 04:18Z, 11 min before this update
 - **Keeper:** last ran 04:17Z, next wake 04:37Z
 
 ## Needs attention
@@ -18,7 +18,7 @@ Updated 2026-12-12T04:17:36Z by runner 2301188c619b (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | MERGE_PENDING | 3 | 53 min | 04:13Z | review_missing on 572c71c80bb0 (D-3728): not proven reviewed or worker-made / (b) 572c71c80bb0 T550 review: P2-17 fold m |
+| T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | done | 3 | 53 min | 04:13Z | review_missing on 572c71c80bb0 (D-3728): not proven reviewed or worker-made / (b) 572c71c80bb0 T550 review: P2-17 fold m |
 | T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | QUEUED | 2 | 23 min | 03:09Z |  |
 | T549 | Fresh Opus audit, part 1 of 3: payments, picks, quotes, jobs | done | 1 | 49 min | 02:29Z |  |
 | T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | BLOCKED | 1 | 10 min | 01:52Z |  |
@@ -38,7 +38,7 @@ Updated 2026-12-12T04:17:36Z by runner 2301188c619b (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
-**Tasks merged (throughput only):** 863 of 982
+**Tasks merged (throughput only):** 864 of 982
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -74,7 +74,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 506 of 509 done
+- stage 5: 507 of 509 done
 - stage 6: 0 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
