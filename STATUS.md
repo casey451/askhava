@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-12T15:46:58Z by runner 45930af0aeb7 (actions).
+Updated 2026-12-12T15:47:51Z by runner 45930af0aeb7 (actions).
 
-**Building: T125 in progress since 15:02Z; 864 of 982 done; week 24% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 15:46Z; 864 of 982 done; week 24% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 864 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T125 claimed 15:02Z, lease until 18:33Z
+- **Lane:** idle since 15:46Z (no task in progress)
 - **Week:** 24% used, 146.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 15:34Z, 12 min before this update
 - **Keeper:** last ran 14:43Z, next wake 20:23Z
@@ -18,7 +18,8 @@ Updated 2026-12-12T15:46:58Z by runner 45930af0aeb7 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | BLOCKED | 3 | 14 min | 13:14Z | review_missing on a36e7c18ccd9 (D-3728): not proven reviewed or worker-made / (b) 85cca0286b81 T125 review: P3-06 names  |
+| T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | MERGE_PENDING | 4 | 44 min | 15:46Z | review_missing on a36e7c18ccd9 (D-3728): not proven reviewed or worker-made / (b) 85cca0286b81 T125 review: P3-06 names  |
+| T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | BLOCKED | 3 | 14 min | 13:14Z |  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | QUEUED | 2 | 13 min | 12:57Z |  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | BLOCKED | 1 | 11 min | 04:49Z |  |
 | T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | done | 3 | 53 min | 04:13Z | review_missing on 572c71c80bb0 (D-3728): not proven reviewed or worker-made / (b) 572c71c80bb0 T550 review: P2-17 fold m |
@@ -79,7 +80,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T125 (lease until 2026-12-12T18:33:17Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T125", "at": "2026-12-12T13:14:23Z", "cache_read_input_tokens": 2417563, "input_tokens": 141, "cache_creation_input_tokens": 129318, "output_tokens": 20997}
+- {"task": "T125", "at": "2026-12-12T15:46:57Z", "output_tokens": 9075, "input_tokens": 61, "cache_read_input_tokens": 1045216, "cache_creation_input_tokens": 84018}
