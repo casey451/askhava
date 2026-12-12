@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-12T03:06:43Z by runner 0f55d90827f2 (actions).
+Updated 2026-12-12T03:06:52Z by runner 2301188c619b (actions).
 
 **Building: T550 in progress since 02:45Z; 863 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -13,7 +13,7 @@ Updated 2026-12-12T03:06:43Z by runner 0f55d90827f2 (actions).
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+71 on DONE tasks); first: T550: stored context_pct 6% but it measures 10%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+72 on DONE tasks); first: T125: stored context_pct 6% but it measures 10%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
