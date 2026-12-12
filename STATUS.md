@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T17:38:11Z by runner 98fd9b76f8e5 (actions).
+Updated 2026-12-12T18:10:31Z by runner 98fd9b76f8e5 (actions).
 
 **Building: T126 in progress since 17:14Z; 865 of 982 done; week 24% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 865 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T126 claimed 17:14Z, lease until 20:38Z
+- **Lane:** lane 1: T126 claimed 17:14Z, lease until 21:10Z
 - **Week:** 24% used, 146.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:35Z, 2 min before this update
+- **Last run:** 17:38Z, 31 min before this update
 - **Keeper:** last ran 17:06Z, next wake 17:26Z
 
 ## Needs attention
@@ -30,7 +30,6 @@ Updated 2026-12-12T17:38:11Z by runner 98fd9b76f8e5 (actions).
 | T972 | Stage 5 scan-driven cleanup: server | done | 1 | 73 min | 00:21Z |  |
 | T698 | Stage 5 scan-driven cleanup: the cross-shard, privacy and re | done | 1 | 82 min | 20:32Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | done | 4 | 65 min | 19:14Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
-| T971 | Stage 5 scan-driven cleanup: all app crates except server | done | 1 | 89 min | 17:54Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -81,7 +80,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T126 (lease until 2026-12-12T20:38:11Z)
+- T126 (lease until 2026-12-12T21:10:31Z)
 
 ## Last usage reading
 - {"task": "T126", "at": "2026-12-12T17:04:45Z", "output_tokens": 47132, "cache_read_input_tokens": 6303445, "cache_creation_input_tokens": 205891, "input_tokens": 241}
