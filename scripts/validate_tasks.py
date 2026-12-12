@@ -168,6 +168,11 @@ ALLOWED_SHARED = frozenset(
     | {f"tests/{layer}/sqlx.toml" for layer in TEST_CRATES}
 )
 JOURNEYS = ("J1", "J2", "J3", "J4")
+# Phase 2 work tasks needing no vendor account; they may run before the account checkpoint (D-7165)
+BEFORE_ACCOUNTS = frozenset(
+    {"T236", "T299", "T394", "T498", "T499", "T508", "T511", "T513", "T537", "T551"}
+    | {"T552", "T628", "T632", "T685", "T975", "T976", "T977", "T978", "T980", "T985"}
+)
 GATE_KINDS = (
     "account-checkpoint",
     "stage-0.5-go",
@@ -993,7 +998,8 @@ def check_gate_order(graph: Graph) -> list[str]:
         tid, is_work = task["id"], task["type"] != "gate"
         if task["phase"] == 1 and tid not in graph.ancestors[checkpoint]:
             errors.append(f"{where(task)}: Phase 1 task must finish before the account checkpoint")
-        if task["phase"] == 2 and is_work and checkpoint not in graph.ancestors[tid]:
+        waived = tid in BEFORE_ACCOUNTS
+        if task["phase"] == 2 and is_work and not waived and checkpoint not in graph.ancestors[tid]:
             errors.append(f"{where(task)}: Phase 2 task must come after the account checkpoint")
         if task["phase"] == 2 and is_work and tid not in graph.ancestors[finished]:
             errors.append(f"{where(task)}: Phase 2 task must finish before 'Finished'")
@@ -1010,7 +1016,18 @@ def check_gate_order(graph: Graph) -> list[str]:
     for later, earlier in must_follow:
         if kinds[earlier] not in graph.ancestors[kinds[later]]:
             errors.append(f"gate {later} must come after gate {earlier}")
-    return errors + check_gate_dependents(graph, kinds)
+    return errors + check_before_accounts(graph) + check_gate_dependents(graph, kinds)
+
+
+def check_before_accounts(graph: Graph) -> list[str]:
+    """Every BEFORE_ACCOUNTS entry is a Phase 2 work task in the graph (D-7165)."""
+    return [
+        f"{tid}: BEFORE_ACCOUNTS entry is not a Phase 2 work task in the graph (D-7165)"
+        for tid in sorted(BEFORE_ACCOUNTS)
+        if tid not in graph.by_id
+        or graph.by_id[tid]["type"] == "gate"
+        or graph.by_id[tid]["phase"] != 2
+    ]
 
 
 def check_gate_dependents(graph: Graph, kinds: dict[str, str]) -> list[str]:
