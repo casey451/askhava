@@ -27,6 +27,12 @@ def load_script() -> ModuleType:
 
 vt = load_script()
 
+
+@pytest.fixture(autouse=True)
+def no_before_accounts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fake graphs hold none of the real BEFORE_ACCOUNTS IDs (D-7165)."""
+    monkeypatch.setattr(vt, "BEFORE_ACCOUNTS", frozenset())
+
 OPUS = "claude-opus-5-5"
 SONNET = "claude-sonnet-5-5"
 HAIKU = "claude-haiku-5-5"
@@ -443,6 +449,36 @@ def test_phase_two_work_follows_the_checkpoint(tmp_path: Path) -> None:
     tasks = valid_tasks()
     task(tasks, "T004")["deps"] = ["T001"]
     assert_error(errors_for(tmp_path, tasks), "must come after the account checkpoint")
+
+
+def test_listed_phase_two_work_may_skip_the_checkpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(vt, "BEFORE_ACCOUNTS", frozenset({"T004"}))
+    tasks = valid_tasks()
+    task(tasks, "T004")["deps"] = ["T001"]
+    errors = errors_for(tmp_path, tasks)
+    assert not [e for e in errors if "after the account checkpoint" in e], errors
+    assert not [e for e in errors if "BEFORE_ACCOUNTS" in e], errors
+
+
+def test_unlisted_phase_two_work_still_follows_the_checkpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(vt, "BEFORE_ACCOUNTS", frozenset({"T011"}))
+    tasks = valid_tasks()
+    task(tasks, "T004")["deps"] = ["T001"]
+    assert_error(errors_for(tmp_path, tasks), "T004 (fake-sandbox): Phase 2 task must come after")
+
+
+@pytest.mark.parametrize("tid", ["T999", "T003", "T001"])  # missing, gate, Phase 1
+def test_before_accounts_entry_must_be_phase_two_work(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tid: str
+) -> None:
+    monkeypatch.setattr(vt, "BEFORE_ACCOUNTS", frozenset({tid, "T004"}))
+    errors = errors_for(tmp_path, valid_tasks())
+    assert_error(errors, f"{tid}: BEFORE_ACCOUNTS entry is not a Phase 2 work task")
+    assert not [e for e in errors if e.startswith("T004: BEFORE_ACCOUNTS")], errors
 
 
 def test_phase_one_work_precedes_the_checkpoint(tmp_path: Path) -> None:
