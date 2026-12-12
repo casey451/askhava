@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-12T03:59:50Z by runner 3bbbbac51af8 (actions).
+Updated 2026-12-12T04:13:31Z by runner 3bbbbac51af8 (actions).
 
 **Building: T550 in progress since 03:20Z; 863 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-12T03:59:50Z by runner 3bbbbac51af8 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T550 claimed 03:20Z, lease until 06:59Z
 - **Week:** 21% used, 152.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:36Z, 23 min before this update
+- **Last run:** 04:00Z, 12 min before this update
 - **Keeper:** last ran 03:11Z, next wake 03:31Z
 
 ## Needs attention
@@ -30,7 +30,6 @@ Updated 2026-12-12T03:59:50Z by runner 3bbbbac51af8 (actions).
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | check_failed | 3 | 65 min | 08:09Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 2 | 29 min | 06:50Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 1 | 45 min | 06:09Z |  |
-| T968 | Privacy sentinel: full J2 journey | done | 5 | 56 min | 04:08Z | PLAN GAP: outside ownership: tests/e2e/j2_full.ts / tests/e2e/j2_full.ts:108,393,447 belongs to T851/T970/T960, not T968 |
 
 ### Plan and harness merges on main
 - none
