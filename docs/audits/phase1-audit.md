@@ -374,3 +374,5 @@ Bounded review (D-3891); non-test Rust in this group is about 78,500 lines (`por
 ### Budget note
 
 The runner answered `budget: stop` (16,061,881 tokens, subagent use counted, D-7156) after the reads above, so this part was written and committed without the local unit-test run or the prehand-in scripts. Attempt 2 (D-7162, December 12, 2026) added no audit scope: it corrected P3-06 (it named a test that does not guard the bullet) and ran `bash scripts/prehandin.sh` (exit 0, `prehandin: green`) and `bash scripts/prehandin.sh --ally` (exit 0, `green (not needed)`: this report changes no rendered page). Static checks, not runtime proof.
+
+December 12, 2026 (attempt 4, D-7163): `main` moved past part 3's base `66cf7a7334` by `a38032b9cd` (D-7162), `e4b5e0f276` (hand-off) and `6dc26ae3ba` (D-7163), which change only `docs/decisions.md`, `docs/handoff/2026-12-12-1205.md`, `kit/plan.lock`, `kit/prompts/T125.md` and `kit/tasks.json`; the `app/` (`552f66ae`), `migrations/`, `tests/` and `docs/spec/` trees are unchanged, so no re-audit. P3-06 names no guarding test, and the two tests it cites are recorded as not guarding the bullet.
