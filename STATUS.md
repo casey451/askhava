@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T23:39:34Z by runner 2aa80aa3ecb7 (actions).
+Updated 2026-12-12T23:40:25Z by runner 2aa80aa3ecb7 (actions).
 
-**Building: T620 in progress since 22:46Z; 866 of 983 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 23:39Z; 866 of 983 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 866 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T620 claimed 22:46Z, lease until 02:08Z
+- **Lane:** idle since 23:39Z (no task in progress)
 - **Week:** 25% used, 144.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:09Z, 30 min before this update
+- **Last run:** 23:09Z, 31 min before this update
 - **Keeper:** last ran 21:59Z, next wake 22:19Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-12T23:39:34Z by runner 2aa80aa3ecb7 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T620 | validate_tasks (harness): a named list of Phase 2 tasks may  | MERGE_PENDING | 1 | 52 min | 23:39Z |  |
 | T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | proof_missing | 2 | 62 min | 18:16Z | runner smoke red on 212ab420a3d7 (bash scripts/smoke.sh, D-3530): / test td_ai_32_a_bad_field_keeps_the_values ... ok /  |
 | T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | QUEUED | 1 | 53 min | 17:04Z |  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | done | 4 | 44 min | 15:46Z | review_missing on a36e7c18ccd9 (D-3728): not proven reviewed or worker-made / (b) 85cca0286b81 T125 review: P3-06 names  |
@@ -80,7 +81,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T620 (lease until 2026-12-13T02:08:21Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T126", "at": "2026-12-12T18:16:38Z", "cache_read_input_tokens": 5050976, "output_tokens": 37579, "cache_creation_input_tokens": 184274, "input_tokens": 210}
+- {"task": "T620", "at": "2026-12-12T23:39:33Z", "output_tokens": 26612, "cache_creation_input_tokens": 141766, "input_tokens": 110, "cache_read_input_tokens": 1388626}
