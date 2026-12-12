@@ -1,24 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-12T18:21:22Z by runner ede375d70611 (actions).
+Updated 2026-12-12T18:32:50Z by runner ede375d70611 (actions).
 
-**Idle since 18:16Z; 865 of 982 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 18:28Z; 865 of 982 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 865 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 18:16Z (no task in progress)
+- **Lane:** idle since 18:28Z (no task in progress)
 - **Week:** 25% used, 146.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:20Z, 0 min before this update
+- **Last run:** 18:22Z, 10 min before this update
 - **Keeper:** last ran 18:21Z, next wake 18:41Z
 
 ## Needs attention
+- BLOCKED T126: stage proof missing
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 7 problem(s) on tasks still to run (+74 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | MERGE_PENDING | 2 | 62 min | 18:16Z | runner smoke red on 212ab420a3d7 (bash scripts/smoke.sh, D-3530): / test td_ai_32_a_bad_field_keeps_the_values ... ok /  |
+| T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | proof_missing | 2 | 62 min | 18:16Z | runner smoke red on 212ab420a3d7 (bash scripts/smoke.sh, D-3530): / test td_ai_32_a_bad_field_keeps_the_values ... ok /  |
 | T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | QUEUED | 1 | 53 min | 17:04Z |  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | done | 4 | 44 min | 15:46Z | review_missing on a36e7c18ccd9 (D-3728): not proven reviewed or worker-made / (b) 85cca0286b81 T125 review: P3-06 names  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | BLOCKED | 3 | 14 min | 13:14Z |  |
