@@ -1,20 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-12T04:31:44Z by runner 2301188c619b (actions).
+Updated 2026-12-12T04:38:25Z by runner 66cf7a733432 (actions).
 
-**Idle since 04:26Z; 864 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T125 in progress since 04:38Z; 864 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 864 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 04:26Z (no task in progress)
+- **Lane:** lane 2: T125 claimed 04:38Z, lease until 07:38Z
 - **Week:** 21% used, 152.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:31Z, 0 min before this update
+- **Last run:** 04:32Z, 5 min before this update
 - **Keeper:** last ran 04:31Z, next wake 04:51Z
 
 ## Needs attention
-- PLAN GAP T125 (since 2026-12-12T04:29:47Z, no attempt used; a plan change fixes it): T125: dependency T550 is DONE but its owned file docs/audits/phase1-audit-part-2.md is not on main
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 7 problem(s) on tasks still to run (+72 on DONE tasks); first: T125: stored context_pct 6% but it measures 10%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+73 on DONE tasks); first: T125: stored context_pct 6% but it measures 13%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -67,7 +66,7 @@ Updated 2026-12-12T04:31:44Z by runner 2301188c619b (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-12T03:10:15Z (week)): week: 42.0M used, 152.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-25T16:08:53Z.
+- Pacing (session_reading 2026-12-12T04:30:45Z (week)): week: 42.0M used, 152.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-25T17:52:35Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -83,6 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T125 (lease until 2026-12-12T07:38:06Z)
 
 ## Last usage reading
 - {"task": "T550", "at": "2026-12-12T04:13:30Z", "input_tokens": 202, "cache_read_input_tokens": 9343703, "cache_creation_input_tokens": 183785, "output_tokens": 44261}
