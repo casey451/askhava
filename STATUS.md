@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T18:16:40Z by runner 98fd9b76f8e5 (actions).
+Updated 2026-12-12T18:17:37Z by runner 98fd9b76f8e5 (actions).
 
-**Building: T126 in progress since 17:14Z; 865 of 982 done; week 24% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 18:16Z; 865 of 982 done; week 24% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 865 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T126 claimed 17:14Z, lease until 21:10Z
+- **Lane:** idle since 18:16Z (no task in progress)
 - **Week:** 24% used, 146.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:11Z, 5 min before this update
+- **Last run:** 18:11Z, 6 min before this update
 - **Keeper:** last ran 17:06Z, next wake 17:26Z
 
 ## Needs attention
@@ -18,7 +18,8 @@ Updated 2026-12-12T18:16:40Z by runner 98fd9b76f8e5 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | QUEUED | 1 | 53 min | 17:04Z | runner smoke red on 212ab420a3d7 (bash scripts/smoke.sh, D-3530): / test td_ai_32_a_bad_field_keeps_the_values ... ok /  |
+| T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | MERGE_PENDING | 2 | 62 min | 18:16Z | runner smoke red on 212ab420a3d7 (bash scripts/smoke.sh, D-3530): / test td_ai_32_a_bad_field_keeps_the_values ... ok /  |
+| T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | QUEUED | 1 | 53 min | 17:04Z |  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | done | 4 | 44 min | 15:46Z | review_missing on a36e7c18ccd9 (D-3728): not proven reviewed or worker-made / (b) 85cca0286b81 T125 review: P3-06 names  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | BLOCKED | 3 | 14 min | 13:14Z |  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | QUEUED | 2 | 13 min | 12:57Z |  |
@@ -80,7 +81,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T126 (lease until 2026-12-12T21:10:31Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T126", "at": "2026-12-12T17:04:45Z", "output_tokens": 47132, "cache_read_input_tokens": 6303445, "cache_creation_input_tokens": 205891, "input_tokens": 241}
+- {"task": "T126", "at": "2026-12-12T18:16:38Z", "cache_read_input_tokens": 5050976, "output_tokens": 37579, "cache_creation_input_tokens": 184274, "input_tokens": 210}
