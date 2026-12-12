@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T05:22:04Z by runner 66cf7a733432 (manual).
+Updated 2026-12-12T11:28:17Z by runner 66cf7a733432 (actions).
 
-**Idle since 04:49Z; 864 of 982 done; week 22% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 04:49Z; 864 of 982 done; week 23% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 864 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 04:49Z (no task in progress)
-- **Week:** 22% used, 152.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:59Z, 22 min before this update
+- **Week:** 23% used, 152.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 11:28Z, 0 min before this update
 - **Keeper:** last ran 04:58Z, next wake 10:38Z
 
 ## Needs attention
@@ -30,9 +30,6 @@ Updated 2026-12-12T05:22:04Z by runner 66cf7a733432 (manual).
 | T971 | Stage 5 scan-driven cleanup: all app crates except server | done | 1 | 89 min | 17:54Z |  |
 | T855 | j1_full and j1_j2_web_email: wait for the worker before the  | done | 1 | 49 min | 15:14Z |  |
 | T809 | English /request shows the English consent first, the Spanis | done | 4 | 58 min | 15:12Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
-| T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | check_failed | 3 | 65 min | 08:09Z |  |
-| T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 2 | 29 min | 06:50Z |  |
-| T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | QUEUED | 1 | 45 min | 06:09Z |  |
 
 ### Plan and harness merges on main
 - none
