@@ -1,25 +1,26 @@
 # Ask Hava build status
 
-Updated 2026-12-12T03:08:17Z by runner 2301188c619b (actions).
+Updated 2026-12-12T03:09:09Z by runner 572c71c80bb0 (actions).
 
-**Building: T550 in progress since 02:45Z; 863 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 03:09Z; 863 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 863 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T550 claimed 02:45Z, lease until 06:05Z
+- **Lane:** idle since 03:09Z (no task in progress)
 - **Week:** 21% used, 152.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:07Z, 0 min before this update
+- **Last run:** 03:08Z, 0 min before this update
 - **Keeper:** last ran 03:07Z, next wake 06:08Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 7 problem(s) on tasks still to run (+72 on DONE tasks); first: T125: stored context_pct 6% but it measures 10%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+71 on DONE tasks); first: T550: stored context_pct 6% but it measures 10%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | QUEUED | 2 | 23 min | 03:09Z | review_missing on 572c71c80bb0 (D-3728): not proven reviewed or worker-made / (b) 572c71c80bb0 T550 review: P2-17 fold m |
 | T549 | Fresh Opus audit, part 1 of 3: payments, picks, quotes, jobs | done | 1 | 49 min | 02:29Z |  |
-| T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | BLOCKED | 1 | 10 min | 01:52Z | Worker hit budget: stop. Committed b112e7dbbe docs/audits/phase1-audit-part-2.md (P2-01..P2-14, no Critical/High; one Me |
+| T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | BLOCKED | 1 | 10 min | 01:52Z |  |
 | T972 | Stage 5 scan-driven cleanup: server | done | 1 | 73 min | 00:21Z |  |
 | T698 | Stage 5 scan-driven cleanup: the cross-shard, privacy and re | done | 1 | 82 min | 20:32Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | done | 4 | 65 min | 19:14Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
@@ -80,7 +81,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T550 (lease until 2026-12-12T06:05:51Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T549", "at": "2026-12-12T02:29:12Z", "input_tokens": 180, "output_tokens": 36496, "cache_creation_input_tokens": 214159, "cache_read_input_tokens": 7211669}
+- {"task": "T550", "at": "2026-12-12T03:09:07Z", "input_tokens": 169, "cache_read_input_tokens": 3957642, "output_tokens": 30651, "cache_creation_input_tokens": 178545}
