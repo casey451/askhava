@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T23:42:16Z by runner fc5d9befaf94 (actions).
+Updated 2026-12-12T23:52:16Z by runner fc5d9befaf94 (actions).
 
-**Idle since 23:39Z; 866 of 983 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 23:51Z; 867 of 983 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 866 of 983 build tasks (owner gates not counted)
+- **Tasks done:** 867 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 23:39Z (no task in progress)
+- **Lane:** idle since 23:51Z (no task in progress)
 - **Week:** 25% used, 144.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:42Z, 0 min before this update
+- **Last run:** 23:42Z, 9 min before this update
 - **Keeper:** last ran 23:42Z, next wake 00:02Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-12T23:42:16Z by runner fc5d9befaf94 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T620 | validate_tasks (harness): a named list of Phase 2 tasks may  | MERGE_PENDING | 1 | 52 min | 23:39Z |  |
+| T620 | validate_tasks (harness): a named list of Phase 2 tasks may  | done | 1 | 52 min | 23:39Z |  |
 | T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | proof_missing | 2 | 62 min | 18:16Z | runner smoke red on 212ab420a3d7 (bash scripts/smoke.sh, D-3530): / test td_ai_32_a_bad_field_keeps_the_values ... ok /  |
 | T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | QUEUED | 1 | 53 min | 17:04Z |  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | done | 4 | 44 min | 15:46Z | review_missing on a36e7c18ccd9 (D-3728): not proven reviewed or worker-made / (b) 85cca0286b81 T125 review: P3-06 names  |
@@ -38,7 +38,7 @@ Updated 2026-12-12T23:42:16Z by runner fc5d9befaf94 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
-**Tasks merged (throughput only):** 866 of 983
+**Tasks merged (throughput only):** 867 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -77,7 +77,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 5: 509 of 509 done
 - stage 6: 0 of 121 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 0 of 2 done
+- stage checkpoint: 1 of 2 done
 - stage kit: 14 of 15 done
 
 ## Running
