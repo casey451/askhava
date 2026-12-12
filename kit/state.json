@@ -28295,7 +28295,13 @@
     7160,
     7161
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-12T12:48:12Z",
+     "attempt": 2,
+     "note": "hand-in; done: prehandin green, prehandin --ally green (not needed); next: hand in; tests: no Rust changed, smoke left to runner; turns: 6"
+    }
+   ],
    "reason": null,
    "last_failure": "Worker hit budget: stop after committing docs/audits/phase1-audit.md (bec0a77b0e, 376 lines). Report: no Critical or High; 5 Medium, 38 Low. Not run: cargo tests for the group, scripts/prehandin.sh, scripts/prehandin.sh --ally. Remaining: run prehandin checks, then review.\nre-queued after plan fix D-7162: D-7162 (#2073, a38032b): resume finished report WIP claude/wip/T125-a1 bec0a77b0e; no audit fan-out; prehandin + review only",
    "history": [
@@ -174486,7 +174492,7 @@
    }
   }
  },
- "updated_at": "2026-12-12T12:47:13Z",
+ "updated_at": "2026-12-12T12:48:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -174584,7 +174590,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "66cf7a7334329d2b479d3c1c2f31bca011c45300",
+ "runner_sha": "ca8c1bbfda76b26d93c5ed6607af0928f3fc1075",
  "starter": "actions",
  "smoke_runs": [
   {
