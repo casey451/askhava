@@ -28281,13 +28281,13 @@
     "T550",
     "T769"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "phase1-audit",
    "type": "audit",
    "stage": "5",
-   "attempt_started_at": "2026-12-12T04:38:06Z",
-   "lane": "2",
+   "attempt_started_at": "2026-12-12T12:44:55Z",
+   "lane": "3",
    "decision_ids": [
     7157,
     7158,
@@ -28295,23 +28295,7 @@
     7160,
     7161
    ],
-   "progress": [
-    {
-     "at": "2026-12-12T04:39:34Z",
-     "attempt": 1,
-     "note": "start; done: read prompt, switched branch; next: plan files, read parts; tests: not run; turns: 3"
-    },
-    {
-     "at": "2026-12-12T04:46:03Z",
-     "attempt": 1,
-     "note": "part3 audit; done: 5 subagent crate/a11y reports, checks run; next: verify, write report; tests: scripts 5/5 exit 0; turns: 14"
-    },
-    {
-     "at": "2026-12-12T04:48:22Z",
-     "attempt": 1,
-     "note": "worker returned; done: audit report committed; next: after; tests: not run; turns: 1"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "Worker hit budget: stop after committing docs/audits/phase1-audit.md (bec0a77b0e, 376 lines). Report: no Critical or High; 5 Medium, 38 Low. Not run: cargo tests for the group, scripts/prehandin.sh, scripts/prehandin.sh --ally. Remaining: run prehandin checks, then review.\nre-queued after plan fix D-7162: D-7162 (#2073, a38032b): resume finished report WIP claude/wip/T125-a1 bec0a77b0e; no audit fan-out; prehandin + review only",
    "history": [
@@ -163687,7 +163671,7 @@
    "input_tokens": 36,
    "cache_read_input_tokens": 1157858
   },
-  "source": "session_reading 2026-12-12T04:30:45Z (week)",
+  "source": "session_reading 2026-12-12T11:28:16Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -174502,7 +174486,7 @@
    }
   }
  },
- "updated_at": "2026-12-12T12:03:21Z",
+ "updated_at": "2026-12-12T12:45:24Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -174600,25 +174584,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "a38032b9cd5bdf2a7bcff64da89416cf1f25efac",
- "starter": "manual",
+ "runner_sha": "66cf7a7334329d2b479d3c1c2f31bca011c45300",
+ "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "1cd3051f7bf1a13ae9c392d598fa7141e6341c55",
-   "ok": true,
-   "at": "2026-12-10T23:57:01Z",
-   "why": "start routine (ancestry reuse of be992c565909, 2026-12-10T19:51:12Z)",
-   "reused": "2026-12-10T19:51:12Z",
-   "base": "be992c565909fd90574644d4752698ae04ca9127"
-  },
-  {
-   "sha": "770664e03482586b1a8a64ca154ff368278ddfc5",
-   "ok": false,
-   "at": "2026-12-11T02:23:31Z",
-   "why": "start routine (pre-session)",
-   "seconds": 2100,
-   "timed_out": true
-  },
   {
    "sha": "770664e03482586b1a8a64ca154ff368278ddfc5",
    "ok": true,
@@ -174759,24 +174727,39 @@
    "why": "start routine (ancestry reuse of 9732ab9fbddb, 2026-12-11T23:07:39Z)",
    "reused": "2026-12-11T23:07:39Z",
    "base": "9732ab9fbddb443957601d79e4880f21a39b2f28"
+  },
+  {
+   "sha": "66cf7a7334329d2b479d3c1c2f31bca011c45300",
+   "ok": true,
+   "at": "2026-12-12T12:44:28Z",
+   "why": "start routine (pre-session, ancestor of a38032b9cd5b)",
+   "seconds": 1704
+  },
+  {
+   "sha": "a38032b9cd5bdf2a7bcff64da89416cf1f25efac",
+   "ok": true,
+   "at": "2026-12-12T12:44:55Z",
+   "why": "start routine (ancestry reuse of 66cf7a733432, 2026-12-12T12:44:28Z)",
+   "reused": "2026-12-12T12:44:28Z",
+   "base": "66cf7a7334329d2b479d3c1c2f31bca011c45300"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T125 estimated 534k tokens (calibrated); week has 152.0M left (no five-hour budget, D-3056) (session_reading 2026-12-12T04:30:45Z (week)); claimed",
-  "at": "2026-12-12T04:38:06Z",
+  "last": "T125 estimated 534k tokens (calibrated); week has 148.0M left (no five-hour budget, D-3056) (session_reading 2026-12-12T11:28:16Z (week)); claimed",
+  "at": "2026-12-12T12:44:55Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 42000000,
+    "used": 46000000,
     "budget": 194000000,
-    "left": 152000000,
+    "left": 148000000,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   },
   "remaining_estimate": 375576230,
-  "projected_finish": "2026-12-25T17:52:35Z"
+  "projected_finish": "2026-12-26T01:59:24Z"
  },
  "main_red_history": [
   {

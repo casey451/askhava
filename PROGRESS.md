@@ -17857,3 +17857,4 @@
 - 2026-12-12T11:28:17Z runner 66cf7a733432 (actions): {}
 - 2026-12-12T11:29:29Z runner 66cf7a733432 (actions): {}
 - 2026-12-12T12:03:21Z runner a38032b9cd5b (manual): {"T125": "BLOCKED -> QUEUED"}
+- 2026-12-12T12:45:24Z runner 66cf7a733432 (actions): {"T125": "QUEUED -> IN_PROGRESS"}; T125 estimated 534k tokens (calibrated); week has 148.0M left (no five-hour budget, D-3056) (session_reading 2026-12-12T11:28:16Z (week)); claimed
