@@ -23,18 +23,18 @@ use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use crate::business_portal::not_found;
 use askhava_adapters::api::EmailAdapter;
 use askhava_core::api::{Clock, Settings, SystemClock};
 use askhava_intake::api::{Admission, Key, Limit, admit};
 use askhava_messaging::api::MailboxCodeSender;
 use askhava_portals::api::{
     ADDRESS_CHANGE_ROUTE, ADDRESS_CONFIRM_ROUTE, ADDRESS_REQUEST_ROUTE, AddressChangeError,
-    AddressKind, AddressScreen, BACKUP_REMOVE_ROUTE, BUSINESS_HOME_ROUTE, BUSINESS_STEP_UP_ROUTE,
-    BusinessPrincipal, CODE_SENDS_PER_IP, CODE_TRIES_PER_IP, CookieJar, CsrfField, CsrfForm,
-    SecurityEvent, SecurityEventKind, WebSecurity, address_change_page, admit_security_event,
-    business_principal, confirm_address_change, csrf_token, no_store, record_security_event,
-    refuse_cross_site, remove_backup_address, request_address_change, security_event_client,
-    signed_out,
+    AddressKind, AddressScreen, BACKUP_REMOVE_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal,
+    CODE_SENDS_PER_IP, CODE_TRIES_PER_IP, CookieJar, CsrfField, CsrfForm, SecurityEvent,
+    SecurityEventKind, WebSecurity, address_change_page, admit_security_event, business_principal,
+    confirm_address_change, csrf_token, no_store, record_security_event, refuse_cross_site,
+    remove_backup_address, request_address_change, security_event_client, signed_out,
 };
 use askhava_privacy::api::Vault;
 use axum::Router;
@@ -188,17 +188,6 @@ fn failed(what: &'static str) -> Response {
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
 
-/// SEC-019: the business portal's one not-found answer; it never says why.
-fn not_found() -> Response {
-    let page = format!(
-        "<!doctype html><html lang=\"en\"><head><title>Page not found</title></head><body><main>\
-         <h1>We can't find that page</h1><p>The link may be old, or it may be for a different \
-         business account. <a href=\"{BUSINESS_HOME_ROUTE}\">Go to your business home</a>.</p>\
-         </main></body></html>"
-    );
-    (StatusCode::NOT_FOUND, Html(page)).into_response()
-}
-
 /// SEC-004: the signed-in business person, else the signed-out answer.
 async fn signed_in(state: &Served, jar: &CookieJar) -> Result<BusinessPrincipal, Box<Response>> {
     let Ok(mut db) = state.pool.acquire().await else {
@@ -244,7 +233,7 @@ async fn refused(
             }
         }
         AddressChangeError::NotFound => {
-            denied(state, (ip, route), who).await;
+            denied(&state.pool, state.clock.now(), (ip, route), who).await;
             not_found()
         }
         AddressChangeError::Database => failed("address change"),
@@ -252,9 +241,15 @@ async fn refused(
     }
 }
 
-/// SEC-048: one `authz_denied` event for `who` on `route`, under the per-client cap.
-async fn denied(state: &Served, (ip, route): (IpAddr, &str), who: &BusinessPrincipal) {
-    let now = state.clock.now();
+/// SEC-048: one `authz_denied` event for `who` on `route` at `now`, under the per-client cap; a
+/// failure to record is logged once and never changes the answer. Also the guarded changes' one
+/// refusal record (`business_guarded_changes`).
+pub(crate) async fn denied(
+    pool: &PgPool,
+    now: Timestamp,
+    (ip, route): (IpAddr, &str),
+    who: &BusinessPrincipal,
+) {
     if !admit_security_event(SecurityEventKind::AuthzDenied, ip, route, now) {
         return;
     }
@@ -264,7 +259,7 @@ async fn denied(state: &Served, (ip, route): (IpAddr, &str), who: &BusinessPrinc
         request_id: None,
         actor_ref: Some(who.member()),
     };
-    let recorded = match state.pool.acquire().await {
+    let recorded = match pool.acquire().await {
         Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
         Err(_) => false,
     };

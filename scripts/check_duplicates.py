@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import re
-import sys
 from pathlib import Path
 
 from check_rust_rules import split_views
@@ -66,6 +65,55 @@ KEEP: tuple[tuple[frozenset[str], str], ...] = (
         frozenset({"app/privacy/src/conversation_email.rs record", "app/privacy/src/update_email.rs record"}),
         "each audits under its own SUBJECT (privacy.conversation_email, privacy.update_email), so a row "
         "names the vault table its ID is in (PRIV-003, PRIV-028)",
+    ),
+    (
+        frozenset(
+            {
+                "app/server/src/business_portal.rs get",
+                "app/server/src/help_forms.rs get",
+                "app/server/src/owner_portal.rs get",
+                "app/server/src/phone_approval.rs get",
+            }
+        ),
+        "accessors of four different vault holders (Self is PortalVault, FormVault, OwnerVault, PhoneVault)",
+    ),
+    (
+        frozenset(
+            {
+                "app/server/src/address_changes.rs signed_in",
+                "app/server/src/business_guarded_changes.rs signed_in",
+                "app/server/src/business_settings_routes.rs signed_in",
+                "app/server/src/business_step_up.rs signed_in",
+                "app/server/src/phone_approval.rs signed_in",
+                "app/server/src/text_consent.rs signed_in",
+            }
+        ),
+        (
+            "session code (SEC-004): each reads its own route state (Served, Guarded, Settings, StepUp, Phones, "
+            "Texts) and answers with its own file's signed_out and failed, whose log lines name the route"
+        ),
+    ),
+    (
+        frozenset({"app/server/src/cant_take_route.rs signed_in", "app/server/src/job_page_route.rs signed_in"}),
+        (
+            "session code (SEC-004, SEC-024): each reads its own Served and records through its own "
+            "denied_event and failed, whose log lines name the page"
+        ),
+    ),
+    (
+        frozenset(
+            {"app/server/src/address_changes.rs try_from", "app/server/src/business_guarded_changes.rs try_from"}
+        ),
+        (
+            "TryFrom for two different Posted types: address changes' holds an address and a code, so it has "
+            "no Debug (R6); the guarded changes' derives Debug"
+        ),
+    ),
+    (
+        frozenset(
+            {"app/server/src/business_guarded_changes.rs see_other", "app/server/src/phone_approval.rs see_other"}
+        ),
+        "each falls back to its own file's failed, whose log line names the route (guarded change, phone approval)",
     ),
 )
 

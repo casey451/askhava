@@ -27,9 +27,9 @@ use askhava_businesses::api::{
 };
 use askhava_core::api::{Clock, SystemClock};
 use askhava_portals::api::{
-    APPROVE_PHONE_ROUTE, BUSINESS_HOME_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal, CookieJar,
-    CsrfField, CsrfForm, PHONES_ROUTE, PhonesNote, REJECT_PHONE_ROUTE, SecurityEvent,
-    SecurityEventKind, SensitiveChange, ShownPhone, StepUpError, WebSecurity, admit_security_event,
+    APPROVE_PHONE_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal, CookieJar, CsrfField, CsrfForm,
+    PHONES_ROUTE, PhonesNote, REJECT_PHONE_ROUTE, SecurityEvent, SecurityEventKind,
+    SensitiveChange, ShownPhone, StepUpError, WebSecurity, admit_security_event,
     business_principal, csrf_token, no_store, phone_approval_page, posted_phone,
     record_security_event, refuse_cross_site, require_step_up, security_event_client, signed_out,
 };
@@ -44,6 +44,7 @@ use axum::routing::{get, post};
 use secrecy::ExposeSecret;
 use sqlx::PgPool;
 
+use crate::business_portal::not_found;
 use crate::inbound_text::Webhooks;
 
 /// Where the members' addresses are read: `main`'s vault, the webhooks' (the same keys), or none.
@@ -120,17 +121,6 @@ async fn note_client(mut request: Request, next: Next) -> Response {
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "phone approval failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
-}
-
-/// SEC-019: the business portal's one not-found answer; it never says why.
-fn not_found() -> Response {
-    let page = format!(
-        "<!doctype html><html lang=\"en\"><head><title>Page not found</title></head><body><main>\
-         <h1>We can't find that page</h1><p>The link may be old, or it may be for a different \
-         business account. <a href=\"{BUSINESS_HOME_ROUTE}\">Go to your business home</a>.</p>\
-         </main></body></html>"
-    );
-    (StatusCode::NOT_FOUND, Html(page)).into_response()
 }
 
 /// A 303 to `path`.
