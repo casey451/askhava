@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-12T12:59:00Z by runner a36e7c18ccd9 (actions).
+Updated 2026-12-12T13:00:05Z by runner 66cf7a733432 (actions).
 
-**Idle since 12:57Z; 864 of 982 done; week 23% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T125 in progress since 12:59Z; 864 of 982 done; week 23% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 864 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 12:57Z (no task in progress)
+- **Lane:** lane 2: T125 claimed 12:59Z, lease until 15:59Z
 - **Week:** 23% used, 148.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:58Z, 0 min before this update
+- **Last run:** 12:59Z, 0 min before this update
 - **Keeper:** last ran 12:53Z, next wake 15:53Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+73 on DONE tasks); first: T125: stored context_pct 13% but it measures 21%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+73 on DONE tasks); first: T125: stored context_pct 6% but it measures 13%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -65,7 +65,7 @@ Updated 2026-12-12T12:59:00Z by runner a36e7c18ccd9 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-12T11:28:16Z (week)): week: 46.0M used, 148.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-26T01:59:24Z.
+- Pacing (session_reading 2026-12-12T12:58:59Z (week)): week: 46.0M used, 148.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-26T02:14:20Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -81,6 +81,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T125 (lease until 2026-12-12T15:59:51Z)
 
 ## Last usage reading
 - {"task": "T125", "at": "2026-12-12T12:57:56Z", "cache_read_input_tokens": 2440311, "output_tokens": 17955, "cache_creation_input_tokens": 173978, "input_tokens": 103}
