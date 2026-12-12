@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-12T21:07:43Z by runner e8bdf7235757 (actions).
+Updated 2026-12-12T21:56:41Z by runner fc5d9befaf94 (actions).
 
 **Idle since 18:28Z; 866 of 983 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,12 @@ Updated 2026-12-12T21:07:43Z by runner e8bdf7235757 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 18:28Z (no task in progress)
 - **Week:** 25% used, 146.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:07Z, 0 min before this update
+- **Last run:** 21:08Z, 48 min before this update
 - **Keeper:** last ran 21:07Z, next wake 02:47Z
 
 ## Needs attention
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T620 (since 2026-12-12T21:05:42Z, no attempt used; a plan change fixes it): T620: prompt kit/prompts/T620.md is missing; run scripts/gen_prompts.py; T620: branch claude/task/T620-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - Strict plan check red: 7 problem(s) on tasks still to run (+74 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
@@ -38,7 +37,7 @@ Updated 2026-12-12T21:07:43Z by runner e8bdf7235757 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
-**Tasks merged (throughput only):** 866 of 982
+**Tasks merged (throughput only):** 866 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|

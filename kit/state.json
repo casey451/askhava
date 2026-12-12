@@ -163982,14 +163982,7 @@
    "attempts": 0,
    "slug": "before-accounts-list",
    "type": "harness",
-   "stage": "checkpoint",
-   "plan_gap": {
-    "at": "2026-12-12T21:05:42Z",
-    "problems": [
-     "T620: prompt kit/prompts/T620.md is missing; run scripts/gen_prompts.py",
-     "T620: branch claude/task/T620-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
-    ]
-   }
+   "stage": "checkpoint"
   }
  ],
  "owner_waits": [],
@@ -174865,7 +174858,7 @@
    }
   }
  },
- "updated_at": "2026-12-12T21:07:43Z",
+ "updated_at": "2026-12-12T21:56:41Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -174963,16 +174956,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e8bdf72357576cc42785a8696bfc8ed00cc09496",
+ "runner_sha": "fc5d9befaf94d66d19e19bf6dfaded32f59880c2",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "196be096bce454adde3fe614fe983b334c6f82b9",
-   "ok": true,
-   "at": "2026-12-11T14:13:17Z",
-   "why": "start routine (pre-session, ancestor of b958ea0de1c9)",
-   "seconds": 1518
-  },
   {
    "sha": "b958ea0de1c941ee5ab494a6fd586d97b99015d5",
    "ok": true,
@@ -175122,6 +175108,14 @@
    "why": "start routine (ancestry reuse of 66cf7a733432, 2026-12-12T12:44:28Z)",
    "reused": "2026-12-12T12:44:28Z",
    "base": "66cf7a7334329d2b479d3c1c2f31bca011c45300"
+  },
+  {
+   "sha": "fc5d9befaf94d66d19e19bf6dfaded32f59880c2",
+   "ok": false,
+   "at": "2026-12-12T21:56:39Z",
+   "why": "start routine (pre-session)",
+   "seconds": 2100,
+   "timed_out": true
   }
  ],
  "main_red": null,
