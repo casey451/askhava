@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-12T16:06:46Z by runner 6dc26ae3baaa (actions).
+Updated 2026-12-12T16:07:47Z by runner 6dc26ae3baaa (actions).
 
 **Idle since 16:00Z; 865 of 982 done; week 24% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-12T16:06:46Z by runner 6dc26ae3baaa (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 16:00Z (no task in progress)
 - **Week:** 24% used, 146.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:06Z, 0 min before this update
-- **Keeper:** last ran 15:51Z, next wake 16:11Z
+- **Last run:** 16:07Z, 0 min before this update
+- **Keeper:** last ran 16:07Z, next wake 21:47Z
 
 ## Needs attention
 - PLAN GAP T126 (since 2026-12-12T16:05:45Z, no attempt used; a plan change fixes it): T126: dependency T125 is DONE but its owned file docs/audits/phase1-audit.md is not on main
