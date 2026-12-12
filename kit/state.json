@@ -28842,7 +28842,7 @@
     "T413",
     "T636"
    ],
-   "status": "BLOCKED",
+   "status": "DONE",
    "attempts": 1,
    "slug": "cleanup-stage5",
    "type": "cleanup",
@@ -29006,7 +29006,7 @@
     "why": "auto-merge on #2077 (gh pr merge)",
     "head": "98fd9b76f8e52f4a9aa73ff0d789f6467cf6a103"
    },
-   "reason": "stage proof missing",
+   "reason": null,
    "merged_sha": "4db9706ebaf2c2bf67ca67468a1a786829014a39",
    "merged_at": "2026-12-12T18:28:00Z",
    "files": [
@@ -174847,7 +174847,7 @@
    }
   }
  },
- "updated_at": "2026-12-12T18:56:38Z",
+ "updated_at": "2026-12-12T19:21:07Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -174946,7 +174946,7 @@
   ]
  },
  "runner_sha": "4db9706ebaf2c2bf67ca67468a1a786829014a39",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "196be096bce454adde3fe614fe983b334c6f82b9",

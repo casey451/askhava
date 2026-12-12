@@ -1,18 +1,17 @@
 # Ask Hava build status
 
-Updated 2026-12-12T18:56:38Z by runner 4db9706ebaf2 (manual).
+Updated 2026-12-12T19:21:07Z by runner 4db9706ebaf2 (actions).
 
-**Idle since 18:28Z; 865 of 982 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 18:28Z; 866 of 982 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 865 of 982 build tasks (owner gates not counted)
-- **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
+- **Tasks done:** 866 of 982 build tasks (owner gates not counted)
+- **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 18:28Z (no task in progress)
 - **Week:** 25% used, 146.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:42Z, 14 min before this update
+- **Last run:** 18:57Z, 23 min before this update
 - **Keeper:** last ran 18:41Z, next wake 00:21Z
 
 ## Needs attention
-- BLOCKED T126: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 7 problem(s) on tasks still to run (+74 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
@@ -31,7 +30,6 @@ Updated 2026-12-12T18:56:38Z by runner 4db9706ebaf2 (manual).
 | T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | BLOCKED | 1 | 10 min | 01:52Z |  |
 | T972 | Stage 5 scan-driven cleanup: server | done | 1 | 73 min | 00:21Z |  |
 | T698 | Stage 5 scan-driven cleanup: the cross-shard, privacy and re | done | 1 | 82 min | 20:32Z |  |
-| T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | done | 4 | 65 min | 19:14Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
 
 ### Plan and harness merges on main
 - none
@@ -39,7 +37,7 @@ Updated 2026-12-12T18:56:38Z by runner 4db9706ebaf2 (manual).
 ## Progress (requirements verified)
 
 **Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
-**Tasks merged (throughput only):** 865 of 982
+**Tasks merged (throughput only):** 866 of 982
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -75,7 +73,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 508 of 509 done
+- stage 5: 509 of 509 done
 - stage 6: 0 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
