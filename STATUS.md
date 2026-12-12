@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T00:21:10Z by runner 4a161daac52f (actions).
+Updated 2026-12-12T00:21:59Z by runner 4a161daac52f (actions).
 
-**Building: T972 in progress since 23:08Z; 861 of 982 done; week 20% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 00:21Z; 861 of 982 done; week 20% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 861 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 4: T972 claimed 23:08Z, lease until 02:46Z
+- **Lane:** idle since 00:21Z (no task in progress)
 - **Week:** 20% used, 156.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:46Z, 34 min before this update
+- **Last run:** 23:46Z, 35 min before this update
 - **Keeper:** last ran 23:28Z, next wake 02:28Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-12T00:21:10Z by runner 4a161daac52f (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T972 | Stage 5 scan-driven cleanup: server | MERGE_PENDING | 1 | 73 min | 00:21Z |  |
 | T698 | Stage 5 scan-driven cleanup: the cross-shard, privacy and re | done | 1 | 82 min | 20:32Z |  |
 | T120 | Sentinel test: J1 to J4 leave no contact detail outside the  | done | 4 | 65 min | 19:14Z | Reviewer after the findings round, head 2330cf778addcc6ad27d47c6c833d76bd1cf8a11, ended FINDINGS: / - tests/e2e/sentinel |
 | T971 | Stage 5 scan-driven cleanup: all app crates except server | done | 1 | 89 min | 17:54Z |  |
@@ -79,7 +80,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 4: T972 (lease until 2026-12-12T02:46:11Z)
 
 ## Last usage reading
-- {"task": "T698", "at": "2026-12-11T20:32:21Z", "cache_read_input_tokens": 5209718, "cache_creation_input_tokens": 131911, "output_tokens": 36790, "input_tokens": 154}
+- {"task": "T972", "at": "2026-12-12T00:21:09Z", "cache_creation_input_tokens": 140088, "output_tokens": 34254, "cache_read_input_tokens": 4413709, "input_tokens": 133}
