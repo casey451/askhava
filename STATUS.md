@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-12T13:00:10Z by runner 66cf7a733432 (actions).
+Updated 2026-12-12T13:01:04Z by runner 66cf7a733432 (actions).
 
 **Building: T125 in progress since 12:59Z; 864 of 982 done; week 23% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-12T13:00:10Z by runner 66cf7a733432 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T125 claimed 12:59Z, lease until 15:59Z
 - **Week:** 23% used, 148.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:59Z, 0 min before this update
-- **Keeper:** last ran 12:53Z, next wake 15:53Z
+- **Last run:** 13:00Z, 0 min before this update
+- **Keeper:** last ran 12:59Z, next wake 13:19Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
