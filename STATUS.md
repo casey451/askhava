@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-12T04:29:51Z by runner 2301188c619b (actions).
+Updated 2026-12-12T04:30:34Z by runner 2301188c619b (actions).
 
 **Idle since 04:26Z; 864 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,10 +8,11 @@ Updated 2026-12-12T04:29:51Z by runner 2301188c619b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 04:26Z (no task in progress)
 - **Week:** 21% used, 152.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:18Z, 11 min before this update
+- **Last run:** 04:18Z, 12 min before this update
 - **Keeper:** last ran 04:17Z, next wake 04:37Z
 
 ## Needs attention
+- PLAN GAP T125 (since 2026-12-12T04:29:47Z, no attempt used; a plan change fixes it): T125: dependency T550 is DONE but its owned file docs/audits/phase1-audit-part-2.md is not on main
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 7 problem(s) on tasks still to run (+72 on DONE tasks); first: T125: stored context_pct 6% but it measures 10%; regenerate
 
