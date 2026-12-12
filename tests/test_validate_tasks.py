@@ -26,6 +26,7 @@ def load_script() -> ModuleType:
 
 
 vt = load_script()
+REAL_BEFORE_ACCOUNTS = vt.BEFORE_ACCOUNTS
 
 
 @pytest.fixture(autouse=True)
@@ -210,7 +211,9 @@ def test_valid_graph_passes(tmp_path: Path) -> None:
     assert report.td_entries == 1
 
 
-def test_real_task_graph_passes() -> None:
+def test_real_task_graph_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(vt, "BEFORE_ACCOUNTS", REAL_BEFORE_ACCOUNTS)  # real list on the real graph (D-7170)
+    assert vt.BEFORE_ACCOUNTS
     report = vt.run(REPO_ROOT)
     assert report.errors == []
     assert len(report.tasks) >= 80
@@ -469,6 +472,17 @@ def test_unlisted_phase_two_work_still_follows_the_checkpoint(
     tasks = valid_tasks()
     task(tasks, "T004")["deps"] = ["T001"]
     assert_error(errors_for(tmp_path, tasks), "T004 (fake-sandbox): Phase 2 task must come after")
+
+
+def test_listed_phase_two_work_must_still_finish_before_finished(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(vt, "BEFORE_ACCOUNTS", frozenset({"T010"}))
+    tasks = valid_tasks()
+    tasks.append(make_task("T010", "fake-early", phase=2, stage="6", deps=["T001"], requirements=["TST-001"]))
+    errors = errors_for(tmp_path, tasks)
+    assert_error(errors, "T010 (fake-early): Phase 2 task must finish before 'Finished'")
+    assert not [e for e in errors if "after the account checkpoint" in e], errors
 
 
 @pytest.mark.parametrize("tid", ["T999", "T003", "T001"])  # missing, gate, Phase 1
