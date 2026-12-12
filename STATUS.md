@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-12T03:23:50Z by runner 2301188c619b (actions).
+Updated 2026-12-12T03:29:14Z by runner 2301188c619b (actions).
 
 **Building: T550 in progress since 03:20Z; 863 of 982 done; week 21% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 863 of 982 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T550 claimed 03:20Z, lease until 06:23Z
+- **Lane:** lane 1: T550 claimed 03:20Z, lease until 06:28Z
 - **Week:** 21% used, 152.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:22Z, 1 min before this update
+- **Last run:** 03:25Z, 4 min before this update
 - **Keeper:** last ran 03:11Z, next wake 03:31Z
 
 ## Needs attention
@@ -37,7 +37,7 @@ Updated 2026-12-12T03:23:50Z by runner 2301188c619b (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 486 of 736 (66.0%) · partial 243 · unstarted 7
+**Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
 **Tasks merged (throughput only):** 863 of 982
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -54,13 +54,13 @@ Updated 2026-12-12T03:23:50Z by runner 2301188c619b (actions).
 | lifecycle | 27 | 1 | 0 | 28 |
 | messaging | 32 | 13 | 0 | 45 |
 | ops-recovery | 31 | 22 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
+| privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 32 | 24 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 27 | 26 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
-| website | 28 | 2 | 0 | 30 |
+| website | 30 | 0 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
@@ -81,7 +81,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T550 (lease until 2026-12-12T06:23:50Z)
+- T550 (lease until 2026-12-12T06:28:35Z)
 
 ## Last usage reading
 - {"task": "T550", "at": "2026-12-12T03:09:07Z", "input_tokens": 169, "cache_read_input_tokens": 3957642, "output_tokens": 30651, "cache_creation_input_tokens": 178545}
