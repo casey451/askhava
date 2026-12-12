@@ -174847,7 +174847,7 @@
    }
   }
  },
- "updated_at": "2026-12-12T18:41:30Z",
+ "updated_at": "2026-12-12T18:56:38Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -174946,7 +174946,7 @@
   ]
  },
  "runner_sha": "4db9706ebaf2c2bf67ca67468a1a786829014a39",
- "starter": "actions",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "196be096bce454adde3fe614fe983b334c6f82b9",
@@ -175262,6 +175262,11 @@
    "main_sha": "b7a09cb3f8285b6c855a1a3d80979d055e1fc704",
    "by": "runner",
    "at": "2026-11-16T12:21:19Z"
+  },
+  "5": {
+   "evidence": "Stage 5 exit row (docs/build-readiness.md:42) checked by the overseer on main 4db9706ebaf2 (T126's merge, #2077), Dec 12 2026. All 509 stage-5 tasks DONE but T126 (merged; awaits this proof). J1/J2 full (T222 DONE), J3, J4 and the full E2e green: ci run 49009004348 (E2e, Lint and slow tests, Coverage, Checks, Python all success) on T126's reviewed head 98fd9b76f8e5, whose tree the squash 4db9706 equals; nightly-main 48919434987 green on 9b81b47 (every job: ci, twin, a11y, named_mutants, stripe_ips). Ally at 320/768/1280: a11y run 49009004293 success on 98fd9b76f8e5. check_legal_docs.py (Errors: 0), check_copy.py (0 problems), check_ai_smell.py (0 hits): exit 0 on 4db9706. Twin chaos: docs/audits/twin-chaos-phase1.md (T126, on ede375d, app/migrations/tests/twin identical to 9b81b47): 99 problems, 0 not in twin/chaos_baseline.json. Fresh Opus audit: docs/audits/phase1-audit.md (T549, T550, T125): 0 Critical, 0 High, 5 Medium, 38 Low. Handover drafts T111, T112, T113, T117, T122, T123 DONE. Requirements: scripts/progress.py with runner/proof.py owned_up_to('5') over kit-state and kit/nightly.json (9b81b47, success): 489 of 489 owned only by stage-5-or-earlier tasks verified.",
+   "main_sha": "4db9706ebaf2c2bf67ca67468a1a786829014a39",
+   "at": "2026-12-12T18:56:38Z"
   }
  },
  "keeper": {
