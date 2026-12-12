@@ -28281,7 +28281,7 @@
     "T550",
     "T769"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "phase1-audit",
    "type": "audit",
@@ -28312,8 +28312,8 @@
      "note": "worker returned; done: audit report committed; next: after; tests: not run; turns: 1"
     }
    ],
-   "reason": "over budget: Worker hit budget: stop after committing docs/audits/phase1-audit.md (bec0a77b0e, 376 lines). Report: no Critical or High; 5 Medium, 38 Low. Not run: cargo tests for the group, scripts/prehandin.sh, scripts/prehandin.sh --ally. Remaining: run prehandin checks, then review.; split the task or fix the plan, then run `python3 -m runner --requeue T125 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Worker hit budget: stop after committing docs/audits/phase1-audit.md (bec0a77b0e, 376 lines). Report: no Critical or High; 5 Medium, 38 Low. Not run: cargo tests for the group, scripts/prehandin.sh, scripts/prehandin.sh --ally. Remaining: run prehandin checks, then review.",
+   "reason": null,
+   "last_failure": "Worker hit budget: stop after committing docs/audits/phase1-audit.md (bec0a77b0e, 376 lines). Report: no Critical or High; 5 Medium, 38 Low. Not run: cargo tests for the group, scripts/prehandin.sh, scripts/prehandin.sh --ally. Remaining: run prehandin checks, then review.\nre-queued after plan fix D-7162: D-7162 (#2073, a38032b): resume finished report WIP claude/wip/T125-a1 bec0a77b0e; no audit fan-out; prehandin + review only",
    "history": [
     {
      "attempt": 1,
@@ -28346,7 +28346,22 @@
     "attempt": 1,
     "kind": "blocked",
     "at": "2026-12-12T04:49:43Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-12T12:03:21Z",
+     "reason": "D-7162 (#2073, a38032b): resume finished report WIP claude/wip/T125-a1 bec0a77b0e; no audit fan-out; prehandin + review only",
+     "by": "manual-f0972ee4d598",
+     "was": "over budget: Worker hit budget: stop after committing docs/audits/phase1-audit.md (bec0a77b0e, 376 lines). Report: no Critical or High; 5 Medium, 38 Low. Not run: cargo tests for the group, scripts/prehandin.sh, scripts/prehandin.sh --ally. Remaining: run prehandin checks, then review.; split the task or fix the plan, then run `python3 -m runner --requeue T125 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 1,
+     "plan_fix": "D-7162",
+     "plan_since": "2026-12-12T04:38:06Z",
+     "plan_base": "66cf7a7334329d2b479d3c1c2f31bca011c45300",
+     "plan_head": "a38032b9cd5bdf2a7bcff64da89416cf1f25efac",
+     "plan_then": "629f4afa871afea0a89850abd6ea1eddbe01a50fec1dddc5a419b2db8a4f6e78",
+     "plan_now": "80153dac56c6d15aa2546e2669f494871716adb5e822b8f3c5f76d9d9d650155"
+    }
+   ]
   },
   {
    "id": "T126",
@@ -174487,7 +174502,7 @@
    }
   }
  },
- "updated_at": "2026-12-12T11:29:29Z",
+ "updated_at": "2026-12-12T12:03:21Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -174585,8 +174600,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "66cf7a7334329d2b479d3c1c2f31bca011c45300",
- "starter": "actions",
+ "runner_sha": "a38032b9cd5bdf2a7bcff64da89416cf1f25efac",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "1cd3051f7bf1a13ae9c392d598fa7141e6341c55",
