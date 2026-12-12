@@ -369,8 +369,8 @@ Bounded review (D-3891); non-test Rust in this group is about 78,500 lines (`por
 - `ops`: `alerts.rs`, `digest_rows.rs`, `scorecard_inputs.rs`, `volume_check.rs`, `status_banner.rs`.
 - `recovery`: `restore.rs:260-696`, `service.rs`, `models.rs`, `replay.rs:170-325`.
 - `migrations/`: trigger bodies (`0139`, `0157`, `0175`, `0202`, `0204`), effective grants of pre-`0110` tables beyond `schema_grants.rs`, vault column encryption (`0036`), purge DELETE grants.
-- Not run: `cargo test` for this group, `scripts/prehandin.sh` and `--ally` (budget stop, below).
+- Not run: `cargo test` for this group (budget stop, below); `scripts/smoke.sh` is run by the runner on the hand-in head.
 
 ### Budget note
 
-The runner answered `budget: stop` (16,061,881 tokens, subagent use counted, D-7156) after the reads above, so this part was written and committed without the local unit-test run or the prehand-in scripts.
+The runner answered `budget: stop` (16,061,881 tokens, subagent use counted, D-7156) after the reads above, so this part was written and committed without the local unit-test run or the prehand-in scripts. Attempt 2 (D-7162, December 12, 2026) added no audit scope: it corrected P3-06 (it named a test that does not guard the bullet) and ran `bash scripts/prehandin.sh` (exit 0, `prehandin: green`) and `bash scripts/prehandin.sh --ally` (exit 0, `green (not needed)`: this report changes no rendered page). Static checks, not runtime proof.
