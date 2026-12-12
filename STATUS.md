@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-12T13:17:54Z by runner 66cf7a733432 (actions).
+Updated 2026-12-12T13:47:52Z by runner a38032b9cd5b (actions).
 
 **Idle since 13:14Z; 864 of 982 done; week 24% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-12-12T13:17:54Z by runner 66cf7a733432 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 13:14Z (no task in progress)
 - **Week:** 24% used, 148.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:17Z, 0 min before this update
+- **Last run:** 13:47Z, 0 min before this update
 - **Keeper:** last ran 13:17Z, next wake 13:37Z
 
 ## Needs attention
 - BLOCKED T125: review_missing on ceb981a3cadf (D-3728): not proven reviewed or worker-made
 (b) 3fc0de612ad5 T125: P3-01 names the real action-links route test path (review): no --worker-agent transcript holds Git's `[claude/task/T125-phase1-audit <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 7 problem(s) on tasks still to run (+73 on DONE tasks); first: T125: stored context_pct 6% but it measures 13%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+73 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
