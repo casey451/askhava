@@ -8,12 +8,12 @@
   "named_mutants": "success",
   "stripe_ips": "success"
  },
- "started_at": "2026-12-11T02:38:13Z",
- "ran_at": "2026-12-11T03:29:39Z",
- "sha": "770664e03482586b1a8a64ca154ff368278ddfc5",
+ "started_at": "2026-12-12T02:29:02Z",
+ "ran_at": "2026-12-12T03:28:55Z",
+ "sha": "9b81b47eadf67dd06bf8632c39f8ae35c9aa17fe",
  "last_green": {
-  "sha": "770664e03482586b1a8a64ca154ff368278ddfc5",
-  "ran_at": "2026-12-11T03:29:39Z"
+  "sha": "9b81b47eadf67dd06bf8632c39f8ae35c9aa17fe",
+  "ran_at": "2026-12-12T03:28:55Z"
  },
  "failures_since_green": 0
 }
