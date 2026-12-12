@@ -25,13 +25,13 @@ Moved here verbatim from `docs/architecture.md` (D-6022), whose index lists ever
 | tower / tower-http (`set-header`, `limit`, `fs`, `trace`, `request-id`, `timeout`, `catch-panic`, `sensitive-headers`, `compression-gzip`, `compression-br`) | 0.5.3 / 0.7.1 | MIT | Middleware: headers, body limits, static files, tracing, request IDs, timeouts, panic capture (D-481), gzip and Brotli for the site stylesheet and mark only (D-5357) |
 | askama | 0.16.1 (2026-09-04) | MIT OR Apache-2.0 | Compile-time HTML templates, autoescaped |
 | pulldown-cmark | 0.13.6 (2026-10-30) | MIT | Renders the legal documents once at start-up from `include_str!` of each file (`app/site/src/legal_pages.rs`, T221, D-491, D-3878, D-4070); 0.13.6 for RUSTSEC-2026-0414 and RUSTSEC-2026-0433 (D-4031) |
-| serde / serde_json | 1.0.229 / 1.0.154 | MIT OR Apache-2.0 | Parsing with `deny_unknown_fields` |
+| serde / serde_json | 1.0.230 / 1.0.157 | MIT OR Apache-2.0 | Parsing with `deny_unknown_fields`; serde 1.0.230 because 1.0.229 was yanked (D-6954), serde_json 1.0.157 for RUSTSEC-2026-0649 (D-6820) |
 | serde-saphyr | 2.0.0 (2026-10-13) | MIT OR Apache-2.0 | Reading the catalog YAML (`serde_yaml` is unmaintained) |
 | sqlx (`default-features = false`; `postgres`, `runtime-tokio`, `tls-rustls-aws-lc-rs`, `macros`, `migrate`, `uuid`, `json`, `sqlx-toml`) | 0.9.0 (2026-05-21) | MIT OR Apache-2.0 | Postgres pool, compile-checked queries, migrations; the aws-lc-rs provider so sqlx and reqwest share one rustls provider, installed as the process default first thing in both binaries (D-481) |
 | jiff-sqlx | 0.2.0 (2026-05-26) | Unlicense OR MIT | `timestamptz` columns as jiff types in `query!` through each crate's `sqlx.toml` `[macros.type-overrides]` `'TIMESTAMPTZ' = "jiff_sqlx::Timestamp"` (uppercase key; sqlx has no jiff feature, D-481, D-488) |
 | unicode-normalization | 0.1.24 | MIT OR Apache-2.0 | The scrubber's NFKC fold before the plain-code patterns run (AI-020, T023; D-491); `ai`'s same fold before the AI-021 screen (T024, D-814) |
 | rustls (`default-features = false`; `aws_lc_rs`, `std`) | 0.23.46 | Apache-2.0 OR ISC OR MIT | `CryptoProvider::install_default()` at the top of both binaries; the one provider sqlx and reqwest share (D-488) |
-| askama_web (`axum-0.8`) | 0.16.0 | MIT OR Apache-2.0 | Askama templates as axum responses (`askama_axum` is discontinued, D-481) |
+| askama_web (`axum-0.8`) | 0.16.0 | MIT OR Apache-2.0 | Pinned in the workspace `Cargo.toml` for Askama templates as axum responses (`askama_axum` is discontinued, D-481), but no crate depends on it, so it is not in `Cargo.lock` (T126 report) |
 | reqwest (`default-features = false`; `rustls`, `json`, `form`) | 0.13.5 (2026-09-08) | MIT OR Apache-2.0 | Every vendor API client |
 | hmac / sha1 / sha2 | 0.13.0 / 0.11.0 / 0.11.1 | MIT OR Apache-2.0 | Webhook signatures (Twilio HMAC-SHA1, Stripe and Svix HMAC-SHA256), derived IDs, blind index |
 | aes-gcm | 0.11.1 (2026-08-21) | Apache-2.0 OR MIT | Vault field encryption (PRIV-002) |
