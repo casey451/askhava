@@ -23,21 +23,21 @@ use std::io;
 use std::net::IpAddr;
 use std::sync::Arc;
 
+use crate::action_links::member_code_to;
+use crate::business_portal::not_found;
 use askhava_adapters::api::{TwilioConfig, twilio_clients};
-use askhava_businesses::api::{members, sign_in_lines};
+use askhava_businesses::api::members;
 use askhava_core::api::{Clock, Environment, Settings, SystemClock};
 use askhava_intake::api::Admission;
 use askhava_portals::api::{
-    BUSINESS_HOME_ROUTE, BUSINESS_STEP_UP_CHECK_ROUTE, BUSINESS_STEP_UP_ROUTE,
-    BUSINESS_STEP_UP_SEND_ROUTE, BusinessPrincipal, BusinessStepUpScreen, CodeAddress, CodeFuture,
-    CodeTo, CookieJar, CsrfField, CsrfForm, PortalsError, ReturnPath, ShownMember, StepUpCodes,
-    TEAM_ROUTE, VERIFY_DAILY_THRESHOLD, WebSecurity, admit_code_send, admit_code_try,
-    business_principal, business_step_up_page, check_step_up_code, csrf_token, may_see_team,
-    no_store, refuse_cross_site, security_event_client, send_step_up_code, signed_out, team_page,
+    BUSINESS_STEP_UP_CHECK_ROUTE, BUSINESS_STEP_UP_ROUTE, BUSINESS_STEP_UP_SEND_ROUTE,
+    BusinessPrincipal, BusinessStepUpScreen, CodeAddress, CodeFuture, CodeTo, CookieJar, CsrfField,
+    CsrfForm, PortalsError, ReturnPath, ShownMember, StepUpCodes, TEAM_ROUTE,
+    VERIFY_DAILY_THRESHOLD, WebSecurity, admit_code_send, admit_code_try, business_principal,
+    business_step_up_page, check_step_up_code, csrf_token, may_see_team, no_store,
+    refuse_cross_site, security_event_client, send_step_up_code, signed_out, team_page,
 };
-use askhava_privacy::api::{
-    BusinessContactError, BusinessPurpose, Vault, read_business_mailbox, read_staff_phone,
-};
+use askhava_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use axum::Router;
 use axum::extract::{Extension, FromRef, Query, Request, State};
 use axum::http::StatusCode;
@@ -281,17 +281,6 @@ async fn check(
     }
 }
 
-/// SEC-019: the business portal's one not-found answer; it never says why.
-fn not_found() -> Response {
-    let page = format!(
-        "<!doctype html><html lang=\"en\"><head><title>Page not found</title></head><body><main>\
-         <h1>We can't find that page</h1><p>The link may be old, or it may be for a different \
-         business account. <a href=\"{BUSINESS_HOME_ROUTE}\">Go to your business home</a>.</p>\
-         </main></body></html>"
-    );
-    (StatusCode::NOT_FOUND, Html(page)).into_response()
-}
-
 /// BIZ-023: the business's current members, owner first, each with their sign-in address read
 /// under `AccountEmail`; `None` with no vault or an address the vault no longer holds.
 async fn team_members(state: &StepUp, business: Uuid) -> Result<Vec<ShownMember>, ()> {
@@ -343,36 +332,12 @@ pub struct MemberStepUpAddress {
     vault: Option<Arc<Vault>>,
 }
 
-impl MemberStepUpAddress {
-    /// SEC-004: where `member`'s step-up code goes.
-    async fn find(
-        &self,
-        db: &mut sqlx::PgConnection,
-        member: Uuid,
-    ) -> Result<CodeTo, PortalsError> {
-        let lines = sign_in_lines(db, member).await;
-        let lines = lines.map_err(|_| PortalsError::Database)?;
-        let lines = lines.ok_or(PortalsError::Database)?;
-        let vault = self.vault.as_deref().ok_or(PortalsError::Database)?;
-        let purpose = BusinessPurpose::SignInCode;
-        let to = match lines.texting_lines.first() {
-            Some(line) => read_staff_phone(db, vault, purpose, *line)
-                .await
-                .map(CodeTo::Phone),
-            None => read_business_mailbox(db, vault, purpose, lines.mailbox)
-                .await
-                .map(CodeTo::Email),
-        };
-        to.map_err(|_| PortalsError::Database)
-    }
-}
-
 impl CodeAddress for MemberStepUpAddress {
     fn code_to<'a>(
         &'a self,
         db: &'a mut sqlx::PgConnection,
         member: Uuid,
     ) -> CodeFuture<'a, Result<CodeTo, PortalsError>> {
-        Box::pin(self.find(db, member))
+        Box::pin(member_code_to(db, self.vault.as_deref(), member))
     }
 }

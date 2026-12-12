@@ -30,16 +30,17 @@
 
 use std::sync::Arc;
 
+use crate::business_portal::not_found;
 use askhava_core::api::{Clock, IdSecret, SystemClock};
 use askhava_jobs::api::job_number;
 use askhava_picks::api::accepted_pick;
 use askhava_portals::api::RequestSite as Site;
 use askhava_portals::api::{
-    BUSINESS_HOME_ROUTE, BusinessPrincipal, ButtonForm, CookieJar, CsrfForm, JOB_RELEASE_ROUTE,
-    JobPageLinks, Need, NotAFitChoice, OwnQuote, QuoteControls, SESSION_COOKIE, SecurityEvent,
-    SecurityEventKind, WebSecurity, admit_security_event, business_principal, csrf_token,
-    job_details_page_choice, no_store, not_a_fit_action, note_request_site, record_security_event,
-    refuse_cross_site, signed_out,
+    BusinessPrincipal, ButtonForm, CookieJar, CsrfForm, JOB_RELEASE_ROUTE, JobPageLinks, Need,
+    NotAFitChoice, OwnQuote, QuoteControls, SESSION_COOKIE, SecurityEvent, SecurityEventKind,
+    WebSecurity, admit_security_event, business_principal, csrf_token, job_details_page_choice,
+    no_store, not_a_fit_action, note_request_site, record_security_event, refuse_cross_site,
+    signed_out,
 };
 use askhava_privacy::api::{issue_link, photo_path};
 use askhava_quotes::api::{
@@ -129,18 +130,6 @@ pub fn routes(pool: PgPool, id_secret: Option<&SecretString>) -> Router {
         .with_state(state)
         .layer(from_fn(no_store))
         .layer(from_fn_with_state(security, refuse_cross_site))
-}
-
-/// SEC-019: the one not-found answer, the same for every refusal, unknown or malformed `{j}`, as
-/// the business portal's; it never says which, and links to the portal home.
-fn not_found() -> Response {
-    let page = format!(
-        "<!doctype html><html lang=\"en\"><head><title>Page not found</title></head><body><main>\
-         <h1>We can't find that page</h1><p>The link may be old, or it may be for a different \
-         business account. <a href=\"{BUSINESS_HOME_ROUTE}\">Go to your business home</a>.</p>\
-         </main></body></html>"
-    );
-    (StatusCode::NOT_FOUND, Html(page)).into_response()
 }
 
 /// A failed read or render: a bare 500, logged once here without values (R5).

@@ -17,21 +17,22 @@ use std::marker::PhantomData;
 use std::net::IpAddr;
 use std::sync::Arc;
 
+use crate::address_changes::denied;
+use crate::business_portal::not_found;
 use askhava_businesses::api::Roles;
 use askhava_core::api::{Clock, SystemClock};
 use askhava_portals::api::{
     BILLING_ROUTE, BUSINESS_HOME_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal, CookieJar,
-    CsrfField, CsrfForm, FEE_LIMIT_ROUTE, GuardedChangeError, SecurityEvent, SecurityEventKind,
-    TEAM_REMOVE_ROUTE, TEAM_ROLE_ROUTE, WebSecurity, admit_security_event, business_principal,
-    change_monthly_limit, change_team_role, no_store, record_security_event, refuse_cross_site,
-    remove_team_member, security_event_client, signed_out,
+    CsrfField, CsrfForm, FEE_LIMIT_ROUTE, GuardedChangeError, TEAM_REMOVE_ROUTE, TEAM_ROLE_ROUTE,
+    WebSecurity, business_principal, change_monthly_limit, change_team_role, no_store,
+    refuse_cross_site, remove_team_member, security_event_client, signed_out,
 };
 use axum::Router;
 use axum::extract::{Extension, FromRef, Request, State};
 use axum::http::header::LOCATION;
 use axum::http::{HeaderValue, StatusCode};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
-use axum::response::{Html, IntoResponse, Response};
+use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -86,17 +87,6 @@ fn failed(what: &'static str) -> Response {
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
 
-/// SEC-019: the business portal's one not-found answer; it never says why.
-fn not_found() -> Response {
-    let page = format!(
-        "<!doctype html><html lang=\"en\"><head><title>Page not found</title></head><body><main>\
-         <h1>We can't find that page</h1><p>The link may be old, or it may be for a different \
-         business account. <a href=\"{BUSINESS_HOME_ROUTE}\">Go to your business home</a>.</p>\
-         </main></body></html>"
-    );
-    (StatusCode::NOT_FOUND, Html(page)).into_response()
-}
-
 /// A 303 to `path`.
 fn see_other(path: &str) -> Response {
     match HeaderValue::from_str(path) {
@@ -131,33 +121,11 @@ async fn answer(
             see_other(&format!("{BUSINESS_STEP_UP_ROUTE}?return={encoded}"))
         }
         Err(GuardedChangeError::NotFound) => {
-            denied(state, (ip, route), who).await;
+            denied(&state.pool, state.clock.now(), (ip, route), who).await;
             not_found()
         }
         Err(GuardedChangeError::OwnerKeepsBoth) => not_found(),
         Err(GuardedChangeError::Database) => failed("guarded change"),
-    }
-}
-
-/// SEC-048: one `authz_denied` event for `who` on `route`, under the per-client cap; a failure to
-/// record is logged once and never changes the answer.
-async fn denied(state: &Guarded, (ip, route): (IpAddr, &str), who: &BusinessPrincipal) {
-    let now = state.clock.now();
-    if !admit_security_event(SecurityEventKind::AuthzDenied, ip, route, now) {
-        return;
-    }
-    let event = SecurityEvent {
-        kind: SecurityEventKind::AuthzDenied,
-        route,
-        request_id: None,
-        actor_ref: Some(who.member()),
-    };
-    let recorded = match state.pool.acquire().await {
-        Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-        Err(_) => false,
-    };
-    if !recorded {
-        tracing::error!(route, "security event not recorded");
     }
 }
 

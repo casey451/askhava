@@ -66,7 +66,6 @@ use askhava_privacy::api::{OwnerSessionProof, Vault};
 use axum::Router;
 use axum::extract::{Extension, FromRef, MatchedPath, State};
 use axum::http::StatusCode;
-use axum::http::header::{HeaderValue, LOCATION};
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
@@ -74,6 +73,7 @@ use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
+use crate::business_portal::see_other;
 use crate::inbound_text::Webhooks;
 use crate::owner_signin::{OwnerSite, note_owner_site, require_owner};
 
@@ -353,15 +353,6 @@ pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>, webhooks: Option<&Arc<Web
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "owner tools failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
-}
-
-/// A 303 to `path`.
-fn see_other(path: &'static str) -> Response {
-    (
-        StatusCode::SEE_OTHER,
-        [(LOCATION, HeaderValue::from_static(path))],
-    )
-        .into_response()
 }
 
 /// The live owner at `now`, else the owner door's answer (SEC-005, SEC-006, SEC-048).

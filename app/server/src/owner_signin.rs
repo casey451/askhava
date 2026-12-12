@@ -28,6 +28,7 @@
 use std::net::IpAddr;
 use std::sync::Arc;
 
+use crate::business_portal::see_other;
 use askhava_core::api::{Clock, SystemClock, brand};
 use askhava_intake::api::Admission;
 use askhava_portals::api::{
@@ -43,7 +44,6 @@ use askhava_portals::api::{
 };
 use axum::extract::{Extension, FromRef, MatchedPath, Request, State};
 use axum::http::StatusCode;
-use axum::http::header::{HeaderValue, LOCATION};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
@@ -238,15 +238,6 @@ async fn denied(
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "owner page failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
-}
-
-/// A 303 to `path`.
-fn see_other(path: &'static str) -> Response {
-    (
-        StatusCode::SEE_OTHER,
-        [(LOCATION, HeaderValue::from_static(path))],
-    )
-        .into_response()
 }
 
 /// The sign-in page for `jar` (with a pre-session cookie for its CSRF token, SEC-042), its
