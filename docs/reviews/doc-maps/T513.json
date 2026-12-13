@@ -527,6 +527,6 @@
  ],
  "left": [
   "Old brand (D-3347) kept where the check pins it: cited lines (contractor-lead-experience 132; deploy-operations 141, 142, 149; email-deliverability 62, 111, 117, 118) and lines with the old name inside a quotation or backticked text (contractor-lead-experience 106; email-deliverability 35, 37, 50, 75, 86, 122); a later plan change that unpins the citations or updates the quoted wording can rename them (D-6769: noted in docs/for-casey-review.md, no taker promised).",
-  "Larger cuts above each brain's last cited line (accessibility-forms 156, ai-intake 174, contractor-lead-experience 136, deploy-operations 150, email-deliverability 118) are limited to in-place shortening; the review checklists were left whole so the text pasted into readers' prompts barely changes."
+  "Larger cuts above each brain's last cited line (accessibility-forms 156, ai-intake 174, contractor-lead-experience 136, deploy-operations 150, email-deliverability 118) are limited to in-place shortening; the review checklists changed only where the brand was renamed, so the text pasted into readers' prompts barely changes."
  ]
 }
