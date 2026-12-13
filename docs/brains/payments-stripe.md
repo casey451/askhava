@@ -2,13 +2,13 @@
 
 - **Purpose:** the right Stripe objects, calls and events for Laftly's introduction fee, and where the current plan meets or misses Stripe's rules.
 - **Who reads it:** any session building or reviewing the `payments` crate (charges, saved cards, refunds, disputes, ledger, nightly reconcile), the Confirm page in `portals`, the release path (PICK-022, SEC-030), and any task whose prompt touches FEE-*, PICK-021, PICK-022, PICK-048 or PICK-056.
-- **How to use it:** read the section for your task, run the review checklist (section 15) before you open the PR, and cite the source tag (`[P#]`, list in section 16) when you rely on a rule.
+- **How to use it:** read your task's section, run the section 15 checklist before the PR, and cite the source tag (`[P#]`, section 16) of each rule you rely on.
 - **Last verified:** 2026-10-29.
-- **It never overrides `docs/spec/` or `docs/architecture.md`.** If this file and the spec disagree, build the spec, and report the disagreement in your task report (and `docs/decisions.md` if your task owns that file). Tags: `[inferred]` = not backed by a primary source; reasoning only.
+- **It never overrides `docs/spec/` or `docs/architecture.md`.** On a disagreement build the spec and report it in your task report (and `docs/decisions.md` if your task owns that file). `[inferred]` = reasoning only, not backed by a primary source.
 
 ## 1. The flow the plan uses (and one wording trap)
 
-The plan does **not** save a card at sign-up. Sign-up creates a Stripe Customer with no card (BIZ-001, FEE-036). A card is entered or chosen on the pick's Confirm page, where "Confirm and pay $<fee>" is one on-session step; saving it is an optional unticked box (FEE-014, FEE-015, D-365). If a task prompt says "card saved at sign-up", the spec wins: build FEE-036.
+The plan does **not** save a card at sign-up. Sign-up creates a Stripe Customer with no card (BIZ-001, FEE-036). A card is entered or chosen on the pick's Confirm page, where "Confirm and pay $<fee>" is one on-session step; saving it is an optional unticked box (FEE-014, FEE-015, D-365). A task prompt saying "card saved at sign-up" loses to the spec: build FEE-036.
 
 Flow for one pick with a fee due:
 
@@ -18,7 +18,7 @@ Flow for one pick with a fee due:
 4. The server never trusts the browser's result. It releases details only from a signed `payment_intent.succeeded` event or a PaymentIntent fetched with `status=succeeded` (PICK-022, SEC-030, SEC-039). Stripe says the same: "Don't attempt to handle order fulfillment on the client side ... use webhooks to monitor the `payment_intent.succeeded` event" [P3].
 5. A decline returns the PaymentIntent to `requires_payment_method`; the page shows it and the business can try again or use another card for the FEE-020 window. Stripe: "Reuse the same PaymentIntent to continue tracking the customer's purchase." [P3]
 
-Stripe Connect is **not** needed: Laftly charges its own fee to its own customer (the business) and pays no one out. Connect is for platforms that route money to sellers [P14]. Collecting job payments for businesses would be "payment facilitation and aggregation", a restricted category [P12]; FEE-009 and TERMS-026 already rule that out.
+Stripe Connect is **not** needed: Laftly charges its own fee to its own customer (the business) and pays no one out; Connect is for platforms routing money to sellers [P14]. Collecting job payments for businesses would be "payment facilitation and aggregation", a restricted category [P12]; FEE-009 and TERMS-026 already rule that out.
 
 ## 2. SetupIntent or PaymentIntent, on_session or off_session
 
@@ -31,7 +31,7 @@ Stripe Connect is **not** needed: Laftly charges its own fee to its own customer
 ## 3. SCA and 3D Secure in the US
 
 - SCA is an EEA, Switzerland and UK rule [P4]. Laftly's businesses hold US cards, so SCA does not apply as law [inferred from P4].
-- Stripe still triggers 3DS when "requested by an issuer with a soft decline code", by Radar rules, or on request; off-session payments can't do 3DS [P3]. So a US issuer can still demand authentication.
+- Stripe still triggers 3DS when "requested by an issuer with a soft decline code", by Radar rules, or on request, so a US issuer can still demand authentication; off-session payments can't do 3DS [P3].
 - Off-session charges that need authentication fail with `authentication_required`; the fix is to bring the customer back on-session [P5]. PICK-048 already falls back to the normal Confirm step and window.
 - Merchant-initiated transactions (off-session with a mandate, card authenticated when saved) fall outside SCA [P4]. That is why a card used for PICK-048 should be saved with `off_session` (proposal 2, section 14).
 - 3DS success makes a liability shift on fraud disputes likely but never guaranteed; respond to every inquiry on a 3DS charge or the liability shift can be lost [P3].

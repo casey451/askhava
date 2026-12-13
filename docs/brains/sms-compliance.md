@@ -2,9 +2,9 @@
 
 - **Purpose:** what the law, the carriers and Twilio require of Laftly's texts, and where the current plan meets or misses it.
 - **Who reads it:** any session building or reviewing `messaging`, `intake` (first reply, opt-out, HELP), `site` (SMS terms, privacy, campaign copy), quiet-hours code, and any task whose prompt touches CON-*, TXT-*, QH-* or TERMS-011 to TERMS-014.
-- **How to use it:** read the section for your task, run the review checklist (section 12) before you open the PR, and cite the source tag (`[S#]`, list in section 13) when you rely on a rule.
+- **How to use it:** read your task's section, run the section 12 checklist before the PR, and cite the source tag (`[S#]`, section 13) of each rule you rely on.
 - **Last verified:** 2026-10-29.
-- **It never overrides `docs/spec/` or `docs/architecture.md`.** If this file and the spec disagree, build the spec, and report the disagreement in your task report (and `docs/decisions.md` if your task owns that file). Tags: `[inferred]` = not backed by a primary source; reasoning only.
+- **It never overrides `docs/spec/` or `docs/architecture.md`.** On a disagreement build the spec and report it in your task report (and `docs/decisions.md` if your task owns that file). `[inferred]` = reasoning only, not backed by a primary source.
 
 ## 1. Which rules actually bind Laftly
 
