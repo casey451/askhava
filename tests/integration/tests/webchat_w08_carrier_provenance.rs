@@ -433,15 +433,10 @@ async fn ready(pool: &PgPool, app: &Router) -> (Uuid, Uuid, Uuid) {
     record_job_facts(&mut db, job, "hvac_repair", &["AC not cooling".to_owned()])
         .await
         .expect("facts");
+    // T978 plumbing (SEC-031): the transition is bound outside the macro.
+    let open = (JobStatus::Intake, JobStatus::Open);
     assert!(matches!(
-        move_to(
-            &mut db,
-            job,
-            (JobStatus::Intake, JobStatus::Open),
-            now,
-            Actor::System
-        )
-        .await,
+        move_to(&mut db, job, open, now, Actor::System).await,
         Ok(Guarded::Applied(()))
     ));
     quoted(&mut db, job, now).await;
