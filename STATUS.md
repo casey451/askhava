@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T17:02:50Z by runner e7a7253a75e9 (actions).
+Updated 2026-12-13T17:03:25Z by runner e7a7253a75e9 (actions).
 
 **Building: T628 in progress since 16:59Z; 872 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-13T17:02:50Z by runner e7a7253a75e9 (actions).
 - **Lane:** lane 1: T628 claimed 16:59Z, lease until 19:59Z; lane 3: T977 claimed 16:46Z, lease until 19:48Z; lane 4: T508 claimed 16:59Z, lease until 19:59Z; lane 5: T552 claimed 17:02Z, lease until 20:02Z
 - **Week:** 32% used, 128.5M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 17:02Z, 0 min before this update
-- **Keeper:** last ran 16:20Z, next wake 22:00Z
+- **Keeper:** last ran 17:02Z, next wake 17:22Z
 
 ## Needs attention
 - Waiting for Casey: T127
