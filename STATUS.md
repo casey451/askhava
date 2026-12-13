@@ -1,19 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-13T16:46:15Z by runner e68d31392f4f (actions).
+Updated 2026-12-13T16:47:03Z by runner e68d31392f4f (actions).
 
-**Idle since 16:45Z; 872 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T977 in progress since 16:46Z; 872 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 872 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 16:45Z (no task in progress)
-- **Week:** 32% used, 130.9M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Lane:** lane 3: T977 claimed 16:46Z, lease until 19:46Z
+- **Week:** 32% used, 130.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 16:21Z, 25 min before this update
 - **Keeper:** last ran 16:20Z, next wake 22:00Z
 
 ## Needs attention
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T508 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T508: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T508: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
+- PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
+- PLAN GAP T513 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T513: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T513: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
+- PLAN GAP T551 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T551: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T551: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
+- PLAN GAP T552 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T552: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T552: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
+- PLAN GAP T628 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T628: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T628: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - Strict plan check red: 14 problem(s) on tasks still to run (+83 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
@@ -69,7 +75,7 @@ Updated 2026-12-13T16:46:15Z by runner e68d31392f4f (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-13T13:57:41Z (week)): week: 63.1M used, 130.9M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-27T02:57:46Z.
+- Pacing (session_reading 2026-12-13T16:19:42Z (week)): week: 64.0M used, 130.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-27T04:50:20Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -85,6 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 3: T977 (lease until 2026-12-13T19:46:04Z)
 
 ## Last usage reading
 - {"task": "T499", "at": "2026-12-13T15:39:10Z", "cache_creation_input_tokens": 150765, "cache_read_input_tokens": 2109772, "input_tokens": 102, "output_tokens": 33555}
