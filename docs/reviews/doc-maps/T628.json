@@ -1,0 +1,24 @@
+{
+ "base": "e7a7253a75e928a6496a9db69635a4e06eeb64e7",
+ "removed": [
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "7262a44982b9ba37d410e45721e6df91c52977ccdde2d9563b08d25dd566b0f3",
+   "targets": [
+    "app/server/NOTES.md:406"
+   ]
+  },
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "120b95cb17ec99e0182e65eca727aa62f8d5bd1c75fdeaf7ed9e95fa01aa5559",
+   "targets": [
+    "app/server/NOTES.md:406"
+   ]
+  }
+ ],
+ "moves": {},
+ "left": [
+  "app/server/NOTES.md lines 1-400: lines 304 and 400 are cited in backticks (docs/audits/phase1-audit.md), so no line above 400 can shift; the other task-note merges (about 23 KB planned) stay undone; no taker promised (D-6769)",
+  "Lines 401-448 hold few mergeable pairs: merged lines would pass 600 characters; the 65 (never N) entries and app/server/CLAUDE.md are unchanged"
+ ]
+}
