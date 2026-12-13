@@ -87002,6 +87002,11 @@
      "at": "2026-12-13T19:02:45Z",
      "attempt": 2,
      "note": "hand-in; done: committed, acceptance + prehandin + ally green; next: report; tests: pytest docs 3281 pass; turns: 50"
+    },
+    {
+     "at": "2026-12-13T19:04:03Z",
+     "attempt": 2,
+     "note": "worker done; done: T551 worker committed; next: suites then reviewer; tests: worker prehandin green; turns: 3"
     }
    ],
    "last_failure": "review_missing on cb08999bd137 (D-3728): not proven reviewed or worker-made\n(b) 69a3c19327be T551: map: no --worker-agent transcript holds Git's `[claude/task/T551-brains-compact-2 <abbrev>]` line for it",
@@ -176779,7 +176784,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T19:03:37Z",
+ "updated_at": "2026-12-13T19:04:03Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -176877,7 +176882,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "db01f8e1e907db80c21285b3213f75a6344490cd",
+ "runner_sha": "61a9b5a9dacdb77cbfd003b4848b17f81106ab6b",
  "starter": "actions",
  "smoke_runs": [
   {
