@@ -1,16 +1,16 @@
 # Brain: what home-service businesses go through with paid job sources
 
-- **Purpose:** what plumbers, pool techs, handymen and other home-service owners actually experience with Angi/HomeAdvisor, Thumbtack, Google Local Services Ads and similar sites, what they value and what makes them quit, and what that means for Ask Hava's business side.
+- **Purpose:** what plumbers, pool techs, handymen and other home-service owners actually experience with Angi/HomeAdvisor, Thumbtack, Google Local Services Ads and similar sites, what they value and what makes them quit, and what that means for Laftly's business side.
 - **Who reads it:** any session building or reviewing `businesses` (sign-up, portal, "Your numbers"), the quote form (PICK-040), the loss notice (PICK-026), fee and receipt copy (FEE-*, BIZ-030), business-page copy (WEB-018 to WEB-025), the recruiting posts (BIZ-048), or the hand-run test (`docs/pilot/hand-run-test.md`).
 - **How to use it:** read sections 1 to 4 for the evidence, section 6 for the design implications, then run the checklist in section 8 on any task that touches the business side. Cite the tag (`[C1]`, list in section 9) when a choice rests on it.
 - **Last verified:** 2026-10-29.
-- **It never overrides `docs/spec/` or `docs/architecture.md`.** If this file and the spec disagree, build the spec and report the disagreement in your task report (and `docs/decisions.md` if your task owns that file). Tags: `[inferred]` = reasoning, not backed by a source; `[anecdotal]` = forum or community posts, real but unrepresentative.
+- **Never above the spec** ([README](README.md)). Tags: `[inferred]` = reasoning, not backed by a source; `[anecdotal]` = forum or community posts, real but unrepresentative.
 
-**Wording note.** The industry calls a request a "lead". Ask Hava never does in customer copy (WORD-020, WORD-026). This file uses "lead" only when describing other companies.
+**Wording note.** The industry calls a request a "lead". Laftly never does in customer copy (WORD-020, WORD-026). This file uses "lead" only when describing other companies.
 
 ## 1. The FTC's case against HomeAdvisor (the primary record)
 
-The Federal Trade Commission is the US consumer-protection and competition regulator; its complaint, opinion and order are the best primary evidence of how a lead seller treated small businesses.
+The Federal Trade Commission, the US consumer-protection and competition regulator: its complaint, opinion and order are the best primary evidence of how a lead seller treated small businesses.
 
 - **Filed:** an administrative complaint on 11 March 2022 (Docket 9407) [C2][C5]. Conduct alleged "since at least mid-2014" [C1].
 - **Costs alleged:** providers generally paid "an annual membership fee of $287.99" plus a fee per lead [C2 ¶5]. An optional one-month mHelpDesk software subscription added $59.99 and "automatically renewed at $59.99 per month unless service providers cancelled it" [C2 ¶7, ¶18]; sales agents allegedly called it free [C1]; the $347.98 charge often showed as one line, so providers missed the add-on [C2 ¶59].
@@ -26,7 +26,7 @@ The Federal Trade Commission is the US consumer-protection and competition regul
 
 ## 2. How the main sources charge, and what businesses say
 
-Primary pricing pages were found only for Google LSA and Angi Leads' help center; Thumbtack, Yelp, Porch and Networx don't publish per-lead prices that this session could reach. Figures marked "reported" come from software vendors' guides or agencies and are estimates.
+Primary pricing pages were found only for Google LSA and Angi Leads' help center; Thumbtack, Yelp, Porch and Networx don't publish per-lead prices this session could reach. "reported" figures are estimates from software vendors' guides or agencies.
 
 | Source | How it charges | What a business can do about a bad one | Evidence |
 |---|---|---|---|
@@ -41,20 +41,20 @@ Primary pricing pages were found only for Google LSA and Angi Leads' help center
 - An HVAC company was billed by LSA for calls from its own customers searching its name for the phone number [G4].
 - A contractor spending about $20,000 a year on HomeAdvisor credited his results to answering immediately [A3].
 
-**Speed.** A 2011 Harvard Business Review study of online sales leads found "most companies are not responding nearly fast enough" [S1]. Shared leads turn that into a race: the business that calls first usually gets the conversation [A2][A3; anecdotal]. Ask Hava removes the race: the homeowner sees every quote and picks (WORD-005), so a slower but better quote can still win [inferred].
+**Speed.** A 2011 Harvard Business Review study of online sales leads found "most companies are not responding nearly fast enough" [S1]. Shared leads turn that into a race: the business that calls first usually gets the conversation [A2][A3; anecdotal]. Laftly removes the race: the homeowner sees every quote and picks (WORD-005), so a slower but better quote can still win [inferred].
 
 **Where jobs really come from.** A 2009 Pro Remodeler survey found repeats and referrals made up nearly 80% of remodelers' leads [S2]. It is old and covers remodelers only, but it matches what the copy panel already assumes: a paid source is a top-up, and businesses compare it to free word of mouth [inferred].
 
 ## 3. What businesses value
 
-Each line pairs the evidence with Ask Hava's answer.
+Each line pairs the evidence with Laftly's answer.
 
-| They value | Evidence | Ask Hava today |
+| They value | Evidence | Laftly today |
 |---|---|---|
 | Pay only when there's real intent | Angi charges "regardless of whether the professional ultimately provides the requested service" and is moving to "double opt-in" [C8]; Thumbtack's "Opportunities" charge only on a reply [T1] | Pay only on Confirm of a pick the homeowner made (BIZ-030, FEE-036); refund if unreachable (PICK-021) |
 | Jobs that match trade, area and size | FTC mismatch allegations [C1][C2 ¶39] | License map and checklist routing (CARD-001, LIC-043), towns (BIZ-010), largest-job answer (BIZ-049) |
 | Honest timing | "Planning & Budgeting" leads sold as ready to hire [C2 ¶31-32] | The card carries the homeowner's timing answer, including "Just getting prices" (CARD-007, INT-030) |
-| Real people who asked | Affiliate leads from people who didn't know [C2 ¶14, ¶45] | Every request starts with the homeowner texting or chatting with Ask Hava (INT-001); no bought requests (see P-BIZ-1) |
+| Real people who asked | Affiliate leads from people who didn't know [C2 ¶14, ¶45] | Every request starts with the homeowner texting or chatting with Laftly (INT-001); no bought requests (see P-BIZ-1) |
 | Knowing the competition | Shared with three to five [A2][A3] | "Sent to <N> businesses." on every card (CARD-019); no cap (CARD-003); crowding flag (OPS-027) |
 | Full detail before spending anything | Pay-on-match models charge before the pro sees enough to judge [H1][T1] | The whole anonymous card and screened photos before quoting; quoting is free |
 | Easy, real refunds | Credits not refunds, strict conditions, denials [C2 ¶21-22][H2] | Automatic refund under a stated rule, "without you asking" (BIZ-030, TERMS-026) |
@@ -72,11 +72,11 @@ Week one, in the order an owner meets it [inferred from sections 1 to 3]:
 5. **Did I get picked, and was any charge one I expected?** (Surprise charges and denied credits [C2 ¶21-22, ¶59].)
 6. **When I lost, did I learn anything?** [inferred]
 
-Why they quit, from the evidence: paying for contacts who never answer or never meant to hire [C2 ¶31][A1][A2]; jobs outside their trade or area [C1]; refund fights [C2 ¶8, ¶22][H2]; contracts, memberships and auto-renewals [C2 ¶18][A2]; too many competitors and a race to the lowest price [A2][T2]; charges they can't trace to a job [C2 ¶59][G4]; dispute rights taken away [G2]. Ask Hava's BIZ-054 leave-reason list ("Too few jobs", "Jobs weren't a fit", "The fee", "Too many businesses quoting") matches these well.
+Why they quit, from the evidence: paying for contacts who never answer or never meant to hire [C2 ¶31][A1][A2]; jobs outside their trade or area [C1]; refund fights [C2 ¶8, ¶22][H2]; contracts, memberships and auto-renewals [C2 ¶18][A2]; too many competitors and a race to the lowest price [A2][T2]; charges they can't trace to a job [C2 ¶59][G4]; dispute rights taken away [G2]. Laftly's BIZ-054 leave-reason list ("Too few jobs", "Jobs weren't a fit", "The fee", "Too many businesses quoting") matches these well.
 
-## 5. Ask Hava's fixed fee next to the market
+## 5. Laftly's fixed fee next to the market
 
-| | Typical market cost | Ask Hava |
+| | Typical market cost | Laftly |
 |---|---|---|
 | Unit charged | A contact, whether or not you win: about $30 average at HomeAdvisor 2014 to 2019 [C3]; $15 to $85 reported at Angi [A1]; $10 to over $100 reported at Thumbtack [T1]; $34 to $162 by trade on LSA, one agency's data [G3] | A pick the homeowner made after seeing your price: $25 (under $500), $75 ($500 to $1,500), $199 (over $1,500) (FEE-001) |
 | Cost per won job | Contact price divided by win rate. At HomeAdvisor's disputed 15 to 25% [C3], a $30 lead works out to about $120 to $200 per won job [inferred arithmetic] | The fee itself, refunded if unreachable; a pick is not a signed job, because the homeowner can still decide not to hire [inferred] |
@@ -84,11 +84,11 @@ Why they quit, from the evidence: paying for contacts who never answer or never 
 | Joining | Membership or none | Free (BIZ-001) |
 
 Read this carefully:
-- The win rates are rough and disputed, LSA figures are one agency's, and Ask Hava's own pick-to-job rate is unknown until the pilot. Don't present the right-hand column as cheaper per job until the ledger shows it [inferred].
+- The win rates are rough and disputed, LSA figures are one agency's, and Laftly's own pick-to-job rate is unknown until the pilot. Don't present the right-hand column as cheaper per job until the ledger shows it [inferred].
 - Any cost comparison shown to businesses needs a source cited on the page and must never call a request a "lead" (WORD-012).
 - The free first win removes the "is this real?" risk at the moment of first value; Koerner's advice of a low introductory price while value is unknown (D-465) points the same way [inferred link]. Its cost is a free share of picks that must stay small (PREBUILD section 7: 20% or less, leaving out first wins).
 
-## 6. Design implications for Ask Hava
+## 6. Design implications for Laftly
 
 **Sign-up friction (BIZ-*).**
 - Lead with money in numbers before anything else: BIZ-030's "Free to join. Pay only when you confirm a pick: $25 / $75 / $199 by job size. Refund if you can't reach them." is the right first line, because burned owners look for the catch first (copy panel section 2) [C2].
@@ -96,7 +96,7 @@ Read this carefully:
 - Get to a real job fast: BIZ-031's done screen leading with open jobs (D-462) and BIZ-042's sample card. Each extra step before the first card costs sign-ups [inferred].
 
 **The job card and quote form (CARD-*, PICK-040).**
-- Show everything a pro needs to price it once: job type, size band, timing (including "Just getting prices"), screened photos, town, and "Sent to <N> businesses." Honest timing protects Ask Hava from the "not ready to hire" problem [C2 ¶31].
+- Show everything a pro needs to price it once: job type, size band, timing (including "Just getting prices"), screened photos, town, and "Sent to <N> businesses." Honest timing protects Laftly from the "not ready to hire" problem [C2 ¶31].
 - Keep quoting under a few minutes: PICK-040's "Same as last time" pre-fill matters more than any copy. Measure quote minutes in the hand-run (C10).
 
 **The loss notice (PICK-026).**
@@ -113,7 +113,7 @@ Read this carefully:
 - Count cards a business says weren't its trade, town or size. Mismatch is the first thing burned owners check [C1].
 - Count refund requests and their reasons in the paid weeks.
 
-**Answering the burned owner (recruiting posts, business page, help).** Each objection below comes from the evidence in sections 1 to 4; each answer must be true under the spec today, and is worded in Ask Hava's terms, never "lead".
+**Answering the burned owner (recruiting posts, business page, help).** Each objection below comes from the evidence in sections 1 to 4; each answer must be true under the spec today, and is worded in Laftly's terms, never "lead".
 
 | What a burned owner thinks | The true answer | Backed by |
 |---|---|---|
@@ -123,10 +123,10 @@ Read this carefully:
 | "There's a membership or a contract." | Free to join, no card at sign-up, leave any time. | BIZ-001, BIZ-051 |
 | "The first month is 'free' and then it isn't." | The launch offer is one free win; after that every fee is shown on the Confirm page before you press it. | WEB-005, FEE-036 |
 | "I'll never know why I lost." | When another quote is picked, you're told how many quoted and whether the picked quote was lower, about the same or higher. | PICK-026 |
-| "Is this person even serious?" | Ask Hava doesn't promise that. The card shows her timing answer, including "Just getting prices", so you decide. | CARD-007, P-BIZ-2 |
-| "Who runs this?" | Ask Hava LLC, a Lake Havasu City business; its public record and city license are linked. | WEB-021 |
+| "Is this person even serious?" | Laftly doesn't promise that. The card shows her timing answer, including "Just getting prices", so you decide. | CARD-007, P-BIZ-2 |
+| "Who runs this?" | Laftly LLC, a Lake Havasu City business; its public record and city license are linked. | WEB-021 |
 
-Never answer an objection with a claim about how often cards turn into jobs: the FTC order bars exactly that kind of unsupported claim for HomeAdvisor [C1], and Ask Hava has no such number yet.
+Never answer an objection with a claim about how often cards turn into jobs: the FTC order bars exactly that kind of unsupported claim for HomeAdvisor [C1], and Laftly has no such number yet.
 
 **Proposed requirement sentences** (for Casey's decision; not yet in the spec):
 - **P-BIZ-1** Ask Hava never buys, imports, rents or resells requests from another site or list; every job card comes from a homeowner who contacted Ask Hava directly by text or web chat.
@@ -141,7 +141,7 @@ Never answer an objection with a claim about how often cards turn into jobs: the
 - Thumbtack's official lead-price rules and refund policy (only secondary and community sources were reachable).
 - Yelp Ads, Porch and Networx pricing.
 - A representative survey of home-service owners on lead sources (only the 2009 remodeler survey was found).
-- Ask Hava's own pick-to-job rate: the hand-run test and pilot must measure it.
+- Laftly's own pick-to-job rate: the hand-run test and pilot must measure it.
 
 ## 8. Checklist for any task touching the business side
 
