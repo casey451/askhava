@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO businesses.source_code (code, created_at) VALUES ('g-' || translate(substr(md5(gen_random_uuid()::text), 1, 12), '0123456789abcdef', 'bcdfghjkmnpqrstv'), $1) RETURNING code",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "businesses.source_code",
+            "name": "code"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "cbd85d46d98f28d6f43250b950521fda3def93e2be41961f72e07ef224b366d5"
+}

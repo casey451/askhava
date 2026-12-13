@@ -28,13 +28,14 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use askama::Template;
+use askhava_businesses::api::WEB_SOURCE;
 use askhava_core::api::Environment;
 use askhava_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
 use askhava_intake::api::{
     ChatAdmit, ChatAnswer, ChatBrowser, ChatError, ChatIn, ChatPost, ChatSettings, Checked,
     IntakeError, PagePhoto, PagePhotoAction, PagePhotoPost, PageReply, WebTurn, admit_chat,
-    chat_contact, chat_existing_text, chat_message, chat_opt_out, chat_web_open, start_chat,
-    web_chat_consent_text, web_chat_screen,
+    chat_contact, chat_existing_text, chat_message, chat_opt_out, chat_web_open, request_source,
+    start_chat, web_chat_consent_text, web_chat_screen,
 };
 use axum::extract::{Query, Request, State};
 use axum::http::StatusCode;
@@ -623,7 +624,7 @@ async fn page<C: ChatKeys>(
     let turn = Turn {
         csrf: token(csrf),
         chat: fresh_id().simple().to_string(),
-        g: link.g,
+        g: chat.carried_g(&link.g).await,
         said: Vec::new(),
         number: String::new(),
         photo: None,
@@ -645,8 +646,10 @@ async fn post<C: ChatKeys>(
         return StatusCode::BAD_REQUEST.into_response();
     };
     if !words_fit(&form.words) {
+        turn.g.clear();
         return chat.too_long(turn, &form.words).await;
     }
+    turn.g = chat.carried_g(&turn.g).await;
     let ip = client.map(|Extension(ChatClientIp(ip))| ip);
     match chat.admitted(&turn, &form, (id, ip)).await {
         Ok(ChatAdmit::Go) => {}
@@ -732,6 +735,22 @@ impl<C: ChatKeys> Chat<C> {
         self.keys
             .as_ref()
             .map_or_else(Timestamp::now, |keys| keys.now())
+    }
+
+    /// INT-047, BIZ-053, D-6342: the `g` value the page may carry: an active registered code as
+    /// stored, else empty (so the hidden field never echoes an unknown, retired, reserved or
+    /// contact-shaped value); a failed read carries nothing.
+    async fn carried_g(&self, raw: &str) -> String {
+        if raw.is_empty() {
+            return String::new();
+        }
+        let Ok(mut db) = self.pool.acquire().await else {
+            return String::new();
+        };
+        match request_source(&mut db, Some(raw)).await {
+            Ok(code) if code != WEB_SOURCE => code,
+            _ => String::new(),
+        }
     }
 
     /// SEC-014, SEC-040, SEC-042, D-6342: intake's [`admit_chat`] for this `POST`, keyed on the
@@ -1444,6 +1463,7 @@ async fn ai_on(pool: &PgPool, env: Environment) -> bool {
 mod tests {
     //! T489's route checks. Fake data only.
 
+    use askhava_businesses::api::register_source_code;
     use askhava_core::api::Environment;
     use askhava_intake::api::rules::Settings as IntakeSettings;
     use askhava_intake::api::{ChatAnswer, ChatError, ChatIn, ChatSettings, Checked};
@@ -1524,8 +1544,8 @@ mod tests {
         (status, String::from_utf8_lossy(&body).into_owned())
     }
 
-    fn get(env: Environment) -> (Environment, Request<Body>) {
-        let request = Request::get("/request?g=lake-flyer").body(Body::empty());
+    fn get(env: Environment, g: &str) -> (Environment, Request<Body>) {
+        let request = Request::get(format!("/request?g={g}")).body(Body::empty());
         (env, request.expect("request"))
     }
 
@@ -1543,20 +1563,26 @@ mod tests {
 
     /// AI-026 (TD-CON-10's off case), WEB-014, WEB-006: the AI line shows with the AI mode `Ai`
     /// (dev, no records) and not with it `KeywordOnly` (live, no records); the English consent
-    /// sits above the Spanish draft, both above the chat box, with no agree button.
+    /// sits above the Spanish draft, both above the chat box, with no agree button; a registered
+    /// `g` code in any case is carried as stored (INT-047, D-6342).
     #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
     async fn ai_line_follows_the_switch_and_consent_comes_first(pool: PgPool) {
-        let (env, request) = get(Environment::Dev);
+        let mut db = pool.acquire().await.expect("db");
+        let code = register_source_code(&mut db, Timestamp::now())
+            .await
+            .expect("registered code (D-6342)");
+        drop(db);
+        let (env, request) = get(Environment::Dev, &code.to_ascii_uppercase());
         let (status, on) = call(&pool, env, request).await;
         assert_eq!(status, StatusCode::OK);
-        let (env, request) = get(Environment::Live);
+        let (env, request) = get(Environment::Live, &code);
         let (_, off) = call(&pool, env, request).await;
         assert!(on.contains(AI_LINE) && !off.contains(AI_LINE));
         let es = on.find("<div lang=\"es\"").expect("Spanish draft");
         let en = on.find("data-fixed=\"WEB-014\"").expect("English consent");
         let chat = on.find("<form").expect("chat box");
         assert!(en < es && es < on.find(AI_LINE).expect("AI line") && es < chat);
-        assert!(on.contains("name=\"g\" value=\"lake-flyer\""));
+        assert!(on.contains(&format!("name=\"g\" value=\"{code}\"")));
         assert_eq!(on.matches("<button").count(), 1, "no agree button");
     }
 

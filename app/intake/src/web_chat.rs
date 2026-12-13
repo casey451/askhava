@@ -2,8 +2,8 @@
 //! PRIV-001, PRIV-008; D-132, D-419, D-470, D-963, D-1951, D-3144, D-3189, D-4044).
 //!
 //! T489's site pages call these through `intake::api`. [`start_chat`] keeps a session by the
-//! SHA256 digest of its key and its INT-047 source (the `g` code, or `web`), and records no
-//! consent. Before the code is checked, [`chat_message`] only screens: a 911-list match answers
+//! SHA256 digest of its key and its INT-047 source (an active registered `g` code, else `web`;
+//! D-6342), and records no consent. Before the code is checked, [`chat_message`] only screens: a 911-list match answers
 //! the INT-004 text for the chat to show (also with the texting number suspended, D-492), a
 //! business-intent message `business_signup_reply` (shown, never texted, CON-025); nothing is
 //! queued and no AI or adapter is called (AI-021). [`send_code`] puts the typed number in the vault
@@ -48,6 +48,7 @@
 
 use std::net::IpAddr;
 
+use askhava_businesses::api::resolve_source_code;
 use askhava_messaging::api::{
     CONFIRMATION_TEMPLATE, Detected, Language, RevokeChannel, SendWindow, detect_opt_out, render,
     send_window, suppress_indexed,
@@ -249,18 +250,20 @@ pub fn web_chat_consent_text(
     .map_err(|_| IntakeError::Template)
 }
 
-/// INT-047, D-457: a `g` code as stored (lower case, letters, digits, `-` and `_`, at most 32), or
-/// `web` for none or one that is not a code.
-#[must_use]
-pub fn request_source(g_code: Option<&str>) -> String {
-    let code = g_code.map(str::to_ascii_lowercase).unwrap_or_default();
-    let ok = (1..=32).contains(&code.len())
-        && code.starts_with(|c: char| c.is_ascii_alphanumeric())
-        && code
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-        && code != "text";
-    if ok { code } else { "web".to_owned() }
+/// INT-047, BIZ-053, D-457, D-6342: the source to record for the link's `g` code: the stored
+/// code when it is an active code in `businesses`' registry, else `web` (missing, unknown,
+/// retired, reserved or contact-shaped); the raw value is never stored or logged.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub async fn request_source(
+    db: &mut PgConnection,
+    g_code: Option<&str>,
+) -> Result<String, IntakeError> {
+    resolve_source_code(db, g_code)
+        .await
+        .map_err(|_| IntakeError::Database)
 }
 
 /// INT-001, INT-047, CON-025: starts (or finds) the session of `key` from `g_code`'s link;
@@ -275,12 +278,13 @@ pub async fn start_chat(
     g_code: Option<&str>,
     now: Timestamp,
 ) -> Result<Uuid, IntakeError> {
+    let source = request_source(&mut *db, g_code).await?;
     sqlx::query_scalar!(
         "INSERT INTO intake.web_chat_session (key_digest, request_source, started_at) \
          VALUES ($1, $2, $3) ON CONFLICT (key_digest) \
          DO UPDATE SET key_digest = EXCLUDED.key_digest RETURNING id",
         digest(key),
-        request_source(g_code),
+        source,
         now.to_sqlx() as _
     )
     .fetch_one(db)
@@ -375,13 +379,14 @@ async fn admit_in(
     (browser, proof): (ChatBrowser<'_>, &[u8]),
     (post, g_code, now): (ChatPost, Option<&str>, Timestamp),
 ) -> Result<ChatAdmit, ChatError> {
+    let source = request_source(&mut *tx, g_code).await?;
     if let ChatPost::Message(turn) = post
         && let Some(id) = sqlx::query_scalar!(
             "INSERT INTO intake.web_chat_session (key_digest, request_source, started_at, \
              browser_digest, pre_code_turns, last_turn_id) VALUES ($1, $2, $3, $4, 1, $5) \
              ON CONFLICT (key_digest) DO NOTHING RETURNING id",
             digest(key),
-            request_source(g_code),
+            source,
             now.to_sqlx() as _,
             proof,
             turn
@@ -1638,7 +1643,8 @@ async fn open_verified(
     .body;
     let version = consent_version(template, language, &body);
     if fresh {
-        set_source(tx, id, &s.source).await?;
+        let source = request_source(&mut *tx, Some(&s.source)).await?;
+        set_source(tx, id, &source).await?;
     }
     record(tx, (homeowner, id, s), &version, now).await?;
     verified(tx, s, id, now).await?;
@@ -1700,7 +1706,8 @@ pub async fn chat_existing_text(
     Ok((language, existing_text_line(language)?))
 }
 
-/// INT-047: preserve the original request source on later web-session attachments.
+/// INT-047, D-6342: record the request's source, re-resolved when the request opens (a code
+/// retired since the chat started becomes `web`); later web-session attachments keep it.
 async fn set_source(tx: &mut PgConnection, id: Uuid, source: &str) -> Result<(), IntakeError> {
     sqlx::query!(
         "UPDATE intake.conversation SET request_source = $2 WHERE id = $1",

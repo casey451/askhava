@@ -24,7 +24,8 @@
 //! and the who's-calling text, [`public_names`] (PICK-041, BIZ-022, TXT-031, D-2943; T316);
 //! leaving and the optional BIZ-054 reason (BIZ-051, BIZ-054; T228); the sign-up read of the
 //! business's own record, [`signup_record`] (BIZ-002, BIZ-016, LIC-008, LIC-011; T385, D-2954); the free first
-//! win's join facts, [`join_facts`] (FEE-010, D-152, D-3779; T486).
+//! win's join facts, [`join_facts`] (FEE-010, D-152, D-3779; T486); the `g` code registry,
+//! [`resolve_source_code`] and [`register_source_code`] (BIZ-053, INT-047, D-6342; T977).
 
 use jiff::Timestamp;
 use secrecy::SecretString;
@@ -174,6 +175,9 @@ pub use crate::signup::{
 };
 pub use crate::signup_record::{RecordFound, SignupRecord, signup_record};
 pub use crate::signup_view::{SignupProgress, signup_progress};
+/// BIZ-053, INT-047, D-6342 (T977): the `g` code registry, registered here, not in `lib.rs`.
+#[path = "source_codes.rs"]
+mod source_codes;
 pub use crate::status::{AccountStatus, PauseReason, Refused};
 pub use crate::team::{
     Acting, MEMBER_REMOVED_KIND, NoticePurpose, Roles, SenderLink, TeamError, TeamMember,
@@ -182,6 +186,7 @@ pub use crate::team::{
 pub use crate::text_lines::{MemberTextLine, member_text_lines};
 pub use crate::texting_switch::business_texting_on;
 pub use crate::texting_switch::homeowner_texting_number;
+pub use source_codes::{WEB_SOURCE, register_source_code, resolve_source_code};
 
 /// SEC-038, D-480, D-5314: whether `by`, a current member of `by.business`, passed a Verify code
 /// (to their verified phone, or email without a texting phone) in the portal session `session`
