@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-13T19:44:40Z by runner 92688872a23b (actions).
+Updated 2026-12-13T19:44:55Z by runner 56b5d65df2c6 (actions).
 
 **Building: T551 in progress since 18:47Z; 873 of 983 done; week 34% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 873 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T551 claimed 18:47Z, lease until 22:07Z; lane 2: T513 claimed 19:24Z, lease until 22:43Z; lane 4: T508 claimed 19:11Z, lease until 22:44Z
+- **Lane:** lane 1: T551 claimed 18:47Z, lease until 22:07Z; lane 2: T513 claimed 19:24Z, lease until 22:44Z; lane 4: T508 claimed 19:11Z, lease until 22:44Z
 - **Week:** 34% used, 125.5M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 19:44Z, 0 min before this update
 - **Keeper:** last ran 19:14Z, next wake 19:34Z
@@ -16,7 +16,7 @@ Updated 2026-12-13T19:44:40Z by runner 92688872a23b (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 17 problem(s) on tasks still to run (+87 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 18 problem(s) on tasks still to run (+87 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -95,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T551 (lease until 2026-12-13T22:07:34Z)
-- lane 2: T513 (lease until 2026-12-13T22:43:54Z)
+- lane 2: T513 (lease until 2026-12-13T22:44:55Z)
 - lane 4: T508 (lease until 2026-12-13T22:44:39Z)
 
 ## Last usage reading
