@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T10:01:36Z by runner 061d83a73579 (actions).
+Updated 2026-12-13T10:06:39Z by runner 2bc29c9a768b (actions).
 
 **Building: T980 in progress since 09:50Z; 870 of 983 done; week 29% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 870 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T980 claimed 09:50Z, lease until 12:55Z
+- **Lane:** lane 1: T980 claimed 09:50Z, lease until 13:06Z
 - **Week:** 29% used, 136.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:01Z, 0 min before this update
+- **Last run:** 10:02Z, 4 min before this update
 - **Keeper:** last ran 10:01Z, next wake 12:58Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ F3: scripts/check_doc_compaction.py:381 and :393-396: on main, when HEAD^1 canno
 Note: line budget is at the 800 cap (owned lines 800); fixes need compaction elsewhere.
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 14 problem(s) on tasks still to run (+81 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+83 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -89,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T980 (lease until 2026-12-13T12:55:45Z)
+- T980 (lease until 2026-12-13T13:06:38Z)
 
 ## Last usage reading
 - {"task": "T499", "at": "2026-12-13T09:47:16Z", "cache_creation_input_tokens": 222359, "cache_read_input_tokens": 2955496, "input_tokens": 130, "output_tokens": 56125}
