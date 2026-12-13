@@ -81396,8 +81396,8 @@
    "deps": [
     "T499"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 2,
+   "status": "BLOCKED",
+   "attempts": 3,
    "slug": "brains-compact",
    "type": "docs",
    "stage": "6",
@@ -81490,13 +81490,33 @@
       }
      },
      "continued_from": "claude/wip/T513-a1"
+    },
+    {
+     "attempt": 3,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 117,
+     "head_sha": "56b5d65df2c61012b812939f7b9887aab1ea8981",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-13T19:24:39Z",
+     "ended_at": "2026-12-13T19:49:06Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 7063803,
+       "turns": 70
+      },
+      "reviewer": {
+       "tokens": 1324137,
+       "turns": 37
+      }
+     }
     }
    ],
    "wip_used": true,
-   "wip_claim": {
-    "attempt": 3,
-    "remote_sha": ""
-   },
+   "reason": "review_missing on 56b5d65df2c6 (D-3728): not proven reviewed or worker-made\n(b) 5047e5aef869 T513 review: keep 'were found only' (not 'exist only') for lead pricing pages: no --worker-agent transcript holds Git's `[claude/task/T513-brains-compact <abbrev>]` line for it",
    "wip": {
     "ref": "claude/wip/T513-a3",
     "sha": "56b5d65df2c61012b812939f7b9887aab1ea8981",
@@ -165833,12 +165853,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T551",
-   "at": "2026-12-13T19:45:31Z",
-   "input_tokens": 166,
-   "output_tokens": 45557,
-   "cache_read_input_tokens": 7253640,
-   "cache_creation_input_tokens": 191718
+   "task": "T513",
+   "at": "2026-12-13T19:49:06Z",
+   "input_tokens": 205,
+   "output_tokens": 56232,
+   "cache_read_input_tokens": 8097853,
+   "cache_creation_input_tokens": 233650
   },
   "source": "session_reading 2026-12-13T19:13:24Z (week)",
   "by_task": {
@@ -176794,14 +176814,14 @@
     "estimated_bytes": 194288,
     "estimated_tokens": 226950,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 412202,
-    "output_tokens": 106321,
-    "input_tokens": 410,
-    "cache_read_input_tokens": 11589774,
-    "worker_tokens": 8756214,
-    "worker_turns": 132,
-    "reviewer_tokens": 3352493,
-    "reviewer_turns": 83,
+    "cache_creation_input_tokens": 645852,
+    "output_tokens": 162553,
+    "input_tokens": 615,
+    "cache_read_input_tokens": 19687627,
+    "worker_tokens": 15820017,
+    "worker_turns": 202,
+    "reviewer_tokens": 4676630,
+    "reviewer_turns": 120,
     "last_model": "claude-opus-5-5"
    },
    "T551": {
@@ -176822,11 +176842,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-13T16:59:22Z",
-    "tokens": 5763418
+    "tokens": 6863290
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 24439304
+    "tokens": 25539176
    }
   },
   "session_reading": {
@@ -176837,7 +176857,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T19:50:55Z",
+ "updated_at": "2026-12-13T19:51:10Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -176935,7 +176955,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "db01f8e1e907db80c21285b3213f75a6344490cd",
+ "runner_sha": "56b5d65df2c61012b812939f7b9887aab1ea8981",
  "starter": "actions",
  "smoke_runs": [
   {
