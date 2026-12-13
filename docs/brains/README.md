@@ -2,7 +2,7 @@
 
 **Adopted:** October 29, 2026 (D-487; three brains added the same day, D-491). **Not locked:** brains are not in `kit/plan.lock` (the locked list is in `scripts/check_plan_lock.py`, D-7223), but a change still needs a decision entry. **Never above the spec** (each brain's header points here): a brain explains and sharpens; when a brain and `docs/spec/` or `docs/architecture.md` disagree, build the spec and report the disagreement in your task report (and in `docs/decisions.md` if your task owns that file).
 
-Laftly is built and maintained entirely by AI sessions that start with no memory. Each brain is a careful specialist's sourced knowledge for one part of the work: the recognized authorities, their rules, why each exists, and how it maps to Laftly's numbered requirements. Every principle cites a URL to a primary or authoritative source; anything unsourced is marked `[inferred]`.
+Laftly is built and maintained entirely by AI sessions that start with no memory. Each brain is a careful specialist's sourced knowledge for one part of the work: the recognized authorities, their rules, why each exists, and how it maps to Laftly's numbered requirements. Every principle cites a URL to a primary or authoritative source; anything not sourced is marked `[inferred]`.
 
 | Brain | Read it before | Serves |
 |---|---|---|
