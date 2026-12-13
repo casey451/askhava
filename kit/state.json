@@ -79982,6 +79982,11 @@
      "at": "2026-12-13T04:27:16Z",
      "attempt": 2,
      "note": "T499 review: tests pass, checking fail-open paths and T514 budgets file"
+    },
+    {
+     "at": "2026-12-13T04:28:34Z",
+     "attempt": 2,
+     "note": "review findings round; done: reviewer 1 gave 2 findings; next: fix worker then new reviewer; tests: 24 pass; turns: 2"
     }
    ],
    "last_failure": "Second reviewer (head c19598c0712d6e95dd8ecdebae77f2cf6a5a7f7c) FINDINGS:\nF1 (correctness) scripts/check_doc_compaction.py:68: number token has a left word edge but no right edge, while occurs() (lines 122-128) demands both. \"8am\", \"2nd\", \"10MB\", \"24h\", \"30s\" are extracted as 8/2/10 but can never be found, so any reworded line containing them fails unless byte-identical. Fix: add (?!\\w) to the pattern; add a test with a reworded line containing \"8am\" that fails without the right edge.\nF2 (test coverage) tests/test_check_doc_compaction.py: no test for a renamed-and-edited map under docs/reviews/doc-maps/ via --ci; removing \"--no-renames\" at line 286 still passes all 18 tests. Add that test.\nMinor: main_dropped -= {sha(line) for line in new or []} (line 175) untested; test at line 215 has one blank line before it instead of two.",
@@ -175331,7 +175336,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T04:27:16Z",
+ "updated_at": "2026-12-13T04:28:34Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
