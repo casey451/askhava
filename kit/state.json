@@ -151957,8 +151957,8 @@
     "T990",
     "T809"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "web-chat-field-limits",
    "type": "build",
    "stage": "6",
@@ -151970,10 +151970,6 @@
     7200,
     7201
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-13T08:57:21Z",
@@ -152004,6 +152000,32 @@
      "at": "2026-12-13T09:34:02Z",
      "attempt": 1,
      "note": "T980 review: lone-CR exemption finding confirmed, writing report"
+    }
+   ],
+   "last_failure": "Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS:\n1. app/site/src/chat.rs:558-559 box_chars and :563-571 box_first drop every '\\r', not only the CR of a CRLF pair. 1,000 'a' + 3,000 lone CR (4,000 bytes) passes words_fit, so 4,000 scalar values reach admission/scrub/provider. Refill for 1,000 'a' + CRLF + 'more' ends on a lone CR, 1,001 box chars, refused again on resend. Fix: count = chars().count() - matches(\"\\r\\n\").count(); box_first never ends on a CR of a CRLF break; test 1,000 'a' + lone CR refused and refill never ends in CR.\n2. app/site/src/chat.rs:1792-1798 crlf_counts_as_one_character does not test words_fit's fix (499 a + CRLF + 499 a fits under old code too). Add 999 'a' + CRLF (fits now, refused by old code) and 1,000 'a' + lone CR (refused).",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 89,
+     "head_sha": "ee956eb4809e9d1f1497064962bae188b47c0db2",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-13T08:53:11Z",
+     "ended_at": "2026-12-13T09:35:15Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 3102267,
+       "turns": 55
+      },
+      "reviewer": {
+       "tokens": 736119,
+       "turns": 21
+      }
+     }
     }
    ],
    "wip": {
@@ -164850,11 +164872,11 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T976",
-   "at": "2026-12-13T07:31:56Z",
-   "output_tokens": 30435,
-   "cache_read_input_tokens": 4496118,
-   "cache_creation_input_tokens": 142789,
+   "task": "T980",
+   "at": "2026-12-13T09:35:15Z",
+   "output_tokens": 43559,
+   "cache_read_input_tokens": 3611549,
+   "cache_creation_input_tokens": 183127,
    "input_tokens": 151
   },
   "source": "session_reading 2026-12-13T08:55:52Z (week)",
@@ -175739,17 +175761,27 @@
    },
    "T980": {
     "estimated_bytes": 216717,
-    "estimated_tokens": 621630
+    "estimated_tokens": 621630,
+    "usage_counting": "message_id",
+    "output_tokens": 43559,
+    "cache_read_input_tokens": 3611549,
+    "cache_creation_input_tokens": 183127,
+    "input_tokens": 151,
+    "worker_tokens": 3102267,
+    "worker_turns": 55,
+    "reviewer_tokens": 736119,
+    "reviewer_turns": 21,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-13T05:40:04Z",
-    "tokens": 1759251
+    "tokens": 2347242
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 15754836
+    "tokens": 16342827
    }
   },
   "session_reading": {
@@ -175760,7 +175792,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T09:37:09Z",
+ "updated_at": "2026-12-13T09:37:18Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -175858,7 +175890,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "835d61ccd9a42c1bedb95e919265e7c4379c0cf9",
+ "runner_sha": "ee956eb4809e9d1f1497064962bae188b47c0db2",
  "starter": "actions",
  "smoke_runs": [
   {

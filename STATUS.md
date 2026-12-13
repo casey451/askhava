@@ -1,24 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-13T09:37:09Z by runner 835d61ccd9a4 (actions).
+Updated 2026-12-13T09:37:18Z by runner ee956eb4809e (actions).
 
-**Building: T980 in progress since 08:53Z; 870 of 983 done; week 29% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T499 in progress since 09:21Z; 870 of 983 done; week 29% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 870 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T980 claimed 08:53Z, lease until 12:34Z; lane 2: T499 claimed 09:21Z, lease until 12:37Z
+- **Lane:** lane 2: T499 claimed 09:21Z, lease until 12:37Z
 - **Week:** 29% used, 135.4M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:35Z, 1 min before this update
+- **Last run:** 09:37Z, 0 min before this update
 - **Keeper:** last ran 08:56Z, next wake 11:55Z
 
 ## Needs attention
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 17 problem(s) on tasks still to run (+84 on DONE tasks); first: T499: stored context_pct 19% but it measures 26%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+83 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T980 | Web chat: bounded form fields and transcript (W06) | QUEUED | 1 | 42 min | 09:35Z | Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS: / 1. app/site/src/chat.rs:558-559 box |
 | T976 | Web chat: browser ownership and pre-code admission (W04–W05) | done | 1 | 101 min | 07:31Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 4 | 31 min | 06:41Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 3 | 24 min | 05:40Z |  |
@@ -82,8 +83,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T980 (lease until 2026-12-13T12:34:02Z)
+- nothing
 - lane 2: T499 (lease until 2026-12-13T12:37:08Z)
 
 ## Last usage reading
-- {"task": "T976", "at": "2026-12-13T07:31:56Z", "output_tokens": 30435, "cache_read_input_tokens": 4496118, "cache_creation_input_tokens": 142789, "input_tokens": 151}
+- {"task": "T980", "at": "2026-12-13T09:35:15Z", "output_tokens": 43559, "cache_read_input_tokens": 3611549, "cache_creation_input_tokens": 183127, "input_tokens": 151}
