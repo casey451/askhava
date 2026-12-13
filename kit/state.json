@@ -152188,13 +152188,7 @@
    "attempts": 0,
    "slug": "web-chat-source-allowlist",
    "type": "harness",
-   "stage": "6",
-   "plan_gap": {
-    "at": "2026-12-13T12:15:55Z",
-    "problems": [
-     "T977: dependency T980 is DONE but its owned file tests/integration/tests/webchat_w06_field_limits.rs is not on main"
-    ]
-   }
+   "stage": "6"
   },
   {
    "id": "T978",
@@ -175917,7 +175911,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T12:38:35Z",
+ "updated_at": "2026-12-13T13:17:36Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -176015,17 +176009,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2",
- "starter": "manual",
+ "runner_sha": "6c0276df5af45a33f93b15f91843ddb67370a10b",
+ "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "66cf7a7334329d2b479d3c1c2f31bca011c45300",
-   "ok": true,
-   "at": "2026-12-12T04:38:06Z",
-   "why": "start routine (ancestry reuse of 9732ab9fbddb, 2026-12-11T23:07:39Z)",
-   "reused": "2026-12-11T23:07:39Z",
-   "base": "9732ab9fbddb443957601d79e4880f21a39b2f28"
-  },
   {
    "sha": "66cf7a7334329d2b479d3c1c2f31bca011c45300",
    "ok": true,
@@ -176174,6 +176160,14 @@
    "why": "start routine (ancestry reuse of 4f0f641456b7, 2026-12-13T05:14:44Z)",
    "reused": "2026-12-13T05:14:44Z",
    "base": "4f0f641456b70769a51af85faca0b54afeb524b0"
+  },
+  {
+   "sha": "6c0276df5af45a33f93b15f91843ddb67370a10b",
+   "ok": false,
+   "at": "2026-12-13T13:16:48Z",
+   "why": "start routine (pre-session, ancestor of e68d31392f4f)",
+   "seconds": 2100,
+   "timed_out": true
   }
  ],
  "main_red": null,
