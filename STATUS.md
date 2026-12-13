@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T20:57:09Z by runner b3c51647b5ea (actions).
+Updated 2026-12-13T21:04:47Z by runner 81dda0afae59 (manual).
 
 **Building: T978 in progress since 20:08Z; 875 of 983 done; week 35% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,12 @@ Updated 2026-12-13T20:57:09Z by runner b3c51647b5ea (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 2: T978 claimed 20:08Z, lease until 23:40Z
 - **Week:** 35% used, 123.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:44Z, 12 min before this update
+- **Last run:** 20:58Z, 6 min before this update
 - **Keeper:** last ran 20:43Z, next wake 23:43Z
 
 ## Needs attention
 - BLOCKED T236: plan gap reported: PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integration/tests/ai_zero_retention.rs, tests/integration/tests/vault_scrub_photo_review.rs, tests/integration/tests/inbound_scrub_context.rs
 Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.rs:52) breaks the four-field IntakeCall literals in these five test files (sentinel.rs:330, prop_prompt_injection.rs:271, ai_zero_retention.rs:60, vault_scrub_photo_review.rs:90, inbound_scrub_context.rs:164). Owners: T966, T072/T424, T025, T926, T257/T317/T671. R; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T236 --plan-fix D-### --reason "..."` (D-2859)
-- BLOCKED T513: review_missing on 56b5d65df2c6 (D-3728): not proven reviewed or worker-made
-(b) 5047e5aef869 T513 review: keep 'were found only' (not 'exist only') for lead pricing pages: no --worker-agent transcript holds Git's `[claude/task/T513-brains-compact <abbrev>]` line for it
 - Waiting for Casey: T127
 - PLAN GAP T236 (since 2026-12-13T20:05:56Z, no attempt used; a plan change fixes it): outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integration/tests/ai_zero_retention.rs, tests/integration/tests/vault_scrub_photo_review.rs, tests/integration/tests/inbound_scrub_context.rs
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
@@ -59,7 +57,7 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
+**Requirements verified:** 486 of 736 (66.0%) · partial 243 · unstarted 7
 **Tasks merged (throughput only):** 875 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -68,13 +66,13 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 | ai | 14 | 12 | 3 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
+| consent | 26 | 9 | 0 | 35 |
 | fees | 23 | 29 | 0 | 52 |
 | intake | 24 | 20 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 32 | 13 | 0 | 45 |
+| messaging | 31 | 14 | 0 | 45 |
 | ops-recovery | 31 | 22 | 1 | 54 |
 | privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |

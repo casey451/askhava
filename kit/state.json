@@ -81500,7 +81500,7 @@
    "deps": [
     "T499"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "brains-compact",
    "type": "docs",
@@ -81546,7 +81546,7 @@
      "note": "T513 review: checks green, diff read, finishing report"
     }
    ],
-   "last_failure": "review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made\n(b) ed7e082922eb T513 review: restore who compares a paid source in contractor-lead-experience; capitalize sentence in D-7223: no --worker-agent transcript holds Git's `[claude/task/T513-brains-compact <abbrev>]` line for it",
+   "last_failure": "review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made\n(b) ed7e082922eb T513 review: restore who compares a paid source in contractor-lead-experience; capitalize sentence in D-7223: no --worker-agent transcript holds Git's `[claude/task/T513-brains-compact <abbrev>]` line for it\nre-queued after plan fix D-7245: D-7245 (#2100, 81dda0a): resume WIP a3; reviewer never commits",
    "history": [
     {
      "attempt": 1,
@@ -81620,14 +81620,29 @@
     }
    ],
    "wip_used": true,
-   "reason": "review_missing on 56b5d65df2c6 (D-3728): not proven reviewed or worker-made\n(b) 5047e5aef869 T513 review: keep 'were found only' (not 'exist only') for lead pricing pages: no --worker-agent transcript holds Git's `[claude/task/T513-brains-compact <abbrev>]` line for it",
+   "reason": null,
    "wip": {
     "ref": "claude/wip/T513-a3",
     "sha": "56b5d65df2c61012b812939f7b9887aab1ea8981",
     "attempt": 3,
     "kind": "blocked",
     "at": "2026-12-13T19:49:40Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-13T21:04:47Z",
+     "reason": "D-7245 (#2100, 81dda0a): resume WIP a3; reviewer never commits",
+     "by": "manual-52a036822062",
+     "was": "review_missing on 56b5d65df2c6 (D-3728): not proven reviewed or worker-made\n(b) 5047e5aef869 T513 review: keep 'were found only' (not 'exist only') for lead pricing pages: no --worker-agent transcript holds Git's `[claude/task/T513-brains-compact <abbrev>]` line for it",
+     "attempts": 3,
+     "plan_fix": "D-7245",
+     "plan_since": "2026-12-13T19:24:39Z",
+     "plan_base": "0a2d156be1817447046ef2191d318a7e5503e791",
+     "plan_head": "81dda0afae593669d28d870edf10f261d2dfaf3d",
+     "plan_then": "f6fda5930df3bf7f8b0ba8c6bcffced1607ff6c5c3f4d4365e284f2670421a11",
+     "plan_now": "ad531d256edf1f5e1fc7c9ab90c9c7b0fcb6dbf95179a82af05ca4ea6fe441ba"
+    }
+   ]
   },
   {
    "id": "T514",
@@ -177360,7 +177375,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T20:57:09Z",
+ "updated_at": "2026-12-13T21:04:47Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -177458,8 +177473,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b3c51647b5ea958675c399aa50c66cf799e4e39e",
- "starter": "actions",
+ "runner_sha": "81dda0afae593669d28d870edf10f261d2dfaf3d",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "6c0276df5af45a33f93b15f91843ddb67370a10b",
