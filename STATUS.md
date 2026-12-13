@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T16:47:43Z by runner e68d31392f4f (actions).
+Updated 2026-12-13T16:48:51Z by runner d79283865e09 (actions).
 
 **Building: T977 in progress since 16:46Z; 872 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 872 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 3: T977 claimed 16:46Z, lease until 19:46Z
+- **Lane:** lane 3: T977 claimed 16:46Z, lease until 19:48Z
 - **Week:** 32% used, 130.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:21Z, 26 min before this update
+- **Last run:** 16:47Z, 1 min before this update
 - **Keeper:** last ran 16:20Z, next wake 22:00Z
 
 ## Needs attention
@@ -20,7 +20,7 @@ Updated 2026-12-13T16:47:43Z by runner e68d31392f4f (actions).
 - PLAN GAP T551 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T551: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T551: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - PLAN GAP T552 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T552: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T552: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - PLAN GAP T628 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T628: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T628: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+83 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+88 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -91,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T977 (lease until 2026-12-13T19:46:04Z)
+- lane 3: T977 (lease until 2026-12-13T19:48:51Z)
 
 ## Last usage reading
 - {"task": "T499", "at": "2026-12-13T15:39:10Z", "cache_creation_input_tokens": 150765, "cache_read_input_tokens": 2109772, "input_tokens": 102, "output_tokens": 33555}

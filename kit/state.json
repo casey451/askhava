@@ -152327,7 +152327,13 @@
     7206,
     7207
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-13T16:48:51Z",
+     "attempt": 2,
+     "note": "diagnose; done: read CI log, late j1_full_variants Spanish check-in race on text path, not web chat; next: run own tests, prehandin; tests: not run; turns: 14"
+    }
+   ],
    "history": [
     {
      "attempt": 1,
@@ -176163,7 +176169,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T16:47:43Z",
+ "updated_at": "2026-12-13T16:48:51Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -176261,7 +176267,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2",
+ "runner_sha": "d79283865e0957144f9c1aa12127ca07d74a6755",
  "starter": "actions",
  "smoke_runs": [
   {
