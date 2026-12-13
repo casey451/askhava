@@ -1,25 +1,30 @@
 # Ask Hava build status
 
-Updated 2026-12-13T06:41:34Z by runner abb783793309 (actions).
+Updated 2026-12-13T06:42:51Z by runner 10e14b9352fd (actions).
 
 **Building: T976 in progress since 05:50Z; 869 of 983 done; week 27% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 869 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T976 claimed 05:50Z, lease until 09:41Z; lane 2: T499 claimed 06:10Z, lease until 09:40Z
+- **Lane:** lane 1: T976 claimed 05:50Z, lease until 09:41Z
 - **Week:** 27% used, 138.9M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:41Z, 0 min before this update
+- **Last run:** 06:42Z, 0 min before this update
 - **Keeper:** last ran 05:52Z, next wake 08:52Z
 
 ## Needs attention
+- BLOCKED T499: Reviewer after the findings round (head 10e14b9352fddc49e5474b9ac248da644e7031aa) FINDINGS:
+F1: scripts/check_doc_compaction.py:154-155 a symlink lets a removed fact pass (D-7190 e). The guard tests the path as written with path.startswith(NO_TARGET) and resolves symlinks only to compare against the map being checked. A committed directory symlink docs/notes -> handoff/drafts with target docs/notes/x.md:1 gives exit 0; a file symlink docs/kept.md -> reviews/doc-maps/other.json with target docs/kept.md:1 also passes. Fix: resolve the target and test it relative to the repo root against NO_TARGET, or reject a target with a symlink in its path; add both cases to the test at tests/test_check_doc_compaction.py:209.
+F2: scripts/check_doc_compaction.py:268-272 a byte-identical move whose citations point at the new path always fails. For a citation of the new path in moves (e.g. app/jobs/GUIDE.md:1) the base text is read from the new path, which does not exist at the base, so the check reports "changed since the base". Reproduced with map moves {app/jobs/CLAUDE.md: app/jobs/GUIDE.md}. Fix: for a citation of a move's new path, read the base text from the matching old path; add a passing test.
+Previously fixed and verified: F1 (symbolic base), F2 (misspelled path), D-7190 e path normalization (commit 10e14b9352).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 16 problem(s) on tasks still to run (+80 on DONE tasks); first: T499: stored context_pct 14% but it measures 19%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+79 on DONE tasks); first: T499: stored context_pct 19% but it measures 23%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 3 | 24 min | 05:40Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
+| T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 4 | 31 min | 06:41Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
+| T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 3 | 24 min | 05:40Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 2 | 27 min | 04:36Z |  |
 | T975 | Web chat: atomic identity and code challenge lifecycle (W01– | done | 1 | 2 h 0 min | 04:04Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 1 | 24 min | 03:57Z |  |
@@ -81,7 +86,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T976 (lease until 2026-12-13T09:41:34Z)
-- lane 2: T499 (lease until 2026-12-13T09:40:36Z)
 
 ## Last usage reading
-- {"task": "T499", "at": "2026-12-13T05:40:04Z", "cache_creation_input_tokens": 187654, "output_tokens": 60775, "input_tokens": 124, "cache_read_input_tokens": 2830981}
+- {"task": "T499", "at": "2026-12-13T06:41:55Z", "cache_read_input_tokens": 3273462, "output_tokens": 70655, "cache_creation_input_tokens": 206499, "input_tokens": 114}

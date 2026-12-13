@@ -79948,8 +79948,8 @@
     "T828",
     "T836"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 3,
+   "status": "BLOCKED",
+   "attempts": 4,
    "slug": "doc-compaction-tools",
    "type": "harness",
    "stage": "6",
@@ -80067,9 +80067,33 @@
       }
      },
      "wip_skipped": "5ffaaa7fe8e7 changes .github"
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 74,
+     "head_sha": "10e14b9352fddc49e5474b9ac248da644e7031aa",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-13T06:10:01Z",
+     "ended_at": "2026-12-13T06:41:55Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 2905320,
+       "turns": 44
+      },
+      "reviewer": {
+       "tokens": 645410,
+       "turns": 15
+      }
+     },
+     "wip_skipped": "10e14b9352fd changes .github"
     }
    ],
-   "reason": null,
+   "reason": "Reviewer after the findings round (head 10e14b9352fddc49e5474b9ac248da644e7031aa) FINDINGS:\nF1: scripts/check_doc_compaction.py:154-155 a symlink lets a removed fact pass (D-7190 e). The guard tests the path as written with path.startswith(NO_TARGET) and resolves symlinks only to compare against the map being checked. A committed directory symlink docs/notes -> handoff/drafts with target docs/notes/x.md:1 gives exit 0; a file symlink docs/kept.md -> reviews/doc-maps/other.json with target docs/kept.md:1 also passes. Fix: resolve the target and test it relative to the repo root against NO_TARGET, or reject a target with a symlink in its path; add both cases to the test at tests/test_check_doc_compaction.py:209.\nF2: scripts/check_doc_compaction.py:268-272 a byte-identical move whose citations point at the new path always fails. For a citation of the new path in moves (e.g. app/jobs/GUIDE.md:1) the base text is read from the new path, which does not exist at the base, so the check reports \"changed since the base\". Reproduced with map moves {app/jobs/CLAUDE.md: app/jobs/GUIDE.md}. Fix: for a citation of a move's new path, read the base text from the matching old path; add a passing test.\nPreviously fixed and verified: F1 (symbolic base), F2 (misspelled path), D-7190 e path normalization (commit 10e14b9352).",
    "requeues": [
     {
      "at": "2026-12-13T06:00:20Z",
@@ -80084,11 +80108,7 @@
      "plan_then": "5e54a129e653d7e56ce83ddc11727f615f9a3966bb419a773a2c6355d1e82efb",
      "plan_now": "58c8476fb0aa02eefc1d3f63da456fb63c4053f2948e57719039cf20df8a1dd5"
     }
-   ],
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": ""
-   }
+   ]
   },
   {
    "id": "T500",
@@ -164636,11 +164656,11 @@
  "usage": {
   "last_reading": {
    "task": "T499",
-   "at": "2026-12-13T05:40:04Z",
-   "cache_creation_input_tokens": 187654,
-   "output_tokens": 60775,
-   "input_tokens": 124,
-   "cache_read_input_tokens": 2830981
+   "at": "2026-12-13T06:41:55Z",
+   "cache_read_input_tokens": 3273462,
+   "output_tokens": 70655,
+   "cache_creation_input_tokens": 206499,
+   "input_tokens": 114
   },
   "source": "session_reading 2026-12-13T05:51:40Z (week)",
   "by_task": {
@@ -175498,14 +175518,14 @@
     "estimated_bytes": 145862,
     "estimated_tokens": 418914,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 10170210,
-    "output_tokens": 206630,
-    "input_tokens": 390,
-    "cache_creation_input_tokens": 616511,
-    "worker_tokens": 8623483,
-    "worker_turns": 143,
-    "reviewer_tokens": 2370258,
-    "reviewer_turns": 61,
+    "cache_read_input_tokens": 13443672,
+    "output_tokens": 277285,
+    "input_tokens": 504,
+    "cache_creation_input_tokens": 823010,
+    "worker_tokens": 11528803,
+    "worker_turns": 187,
+    "reviewer_tokens": 3015668,
+    "reviewer_turns": 76,
     "last_model": "claude-opus-5-5"
    },
    "T976": {
@@ -175516,11 +175536,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-13T05:40:04Z",
-    "tokens": 531651
+    "tokens": 1136265
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 14527236
+    "tokens": 15131850
    }
   },
   "session_reading": {
@@ -175531,7 +175551,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T06:41:34Z",
+ "updated_at": "2026-12-13T06:42:51Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -175629,7 +175649,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "abb783793309dd0db2a5418da987a0c15f71f049",
+ "runner_sha": "10e14b9352fddc49e5474b9ac248da644e7031aa",
  "starter": "actions",
  "smoke_runs": [
   {
