@@ -86877,8 +86877,8 @@
    "deps": [
     "T499"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "brains-compact-2",
    "type": "docs",
    "stage": "6",
@@ -86891,10 +86891,6 @@
     7231,
     7232
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-13T17:20:09Z",
@@ -86920,6 +86916,32 @@
      "at": "2026-12-13T17:34:22Z",
      "attempt": 1,
      "note": "T551 review: checks pass, cited lines intact, IDs kept; spot-checking prompts next"
+    }
+   ],
+   "last_failure": "review_missing on cb08999bd137 (D-3728): not proven reviewed or worker-made\n(b) 69a3c19327be T551: map: no --worker-agent transcript holds Git's `[claude/task/T551-brains-compact-2 <abbrev>]` line for it",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-sonnet-5-5",
+     "model_evidence_count": 137,
+     "head_sha": "cb08999bd13731a4ec3bf21d9268a827a2199e38",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-13T17:17:06Z",
+     "ended_at": "2026-12-13T17:38:52Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 5576004,
+       "turns": 77
+      },
+      "reviewer": {
+       "tokens": 1290390,
+       "turns": 41
+      }
+     }
     }
    ]
   },
@@ -165442,12 +165464,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T628",
-   "at": "2026-12-13T17:34:30Z",
-   "cache_creation_input_tokens": 144671,
-   "cache_read_input_tokens": 1535382,
-   "output_tokens": 30207,
-   "input_tokens": 96
+   "task": "T551",
+   "at": "2026-12-13T17:38:52Z",
+   "input_tokens": 227,
+   "cache_read_input_tokens": 6557348,
+   "output_tokens": 54328,
+   "cache_creation_input_tokens": 254491
   },
   "source": "session_reading 2026-12-13T17:06:14Z (week)",
   "by_task": {
@@ -176395,17 +176417,27 @@
    },
    "T551": {
     "estimated_bytes": 207585,
-    "estimated_tokens": 242482
+    "estimated_tokens": 242482,
+    "usage_counting": "message_id",
+    "input_tokens": 227,
+    "cache_read_input_tokens": 6557348,
+    "output_tokens": 54328,
+    "cache_creation_input_tokens": 254491,
+    "worker_tokens": 5576004,
+    "worker_turns": 77,
+    "reviewer_tokens": 1290390,
+    "reviewer_turns": 41,
+    "last_model": "claude-sonnet-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-13T16:59:22Z",
-    "tokens": 569066
+    "tokens": 1533846
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 19244952
+    "tokens": 20209732
    }
   },
   "session_reading": {
@@ -176416,7 +176448,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T17:38:58Z",
+ "updated_at": "2026-12-13T17:39:35Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -176514,7 +176546,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e7a7253a75e928a6496a9db69635a4e06eeb64e7",
+ "runner_sha": "cb08999bd13731a4ec3bf21d9268a827a2199e38",
  "starter": "actions",
  "smoke_runs": [
   {
