@@ -1,29 +1,16 @@
-# Brain: production Rust for Ask Hava (axum, askama, sqlx, tokio)
+# Brain: production Rust for Laftly (axum, askama, sqlx, tokio)
 
 > **Purpose:** the working rules an AI session needs to write production Rust in this repo without guessing; every rule carries its source.
-> **Who reads it:** every build task that touches `app/` or `tests/` Rust (T009 onward), and the reviewer of each such PR; the worker loop, `core`, `privacy`, `payments`, `portals` and `server` tasks most of all.
-> **How to use it:** read it before writing code; cite the principle number (for example "R7") in the PR body for each rule your change relies on; run the checklist in section 5 before hand-in.
+> **Who reads it:** every task touching `app/` or `tests/` Rust (T009 onward) and its reviewer; above all the worker loop, `core`, `privacy`, `payments`, `portals` and `server` tasks.
+> **How to use it:** read it before writing code; cite each principle your change relies on (for example "R7") in the PR body; run the section 5 checklist before hand-in.
 > **Last verified:** 2026-10-29 (sources fetched that day; crate versions are the ones pinned in `docs/architecture.md` section 11).
-> **Never overrides** `docs/spec/` or `docs/architecture.md`. If this file disagrees with either, the spec and architecture win, and you report the disagreement in your PR and `docs/for-casey-review.md`; never edit code to match this file against them.
+> **Never overrides** `docs/spec/` or `docs/architecture.md`: on a disagreement they win; report it in your PR and `docs/for-casey-review.md`, never edit code to match this file against them.
 
 Marks: **[inferred]** means a reasoned practice no fetched source states in these words. "Arch" is `docs/architecture.md`.
 
 ## 1. Who this draws on
 
-- **Rust API Guidelines** (Rust library team) — the canonical checklist for newtypes, errors, Debug, private fields: https://rust-lang.github.io/api-guidelines/checklist.html
-- **Alexis King, "Parse, don't validate" (2019)** — the type-driven input rule the newtypes follow: https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/
-- **Luca Palmieri, *Zero To Production in Rust*** (ran "tens of Rust production services" at TrueLayer) — service structure, error handling chapter: https://www.zero2prod.com/ and https://www.lpalmieri.com/posts/error-handling-rust
-- **Jon Gjengset, *Rust for Rustaceans*** (No Starch; AWS engineer, former MIT CSAIL PhD student, "Crust of Rust" streams) — API design and type-level guarantees: https://nostarch.com/blog/jon-gjengset-talks-rust
-- **Tokio team, "Graceful Shutdown"** — the three parts of shutdown: https://tokio.rs/tokio/topics/shutdown
-- **Alice Ryhl (Tokio maintainer), "Async: What is blocking?"** — the 10–100 µs rule: https://ryhl.io/blog/async-what-is-blocking/
-- **axum docs** — infallible handlers, `State`, `serve`: https://www.rustmax.net/api/axum/error_handling/ , https://www.rustmax.net/api/axum/extract/struct.State.html , https://docs.tvix.dev/rust/axum/serve/struct.Serve.html
-- **SQLx authors (sqlx-cli docs)** — offline data, `prepare --check`: https://docs.rs/crate/sqlx-cli ; `#[sqlx::test]`: https://docs.rs/sqlx/latest/sqlx/attr.test.html
-- **Brandur Leach** (ex-Heroku, ex-Stripe) — Postgres queues, staged jobs, idempotency keys: https://www.brandur.org/postgres-queues , https://brandur.org/job-drain , https://brandur.org/idempotency-keys
-- **Stripe API docs** — idempotent requests: https://docs.stripe.com/api/idempotent_requests
-- **David Tolnay (thiserror, trybuild)** — https://docs.rs/thiserror , https://docs.rs/crate/trybuild/1.0.120/source/README.md
-- **secrecy, tower-http, tracing, proptest, askama_web, jiff-sqlx docs** — listed in section 6.
-- **Rust edition guide** — `set_var` is unsafe in 2024: https://doc.rust-lang.org/edition-guide/rust-2024/newly-unsafe-functions.html
-- **Clippy lint docs** — `unwrap_used`, `allow_attributes_without_reason`: https://rust-lang.github.io/rust-clippy/rust-1.89.0/index.html#unwrap_used
+Every source, with who the author is and what it backs, is listed once in section 6.
 
 ## 2. Principles that bind this codebase
 
@@ -35,7 +22,7 @@ Marks: **[inferred]** means a reasoned practice no fetched source states in thes
 
 **R4. Handlers are infallible; every error becomes a response.** axum requires services with `Infallible` error type, so failures are values converted through `IntoResponse` (axum error_handling docs). The one `impl IntoResponse for AppError` in `server` decides status and the safe page; nothing else writes an error page. Serves SEC-019, WCAG error pages (`docs/spec/accessibility.md`) [inferred link].
 
-**R5. Log an error once, where it is handled.** "Errors should be logged when they are handled"; a function that propagates with `?` does not log (Palmieri). In Ask Hava the handling point is `AppError::into_response` for web and the claim loop for tasks. Serves PRIV-016 (fewer log lines, fewer leaks), SEC-048.
+**R5. Log an error once, where it is handled.** "Errors should be logged when they are handled"; a function that propagates with `?` does not log (Palmieri). In Laftly the handling point is `AppError::into_response` for web and the claim loop for tasks. Serves PRIV-016 (fewer log lines, fewer leaks), SEC-048.
 
 **R6. Personal data and secrets cannot print.** Contact values live in `core::Redacted<T>`, whose `Debug` and `Display` print a marker; secrets are `secrecy::SecretString`, which redacts `Debug`, zeroizes on drop and needs `ExposeSecret` to read (secrecy docs). Error `Display` never interpolates a `Redacted` (Arch 2). "All public types implement `Debug`" (C-DEBUG) still holds; the marker is the Debug. Serves PRIV-016, PRIV-017, SEC-001.
 
@@ -51,7 +38,7 @@ Marks: **[inferred]** means a reasoned practice no fetched source states in thes
 
 **R12. Claim with `SKIP LOCKED`, keep claim transactions short, hold a lease, re-check on run.** PostgreSQL: skipping locked rows "can be used to avoid lock contention with multiple consumers accessing a queue-like table" (select.sgml text, see postgres brain P9). Long transactions pin the vacuum horizon and degrade a hot queue (Brandur 2015; PlanetScale 2026). So: claim and commit, run the handler outside that transaction, finish with a fenced update. Handlers first re-check the current status (JOB-006). Serves JOB-006, Arch 5 task queue.
 
-**R13. Every outside action carries an idempotency key derived from what it identifies.** Stripe "saves the status code and body of the first request made with a given idempotency key", keys up to 255 characters, "Avoid using sensitive data … as idempotency keys" (Stripe docs). Ask Hava derives keys with HMAC-SHA-256 under `ID_SECRET` (Arch 5), so replay after restore reproduces them. Brandur: commit local "atomic phases" before each foreign mutation, store the response, return it on retry. Serves SEC-018, SEC-026, OPS-016, OPS-017.
+**R13. Every outside action carries an idempotency key derived from what it identifies.** Stripe "saves the status code and body of the first request made with a given idempotency key", keys up to 255 characters, "Avoid using sensitive data … as idempotency keys" (Stripe docs). Laftly derives keys with HMAC-SHA-256 under `ID_SECRET` (Arch 5), so replay after restore reproduces them. Brandur: commit local "atomic phases" before each foreign mutation, store the response, return it on retry. Serves SEC-018, SEC-026, OPS-016, OPS-017.
 
 **R14. Shut down in three steps: decide, tell, wait.** Tokio: decide when (signal), tell tasks, wait for them. Tokio's guide uses `tokio_util`'s `CancellationToken`/`TaskTracker`; `tokio-util` is **not** on `kit/allowed_crates.txt`, so use tokio's own `signal`, `sync::watch` and `task::JoinSet` unless a decision adds it. `web` uses `axum::serve(...).with_graceful_shutdown(signal)`. Serves Arch 5 (drain within grace period, release leases), OPS-033.
 
@@ -314,24 +301,24 @@ Each case needs a matching `.stderr`; `TRYBUILD=overwrite` rewrites them, so rea
 
 ## 6. Sources
 
-- Rust API Guidelines checklist: https://rust-lang.github.io/api-guidelines/checklist.html
-- Alexis King, Parse, don't validate: https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/
-- Luca Palmieri, Zero To Production: https://www.zero2prod.com/ ; error handling chapter: https://www.lpalmieri.com/posts/error-handling-rust
-- Jon Gjengset interview (No Starch): https://nostarch.com/blog/jon-gjengset-talks-rust
-- Tokio graceful shutdown: https://tokio.rs/tokio/topics/shutdown
-- Alice Ryhl, Async: What is blocking?: https://ryhl.io/blog/async-what-is-blocking/
-- axum error handling: https://www.rustmax.net/api/axum/error_handling/ ; State: https://www.rustmax.net/api/axum/extract/struct.State.html ; serve: https://docs.tvix.dev/rust/axum/serve/struct.Serve.html
+- **Rust API Guidelines** (Rust library team), the canonical checklist for newtypes, errors, Debug, private fields: https://rust-lang.github.io/api-guidelines/checklist.html
+- **Alexis King, "Parse, don't validate" (2019)**, the type-driven input rule the newtypes follow: https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/
+- **Luca Palmieri, *Zero To Production in Rust*** (ran "tens of Rust production services" at TrueLayer): service structure, https://www.zero2prod.com/ ; error handling chapter: https://www.lpalmieri.com/posts/error-handling-rust
+- **Jon Gjengset, *Rust for Rustaceans*** (No Starch; AWS engineer, former MIT CSAIL PhD student, "Crust of Rust" streams), API design and type-level guarantees; interview: https://nostarch.com/blog/jon-gjengset-talks-rust
+- **Tokio team, "Graceful Shutdown"**, the three parts of shutdown: https://tokio.rs/tokio/topics/shutdown
+- **Alice Ryhl (Tokio maintainer), "Async: What is blocking?"**, the 10–100 µs rule: https://ryhl.io/blog/async-what-is-blocking/
+- **axum docs**, infallible handlers, `State`, `serve`: error handling https://www.rustmax.net/api/axum/error_handling/ ; State: https://www.rustmax.net/api/axum/extract/struct.State.html ; serve: https://docs.tvix.dev/rust/axum/serve/struct.Serve.html
 - askama_web 0.16.0: https://docs.rs/askama_web/
-- sqlx-cli (offline, prepare --check): https://docs.rs/crate/sqlx-cli ; sqlx test attribute: https://docs.rs/sqlx/latest/sqlx/attr.test.html ; Exein on `#[sqlx::test]`: https://blog.exein.io/sqlx_testing-blog-post-by-bogdan/
+- **SQLx authors (sqlx-cli docs)**, offline data, `prepare --check`: https://docs.rs/crate/sqlx-cli ; `#[sqlx::test]`: https://docs.rs/sqlx/latest/sqlx/attr.test.html ; Exein on `#[sqlx::test]`: https://blog.exein.io/sqlx_testing-blog-post-by-bogdan/
 - jiff-sqlx: https://docs.rs/jiff-sqlx
-- thiserror: https://docs.rs/thiserror ; trybuild README: https://docs.rs/crate/trybuild/1.0.120/source/README.md
+- **David Tolnay** (thiserror, trybuild): https://docs.rs/thiserror ; trybuild README: https://docs.rs/crate/trybuild/1.0.120/source/README.md
 - secrecy: https://docs.rs/secrecy/0.8.0/secrecy/ (0.10 keeps the same guarantees [inferred; 0.8 page fetched])
 - tower-http request_id: https://docs.rs/tower-http/0.7.0/tower_http/request_id/
 - tracing `#[instrument]` docs (source): https://docs.tvix.dev/rust/src/tracing_attributes/lib.rs.html
 - proptest: https://docs.rs/crate/proptest/ ; book: https://proptest-rs.github.io/proptest/
-- Rust 2024 newly unsafe functions: https://doc.rust-lang.org/edition-guide/rust-2024/newly-unsafe-functions.html
-- Clippy `unwrap_used`: https://rust-lang.github.io/rust-clippy/rust-1.89.0/index.html#unwrap_used ; `allow_attributes_without_reason`: https://rust-lang.github.io/rust-clippy/rust-1.89.0/index.html#allow_attributes_without_reason
-- Brandur Leach: https://www.brandur.org/postgres-queues , https://brandur.org/job-drain , https://brandur.org/idempotency-keys
+- **Rust edition guide**, `set_var` is unsafe in 2024: https://doc.rust-lang.org/edition-guide/rust-2024/newly-unsafe-functions.html
+- **Clippy lint docs**, `unwrap_used`: https://rust-lang.github.io/rust-clippy/rust-1.89.0/index.html#unwrap_used ; `allow_attributes_without_reason`: https://rust-lang.github.io/rust-clippy/rust-1.89.0/index.html#allow_attributes_without_reason
+- **Brandur Leach** (ex-Heroku, ex-Stripe), Postgres queues, staged jobs, idempotency keys: https://www.brandur.org/postgres-queues , https://brandur.org/job-drain , https://brandur.org/idempotency-keys
 - PlanetScale, Keeping a Postgres queue healthy (2026): https://www.planetscale.com/blog/keeping-a-postgres-queue-healthy
 - PostgreSQL SKIP LOCKED doc text (commit that added it): https://forger.sitiv.fr/open-dsi/postgres/commit/df630b0dd5ea2de52972d456f5978a012436115e.diff
-- Stripe idempotent requests: https://docs.stripe.com/api/idempotent_requests
+- **Stripe API docs**, idempotent requests: https://docs.stripe.com/api/idempotent_requests
