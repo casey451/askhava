@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T05:59:04Z by runner d023124a8d7b (actions).
+Updated 2026-12-13T06:00:20Z by runner acf1d45b7d34 (manual).
 
 **Building: T976 in progress since 05:50Z; 869 of 983 done; week 27% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,15 +8,13 @@ Updated 2026-12-13T05:59:04Z by runner d023124a8d7b (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T976 claimed 05:50Z, lease until 08:59Z
 - **Week:** 27% used, 140.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:55Z, 3 min before this update
+- **Last run:** 05:59Z, 0 min before this update
 - **Keeper:** last ran 05:52Z, next wake 08:52Z
 
 ## Needs attention
-- BLOCKED T499: Reviewer after the findings round (head 5ffaaa7fe8e7fbfcfff27f93ef10621380bbe1ec) FINDINGS:
-F1: scripts/check_doc_compaction.py:144 (target_range, used by check_file at :202): a target may point into the map file itself, or anywhere under docs/reviews/doc-maps/. A removed line's facts can be "kept" only in the map's left list, which the check otherwise ignores, so the fact disappears from every upkeep doc and the check still passes. Reproduced: docs/a.md had "Never text before 8 a.m. (MSG-014)." at base, deleted it; the map entry targeted docs/reviews/doc-maps/m.json:5 holding the same text in a left item; script printed 0 problem(s), exit 0. Fix: make target_range (or check_file) reject any target whose path starts with MAP_DIR, and add a failing test case.
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 16 problem(s) on tasks still to run (+82 on DONE tasks); first: T499: stored context_pct 14% but it measures 19%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+76 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
