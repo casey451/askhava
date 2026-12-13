@@ -918,7 +918,10 @@ pub async fn send_code<C: CodeStep>(
 /// SEC-055, D-6342: claims the session's challenge for `contact` before Verify is called, in a
 /// short transaction (no lock held across the network). A live challenge (same contact, sent,
 /// unused, unexpired at `now`) keeps its generation, expiry and tries; anything else opens a new
-/// generation with no send, no tries and no proof. `None` once verified or age-stopped.
+/// generation with no send and no proof. D-7178: while the replaced challenge is unused and its
+/// ten minutes run (or nothing was ever sent), the new generation keeps its tries and that expiry
+/// as the fence, so switching numbers buys no guess; after expiry or use they reset. `None` once
+/// verified or age-stopped.
 async fn claim_send(
     db: &mut PgConnection,
     id: Uuid,
@@ -928,7 +931,9 @@ async fn claim_send(
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let Some(row) = sqlx::query!(
         "SELECT code_generation, (contact_id = $2 AND code_sent_at IS NOT NULL \
-         AND code_used_at IS NULL AND code_expires_at > $3) IS TRUE AS \"live!\" \
+         AND code_used_at IS NULL AND code_expires_at > $3) IS TRUE AS \"live!\", \
+         (code_used_at IS NULL AND (code_expires_at IS NULL OR code_expires_at > $3)) \
+         AS \"carry!\" \
          FROM intake.web_chat_session WHERE id = $1 AND NOT age_stopped \
          AND conversation_id IS NULL AND verified_at IS NULL FOR UPDATE",
         id,
@@ -946,10 +951,13 @@ async fn claim_send(
     } else {
         sqlx::query_scalar!(
             "UPDATE intake.web_chat_session SET contact_id = $2, code_generation = \
-             code_generation + 1, code_sent_at = NULL, code_expires_at = NULL, code_sid = NULL, \
-             code_used_at = NULL, wrong_tries = 0 WHERE id = $1 RETURNING code_generation",
+             code_generation + 1, code_sent_at = NULL, code_sid = NULL, code_used_at = NULL, \
+             code_expires_at = CASE WHEN $3::boolean THEN code_expires_at END, \
+             wrong_tries = CASE WHEN $3 THEN wrong_tries ELSE 0 END \
+             WHERE id = $1 RETURNING code_generation",
             id,
-            contact
+            contact,
+            row.carry
         )
         .fetch_one(&mut *tx)
         .await
@@ -961,7 +969,8 @@ async fn claim_send(
 
 /// SEC-055, D-6930, D-7071: a successful send completes only its own generation (fenced on
 /// generation, contact, unused, not verified, not age-stopped): the first sets `code_sent_at` to
-/// `now` and the expiry ten minutes on; a live resend keeps both. `false` for a stale completion.
+/// `now` and the expiry ten minutes on (replacing a carried fence, D-7178); a live resend keeps
+/// both. `false` for a stale completion.
 async fn sent(
     db: &mut PgConnection,
     (id, generation, contact): (Uuid, i32, Uuid),
@@ -973,7 +982,8 @@ async fn sent(
         .map_err(|_| IntakeError::Database)?;
     sqlx::query!(
         "UPDATE intake.web_chat_session SET code_sent_at = COALESCE(code_sent_at, $4), \
-         code_expires_at = COALESCE(code_expires_at, $5), code_sid = COALESCE($6, code_sid) \
+         code_expires_at = CASE WHEN code_sent_at IS NULL THEN $5 ELSE code_expires_at END, \
+         code_sid = COALESCE($6, code_sid) \
          WHERE id = $1 AND code_generation = $2 AND contact_id = $3 AND code_used_at IS NULL \
          AND NOT age_stopped AND conversation_id IS NULL AND verified_at IS NULL",
         id,

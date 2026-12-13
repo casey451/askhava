@@ -310,7 +310,8 @@ async fn w03_t975_failed_resend_keeps_challenge(pool: PgPool) {
         1
     );
 }
-/// D-6930: the SID is kept; a live resend keeps the generation, a new number starts a new one.
+/// D-6930, D-7178: the SID is kept; a live resend keeps the generation, a new number starts a
+/// new one that keeps the live challenge's tries and cannot check the old code.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn w03_t975_sid_and_generation(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
@@ -329,7 +330,7 @@ async fn w03_t975_sid_and_generation(pool: PgPool) {
         .await
         .expect("other number");
     assert_eq!(challenge(&mut db).await.0, first.0 + 1);
-    assert_eq!(tries(&mut db).await, 0);
+    assert_eq!(tries(&mut db).await, 1);
     let _old = check(&mut db, &f, 1, A, RIGHT, 5).await;
     assert_eq!(f.0.checks.load(Ordering::SeqCst), 1);
     no_effects(&mut db).await;
@@ -369,4 +370,46 @@ async fn w03_t975_opt_out_after_send_refuses_check(pool: PgPool) {
     assert_eq!(again, Err(ChatError::OptedOut));
     assert_eq!(f.1.checks.load(Ordering::SeqCst), 1);
     no_effects(&mut db).await;
+}
+
+/// Five tries spent, then a failed send to another number at `minute`.
+async fn spent_then_other(db: &mut PgConnection, f: &Verify, minute: i64) {
+    four(db, f).await;
+    assert_eq!(
+        check(db, f, 1, A, "000000", 2).await.expect("wrong"),
+        Checked::Wrong
+    );
+    let down = Verify {
+        fail_send: true,
+        ..Verify::default()
+    };
+    let other = send(db, &down, 1, "928-555-0122", minute).await;
+    assert_eq!(other, Err(ChatError::CodeStep));
+}
+/// SEC-055, D-7178: switching to another number and back while the first challenge is alive
+/// buys no new guess; no sixth check reaches Verify.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn w03_t975_number_switch_keeps_tries(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let f = Verify::default();
+    spent_then_other(&mut db, &f, 2).await;
+    assert!(send(&mut db, &f, 1, A, 3).await.expect("send again"));
+    let got = check(&mut db, &f, 1, A, RIGHT, 4).await;
+    assert_eq!(got, Ok(Checked::TooManyTries));
+    assert_eq!(f.checks.load(Ordering::SeqCst), 5);
+    assert_eq!(tries(&mut db).await, 5);
+    no_effects(&mut db).await;
+}
+/// SEC-055, D-7178: once the first challenge's ten minutes are over (exactly), a send opens a
+/// new challenge with a new budget even after a failed send to another number.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn w03_t975_tries_reset_after_expiry(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let f = Verify::default();
+    spent_then_other(&mut db, &f, 5).await;
+    assert!(send(&mut db, &f, 1, A, 11).await.expect("new send"));
+    assert_eq!(tries(&mut db).await, 0);
+    let got = check(&mut db, &f, 1, A, RIGHT, 12).await;
+    assert!(matches!(got, Ok(Checked::Verified(..))));
+    assert_eq!(f.checks.load(Ordering::SeqCst), 6);
 }
