@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T10:50:22Z by runner 2bc29c9a768b (actions).
+Updated 2026-12-13T10:51:17Z by runner 2bc29c9a768b (actions).
 
-**Building: T980 in progress since 09:50Z; 870 of 983 done; week 29% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 10:50Z; 870 of 983 done; week 29% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 870 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T980 claimed 09:50Z, lease until 13:10Z
+- **Lane:** idle since 10:50Z (no task in progress)
 - **Week:** 29% used, 136.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:11Z, 38 min before this update
+- **Last run:** 10:11Z, 39 min before this update
 - **Keeper:** last ran 10:01Z, next wake 12:58Z
 
 ## Needs attention
@@ -24,8 +24,9 @@ Note: line budget is at the 800 cap (owned lines 800); fixes need compaction els
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T980 | Web chat: bounded form fields and transcript (W06) | MERGE_PENDING | 2 | 59 min | 10:50Z | Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS: / 1. app/site/src/chat.rs:558-559 box |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 5 | 26 min | 09:47Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
-| T980 | Web chat: bounded form fields and transcript (W06) | QUEUED | 1 | 42 min | 09:35Z | Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS: / 1. app/site/src/chat.rs:558-559 box |
+| T980 | Web chat: bounded form fields and transcript (W06) | QUEUED | 1 | 42 min | 09:35Z |  |
 | T976 | Web chat: browser ownership and pre-code admission (W04–W05) | done | 1 | 101 min | 07:31Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 4 | 31 min | 06:41Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 3 | 24 min | 05:40Z |  |
@@ -89,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T980 (lease until 2026-12-13T13:10:53Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T499", "at": "2026-12-13T09:47:16Z", "cache_creation_input_tokens": 222359, "cache_read_input_tokens": 2955496, "input_tokens": 130, "output_tokens": 56125}
+- {"task": "T980", "at": "2026-12-13T10:50:21Z", "output_tokens": 14528, "cache_creation_input_tokens": 83795, "cache_read_input_tokens": 1405381, "input_tokens": 69}
