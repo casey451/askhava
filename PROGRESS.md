@@ -18152,3 +18152,4 @@
 - 2026-12-13T09:47:17Z runner 84ddb8636544 (actions): {"T499": "IN_PROGRESS -> BLOCKED"}
 - 2026-12-13T09:48:11Z runner 84ddb8636544 (actions): {}
 - 2026-12-13T09:49:08Z runner 061d83a73579 (actions): {}
+- 2026-12-13T09:51:16Z runner 061d83a73579 (actions): {"T980": "QUEUED -> IN_PROGRESS"}; T980 estimated 622k tokens (calibrated); week has 136.0M left (no five-hour budget, D-3056) (session_reading 2026-12-13T09:48:11Z (week)); claimed

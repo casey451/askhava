@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T09:49:08Z by runner 061d83a73579 (actions).
+Updated 2026-12-13T09:51:16Z by runner 061d83a73579 (actions).
 
-**Idle since 09:47Z; 870 of 983 done; week 29% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T980 in progress since 09:50Z; 870 of 983 done; week 29% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 870 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 09:47Z (no task in progress)
-- **Week:** 29% used, 135.4M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:48Z, 0 min before this update
+- **Lane:** lane 1: T980 claimed 09:50Z, lease until 12:50Z
+- **Week:** 29% used, 136.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 09:49Z, 1 min before this update
 - **Keeper:** last ran 09:49Z, next wake 10:09Z
 
 ## Needs attention
@@ -74,7 +74,7 @@ Note: line budget is at the 800 cap (owned lines 800); fixes need compaction els
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-13T08:55:52Z (week)): week: 58.6M used, 135.4M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-26T21:15:17Z.
+- Pacing (session_reading 2026-12-13T09:48:11Z (week)): week: 58.0M used, 136.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-26T21:45:01Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -89,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T980 (lease until 2026-12-13T12:50:58Z)
 
 ## Last usage reading
 - {"task": "T499", "at": "2026-12-13T09:47:16Z", "cache_creation_input_tokens": 222359, "cache_read_input_tokens": 2955496, "input_tokens": 130, "output_tokens": 56125}

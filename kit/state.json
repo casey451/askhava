@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T499",
+ "current": "T980",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -151982,12 +151982,12 @@
     "T990",
     "T809"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "web-chat-field-limits",
    "type": "build",
    "stage": "6",
-   "attempt_started_at": "2026-12-13T08:53:11Z",
+   "attempt_started_at": "2026-12-13T09:50:58Z",
    "decision_ids": [
     7197,
     7198,
@@ -151995,38 +151995,7 @@
     7200,
     7201
    ],
-   "progress": [
-    {
-     "at": "2026-12-13T08:57:21Z",
-     "attempt": 1,
-     "note": "fix in chat.rs; done: W06 6/6 green; next: unit tests, clippy, docs; tests: w06 6 pass; turns: 14"
-    },
-    {
-     "at": "2026-12-13T09:17:45Z",
-     "attempt": 1,
-     "note": "worker done; done: T980 committed; next: suites then review; tests: worker green; turns: 44"
-    },
-    {
-     "at": "2026-12-13T09:21:55Z",
-     "attempt": 1,
-     "note": "reading chat.rs diff and render paths"
-    },
-    {
-     "at": "2026-12-13T09:24:14Z",
-     "attempt": 1,
-     "note": "review findings; done: review round 1; next: fix worker; tests: worker green; turns: 46"
-    },
-    {
-     "at": "2026-12-13T09:31:12Z",
-     "attempt": 1,
-     "note": "fix round done; done: CRLF fix committed; next: suites, re-review; tests: worker green; turns: 47"
-    },
-    {
-     "at": "2026-12-13T09:34:02Z",
-     "attempt": 1,
-     "note": "T980 review: lone-CR exemption finding confirmed, writing report"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS:\n1. app/site/src/chat.rs:558-559 box_chars and :563-571 box_first drop every '\\r', not only the CR of a CRLF pair. 1,000 'a' + 3,000 lone CR (4,000 bytes) passes words_fit, so 4,000 scalar values reach admission/scrub/provider. Refill for 1,000 'a' + CRLF + 'more' ends on a lone CR, 1,001 box chars, refused again on resend. Fix: count = chars().count() - matches(\"\\r\\n\").count(); box_first never ends on a CR of a CRLF break; test 1,000 'a' + lone CR refused and refill never ends in CR.\n2. app/site/src/chat.rs:1792-1798 crlf_counts_as_one_character does not test words_fit's fix (499 a + CRLF + 499 a fits under old code too). Add 999 'a' + CRLF (fits now, refused by old code) and 1,000 'a' + lone CR (refused).",
    "history": [
     {
@@ -164904,7 +164873,7 @@
    "input_tokens": 130,
    "output_tokens": 56125
   },
-  "source": "session_reading 2026-12-13T08:55:52Z (week)",
+  "source": "session_reading 2026-12-13T09:48:11Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -175817,7 +175786,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T09:49:08Z",
+ "updated_at": "2026-12-13T09:51:16Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -175918,14 +175887,6 @@
  "runner_sha": "061d83a735795e72e87cc3099ed6069ec50162c0",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "2301188c619b5bf26fefe23503a756c6a61b0c91",
-   "ok": true,
-   "at": "2026-12-12T03:20:20Z",
-   "why": "start routine (ancestry reuse of 9732ab9fbddb, 2026-12-11T23:07:39Z)",
-   "reused": "2026-12-11T23:07:39Z",
-   "base": "9732ab9fbddb443957601d79e4880f21a39b2f28"
-  },
   {
    "sha": "66cf7a7334329d2b479d3c1c2f31bca011c45300",
    "ok": true,
@@ -176074,24 +176035,32 @@
    "why": "start routine (ancestry reuse of 4f0f641456b7, 2026-12-13T05:14:44Z)",
    "reused": "2026-12-13T05:14:44Z",
    "base": "4f0f641456b70769a51af85faca0b54afeb524b0"
+  },
+  {
+   "sha": "061d83a735795e72e87cc3099ed6069ec50162c0",
+   "ok": true,
+   "at": "2026-12-13T09:50:58Z",
+   "why": "start routine (ancestry reuse of 4f0f641456b7, 2026-12-13T05:14:44Z)",
+   "reused": "2026-12-13T05:14:44Z",
+   "base": "4f0f641456b70769a51af85faca0b54afeb524b0"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T499 estimated 467k tokens (calibrated); week has 135.4M left (no five-hour budget, D-3056) after 622k still running in another lane (session_reading 2026-12-13T08:55:52Z (week)); claimed",
-  "at": "2026-12-13T09:21:14Z",
+  "last": "T980 estimated 622k tokens (calibrated); week has 136.0M left (no five-hour budget, D-3056) (session_reading 2026-12-13T09:48:11Z (week)); claimed",
+  "at": "2026-12-13T09:50:58Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 58621629,
+    "used": 57999999,
     "budget": 194000000,
-    "left": 135378370,
+    "left": 136000000,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   },
   "remaining_estimate": 374028288,
-  "projected_finish": "2026-12-26T21:15:17Z"
+  "projected_finish": "2026-12-26T21:45:01Z"
  },
  "main_red_history": [
   {
