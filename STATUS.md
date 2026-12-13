@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T10:00:43Z by runner 061d83a73579 (actions).
+Updated 2026-12-13T10:01:36Z by runner 061d83a73579 (actions).
 
 **Building: T980 in progress since 09:50Z; 870 of 983 done; week 29% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-13T10:00:43Z by runner 061d83a73579 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T980 claimed 09:50Z, lease until 12:55Z
 - **Week:** 29% used, 136.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:00Z, 0 min before this update
-- **Keeper:** last ran 09:49Z, next wake 10:09Z
+- **Last run:** 10:01Z, 0 min before this update
+- **Keeper:** last ran 10:01Z, next wake 12:58Z
 
 ## Needs attention
 - BLOCKED T499: Reviewer after the findings round (head 84ddb8636544f31030cabfd47658625f86c95124) FINDINGS:
