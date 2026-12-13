@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, request_source, first_message_id, contact_id, wrong_tries, conversation_id, language, age_stopped, code_sent_at IS NOT NULL AS \"sent!\" FROM intake.web_chat_session WHERE key_digest = $1",
+  "query": "SELECT id, request_source, first_message_id, contact_id, wrong_tries, conversation_id, language, age_stopped, code_generation, code_sent_at IS NOT NULL AS \"sent!\" FROM intake.web_chat_session WHERE key_digest = $1",
   "describe": {
     "columns": [
       {
@@ -93,6 +93,17 @@
       },
       {
         "ordinal": 8,
+        "name": "code_generation",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "intake.web_chat_session",
+            "name": "code_generation"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
         "name": "sent!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -112,8 +123,9 @@
       true,
       true,
       false,
+      false,
       null
     ]
   },
-  "hash": "026d449fe6e742fd6f4b979f875cc2797e56febd6b20f5e658a166d1ef0af354"
+  "hash": "3157f86e08942612b76111f8661cd2d7666620f14bd19334e69fffe14a581b03"
 }

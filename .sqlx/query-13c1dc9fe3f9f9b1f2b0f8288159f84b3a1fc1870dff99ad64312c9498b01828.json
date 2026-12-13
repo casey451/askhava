@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT code_generation, (contact_id = $2 AND code_sent_at IS NOT NULL AND code_used_at IS NULL AND code_expires_at > $3) IS TRUE AS \"live!\" FROM intake.web_chat_session WHERE id = $1 AND NOT age_stopped AND conversation_id IS NULL AND verified_at IS NULL FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code_generation",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "intake.web_chat_session",
+            "name": "code_generation"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "live!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "13c1dc9fe3f9f9b1f2b0f8288159f84b3a1fc1870dff99ad64312c9498b01828"
+}

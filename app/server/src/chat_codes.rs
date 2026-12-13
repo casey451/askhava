@@ -1,6 +1,9 @@
 //! The web chat's code step and its request checks (T489; CON-025, SEC-042, SEC-048; D-963,
 //! D-3144, D-3744, D-3882, D-4044).
 //!
+//! [`ChatCodes`] answers the Verify SID through `CodeStep::send_sid`, which T975's `send_code`
+//! keeps on the session's challenge (SEC-055, D-6930).
+//!
 //! [`ChatCodes`] implements T103's `intake::api::CodeStep` over `adapters`' Twilio Verify client,
 //! [`ChatParts`] implements `site::api::ChatKeys` with T103's `send_code` and `check_code` over the
 //! vault and [`ChatCodes`] (D-963), and after the code scrubs the chat's words with her vault
@@ -95,10 +98,19 @@ impl CodeStep for ChatCodes {
     }
 
     async fn send(&self, number: &SecretString, key: &str) -> Result<(), ChatError> {
+        self.send_sid(number, key).await.map(|_| ())
+    }
+
+    /// SEC-055, D-6930: the Verify SID `send_code` returns, kept on T975's challenge; never logged.
+    async fn send_sid(
+        &self,
+        number: &SecretString,
+        key: &str,
+    ) -> Result<Option<String>, ChatError> {
         let key = IdempotencyKey::derive(&self.secret, "verify.web_chat", &[key]);
         let to = number.expose_secret();
         let sent = self.verify.send_code(&key, to, CodeChannel::Sms).await;
-        sent.map(|_| ()).map_err(|_| ChatError::CodeStep)
+        sent.map(Some).map_err(|_| ChatError::CodeStep)
     }
 
     async fn check(&self, number: &SecretString, code: &str) -> Result<bool, ChatError> {
