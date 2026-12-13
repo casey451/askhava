@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T16:20:30Z by runner e68d31392f4f (actions).
+Updated 2026-12-13T16:46:15Z by runner e68d31392f4f (actions).
 
-**Idle since 15:39Z; 871 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 16:45Z; 872 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 871 of 983 build tasks (owner gates not counted)
+- **Tasks done:** 872 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 15:39Z (no task in progress)
+- **Lane:** idle since 16:45Z (no task in progress)
 - **Week:** 32% used, 130.9M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:20Z, 0 min before this update
+- **Last run:** 16:21Z, 25 min before this update
 - **Keeper:** last ran 16:20Z, next wake 22:00Z
 
 ## Needs attention
@@ -19,8 +19,8 @@ Updated 2026-12-13T16:20:30Z by runner e68d31392f4f (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T499 | Docs tooling (harness): lossless compaction check and writin | MERGE_PENDING | 6 | 48 min | 15:39Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
-| T977 | Web chat: registered opaque attribution only (W07) | MERGE_PENDING | 1 | 92 min | 15:38Z |  |
+| T499 | Docs tooling (harness): lossless compaction check and writin | done | 6 | 48 min | 15:39Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
+| T977 | Web chat: registered opaque attribution only (W07) | check_failed | 1 | 92 min | 15:38Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T980 | Web chat: bounded form fields and transcript (W06) | done | 2 | 59 min | 10:50Z | Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS: / 1. app/site/src/chat.rs:558-559 box |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 5 | 26 min | 09:47Z |  |
 | T980 | Web chat: bounded form fields and transcript (W06) | QUEUED | 1 | 42 min | 09:35Z |  |
@@ -41,7 +41,7 @@ Updated 2026-12-13T16:20:30Z by runner e68d31392f4f (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
-**Tasks merged (throughput only):** 871 of 983
+**Tasks merged (throughput only):** 872 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -78,7 +78,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 4 of 121 done
+- stage 6: 5 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 1 of 2 done
 - stage kit: 14 of 15 done
