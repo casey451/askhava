@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T03:06:32Z by runner 0d421b1aec80 (actions).
+Updated 2026-12-13T03:07:29Z by runner 0d421b1aec80 (actions).
 
 **Building: T975 in progress since 02:03Z; 867 of 983 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 867 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T975 claimed 02:03Z, lease until 05:58Z; lane 2: T498 claimed 02:11Z, lease until 05:54Z
+- **Lane:** lane 1: T975 claimed 02:03Z, lease until 05:58Z
 - **Week:** 25% used, 143.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:59Z, 7 min before this update
+- **Last run:** 02:59Z, 8 min before this update
 - **Keeper:** last ran 00:34Z, next wake 06:14Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-13T03:06:32Z by runner 0d421b1aec80 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T498 | Documentation efficiency audit: inventory, measure and plan  | MERGE_PENDING | 1 | 55 min | 03:06Z |  |
 | T620 | validate_tasks (harness): a named list of Phase 2 tasks may  | done | 1 | 52 min | 23:39Z |  |
 | T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | proof_missing | 2 | 62 min | 18:16Z | runner smoke red on 212ab420a3d7 (bash scripts/smoke.sh, D-3530): / test td_ai_32_a_bad_field_keeps_the_values ... ok /  |
 | T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | QUEUED | 1 | 53 min | 17:04Z |  |
@@ -79,7 +80,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T975 (lease until 2026-12-13T05:58:23Z)
-- lane 2: T498 (lease until 2026-12-13T05:54:53Z)
 
 ## Last usage reading
-- {"task": "T620", "at": "2026-12-12T23:39:33Z", "output_tokens": 26612, "cache_creation_input_tokens": 141766, "input_tokens": 110, "cache_read_input_tokens": 1388626}
+- {"task": "T498", "at": "2026-12-13T03:06:30Z", "cache_creation_input_tokens": 117458, "input_tokens": 111, "cache_read_input_tokens": 1709419, "output_tokens": 21083}
