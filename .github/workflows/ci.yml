@@ -184,6 +184,13 @@ jobs:
           echo "Commit range scanned: $range ($(git rev-list --count "$range") commits)"
           "$RUNNER_TEMP/gitleaks/gitleaks" git --log-opts="$range" --no-banner --redact --verbose --exit-code 1
 
+      - name: Lossless doc compaction (each map under docs/reviews/doc-maps/ the change adds or edits, D-3856)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # T499: the base (merge base, or HEAD^1 on main), the skip and any deepen fetch are decided in the script.
+          python3 scripts/check_doc_compaction.py --ci
+
       # Skipped only on the merge train's throwaway refs (D-4281, T640): X carries two tasks' changes under no task
       # branch, so the change rules would fail it; both heads meet these rules on their own task branches.
       - name: Plan lock and change rules (docs/governance.md)

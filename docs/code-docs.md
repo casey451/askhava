@@ -68,3 +68,12 @@ As in section 2, a shared file merges by itself only when each task adds whole l
 
 - `src/api.rs` holds its `//!` comment and one-line `pub use` and `pub mod` re-exports. No per-task changelog paragraph there (put it in `NOTES.md` or the working module's `//!`), and no new definition: define it in its own module and re-export it, one line each, also when a goal says "add it to `api.rs`". Existing paragraphs and definitions stay.
 - In `app/server/src/lib.rs`, a new worker-task registration goes in its crate's block, in alphabetical order of its kind constant (a new crate's block among the others by crate name), never just at the end of `register_handlers` or `worker_registry`; more than one `registry.register` statement goes in a `register_<name>` function in the task's own module, called from one line. Existing registrations stay.
+
+## 10. Writing standard for upkeep documents (D-3856)
+
+- Say a fact once, in the shortest clear form, where its reader looks first: nothing left out, nothing wordy for no reason.
+- Link, don't repeat: point to the one place that holds a fact (a file, a requirement or decision ID) instead of copying it.
+- Keep IDs and cited lines stable: an ID is never renumbered, and a line another file cites as `path:N` keeps its number and text.
+- Respect the size budgets T514 adds.
+- A plan names lines in plain text, never as a backticked `path:N` (D-6770). Each tagged `(never N)` entry keeps its own line.
+- A compaction map (`docs/reviews/doc-maps/`; its schema is the docstring of `scripts/check_doc_compaction.py`) names every crate `CLAUDE.md` the compaction changes. The acceptance command is `python3 scripts/check_doc_compaction.py --map <map> --base $(git merge-base origin/main HEAD)`; `Ci` runs the check on every map a change adds or edits.
