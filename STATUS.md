@@ -1,25 +1,26 @@
 # Ask Hava build status
 
-Updated 2026-12-13T17:43:42Z by runner 3cdece30ee25 (actions).
+Updated 2026-12-13T17:44:05Z by runner 028d9909dd4b (actions).
 
 **Building: T513 in progress since 17:14Z; 872 of 983 done; week 33% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 872 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T513 claimed 17:14Z, lease until 20:43Z; lane 3: T977 claimed 16:46Z, lease until 20:12Z; lane 4: T508 claimed 16:59Z, lease until 20:38Z
+- **Lane:** lane 2: T513 claimed 17:14Z, lease until 20:43Z; lane 3: T977 claimed 16:46Z, lease until 20:12Z
 - **Week:** 33% used, 128.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:42Z, 1 min before this update
+- **Last run:** 17:43Z, 0 min before this update
 - **Keeper:** last ran 17:40Z, next wake 18:00Z
 
 ## Needs attention
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
-- Strict plan check red: 17 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T508 | Crate notes compacted: intake (D-3856) | QUEUED | 1 | 41 min | 17:41Z | Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other lin |
 | T551 | docs/brains guides compacted, part 2: legal, operator, payme | QUEUED | 1 | 21 min | 17:38Z | review_missing on cb08999bd137 (D-3728): not proven reviewed or worker-made / (b) 69a3c19327be T551: map: no --worker-ag |
 | T628 | Crate notes compacted: server (D-3856) | QUEUED | 1 | 35 min | 17:34Z | Reviewer after the findings round (head 5002636ac5e700c68db10f8294a5bb476219b57c) ended FINDINGS: / 1. app/server/NOTES. |
 | T552 | docs/for-casey-review.md: settled items archived after the l | BLOCKED | 2 | 2 min | 17:05Z | PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json |
@@ -91,7 +92,6 @@ A requirement is verified only when every task naming it merged green, every tes
 - nothing
 - lane 2: T513 (lease until 2026-12-13T20:43:41Z)
 - lane 3: T977 (lease until 2026-12-13T20:12:28Z)
-- lane 4: T508 (lease until 2026-12-13T20:38:28Z)
 
 ## Last usage reading
-- {"task": "T551", "at": "2026-12-13T17:38:52Z", "input_tokens": 227, "cache_read_input_tokens": 6557348, "output_tokens": 54328, "cache_creation_input_tokens": 254491}
+- {"task": "T508", "at": "2026-12-13T17:41:44Z", "cache_read_input_tokens": 5475721, "output_tokens": 78389, "cache_creation_input_tokens": 224489, "input_tokens": 234}

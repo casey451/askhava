@@ -81241,8 +81241,8 @@
     "T499",
     "T636"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "notes-compact-businesses-intake-picks",
    "type": "docs",
    "stage": "6",
@@ -81255,10 +81255,6 @@
     7221,
     7222
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-13T17:11:34Z",
@@ -81279,6 +81275,32 @@
      "at": "2026-12-13T17:38:28Z",
      "attempt": 1,
      "note": "T508 review: checking in-place trims against target lines"
+    }
+   ],
+   "last_failure": "Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other line: NOTES.md new lines 103 (old 129, D-2330 refused row logged with job ID only), 290 (old 352), 436 (old 506, NoConsent outcome), 528 (old 603, Terms-line recording scope); line 105 (old 132) left a broken sentence after a cut; line 114 fragment \"(D-3183). then one TXT-032 text\" should read \"(D-3183). Then one TXT-032 text per job goes through ...\". Fix: restore lines 103, 105, 290, 436, 528 to origin/main text, fix line 114, delete the five removed entries in docs/reviews/doc-maps/T508.json (sha256 prefixes 695850be6610, 5d38a31f7097, 4ae886148357, 4590a06d02fb, 53cabb5a56aa), correct D-7218 counts (44 trims -> real count, bytes about 175,688) and left (4.3 KB -> about 3.9 KB). Also recheck by meaning old 340 -> new 279 (Spanish gas smell voice call, CALL-022) and old 418 -> new 354 (open_verified writes web_chat record). Cited lines 33,74,130,228,302,328,485,534 verified byte-identical; checks pass.",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-sonnet-5-5",
+     "model_evidence_count": 101,
+     "head_sha": "028d9909dd4b09a0a67f1013d133ac189ebf39d7",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-13T16:59:45Z",
+     "ended_at": "2026-12-13T17:41:44Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 2875484,
+       "turns": 53
+      },
+      "reviewer": {
+       "tokens": 2903349,
+       "turns": 69
+      }
+     }
     }
    ],
    "wip": {
@@ -165491,12 +165513,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T551",
-   "at": "2026-12-13T17:38:52Z",
-   "input_tokens": 227,
-   "cache_read_input_tokens": 6557348,
-   "output_tokens": 54328,
-   "cache_creation_input_tokens": 254491
+   "task": "T508",
+   "at": "2026-12-13T17:41:44Z",
+   "cache_read_input_tokens": 5475721,
+   "output_tokens": 78389,
+   "cache_creation_input_tokens": 224489,
+   "input_tokens": 234
   },
   "source": "session_reading 2026-12-13T17:06:14Z (week)",
   "by_task": {
@@ -176436,7 +176458,17 @@
    },
    "T508": {
     "estimated_bytes": 224530,
-    "estimated_tokens": 262276
+    "estimated_tokens": 262276,
+    "usage_counting": "message_id",
+    "cache_read_input_tokens": 5475721,
+    "output_tokens": 78389,
+    "cache_creation_input_tokens": 224489,
+    "input_tokens": 234,
+    "worker_tokens": 2875484,
+    "worker_turns": 53,
+    "reviewer_tokens": 2903349,
+    "reviewer_turns": 69,
+    "last_model": "claude-sonnet-5-5"
    },
    "T513": {
     "estimated_bytes": 193956,
@@ -176460,11 +176492,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-13T16:59:22Z",
-    "tokens": 1533846
+    "tokens": 2384530
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 20209732
+    "tokens": 21060416
    }
   },
   "session_reading": {
@@ -176475,7 +176507,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T17:43:42Z",
+ "updated_at": "2026-12-13T17:44:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -176573,7 +176605,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "3cdece30ee255228e572d3064adbb2c61d3656fc",
+ "runner_sha": "028d9909dd4b09a0a67f1013d133ac189ebf39d7",
  "starter": "actions",
  "smoke_runs": [
   {
