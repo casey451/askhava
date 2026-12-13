@@ -1,14 +1,14 @@
 # Brain: Payments with Stripe
 
-- **Purpose:** the right Stripe objects, calls and events for Ask Hava's introduction fee, and where the current plan meets or misses Stripe's rules.
+- **Purpose:** the right Stripe objects, calls and events for Laftly's introduction fee, and where the current plan meets or misses Stripe's rules.
 - **Who reads it:** any session building or reviewing the `payments` crate (charges, saved cards, refunds, disputes, ledger, nightly reconcile), the Confirm page in `portals`, the release path (PICK-022, SEC-030), and any task whose prompt touches FEE-*, PICK-021, PICK-022, PICK-048 or PICK-056.
-- **How to use it:** read the section for your task, run the review checklist (section 15) before you open the PR, and cite the source tag (`[P#]`, list in section 16) when you rely on a rule.
+- **How to use it:** read your task's section, run the section 15 checklist before the PR, and cite the source tag (`[P#]`, section 16) of each rule you rely on.
 - **Last verified:** 2026-10-29.
-- **It never overrides `docs/spec/` or `docs/architecture.md`.** If this file and the spec disagree, build the spec, and report the disagreement in your task report (and `docs/decisions.md` if your task owns that file). Tags: `[inferred]` = not backed by a primary source; reasoning only.
+- **It never overrides `docs/spec/` or `docs/architecture.md`.** On a disagreement build the spec and report it in your task report (and `docs/decisions.md` if your task owns that file). `[inferred]` = reasoning only, not backed by a primary source.
 
 ## 1. The flow the plan uses (and one wording trap)
 
-The plan does **not** save a card at sign-up. Sign-up creates a Stripe Customer with no card (BIZ-001, FEE-036). A card is entered or chosen on the pick's Confirm page, where "Confirm and pay $<fee>" is one on-session step; saving it is an optional unticked box (FEE-014, FEE-015, D-365). If a task prompt says "card saved at sign-up", the spec wins: build FEE-036.
+The plan does **not** save a card at sign-up. Sign-up creates a Stripe Customer with no card (BIZ-001, FEE-036). A card is entered or chosen on the pick's Confirm page, where "Confirm and pay $<fee>" is one on-session step; saving it is an optional unticked box (FEE-014, FEE-015, D-365). A task prompt saying "card saved at sign-up" loses to the spec: build FEE-036.
 
 Flow for one pick with a fee due:
 
@@ -18,7 +18,7 @@ Flow for one pick with a fee due:
 4. The server never trusts the browser's result. It releases details only from a signed `payment_intent.succeeded` event or a PaymentIntent fetched with `status=succeeded` (PICK-022, SEC-030, SEC-039). Stripe says the same: "Don't attempt to handle order fulfillment on the client side ... use webhooks to monitor the `payment_intent.succeeded` event" [P3].
 5. A decline returns the PaymentIntent to `requires_payment_method`; the page shows it and the business can try again or use another card for the FEE-020 window. Stripe: "Reuse the same PaymentIntent to continue tracking the customer's purchase." [P3]
 
-Stripe Connect is **not** needed: Ask Hava charges its own fee to its own customer (the business) and pays no one out. Connect is for platforms that route money to sellers [P14]. Collecting job payments for businesses would be "payment facilitation and aggregation", a restricted category [P12]; FEE-009 and TERMS-026 already rule that out.
+Stripe Connect is **not** needed: Laftly charges its own fee to its own customer (the business) and pays no one out; Connect is for platforms routing money to sellers [P14]. Collecting job payments for businesses would be "payment facilitation and aggregation", a restricted category [P12]; FEE-009 and TERMS-026 already rule that out.
 
 ## 2. SetupIntent or PaymentIntent, on_session or off_session
 
@@ -30,8 +30,8 @@ Stripe Connect is **not** needed: Ask Hava charges its own fee to its own custom
 
 ## 3. SCA and 3D Secure in the US
 
-- SCA is an EEA, Switzerland and UK rule [P4]. Ask Hava's businesses hold US cards, so SCA does not apply as law [inferred from P4].
-- Stripe still triggers 3DS when "requested by an issuer with a soft decline code", by Radar rules, or on request; off-session payments can't do 3DS [P3]. So a US issuer can still demand authentication.
+- SCA is an EEA, Switzerland and UK rule [P4]. Laftly's businesses hold US cards, so SCA does not apply as law [inferred from P4].
+- Stripe still triggers 3DS when "requested by an issuer with a soft decline code", by Radar rules, or on request, so a US issuer can still demand authentication; off-session payments can't do 3DS [P3].
 - Off-session charges that need authentication fail with `authentication_required`; the fix is to bring the customer back on-session [P5]. PICK-048 already falls back to the normal Confirm step and window.
 - Merchant-initiated transactions (off-session with a mandate, card authenticated when saved) fall outside SCA [P4]. That is why a card used for PICK-048 should be saved with `off_session` (proposal 2, section 14).
 - 3DS success makes a liability shift on fraud disputes likely but never guaranteed; respond to every inquiry on a 3DS charge or the liability shift can be lost [P3].
@@ -51,7 +51,7 @@ From Stripe's API reference [P7]:
 - Keys can be pruned after 24 hours; a reused key after that creates a new request.
 - A retry with different parameters is an error. All POSTs accept keys; GET and DELETE don't need them.
 
-For Ask Hava: FEE-016's per-attempt keys (`pick-1042-try1`, `try2`) fit these rules (no personal data). Two traps:
+For Laftly: FEE-016's per-attempt keys (`pick-1042-try1`, `try2`) fit these rules (no personal data). Two traps:
 - **After 24 hours a key no longer protects.** OPS-016's replay recreates "Stripe charge keys from derived IDs"; a replay more than 24 hours after the original can create a second charge. FEE-017 (check state before every attempt) and FEE-037 (reconcile refunds a second kept charge) are the guards; keep them.
 - **One PaymentIntent can succeed only once** [P3]. Creating a new PaymentIntent per press lets two tabs each succeed [inferred]. Proposal 1 (section 14) makes the pick, not the press, own the PaymentIntent.
 
@@ -71,7 +71,7 @@ For Ask Hava: FEE-016's per-attempt keys (`pick-1042-try1`, `try2`) fit these ru
 
 **Events to act on** (names from Stripe's event types reference, https://docs.stripe.com/api/events/types, not fetched in this session except where tagged):
 
-| Event | Ask Hava action |
+| Event | Laftly action |
 |---|---|
 | `payment_intent.succeeded` [P3] | Re-fetch the PaymentIntent; check livemode, account, amount, pick metadata (SEC-039); build `ReleaseProof`; release once (PICK-022); ledger charge |
 | `payment_intent.payment_failed` [P3] | Show on the Confirm page and notify the business (FEE-020); never retry on its own (FEE-016) |
@@ -87,7 +87,7 @@ For Ask Hava: FEE-016's per-attempt keys (`pick-1042-try1`, `try2`) fit these ru
 - Every charge, refund, dispute and fee creates a balance transaction with gross, fee and net [P11].
 - The payout reconciliation report matches each automatic payout to the balance transactions it settles, grouped by reporting category (charges, refunds, fees, disputes); it needs automatic payouts on. With manual payouts use the Balance report [P11].
 - Put the pick ID and job number in PaymentIntent and refund `metadata`; the itemized report can include metadata columns [P11].
-- **Stripe does not return its processing fee when a payment is refunded** [P13]. Every automatic refund (FEE-021 to FEE-025) costs Ask Hava the original fee.
+- **Stripe does not return its processing fee when a payment is refunded** [P13]. Every automatic refund (FEE-021 to FEE-025) costs Laftly the original fee.
 - FEE-030 ("match Stripe to the cent") should compare gross charges, refunds and disputes to Stripe, and the owner money view should also show Stripe fees, which the ledger (FEE-028) has no entry type for (proposal 5).
 
 ## 8. Refunds
@@ -139,9 +139,9 @@ For Ask Hava: FEE-016's per-attempt keys (`pick-1042-try1`, `try2`) fit these ru
 
 ## 13. PCI, restricted businesses, receipts, tax
 
-- **PCI SAQ A.** Stripe's PCI FAQ: "To reduce this to SAQ A, migrate to Stripe Elements, Checkout, or a mobile SDK." [P22]. Payment pages need TLS 1.2 or later; you attest annually from the Dashboard's compliance page [P23]. The January 2025 SAQ A revision removed requirements 6.4.3, 11.6.1 and 12.3.1 and added an eligibility condition that the merchant confirms its site "is not susceptible to attacks from scripts that could affect the merchant's e-commerce system(s)"; PCI SSC FAQ 1588 lists ways to meet it [P24, secondary; PCI SSC text not fetched]. For Ask Hava: the Confirm page loads no third-party script except Stripe.js, with the CSP Stripe lists (`script-src https://js.stripe.com https://*.js.stripe.com`, `frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com`, `connect-src https://api.stripe.com`) [P23].
-- **Restricted and prohibited (Stripe list, updated 2026-09-22)** [P12]: no category for lead generation, referrals or home services. Closest prohibited items: "Sales of online traffic or engagement", "Sharing cardholder information with another business for payment of cross-sell of products or services", "Telemarketing", "Door-to-door sales". Restricted: "Payment facilitation and aggregation". Ask Hava sells a service to the business that pays, shares no cardholder data, and collects no job money, so none fits on its face [inferred]. The plan already waits for Stripe's written OK before the first charge (`docs/for-casey-review.md:440`, D-302) with the WORD-015 description; keep it.
-- **Receipts.** Turn on automatic receipts for successful payments and refunds in Dashboard settings; receipts must show the legal business name, a customer support address, a support email and a privacy policy URL; `receipt_url` links expire after 30 days [P21]. FEE-031 sends Stripe's receipt and Ask Hava's own.
+- **PCI SAQ A.** Stripe's PCI FAQ: "To reduce this to SAQ A, migrate to Stripe Elements, Checkout, or a mobile SDK." [P22]. Payment pages need TLS 1.2 or later; you attest annually from the Dashboard's compliance page [P23]. The January 2025 SAQ A revision removed requirements 6.4.3, 11.6.1 and 12.3.1 and added an eligibility condition that the merchant confirms its site "is not susceptible to attacks from scripts that could affect the merchant's e-commerce system(s)"; PCI SSC FAQ 1588 lists ways to meet it [P24, secondary; PCI SSC text not fetched]. For Laftly: the Confirm page loads no third-party script except Stripe.js, with the CSP Stripe lists (`script-src https://js.stripe.com https://*.js.stripe.com`, `frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com`, `connect-src https://api.stripe.com`) [P23].
+- **Restricted and prohibited (Stripe list, updated 2026-09-22)** [P12]: no category for lead generation, referrals or home services. Closest prohibited items: "Sales of online traffic or engagement", "Sharing cardholder information with another business for payment of cross-sell of products or services", "Telemarketing", "Door-to-door sales". Restricted: "Payment facilitation and aggregation". Laftly sells a service to the business that pays, shares no cardholder data, and collects no job money, so none fits on its face [inferred]. The plan already waits for Stripe's written OK before the first charge (`docs/for-casey-review.md:440`, D-302) with the WORD-015 description; keep it.
+- **Receipts.** Turn on automatic receipts for successful payments and refunds in Dashboard settings; receipts must show the legal business name, a customer support address, a support email and a privacy policy URL; `receipt_url` links expire after 30 days [P21]. FEE-031 sends Stripe's receipt and Laftly's own.
 - **Tax.** Stripe Tax is optional and not in the plan; fees are tax-included (FEE-008). For Arizona TPT, check the plan's D-444 and FEE-046; do not turn on any Stripe tax feature without a spec change [inferred].
 
 ## 14. What the plan does right, and proposed requirements
@@ -162,7 +162,7 @@ For Ask Hava: FEE-016's per-attempt keys (`pick-1042-try1`, `try2`) fit these ru
 ## 15. Review checklist for payments tasks
 
 - [ ] Money moves only through `payments` (FEE-032); the fee is computed on the server, never taken from the browser.
-- [ ] No card number, CVC or full card data reaches Ask Hava's servers, logs or tests; only PaymentMethod IDs, last four and brand (FEE-014) [P23].
+- [ ] No card number, CVC or full card data reaches Laftly's servers, logs or tests; only PaymentMethod IDs, last four and brand (FEE-014) [P23].
 - [ ] Every Stripe POST has an idempotency key with no personal data; a repeated press reuses it (FEE-016) [P7].
 - [ ] State checked before each attempt (FEE-017); no server-side retry of a charge (FEE-016).
 - [ ] Release only from a verified, re-fetched success matching livemode, account, amount and pick (PICK-022, SEC-030, SEC-039).

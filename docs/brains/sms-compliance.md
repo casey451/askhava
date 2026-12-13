@@ -1,38 +1,38 @@
 # Brain: SMS compliance (TCPA, CTIA, 10DLC, carrier filtering)
 
-- **Purpose:** what the law, the carriers and Twilio require of Ask Hava's texts, and where the current plan meets or misses it.
+- **Purpose:** what the law, the carriers and Twilio require of Laftly's texts, and where the current plan meets or misses it.
 - **Who reads it:** any session building or reviewing `messaging`, `intake` (first reply, opt-out, HELP), `site` (SMS terms, privacy, campaign copy), quiet-hours code, and any task whose prompt touches CON-*, TXT-*, QH-* or TERMS-011 to TERMS-014.
-- **How to use it:** read the section for your task, run the review checklist (section 12) before you open the PR, and cite the source tag (`[S#]`, list in section 13) when you rely on a rule.
+- **How to use it:** read your task's section, run the section 12 checklist before the PR, and cite the source tag (`[S#]`, section 13) of each rule you rely on.
 - **Last verified:** 2026-10-29.
-- **It never overrides `docs/spec/` or `docs/architecture.md`.** If this file and the spec disagree, build the spec, and report the disagreement in your task report (and `docs/decisions.md` if your task owns that file). Tags: `[inferred]` = not backed by a primary source; reasoning only.
+- **It never overrides `docs/spec/` or `docs/architecture.md`.** On a disagreement build the spec and report it in your task report (and `docs/decisions.md` if your task owns that file). `[inferred]` = reasoning only, not backed by a primary source.
 
-## 1. Which rules actually bind Ask Hava
+## 1. Which rules actually bind Laftly
 
 Three layers, from the one that bites first:
 
-1. **Carriers and Twilio (contract).** Twilio's Acceptable Use Policy, A2P 10DLC registration and carrier filtering decide whether a single text is delivered. A refused campaign or a suspended number stops the service the same day. This is the layer most likely to hurt Ask Hava. [S12][S13][S14][S16]
+1. **Carriers and Twilio (contract).** Twilio's Acceptable Use Policy, A2P 10DLC registration and carrier filtering decide whether a single text is delivered. A refused campaign or a suspended number stops the service the same day. This is the layer most likely to hurt Laftly. [S12][S13][S14][S16]
 2. **CTIA Messaging Principles and Best Practices (May 2023 edition).** Voluntary industry guidance, but carriers and Twilio enforce it through their terms. It is the latest edition found as of 2026-10-29. [S10]
 3. **The TCPA and FCC rules (federal law).** Private suits with $500 to $1,500 per text in damages. [S1][S2]
 
 **TCPA reach after Facebook v. Duguid.** The TCPA's consent rule for texts covers texts sent with an "automatic telephone dialing system" (or a prerecorded/artificial voice). The Supreme Court held in 2021 that an autodialer must use a random or sequential number generator to store or produce numbers [S5]. Texting people who wrote first, from a database, probably is not an autodialer call [inferred]. Do not rely on that: the FCC's revocation rules, state laws and carriers apply anyway, and the spec already treats every text as needing consent. Since *McLaughlin Chiropractic v. McKesson* (2025) district courts are not bound by FCC interpretations of the TCPA, so FCC rulings are strong evidence, not a guarantee [S6].
 
-## 2. Consent: what Ask Hava has and why it is enough
+## 2. Consent: what Laftly has and why it is enough
 
 **Consent types (CTIA 5.1, Exhibit II)** [S10]:
 
-| Type | Consent CTIA expects | Ask Hava texts of this type |
+| Type | Consent CTIA expects | Laftly texts of this type |
 |---|---|---|
 | Conversational | Implied: "If the Consumer initiates the conversation and the Non-Consumer simply responds, then no additional permission is expected." | Direct replies to the homeowner's own message (intake questions, LIST, HELP answers) |
 | Informational | Express: the consumer agrees to texts for a specific informational purpose, for example when giving their number | Quote updates, pick, who's-calling, check-ins over the following days |
-| Promotional | Express written (checkbox, signed form) | **None. Ask Hava sends no promotional texts (TXT-008, TXT-009).** |
+| Promotional | Express written (checkbox, signed form) | **None. Laftly sends no promotional texts (TXT-008, TXT-009).** |
 
 **TCPA "prior express consent".** For informational (non-telemarketing) texts the TCPA needs prior express consent, not prior express written consent [S2]. The FCC has long treated a person who gives their number for a purpose as consenting to calls about that purpose [inferred: this is the FCC's 1992 Order principle as later applied; the full order was not read for this file]. The 2015 Omnibus Ruling (FCC 15-72) held that an "on demand" text sent in response to a consumer's request is not subject to TCPA liability [S7].
 
-**What a homeowner's inbound text gives Ask Hava.** Her first text asks Ask Hava for quotes on her own job. The immediate reply is conversational. The later texts over the next days are informational and tied to the purpose she started. The consent text (CON-031) then discloses "Automated texts about your request", frequency, rates, STOP and HELP. That is express consent for informational texts about her own request, given by the person who will receive them, to the sender who sends them [inferred from S7, S10, S13]. It does **not** cover marketing, texts about other jobs she did not start, or texts to tenants or on-site contacts (CON-021, TXT-009).
+**What a homeowner's inbound text gives Laftly.** Her first text asks Laftly for quotes on her own job. The immediate reply is conversational. The later texts over the next days are informational and tied to the purpose she started. The consent text (CON-031) then discloses "Automated texts about your request", frequency, rates, STOP and HELP. That is express consent for informational texts about her own request, given by the person who will receive them, to the sender who sends them [inferred from S7, S10, S13]. It does **not** cover marketing, texts about other jobs she did not start, or texts to tenants or on-site contacts (CON-021, TXT-009).
 
-**Rules that follow** (already in the spec): no reply is required to continue (CON-004, CON-027); the only opt-in is her own first inbound text; the web chat collects no SMS consent (while texting is on it shows the number and asks her to text it; in web-and-email mode its Verify code checks the number only, CON-005, CON-025, D-5279); consent is to Ask Hava only and is never shared (CON-023) [S10 5.1.4, S12].
+**Rules that follow** (already in the spec): no reply is required to continue (CON-004, CON-027); the only opt-in is her own first inbound text; the web chat collects no SMS consent (while texting is on it shows the number and asks her to text it; in web-and-email mode its Verify code checks the number only, CON-005, CON-025, D-5279); consent is to Laftly only and is never shared (CON-023) [S10 5.1.4, S12].
 
-**The one-to-one consent rule is dead.** The FCC's 2023 rule (consent to one seller at a time, "logically and topically associated") was vacated by the Eleventh Circuit in *Insurance Marketing Coalition v. FCC* (No. 24-10277, January 2025) [S8], and the FCC then deleted it and restored the prior definition of prior express written consent [S9]. It mattered only for telemarketing; Ask Hava never relied on it. CON-023 (consent only to Ask Hava) is stricter than the old rule anyway.
+**The one-to-one consent rule is dead.** The FCC's 2023 rule (consent to one seller at a time, "logically and topically associated") was vacated by the Eleventh Circuit in *Insurance Marketing Coalition v. FCC* (No. 24-10277, January 2025) [S8], and the FCC then deleted it and restored the prior definition of prior express written consent [S9]. It mattered only for telemarketing; Laftly never relied on it. CON-023 (consent only to Laftly) is stricter than the old rule anyway.
 
 ## 3. Revocation: the 2024 to 2026 FCC changes (status on 2026-10-29)
 
@@ -44,7 +44,7 @@ Three layers, from the one that bites first:
   - The 10-business-day limit stays.
 - **FNPRM (FR Doc. 2026-20820)**, comments due November 25, 2026, replies December 28, 2026: proposes 7 business days, mandatory two-way texting and a one-step revoke-everything method. Not law. [S4]
 
-**Ask Hava against the 2026 rule.** CON-008, CON-010, CON-013, CON-032 and CON-035 are stricter than the rule: Ask Hava designates no exclusive method (D-372), honors natural-language and Spanish revocations, applies one opt-out to every text and automated call, and acts at once. Using the category-specific option would be allowed but is not planned; do not add it without a spec change.
+**Laftly against the 2026 rule.** CON-008, CON-010, CON-013, CON-032 and CON-035 are stricter than the rule: Laftly designates no exclusive method (D-372), honors natural-language and Spanish revocations, applies one opt-out to every text and automated call, and acts at once. Using the category-specific option would be allowed but is not planned; do not add it without a spec change.
 
 **Plan note:** CON-032 cites "91 FR 67214". The FR document number, adoption date and effective date were verified; the page number 67214 was **not** (the Federal Register HTML page could not be fetched). CON-032 already requires a re-check before Gate C.
 
@@ -60,7 +60,7 @@ Three layers, from the one that bites first:
 ## 5. 10DLC registration
 
 - **What it is.** The Campaign Registry (TCR) is the hub where a Campaign Service Provider (Twilio) registers a **brand** (the business, verified by EIN; the EIN must match the legal name) and its **campaigns** (one per use case); carriers compare the description to real traffic [S17].
-- **Brand.** Ask Hava LLC with its EIN. A business with an EIN can't register as a sole proprietor [S18]. A Low Volume Standard brand skips secondary vetting, gets trust score 0 and 12 messages per second in total; T-Mobile caps a non-Russell-3000 Low Volume Standard brand at 2,000 segments a day [S19][S20]. That is far above pilot volume [inferred]. Use the corporate email domain, not Gmail [S13].
+- **Brand.** Laftly LLC with its EIN. A business with an EIN can't register as a sole proprietor [S18]. A Low Volume Standard brand skips secondary vetting, gets trust score 0 and 12 messages per second in total; T-Mobile caps a non-Russell-3000 Low Volume Standard brand at 2,000 segments a day [S19][S20]. That is far above pilot volume [inferred]. Use the corporate email domain, not Gmail [S13].
 - **Use case.** Standard use cases include CUSTOMER_CARE, ACCOUNT_NOTIFICATION and MIXED; LOW_VOLUME is a separate low-volume use case [S13]. TERMS-011 picks brand type Low-Volume Standard and use case Low Volume Mixed, named separately (D-5278).
 - **Description.** Say who sends, who receives and why; match samples and brand; no PII; the real business as sender [S13][S18]. Good shape: "Laftly LLC sends automated texts only to homeowners who text Laftly to ask for quotes on a job at their own home. Texts are about that request only: intake questions, confirmations, quote updates with a link to their private quote page, their pick and who will call them. No marketing. Businesses get no texts on this number; they are notified by email." (built from TERMS-011, TERMS-012, D-424).
 - **Message flow (opt-in).** One opt-in method: the inbound text (keyword-free; say where the number is shown, the public call-to-action page with the SMS disclosures); never name the web chat, which collects no SMS consent (30988, D-5279). Include service name, "Message and data rates may apply", frequency, support contact and opt-out. Gated or unpublished opt-in screens need public screenshots [S13][S18].
@@ -78,11 +78,11 @@ Three layers, from the one that bites first:
 
 **If a campaign is refused.** Read the error code first. 30951 can't be resubmitted [S12], and toll-free has the same ban (30468): after a 30951 there is no toll-free fallback; the service stays in web-and-email mode (TXT-021) and the choice goes back to Casey (CON-033, D-5278). For any other refusal, only with Casey's go, the homeowner stream may move to toll-free verification with the same content, and until then the service runs in web-and-email mode. A 30871 toll-free refusal can be corrected and resubmitted [S21]. Never register a second 10DLC campaign with softer wording for the same traffic, and never use a second number to get around a suspension (TXT-022) [inferred from S12].
 
-**Risk, stated plainly.** Ask Hava is paid per introduction, and at the homeowner's direction it gives one business her first name and job address (PICK-022, TERMS-025, privacy policy line 36 and 42). A vetter reading the privacy policy can match that to the 30951 wording "distribute to other businesses". The honest distinctions are real: texts go only to the person who asked, from Ask Hava, about her own job; no phone number, opt-in or consent is ever passed on (CON-023, PICK-023); details go to one business she picked, after she ticks a box (PICK-049). Whether a carrier vetter accepts that is **unknown** [inferred]. The plan's answer (ask Twilio in writing first, D-305, D-424, TERMS-014; web-and-email mode if refused, TXT-021) is the right one. **Never word the campaign to hide the model** (TERMS-012 bans words, not facts): a description that misstates traffic breaks Twilio's terms and is the surest route to suspension [inferred from S12, S17].
+**Risk, stated plainly.** Laftly is paid per introduction, and at the homeowner's direction it gives one business her first name and job address (PICK-022, TERMS-025, privacy policy line 36 and 42). A vetter reading the privacy policy can match that to the 30951 wording "distribute to other businesses". The honest distinctions are real: texts go only to the person who asked, from Laftly, about her own job; no phone number, opt-in or consent is ever passed on (CON-023, PICK-023); details go to one business she picked, after she ticks a box (PICK-049). Whether a carrier vetter accepts that is **unknown** [inferred]. The plan's answer (ask Twilio in writing first, D-305, D-424, TERMS-014; web-and-email mode if refused, TXT-021) is the right one. **Never word the campaign to hide the model** (TERMS-012 bans words, not facts): a description that misstates traffic breaks Twilio's terms and is the surest route to suspension [inferred from S12, S17].
 
 ## 6. Carrier content filtering
 
-- **Forbidden categories** (Twilio, all number types; page last updated August 21, 2023): high-risk financial, third-party lead generation, debt collection or relief, get-rich-quick, cannabis/CBD/kratom (even 2FA), prescription drugs, gambling, phishing, SHAFT (Sex, Hate, Alcohol, Firearms, Tobacco) and vapes, academic fraud [S14]. No Ask Hava trade is in these. Watch free text that could quote a homeowner (AI-worded questions, AI-019): it must never echo a slur or firearm detail [inferred].
+- **Forbidden categories** (Twilio, all number types; page last updated August 21, 2023): high-risk financial, third-party lead generation, debt collection or relief, get-rich-quick, cannabis/CBD/kratom (even 2FA), prescription drugs, gambling, phishing, SHAFT (Sex, Hate, Alcohol, Firearms, Tobacco) and vapes, academic fraud [S14]. No Laftly trade is in these. Watch free text that could quote a homeowner (AI-worded questions, AI-019): it must never echo a slur or firearm detail [inferred].
 - **URLs.** Shared public shorteners "will lead to filtering"; shortened links must be company-branded [S14]. Links must represent the registered brand; no third-party redirects [S13]. TXT-006 (only askhava.com, no shortener) meets this. CTIA asks that linked sites name the owner and give contact info including a mailing address [S10 5.3.2]: askhava.com needs the LLC mailing address live before registration (sms-terms section 10 still shows "[mailing address]").
 - **Phone numbers in the body.** CTIA: no numbers that route to unpublished numbers "unless the owner ... of such phone numbers is unambiguously indicated" [S10 5.3.3]. TXT-027 and TXT-030 put the masked call number in the text next to the business name.
 
@@ -100,7 +100,7 @@ Three layers, from the one that bites first:
 
 CTIA 5.1.2 lists the opt-in record: timestamp, consent medium, the consent language, the campaign, IP address, the number and the person's identifier; keep opt-in and opt-out records so opt-outs are honored [S10]. The TCPA has a 4-year limitation period (28 U.S.C. 1658, applied to the TCPA in *Giovanniello v. ALM Media*, 2d Cir. 2013) [S22]. CON-005 (time, message ID or chat session, channel, consent-text version) and CON-022 (5 years after the last message) cover this; 5 years exceeds 4.
 
-**Reassigned numbers.** The FCC holds callers liable for robocalls to a reassigned wireless number when the new user has not consented, with a limited one-call exception [S7]. Ask Hava texts a number only while its request is live (days to weeks) and never texts past customers first (TXT-009), so the exposure is small [inferred]. CTIA asks senders to process carrier deactivation files regularly [S10 5.1.5]; Twilio's delivery errors for a dead number should end texting to it (TXT-015) [inferred].
+**Reassigned numbers.** The FCC holds callers liable for robocalls to a reassigned wireless number when the new user has not consented, with a limited one-call exception [S7]. Laftly texts a number only while its request is live (days to weeks) and never texts past customers first (TXT-009), so the exposure is small [inferred]. CTIA asks senders to process carrier deactivation files regularly [S10 5.1.5]; Twilio's delivery errors for a dead number should end texting to it (TXT-015) [inferred].
 
 **What to keep for a complaint or suit** [inferred from S10, S22]: the inbound message ID and time that opened the request, the consent-text version and its send time, every outbound template ID with time and status (TXT-019), every opt-out and HELP event with its channel, and the campaign registration as submitted.
 
@@ -188,7 +188,7 @@ Industry and carrier rules (binding through contracts):
 - [S10] CTIA Messaging Principles and Best Practices, May 2023 (the wireless industry association's guidance carriers enforce): copy read at https://assets.ecourtdate.com/files/ctia-best-practices.pdf ; CTIA cites it at https://api.ctia.org/docs/default-source/default-document-library/230523-ctia-messaging-principles-and-best-practices-final.pdf (CTIA's own link, per its 2025 testimony: https://apps.oregonlegislature.gov/liz/2025R1/Downloads/PublicTestimonyDocument/151671).
 - [S17] The Campaign Registry FAQ (the registry carriers use): https://www.campaignregistry.com/?p=1148
 
-Twilio (Ask Hava's provider; its pages state what it will accept):
+Twilio (Laftly's provider; its pages state what it will accept):
 - [S12] Error 30951: https://www.twilio.com/docs/api/errors/30951
 - [S13] A2P 10DLC Campaign Onboarding Guide: https://support.twilio.com/hc/en-us/articles/11847054539547-A2P-10DLC-Campaign-Onboarding-Guide
 - [S14] Forbidden message categories (US and Canada): https://support.twilio.com/hc/en-us/articles/360045004974-Forbidden-Message-Categories-for-SMS-and-MMS-in-the-US-and-Canada

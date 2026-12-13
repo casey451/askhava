@@ -1,12 +1,12 @@
 # Brain: operator frameworks (Hormozi, Martell, Koerner)
 
-- **Purpose:** the three operating frameworks Casey wants Ask Hava's business decisions judged by, summarized from sources, plus how the current decisions sit against them and a 10-question check before any business change.
+- **Purpose:** the three frameworks Casey wants Laftly's business decisions judged by, summarized from sources; how the current decisions sit against them; a 10-question check before any business change.
 - **Who reads it:** any session proposing or reviewing a business change: pricing and fees (FEE-*), offers and free wins, recruiting (BIZ-048, BIZ-053), intake friction (INT-*), the pilot scorecard (OPS-039, `docs/PREBUILD.md` section 7), the hand-run test, scope cuts, new costs, or the re-plan pass after the hand-run test (D-455).
-- **How to use it:** run the 10 questions in section 7 on the change, name the framework point you relied on (tag in section 9) in the decision entry, and say where the frameworks disagree instead of picking the convenient one.
+- **How to use it:** run section 7's 10 questions on the change, name the framework point used (tag in section 9) in the decision entry, and say where the frameworks disagree instead of picking the convenient one.
 - **Last verified:** 2026-10-29.
-- **It never overrides `docs/spec/` or `docs/architecture.md`.** Frameworks are lenses, not rules. If a framework points against the spec, build the spec and report the disagreement in your task report (and `docs/decisions.md` if your task owns that file). Tags: `[inferred]` = reasoning, not backed by a source read for this file.
+- **It never overrides `docs/spec/` or `docs/architecture.md`.** Frameworks are lenses, not rules: against the spec, build the spec and report it in your task report (and `docs/decisions.md` if your task owns that file). `[inferred]` = reasoning, not backed by a source read for this file.
 
-**Provenance.** An earlier, fuller "operator pack" (Hormozi and Martell research, later extended with Koerner and Facebook-group recruiting; cited in D-456 to D-467 as "pack 01a", "01b", "02", "03", "09" and "10") lived outside this repository and was not available to this session. This file is a rebuilt, sourced condensation. Where a decision cites a pack line this session could not re-source, section 6 says so. The books themselves were not read for this file; the summaries below come from the authors' own published summaries and interviews where found, and otherwise from third-party book summaries, marked as such.
+**Provenance.** An earlier, fuller "operator pack" (Hormozi and Martell research, later Koerner and Facebook-group recruiting; cited in D-456 to D-467 as "pack 01a", "01b", "02", "03", "09" and "10") lived outside this repository and was not available; this file is a rebuilt, sourced condensation, and section 6 marks each pack line not re-sourced. The books were not read: summaries come from the authors' own summaries and interviews where found, otherwise from marked third-party book summaries.
 
 ## 1. Alex Hormozi: offers and leads
 
@@ -19,11 +19,11 @@
 
 ### 1.2 The grand slam offer and price (*$100M Offers*)
 - Find "a starving crowd" with real pain and the means to pay; list their problems; turn each into a solution; pick delivery vehicles; trim the costly-but-low-value parts and stack the rest [H2].
-- Enhance it with bonuses, guarantees, naming, scarcity and urgency [H2]. (Ask Hava's voice guide bans urgency and scarcity language in copy, so only honest, factual deadlines apply: `docs/voice.md` rule 7.)
+- Enhance it with bonuses, guarantees, naming, scarcity and urgency [H2]. (Laftly's voice guide bans urgency and scarcity language in copy, so only honest, factual deadlines apply, never pressure: `docs/voice.md` rule 7.)
 - Commodity offers "compete on price"; a premium price funds a better product: "Charge a Premium to Create a Virtuous Cycle" [H2].
 
 ### 1.3 Leads (*$100M Leads*)
-- An engaged lead is "someone who has taken an action indicating interest" [H3]. (Ask Hava's word is "request" or "sign-up", never "lead": WORD-020.)
+- An engaged lead is "someone who has taken an action indicating interest" [H3]. (Laftly's word is "request" or "sign-up", never "lead": WORD-020.)
 - **The Core Four**, by who you reach (warm or cold) and how (one-to-one or one-to-many): warm outreach, posting free content, cold outreach, paid ads [H3][H4].
 - **Lead getters**, once your own hours run out: customer referrals, employees, agencies and affiliates or partners [H3].
 - **Rule of 100:** "100 units of primary lead-generating activity per day for 100 days", meant as a floor against under-investment [H3].
@@ -51,7 +51,7 @@
 - **Speed:** "shorten the amount of time spent between having the idea and doing something about that idea"; "focus is overrated and momentum is underrated" [K4].
 - **Stack assets:** reuse what one business built in the next: his newsletter repurposes podcast episodes his readers never heard [K5]; he carried Facebook-ad lessons from earlier businesses [K4]; CoFounders plants ideas with partners [K3]. "Stack assets" as a named rule is [inferred] from these examples.
 
-## 4. The frameworks applied to Ask Hava's parts
+## 4. The frameworks applied to Laftly's parts
 
 ### The value equation for each side [H1]
 
@@ -64,7 +64,7 @@
 
 ### The Core Four and lead getters, mapped to channels [H3][H4]
 
-| Channel | Ask Hava's version | Limits |
+| Channel | Laftly's version | Limits |
 |---|---|---|
 | Warm outreach | People Casey knows send real jobs ("Seeded" in the hand-run) | Tests the process, not demand; scored separately (hand-run section 3) |
 | Free content | Hand-written, disclosed posts in local Facebook groups; one homeowner tip post a week | Facebook bans automated group posting and paid admin permission (BIZ-048, hand-run section 2) |
@@ -74,7 +74,7 @@
 
 ### Martell's replacement ladder, with the system as most rungs [M1][inferred]
 
-| Rung | Who does it at Ask Hava | What Casey keeps |
+| Rung | Who does it at Laftly | What Casey keeps |
 |---|---|---|
 | Admin | The app: routing, notices, receipts, digests (OPS-030) | Reading the weekly digest |
 | Delivery | The app: intake, cards, quote page, picks | Help requests the app can't answer (OPS-036) |
@@ -84,14 +84,14 @@
 
 ## 5. Where the three agree and disagree
 
-| Question | Hormozi | Martell | Koerner | For Ask Hava |
+| Question | Hormozi | Martell | Koerner | For Laftly |
 |---|---|---|---|---|
 | Price | Charge a premium [H2] | (not addressed) | Charge more [K2] | Fixed, low fees plus a free first win (FEE-001, WEB-005). This is the main tension; the hand-run's real payments decide (D-465, D-468). |
 | Focus | Starving crowd; more-better-new, one channel at a time [H2][H3] | Time on high-value work [M1] | "focus is overrated" [K4] | All trades open (D-459), but marketing pushes one or two. |
 | Volume of outreach | Rule of 100 [H3] | Protect the calendar [M1] | Nights and weekends [K4] | Casey has 20 to 40 hours a month. The Rule of 100 doesn't fit; self-serve recruiting (BIZ-048) and the system have to do the volume. |
 | Build or test | Proof raises likelihood [H1] | Playbook first, then hand it off [M3] | Sell before you build [K2] | Hand-run test before Gate P (D-455). |
 
-## 6. Ask Hava's current decisions against the frameworks (D-455 to D-467)
+## 6. Laftly's current decisions against the frameworks (D-455 to D-467)
 
 | Decision | Fits | Strains | Notes |
 |---|---|---|---|
@@ -105,7 +105,7 @@
 | **D-462** First real job before setup steps; Casey's personal welcome | Time delay to first value [H1] | Martell would hand the welcome off later [M1] | The personal welcome is playbook-only; fine for the pilot, a hand-off candidate after. |
 | **D-463** Ask why a business leaves or pauses | Hormozi, talk to unhappy customers (outside pack, not re-sourced) | none | Matches the quit reasons in `contractor-lead-experience.md` section 4. |
 | **D-464** Crowding flag at 5 businesses and 4+ median quotes | Value for businesses: likelihood of winning [H1] | Hormozi's volume instinct | The decision cites Koerner's "10 bidders for every bid" complaint from the outside pack; not re-sourced. |
-| **D-465** 6-month price lock (dropped by Casey, D-1494), refund at Ask Hava's choice, save-card box on the free win | Guarantees raise likelihood [H1]; a low intro price while value is unknown | Charge a premium [H2][K2] | Koerner's low-intro-price point is from the outside pack (09 section 11); not re-sourced. Fees are set after the paid weeks. |
+| **D-465** 6-month price lock (dropped by Casey, D-1494), refund at Laftly's choice, save-card box on the free win | Guarantees raise likelihood [H1]; a low intro price while value is unknown | Charge a premium [H2][K2] | Koerner's low-intro-price point is from the outside pack (09 section 11); not re-sourced. Fees are set after the paid weeks. |
 | **D-466** Real numbers and opt-in homeowner quotes as proof | Proof raises likelihood [H1] | none | Numbers computed, never typed (WEB-028); no rewards for reviews. |
 | **D-467** Cut the Pro plan; fixed costs about $150 a month; credit pack without auto-renew; handover guide | Koerner: keep it boring and simple [K2]; Martell: playbooks so the work can be handed off [M3] | Hormozi's offer stacking would add value to the paid side [H2] | Fewer offers means fewer things for the only maintainer (Claude Code) to break. |
 
@@ -124,10 +124,9 @@
 
 ## 8. How to use the frameworks without bending the product
 
-- Hormozi's scarcity and urgency become plain, true deadlines (`docs/voice.md` rule 7), never pressure.
 - "Charge more" is tested with real payments, not argued (D-468).
 - The Rule of 100 is a reminder that recruiting is a volume game, not a quota for Casey: the system and self-serve sign-ups carry it [inferred].
-- Martell's ladder maps onto Ask Hava with AI in most rungs: admin and delivery are the system, marketing is Casey's posts (the one manual rung), sales is self-serve sign-up, leadership is Casey at the gates [inferred].
+- Martell's ladder: see section 4's table, where the system holds most rungs.
 - 10-80-10 is how this build already runs: Casey sets direction and approves gates; Claude does the middle [inferred].
 
 ## 9. Sources
