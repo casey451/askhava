@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T552",
+ "current": "T628",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -158701,12 +158701,12 @@
    "deps": [
     "T499"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "notes-compact-server",
    "type": "docs",
    "stage": "6",
-   "attempt_started_at": "2026-12-13T16:59:09Z",
+   "attempt_started_at": "2026-12-13T17:56:02Z",
    "decision_ids": [
     7213,
     7214,
@@ -158714,28 +158714,7 @@
     7216,
     7217
    ],
-   "progress": [
-    {
-     "at": "2026-12-13T17:08:56Z",
-     "attempt": 1,
-     "note": "worker returned; done: T628 worker; next: suites, review; tests: prehandin green; turns: 1"
-    },
-    {
-     "at": "2026-12-13T17:13:53Z",
-     "attempt": 1,
-     "note": "review T628; done: diff, checker, citations; next: verdict; tests: compaction ok, code_docs ok; turns: 6"
-    },
-    {
-     "at": "2026-12-13T17:15:55Z",
-     "attempt": 1,
-     "note": "review round 1 FINDINGS; done: worker, suites, reviewer; next: fix-round worker, new reviewer; tests: prehandin green; turns: 2"
-    },
-    {
-     "at": "2026-12-13T17:31:20Z",
-     "attempt": 1,
-     "note": "fix round done; done: fix worker commit 5002636ac5; next: suites, new reviewer; tests: prehandin green; turns: 3"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer after the findings round (head 5002636ac5e700c68db10f8294a5bb476219b57c) ended FINDINGS:\n1. app/server/NOTES.md: the six moved end-of-file lines now sit inside other tasks' multi-line notes (task 811 line 169 splits task 254's note at 168/170; task 915 line 192 splits task 433's note at 191/193; task 849 line 195 sits between task 433 line 194 and a task 449 entry), scattering their own notes; saving is only 242 bytes of 136,919 (plan expects about 23,268). Fix: undo the six moves and merges, or pick lines whose new position does not split another note.\n2. docs/reviews/doc-maps/T628.json: `left` blames the pinned line counts, but in-place wording cuts keep every line number; the plan's main saving (merging about 235 task-note lines into their rules/owns lines) is not explained; \"about 20 KB\" should be about 23 KB. Do in-place wording cuts first, largest lines first, then rewrite `left` plainly with the correct size.\n3. docs/for-casey-review.md:3927: repeats the wrong reason; reword after finding 2.",
    "history": [
     {
@@ -158768,7 +158747,8 @@
     "attempt": 1,
     "kind": "review",
     "at": "2026-12-13T17:35:06Z"
-   }
+   },
+   "lane": "5"
   },
   {
    "id": "T629",
@@ -165601,7 +165581,7 @@
    "input_tokens": 224,
    "cache_read_input_tokens": 6130057
   },
-  "source": "session_reading 2026-12-13T17:44:22Z (week)",
+  "source": "session_reading 2026-12-13T17:53:52Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -176598,7 +176578,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T17:55:53Z",
+ "updated_at": "2026-12-13T17:56:23Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -176696,17 +176676,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e7a7253a75e928a6496a9db69635a4e06eeb64e7",
+ "runner_sha": "db01f8e1e907db80c21285b3213f75a6344490cd",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "4f0f641456b70769a51af85faca0b54afeb524b0",
-   "ok": true,
-   "at": "2026-12-13T04:08:50Z",
-   "why": "start routine (ancestry reuse of fc5d9befaf94, 2026-12-12T22:46:42Z)",
-   "reused": "2026-12-12T22:46:42Z",
-   "base": "fc5d9befaf94d66d19e19bf6dfaded32f59880c2"
-  },
   {
    "sha": "4f0f641456b70769a51af85faca0b54afeb524b0",
    "ok": true,
@@ -176855,24 +176827,32 @@
    "why": "start routine (ancestry reuse of e68d31392f4f, 2026-12-13T14:50:45Z)",
    "reused": "2026-12-13T14:50:45Z",
    "base": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2"
+  },
+  {
+   "sha": "db01f8e1e907db80c21285b3213f75a6344490cd",
+   "ok": true,
+   "at": "2026-12-13T17:56:02Z",
+   "why": "start routine (ancestry reuse of e68d31392f4f, 2026-12-13T14:50:45Z)",
+   "reused": "2026-12-13T14:50:45Z",
+   "base": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T552 estimated 47k tokens (calibrated); week has 126.7M left (no five-hour budget, D-3056) after 1.3M still running in another lane (session_reading 2026-12-13T17:44:22Z (week)); claimed",
-  "at": "2026-12-13T17:46:57Z",
+  "last": "T628 estimated 209k tokens (calibrated); week has 128.0M left (no five-hour budget, D-3056) after 47k still running in another lane (session_reading 2026-12-13T17:53:52Z (week)); claimed",
+  "at": "2026-12-13T17:56:02Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 67286459,
+    "used": 66046961,
     "budget": 194000000,
-    "left": 126713541,
+    "left": 127953039,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   },
-  "remaining_estimate": 374409681,
-  "projected_finish": "2026-12-27T06:00:49Z"
+  "remaining_estimate": 374411609,
+  "projected_finish": "2026-12-27T06:09:59Z"
  },
  "main_red_history": [
   {
