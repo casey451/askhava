@@ -14,11 +14,96 @@
    "targets": [
     "app/server/NOTES.md:406"
    ]
+  },
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "68350964b09131300fe2af534d76b39b4fede43bee1442e7643eb52d120a2305",
+   "targets": [
+    "app/server/NOTES.md:155"
+   ]
+  },
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "fb033b1dcefe6e60e8babab59c704310c5cb9d88358d340d2fcaf607cf54e39c",
+   "targets": [
+    "app/server/NOTES.md:155"
+   ]
+  },
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "3597e21209a7c3c533e73eadb89fdd988572779863704a0875608fcd8aa23e5b",
+   "targets": [
+    "app/server/NOTES.md:159"
+   ]
+  },
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "7a5796ffe3ab79393c88ed1ef65689cb9844b83413ad8f16c16ccbfc2ca7060b",
+   "targets": [
+    "app/server/NOTES.md:159"
+   ]
+  },
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "73b9341ffd5eb7de8bbe6a05e6461045fde2abe99d91ee24c83b0c43ee293eff",
+   "targets": [
+    "app/server/NOTES.md:168"
+   ]
+  },
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "bd525931e1905cdb62299f49f8565cdeed2ee1ee3d031e38c680d8eddf7e325b",
+   "targets": [
+    "app/server/NOTES.md:168"
+   ]
+  },
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "6ff35cce2f9de40519020ceae0e6675244cf85ac147a612f8057cadf6093ae6a",
+   "targets": [
+    "app/server/NOTES.md:191"
+   ]
+  },
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "12660167efd51104c717761c403214f543132b3677ff598e24a6d6179eaa6e45",
+   "targets": [
+    "app/server/NOTES.md:191"
+   ]
+  },
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "3f33817536a94a227948a9778b92eddf2954662eab7bd56e8b68e18cafef3ef8",
+   "targets": [
+    "app/server/NOTES.md:194"
+   ]
+  },
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "96849053da57908ba6ae4b423a65f20d48ef0d6ad8616ec83be384c579094ea6",
+   "targets": [
+    "app/server/NOTES.md:194"
+   ]
+  },
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "49f18add21ac61887e0ef6a8e4541bce9e7425e86a64480e6a2c1fea85dc7192",
+   "targets": [
+    "app/server/NOTES.md:209"
+   ]
+  },
+  {
+   "path": "app/server/NOTES.md",
+   "sha256": "0684129d03c647fa0bde5f008d0575636f8a7e420d894d10778c11096d50e4ea",
+   "targets": [
+    "app/server/NOTES.md:209"
+   ]
   }
  ],
  "moves": {},
  "left": [
-  "app/server/NOTES.md lines 1-400: lines 304 and 400 are cited in backticks (docs/audits/phase1-audit.md), so no line above 400 can shift; the other task-note merges (about 23 KB planned) stay undone; no taker promised (D-6769)",
+  "app/server/NOTES.md lines 1-400: lines 304 and 400 are cited in backticks (docs/audits/phase1-audit.md), so the line count before each must not change; 6 same-task pairs were merged in place and each saving balanced by moving one line up from 410-415",
+  "Other lines above 400 were not merged: no other adjacent same-task pair fits under 600 characters, and lines 166 and 227 would break the 600-character limit or the bare citation NOTES.md:228 (docs/audits/phase1-audit.md:327); about 20 KB still undone; no taker promised (D-6769)",
   "Lines 401-448 hold few mergeable pairs: merged lines would pass 600 characters; the 65 (never N) entries and app/server/CLAUDE.md are unchanged"
  ]
 }
