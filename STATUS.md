@@ -1,26 +1,29 @@
 # Ask Hava build status
 
-Updated 2026-12-13T05:40:26Z by runner 4f0f641456b7 (actions).
+Updated 2026-12-13T05:40:49Z by runner 5ffaaa7fe8e7 (actions).
 
-**Building: T499 in progress since 05:15Z; 869 of 983 done; week 27% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 05:40Z; 869 of 983 done; week 27% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 869 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T499 claimed 05:15Z, lease until 08:38Z
+- **Lane:** idle since 05:40Z (no task in progress)
 - **Week:** 27% used, 140.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:39Z, 0 min before this update
+- **Last run:** 05:40Z, 0 min before this update
 - **Keeper:** last ran 05:39Z, next wake 08:40Z
 
 ## Needs attention
+- BLOCKED T499: Reviewer after the findings round (head 5ffaaa7fe8e7fbfcfff27f93ef10621380bbe1ec) FINDINGS:
+F1: scripts/check_doc_compaction.py:144 (target_range, used by check_file at :202): a target may point into the map file itself, or anywhere under docs/reviews/doc-maps/. A removed line's facts can be "kept" only in the map's left list, which the check otherwise ignores, so the fact disappears from every upkeep doc and the check still passes. Reproduced: docs/a.md had "Never text before 8 a.m. (MSG-014)." at base, deleted it; the map entry targeted docs/reviews/doc-maps/m.json:5 holding the same text in a left item; script printed 0 problem(s), exit 0. Fix: make target_range (or check_file) reject any target whose path starts with MAP_DIR, and add a failing test case.
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T976 (since 2026-12-13T05:15:08Z, no attempt used; a plan change fixes it): T976: dependency T975 is DONE but its owned file migrations/0226_intake_web_chat_challenge.sql is not on main; T976: dependency T975 is DONE but its owned file tests/integration/tests/webchat_w01_identity_race.rs is not on main; T976: dependency T975 is DONE but its owned file tests/integration/tests/webchat_w02_try_reservation.rs is not on main; T976: dependency T975 is DONE but its owned file tests/integration/tests/webchat_w03_challenge_lifecycle.rs is not on main
-- Strict plan check red: 13 problem(s) on tasks still to run (+74 on DONE tasks); first: T499: stored context_pct 14% but it measures 19%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+79 on DONE tasks); first: T499: stored context_pct 14% but it measures 22%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 2 | 27 min | 04:36Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
+| T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 3 | 24 min | 05:40Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
+| T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 2 | 27 min | 04:36Z |  |
 | T975 | Web chat: atomic identity and code challenge lifecycle (W01– | done | 1 | 2 h 0 min | 04:04Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 1 | 24 min | 03:57Z |  |
 | T498 | Documentation efficiency audit: inventory, measure and plan  | done | 1 | 55 min | 03:06Z |  |
@@ -81,7 +84,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T499 (lease until 2026-12-13T08:38:31Z)
 
 ## Last usage reading
-- {"task": "T499", "at": "2026-12-13T04:36:10Z", "input_tokens": 129, "cache_creation_input_tokens": 218407, "output_tokens": 75767, "cache_read_input_tokens": 3427046}
+- {"task": "T499", "at": "2026-12-13T05:40:04Z", "cache_creation_input_tokens": 187654, "output_tokens": 60775, "input_tokens": 124, "cache_read_input_tokens": 2830981}
