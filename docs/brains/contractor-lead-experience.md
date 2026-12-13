@@ -26,7 +26,7 @@ The Federal Trade Commission, the US consumer-protection and competition regulat
 
 ## 2. How the main sources charge, and what businesses say
 
-Primary pricing pages exist only for Google LSA and Angi Leads' help center; Thumbtack, Yelp, Porch and Networx don't publish per-lead prices this session could reach. "reported" figures are estimates from software vendors' guides or agencies.
+Primary pricing pages were found only for Google LSA and Angi Leads' help center; Thumbtack, Yelp, Porch and Networx don't publish per-lead prices this session could reach. "reported" figures are estimates from software vendors' guides or agencies.
 
 | Source | How it charges | What a business can do about a bad one | Evidence |
 |---|---|---|---|
