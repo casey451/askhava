@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T08:21:46Z by runner acf1d45b7d34 (actions).
+Updated 2026-12-13T08:47:38Z by runner 7b4216cf65f7 (actions).
 
-**Idle since 07:31Z; 869 of 983 done; week 28% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 08:41Z; 870 of 983 done; week 28% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 869 of 983 build tasks (owner gates not counted)
+- **Tasks done:** 870 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 07:31Z (no task in progress)
+- **Lane:** idle since 08:41Z (no task in progress)
 - **Week:** 28% used, 138.9M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:21Z, 0 min before this update
+- **Last run:** 08:22Z, 25 min before this update
 - **Keeper:** last ran 08:21Z, next wake 14:01Z
 
 ## Needs attention
@@ -18,12 +18,12 @@ F2: scripts/check_doc_compaction.py:268-272 a byte-identical move whose citation
 Previously fixed and verified: F1 (symbolic base), F2 (misspelled path), D-7190 e path normalization (commit 10e14b9352).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 13 problem(s) on tasks still to run (+76 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+81 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T976 | Web chat: browser ownership and pre-code admission (W04–W05) | MERGE_PENDING | 1 | 101 min | 07:31Z |  |
+| T976 | Web chat: browser ownership and pre-code admission (W04–W05) | done | 1 | 101 min | 07:31Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 4 | 31 min | 06:41Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 3 | 24 min | 05:40Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 2 | 27 min | 04:36Z |  |
@@ -43,7 +43,7 @@ Previously fixed and verified: F1 (symbolic base), F2 (misspelled path), D-7190 
 ## Progress (requirements verified)
 
 **Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
-**Tasks merged (throughput only):** 869 of 983
+**Tasks merged (throughput only):** 870 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -80,7 +80,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 2 of 121 done
+- stage 6: 3 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 1 of 2 done
 - stage kit: 14 of 15 done
