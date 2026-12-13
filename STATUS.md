@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T11:20:14Z by runner 061d83a73579 (manual).
+Updated 2026-12-13T12:16:00Z by runner 061d83a73579 (actions).
 
-**Idle since 10:50Z; 870 of 983 done; week 31% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 12:15Z; 871 of 983 done; week 31% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 870 of 983 build tasks (owner gates not counted)
+- **Tasks done:** 871 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 10:50Z (no task in progress)
+- **Lane:** idle since 12:15Z (no task in progress)
 - **Week:** 31% used, 136.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:09Z, 10 min before this update
+- **Last run:** 11:20Z, 55 min before this update
 - **Keeper:** last ran 11:08Z, next wake 11:28Z
 
 ## Needs attention
@@ -24,7 +24,7 @@ Note: line budget is at the 800 cap (owned lines 800); fixes need compaction els
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T980 | Web chat: bounded form fields and transcript (W06) | MERGE_PENDING | 2 | 59 min | 10:50Z | Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS: / 1. app/site/src/chat.rs:558-559 box |
+| T980 | Web chat: bounded form fields and transcript (W06) | done | 2 | 59 min | 10:50Z | Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS: / 1. app/site/src/chat.rs:558-559 box |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 5 | 26 min | 09:47Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
 | T980 | Web chat: bounded form fields and transcript (W06) | QUEUED | 1 | 42 min | 09:35Z |  |
 | T976 | Web chat: browser ownership and pre-code admission (W04–W05) | done | 1 | 101 min | 07:31Z |  |
@@ -46,8 +46,8 @@ Note: line budget is at the 800 cap (owned lines 800); fixes need compaction els
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 480 of 736 (65.2%) · partial 249 · unstarted 7
-**Tasks merged (throughput only):** 870 of 983
+**Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
+**Tasks merged (throughput only):** 871 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -55,14 +55,14 @@ Note: line budget is at the 800 cap (owned lines 800); fixes need compaction els
 | ai | 14 | 12 | 3 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 26 | 9 | 0 | 35 |
+| consent | 28 | 7 | 0 | 35 |
 | fees | 23 | 29 | 0 | 52 |
-| intake | 21 | 23 | 0 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
+| intake | 24 | 20 | 0 | 44 |
+| job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 31 | 14 | 0 | 45 |
-| ops-recovery | 30 | 23 | 1 | 54 |
+| messaging | 32 | 13 | 0 | 45 |
+| ops-recovery | 31 | 22 | 1 | 54 |
 | privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 32 | 24 | 0 | 56 |
@@ -70,7 +70,7 @@ Note: line budget is at the 800 cap (owned lines 800); fixes need compaction els
 | security | 27 | 26 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 30 | 0 | 0 | 30 |
-| wording | 29 | 3 | 0 | 32 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -84,7 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 3 of 121 done
+- stage 6: 4 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 1 of 2 done
 - stage kit: 14 of 15 done
