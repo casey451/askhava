@@ -153467,7 +153467,27 @@
      "attempt": 1,
      "note": "after; done: worker+review approved; next: smoke verdict; tests: runner smoke pending; turns: 6"
     }
-   ]
+   ],
+   "reviewed_sha": "68158b79c088732ddb868a864004d1ecad4c4771",
+   "review_lease": {
+    "task": "T978",
+    "session": "actions-49152418261",
+    "expires": "2026-12-14T00:06:32Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T978-web-chat-carrier-provenance",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "94d98d2845be98f14a8116351fb0cf5cfa7371b5",
+     "to": "68158b79c088732ddb868a864004d1ecad4c4771",
+     "main": "81dda0afae593669d28d870edf10f261d2dfaf3d",
+     "how": "hand-in",
+     "at": "2026-12-13T21:20:36Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T981",
@@ -177380,7 +177400,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T21:06:32Z",
+ "updated_at": "2026-12-13T21:20:36Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
