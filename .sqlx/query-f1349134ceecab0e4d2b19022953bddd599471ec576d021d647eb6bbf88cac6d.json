@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE intake.web_chat_session SET first_message_id = $2, contact_id = NULL, code_sent_at = NULL, wrong_tries = 0, verified_at = NULL, conversation_id = NULL, language = $3, code_generation = code_generation + 1, code_expires_at = NULL, code_sid = NULL, code_used_at = NULL WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f1349134ceecab0e4d2b19022953bddd599471ec576d021d647eb6bbf88cac6d"
+}

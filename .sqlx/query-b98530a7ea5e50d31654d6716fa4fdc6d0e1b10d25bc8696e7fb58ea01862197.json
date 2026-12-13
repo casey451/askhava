@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE intake.web_chat_session SET contact_id = $2, code_generation = code_generation + 1, code_sent_at = NULL, code_sid = NULL, code_used_at = NULL, code_expires_at = CASE WHEN $3::boolean THEN code_expires_at END, wrong_tries = CASE WHEN $3 THEN wrong_tries ELSE 0 END WHERE id = $1 RETURNING code_generation",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code_generation",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "intake.web_chat_session",
+            "name": "code_generation"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b98530a7ea5e50d31654d6716fa4fdc6d0e1b10d25bc8696e7fb58ea01862197"
+}
