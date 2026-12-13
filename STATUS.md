@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T21:04:47Z by runner 81dda0afae59 (manual).
+Updated 2026-12-13T21:06:32Z by runner 94d98d2845be (actions).
 
 **Building: T978 in progress since 20:08Z; 875 of 983 done; week 35% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 875 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T978 claimed 20:08Z, lease until 23:40Z
+- **Lane:** lane 2: T978 claimed 20:08Z, lease until 00:06Z
 - **Week:** 35% used, 123.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:58Z, 6 min before this update
+- **Last run:** 21:05Z, 1 min before this update
 - **Keeper:** last ran 20:43Z, next wake 23:43Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 16 problem(s) on tasks still to run (+90 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 17 problem(s) on tasks still to run (+89 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -57,7 +57,7 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 486 of 736 (66.0%) · partial 243 · unstarted 7
+**Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
 **Tasks merged (throughput only):** 875 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -66,13 +66,13 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 | ai | 14 | 12 | 3 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 26 | 9 | 0 | 35 |
+| consent | 28 | 7 | 0 | 35 |
 | fees | 23 | 29 | 0 | 52 |
 | intake | 24 | 20 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 31 | 14 | 0 | 45 |
+| messaging | 32 | 13 | 0 | 45 |
 | ops-recovery | 31 | 22 | 1 | 54 |
 | privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
@@ -102,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T978 (lease until 2026-12-13T23:40:42Z)
+- lane 2: T978 (lease until 2026-12-14T00:06:32Z)
 
 ## Last usage reading
 - {"task": "T508", "at": "2026-12-13T20:25:54Z", "cache_read_input_tokens": 4471514, "output_tokens": 52432, "input_tokens": 194, "cache_creation_input_tokens": 180363}
