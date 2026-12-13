@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T00:34:10Z by runner 302bb4226cb1 (actions).
+Updated 2026-12-13T02:03:42Z by runner 302bb4226cb1 (actions).
 
-**Idle since 23:51Z; 867 of 983 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T975 in progress since 02:03Z; 867 of 983 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 867 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 23:51Z (no task in progress)
+- **Lane:** lane 1: T975 claimed 02:03Z, lease until 05:03Z
 - **Week:** 25% used, 144.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:33Z, 0 min before this update
+- **Last run:** 00:34Z, 88 min before this update
 - **Keeper:** last ran 00:34Z, next wake 06:14Z
 
 ## Needs attention
@@ -29,7 +29,6 @@ Updated 2026-12-13T00:34:10Z by runner 302bb4226cb1 (actions).
 | T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | done | 3 | 53 min | 04:13Z | review_missing on 572c71c80bb0 (D-3728): not proven reviewed or worker-made / (b) 572c71c80bb0 T550 review: P2-17 fold m |
 | T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | QUEUED | 2 | 23 min | 03:09Z |  |
 | T549 | Fresh Opus audit, part 1 of 3: payments, picks, quotes, jobs | done | 1 | 49 min | 02:29Z |  |
-| T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | BLOCKED | 1 | 10 min | 01:52Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -65,7 +64,7 @@ Updated 2026-12-13T00:34:10Z by runner 302bb4226cb1 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-12T21:57:53Z (week)): week: 50.0M used, 144.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-26T10:56:41Z.
+- Pacing (session_reading 2026-12-13T00:32:58Z (week)): week: 50.0M used, 144.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-26T13:54:08Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -80,7 +79,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T975 (lease until 2026-12-13T05:03:29Z)
 
 ## Last usage reading
 - {"task": "T620", "at": "2026-12-12T23:39:33Z", "output_tokens": 26612, "cache_creation_input_tokens": 141766, "input_tokens": 110, "cache_read_input_tokens": 1388626}
