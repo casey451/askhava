@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T22:17:43Z by runner 4a49333a791a (actions).
+Updated 2026-12-13T22:18:40Z by runner b3c51647b5ea (actions).
 
 **Idle since 22:15Z; 875 of 983 done; week 35% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-13T22:17:43Z by runner 4a49333a791a (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 22:15Z (no task in progress)
 - **Week:** 35% used, 124.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:17Z, 0 min before this update
-- **Keeper:** last ran 22:15Z, next wake 00:52Z
+- **Last run:** 22:18Z, 0 min before this update
+- **Keeper:** last ran 22:18Z, next wake 22:38Z
 
 ## Needs attention
 - BLOCKED T236: plan gap reported: PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integration/tests/ai_zero_retention.rs, tests/integration/tests/vault_scrub_photo_review.rs, tests/integration/tests/inbound_scrub_context.rs
@@ -19,7 +19,7 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 17 problem(s) on tasks still to run (+90 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+90 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
