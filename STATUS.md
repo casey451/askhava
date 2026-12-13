@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T17:51:33Z by runner 80779ab9e2a8 (actions).
+Updated 2026-12-13T17:51:56Z by runner 3cdece30ee25 (actions).
 
 **Building: T552 in progress since 17:46Z; 872 of 983 done; week 33% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-12-13T17:51:33Z by runner 80779ab9e2a8 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T552 claimed 17:46Z, lease until 20:51Z; lane 2: T513 claimed 17:14Z, lease until 20:48Z; lane 3: T977 claimed 16:46Z, lease until 20:12Z
 - **Week:** 33% used, 126.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:49Z, 2 min before this update
+- **Last run:** 17:51Z, 0 min before this update
 - **Keeper:** last ran 17:45Z, next wake 18:05Z
 
 ## Needs attention
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
-- Strict plan check red: 17 problem(s) on tasks still to run (+87 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 17 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
