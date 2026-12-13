@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T20:20:25Z by runner 6adaa3c76ab0 (actions).
+Updated 2026-12-13T20:21:24Z by runner 6adaa3c76ab0 (actions).
 
 **Building: T978 in progress since 20:08Z; 874 of 983 done; week 35% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-13T20:20:25Z by runner 6adaa3c76ab0 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 2: T978 claimed 20:08Z, lease until 23:13Z; lane 4: T508 claimed 19:11Z, lease until 22:47Z
 - **Week:** 35% used, 123.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:20Z, 0 min before this update
-- **Keeper:** last ran 20:07Z, next wake 20:27Z
+- **Last run:** 20:21Z, 0 min before this update
+- **Keeper:** last ran 20:21Z, next wake 22:50Z
 
 ## Needs attention
 - BLOCKED T236: plan gap reported: PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integration/tests/ai_zero_retention.rs, tests/integration/tests/vault_scrub_photo_review.rs, tests/integration/tests/inbound_scrub_context.rs
