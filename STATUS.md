@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T17:01:44Z by runner 66f246e9c2cd (actions).
+Updated 2026-12-13T17:02:46Z by runner e7a7253a75e9 (actions).
 
 **Building: T628 in progress since 16:59Z; 872 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 872 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T628 claimed 16:59Z, lease until 19:59Z; lane 3: T977 claimed 16:46Z, lease until 19:48Z; lane 4: T508 claimed 16:59Z, lease until 19:59Z
-- **Week:** 32% used, 128.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:01Z, 0 min before this update
+- **Lane:** lane 1: T628 claimed 16:59Z, lease until 19:59Z; lane 3: T977 claimed 16:46Z, lease until 19:48Z; lane 4: T508 claimed 16:59Z, lease until 19:59Z; lane 5: T552 claimed 17:02Z, lease until 20:02Z
+- **Week:** 32% used, 128.5M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 17:02Z, 0 min before this update
 - **Keeper:** last ran 16:20Z, next wake 22:00Z
 
 ## Needs attention
@@ -71,7 +71,7 @@ Updated 2026-12-13T17:01:44Z by runner 66f246e9c2cd (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-13T16:19:42Z (week)): week: 65.3M used, 128.7M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-27T05:13:02Z.
+- Pacing (session_reading 2026-12-13T17:01:44Z (week)): week: 65.5M used, 128.5M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-27T05:15:51Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -89,6 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - T628 (lease until 2026-12-13T19:59:09Z)
 - lane 3: T977 (lease until 2026-12-13T19:48:51Z)
 - lane 4: T508 (lease until 2026-12-13T19:59:45Z)
+- lane 5: T552 (lease until 2026-12-13T20:02:34Z)
 
 ## Last usage reading
 - {"task": "T552", "at": "2026-12-13T16:59:22Z", "output_tokens": 15054, "input_tokens": 60, "cache_read_input_tokens": 992220, "cache_creation_input_tokens": 69951}
