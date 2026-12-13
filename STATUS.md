@@ -1,20 +1,23 @@
 # Ask Hava build status
 
-Updated 2026-12-13T20:04:13Z by runner 6adaa3c76ab0 (actions).
+Updated 2026-12-13T20:05:57Z by runner 6adaa3c76ab0 (actions).
 
-**Building: T236 in progress since 20:03Z; 874 of 983 done; week 34% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T508 in progress since 19:11Z; 874 of 983 done; week 34% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 874 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 3: T236 claimed 20:03Z, lease until 23:03Z; lane 4: T508 claimed 19:11Z, lease until 22:47Z
+- **Lane:** lane 4: T508 claimed 19:11Z, lease until 22:47Z
 - **Week:** 34% used, 125.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:02Z, 1 min before this update
+- **Last run:** 20:04Z, 1 min before this update
 - **Keeper:** last ran 20:02Z, next wake 20:22Z
 
 ## Needs attention
+- BLOCKED T236: plan gap reported: PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integration/tests/ai_zero_retention.rs, tests/integration/tests/vault_scrub_photo_review.rs, tests/integration/tests/inbound_scrub_context.rs
+Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.rs:52) breaks the four-field IntakeCall literals in these five test files (sentinel.rs:330, prop_prompt_injection.rs:271, ai_zero_retention.rs:60, vault_scrub_photo_review.rs:90, inbound_scrub_context.rs:164). Owners: T966, T072/T424, T025, T926, T257/T317/T671. R; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T236 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T513: review_missing on 56b5d65df2c6 (D-3728): not proven reviewed or worker-made
 (b) 5047e5aef869 T513 review: keep 'were found only' (not 'exist only') for lead pricing pages: no --worker-agent transcript holds Git's `[claude/task/T513-brains-compact <abbrev>]` line for it
 - Waiting for Casey: T127
+- PLAN GAP T236 (since 2026-12-13T20:05:56Z, no attempt used; a plan change fixes it): outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integration/tests/ai_zero_retention.rs, tests/integration/tests/vault_scrub_photo_review.rs, tests/integration/tests/inbound_scrub_context.rs
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
@@ -23,6 +26,7 @@ Updated 2026-12-13T20:04:13Z by runner 6adaa3c76ab0 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 1 | 2 min | 20:05Z | PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integ |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | BLOCKED | 3 | 24 min | 19:49Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
 | T551 | docs/brains guides compacted, part 2: legal, operator, payme | MERGE_PENDING | 2 | 57 min | 19:45Z | review_missing on cb08999bd137 (D-3728): not proven reviewed or worker-made / (b) 69a3c19327be T551: map: no --worker-ag |
 | T628 | Crate notes compacted: server (D-3856) | MERGE_PENDING | 2 | 63 min | 18:59Z | Reviewer after the findings round (head 5002636ac5e700c68db10f8294a5bb476219b57c) ended FINDINGS: / 1. app/server/NOTES. |
@@ -99,8 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T236 (lease until 2026-12-13T23:03:45Z)
 - lane 4: T508 (lease until 2026-12-13T22:47:41Z)
 
 ## Last usage reading
-- {"task": "T513", "at": "2026-12-13T19:49:06Z", "input_tokens": 205, "output_tokens": 56232, "cache_read_input_tokens": 8097853, "cache_creation_input_tokens": 233650}
+- {"task": "T236", "at": "2026-12-13T20:05:56Z", "cache_creation_input_tokens": 57831, "input_tokens": 28, "cache_read_input_tokens": 363103, "output_tokens": 7559}
