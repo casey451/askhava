@@ -79948,8 +79948,8 @@
     "T828",
     "T836"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 4,
+   "status": "BLOCKED",
+   "attempts": 5,
    "slug": "doc-compaction-tools",
    "type": "harness",
    "stage": "6",
@@ -80091,9 +80091,33 @@
       }
      },
      "wip_skipped": "10e14b9352fd changes .github"
+    },
+    {
+     "attempt": 5,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 78,
+     "head_sha": "84ddb8636544f31030cabfd47658625f86c95124",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-13T09:21:14Z",
+     "ended_at": "2026-12-13T09:47:16Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 2035660,
+       "turns": 45
+      },
+      "reviewer": {
+       "tokens": 1198450,
+       "turns": 23
+      }
+     },
+     "wip_skipped": "84ddb8636544 changes .github"
     }
    ],
-   "reason": null,
+   "reason": "Reviewer after the findings round (head 84ddb8636544f31030cabfd47658625f86c95124) FINDINGS:\nF1: scripts/check_doc_compaction.py:56 and :214: the lookbehind (?<![A-Z]-) only works when the ID pattern on line 54 caught the ID; with no word boundary before the capital (PostgreSQL-16, iOS-17, macOS-14) the number is in no token. Counterexample: docs/a.md \"Runs on PostgreSQL-16 only.\" moved to docs/b.md:2 as \"Runs on PostgreSQL-15 only.\" prints ok, exit 0. Fix: drop a number match only when its span lies inside an ID match from line 54, as done for paths; add a PostgreSQL-16 to PostgreSQL-15 test.\nF2: scripts/check_doc_compaction.py:227: keyword tokens (never/not/no/only/before/after) are still extracted from inside paths; found() rejects them because a / sits beside them. \"Read docs/spec/before-launch.md first.\" reworded to \"First read docs/spec/before-launch.md.\" fails with ['before']. Fix: apply the same in-path span filter to keyword matches.\nF3: scripts/check_doc_compaction.py:381 and :393-396: on main, when HEAD^1 cannot be read, ci_base returns None and the step prints \"no map changed; skipped\" and exits 0 (a missing result counted as passed). Fix: deepen history, then fail with an error instead of skipping.\nNote: line budget is at the 800 cap (owned lines 800); fixes need compaction elsewhere.",
    "requeues": [
     {
      "at": "2026-12-13T06:00:20Z",
@@ -80121,11 +80145,7 @@
      "plan_then": "58c8476fb0aa02eefc1d3f63da456fb63c4053f2948e57719039cf20df8a1dd5",
      "plan_now": "bb0e3854b9106845ce987e661c0f4a2383e6dd1216b255bcf080159537d7faed"
     }
-   ],
-   "wip_claim": {
-    "attempt": 5,
-    "remote_sha": ""
-   }
+   ]
   },
   {
    "id": "T500",
@@ -164877,12 +164897,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T980",
-   "at": "2026-12-13T09:35:15Z",
-   "output_tokens": 43559,
-   "cache_read_input_tokens": 3611549,
-   "cache_creation_input_tokens": 183127,
-   "input_tokens": 151
+   "task": "T499",
+   "at": "2026-12-13T09:47:16Z",
+   "cache_creation_input_tokens": 222359,
+   "cache_read_input_tokens": 2955496,
+   "input_tokens": 130,
+   "output_tokens": 56125
   },
   "source": "session_reading 2026-12-13T08:55:52Z (week)",
   "by_task": {
@@ -175740,14 +175760,14 @@
     "estimated_bytes": 162710,
     "estimated_tokens": 466717,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 13443672,
-    "output_tokens": 277285,
-    "input_tokens": 504,
-    "cache_creation_input_tokens": 823010,
-    "worker_tokens": 11528803,
-    "worker_turns": 187,
-    "reviewer_tokens": 3015668,
-    "reviewer_turns": 76,
+    "cache_read_input_tokens": 16399168,
+    "output_tokens": 333410,
+    "input_tokens": 634,
+    "cache_creation_input_tokens": 1045369,
+    "worker_tokens": 13564463,
+    "worker_turns": 232,
+    "reviewer_tokens": 4214118,
+    "reviewer_turns": 99,
     "last_model": "claude-opus-5-5"
    },
    "T976": {
@@ -175782,11 +175802,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-13T05:40:04Z",
-    "tokens": 2347242
+    "tokens": 2921405
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 16342827
+    "tokens": 16916990
    }
   },
   "session_reading": {
@@ -175797,7 +175817,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T09:45:56Z",
+ "updated_at": "2026-12-13T09:47:17Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
