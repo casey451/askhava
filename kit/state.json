@@ -151509,7 +151509,26 @@
      "attempt": 1,
      "note": "Reviewing D-7178 carry fix; W01-W03 green, checking wider web chat tests"
     }
-   ]
+   ],
+   "reviewed_sha": "d7625c621dee0fc9d6c12f118e292d195cde7119",
+   "review_lease": {
+    "task": "T975",
+    "session": "actions-49053675701",
+    "expires": "2026-12-13T06:26:10Z"
+   },
+   "branch": "claude/task/T975-web-chat-challenge-generation",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "d85b90b257074b074f888aa8d8aa52abfa62ad7d",
+     "to": "d7625c621dee0fc9d6c12f118e292d195cde7119",
+     "main": "4f0f641456b70769a51af85faca0b54afeb524b0",
+     "how": "hand-in",
+     "at": "2026-12-13T04:04:16Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T976",
@@ -175282,7 +175301,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T03:59:10Z",
+ "updated_at": "2026-12-13T04:04:16Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -175380,7 +175399,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "4f0f641456b70769a51af85faca0b54afeb524b0",
+ "runner_sha": "d85b90b257074b074f888aa8d8aa52abfa62ad7d",
  "starter": "actions",
  "smoke_runs": [
   {
