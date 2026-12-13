@@ -17993,3 +17993,4 @@
 - 2026-12-13T02:03:42Z runner 302bb4226cb1 (actions): {"T975": "QUEUED -> IN_PROGRESS"}; T975 estimated 783k tokens (calibrated); week has 144.0M left (no five-hour budget, D-3056) (session_reading 2026-12-13T00:32:58Z (week)); claimed
 - 2026-12-13T02:04:25Z runner 302bb4226cb1 (actions): {}
 - 2026-12-13T02:09:32Z runner 302bb4226cb1 (actions): {}
+- 2026-12-13T02:11:38Z runner 302bb4226cb1 (actions): {"T498": "QUEUED -> IN_PROGRESS"}; T498 estimated 213k tokens (calibrated); week has 143.2M left (no five-hour budget, D-3056) after 783k still running in another lane (session_reading 2026-12-13T00:32:58Z (week)); claimed
