@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T17:38:28Z by runner 028d9909dd4b (actions).
+Updated 2026-12-13T17:38:58Z by runner e7a7253a75e9 (actions).
 
 **Building: T513 in progress since 17:14Z; 872 of 983 done; week 33% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,15 +8,15 @@ Updated 2026-12-13T17:38:28Z by runner 028d9909dd4b (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 2: T513 claimed 17:14Z, lease until 20:30Z; lane 3: T977 claimed 16:46Z, lease until 20:12Z; lane 4: T508 claimed 16:59Z, lease until 20:38Z; lane 5: T551 claimed 17:17Z, lease until 20:36Z
 - **Week:** 33% used, 128.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:37Z, 0 min before this update
-- **Keeper:** last ran 17:07Z, next wake 17:27Z
+- **Last run:** 17:38Z, 0 min before this update
+- **Keeper:** last ran 17:38Z, next wake 17:58Z
 
 ## Needs attention
 - BLOCKED T552: plan gap reported: PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json:41539, docs/handoff/drafts/GROK-PF5/FABLE-RULINGS.md:75) and :3785 (docs/handoff/drafts/CI-SPEED/CI-SPEED-findings.md:120) sit inside the second-to-last section (line 3769, Texting registration plan); the last section (3918) must stay. Nothing is movable. Reviewer confirmed at head e7a7253a75e928a6496a9db69635a4e06eeb64e7.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T552 --plan-fix D-### --reason "..."` (D-2859)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
-- Strict plan check red: 16 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 32%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
