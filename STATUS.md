@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T18:57:02Z by runner 77f3c9942f20 (actions).
+Updated 2026-12-13T18:57:55Z by runner b2936c8d2eb4 (actions).
 
 **Building: T551 in progress since 18:47Z; 873 of 983 done; week 34% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 873 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T551 claimed 18:47Z, lease until 21:49Z; lane 2: T508 claimed 18:07Z, lease until 21:44Z; lane 5: T628 claimed 17:56Z, lease until 21:20Z
+- **Lane:** lane 1: T551 claimed 18:47Z, lease until 21:57Z; lane 2: T508 claimed 18:07Z, lease until 21:44Z; lane 5: T628 claimed 17:56Z, lease until 21:20Z
 - **Week:** 34% used, 125.3M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:56Z, 0 min before this update
+- **Last run:** 18:57Z, 0 min before this update
 - **Keeper:** last ran 18:32Z, next wake 18:52Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-13T18:57:02Z by runner 77f3c9942f20 (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 17 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
+- Strict plan check red: 18 problem(s) on tasks still to run (+87 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -93,7 +93,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T551 (lease until 2026-12-13T21:49:18Z)
+- T551 (lease until 2026-12-13T21:57:55Z)
 - lane 2: T508 (lease until 2026-12-13T21:44:21Z)
 - lane 5: T628 (lease until 2026-12-13T21:20:14Z)
 
