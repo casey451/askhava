@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T23:37:05Z by runner 334b6d80d136 (actions).
+Updated 2026-12-13T23:38:02Z by runner 334b6d80d136 (actions).
 
 **Idle since 22:28Z; 876 of 983 done; week 36% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-13T23:37:05Z by runner 334b6d80d136 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 22:28Z (no task in progress)
 - **Week:** 36% used, 124.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:36Z, 0 min before this update
-- **Keeper:** last ran 23:05Z, next wake 04:45Z
+- **Last run:** 23:37Z, 0 min before this update
+- **Keeper:** last ran 23:38Z, next wake 05:18Z
 
 ## Needs attention
 - BLOCKED T236: plan gap reported: PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integration/tests/ai_zero_retention.rs, tests/integration/tests/vault_scrub_photo_review.rs, tests/integration/tests/inbound_scrub_context.rs
