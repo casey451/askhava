@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T08:57:50Z by runner 7b4216cf65f7 (actions).
+Updated 2026-12-13T09:09:24Z by runner 061d83a73579 (manual).
 
 **Building: T980 in progress since 08:53Z; 870 of 983 done; week 29% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,10 @@ Updated 2026-12-13T08:57:50Z by runner 7b4216cf65f7 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T980 claimed 08:53Z, lease until 11:57Z
 - **Week:** 29% used, 138.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:57Z, 0 min before this update
+- **Last run:** 08:57Z, 11 min before this update
 - **Keeper:** last ran 08:56Z, next wake 11:55Z
 
 ## Needs attention
-- BLOCKED T499: Reviewer after the findings round (head 10e14b9352fddc49e5474b9ac248da644e7031aa) FINDINGS:
-F1: scripts/check_doc_compaction.py:154-155 a symlink lets a removed fact pass (D-7190 e). The guard tests the path as written with path.startswith(NO_TARGET) and resolves symlinks only to compare against the map being checked. A committed directory symlink docs/notes -> handoff/drafts with target docs/notes/x.md:1 gives exit 0; a file symlink docs/kept.md -> reviews/doc-maps/other.json with target docs/kept.md:1 also passes. Fix: resolve the target and test it relative to the repo root against NO_TARGET, or reject a target with a symlink in its path; add both cases to the test at tests/test_check_doc_compaction.py:209.
-F2: scripts/check_doc_compaction.py:268-272 a byte-identical move whose citations point at the new path always fails. For a citation of the new path in moves (e.g. app/jobs/GUIDE.md:1) the base text is read from the new path, which does not exist at the base, so the check reports "changed since the base". Reproduced with map moves {app/jobs/CLAUDE.md: app/jobs/GUIDE.md}. Fix: for a citation of a move's new path, read the base text from the matching old path; add a passing test.
-Previously fixed and verified: F1 (symbolic base), F2 (misspelled path), D-7190 e path normalization (commit 10e14b9352).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 14 problem(s) on tasks still to run (+81 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
@@ -42,7 +38,7 @@ Previously fixed and verified: F1 (symbolic base), F2 (misspelled path), D-7190 
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
+**Requirements verified:** 480 of 736 (65.2%) · partial 249 · unstarted 7
 **Tasks merged (throughput only):** 870 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -51,14 +47,14 @@ Previously fixed and verified: F1 (symbolic base), F2 (misspelled path), D-7190 
 | ai | 14 | 12 | 3 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
+| consent | 26 | 9 | 0 | 35 |
 | fees | 23 | 29 | 0 | 52 |
-| intake | 24 | 20 | 0 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
+| intake | 21 | 23 | 0 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 32 | 13 | 0 | 45 |
-| ops-recovery | 31 | 22 | 1 | 54 |
+| messaging | 31 | 14 | 0 | 45 |
+| ops-recovery | 30 | 23 | 1 | 54 |
 | privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 32 | 24 | 0 | 56 |
@@ -66,7 +62,7 @@ Previously fixed and verified: F1 (symbolic base), F2 (misspelled path), D-7190 
 | security | 27 | 26 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 30 | 0 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| wording | 29 | 3 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 

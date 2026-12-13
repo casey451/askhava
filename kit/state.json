@@ -79948,7 +79948,7 @@
     "T828",
     "T836"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 4,
    "slug": "doc-compaction-tools",
    "type": "harness",
@@ -79994,7 +79994,7 @@
      "note": "T499 review: symlinked target dir/file bypasses the maps/drafts guard; checking a moved-file citation case"
     }
    ],
-   "last_failure": "Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS:\nF1: scripts/check_doc_compaction.py:159 schema_problems only checks that base is a string. A symbolic base (origin/main, main, HEAD, HEAD~N) passes on the branch (merge base equals it) but after merge a --ci run on main fails with \"base is not an ancestor of HEAD^1\". Fix: require base to match ^[0-9a-f]{40}$ and add a test for a symbolic base.\nF2: a misspelled path in the map (files or entries, e.g. app/jobs/CLAUD.md, existing neither at base nor now) passes silently and disables the cited-line check for the file meant. blob() at line 91 returns None for every git cat-file failure, so a git error reads as file absent. Fix: in check_map report a problem for each path the map names that exists neither at the base nor now, add a test; optionally make blob tell path-absent from other git errors.\nre-queued after plan fix D-7190: D-7190 (#2086, acf1d45): all three attempts' review findings in the goal; fresh start",
+   "last_failure": "Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS:\nF1: scripts/check_doc_compaction.py:159 schema_problems only checks that base is a string. A symbolic base (origin/main, main, HEAD, HEAD~N) passes on the branch (merge base equals it) but after merge a --ci run on main fails with \"base is not an ancestor of HEAD^1\". Fix: require base to match ^[0-9a-f]{40}$ and add a test for a symbolic base.\nF2: a misspelled path in the map (files or entries, e.g. app/jobs/CLAUD.md, existing neither at base nor now) passes silently and disables the cited-line check for the file meant. blob() at line 91 returns None for every git cat-file failure, so a git error reads as file absent. Fix: in check_map report a problem for each path the map names that exists neither at the base nor now, add a test; optionally make blob tell path-absent from other git errors.\nre-queued after plan fix D-7190: D-7190 (#2086, acf1d45): all three attempts' review findings in the goal; fresh start\nre-queued after plan fix D-7196: D-7196 (#2088, 061d83a): reviewed draft in docs/handoff/drafts/IMPL-T499; apply it, rerun checks, hand in",
    "history": [
     {
      "attempt": 1,
@@ -80093,7 +80093,7 @@
      "wip_skipped": "10e14b9352fd changes .github"
     }
    ],
-   "reason": "Reviewer after the findings round (head 10e14b9352fddc49e5474b9ac248da644e7031aa) FINDINGS:\nF1: scripts/check_doc_compaction.py:154-155 a symlink lets a removed fact pass (D-7190 e). The guard tests the path as written with path.startswith(NO_TARGET) and resolves symlinks only to compare against the map being checked. A committed directory symlink docs/notes -> handoff/drafts with target docs/notes/x.md:1 gives exit 0; a file symlink docs/kept.md -> reviews/doc-maps/other.json with target docs/kept.md:1 also passes. Fix: resolve the target and test it relative to the repo root against NO_TARGET, or reject a target with a symlink in its path; add both cases to the test at tests/test_check_doc_compaction.py:209.\nF2: scripts/check_doc_compaction.py:268-272 a byte-identical move whose citations point at the new path always fails. For a citation of the new path in moves (e.g. app/jobs/GUIDE.md:1) the base text is read from the new path, which does not exist at the base, so the check reports \"changed since the base\". Reproduced with map moves {app/jobs/CLAUDE.md: app/jobs/GUIDE.md}. Fix: for a citation of a move's new path, read the base text from the matching old path; add a passing test.\nPreviously fixed and verified: F1 (symbolic base), F2 (misspelled path), D-7190 e path normalization (commit 10e14b9352).",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-12-13T06:00:20Z",
@@ -80107,6 +80107,19 @@
      "plan_head": "acf1d45b7d3494b81a61ca1187e79b6926532ab6",
      "plan_then": "5e54a129e653d7e56ce83ddc11727f615f9a3966bb419a773a2c6355d1e82efb",
      "plan_now": "58c8476fb0aa02eefc1d3f63da456fb63c4053f2948e57719039cf20df8a1dd5"
+    },
+    {
+     "at": "2026-12-13T09:09:24Z",
+     "reason": "D-7196 (#2088, 061d83a): reviewed draft in docs/handoff/drafts/IMPL-T499; apply it, rerun checks, hand in",
+     "by": "manual-22e25d5916e1",
+     "was": "Reviewer after the findings round (head 10e14b9352fddc49e5474b9ac248da644e7031aa) FINDINGS:\nF1: scripts/check_doc_compaction.py:154-155 a symlink lets a removed fact pass (D-7190 e). The guard tests the path as written with path.startswith(NO_TARGET) and resolves symlinks only to compare against the map being checked. A committed directory symlink docs/notes -> handoff/drafts with target docs/notes/x.md:1 gives exit 0; a file symlink docs/kept.md -> reviews/doc-maps/other.json with target docs/kept.md:1 also passes. Fix: resolve the target and test it relative to the repo root against NO_TARGET, or reject a target with a symlink in its path; add both cases to the test at tests/test_check_doc_compaction.py:209.\nF2: scripts/check_doc_compaction.py:268-272 a byte-identical move whose citations point at the new path always fails. For a citation of the new path in moves (e.g. app/jobs/GUIDE.md:1) the base text is read from the new path, which does not exist at the base, so the check reports \"changed since the base\". Reproduced with map moves {app/jobs/CLAUDE.md: app/jobs/GUIDE.md}. Fix: for a citation of a move's new path, read the base text from the matching old path; add a passing test.\nPreviously fixed and verified: F1 (symbolic base), F2 (misspelled path), D-7190 e path normalization (commit 10e14b9352).",
+     "attempts": 4,
+     "plan_fix": "D-7196",
+     "plan_since": "2026-12-13T06:10:01Z",
+     "plan_base": "acf1d45b7d3494b81a61ca1187e79b6926532ab6",
+     "plan_head": "061d83a735795e72e87cc3099ed6069ec50162c0",
+     "plan_then": "58c8476fb0aa02eefc1d3f63da456fb63c4053f2948e57719039cf20df8a1dd5",
+     "plan_now": "bb0e3854b9106845ce987e661c0f4a2383e6dd1216b255bcf080159537d7faed"
     }
    ]
   },
@@ -175716,7 +175729,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T08:57:50Z",
+ "updated_at": "2026-12-13T09:09:24Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -175814,8 +175827,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "7b4216cf65f711a9363c888b4fa2568e5f4bc45a",
- "starter": "actions",
+ "runner_sha": "061d83a735795e72e87cc3099ed6069ec50162c0",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "f3343bdf877d44faaf6a399dceb8b55801f4d1c8",
