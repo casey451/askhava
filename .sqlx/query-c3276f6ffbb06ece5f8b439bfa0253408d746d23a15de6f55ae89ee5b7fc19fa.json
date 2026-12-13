@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO intake.web_chat_session (key_digest, request_source, started_at, browser_digest, pre_code_turns, last_turn_id) VALUES ($1, $2, $3, $4, 1, $5) ON CONFLICT (key_digest) DO NOTHING RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "intake.web_chat_session",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Text",
+        "Timestamptz",
+        "Bytea",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c3276f6ffbb06ece5f8b439bfa0253408d746d23a15de6f55ae89ee5b7fc19fa"
+}

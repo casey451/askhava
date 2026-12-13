@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE intake.web_chat_session SET pre_code_turns = pre_code_turns + 1, last_turn_id = $2 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "382eaf1531e01444fc772aeceba2686d9fc188327f4d59f92d3315f85803e9e8"
+}

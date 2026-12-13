@@ -17,6 +17,11 @@
 //! `check_code` over the vault and Verify, D-963, D-3144); without it (dev and `Ci`) the code step sends and stores nothing and
 //! says codes can't be sent right now, answering 200 (D-3744). A new request SEC-014's limit
 //! refuses opens nothing and the page says to try again later. The cross-site and CSRF checks are `server`'s layer, which hands the page its token as [`ChatCsrf`] (D-3882) and a `POST` its client IP as [`ChatClientIp`] (SEC-040, D-4292); [`carry`] takes the home request box's post (T593).
+//!
+//! T976 (SEC-014, SEC-040, SEC-042, D-6342): every chat and photo `POST` first passes intake's
+//! `admit_chat` with [`ChatCsrf`] as the browser proof: no proof is a 403, another browser's or
+//! an expired session a fresh chat, a spent IP allowance [`TRY_LATER`], and a spent pre-code
+//! allowance only the local pre-code screen.
 
 use std::future::Future;
 use std::net::IpAddr;
@@ -26,9 +31,10 @@ use askama::Template;
 use askhava_core::api::Environment;
 use askhava_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
 use askhava_intake::api::{
-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, IntakeError, PagePhoto, PagePhotoAction,
-    PagePhotoPost, PageReply, WebTurn, chat_contact, chat_existing_text, chat_message,
-    chat_opt_out, chat_web_open, start_chat, web_chat_consent_text, web_chat_screen,
+    ChatAdmit, ChatAnswer, ChatBrowser, ChatError, ChatIn, ChatPost, ChatSettings, Checked,
+    IntakeError, PagePhoto, PagePhotoAction, PagePhotoPost, PageReply, WebTurn, admit_chat,
+    chat_contact, chat_existing_text, chat_message, chat_opt_out, chat_web_open, start_chat,
+    web_chat_consent_text, web_chat_screen,
 };
 use axum::extract::{Query, Request, State};
 use axum::http::StatusCode;
@@ -474,8 +480,21 @@ async fn photo_post<C: ChatKeys>(
     let Ok(mut db) = chat.pool.acquire().await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let csrf = token(csrf);
+    let browser = ChatBrowser {
+        proof: &csrf,
+        ip: None,
+        live: chat.env == Environment::Live,
+    };
+    let at = (ChatPost::Step, None, chat.now());
+    match admit_chat(&mut db, &checked.key, browser, at).await {
+        Ok(ChatAdmit::Go) => {}
+        Ok(ChatAdmit::Refused) => return StatusCode::FORBIDDEN.into_response(),
+        Ok(_) => return StatusCode::CONFLICT.into_response(),
+        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
     let mut turn = Turn {
-        csrf: token(csrf),
+        csrf,
         chat: checked.key.expose_secret().to_owned(),
         g: String::new(),
         said: Vec::new(),
@@ -562,10 +581,16 @@ async fn post<C: ChatKeys>(
     let (Some(mut turn), Ok(id)) = (turn, id) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    let ip = client.map(|Extension(ChatClientIp(ip))| ip);
+    match chat.admitted(&turn, &form, (id, ip)).await {
+        Ok(ChatAdmit::Go) => {}
+        Ok(ChatAdmit::Refused) => return StatusCode::FORBIDDEN.into_response(),
+        Ok(ChatAdmit::Fresh) => return chat.fresh(turn).await,
+        held => return chat.held(turn, &form, id, held).await,
+    }
     if let Some(response) = chat.try_rendered(&turn, &form, id).await {
         return response;
     }
-    let ip = client.map(|Extension(ChatClientIp(ip))| ip);
     let (ask, notice) = match chat.pool.acquire().await {
         Ok(mut db) => chat.turned(&mut db, &mut turn, &form, (id, ip)).await,
         Err(_) => (Ask::Message, Some(FAILED)),
@@ -622,6 +647,105 @@ impl<C: ChatKeys> Chat<C> {
         self.keys
             .as_ref()
             .map_or_else(Timestamp::now, |keys| keys.now())
+    }
+
+    /// SEC-014, SEC-040, SEC-042, D-6342: intake's [`admit_chat`] for this `POST`, keyed on the
+    /// guard's cookie-derived [`ChatCsrf`] (never the posted `csrf` field) and trusted IP, before
+    /// any read, scrub, code, opt-out, vault or dispatch step.
+    async fn admitted(
+        &self,
+        turn: &Turn,
+        form: &Posted,
+        (id, ip): (Uuid, Option<IpAddr>),
+    ) -> Result<ChatAdmit, ChatError> {
+        let mut db = self
+            .pool
+            .acquire()
+            .await
+            .map_err(|_| IntakeError::Database)?;
+        let texting = match &self.keys {
+            Some(keys) => keys.live_number(&mut db).await?.is_some(),
+            None => false,
+        };
+        let post = match form.step.as_str() {
+            "number" | "code" => ChatPost::Step,
+            _ if texting => ChatPost::Screen(id),
+            _ => ChatPost::Message(id),
+        };
+        let browser = ChatBrowser {
+            proof: &turn.csrf,
+            ip,
+            live: self.env == Environment::Live,
+        };
+        let g = Some(turn.g.as_str()).filter(|g| !g.is_empty());
+        admit_chat(&mut db, &turn.key(), browser, (post, g, self.now())).await
+    }
+
+    /// D-6342: a fresh chat (a new key, nothing carried) for a `POST` that is not this browser's
+    /// live session; nothing of the post ran.
+    async fn fresh(&self, turn: Turn) -> Response {
+        let fresh = Turn {
+            csrf: turn.csrf,
+            chat: fresh_id().simple().to_string(),
+            g: turn.g,
+            said: Vec::new(),
+            number: String::new(),
+            photo: None,
+        };
+        self.render(fresh, (Ask::Message, None), String::new())
+            .await
+    }
+
+    /// SEC-014, INT-004, INT-038, D-6342: a held `POST`: a spent session gets only the pre-code
+    /// screen (911, opt-out and age words still answer, the age bar is kept; nothing is read by
+    /// the keys), a refused new session [`TRY_LATER`], a failed admission [`FAILED`].
+    async fn held(
+        &self,
+        mut turn: Turn,
+        form: &Posted,
+        id: Uuid,
+        held: Result<ChatAdmit, ChatError>,
+    ) -> Response {
+        let (ask, notice) = match held {
+            Ok(ChatAdmit::Spent) => self
+                .spent(&mut turn, form, id)
+                .await
+                .unwrap_or_else(|error| {
+                    tracing::warn!(%error, "web-chat spent screen failed");
+                    (Ask::Message, Some(FAILED))
+                }),
+            Ok(_) => (Ask::Message, Some(TRY_LATER)),
+            Err(error) => {
+                tracing::warn!(%error, "web-chat admission failed");
+                (Ask::Message, Some(FAILED))
+            }
+        };
+        let words = refill(form, ask, notice);
+        self.render(turn, (ask, notice), words).await
+    }
+
+    /// INT-004, INT-038, D-6342: the spent session's message through T103's pre-code screen
+    /// only, scrubbed by [`Scrub`]; a screen answer shows, anything else is [`TRY_LATER`].
+    async fn spent(&self, turn: &mut Turn, form: &Posted, id: Uuid) -> Step {
+        let words = (self.scrub)(&form.words);
+        let msg = ChatIn {
+            message_id: id,
+            words: &words,
+            received_at: self.now(),
+        };
+        let mut db = self
+            .pool
+            .acquire()
+            .await
+            .map_err(|_| IntakeError::Database)?;
+        let none = SecretString::from(String::new());
+        match chat_message(&mut db, &none, &turn.key(), &msg, self.intake).await? {
+            ChatAnswer::Shown(_, body) => {
+                turn.add(true, &body);
+                Ok((Ask::Message, None))
+            }
+            _ => Ok((Ask::Message, Some(TRY_LATER))),
+        }
     }
 
     /// INT-041: prepare the actual page before taking the request locks; return precisely the HTML
@@ -1306,11 +1430,16 @@ mod tests {
         (env, request.expect("request"))
     }
 
+    /// A form `POST` as `server`'s guard passes it on: with its cookie-derived token (D-6342).
     fn post(body: &str) -> Request<Body> {
-        Request::post("/request")
+        let mut request = Request::post("/request")
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
             .body(Body::from(body.to_owned()))
-            .expect("request")
+            .expect("request");
+        request
+            .extensions_mut()
+            .insert(super::ChatCsrf("fake-browser-token".to_owned()));
+        request
     }
 
     /// AI-026 (TD-CON-10's off case), WEB-014, WEB-006: the AI line shows with the AI mode `Ai`

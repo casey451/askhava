@@ -18,6 +18,11 @@
 //! 911-list first text's new request in [`REQUESTS_ALL`] only, after the delivery committed, and
 //! never refuses (SEC-015, INT-002, D-3613). `portals` keeps the sign-in, code,
 //! sign-up and quote limits and runs them through [`admit`] (D-491).
+//!
+//! T976 (SEC-014, SEC-040, D-6342): [`admit_web_chat`] counts each new web-chat session in its
+//! own [`WEB_CHATS_PER_IP`] namespace (10 per trusted IP per clock hour; with no IP one shared
+//! bucket, outside the live environment only) on the caller's transaction, and
+//! [`PRE_CODE_TURNS`] is the message turns one session gets before its request opens.
 
 use std::net::IpAddr;
 
@@ -36,6 +41,11 @@ pub const REQUESTS_PER_IP: Limit = Limit::hourly("intake.requests_per_ip", 10);
 /// New requests all numbers together may open per hour; past it a burst is refused and
 /// alerted (SEC-015, D-1950).
 pub const REQUESTS_ALL: Limit = Limit::hourly("intake.requests_all", 40);
+/// New web-chat sessions one trusted client IP may start per clock hour, apart from the
+/// new-request and code-send counters (SEC-014, SEC-040, D-6342).
+pub const WEB_CHATS_PER_IP: Limit = Limit::hourly("intake.web_chats_per_ip", 10).quiet();
+/// Message turns one web-chat session is admitted before its request opens (D-6342).
+pub const PRE_CODE_TURNS: i32 = 10;
 
 /// Why a limit could not be checked; no variant carries a value (SEC-001).
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -261,6 +271,22 @@ where
         tx.commit().await.map_err(|_| LimitError::Counter)?;
         Ok(admission)
     }
+}
+
+/// SEC-014, SEC-040, D-6342: counts one new web-chat session from `ip` in [`WEB_CHATS_PER_IP`]
+/// on `conn` (the caller's transaction, so a session row and its count commit together); with no
+/// trusted IP every caller shares the one `:all` bucket (the caller refuses that in live).
+///
+/// # Errors
+///
+/// [`LimitError::Counter`] or [`LimitError::Alert`]; the caller refuses the session on either.
+pub async fn admit_web_chat(
+    conn: &mut PgConnection,
+    ip: Option<IpAddr>,
+    now: Timestamp,
+) -> Result<Admission, LimitError> {
+    let key = ip.map_or(Key::All, Key::Ip);
+    admit_on(conn, &[(WEB_CHATS_PER_IP, key)], now).await
 }
 
 /// [`admit`] on one connection: the counts, the `<scope>:alerted` marker and the one alert all
