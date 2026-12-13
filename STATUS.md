@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T05:42:14Z by runner 4f0f641456b7 (actions).
+Updated 2026-12-13T05:46:15Z by runner d023124a8d7b (manual).
 
 **Idle since 05:40Z; 869 of 983 done; week 27% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-13T05:42:14Z by runner 4f0f641456b7 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 05:40Z (no task in progress)
 - **Week:** 27% used, 140.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:41Z, 0 min before this update
+- **Last run:** 05:42Z, 3 min before this update
 - **Keeper:** last ran 05:42Z, next wake 06:02Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ F1: scripts/check_doc_compaction.py:144 (target_range, used by check_file at :20
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T976 (since 2026-12-13T05:15:08Z, no attempt used; a plan change fixes it): T976: dependency T975 is DONE but its owned file migrations/0226_intake_web_chat_challenge.sql is not on main; T976: dependency T975 is DONE but its owned file tests/integration/tests/webchat_w01_identity_race.rs is not on main; T976: dependency T975 is DONE but its owned file tests/integration/tests/webchat_w02_try_reservation.rs is not on main; T976: dependency T975 is DONE but its owned file tests/integration/tests/webchat_w03_challenge_lifecycle.rs is not on main
-- Strict plan check red: 13 problem(s) on tasks still to run (+74 on DONE tasks); first: T499: stored context_pct 14% but it measures 19%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+76 on DONE tasks); first: T499: stored context_pct 14% but it measures 19%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
