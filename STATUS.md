@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T03:07:29Z by runner 0d421b1aec80 (actions).
+Updated 2026-12-13T03:09:49Z by runner 0d421b1aec80 (actions).
 
-**Building: T975 in progress since 02:03Z; 867 of 983 done; week 25% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T975 in progress since 02:03Z; 867 of 983 done; week 26% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 867 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T975 claimed 02:03Z, lease until 05:58Z
-- **Week:** 25% used, 143.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:59Z, 8 min before this update
+- **Week:** 26% used, 143.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 03:08Z, 1 min before this update
 - **Keeper:** last ran 00:34Z, next wake 06:14Z
 
 ## Needs attention
@@ -28,7 +28,6 @@ Updated 2026-12-13T03:07:29Z by runner 0d421b1aec80 (actions).
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | QUEUED | 2 | 13 min | 12:57Z |  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | BLOCKED | 1 | 11 min | 04:49Z |  |
 | T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | done | 3 | 53 min | 04:13Z | review_missing on 572c71c80bb0 (D-3728): not proven reviewed or worker-made / (b) 572c71c80bb0 T550 review: P2-17 fold m |
-| T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | QUEUED | 2 | 23 min | 03:09Z |  |
 
 ### Plan and harness merges on main
 - none
