@@ -33,6 +33,13 @@
 //! lands on her vault contact and never in the kept description. [`chat_contact`] gives the
 //! composition the verified session's contact for its vault-name scrub, and [`chat_opt_out`] is
 //! the turn after a vault read that failed (D-2088).
+//!
+//! T975 (SEC-055, D-2348, D-6342, D-6930, D-7071): the session holds one code challenge at a time
+//! (purpose, contact, generation, first successful send, ten-minute expiry, Verify SID, used
+//! time; `wrong_tries` is its reserved-try count). [`send_code`] claims it before Verify and a
+//! successful send completes only its own generation; [`check_code`] reserves one of five tries
+//! on the exact live challenge before Verify, then revalidates and uses it once in the opening
+//! transaction. No row lock is held across Verify.
 
 use std::net::IpAddr;
 
@@ -66,8 +73,11 @@ use crate::rules::{
 use crate::service::{Queued, TextIn, audit_action, consent_version};
 use crate::web_dispatch::{Replay, replay, unrendered_turn, web_dispatch_with_secret};
 
-/// Wrong code tries one session may make; past it [`check_code`] calls nothing (CON-025).
+/// Code tries one challenge may reserve; past it [`check_code`] calls nothing (CON-025, SEC-055).
 pub const MAX_CODE_TRIES: i32 = 5;
+
+/// SEC-055, D-2348: a challenge lives ten minutes from its first successful send.
+const CODE_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
 
 /// The page's two calls to Twilio Verify, implemented by T489's composition over
 /// `adapters::api::VerifyAdapter` (D-3144, D-4044); a full number is never logged.
@@ -87,6 +97,15 @@ pub trait CodeStep: Sync {
         number: &SecretString,
         key: &str,
     ) -> impl Future<Output = Result<(), ChatError>> + Send;
+    /// SEC-055, D-6930: [`CodeStep::send`], answering the Verify SID when the step has one
+    /// ([`send_code`] stores it on the challenge); by default `send` and no SID.
+    fn send_sid(
+        &self,
+        number: &SecretString,
+        key: &str,
+    ) -> impl Future<Output = Result<Option<String>, ChatError>> + Send {
+        async move { self.send(number, key).await.map(|()| None) }
+    }
     /// Whether `code` is the one sent to `number`.
     fn check(
         &self,
@@ -192,6 +211,8 @@ struct Session {
     sent: bool,
     age_stopped: bool,
     tries: i32,
+    /// SEC-055: the current challenge's generation; every completion is fenced on it.
+    generation: i32,
     conversation: Option<Uuid>,
     /// The first message's language code (`en` or `es`), never its words (PRIV-008, D-4292).
     language: Option<String>,
@@ -267,8 +288,8 @@ fn digest(key: &SecretString) -> Vec<u8> {
 async fn session(db: &mut PgConnection, key: &SecretString) -> Result<Session, ChatError> {
     let row = sqlx::query!(
         "SELECT id, request_source, first_message_id, contact_id, wrong_tries, conversation_id, \
-         language, age_stopped, code_sent_at IS NOT NULL AS \"sent!\" FROM intake.web_chat_session \
-         WHERE key_digest = $1",
+         language, age_stopped, code_generation, code_sent_at IS NOT NULL AS \"sent!\" \
+         FROM intake.web_chat_session WHERE key_digest = $1",
         digest(key)
     )
     .fetch_optional(db)
@@ -283,6 +304,7 @@ async fn session(db: &mut PgConnection, key: &SecretString) -> Result<Session, C
         sent: row.sent,
         age_stopped: row.age_stopped,
         tries: row.wrong_tries,
+        generation: row.code_generation,
         conversation: row.conversation_id,
         language: row.language,
     })
@@ -685,7 +707,8 @@ pub(crate) async fn forget_session(tx: &mut PgConnection, id: Uuid) -> Result<()
     sqlx::query!(
         "UPDATE intake.web_chat_session SET age_stopped = true, contact_id = NULL, \
          conversation_id = NULL, first_message_id = NULL, code_sent_at = NULL, \
-         verified_at = NULL, wrong_tries = 0 WHERE id = $1",
+         verified_at = NULL, wrong_tries = 0, code_generation = code_generation + 1, \
+         code_expires_at = NULL, code_sid = NULL, code_used_at = NULL WHERE id = $1",
         id
     )
     .execute(tx)
@@ -791,7 +814,8 @@ async fn start_again(db: &mut PgConnection, id: Uuid, msg: &ChatIn<'_>) -> Resul
     sqlx::query!(
         "UPDATE intake.web_chat_session SET first_message_id = $2, contact_id = NULL, \
          code_sent_at = NULL, wrong_tries = 0, verified_at = NULL, conversation_id = NULL, \
-         language = $3 WHERE id = $1",
+         language = $3, code_generation = code_generation + 1, code_expires_at = NULL, \
+         code_sid = NULL, code_used_at = NULL WHERE id = $1",
         id,
         msg.message_id,
         language_code(wanted_language(msg.words, None))
@@ -848,9 +872,10 @@ async fn first_message(
     .map_err(|_| IntakeError::Database)
 }
 
-/// CON-025, TXT-038, PRIV-001: the typed `number` goes into the vault (or is found there by its
-/// blind index) and gets only the Verify code; the session keeps the contact ID alone. A
-/// verified session sends nothing more.
+/// CON-025, TXT-038, PRIV-001, SEC-055: the typed `number` goes into the vault (or is found there
+/// by its blind index) and gets only the Verify code; the session keeps the contact ID alone. A
+/// verified session sends nothing more. The challenge is claimed before Verify ([`claim_send`])
+/// and only a successful send of that generation makes it checkable ([`sent`]).
 ///
 /// # Errors
 ///
@@ -874,26 +899,104 @@ pub async fn send_code<C: CodeStep>(
     if opted_out(db, vault, contact, now).await? {
         return Err(ChatError::OptedOut);
     }
-    let updated = sqlx::query!(
-        "UPDATE intake.web_chat_session SET contact_id = $2, code_sent_at = $3 \
-         WHERE id = $1 AND NOT age_stopped AND conversation_id IS NULL",
-        s.id,
-        contact,
-        now.to_sqlx() as _
-    )
-    .execute(&mut *db)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    if updated.rows_affected() != 1 {
+    let Some(generation) = claim_send(db, s.id, contact, now).await? else {
         return Ok(false);
-    }
-    let idempotency = format!("web-chat-{}-{}", s.id.simple(), now.as_second());
+    };
+    let idempotency = format!(
+        "web-chat-{}-{generation}-{}",
+        s.id.simple(),
+        now.as_second()
+    );
     require_web(db, code).await?;
     if session(db, key).await?.age_stopped {
         return Ok(false);
     }
-    code.send(number, &idempotency).await?;
-    Ok(true)
+    let sid = code.send_sid(number, &idempotency).await?;
+    Ok(sent(db, (s.id, generation, contact), sid.as_deref(), now).await?)
+}
+
+/// SEC-055, D-6342: claims the session's challenge for `contact` before Verify is called, in a
+/// short transaction (no lock held across the network). A live challenge (same contact, sent,
+/// unused, unexpired at `now`) keeps its generation, expiry and tries; anything else opens a new
+/// generation with no send and no proof. D-7178: while the replaced challenge is unused and its
+/// ten minutes run (or nothing was ever sent), the new generation keeps its tries and that expiry
+/// as the fence, so switching numbers buys no guess; after expiry or use they reset. `None` once
+/// verified or age-stopped.
+async fn claim_send(
+    db: &mut PgConnection,
+    id: Uuid,
+    contact: Uuid,
+    now: Timestamp,
+) -> Result<Option<i32>, IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let Some(row) = sqlx::query!(
+        "SELECT code_generation, (contact_id = $2 AND code_sent_at IS NOT NULL \
+         AND code_used_at IS NULL AND code_expires_at > $3) IS TRUE AS \"live!\", \
+         (code_used_at IS NULL AND (code_expires_at IS NULL OR code_expires_at > $3)) \
+         AS \"carry!\" \
+         FROM intake.web_chat_session WHERE id = $1 AND NOT age_stopped \
+         AND conversation_id IS NULL AND verified_at IS NULL FOR UPDATE",
+        id,
+        contact,
+        now.to_sqlx() as _
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)?
+    else {
+        return Ok(None);
+    };
+    let generation = if row.live {
+        row.code_generation
+    } else {
+        sqlx::query_scalar!(
+            "UPDATE intake.web_chat_session SET contact_id = $2, code_generation = \
+             code_generation + 1, code_sent_at = NULL, code_sid = NULL, code_used_at = NULL, \
+             code_expires_at = CASE WHEN $3::boolean THEN code_expires_at END, \
+             wrong_tries = CASE WHEN $3 THEN wrong_tries ELSE 0 END \
+             WHERE id = $1 RETURNING code_generation",
+            id,
+            contact,
+            row.carry
+        )
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|_| IntakeError::Database)?
+    };
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(Some(generation))
+}
+
+/// SEC-055, D-6930, D-7071: a successful send completes only its own generation (fenced on
+/// generation, contact, unused, not verified, not age-stopped): the first sets `code_sent_at` to
+/// `now` and the expiry ten minutes on (replacing a carried fence, D-7178); a live resend keeps
+/// both. `false` for a stale completion.
+async fn sent(
+    db: &mut PgConnection,
+    (id, generation, contact): (Uuid, i32, Uuid),
+    sid: Option<&str>,
+    now: Timestamp,
+) -> Result<bool, IntakeError> {
+    let expires = now
+        .checked_add(CODE_LIFE)
+        .map_err(|_| IntakeError::Database)?;
+    sqlx::query!(
+        "UPDATE intake.web_chat_session SET code_sent_at = COALESCE(code_sent_at, $4), \
+         code_expires_at = CASE WHEN code_sent_at IS NULL THEN $5 ELSE code_expires_at END, \
+         code_sid = COALESCE($6, code_sid) \
+         WHERE id = $1 AND code_generation = $2 AND contact_id = $3 AND code_used_at IS NULL \
+         AND NOT age_stopped AND conversation_id IS NULL AND verified_at IS NULL",
+        id,
+        generation,
+        contact,
+        now.to_sqlx() as _,
+        expires.to_sqlx() as _,
+        sid
+    )
+    .execute(db)
+    .await
+    .map(|done| done.rows_affected() == 1)
+    .map_err(|_| IntakeError::Database)
 }
 
 async fn contact_of(
@@ -973,9 +1076,9 @@ async fn check_code_inner<C: CodeStep>(
     };
     let raw = capped(said);
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    let s = match relock(&mut tx, key, s, chat.settings).await? {
+    let s = match relock(&mut tx, key, s, (chat.settings, now)).await? {
         Ok(s) => s,
-        Err(done) => return Ok((done, Vec::new())),
+        Err(done) => return rolled_back(tx, done).await,
     };
     require_web(&mut tx, code).await?;
     // D-6036: an attaching browser must not replay forged age or opt-out words.
@@ -1009,6 +1112,15 @@ async fn check_code_inner<C: CodeStep>(
     }
 }
 
+/// D-6091: ends the opening transaction (and its row locks) at once when the relock refuses.
+async fn rolled_back(
+    tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    done: Checked,
+) -> Result<(Checked, Vec<PageReply>), ChatError> {
+    tx.rollback().await.map_err(|_| IntakeError::Database)?;
+    Ok((done, Vec::new()))
+}
+
 /// D-6036: the precheck saw her open request but the open made a fresh one (it closed in
 /// between), so the fresh open is rolled back and the replayed stop runs on its own.
 async fn stop_alone(
@@ -1031,13 +1143,14 @@ fn capped(said: Option<&SecretString>) -> &str {
     if fits { raw } else { "" }
 }
 
-/// D-6091: locks the session row so two code POSTs at once serialise, then rereads it; a changed
-/// contact or unsent code is `Wrong` and an already verified session returns at once (no replay).
+/// D-6091, SEC-055: locks the session row so two code POSTs at once serialise, then rereads it; a
+/// changed contact, unsent code, other generation or used or expired challenge is `Wrong` and an
+/// already verified session returns at once (no replay).
 async fn relock(
     tx: &mut PgConnection,
     key: &SecretString,
     checked: Session,
-    settings: Settings,
+    (settings, now): (Settings, Timestamp),
 ) -> Result<Result<Session, Checked>, ChatError> {
     if let Some(contact) = checked.contact {
         lock_homeowner_of(tx, contact).await?;
@@ -1049,10 +1162,28 @@ async fn relock(
     if s.contact != checked.contact || !s.sent {
         return Ok(Err(Checked::Wrong));
     }
-    Ok(match s.conversation {
-        Some(id) => Err(Checked::Verified(id, Vec::new())),
-        None => Ok(s),
-    })
+    if let Some(id) = s.conversation {
+        return Ok(Err(Checked::Verified(id, Vec::new())));
+    }
+    if s.generation != checked.generation || !live(tx, &s, now).await? {
+        return Ok(Err(Checked::Wrong));
+    }
+    Ok(Ok(s))
+}
+
+/// SEC-055: whether the session's challenge of `s`'s generation is sent, unused and unexpired.
+async fn live(tx: &mut PgConnection, s: &Session, now: Timestamp) -> Result<bool, IntakeError> {
+    sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM intake.web_chat_session WHERE id = $1 \
+         AND code_generation = $2 AND code_sent_at IS NOT NULL AND code_used_at IS NULL \
+         AND code_expires_at > $3) AS \"live!\"",
+        s.id,
+        s.generation,
+        now.to_sqlx() as _
+    )
+    .fetch_one(tx)
+    .await
+    .map_err(|_| IntakeError::Database)
 }
 
 /// D-6036: whether `open_verified` would attach this session to the contact's open request. The
@@ -1169,27 +1300,72 @@ async fn right_code<C: CodeStep>(
         return Err(ChatError::OptedOut);
     }
     let typed = typed.trim();
-    let same = match find_by_phone(db, vault, number.expose_secret()).await {
-        Ok(found) => found.is_some() && found == s.contact,
-        Err(VaultError::BadPhone) => false,
-        Err(_) => return Err(ChatError::Vault),
-    };
-    let accepted = if s.sent && !typed.is_empty() && same {
-        let checked = code.check(number, typed).await;
-        require_web(db, code).await?;
-        checked?
-    } else {
-        false
-    };
+    if !(s.sent && !typed.is_empty() && same_contact(db, vault, number, s.contact).await?) {
+        wrong_try(db, s.id).await?;
+        return Ok(Err(Checked::Wrong));
+    }
+    if !reserve(db, &s, now).await? {
+        return Ok(Err(refused(&session(db, key).await?)));
+    }
+    let checked = code.check(number, typed).await;
+    require_web(db, code).await?;
+    let accepted = checked?;
     let current = session(db, key).await?;
     if current.age_stopped {
         return Ok(Err(stopped_checked(&current, chat.settings)?));
     }
     if !accepted {
-        wrong_try(db, s.id).await?;
         return Ok(Err(Checked::Wrong));
     }
+    // CON-013: vault reads refuse a transaction, so the list is read again here, after Verify.
+    if opted_out(db, vault, s.contact.ok_or(IntakeError::Database)?, now).await? {
+        return Err(ChatError::OptedOut);
+    }
     Ok(Ok(s))
+}
+
+/// CON-025: whether `number`'s blind index is the session's `contact`.
+async fn same_contact(
+    db: &mut PgConnection,
+    vault: &Vault,
+    number: &SecretString,
+    contact: Option<Uuid>,
+) -> Result<bool, ChatError> {
+    match find_by_phone(db, vault, number.expose_secret()).await {
+        Ok(found) => Ok(found.is_some() && found == contact),
+        Err(VaultError::BadPhone) => Ok(false),
+        Err(_) => Err(ChatError::Vault),
+    }
+}
+
+/// SEC-055, D-2348: reserves one of [`MAX_CODE_TRIES`] on the session's exact challenge (its
+/// generation and contact, sent, unused, unexpired at `now`) before Verify is called; the try
+/// stays spent whatever Verify answers, an error or a right final code included.
+async fn reserve(db: &mut PgConnection, s: &Session, now: Timestamp) -> Result<bool, IntakeError> {
+    sqlx::query!(
+        "UPDATE intake.web_chat_session SET wrong_tries = wrong_tries + 1 WHERE id = $1 \
+         AND code_generation = $2 AND contact_id = $3 AND code_sent_at IS NOT NULL \
+         AND code_used_at IS NULL AND code_expires_at > $4 AND wrong_tries < $5 \
+         AND NOT age_stopped AND conversation_id IS NULL",
+        s.id,
+        s.generation,
+        s.contact,
+        now.to_sqlx() as _,
+        MAX_CODE_TRIES
+    )
+    .execute(db)
+    .await
+    .map(|done| done.rows_affected() == 1)
+    .map_err(|_| IntakeError::Database)
+}
+
+/// SEC-055: the answer when no try could be reserved: an existing result, the cap, or `Wrong`.
+fn refused(current: &Session) -> Checked {
+    match current.conversation {
+        Some(id) => Checked::Verified(id, Vec::new()),
+        None if current.tries >= MAX_CODE_TRIES => Checked::TooManyTries,
+        None => Checked::Wrong,
+    }
 }
 
 /// CON-025, D-5989: a live or unreadable switch is never permission to use web Verify.
@@ -1215,8 +1391,10 @@ async fn opted_out(
 
 async fn wrong_try(db: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
     sqlx::query!(
-        "UPDATE intake.web_chat_session SET wrong_tries = wrong_tries + 1 WHERE id = $1 AND NOT age_stopped",
-        id
+        "UPDATE intake.web_chat_session SET wrong_tries = wrong_tries + 1 WHERE id = $1 \
+         AND NOT age_stopped AND wrong_tries < $2",
+        id,
+        MAX_CODE_TRIES
     )
     .execute(db)
     .await
@@ -1276,7 +1454,7 @@ async fn open_verified(
         set_source(tx, id, &s.source).await?;
     }
     record(tx, (homeowner, id, s), &version, now).await?;
-    verified(tx, s.id, id, now).await?;
+    verified(tx, s, id, now).await?;
     Ok((Checked::Verified(id, Vec::new()), fresh))
 }
 
@@ -1378,22 +1556,29 @@ async fn record(
     Ok(())
 }
 
+/// SEC-055: marks the session verified and uses its challenge, once, in the opening transaction;
+/// a used or replaced challenge fails the open.
 async fn verified(
     tx: &mut PgConnection,
-    s: Uuid,
+    s: &Session,
     id: Uuid,
     now: Timestamp,
 ) -> Result<(), IntakeError> {
-    sqlx::query!(
-        "UPDATE intake.web_chat_session SET verified_at = $2, conversation_id = $3 WHERE id = $1",
-        s,
+    let done = sqlx::query!(
+        "UPDATE intake.web_chat_session SET verified_at = $2, conversation_id = $3, \
+         code_used_at = $2 WHERE id = $1 AND code_generation = $4 AND code_used_at IS NULL",
+        s.id,
         now.to_sqlx() as _,
-        id
+        id,
+        s.generation
     )
     .execute(tx)
     .await
-    .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(|_| IntakeError::Database)?;
+    if done.rows_affected() != 1 {
+        return Err(IntakeError::Database);
+    }
+    Ok(())
 }
 
 /// One step of INT-043's web-chat column: steps 1 to 3 shown on the page, CON-025's code, then

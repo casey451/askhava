@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE intake.web_chat_session SET code_sent_at = COALESCE(code_sent_at, $4), code_expires_at = CASE WHEN code_sent_at IS NULL THEN $5 ELSE code_expires_at END, code_sid = COALESCE($6, code_sid) WHERE id = $1 AND code_generation = $2 AND contact_id = $3 AND code_used_at IS NULL AND NOT age_stopped AND conversation_id IS NULL AND verified_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a43f49f3030392e67c16c38d0efa082b640416e4fde932b51ed467cc4d8e8f7d"
+}
