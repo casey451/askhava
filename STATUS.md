@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-13T18:19:43Z by runner a8e8fc51b0d2 (actions).
+Updated 2026-12-13T18:20:15Z by runner 1b901d398cfb (actions).
 
 **Building: T552 in progress since 17:46Z; 872 of 983 done; week 33% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 872 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T552 claimed 17:46Z, lease until 20:53Z; lane 2: T508 claimed 18:07Z, lease until 21:19Z; lane 5: T628 claimed 17:56Z, lease until 21:18Z
+- **Lane:** lane 1: T552 claimed 17:46Z, lease until 20:53Z; lane 2: T508 claimed 18:07Z, lease until 21:19Z; lane 5: T628 claimed 17:56Z, lease until 21:20Z
 - **Week:** 33% used, 127.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 18:19Z, 0 min before this update
 - **Keeper:** last ran 18:09Z, next wake 18:29Z
@@ -15,7 +15,7 @@ Updated 2026-12-13T18:19:43Z by runner a8e8fc51b0d2 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
-- Strict plan check red: 16 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 31%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -92,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T552 (lease until 2026-12-13T20:53:16Z)
 - lane 2: T508 (lease until 2026-12-13T21:19:43Z)
-- lane 5: T628 (lease until 2026-12-13T21:18:22Z)
+- lane 5: T628 (lease until 2026-12-13T21:20:14Z)
 
 ## Last usage reading
 - {"task": "T513", "at": "2026-12-13T17:50:14Z", "cache_creation_input_tokens": 229416, "output_tokens": 58922, "input_tokens": 224, "cache_read_input_tokens": 6130057}
