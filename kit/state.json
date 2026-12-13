@@ -152005,6 +152005,11 @@
      "at": "2026-12-13T10:06:38Z",
      "attempt": 2,
      "note": "worker done; done: fixes committed 2bc29c9; next: suites then review; tests: targeted pass; turns: 1"
+    },
+    {
+     "at": "2026-12-13T10:10:53Z",
+     "attempt": 2,
+     "note": "review; done: diff read, W06 copy identical; next: run tests; tests: pending; turns: 14"
     }
    ],
    "last_failure": "Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS:\n1. app/site/src/chat.rs:558-559 box_chars and :563-571 box_first drop every '\\r', not only the CR of a CRLF pair. 1,000 'a' + 3,000 lone CR (4,000 bytes) passes words_fit, so 4,000 scalar values reach admission/scrub/provider. Refill for 1,000 'a' + CRLF + 'more' ends on a lone CR, 1,001 box chars, refused again on resend. Fix: count = chars().count() - matches(\"\\r\\n\").count(); box_first never ends on a CR of a CRLF break; test 1,000 'a' + lone CR refused and refill never ends in CR.\n2. app/site/src/chat.rs:1792-1798 crlf_counts_as_one_character does not test words_fit's fix (499 a + CRLF + 499 a fits under old code too). Add 999 'a' + CRLF (fits now, refused by old code) and 1,000 'a' + lone CR (refused).",
@@ -175797,7 +175802,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T10:09:02Z",
+ "updated_at": "2026-12-13T10:10:53Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
