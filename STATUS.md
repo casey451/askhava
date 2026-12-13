@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T05:46:15Z by runner d023124a8d7b (manual).
+Updated 2026-12-13T05:50:32Z by runner fd1ef05a97e7 (actions).
 
-**Idle since 05:40Z; 869 of 983 done; week 27% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T976 in progress since 05:50Z; 869 of 983 done; week 27% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 869 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 05:40Z (no task in progress)
+- **Lane:** lane 1: T976 claimed 05:50Z, lease until 08:50Z
 - **Week:** 27% used, 140.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:42Z, 3 min before this update
+- **Last run:** 05:46Z, 4 min before this update
 - **Keeper:** last ran 05:42Z, next wake 06:02Z
 
 ## Needs attention
@@ -16,7 +16,6 @@ Updated 2026-12-13T05:46:15Z by runner d023124a8d7b (manual).
 F1: scripts/check_doc_compaction.py:144 (target_range, used by check_file at :202): a target may point into the map file itself, or anywhere under docs/reviews/doc-maps/. A removed line's facts can be "kept" only in the map's left list, which the check otherwise ignores, so the fact disappears from every upkeep doc and the check still passes. Reproduced: docs/a.md had "Never text before 8 a.m. (MSG-014)." at base, deleted it; the map entry targeted docs/reviews/doc-maps/m.json:5 holding the same text in a left item; script printed 0 problem(s), exit 0. Fix: make target_range (or check_file) reject any target whose path starts with MAP_DIR, and add a failing test case.
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T976 (since 2026-12-13T05:15:08Z, no attempt used; a plan change fixes it): T976: dependency T975 is DONE but its owned file migrations/0226_intake_web_chat_challenge.sql is not on main; T976: dependency T975 is DONE but its owned file tests/integration/tests/webchat_w01_identity_race.rs is not on main; T976: dependency T975 is DONE but its owned file tests/integration/tests/webchat_w02_try_reservation.rs is not on main; T976: dependency T975 is DONE but its owned file tests/integration/tests/webchat_w03_challenge_lifecycle.rs is not on main
 - Strict plan check red: 14 problem(s) on tasks still to run (+76 on DONE tasks); first: T499: stored context_pct 14% but it measures 19%; regenerate
 
 ## Last 24 hours
@@ -68,7 +67,7 @@ F1: scripts/check_doc_compaction.py:144 (target_range, used by check_file at :20
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-13T04:37:07Z (week)): week: 54.0M used, 140.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-26T17:04:15Z.
+- Pacing (session_reading 2026-12-13T05:41:13Z (week)): week: 54.0M used, 140.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-26T18:13:41Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -83,7 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T976 (lease until 2026-12-13T08:50:18Z)
 
 ## Last usage reading
 - {"task": "T499", "at": "2026-12-13T05:40:04Z", "cache_creation_input_tokens": 187654, "output_tokens": 60775, "input_tokens": 124, "cache_read_input_tokens": 2830981}
