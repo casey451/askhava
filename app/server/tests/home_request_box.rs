@@ -621,6 +621,15 @@ struct LiveVerified {
     request: Uuid,
 }
 
+/// D-6929: bind `chat` to this browser through the route's first message, before the steps.
+async fn bind(app: &Router, (cookie, token): (&str, &str), chat: &str) {
+    let first = format!(
+        "csrf={token}&chat={chat}&message={}&step=message&words=my+sink+leaks",
+        Uuid::new_v4()
+    );
+    let _bound = send(app, ("POST", "/request"), (cookie, "same-origin"), &first).await;
+}
+
 async fn verified_then_live(pool: &PgPool) -> LiveVerified {
     let now = Timestamp::now();
     let code = FlipCode {
@@ -644,6 +653,7 @@ async fn verified_then_live(pool: &PgPool) -> LiveVerified {
     let number = SecretString::from("+19285550101".to_owned());
     let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
     let vault = fake_vault();
+    bind(&app, (&cookie, &token), chat).await;
     start_chat(&mut db, &key, None, now).await.expect("session");
     assert_eq!(
         send_code(&mut db, (&vault, &code), &key, &number, now).await,
