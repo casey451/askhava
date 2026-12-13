@@ -79987,6 +79987,11 @@
      "at": "2026-12-13T05:30:49Z",
      "attempt": 3,
      "note": "T499 review: tests pass; found token printed in git error message of the deepen fetch"
+    },
+    {
+     "at": "2026-12-13T05:35:15Z",
+     "attempt": 3,
+     "note": "fix round returned; done: token redaction fix; next: suites then new reviewer; tests: 125 pass; turns: 6"
     }
    ],
    "last_failure": "Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS:\nF1: scripts/check_doc_compaction.py:159 schema_problems only checks that base is a string. A symbolic base (origin/main, main, HEAD, HEAD~N) passes on the branch (merge base equals it) but after merge a --ci run on main fails with \"base is not an ancestor of HEAD^1\". Fix: require base to match ^[0-9a-f]{40}$ and add a test for a symbolic base.\nF2: a misspelled path in the map (files or entries, e.g. app/jobs/CLAUD.md, existing neither at base nor now) passes silently and disables the cited-line check for the file meant. blob() at line 91 returns None for every git cat-file failure, so a git error reads as file absent. Fix: in check_map report a problem for each path the map names that exists neither at the base nor now, add a test; optionally make blob tell path-absent from other git errors.",
@@ -175457,7 +175462,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T05:30:49Z",
+ "updated_at": "2026-12-13T05:35:15Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -175555,7 +175560,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "ca535541ace979f1ec7ef3f79230e072bfece079",
+ "runner_sha": "5ffaaa7fe8e7fbfcfff27f93ef10621380bbe1ec",
  "starter": "actions",
  "smoke_runs": [
   {
