@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T628",
+ "current": "T508",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -81241,13 +81241,13 @@
     "T499",
     "T636"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "notes-compact-businesses-intake-picks",
    "type": "docs",
    "stage": "6",
-   "attempt_started_at": "2026-12-13T16:59:45Z",
-   "lane": "4",
+   "attempt_started_at": "2026-12-13T18:07:06Z",
+   "lane": "2",
    "decision_ids": [
     7218,
     7219,
@@ -81255,28 +81255,7 @@
     7221,
     7222
    ],
-   "progress": [
-    {
-     "at": "2026-12-13T17:11:34Z",
-     "attempt": 1,
-     "note": "worker returned; done: T508 worker commit; next: suites then review; tests: prehandin green; turns: 1"
-    },
-    {
-     "at": "2026-12-13T17:20:54Z",
-     "attempt": 1,
-     "note": "T508 review: checks pass, merges lossless; judging savings shortfall vs plan"
-    },
-    {
-     "at": "2026-12-13T17:35:07Z",
-     "attempt": 1,
-     "note": "fix round returned; done: fix worker commits; next: suites + reviewer 2; tests: prehandin green; turns: 2"
-    },
-    {
-     "at": "2026-12-13T17:38:28Z",
-     "attempt": 1,
-     "note": "T508 review: checking in-place trims against target lines"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other line: NOTES.md new lines 103 (old 129, D-2330 refused row logged with job ID only), 290 (old 352), 436 (old 506, NoConsent outcome), 528 (old 603, Terms-line recording scope); line 105 (old 132) left a broken sentence after a cut; line 114 fragment \"(D-3183). then one TXT-032 text\" should read \"(D-3183). Then one TXT-032 text per job goes through ...\". Fix: restore lines 103, 105, 290, 436, 528 to origin/main text, fix line 114, delete the five removed entries in docs/reviews/doc-maps/T508.json (sha256 prefixes 695850be6610, 5d38a31f7097, 4ae886148357, 4590a06d02fb, 53cabb5a56aa), correct D-7218 counts (44 trims -> real count, bytes about 175,688) and left (4.3 KB -> about 3.9 KB). Also recheck by meaning old 340 -> new 279 (Spanish gas smell voice call, CALL-022) and old 418 -> new 354 (open_verified writes web_chat record). Cited lines 33,74,130,228,302,328,485,534 verified byte-identical; checks pass.",
    "history": [
     {
@@ -165592,7 +165571,7 @@
    "input_tokens": 224,
    "cache_read_input_tokens": 6130057
   },
-  "source": "session_reading 2026-12-13T17:53:52Z (week)",
+  "source": "session_reading 2026-12-13T17:56:16Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -176589,7 +176568,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T18:03:47Z",
+ "updated_at": "2026-12-13T18:08:08Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -176687,16 +176666,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1af4eb8c84d50cde6185366c04c7020b4eb2196e",
+ "runner_sha": "db01f8e1e907db80c21285b3213f75a6344490cd",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "4f0f641456b70769a51af85faca0b54afeb524b0",
-   "ok": true,
-   "at": "2026-12-13T05:14:44Z",
-   "why": "start routine (pre-session, ancestor of fd1ef05a97e7)",
-   "seconds": 1491
-  },
   {
    "sha": "fd1ef05a97e7e920795fb0c4a98b9095d1a960e6",
    "ok": true,
@@ -176846,24 +176818,32 @@
    "why": "start routine (ancestry reuse of e68d31392f4f, 2026-12-13T14:50:45Z)",
    "reused": "2026-12-13T14:50:45Z",
    "base": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2"
+  },
+  {
+   "sha": "db01f8e1e907db80c21285b3213f75a6344490cd",
+   "ok": true,
+   "at": "2026-12-13T18:07:06Z",
+   "why": "start routine (ancestry reuse of e68d31392f4f, 2026-12-13T14:50:45Z)",
+   "reused": "2026-12-13T14:50:45Z",
+   "base": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T628 estimated 209k tokens (calibrated); week has 128.0M left (no five-hour budget, D-3056) after 47k still running in another lane (session_reading 2026-12-13T17:53:52Z (week)); claimed",
-  "at": "2026-12-13T17:56:02Z",
+  "last": "T508 estimated 262k tokens (calibrated); week has 127.7M left (no five-hour budget, D-3056) after 256k still running in another lane (session_reading 2026-12-13T17:56:16Z (week)); claimed",
+  "at": "2026-12-13T18:07:06Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 66046961,
+    "used": 66256360,
     "budget": 194000000,
-    "left": 127953039,
+    "left": 127743640,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   },
   "remaining_estimate": 374411609,
-  "projected_finish": "2026-12-27T06:09:59Z"
+  "projected_finish": "2026-12-27T06:21:04Z"
  },
  "main_red_history": [
   {
