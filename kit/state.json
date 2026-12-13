@@ -81390,8 +81390,8 @@
    "deps": [
     "T499"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "brains-compact",
    "type": "docs",
    "stage": "6",
@@ -81436,7 +81436,7 @@
      "note": "T513 review: checks green, cited lines and tags intact, finishing report"
     }
    ],
-   "last_failure": "Reviewer on head 3cdece30ee255228e572d3064adbb2c61d3656fc ended FINDINGS after the fix round. (1) Brand misses with false reasons in left: docs/brains/README.md:5 and ai-intake.md:193 still say Ask Hava (uncited, unquoted); spec-copied strings contractor-lead-experience.md:106, email-deliverability.md:35, :50, :122 still use Ask Hava/askhava.com where the spec says Laftly/laftly.com; contractor headings :77 and :91 kept on a false reason (D-6770 does not cover headings). (2) Facts dropped in wording cuts: accessibility-forms.md lines 113, 202 (WebAIM, Utah State University non-profit), GOV.UK paragraph, line 12 primary-source phrase, Not reachable WCAG formula; email-deliverability M3AAWG expansion; deploy-operations authority descriptions (Railway, Heroku, monitoring and paging text); contractor-lead-experience lost and competition, best evidence. (3) left field and for-casey line give a wrong reason (needs a decision) and false cited-line claims; real reason must be the 800-line budget (694 used, map alone 542), list repeated-advice merges left undone, largest first.",
+   "last_failure": "review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made\n(b) ed7e082922eb T513 review: restore who compares a paid source in contractor-lead-experience; capitalize sentence in D-7223: no --worker-agent transcript holds Git's `[claude/task/T513-brains-compact <abbrev>]` line for it",
    "history": [
     {
      "attempt": 1,
@@ -81460,14 +81460,32 @@
        "turns": 45
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 113,
+     "head_sha": "77f3c9942f20bd78fdd8c179a555bbb9916c61cf",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-13T18:33:54Z",
+     "ended_at": "2026-12-13T18:55:57Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 4254303,
+       "turns": 60
+      },
+      "reviewer": {
+       "tokens": 1435785,
+       "turns": 38
+      }
+     },
+     "continued_from": "claude/wip/T513-a1"
     }
    ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": "",
-    "continued_sha": "3cdece30ee255228e572d3064adbb2c61d3656fc",
-    "continued_from": "claude/wip/T513-a1"
-   },
    "wip_used": true
   },
   {
@@ -165705,12 +165723,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T552",
-   "at": "2026-12-13T18:30:03Z",
-   "output_tokens": 6291,
-   "cache_creation_input_tokens": 42680,
-   "input_tokens": 35,
-   "cache_read_input_tokens": 435033
+   "task": "T513",
+   "at": "2026-12-13T18:55:57Z",
+   "output_tokens": 47399,
+   "input_tokens": 186,
+   "cache_read_input_tokens": 5459717,
+   "cache_creation_input_tokens": 182786
   },
   "source": "session_reading 2026-12-13T18:31:45Z (week)",
   "by_task": {
@@ -176666,15 +176684,15 @@
     "estimated_bytes": 193956,
     "estimated_tokens": 226562,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 229416,
-    "output_tokens": 58922,
-    "input_tokens": 224,
-    "cache_read_input_tokens": 6130057,
-    "worker_tokens": 4501911,
-    "worker_turns": 72,
-    "reviewer_tokens": 1916708,
-    "reviewer_turns": 45,
-    "last_model": "claude-sonnet-5-5"
+    "cache_creation_input_tokens": 412202,
+    "output_tokens": 106321,
+    "input_tokens": 410,
+    "cache_read_input_tokens": 11589774,
+    "worker_tokens": 8756214,
+    "worker_turns": 132,
+    "reviewer_tokens": 3352493,
+    "reviewer_turns": 83,
+    "last_model": "claude-opus-5-5"
    },
    "T551": {
     "estimated_bytes": 207585,
@@ -176694,11 +176712,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-13T16:59:22Z",
-    "tokens": 3623809
+    "tokens": 4400151
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 22299695
+    "tokens": 23076037
    }
   },
   "session_reading": {
@@ -176709,7 +176727,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T18:54:37Z",
+ "updated_at": "2026-12-13T18:55:58Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

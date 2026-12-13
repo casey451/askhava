@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T18:54:37Z by runner 77f3c9942f20 (actions).
+Updated 2026-12-13T18:55:58Z by runner 77f3c9942f20 (actions).
 
 **Building: T551 in progress since 18:47Z; 873 of 983 done; week 34% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 873 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T551 claimed 18:47Z, lease until 21:49Z; lane 2: T508 claimed 18:07Z, lease until 21:44Z; lane 4: T513 claimed 18:33Z, lease until 21:54Z; lane 5: T628 claimed 17:56Z, lease until 21:20Z
+- **Lane:** lane 1: T551 claimed 18:47Z, lease until 21:49Z; lane 2: T508 claimed 18:07Z, lease until 21:44Z; lane 5: T628 claimed 17:56Z, lease until 21:20Z
 - **Week:** 34% used, 125.3M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:53Z, 1 min before this update
+- **Last run:** 18:55Z, 0 min before this update
 - **Keeper:** last ran 18:32Z, next wake 18:52Z
 
 ## Needs attention
@@ -21,9 +21,10 @@ Updated 2026-12-13T18:54:37Z by runner 77f3c9942f20 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T513 | docs/brains guides compacted, part 1: README, accessibility, | QUEUED | 2 | 22 min | 18:55Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
 | T552 | docs/for-casey-review.md: settled items archived after the l | done | 3 | 43 min | 18:30Z | PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json |
 | T977 | Web chat: registered opaque attribution only (W07) | MERGE_PENDING | 2 | 64 min | 17:50Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
-| T513 | docs/brains guides compacted, part 1: README, accessibility, | QUEUED | 1 | 35 min | 17:50Z | Reviewer on head 3cdece30ee255228e572d3064adbb2c61d3656fc ended FINDINGS after the fix round. (1) Brand misses with fals |
+| T513 | docs/brains guides compacted, part 1: README, accessibility, | QUEUED | 1 | 35 min | 17:50Z |  |
 | T508 | Crate notes compacted: intake (D-3856) | QUEUED | 1 | 41 min | 17:41Z | Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other lin |
 | T551 | docs/brains guides compacted, part 2: legal, operator, payme | QUEUED | 1 | 21 min | 17:38Z | review_missing on cb08999bd137 (D-3728): not proven reviewed or worker-made / (b) 69a3c19327be T551: map: no --worker-ag |
 | T628 | Crate notes compacted: server (D-3856) | QUEUED | 1 | 35 min | 17:34Z | Reviewer after the findings round (head 5002636ac5e700c68db10f8294a5bb476219b57c) ended FINDINGS: / 1. app/server/NOTES. |
@@ -94,8 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T551 (lease until 2026-12-13T21:49:18Z)
 - lane 2: T508 (lease until 2026-12-13T21:44:21Z)
-- lane 4: T513 (lease until 2026-12-13T21:54:37Z)
 - lane 5: T628 (lease until 2026-12-13T21:20:14Z)
 
 ## Last usage reading
-- {"task": "T552", "at": "2026-12-13T18:30:03Z", "output_tokens": 6291, "cache_creation_input_tokens": 42680, "input_tokens": 35, "cache_read_input_tokens": 435033}
+- {"task": "T513", "at": "2026-12-13T18:55:57Z", "output_tokens": 47399, "input_tokens": 186, "cache_read_input_tokens": 5459717, "cache_creation_input_tokens": 182786}
