@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T07:31:59Z by runner abb783793309 (actions).
+Updated 2026-12-13T07:32:58Z by runner abb783793309 (actions).
 
-**Building: T976 in progress since 05:50Z; 869 of 983 done; week 27% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 07:31Z; 869 of 983 done; week 27% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 869 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T976 claimed 05:50Z, lease until 09:45Z
+- **Lane:** idle since 07:31Z (no task in progress)
 - **Week:** 27% used, 138.9M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:55Z, 36 min before this update
+- **Last run:** 06:55Z, 37 min before this update
 - **Keeper:** last ran 06:55Z, next wake 09:48Z
 
 ## Needs attention
@@ -23,6 +23,7 @@ Previously fixed and verified: F1 (symbolic base), F2 (misspelled path), D-7190 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T976 | Web chat: browser ownership and pre-code admission (W04–W05) | MERGE_PENDING | 1 | 101 min | 07:31Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 4 | 31 min | 06:41Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 3 | 24 min | 05:40Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 2 | 27 min | 04:36Z |  |
@@ -85,7 +86,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T976 (lease until 2026-12-13T09:45:17Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T499", "at": "2026-12-13T06:41:55Z", "cache_read_input_tokens": 3273462, "output_tokens": 70655, "cache_creation_input_tokens": 206499, "input_tokens": 114}
+- {"task": "T976", "at": "2026-12-13T07:31:56Z", "output_tokens": 30435, "cache_read_input_tokens": 4496118, "cache_creation_input_tokens": 142789, "input_tokens": 151}
