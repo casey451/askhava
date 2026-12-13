@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T04:35:02Z by runner be53b5a0535e (actions).
+Updated 2026-12-13T04:36:11Z by runner be53b5a0535e (actions).
 
-**Building: T499 in progress since 04:08Z; 868 of 983 done; week 26% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 04:36Z; 868 of 983 done; week 26% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 868 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T499 claimed 04:08Z, lease until 07:35Z
+- **Lane:** idle since 04:36Z (no task in progress)
 - **Week:** 26% used, 142.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:33Z, 1 min before this update
+- **Last run:** 04:35Z, 0 min before this update
 - **Keeper:** last ran 04:19Z, next wake 07:16Z
 
 ## Needs attention
@@ -19,8 +19,9 @@ Updated 2026-12-13T04:35:02Z by runner be53b5a0535e (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 2 | 27 min | 04:36Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
 | T975 | Web chat: atomic identity and code challenge lifecycle (W01– | MERGE_PENDING | 1 | 2 h 0 min | 04:04Z |  |
-| T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 1 | 24 min | 03:57Z | Second reviewer (head c19598c0712d6e95dd8ecdebae77f2cf6a5a7f7c) FINDINGS: / F1 (correctness) scripts/check_doc_compactio |
+| T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 1 | 24 min | 03:57Z |  |
 | T498 | Documentation efficiency audit: inventory, measure and plan  | done | 1 | 55 min | 03:06Z |  |
 | T620 | validate_tasks (harness): a named list of Phase 2 tasks may  | done | 1 | 52 min | 23:39Z |  |
 | T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | proof_missing | 2 | 62 min | 18:16Z | runner smoke red on 212ab420a3d7 (bash scripts/smoke.sh, D-3530): / test td_ai_32_a_bad_field_keeps_the_values ... ok /  |
@@ -80,7 +81,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T499 (lease until 2026-12-13T07:35:02Z)
 
 ## Last usage reading
-- {"task": "T975", "at": "2026-12-13T04:04:13Z", "input_tokens": 217, "cache_read_input_tokens": 5972706, "output_tokens": 57990, "cache_creation_input_tokens": 248757}
+- {"task": "T499", "at": "2026-12-13T04:36:10Z", "input_tokens": 129, "cache_creation_input_tokens": 218407, "output_tokens": 75767, "cache_read_input_tokens": 3427046}
