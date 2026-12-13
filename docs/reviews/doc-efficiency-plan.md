@@ -128,7 +128,7 @@ T514 writes `kit/doc_budgets.json` at about 10% over each size at claim, after e
 | `docs/owner-guide.md` | 8,799 | 11,264 (room for T141, D-6772) | fails |
 | `docs/README.md` | none yet | target 12,288 (one line per folder and document plus common changes, T141) | fails |
 | app crate `CLAUDE.md` | at most 8,192 | the existing cap (`check_code_docs.py`) | reports |
-| `app/*/NOTES.md` | 1,519,505 in all | per crate, the notes rows' budget (about 1,208,489 in all after the pass) | reports |
+| `app/*/NOTES.md` | 1,372,948 in all | per crate, the notes rows' budget (about 1,076,578 in all after the pass) | reports |
 | `docs/decisions-current.md` | 193,721 | 204,800 (T720) | reports |
 | `docs/architecture.md` | 112,872 | 112,640 | reports |
 | `docs/test-design.md` | 514,460 | 566,272 (T511 changes nothing) | reports |
