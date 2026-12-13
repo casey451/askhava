@@ -126,11 +126,21 @@ async fn verify(
         .expect("check")
 }
 
-/// TD-INT-09 (INT-001, INT-047): web chat starts a request with its `g` code as the source, one
-/// with no code records `web`, and a text request records `text`.
+/// D-6342 (T977): test-only registration of the backward-compatible `flyer-7` code in this
+/// disposable database; production seeds no code and generates its own.
+async fn register_flyer_7(db: &mut PgConnection) {
+    sqlx::query("INSERT INTO businesses.source_code (code, created_at) VALUES ('flyer-7', now())")
+        .execute(db)
+        .await
+        .expect("register flyer-7");
+}
+
+/// TD-INT-09 (INT-001, INT-047): web chat starts a request with its registered `g` code as the
+/// source, one with no code records `web`, and a text request records `text`.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_09_web_chat_starts_a_request_with_its_source(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
+    register_flyer_7(&mut db).await;
     let fake = FakeVerify::default();
     let Checked::Verified(id, _) = verify(
         &mut db,
@@ -588,6 +598,7 @@ async fn close(db: &mut PgConnection, id: Uuid) {
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn sec_014_a_message_after_the_request_closes_asks_for_the_code_again(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
+    register_flyer_7(&mut db).await;
     let (secret, vault, fake) = (secret(), vault(), FakeVerify::default());
     let s = chat(Settings::default(), Language::En);
     let Checked::Verified(old, _) = verify(&mut db, &fake, 20, RIGHT, s).await else {
