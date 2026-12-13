@@ -1,0 +1,435 @@
+"""Check that a doc compaction lost no fact: every removed line is kept where its map says (D-3856, T499).
+
+Usage:
+  python3 scripts/check_doc_compaction.py --map FILE [--base REF]   # one map; REF defaults to the map's base
+  python3 scripts/check_doc_compaction.py --ci                      # Ci: every map the change adds or edits
+A compaction's acceptance passes `--base $(git merge-base origin/main HEAD)`. "Now" is the committed HEAD,
+read from git objects (a symlink is never followed). Exit 1 names each problem.
+
+The map is JSON under docs/reviews/doc-maps/, with no other keys and no repeated key:
+  {"base": "<the full 40-character SHA it was made against, never a ref such as origin/main>",
+   "removed": [{"path": "app/x/CLAUDE.md", "sha256": "<SHA-256 of the line's UTF-8 bytes, no newline>",
+                "targets": ["app/x/NOTES.md:12-14", "docs/y.md:3"]}],
+   "moves": {"old/path.md": "new/path.md"},
+   "left": ["deferred work, routed by D-6769; the check ignores this list"]}
+It names the paths of its entries, their targets and its moves, at least one. Each is relative and plain (no
+`..`, `.` or empty part), exists at the base or now as a UTF-8 regular file reached through no symlink, and is
+neither the map nor under docs/reviews/doc-maps/ or docs/handoff/drafts/. For each named path but a move's old
+one, every line present at the base and gone or changed now (counted per file) is listed; identical removed
+lines are each listed or share an entry with one target per copy; an entry for a line not removed (since the
+check base or the map's base) fails. Targets lie inside the file now. An entry passes when its line is blank
+or occurs whole in a target; else its targets, at most 20 lines together, hold every fact token of the line
+(requirement, TD-, D- and task IDs, paths, backticked names, numbers and amounts as whole words, quoted text,
+never, not, no, only, must, may, unless, except, before, after), or, with no token, one range shares 60% of
+its content words. A move passes when the old file at the base and the new one now are the same bytes. Every
+backticked `path:N` or `path:N-M` in the tree but docs/decisions.md and docs/handoff/drafts/ (D-6751, D-6770)
+citing a named path shows the same text at the base and now (a moved path's at its new path, read from the old
+path at the base); a line missing at both is no difference. `--ci` checks the maps base..HEAD adds or changes
+(`--no-renames`), the base being `git merge-base origin/main HEAD`, or HEAD^1 on main itself; the map's base
+must be its ancestor, and a shallow checkout is deepened first (D-5676).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+
+MAPS_DIR = "docs/reviews/doc-maps/"
+NO_NAMED_DIRS = (MAPS_DIR, "docs/handoff/drafts/")  # D-7190 (e), D-6770: never where a kept fact lives
+CITE_EXCLUDES = (":(exclude)docs/decisions.md", ":(exclude)docs/handoff/drafts")  # D-6751, D-6770
+MAP_KEYS, ENTRY_KEYS = {"base", "removed", "moves", "left"}, {"path", "sha256", "targets"}
+MAX_FACT_LINES, WORD_SHARE = 20, 0.6
+FULL_SHA, LINE_SHA = re.compile(r"[0-9a-f]{40}"), re.compile(r"[0-9a-f]{64}")
+TARGET = re.compile(r"(?P<path>.+):(?P<start>[1-9]\d*)(?:-(?P<end>[1-9]\d*))?")
+CITATION = re.compile(r"`(?P<path>[^`\s]*?):(?P<start>[1-9]\d*)(?:-(?P<end>[1-9]\d*))?`")  # `:N` cites the last path
+FACTS = [re.compile(p) for p in (
+    r"`([^`\n]+)`", r'"([^"\n]+)"', r"“([^”\n]+)”",  # backticked names, quoted text
+    r"\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d+\b",  # requirement, TD- and D- IDs (a task ID is a word with a digit)
+    r"(?<![\w/.-])[\w.-]*\w/[\w./-]*\w", r"\b[\w-]+\.(?:md|rs|py|json|ya?ml|toml|sql|ts|sh|txt|html)\b",
+    r"(?<!\w)(?<![A-Za-z]-)\w*\d\w*(?:[.,:]\d\w*)*",  # numbers as whole words: 8am, 10MB, 1,200.50 (D-7190 a)
+)]
+WORDS = re.compile(r"(?i)\b(?:never|not|no|none|nor|without|only|must|may|unless|except|before|after)\b")
+NEGATIONS = ((re.compile(r"(?i)n['’]t\b"), " not"), (re.compile(r"(?i)\bcannot\b"), "can not"))
+CONTENT = re.compile(r"[^\W\d_]{3,}")
+STOP = {"the", "and", "for", "are", "was", "were", "has", "have", "had", "this", "that", "with", "from", "its",
+        "into", "than", "then", "them", "they", "their", "there", "these", "those", "which", "when", "where",
+        "what", "who", "will", "would", "can", "could", "should", "each", "every", "any", "all", "but", "also"}
+SECRETS: list[str] = []  # the authenticated fetch URL and its token, never printed (D-7190 f)
+
+
+class Fail(Exception):
+    """A problem that stops the check of one map (or the run); its message is printed redacted."""
+
+
+def redact(text: str) -> str:
+    for secret in SECRETS:
+        text = text.replace(secret, "***")
+    return text
+
+
+def clean(path: object) -> str:
+    """`path` itself when it is a plain relative repository path; else Fail."""
+    parts = path.split("/") if isinstance(path, str) else [""]
+    if any(p in ("", ".", "..") or "\\" in p or "\0" in p for p in parts):
+        raise Fail(f"{path!r} is not a plain relative path (no leading /, `..`, `.` or empty part)")
+    return path
+
+
+class Repo:
+    """The git objects of the repository holding the current directory, read without following a symlink."""
+
+    def __init__(self) -> None:
+        self.root, self.code, self.cache = None, 0, {}
+        self.root = Path(self.git("rev-parse", "--show-toplevel").decode().strip())
+
+    def git(self, *args: str, codes: tuple[int, ...] = (0,)) -> bytes:
+        done = subprocess.run(["git", *args], cwd=self.root, capture_output=True, check=False,
+                              env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+        self.code = done.returncode
+        if done.returncode not in codes:
+            command = next(a for a in args if not a.startswith("-"))
+            raise Fail(redact(f"git {command} failed: {done.stderr.decode(errors='replace').strip()}"))
+        return done.stdout
+
+    def commit(self, ref: str) -> str | None:
+        return self.git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", codes=(0, 1)).decode().strip() or None
+
+    def is_ancestor(self, old: str, new: str) -> bool:
+        self.git("merge-base", "--is-ancestor", old, new, codes=(0, 1))
+        return self.code == 0
+
+    def read(self, commit: str, path: str) -> tuple[str, list[str]] | None:
+        """(object id, lines) of `path` at `commit`; None when there is no such path, Fail on anything else
+        (a git error, a symlink on the way, a directory, text not UTF-8: D-7190 d, g)."""
+        if (commit, path) not in self.cache:
+            self.cache[commit, path] = self._read(commit, path)
+        return self.cache[commit, path]
+
+    def _read(self, commit: str, path: str) -> tuple[str, list[str]] | None:
+        parts, meta = path.split("/"), []
+        for depth in range(1, len(parts) + 1):
+            out = self.git("--literal-pathspecs", "ls-tree", "-z", commit, "--", "/".join(parts[:depth]))
+            meta, _, name = out.rstrip(b"\0").decode().partition("\t")
+            if name != "/".join(parts[:depth]):
+                return None
+            if meta.split()[0] == "120000":
+                raise Fail(f"{path} passes through a symlink at {commit[:12]} (D-7190 g)")
+        _, kind, oid = meta.split()
+        if kind != "blob":
+            raise Fail(f"{path} is not a regular file at {commit[:12]}")
+        try:
+            lines = self.git("cat-file", "blob", oid).decode("utf-8").split("\n")
+        except UnicodeDecodeError:
+            raise Fail(f"{path} is not UTF-8 text at {commit[:12]}") from None
+        return oid, lines[:-1] if lines[-1] == "" else lines
+
+    def lines(self, commit: str, path: str) -> list[str] | None:
+        return (self.read(commit, path) or ("", None))[1]
+
+
+def no_duplicates(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    keys = [k for k, _ in pairs]
+    if len(set(keys)) != len(keys):
+        raise Fail(f"the map repeats a key: {sorted(k for k in set(keys) if keys.count(k) > 1)}")
+    return dict(pairs)
+
+
+def parse_target(text: object) -> tuple[str, int, int]:
+    m = TARGET.fullmatch(text) if isinstance(text, str) else None
+    if not m or int(m["end"] or m["start"]) < int(m["start"]):
+        raise Fail(f"target {text!r} is not `path:start-end` with 1 <= start <= end")
+    return clean(m["path"]), int(m["start"]), int(m["end"] or m["start"])
+
+
+def parse_entry(item: object) -> tuple[str, str, list[tuple[str, int, int]]]:
+    if not isinstance(item, dict) or set(item) != ENTRY_KEYS:
+        raise Fail(f"a removed entry must have exactly the keys {sorted(ENTRY_KEYS)}: {item!r}")
+    if not isinstance(item["sha256"], str) or not LINE_SHA.fullmatch(item["sha256"]):
+        raise Fail(f"{item['sha256']!r} is not a lowercase SHA-256")
+    if not isinstance(item["targets"], list) or not item["targets"]:
+        raise Fail(f"the entry for {item['sha256'][:12]} names no target")
+    return clean(item["path"]), item["sha256"], [parse_target(t) for t in item["targets"]]
+
+
+def load_map(raw: bytes) -> tuple[str, list, dict[str, str], set[str]]:
+    """(base, removed entries, moves, every path it names) of a map, its schema checked (module docstring)."""
+    try:
+        doc = json.loads(raw.decode("utf-8"), object_pairs_hook=no_duplicates)
+    except ValueError as err:  # UnicodeDecodeError and JSONDecodeError both
+        raise Fail(f"the map is not UTF-8 JSON: {err}") from None
+    if not isinstance(doc, dict) or not set(doc) <= MAP_KEYS or "base" not in doc:
+        raise Fail(f"the map is an object with `base` and only the keys {sorted(MAP_KEYS)}")
+    if not isinstance(doc["base"], str) or not FULL_SHA.fullmatch(doc["base"]):
+        raise Fail(f"base {doc['base']!r} is not a full 40-character SHA, never a ref (D-7190 c)")
+    removed, moves = doc.get("removed", []), doc.get("moves", {})
+    if not isinstance(removed, list) or not isinstance(moves, dict) or not isinstance(doc.get("left", []), list):
+        raise Fail("`removed` and `left` are lists and `moves` an object")
+    entries = [parse_entry(item) for item in removed]
+    moves = {clean(old): clean(new) for old, new in moves.items()}
+    if set(moves) & {path for path, _, _ in entries}:
+        raise Fail("a moved path also has removed-line entries")
+    named = set(moves) | set(moves.values()) | {p for e in entries for p in [e[0], *(t[0] for t in e[2])]}
+    if not named:
+        raise Fail("the map names no file")
+    return doc["base"], entries, moves, named
+
+
+def path_problems(repo: Repo, ctx: dict, entries: list, moves: dict[str, str]) -> list[str]:
+    """Every named path's place, existence and bounds (D-7190 d, e, g)."""
+    problems, base, head = [], ctx["base"], ctx["head"]
+    for path in sorted(ctx["named"]):
+        low = path.casefold()
+        if low == ctx["map"].casefold() or low.startswith(NO_NAMED_DIRS):
+            problems.append(f"{path}: the map, docs/reviews/doc-maps/ and docs/handoff/drafts/ keep no fact")
+        elif repo.read(base, path) is None and repo.read(head, path) is None:
+            problems.append(f"{path}: exists neither at the base nor now")
+    for tpath, start, end in sorted({t for e in entries for t in e[2]}):
+        now = repo.lines(head, tpath)
+        if now is None or end > len(now):
+            problems.append(f"target {tpath}:{start}-{end} is not inside a file now")
+    for old, new in moves.items():
+        if repo.read(base, old) is None or repo.read(head, old) is not None or repo.read(head, new) is None:
+            problems.append(f"move {old} -> {new}: the old path must exist at the base and be gone now, the new "
+                            "one exist now")
+    return problems
+
+
+def removed(repo: Repo, base: str, head: str, path: str) -> Counter[str]:
+    """Each line of `path` at `base` with how many of its copies are gone now."""
+    left = Counter(repo.lines(base, path) or [])
+    left.subtract(Counter(repo.lines(head, path) or []))
+    return +left
+
+
+def found(token: tuple[str, bool], text: str) -> bool:
+    """Whether `token` occurs in `text` as a whole word (no letter, digit, `_`, `/` or decimal part beside it)."""
+    tok, fold = token
+    left = (r"(?<![\w/])" if re.match(r"\w", tok) else "") + (r"(?<!\d[.,:])(?<![A-Za-z]-)" if tok[0].isdigit() else "")
+    right = (r"(?![\w/])" if re.search(r"\w$", tok) else "") + (r"(?![.,:]\d)" if tok[-1].isdigit() else "")
+    return re.search(left + re.escape(tok) + right, text, re.IGNORECASE if fold else 0) is not None
+
+
+def negations(text: str) -> str:
+    """`text` with "n't" and "cannot" spelt with "not", so a dropped contracted negation is a lost fact."""
+    for pattern, spelt in NEGATIONS:
+        text = pattern.sub(spelt, text)
+    return text
+
+
+def fact_tokens(line: str) -> set[tuple[str, bool]]:
+    line = negations(line)
+    tokens = {(m.group(m.lastindex or 0), False) for kind in FACTS for m in kind.finditer(line)}
+    return tokens | {(m.group(0).lower(), True) for m in WORDS.finditer(line)}
+
+
+def content_words(text: str) -> set[str]:
+    return {w.lower() for w in CONTENT.findall(text)} - STOP
+
+
+def kept_problem(line: str, ranges: list[list[str]]) -> str | None:
+    """Why `line` is not kept in `ranges` (the target lines now), or None when it is."""
+    if not line.strip() or any(line in lines for lines in ranges):
+        return None
+    if sum(len(lines) for lines in ranges) > MAX_FACT_LINES:
+        return f"its targets span over {MAX_FACT_LINES} lines; name the lines that keep each fact"
+    tokens = fact_tokens(line)
+    if tokens:
+        text = negations("\n".join(kept for lines in ranges for kept in lines))
+        missing = sorted(tok for tok, fold in tokens if not found((tok, fold), text))
+        return f"fact tokens not in its targets: {missing}" if missing else None
+    words = content_words(line)
+    if not words or any(len(words & content_words(" ".join(r))) >= WORD_SHARE * len(words) for r in ranges):
+        return None
+    return f"no target shares {WORD_SHARE:.0%} of its content words"
+
+
+def entry_problems(repo: Repo, ctx: dict, path: str, group: list, gone: list[Counter]) -> list[str]:
+    """One file's entries for one line hash, against its lines removed since the check base and the map's."""
+    sha = group[0][1]
+    line = next((t for c in gone for t in c if hashlib.sha256(t.encode()).hexdigest() == sha), None)
+    copies = max(c[line] for c in gone) if line is not None else 0
+    if not copies:
+        return [f"{path}: entry {sha[:12]} names a line that was not removed"]
+    if len(group) > copies:
+        return [f"{path}: line {sha[:12]} is listed {len(group)} times but removed {copies}"]
+    problems = []
+    for _, _, targets in group:
+        why = kept_problem(line, [repo.lines(ctx["head"], p)[s - 1:e] for p, s, e in targets])
+        problems += [f"{path}: {line[:80]!r} ({sha[:12]}): {why}"] if why else []
+    return problems
+
+
+def removed_problems(repo: Repo, ctx: dict, entries: list, moves: dict[str, str]) -> list[str]:
+    """Every removed line of every named path (but a move's old path) is listed and kept; moves keep bytes."""
+    problems = []
+    for path in sorted(ctx["named"] - set(moves)):
+        gone = [removed(repo, ctx[base], ctx["head"], path) for base in ("base", "recorded")]
+        groups: dict[str, list] = {}
+        for entry in (e for e in entries if e[0] == path):
+            groups.setdefault(entry[1], []).append(entry)
+        for group in groups.values():
+            problems += entry_problems(repo, ctx, path, group, gone)
+        for line, copies in gone[0].items():
+            sha = hashlib.sha256(line.encode()).hexdigest()
+            listed = sum(len(e[2]) for e in groups.get(sha, []))
+            if listed < copies:
+                problems.append(f"{path}: removed {copies}x, targeted {listed}x: {line[:80]!r} sha256 {sha}")
+    for old, new in moves.items():
+        if repo.read(ctx["base"], old)[0] != repo.read(ctx["head"], new)[0]:
+            problems.append(f"move {old} -> {new}: the bytes differ")
+    return problems
+
+
+def moved_lines(repo: Repo, ctx: dict, entries: list) -> set[tuple[str, int]]:
+    """(path, line number) of each line now that is, byte for byte, a listed removed line its entry targets."""
+    out = set()
+    for _, sha, targets in entries:
+        for path, start, end in targets:
+            now = repo.lines(ctx["head"], path) or []
+            out |= {(path, n) for n in range(start, end + 1) if hashlib.sha256(now[n - 1].encode()).hexdigest() == sha}
+    return out
+
+
+def cited_problem(repo: Repo, ctx: dict, moves: dict[str, str], path: str, span: tuple[int, int],
+                  moved: set[tuple[str, int]]) -> int | None:
+    """The first line of `path` cited by `span` whose text differs between the base and now and is not in
+    `moved` (a new citation's leave to cite a moved line where the map keeps it), if any."""
+    back = {new: old for old, new in moves.items()}
+    old = repo.lines(ctx["base"], back.get(path, path)) or []
+    new = repo.lines(ctx["head"], moves.get(path, path)) or []
+    for n in range(span[0], min(span[1], max(len(old), len(new))) + 1):
+        now = new[n - 1] if n <= len(new) else None
+        if (old[n - 1] if n <= len(old) else None) != now and (moves.get(path, path), n) not in moved:
+            return n
+    return None
+
+
+def is_old_line(repo: Repo, ctx: dict, path: str, text: str) -> bool:
+    """Whether the citing line `text` stood, byte for byte, in its file at the base (an untouched citation)."""
+    try:
+        return text in (repo.lines(ctx["base"], path) or [])
+    except Fail:
+        return True
+
+
+def citation_problems(repo: Repo, ctx: dict, entries: list, moves: dict[str, str]) -> list[str]:
+    """Backticked `path:N(-M)` citations (and `:N` after one, same line) of named paths keep their text, or
+    cite a listed removed line where its entry keeps it whole (D-6751)."""
+    named, ctx["moved"] = {p.casefold(): p for p in ctx["named"]}, moved_lines(repo, ctx, entries)
+    out = repo.git("grep", "-I", "-n", "-z", "-E", r"`[^`[:space:]]+:[0-9]+(-[0-9]+)?`", ctx["head"], "--", ".",
+                   *CITE_EXCLUDES, codes=(0, 1))
+    problems = []
+    for record in filter(None, out.decode("utf-8", errors="replace").split("\n")):
+        where, lineno, text = record.split("\0", 2)
+        moved = set() if is_old_line(repo, ctx, where.partition(":")[2], text) else ctx["moved"]
+        last = ""
+        for m in CITATION.finditer(text):
+            last = m["path"] or last
+            path = named.get(last.casefold())
+            span = (int(m["start"]), int(m["end"] or m["start"]))
+            changed = None if path is None else cited_problem(repo, ctx, moves, path, span, moved)
+            if changed is not None:
+                problems.append(f"{where.partition(':')[2]}:{lineno} cites {m[0]}: line {changed} changed")
+    return problems
+
+
+def check_map(repo: Repo, map_rel: str, raw: bytes, base: str | None, head: str) -> list[str]:
+    """Every problem of one map, checked from `base` (the map's own base when None) to `head`."""
+    recorded, entries, moves, named = load_map(raw)
+    have_commit(repo, recorded)
+    base = base or recorded
+    if not repo.is_ancestor(recorded, base) or not repo.is_ancestor(base, head):
+        raise Fail(f"the map's base {recorded[:12]} must be an ancestor of the check base {base[:12]}, it of HEAD")
+    ctx = {"map": map_rel, "recorded": recorded, "base": base, "head": head, "named": named}
+    problems = path_problems(repo, ctx, entries, moves)
+    return problems or removed_problems(repo, ctx, entries, moves) + citation_problems(repo, ctx, entries, moves)
+
+
+def deepen(repo: Repo) -> None:
+    """Fetch origin/main's whole history into a shallow checkout (Ci fetches 200 commits, D-5676), from the
+    "Fetch main" step's token URL in Ci, else from the `origin` remote."""
+    if repo.git("rev-parse", "--is-shallow-repository").strip() != b"true":
+        return
+    token, name, source = os.environ.get("GH_TOKEN"), os.environ.get("GITHUB_REPOSITORY"), "origin"
+    if token and name:
+        scheme, _, host = os.environ.get("GITHUB_SERVER_URL", "https://github.com").partition("://")
+        source = f"{scheme}://x-access-token:{token}@{host}/{name}"
+        SECRETS[:] = [source, token]
+    repo.git("fetch", "--no-tags", "--unshallow", source, "main:refs/remotes/origin/main")
+
+
+def have_commit(repo: Repo, sha: str) -> None:
+    if not repo.commit(sha):
+        deepen(repo)
+    if not repo.commit(sha):
+        raise Fail(f"base {sha[:12]} is not in the history, even unshallowed")
+
+
+def ci_base(repo: Repo, head: str) -> str | None:
+    """HEAD^1 on main itself (the nightly's run), else `git merge-base origin/main HEAD` (goal (4))."""
+    main = repo.commit("origin/main")
+    if main is None:
+        raise Fail("origin/main cannot be read")
+    if main == head:
+        return repo.commit("HEAD^1")
+    found = repo.git("merge-base", "origin/main", head, codes=(0, 1)).decode().strip()
+    if not found:
+        deepen(repo)
+        found = repo.git("merge-base", "origin/main", head).decode().strip()
+    return found
+
+
+def run_ci(repo: Repo) -> list[str]:
+    """Check each map base..HEAD adds or changes; a renamed map counts as added (D-7190 b)."""
+    head = repo.commit("HEAD") or ""
+    base = ci_base(repo, head)
+    out = repo.git("diff", "--no-renames", "--name-only", "-z", "--diff-filter=AMT", base, head, "--",
+                   f":(icase){MAPS_DIR}") if base else b""
+    maps = [m for m in out.decode().split("\0") if m]
+    print("doc compaction: " + (f"checking {', '.join(maps)} from {base}" if maps else "no map changed; skipped"))
+    problems = []
+    for rel in maps:
+        try:
+            raw = "\n".join(repo.lines(head, rel) or []).encode()
+            problems += [f"{rel}: {p}" for p in check_map(repo, rel, raw, base, head)]
+        except Fail as err:
+            problems.append(f"{rel}: {err}")
+    return problems
+
+
+def run_map(repo: Repo, map_file: str, base_ref: str | None) -> list[str]:
+    path = Path(map_file).resolve()
+    rel = path.relative_to(repo.root).as_posix() if path.is_relative_to(repo.root) else path.as_posix()
+    base = None if base_ref is None else repo.commit(base_ref)
+    if base_ref is not None and base is None:
+        raise Fail(f"--base {base_ref} is not a commit")
+    return check_map(repo, rel, path.read_bytes(), base, repo.commit("HEAD") or "")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--map", help="the map to check")
+    mode.add_argument("--ci", action="store_true", help="check every map the change adds or edits")
+    parser.add_argument("--base", help="the commit to compare with (default: the map's base)")
+    args = parser.parse_args(argv)
+    try:
+        repo = Repo()
+        problems = run_ci(repo) if args.ci else run_map(repo, args.map, args.base)
+    except Fail as err:
+        problems = [str(err)]
+    for problem in problems:
+        print(redact(problem))
+    print(f"doc compaction: {len(problems)} problem(s)" if problems else "doc compaction: ok")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
