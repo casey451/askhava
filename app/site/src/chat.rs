@@ -339,13 +339,11 @@ impl Turn {
         let chat = form.chat.as_str();
         let hex = chat.bytes().all(|b| b.is_ascii_hexdigit());
         let ok = chat.len() == 32 && hex && chat.bytes().any(|b| b != b'0');
-        let said: Vec<Said> = form.said.lines().filter_map(said_line).collect();
-        let skip = said.len().saturating_sub(MAX_SAID);
         ok.then(|| Self {
             csrf,
             chat: chat.to_owned(),
             g: form.g.clone(),
-            said: said.into_iter().skip(skip).collect(),
+            said: recent_said(&form.said),
             number: form.number.trim().to_owned(),
             photo: None,
         })
@@ -521,7 +519,7 @@ fn replay_said(said: &str) -> SecretString {
     if lines.len() > MAX_SAID
         || lines
             .iter()
-            .any(|line| line.chars().count() > 2 * WORDS_MAX_CHARS)
+            .any(|line| line.chars().count() > SAID_LINE_MAX_CHARS)
     {
         return SecretString::from(String::new());
     }
@@ -530,6 +528,71 @@ fn replay_said(said: &str) -> SecretString {
         .filter_map(|line| line.strip_prefix("you "))
         .collect();
     SecretString::from(hers.join("\n"))
+}
+
+/// D-6342 (W06): the last [`MAX_SAID`] well-formed `said` lines, parsed in bounded memory (at
+/// most `MAX_SAID + 1` lines held); a line over [`SAID_LINE_MAX_CHARS`] is dropped unread. Shown
+/// only, never proof of anything (codes replay through [`replay_said`]).
+fn recent_said(said: &str) -> Vec<Said> {
+    let mut kept = std::collections::VecDeque::with_capacity(MAX_SAID + 1);
+    let fits = |line: &&str| {
+        line.len() <= 4 * SAID_LINE_MAX_CHARS && line.chars().count() <= SAID_LINE_MAX_CHARS
+    };
+    for line in said.lines().filter(fits).filter_map(said_line) {
+        kept.push_back(line);
+        if kept.len() > MAX_SAID {
+            kept.pop_front();
+        }
+    }
+    kept.into()
+}
+
+/// D-6342 (W06), WEB-006, D-7199, D-7200: whether her words fit, by raw UTF-8 bytes first (so
+/// counting is bounded), then Unicode scalar values with each CRLF pair counted once, as the box's
+/// `maxlength` counts a line break the browser sends as CRLF; a lone `\r` counts as one. Checked
+/// before any scrub, database or provider work.
+fn words_fit(words: &str) -> bool {
+    words.len() <= WORDS_MAX_BYTES && box_chars(words) <= WORDS_MAX_CHARS
+}
+
+/// D-7199, D-7200: her words' length as the box counts it: a CRLF pair is one character, every
+/// other scalar value (a lone `\r` too) is one.
+fn box_chars(words: &str) -> usize {
+    words.chars().count() - words.matches("\r\n").count()
+}
+
+/// D-7199, D-7200, A11Y-030: her first [`WORDS_MAX_CHARS`] as the box counts them; a CRLF pair is
+/// kept or dropped whole, so the refill never ends on the CR of a line break.
+fn box_first(words: &str) -> String {
+    let mut kept = String::new();
+    let mut counted = 0;
+    let mut rest = words.chars().peekable();
+    while let Some(c) = rest.next() {
+        if counted == WORDS_MAX_CHARS {
+            break;
+        }
+        counted += 1;
+        kept.push(c);
+        if c == '\r' && rest.next_if_eq(&'\n').is_some() {
+            kept.push('\n');
+        }
+    }
+    kept
+}
+
+/// D-6342 (W06), SEC-042: whether every one-line field is within [`FIELD_MAX_BYTES`]; a longer
+/// one cannot come from the page's forms and is a 400.
+fn fields_fit(form: &Posted) -> bool {
+    let fields = [
+        &form.csrf,
+        &form.chat,
+        &form.message,
+        &form.g,
+        &form.step,
+        &form.number,
+        &form.code,
+    ];
+    fields.iter().all(|field| field.len() <= FIELD_MAX_BYTES)
 }
 
 /// One `said` line: `us <text>` or `you <text>`; anything else is dropped.
@@ -578,9 +641,12 @@ async fn post<C: ChatKeys>(
 ) -> Response {
     let turn = Turn::posted(&form, token(csrf));
     let id = Uuid::try_parse(&form.message);
-    let (Some(mut turn), Ok(id)) = (turn, id) else {
+    let (Some(mut turn), Ok(id), true) = (turn, id, fields_fit(&form)) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    if !words_fit(&form.words) {
+        return chat.too_long(turn, &form.words).await;
+    }
     let ip = client.map(|Extension(ChatClientIp(ip))| ip);
     match chat.admitted(&turn, &form, (id, ip)).await {
         Ok(ChatAdmit::Go) => {}
@@ -604,7 +670,7 @@ async fn post<C: ChatKeys>(
 fn refill(form: &Posted, ask: Ask, notice: Option<Notice>) -> String {
     let message_step = !matches!(form.step.as_str(), "number" | "code");
     if message_step && ask == Ask::Message && notice.is_some_and(|n| n.1) {
-        form.words.chars().take(WORDS_MAX_CHARS).collect()
+        box_first(&form.words)
     } else {
         String::new()
     }
@@ -620,8 +686,24 @@ fn keeps_number(ask: Ask, notice: Option<Notice>) -> bool {
     }
 }
 
+/// D-6342 (W06), D-6928, A11Y-030: the error for words over [`WORDS_MAX_CHARS`].
+const TOO_LONG: Notice = (
+    "Your message is over 1,000 characters, so we didn't send it. The first 1,000 are back in the box. Check the ending, shorten it and press Send again.",
+    true,
+);
+
+/// D-6342 (W06): the most characters of one carried `said` line; a longer line is untrusted.
+const SAID_LINE_MAX_CHARS: usize = 2 * WORDS_MAX_CHARS;
+
+/// D-6342 (W06): the most UTF-8 bytes her words may take (four per character at the limit).
+const WORDS_MAX_BYTES: usize = 4 * WORDS_MAX_CHARS;
+
+/// D-6342 (W06): the most bytes of any one-line field (`csrf`, `chat`, `message`, `g`, `step`,
+/// `number`, `code`); every real value of each format is far shorter.
+const FIELD_MAX_BYTES: usize = 256;
+
 /// AI-021, A11Y-035, T593: the most characters the chat box takes (its `maxlength`, and the home
-/// request box's); words carried from the home page are cut to it.
+/// request box's); longer words, posted or carried, are refused, never cut (D-6342, D-6928).
 pub const WORDS_MAX_CHARS: usize = 1000;
 
 /// `POST` [`REQUEST_PATH`] (T593, D-4098): the home request box's post (its `words` field with
@@ -634,6 +716,9 @@ async fn carry<C: ChatKeys>(
     Form(form): Form<Posted>,
 ) -> Response {
     if form.chat.is_empty() && form.step.is_empty() {
+        if !fields_fit(&form) {
+            return StatusCode::BAD_REQUEST.into_response();
+        }
         return chat.carried(token(csrf), &form.words).await;
     }
     post(State(chat), csrf, client, Form(form)).await
@@ -1116,8 +1201,9 @@ impl<C: ChatKeys> Chat<C> {
     }
 
     /// CON-025, AI-021, A11Y-035, T593: the start screen of a new chat with the home request
-    /// box's words in the chat box, cut to [`WORDS_MAX_CHARS`], for her to send. Nothing is
-    /// written, queued, sent or logged: the words are only escaped into the page.
+    /// box's words in the chat box, for her to send; words over [`WORDS_MAX_CHARS`] are refused
+    /// by [`Chat::too_long`] (D-6928). Nothing is written, queued, sent or logged: the words are
+    /// only escaped into the page.
     async fn carried(&self, csrf: String, job: &str) -> Response {
         let mut turn = Turn {
             csrf,
@@ -1127,12 +1213,25 @@ impl<C: ChatKeys> Chat<C> {
             number: String::new(),
             photo: None,
         };
-        let words: String = job.chars().take(WORDS_MAX_CHARS).collect();
+        if !words_fit(job) {
+            return self.too_long(turn, job).await;
+        }
+        let words = job.to_owned();
         match self.screen_carry(&mut turn, &words).await {
             Ok(true) => self.render(turn, (Ask::Live, None), String::new()).await,
             Ok(false) => self.render(turn, (Ask::Message, None), words).await,
             Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
         }
+    }
+
+    /// D-6342 (W06), D-6928, A11Y-030: an over-limit message or carry, refused before any scrub,
+    /// database or provider work: the error, and her first [`WORDS_MAX_CHARS`] back in the box,
+    /// escaped. Nothing is stored, logged or added to `said`; she must send again.
+    async fn too_long(&self, turn: Turn, words: &str) -> Response {
+        let words = box_first(words);
+        let state = (String::new(), false);
+        self.render_page(turn, (Ask::Message, Some(TOO_LONG)), words, state)
+            .await
     }
 
     /// CON-025: screen a carried message only while texting is live.
@@ -1360,8 +1459,8 @@ mod tests {
 
     use super::{
         Ask, BAD_NUMBER, ChatKeys, ChatRead, EMPTY, FAILED, NO_CODES, Notice, OPEN, OPTED_OUT,
-        Posted, RequestPage, Scrub, TOO_MANY, TRY_LATER, Turn, WRONG_CODE, after_check,
-        chat_routes, keeps_number, refill,
+        Posted, RequestPage, Scrub, TOO_LONG, TOO_MANY, TRY_LATER, Turn, WORDS_MAX_CHARS,
+        WRONG_CODE, after_check, chat_routes, keeps_number, refill,
     };
 
     /// AI-026's sentence, word for word (`docs/spec/ai.md:30`).
@@ -1483,6 +1582,32 @@ mod tests {
         assert!(!page.contains("928-555-0100"));
         let (status, _) = call(&pool, Environment::Dev, post("step=message")).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    /// D-6342 (W06), D-6928, A11Y-030: an over-limit chat message or home carry is refused with
+    /// the focused error and her first 1,000 characters back; a too-long one-line field is a 400.
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn over_limit_words_are_refused_with_the_error(pool: PgPool) {
+        let chat = "0123456789abcdef0123456789abcdef";
+        let id = "6f1c2a1e-1b7a-4c51-9a8e-2a3d4c5b6a71";
+        let long = format!("{}Z", "a".repeat(WORDS_MAX_CHARS));
+        let turn = format!("chat={chat}&message={id}&step=message&words={long}");
+        for body in [turn, format!("words={long}")] {
+            let (status, page) = call(&pool, Environment::Dev, post(&body)).await;
+            assert_eq!(status, StatusCode::OK);
+            assert!(page.contains("over 1,000 characters, so we didn") && TOO_LONG.1);
+            assert!(page.contains("aria-invalid=\"true\""));
+            assert!(page.contains(&format!(">{}</textarea>", "a".repeat(WORDS_MAX_CHARS))));
+            assert!(!page.contains("aZ"), "never echoes past the limit");
+        }
+        let g = "g=".to_owned() + &"a".repeat(super::FIELD_MAX_BYTES + 1);
+        for body in [
+            format!("words=sink&{g}"),
+            format!("chat={chat}&message={id}&{g}"),
+        ] {
+            let (status, _) = call(&pool, Environment::Dev, post(&body)).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+        }
     }
 
     /// SEC-014, CON-025: a refused new request asks again for the job with the try-later line,
@@ -1644,5 +1769,96 @@ mod replay_boundary {
             replay_said("us hello\nyou sink\ninvalid\nyou leaks").expose_secret(),
             "sink\nleaks"
         );
+    }
+}
+
+#[cfg(test)]
+mod field_limits {
+    use super::{
+        FIELD_MAX_BYTES, MAX_SAID, Posted, SAID_LINE_MAX_CHARS, WORDS_MAX_CHARS, box_first,
+        fields_fit, recent_said, words_fit,
+    };
+
+    /// D-6342 (W06): 1,000 characters fit and 1,001 do not, for ASCII and four-byte Unicode.
+    #[test]
+    fn words_fit_by_characters_and_bytes() {
+        for one in ["a", "é", "\u{1F6BF}"] {
+            assert!(
+                words_fit(&one.repeat(WORDS_MAX_CHARS)),
+                "{one} at the limit"
+            );
+            assert!(
+                !words_fit(&one.repeat(WORDS_MAX_CHARS + 1)),
+                "{one} one over"
+            );
+        }
+        assert!(words_fit(""));
+        assert!(!words_fit(&"a".repeat(4 * WORDS_MAX_CHARS + 1)));
+    }
+
+    /// D-7199: a CRLF line break counts as one character, as the box's `maxlength` counts it.
+    #[test]
+    fn crlf_counts_as_one_character() {
+        let crlf = format!("{}\r\n{}", "a".repeat(499), "a".repeat(499));
+        assert!(words_fit(&crlf), "998 a and one CRLF fit");
+        assert!(!words_fit(&"a".repeat(WORDS_MAX_CHARS + 1)), "1,001, no CR");
+        assert!(!words_fit(&format!("{crlf}aa")), "1,001 with one CRLF");
+        let breaks = "a\r\n".repeat(WORDS_MAX_CHARS);
+        assert_eq!(
+            box_first(&breaks).chars().filter(|&c| c != '\r').count(),
+            WORDS_MAX_CHARS
+        );
+        assert_eq!(box_first(&format!("{crlf}aaa")), format!("{crlf}a"));
+        let full = "a".repeat(WORDS_MAX_CHARS - 1);
+        assert!(words_fit(&format!("{full}\r\n")), "999 a and one CRLF fit");
+        let max = "a".repeat(WORDS_MAX_CHARS);
+        assert!(!words_fit(&format!("{max}\r")), "1,000 a and a lone CR");
+        assert!(!words_fit(&format!("{max}{}", "\r".repeat(3_000))));
+        assert_eq!(box_first(&format!("{max}\r")), max);
+        assert_eq!(box_first(&format!("{max}\r\nmore")), max);
+        assert_eq!(box_first(&format!("{full}\r\nmore")), format!("{full}\r\n"));
+    }
+
+    /// D-6342 (W06): each one-line field is bounded on its own.
+    #[test]
+    fn every_one_line_field_is_bounded() {
+        assert!(fields_fit(&Posted::default()));
+        let fit = "a".repeat(FIELD_MAX_BYTES);
+        let over = "a".repeat(FIELD_MAX_BYTES + 1);
+        let setters: [fn(&mut Posted, &str); 7] = [
+            |f, v| f.csrf = v.to_owned(),
+            |f, v| f.chat = v.to_owned(),
+            |f, v| f.message = v.to_owned(),
+            |f, v| f.g = v.to_owned(),
+            |f, v| f.step = v.to_owned(),
+            |f, v| f.number = v.to_owned(),
+            |f, v| f.code = v.to_owned(),
+        ];
+        for set in setters {
+            let mut form = Posted::default();
+            set(&mut form, &fit);
+            assert!(fields_fit(&form));
+            set(&mut form, &over);
+            assert!(!fields_fit(&form));
+        }
+    }
+
+    /// D-6342 (W06): only the last [`MAX_SAID`] lines are kept and an oversized line is dropped.
+    #[test]
+    fn transcript_keeps_recent_bounded_lines() {
+        let many: Vec<String> = (0..MAX_SAID + 5).map(|n| format!("you line {n}")).collect();
+        let kept = recent_said(&many.join("\n"));
+        assert_eq!(kept.len(), MAX_SAID);
+        assert_eq!(kept[0].text, "line 5");
+        assert_eq!(kept[MAX_SAID - 1].text, format!("line {}", MAX_SAID + 4));
+        let at = format!("you {}", "a".repeat(SAID_LINE_MAX_CHARS - 4));
+        let over = format!("you {}", "a".repeat(SAID_LINE_MAX_CHARS - 3));
+        assert_eq!(recent_said(&at).len(), 1);
+        assert!(
+            recent_said(&format!("{over}\nus hi"))
+                .iter()
+                .all(|s| s.ours)
+        );
+        assert!(recent_said("malformed\nthem hi").is_empty());
     }
 }
