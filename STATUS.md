@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T18:52:32Z by runner 77f3c9942f20 (actions).
+Updated 2026-12-13T18:54:37Z by runner 77f3c9942f20 (actions).
 
 **Building: T551 in progress since 18:47Z; 873 of 983 done; week 34% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 873 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T551 claimed 18:47Z, lease until 21:49Z; lane 2: T508 claimed 18:07Z, lease until 21:44Z; lane 4: T513 claimed 18:33Z, lease until 21:52Z; lane 5: T628 claimed 17:56Z, lease until 21:20Z
+- **Lane:** lane 1: T551 claimed 18:47Z, lease until 21:49Z; lane 2: T508 claimed 18:07Z, lease until 21:44Z; lane 4: T513 claimed 18:33Z, lease until 21:54Z; lane 5: T628 claimed 17:56Z, lease until 21:20Z
 - **Week:** 34% used, 125.3M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:51Z, 1 min before this update
+- **Last run:** 18:53Z, 1 min before this update
 - **Keeper:** last ran 18:32Z, next wake 18:52Z
 
 ## Needs attention
@@ -94,7 +94,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T551 (lease until 2026-12-13T21:49:18Z)
 - lane 2: T508 (lease until 2026-12-13T21:44:21Z)
-- lane 4: T513 (lease until 2026-12-13T21:52:32Z)
+- lane 4: T513 (lease until 2026-12-13T21:54:37Z)
 - lane 5: T628 (lease until 2026-12-13T21:20:14Z)
 
 ## Last usage reading
