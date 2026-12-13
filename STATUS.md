@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T21:20:36Z by runner 94d98d2845be (actions).
+Updated 2026-12-13T21:21:33Z by runner 94d98d2845be (actions).
 
-**Building: T978 in progress since 20:08Z; 875 of 983 done; week 35% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 21:20Z; 875 of 983 done; week 35% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 875 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T978 claimed 20:08Z, lease until 00:06Z
+- **Lane:** idle since 21:20Z (no task in progress)
 - **Week:** 35% used, 123.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:08Z, 11 min before this update
+- **Last run:** 21:08Z, 12 min before this update
 - **Keeper:** last ran 20:43Z, next wake 23:43Z
 
 ## Needs attention
@@ -24,6 +24,7 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T978 | Intake: carrier-only text pick provenance (W08) | MERGE_PENDING | 1 | 71 min | 21:20Z |  |
 | T508 | Crate notes compacted: intake (D-3856) | MERGE_PENDING | 2 | 74 min | 20:25Z | Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other lin |
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 1 | 2 min | 20:05Z | PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integ |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | BLOCKED | 3 | 24 min | 19:49Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
@@ -102,7 +103,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T978 (lease until 2026-12-14T00:06:32Z)
 
 ## Last usage reading
-- {"task": "T508", "at": "2026-12-13T20:25:54Z", "cache_read_input_tokens": 4471514, "output_tokens": 52432, "input_tokens": 194, "cache_creation_input_tokens": 180363}
+- {"task": "T978", "at": "2026-12-13T21:20:34Z", "cache_creation_input_tokens": 128244, "input_tokens": 144, "cache_read_input_tokens": 3887249, "output_tokens": 30983}
