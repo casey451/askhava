@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T08:57:22Z by runner 7b4216cf65f7 (actions).
+Updated 2026-12-13T08:57:50Z by runner 7b4216cf65f7 (actions).
 
 **Building: T980 in progress since 08:53Z; 870 of 983 done; week 29% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-13T08:57:22Z by runner 7b4216cf65f7 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T980 claimed 08:53Z, lease until 11:57Z
 - **Week:** 29% used, 138.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:56Z, 0 min before this update
-- **Keeper:** last ran 08:21Z, next wake 14:01Z
+- **Last run:** 08:57Z, 0 min before this update
+- **Keeper:** last ran 08:56Z, next wake 11:55Z
 
 ## Needs attention
 - BLOCKED T499: Reviewer after the findings round (head 10e14b9352fddc49e5474b9ac248da644e7031aa) FINDINGS:
@@ -18,7 +18,7 @@ F2: scripts/check_doc_compaction.py:268-272 a byte-identical move whose citation
 Previously fixed and verified: F1 (symbolic base), F2 (misspelled path), D-7190 e path normalization (commit 10e14b9352).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 14 problem(s) on tasks still to run (+82 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+81 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
