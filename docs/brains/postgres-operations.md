@@ -1,25 +1,25 @@
-# Brain: PostgreSQL 16 operations for Ask Hava
+# Brain: PostgreSQL 16 operations for Laftly
 
 > **Purpose:** the rules an AI session needs to write migrations, size pools, protect append-only records and plan recovery on managed PostgreSQL 16, each with its source.
-> **Who reads it:** T012 (`core`, migrations, `core.task`), every task that writes a `migrations/0NNN_*.sql`, the `privacy`, `payments`, `ops` and `recovery` tasks, the account-checkpoint and Gate C work, and every PR reviewer touching SQL.
-> **How to use it:** read it before writing SQL or a migration; cite the principle number (for example "P4") in the PR body; run the checklist in section 4 before hand-in. Items marked **verify with host** are claims to check in the host dashboard or docs at the account checkpoint, never assumptions to build on.
+> **Who reads it:** T012 (`core`, migrations, `core.task`), every task writing a `migrations/0NNN_*.sql`, the `privacy`, `payments`, `ops` and `recovery` tasks, the account-checkpoint and Gate C work, every reviewer touching SQL.
+> **How to use it:** read it before writing SQL or a migration; cite the principle (for example "P4") in the PR body; run the section 4 checklist before hand-in. **Verify with host** marks a claim to check in the host dashboard or docs at the account checkpoint, never an assumption to build on.
 > **Last verified:** 2026-10-29 (sources fetched that day).
-> **Never overrides** `docs/spec/` or `docs/architecture.md`. If this file disagrees with either, they win; report the disagreement in your PR and `docs/for-casey-review.md`.
+> **Never overrides** `docs/spec/` or `docs/architecture.md`: they win; report a disagreement in your PR and `docs/for-casey-review.md`.
 
 Marks: **[inferred]** = reasoned practice no fetched source states in these words. "Arch" = `docs/architecture.md`.
-
+Marks: **[inferred]** = reasoned practice no fetched source states in these words. "Arch" = `docs/architecture.md`. Section 5 holds each source's URL.
 ## 1. Who this draws on
 
 - **PostgreSQL documentation** (PostgreSQL Global Development Group) — privileges, default privileges, date/time, sequences, autovacuum, release notes: https://www.postgresql.org/docs/18/ddl-priv.html and others in section 5.
-- **PostgreSQL wiki "Don't Do This"** (community-maintained list of PostgreSQL mistakes): https://wiki.postgresql.org/wiki/Don't_Do_This
-- **Brandur Leach** (Heroku and Stripe engineer; wrote the River queue) — queue failure under long transactions: https://www.brandur.org/postgres-queues
-- **Simeon Griggs, PlanetScale (2026)** — MVCC horizon and queue health: https://www.planetscale.com/blog/keeping-a-postgres-queue-healthy
-- **Nikolay Samokhvalov** (founder of PostgresAI, co-host of Postgres.FM) — `lock_timeout` and retries for DDL: https://postgres.ai/blog/20210923-zero-downtime-postgres-schema-migrations-lock-timeout-and-retries
-- **Andrew Kane, strong_migrations** (widely used catalogue of unsafe Postgres migrations): https://raw.githubusercontent.com/ankane/strong_migrations/master/README.md
-- **Christophe Pettus** (PostgreSQL consultant, PGX) — always log lock waits and temp files: https://thebuild.com/blog/always-do-this-3-log-lock-waits-and-temp-files/
-- **Brett Wooldridge, HikariCP "About Pool Sizing"** — small pools beat big ones: https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing
-- **Andrew Kane, blind_index** — what a keyed-hash index leaks: https://github.com/ankane/blind_index
-- **Railway and Render docs** — backups, PITR, connection limits: https://docs.railway.com/volumes/point-in-time-recovery , https://docs.railway.com/guides/postgres-backups-restores , https://render.com/docs/postgresql-backups , https://render.com/tutorials/postgres-on-render/connection-limits-and-pooling
+- **PostgreSQL wiki "Don't Do This"** (community-maintained list of PostgreSQL mistakes)
+- **Brandur Leach** (Heroku and Stripe engineer; wrote the River queue) — queue failure under long transactions
+- **Simeon Griggs, PlanetScale (2026)** — MVCC horizon and queue health
+- **Nikolay Samokhvalov** (founder of PostgresAI, co-host of Postgres.FM) — `lock_timeout` and retries for DDL
+- **Andrew Kane, strong_migrations** (widely used catalogue of unsafe Postgres migrations)
+- **Christophe Pettus** (PostgreSQL consultant, PGX) — always log lock waits and temp files
+- **Brett Wooldridge, HikariCP "About Pool Sizing"** — small pools beat big ones
+- **Andrew Kane, blind_index** — what a keyed-hash index leaks
+- **Railway and Render docs** — backups, PITR, connection limits
 
 ## 2. Principles
 
