@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T236",
+ "current": "T978",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -153098,11 +153098,20 @@
     "T977",
     "T906"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 0,
    "slug": "web-chat-carrier-provenance",
    "type": "build",
-   "stage": "6"
+   "stage": "6",
+   "attempt_started_at": "2026-12-13T20:08:47Z",
+   "lane": "2",
+   "decision_ids": [
+    7239,
+    7240,
+    7241,
+    7242,
+    7243
+   ]
   },
   {
    "id": "T981",
@@ -166000,7 +166009,7 @@
    "cache_read_input_tokens": 363103,
    "output_tokens": 7559
   },
-  "source": "session_reading 2026-12-13T20:01:21Z (week)",
+  "source": "session_reading 2026-12-13T20:06:49Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -176991,6 +177000,10 @@
     "reviewer_tokens": 157120,
     "reviewer_turns": 7,
     "last_model": "claude-opus-5-5"
+   },
+   "T978": {
+    "estimated_bytes": 322991,
+    "estimated_tokens": 932605
    }
   },
   "windows": {
@@ -177011,7 +177024,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T20:07:48Z",
+ "updated_at": "2026-12-13T20:09:14Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -177112,14 +177125,6 @@
  "runner_sha": "6adaa3c76ab0ad6f13fc98972306d40ee1f1f019",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "061d83a735795e72e87cc3099ed6069ec50162c0",
-   "ok": true,
-   "at": "2026-12-13T09:50:58Z",
-   "why": "start routine (ancestry reuse of 4f0f641456b7, 2026-12-13T05:14:44Z)",
-   "reused": "2026-12-13T05:14:44Z",
-   "base": "4f0f641456b70769a51af85faca0b54afeb524b0"
-  },
   {
    "sha": "6c0276df5af45a33f93b15f91843ddb67370a10b",
    "ok": false,
@@ -177269,24 +177274,32 @@
    "why": "start routine (ancestry reuse of e68d31392f4f, 2026-12-13T14:50:45Z)",
    "reused": "2026-12-13T14:50:45Z",
    "base": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2"
+  },
+  {
+   "sha": "6adaa3c76ab0ad6f13fc98972306d40ee1f1f019",
+   "ok": true,
+   "at": "2026-12-13T20:08:47Z",
+   "why": "start routine (ancestry reuse of e68d31392f4f, 2026-12-13T14:50:45Z)",
+   "reused": "2026-12-13T14:50:45Z",
+   "base": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T236 estimated 1.4M tokens (calibrated); week has 125.7M left (no five-hour budget, D-3056) after 263k still running in another lane (session_reading 2026-12-13T20:01:21Z (week)); claimed",
-  "at": "2026-12-13T20:03:45Z",
+  "last": "T978 estimated 933k tokens (calibrated); week has 123.7M left (no five-hour budget, D-3056) after 263k still running in another lane (session_reading 2026-12-13T20:06:49Z (week)); claimed",
+  "at": "2026-12-13T20:08:47Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 68262664,
+    "used": 70262664,
     "budget": 194000000,
-    "left": 125737336,
+    "left": 123737336,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   },
   "remaining_estimate": 375219087,
-  "projected_finish": "2026-12-27T08:59:40Z"
+  "projected_finish": "2026-12-27T09:04:42Z"
  },
  "main_red_history": [
   {
@@ -177404,7 +177417,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 7239,
+ "next_decision": 7244,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
