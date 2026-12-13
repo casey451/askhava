@@ -53,6 +53,13 @@
   },
   {
    "path": "docs/brains/accessibility-forms.md",
+   "sha256": "59846104a210e5d48c10231476f3d45ac9400ee3af3ef7fbf2af97116e60d605",
+   "targets": [
+    "docs/brains/accessibility-forms.md:11"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
    "sha256": "08a87918ecdc5f61336c4626737fd8e5a75761a387051340f3b6823d87eef42a",
    "targets": [
     "docs/brains/accessibility-forms.md:13"
@@ -119,6 +126,20 @@
    "sha256": "143c7299f014ae55ac0a5f01d7bd81e1cbac3f8fc6ff361c1afaa047782067ec",
    "targets": [
     "docs/brains/accessibility-forms.md:60"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "15c41867d09a92029f2645229ff4d7a8e3a4d5342d452a0d814c39d1dcb872c0",
+   "targets": [
+    "docs/brains/accessibility-forms.md:81"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "599e93b5a51f0abdcf8c0aaa87ae63239b52f1bf7eed40143a230f8484f02d4e",
+   "targets": [
+    "docs/brains/accessibility-forms.md:83"
    ]
   },
   {
@@ -197,6 +218,13 @@
    "sha256": "3bc69e5af4c7a4758aa3b2d5ee1515d9634101cc66a939f24f4c7261d3686e46",
    "targets": [
     "docs/brains/ai-intake.md:18"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "ed7ab693e7a9d778f425129bae2f60696b80b0a78e2a21490a2beb3ce053dbd7",
+   "targets": [
+    "docs/brains/ai-intake.md:45"
    ]
   },
   {
@@ -385,6 +413,13 @@
   },
   {
    "path": "docs/brains/deploy-operations.md",
+   "sha256": "e8a87488b3ade7053f8ef9fdd8f1489e3675f8e10778433f2f708e1933f7d31e",
+   "targets": [
+    "docs/brains/deploy-operations.md:13"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
    "sha256": "129a8e63253ea4c6c955fb05d3dffd80a72b00b4793897ce201ede839841cb30",
    "targets": [
     "docs/brains/deploy-operations.md:30"
@@ -438,6 +473,13 @@
    "sha256": "781387fd055ca5d0c1d5b6ef008e1399e4525eb659beb17da3e21fc33508d98a",
    "targets": [
     "docs/brains/email-deliverability.md:44"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "050d7f178992c5b1e7aa505da13fdc8d4fc401766d5ec129f21cc7be1a76d38a",
+   "targets": [
+    "docs/brains/email-deliverability.md:46"
    ]
   },
   {

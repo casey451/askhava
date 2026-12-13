@@ -10,7 +10,7 @@ Task-number note: the brief that commissioned this file named T119 for deploy an
 
 ## 1. Who this draws on
 
-- **Railway's own documentation** (it is the host; its docs define what a deploy, variable, backup and restart are on its platform) [H1] to [H15]. Railway community answers by staff and moderators [H16] are used only where the docs are silent, and are marked.
+- **Railway's own documentation** (the host's own definition of a deploy, variable, backup and restart) [H1] to [H15]; community answers by Railway staff and moderators [H16] only where the docs are silent, marked.
 - **The Twelve-Factor App** (Heroku's statement of how a hosted app separates config, build and run) [H17].
 - **Google's SRE book and workbook** (the standard text on monitoring and paging) [H18].
 - **PostgreSQL documentation** on logical dumps and continuous archiving [H19], with the PostgreSQL brain.

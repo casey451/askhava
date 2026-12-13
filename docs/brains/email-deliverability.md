@@ -43,7 +43,7 @@
 
 **Why Laftly's notices are transactional** [inferred: an application of [F1], not a legal opinion]:
 - A business opted in at sign-up, accepted the business terms and ticked the job types it wants (BIZ-004, BIZ-019). A **job card** delivers the service it signed up for: a job it may quote. A **pick, Confirm reminder, release or receipt** (PICK-037, FEE-031) completes or confirms a transaction it started by quoting. **Account notices** (BIZ-031, BIZ-040, BIZ-044) report the state of its account.
-- Google's own test points the same way: these follow "an explicit action or request by the user" [M3]. Job cards are the closest call, because they go to everyone in a trade who can pause them, which looks like Google's "some notifications" [M3]. Section 6 proposes handling that with an easy stop.
+- Google's own test agrees: these follow "an explicit action or request by the user" [M3]. Job cards are the closest call: they go to everyone in a trade who can pause them, like Google's "some notifications" [M3]; section 6 proposes an easy stop.
 - Homeowner emails in web-and-email mode (TXT-034) are about her own request; pick codes are one-time codes, which Google lists as non-subscription [M3].
 
 **Wording that keeps them transactional:**

@@ -8,7 +8,7 @@
 
 ## 1. The standard and who sets it
 
-- **WCAG 2.2** is a W3C Recommendation, published 5 October 2023 [A1][A2]. W3C's Web Accessibility Initiative (WAI) writes the standard and the "Understanding" pages that explain each success criterion (SC); they are the primary source for what each rule means. A11Y-001 sets Level AA for the site and all three portals.
+- **WCAG 2.2** is a W3C Recommendation of 5 October 2023 [A1][A2]. W3C's Web Accessibility Initiative (WAI) writes it and the "Understanding" page for each success criterion (SC), the primary source for what each rule means. A11Y-001 sets Level AA for the site and all three portals.
 - 4.1.1 Parsing is "obsolete and removed from WCAG 2.2" [A2]. Don't cite it.
 - Nine criteria are new in 2.2; six apply at A or AA [A2]. The five that matter most for Laftly are in section 2. The sixth, **3.2.6 Consistent Help (A)**, needs help in "the same relative order" on every page [A2]: A11Y-017 covers it (BIZ-047's "Get help" link and WEB-008's help page link must sit in the same place in every page's header or footer).
 
@@ -29,12 +29,12 @@ The GOV.UK Design System, built and user-researched by the UK Government Digital
 ### 3.1 One thing per page
 
 - Split a form so each page holds "one piece of information", "one decision" or "one question"; it helps people "understand what you're asking them to do", focus, use a phone and "recover from form errors" [G4].
-- **Laftly:** the web chat (INT-001, WEB-009, TXT-034) works without JavaScript (WEB-001), so build each chat turn as a server-rendered page: the transcript so far, then one question, one answer field and one submit button. That is one-thing-per-page with the history shown above it [inferred]. Business sign-up (BIZ-021, BIZ-049) follows the same shape: categories, license number, checklist, towns, largest job, each its own page.
+- **Laftly:** the web chat (INT-001, WEB-009, TXT-034) works without JavaScript (WEB-001), so build each chat turn as a server-rendered page: the transcript so far, then one question, one answer field and one submit button: one-thing-per-page with the history above it [inferred]. Business sign-up (BIZ-021, BIZ-049) follows the same shape: categories, license number, checklist, towns, largest job, each its own page.
 - The homeowner's card preview before sending (INT-041) is Laftly's "check your answers" step; let her change any answer from it and return to it.
 
 ### 3.2 Labels, hints and accessible names
 
-- Every field has a visible `<label for>` matched to the input's `id`. Roselli's order of preference: native HTML label first, then `aria-labelledby` pointing at visible text, then visually hidden text, then `aria-label` last [R1]. A native label gives "a larger hit area" and works for voice control; `aria-label` can't be selected by voice users and isn't reliably translated [R1]. Laftly ships Spanish pages (WEB-002), so this matters.
+- Every field has a visible `<label for>` matched to the input's `id`. Roselli's order of preference: native HTML label first, then `aria-labelledby` pointing at visible text, then visually hidden text, then `aria-label` last [R1]. A native label gives "a larger hit area" and works for voice control; `aria-label` can't be selected by voice users and isn't reliably translated [R1], which matters for Laftly's Spanish pages (WEB-002).
 - A button's or link's visible words must be part of its accessible name (SC 2.5.3 Label in Name, cited in [R1]'s discussion). Never give "Confirm job 1042" an `aria-label` of "Submit".
 - Hint text sits between the label and the input, is "a few words only; ideally, one sentence" and holds no links [G6]; connect it with `aria-describedby` [inferred: standard GOV.UK markup, the component page was not read for this file]. Never use `placeholder` as the label or the hint [inferred].
 - Use `autocomplete` tokens on personal fields (`given-name`, `email`, `tel`, `street-address`, `postal-code`): SC 1.3.5 Identify Input Purpose [A9]. This also helps 3.3.7.
@@ -78,9 +78,9 @@ Ratios below were computed for this file with the WCAG relative-luminance formul
 | V5's copper ring `#C57A3B` on `band` | 2.91 | **Fail.** Not used; `focus` `#A8581E` replaces it. |
 
 - **Input borders:** a text box whose border is what shows it's a field needs 3:1 [A8] (W3C's Figure 45 fails a light-grey border). `line` cannot be that border. Use `field-edge` `#6E8077`, or another pair checked first.
-- **Buttons:** a text button doesn't need a 3:1 boundary when its text identifies it [A8]; the evergreen fill also gives 7.04:1 or more against every light surface. Make sure the label itself passes (it does, at 8.18).
+- **Buttons:** a text button doesn't need a 3:1 boundary when its text identifies it [A8]; the evergreen fill also gives 7.04:1 or more against every light surface, and the label itself passes at 8.18.
 - **Color alone never carries meaning** (SC 1.4.1) [A1]: errors also get the word "Error:" and the inline message; quote status ("Picked", "Can't take it") is written, not just tinted.
-- Disabled controls are exempt from contrast [W1]. That's one more reason not to disable form controls (3.3).
+- Disabled controls are exempt from contrast [W1]: one more reason not to disable form controls (3.3).
 
 ## 5. Plain language and reading level
 
