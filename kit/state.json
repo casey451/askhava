@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T977",
+ "current": "T499",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -79948,12 +79948,12 @@
     "T828",
     "T836"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 5,
    "slug": "doc-compaction-tools",
    "type": "harness",
    "stage": "6",
-   "attempt_started_at": "2026-12-13T09:21:14Z",
+   "attempt_started_at": "2026-12-13T14:50:45Z",
    "lane": "2",
    "decision_ids": [
     7185,
@@ -79962,38 +79962,7 @@
     7188,
     7189
    ],
-   "progress": [
-    {
-     "at": "2026-12-13T09:27:12Z",
-     "attempt": 5,
-     "note": "prehandin; done: draft applied, mutant gaps closed, lock, D-7185; next: prehandin; tests: 66 passed; turns: 17"
-    },
-    {
-     "at": "2026-12-13T09:29:33Z",
-     "attempt": 5,
-     "note": "worker done; done: draft applied, tests; next: suites then review; tests: 158 pass; turns: 3"
-    },
-    {
-     "at": "2026-12-13T09:35:16Z",
-     "attempt": 5,
-     "note": "T499 review: diff read, tests green, two token-rule defects reproduced; writing report"
-    },
-    {
-     "at": "2026-12-13T09:37:08Z",
-     "attempt": 5,
-     "note": "review round 1 findings; done: worker+reviewer1; next: fix-round worker; tests: 158 pass; turns: 5"
-    },
-    {
-     "at": "2026-12-13T09:41:57Z",
-     "attempt": 5,
-     "note": "fix round done; done: fixes 84ddb86; next: suites rerun then reviewer 2; tests: 162 pass; turns: 7"
-    },
-    {
-     "at": "2026-12-13T09:45:56Z",
-     "attempt": 5,
-     "note": "T499 review: tests pass, probing number token after mixed-case names"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS:\nF1: scripts/check_doc_compaction.py:159 schema_problems only checks that base is a string. A symbolic base (origin/main, main, HEAD, HEAD~N) passes on the branch (merge base equals it) but after merge a --ci run on main fails with \"base is not an ancestor of HEAD^1\". Fix: require base to match ^[0-9a-f]{40}$ and add a test for a symbolic base.\nF2: a misspelled path in the map (files or entries, e.g. app/jobs/CLAUD.md, existing neither at base nor now) passes silently and disables the cited-line check for the file meant. blob() at line 91 returns None for every git cat-file failure, so a git error reads as file absent. Fix: in check_map report a problem for each path the map names that exists neither at the base nor now, add a test; optionally make blob tell path-absent from other git errors.\nre-queued after plan fix D-7190: D-7190 (#2086, acf1d45): all three attempts' review findings in the goal; fresh start\nre-queued after plan fix D-7196: D-7196 (#2088, 061d83a): reviewed draft in docs/handoff/drafts/IMPL-T499; apply it, rerun checks, hand in\nre-queued after plan fix D-7202: D-7202 (#2090): refreshed reviewed draft and stated scope",
    "history": [
     {
@@ -175895,8 +175864,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T499": {
-    "estimated_bytes": 162710,
-    "estimated_tokens": 466717,
+    "estimated_bytes": 178130,
+    "estimated_tokens": 511587,
     "usage_counting": "message_id",
     "cache_read_input_tokens": 16399168,
     "output_tokens": 333410,
@@ -175959,7 +175928,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T14:48:30Z",
+ "updated_at": "2026-12-13T14:50:52Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -176057,17 +176026,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "16b590129720ad17fe6672f18578b82d4f961e18",
+ "runner_sha": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "a38032b9cd5bdf2a7bcff64da89416cf1f25efac",
-   "ok": true,
-   "at": "2026-12-12T12:59:51Z",
-   "why": "start routine (ancestry reuse of 66cf7a733432, 2026-12-12T12:44:28Z)",
-   "reused": "2026-12-12T12:44:28Z",
-   "base": "66cf7a7334329d2b479d3c1c2f31bca011c45300"
-  },
   {
    "sha": "6dc26ae3baaafa7f4bf9c14428f4bf2e5f495970",
    "ok": true,
@@ -176216,24 +176177,31 @@
    "at": "2026-12-13T14:06:28Z",
    "why": "start routine (pre-session)",
    "seconds": 1498
+  },
+  {
+   "sha": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2",
+   "ok": true,
+   "at": "2026-12-13T14:50:45Z",
+   "why": "start routine (pre-session)",
+   "seconds": 1805
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T977 estimated 1.1M tokens (calibrated); week has 132.0M left (no five-hour budget, D-3056) (session_reading 2026-12-13T13:57:41Z (week)); claimed",
-  "at": "2026-12-13T14:06:28Z",
+  "last": "T499 estimated 512k tokens (calibrated); week has 130.9M left (no five-hour budget, D-3056) after 1.1M still running in another lane (session_reading 2026-12-13T13:57:41Z (week)); claimed",
+  "at": "2026-12-13T14:50:45Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 62000000,
+    "used": 63058572,
     "budget": 194000000,
-    "left": 132000000,
+    "left": 130941428,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   },
   "remaining_estimate": 374277781,
-  "projected_finish": "2026-12-27T02:13:29Z"
+  "projected_finish": "2026-12-27T02:57:46Z"
  },
  "main_red_history": [
   {
