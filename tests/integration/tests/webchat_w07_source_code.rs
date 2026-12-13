@@ -480,3 +480,39 @@ async fn w07_registry_refuses_identifying_codes(pool: PgPool) {
     let ok = sqlx::query(insert).bind("flyer-8").execute(&mut *db).await;
     assert!(ok.is_ok(), "the control code was refused");
 }
+
+/// D-7197, D-7204 (SEC-042, W06): an oversized message with a registered `g` is refused before
+/// any registry read (it does not wait on a locked registry) and carries no `g`; the control, a
+/// box-legal message, does wait on the lock, so the probe can fail.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn w07_oversized_post_does_no_registry_lookup(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let code = register_source_code(&mut db, Timestamp::now())
+        .await
+        .expect("register");
+    drop(db);
+    let app = router(&pool, Arc::new(Calls::default()));
+    let mut lock = pool.begin().await.expect("tx");
+    sqlx::query("LOCK TABLE businesses.source_code IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *lock)
+        .await
+        .expect("lock");
+    let long = "a".repeat(1_001);
+    let oversized = Form {
+        g: &code,
+        words: &long,
+        ..Form::default()
+    };
+    let wait = std::time::Duration::from_secs(2);
+    let refused = tokio::time::timeout(wait, post(&app, oversized)).await;
+    let (status, html) = refused.expect("oversized post waited on the registry");
+    assert!(status == 200 && !html.contains(&code), "g carried");
+    assert!(html.contains(r#"name="g" value="""#));
+    let control = Form {
+        g: &code,
+        ..Form::default()
+    };
+    let waited = tokio::time::timeout(wait, post(&app, control)).await;
+    assert!(waited.is_err(), "the control did not read the registry");
+    lock.rollback().await.expect("unlock");
+}

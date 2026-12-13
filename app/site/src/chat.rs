@@ -645,10 +645,11 @@ async fn post<C: ChatKeys>(
     let (Some(mut turn), Ok(id), true) = (turn, id, fields_fit(&form)) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    turn.g = chat.carried_g(&turn.g).await;
     if !words_fit(&form.words) {
+        turn.g.clear();
         return chat.too_long(turn, &form.words).await;
     }
+    turn.g = chat.carried_g(&turn.g).await;
     let ip = client.map(|Extension(ChatClientIp(ip))| ip);
     match chat.admitted(&turn, &form, (id, ip)).await {
         Ok(ChatAdmit::Go) => {}
