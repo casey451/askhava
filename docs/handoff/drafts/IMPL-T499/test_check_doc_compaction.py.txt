@@ -1,8 +1,5 @@
-"""Tests for scripts/check_doc_compaction.py (T499; D-3856, D-3892, D-5676, D-6751, D-6770, D-6772, D-7190).
-
-Each test builds a throwaway git repository in tmp_path with fake content: every failure case of the goal
-and of D-7190 (a) to (h) fails, and the kept-fact cases pass, in `--map` and in `--ci` mode.
-"""
+"""Tests for scripts/check_doc_compaction.py (T499; D-3856, D-3892, D-5676, D-6751, D-6770, D-6772, D-7190):
+each builds a throwaway git repository with fake content; every failure case fails, every kept-fact case passes."""
 
 from __future__ import annotations
 
@@ -27,9 +24,8 @@ ENV = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_REPO
 
 
 def git(repo: Path, *args: str) -> str:
-    done = subprocess.run(["git", "-c", "user.name=Fake", "-c", "user.email=fake@example.test", *args], cwd=repo,
-                          check=True, capture_output=True, text=True)
-    return done.stdout.strip()
+    return subprocess.run(["git", "-c", "user.name=Fake", "-c", "user.email=fake@example.test", *args], cwd=repo,
+                          check=True, capture_output=True, text=True).stdout.strip()
 
 
 def commit(repo: Path, files: dict[str, str | bytes | None]) -> str:
@@ -57,7 +53,8 @@ def run(repo: Path, *args: str, env: dict | None = None) -> subprocess.Completed
 def repo(tmp_path: Path) -> Path:
     git(tmp_path, "init", "-q", "-b", "main", "r")
     root = tmp_path / "r"
-    commit(root, {"docs/a.md": A, "docs/b.md": "# Fake notes\n", "docs/c.md": CITES, "docs/other.md": "x\n"})
+    commit(root, {"docs/a.md": A, "docs/b.md": "# Fake notes\n", "docs/c.md": CITES, "docs/other.md": "x\n",
+                  "app/x/CLAUDE.md": "# Fake crate\nNever log the token (D-12).\n"})
     return root
 
 
@@ -75,59 +72,73 @@ PLAIN = "Plain words about layout here."
 FACT = "A job closes after 4 months (FEE-039, D-3892)."
 
 
-@pytest.mark.parametrize(("kept", "code"), [("Layout words, plain, are here.", 0), ("Something else.", 1), (None, 1)])
-def test_a_tokenless_line_is_listed_with_a_range_sharing_its_words(repo: Path, kept: str | None, code: int) -> None:
-    commit(repo, {"docs/a.md": drop(A, PLAIN, FACT), "docs/b.md": f"# Fake notes\n{kept}\n{FACT}\n"})
-    listed = [entry("docs/a.md", FACT, "docs/b.md:3")] + [entry("docs/a.md", PLAIN, "docs/b.md:2")] * bool(kept)
-    done = check(repo, {"removed": listed})
-    assert done.returncode == code and (kept is not None or "removed 1x, targeted 0x: 'Plain words" in done.stdout)
+MOVED, PHONE, RULE = A.splitlines()[2:5], "The phone never leaves the vault.", "Rule A: never text at night."
+REWORDED = [  # (old line, its new wording, exit code): D-7190 (a), review F4, rounds 3 to 5, one rule for each token
+    *[(f"Texts go out at {w} only.", f"Only at {w} do texts go out.", 0) for w in ("8am", "2nd", "10MB", "24h")],
+    ("Texts go out at 8am only.", "Only at 8pm do texts go out.", 1), ("Use `len`.", "Use `maxlen`.", 1),
+    ("Texts don't go out at night.", "Texts go out at night.", 1), ("Texts don’t go out.", "Texts do not go out.", 0),
+    ("A firm cannot see the phone.", "A firm can see the phone.", 1), ("Sent without a link.", "Sent with a link.", 1),
+    ("On PostgreSQL-16 only.", "On PostgreSQL-15 only.", 1), ("On PostgreSQL-16 only.", "Only PostgreSQL-16.", 0),
+    ("Read docs/spec/before-launch.md first.", "First read docs/spec/before-launch.md.", 0),
+    ("From 8 a.m. to 8 p.m.", "From 8 a.m. to 9 p.m.", 1), ("A $25 fee; cap $25.", "A $25 fee; cap $75.", 1),
+    ("By T060 and T060.", "By T060.", 0), ("Only for four reasons.", "Only for five reasons.", 1),
+    ("Exactly two apply.", "Two apply, exactly.", 0), ("Per D-3892 after 4 days.", "Per D-3892, D-4 after days.", 1),
+    ("A $25 fee.", "A 25 cents fee.", 1), ("Opens at 8 a.m. sharp.", "Opens 8am sharp.", 0),
+    ("See https://example.test/terms.", "See https://example.test/privacy", 1), ("No: nothing.", "No: it.", 1),
+    ('Reply "don\'t call" now.', 'Now reply "don\'t call".', 0), ("From 8 a.m. to 8 p.m.", "From 8 p.m. to 8 a.m.", 1),
+    ("Read docs/spec/rules.md, docs/FEE-039.md and docs/v2/x.md now.", "Now docs/spec/rules.md, docs/FEE-039.md, "
+     "docs/v2/x.md.", 0)]
+CASES = [  # (files at the base, files now, the map, exit code, text the output holds)
+    *[({}, {"docs/a.md": drop(A, PLAIN, FACT), "docs/b.md": f"# Fake notes\n{kept}\n{FACT}\n"},  # tokenless lines
+       {"removed": [entry("docs/a.md", FACT, "docs/b.md:3")] + [entry("docs/a.md", PLAIN, "docs/b.md:2")] * bool(kept)},
+       code, says) for kept, code, says in [("Layout words, plain, are here.", 0, ""), ("Something else.", 1, ""),
+                                            (None, 1, "removed 1x, targeted 0x: 'Plain words")]],
+    *[({}, {"docs/a.md": drop(A, FACT), "docs/b.md": f"# Fake notes\n{notes}\n"},  # each token inside the range
+       {"removed": [entry("docs/a.md", FACT, "docs/b.md:2")]}, code, "") for notes, code in [
+        ("Jobs close 4 months after (FEE-039; D-3892), never sooner.", 0),
+        ("Jobs close (FEE-039).\nUnrelated: 4 months after, D-3892.", 1),
+        ("Jobs close 4 months after (FEE-039, D-38920).", 1), ("Jobs close 4.5 months after (FEE-039; D-3892).", 1),
+        ("Jobs close 2 months after (FEE-039, D-3892, D-4).", 1)]],
+    ({}, {"docs/a.md": drop(A, FACT), "docs/b.md": "# Fake notes\n" + "x\n" * 10 + f"{FACT}\n" + "x\n" * 13},  # F7
+     {"removed": [entry("docs/a.md", FACT, "docs/b.md:1-25")]}, 0, ""),
+    *[({"docs/a.md": A + old + "\n"}, {"docs/a.md": A, "docs/b.md": f"# Fake notes\n{new}\n"},
+       {"removed": [entry("docs/a.md", old, "docs/b.md:2")]}, code, "") for old, new, code in REWORDED],
+    *[({}, {"docs/a.md": None, "docs/n.md": moved, "docs/c.md": CITES.replace("a.md", "n.md")},  # (h)
+       {"moves": {"docs/a.md": "docs/n.md"}}, code, says)
+      for moved, code, says in [(A, 0, ""), (A + "extra\n", 1, "the bytes differ")]],
+    *[({}, {"docs/a.md": drop(A, gone), "docs/other.md": "y\n", "docs/b.md": f"# Fake notes\n{gone}\n",  # D-6751/72/70
+        "docs/decisions.md": "`docs/a.md:5`\n", "docs/handoff/drafts/x.md": "`docs/a.md:5`\n"},
+       {"removed": [entry("docs/a.md", gone, "docs/b.md:2")]}, code, says)
+      for gone, code, says in [("# Fake guide", 1, "docs/c.md:1 cites `docs/a.md:1`"), (PLAIN, 0, "")]],
+    *[({"docs/d.md": "`docs/a.md:5`\n"},  # review F2: the crate-guide split
+       {"docs/a.md": drop(A, *MOVED), "docs/d.md": f"`{cite}`\n",
+        "docs/b.md": f"# Fake notes\n{MOVED[0]}\n{MOVED[1]}\n{kept}\n"},
+       {"removed": [entry("docs/a.md", line, f"docs/b.md:{n}") for n, line in enumerate(MOVED, 2)]}, code, says)
+      for cite, kept, code, says in [("docs/b.md:4", PLAIN, 0, ""), ("docs/a.md:5", PLAIN, 1, "docs/d.md:1 cites"),
+                                     ("docs/b.md:4", "Layout words, plain, are here.", 1, "docs/d.md:1 cites")]],
+    *[({"docs/c.md": cites}, {"docs/a.md": drop(A, PHONE), "docs/b.md": f"# Fake notes\n{PHONE}\n"},  # review F3
+       {"removed": [entry("docs/a.md", PHONE, "docs/b.md:2")]}, 1, f"cites {says}: line 4 changed")
+      for cites, says in [("`docs/other.md:1` and `:3` of `docs/a.md:1`, also `:4`.\n", "`:4`"),
+                          ("`a.md:4`\n", "`a.md:4`")]],  # round 5: a bare name
+    *[({"docs/b.md": "# Fake notes\nRule B: fee is $75.\n", "docs/d.md": "`docs/b.md:2`\n",
+        "docs/a.md": A + RULE + "\n"},
+       {"docs/a.md": A, "docs/b.md": f"# Fake notes\n{RULE}\nRule B: fee is $75.\n", **cite},  # review 2 F1, round 4 F1
+       {"removed": [entry("docs/a.md", RULE, "docs/b.md:2")]}, 1, ":1 cites `docs/b.md:2`")
+      for cite in [{}, {"docs/d.md": "So: `docs/b.md:2`\n"}, {"docs/d.md": None, "docs/e.md": "`docs/b.md:2`\n"}]],
+    *[({}, {"docs/a.md": "# Fake guide\n", "docs/new.md": A}, {"removed": [  # a section with blank and repeated lines
+        entry("docs/a.md", "", "docs/new.md:2", "docs/new.md:6"), entry("docs/a.md", "- same", *same),
+        *[entry("docs/a.md", line, f"docs/new.md:{n}") for n, line in enumerate(MOVED, 3)]]}, code, says)  # moved whole
+      for same, code, says in [(("docs/new.md:7", "docs/new.md:8"), 0, ""),
+                               (("docs/new.md:7",), 1, "removed 2x, targeted 1x")]]]
 
 
-@pytest.mark.parametrize(("notes", "code"), [("Jobs close 4 months after (FEE-039; D-3892), never sooner.", 0),
-                                            ("Jobs close (FEE-039).\nUnrelated: 4 months after, D-3892.", 1),
-                                            ("Jobs close 4 months after (FEE-039, D-38920).", 1),
-                                            ("Jobs close 4.5 months after (FEE-039; D-3892).", 1),
-                                            ("Jobs close 2 months after (FEE-039, D-3892, D-4).", 1)])
-def test_each_fact_token_must_be_inside_the_target_range(repo: Path, notes: str, code: int) -> None:
-    commit(repo, {"docs/a.md": drop(A, FACT), "docs/b.md": f"# Fake notes\n{notes}\n"})
-    assert check(repo, {"removed": [entry("docs/a.md", FACT, "docs/b.md:2")]}).returncode == code
-
-
-@pytest.mark.parametrize("word", ["8am", "2nd", "10MB", "24h"])
-def test_a_number_word_is_found_in_a_reworded_line(repo: Path, word: str) -> None:
-    """D-7190 (a): the number token is the whole word, as the in-range search reads it."""
-    old = f"Texts go out at {word} only."
-    commit(repo, {"docs/a.md": A + old + "\n"})
-    commit(repo, {"docs/a.md": A, "docs/b.md": f"# Fake notes\nOnly at {word} do texts go out.\n"})
-    assert check(repo, {"removed": [entry("docs/a.md", old, "docs/b.md:2")]}).returncode == 0
-
-
-def test_a_section_with_blank_and_repeated_lines_moves_byte_identical(repo: Path) -> None:
-    commit(repo, {"docs/a.md": "# Fake guide\n", "docs/new.md": A})
-    doc = {"removed": [entry("docs/a.md", "", "docs/new.md:2", "docs/new.md:6"),
-                       entry("docs/a.md", "- same", "docs/new.md:7", "docs/new.md:8")]
-           + [entry("docs/a.md", line, f"docs/new.md:{n}") for n, line in enumerate(A.splitlines(), 1)
-              if n in (3, 4, 5)]}
-    assert check(repo, doc).returncode == 0
-    doc["removed"][1]["targets"].pop()
-    assert "removed 2x, targeted 1x" in check(repo, doc).stdout
-
-
-@pytest.mark.parametrize(("moved", "code"), [(A, 0), (A + "extra\n", 1)])
-def test_a_move_passes_only_byte_identical_and_its_citations_follow_it(repo: Path, moved: str, code: int) -> None:
-    """(h): a citation of the new path reads its base text from the old path."""
-    commit(repo, {"docs/a.md": None, "docs/n.md": moved, "docs/c.md": CITES.replace("a.md", "n.md")})
-    done = check(repo, {"moves": {"docs/a.md": "docs/n.md"}})
-    assert done.returncode == code and (code == 0 or "the bytes differ" in done.stdout)
-
-
-@pytest.mark.parametrize(("removed", "other", "code"), [("# Fake guide", "x\n", 1), (PLAIN, "y\n", 0)])
-def test_only_a_changed_cited_line_of_a_named_file_fails(repo: Path, removed: str, other: str, code: int) -> None:
-    """D-6751, D-6772: docs/other.md is cited but not named; D-6770: drafts and decisions are not scanned."""
-    commit(repo, {"docs/a.md": drop(A, removed), "docs/other.md": other, "docs/b.md": f"# Fake notes\n{removed}\n",
-                  "docs/decisions.md": "`docs/a.md:5`\n", "docs/handoff/drafts/x.md": "`docs/a.md:5`\n"})
-    done = check(repo, {"removed": [entry("docs/a.md", removed, "docs/b.md:2")]})
-    assert done.returncode == code and (code == 0) != ("docs/c.md:1 cites `docs/a.md:1`" in done.stdout)
+@pytest.mark.parametrize(("before", "after", "doc", "code", "says"), CASES)
+def test_a_compaction(repo: Path, before: dict, after: dict, doc: dict, code: int, says: str) -> None:
+    """Each case: the base commit, the compaction commit, its map; the run's exit code and a line it prints."""
+    commit(repo, before)
+    commit(repo, after)
+    done = check(repo, doc)
+    assert done.returncode == code and says in done.stdout, done.stdout
 
 
 GOOD = entry("docs/a.md", PLAIN, "docs/b.md:2")
@@ -151,6 +162,7 @@ GOOD = entry("docs/a.md", PLAIN, "docs/b.md:2")
     ({"moves": {"docs/a.md": "docs/n.md"}}, {}, "also has removed-line entries"),
     ({"removed": [GOOD, entry("docs/a.md", FACT, "docs/a.md:3")]}, {}, "was not removed"),
     ({"removed": [], "moves": {"docs/a.md": "docs/n.md"}}, {"docs/n.md": A}, "be gone now"),  # review F1
+    ({}, {"app/x/CLAUDE.md": "# Fake crate\n"}, "app/x/CLAUDE.md: lost lines, but the map does not name it"),
     ({"removed": [{**GOOD, "targets": ["docs/b.md:1"]}]}, {"docs/b.md": "Layout words, plain.\n"}, "'# Fake notes'"),
     ({"removed": [], "moves": {"docs/c.md": "docs/b.md"}}, {"docs/b.md": CITES, "docs/c.md": None},
      "targeted 0x: '# Fake notes'"),
@@ -161,7 +173,7 @@ def test_a_bad_map_fails(repo: Path, doc: dict, files: dict, says: str) -> None:
                   "docs/handoff/drafts/k.md": PLAIN, "docs/reviews/doc-maps/m.json": PLAIN, **files})
     done = check(repo, {"removed": [GOOD], **doc})
     assert done.returncode == 1 and says in done.stdout, done.stdout
-    assert check(repo, {"removed": [GOOD]}).returncode == (1 if "docs/b.md" in files else 0)
+    assert check(repo, {"removed": [GOOD]}).returncode == (0 if files.keys() <= {"docs/n.md"} else 1)
 
 
 def test_a_repeated_map_key_fails(repo: Path) -> None:
@@ -173,8 +185,8 @@ def test_a_repeated_map_key_fails(repo: Path) -> None:
 @pytest.mark.parametrize("map_path", ["docs/reviews/doc-maps/m.json", "docs/m.json"])
 def test_a_fact_kept_only_in_the_map_fails(repo: Path, map_path: str) -> None:
     """D-7190 (e): the map's `left` list is no place for a fact, nor is the map itself anywhere."""
-    base = git(repo, "rev-parse", "HEAD")
-    doc = {"base": base, "removed": [entry("docs/a.md", PLAIN, f"{map_path}:1")], "left": [PLAIN]}
+    doc = {"base": git(repo, "rev-parse", "HEAD"), "removed": [entry("docs/a.md", PLAIN, f"{map_path}:1")],
+           "left": [PLAIN]}
     commit(repo, {"docs/a.md": drop(A, PLAIN), map_path: json.dumps(doc, indent=0)})
     done = run(repo, "--map", map_path)
     assert done.returncode == 1 and "keep no fact" in done.stdout
@@ -241,7 +253,10 @@ def test_ci_checks_a_renamed_and_edited_map(repo: Path) -> None:
 
 
 def test_ci_on_main_checks_the_merged_map_then_skips(repo: Path) -> None:
-    """Goal (4): on main HEAD^1 is the base; a merged map never breaks a later run."""
+    """Goal (4): on main HEAD^1 is the base; a merged map never breaks a later run; round 3 F3: a HEAD^1 that
+    cannot be read, even deepened, fails rather than skips."""
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    assert "HEAD^1 is not in the history" in run(repo, "--ci").stdout
     branch(repo, {}, {})
     git(repo, "switch", "-q", "main")
     git(repo, "merge", "-q", "--no-ff", "--no-edit", "work")
@@ -262,8 +277,7 @@ def shallow_clone(repo: Path, commits: int, depth: int) -> Path:
     git(repo, "switch", "-q", "work")
     git(repo, "rebase", "-q", "main")
     clone = repo.parent / "clone"
-    git(repo.parent, "clone", "-q", f"--depth={depth}", "--no-single-branch", "-b", "work", f"file://{repo}",
-        str(clone))
+    git(repo.parent, "clone", "-q", f"--depth={depth}", "--no-single-branch", "-b", "work", f"file://{repo}", "clone")
     return clone
 
 
@@ -277,12 +291,10 @@ def test_ci_deepens_a_checkout_that_lacks_the_map_base(repo: Path) -> None:
 def test_nothing_printed_carries_the_token_or_the_fetch_url(repo: Path, tmp_path: Path) -> None:
     """D-7190 (f): a failed deepen fetch's git error is printed redacted."""
     clone = shallow_clone(repo, 2, 1)
-    fake = tmp_path / "bin"
-    fake.mkdir()
-    (fake / "git").write_text(f'#!/bin/sh\ncase " $* " in *" fetch "*) echo "fatal: no fetch $*" >&2; exit 128;; '
+    (tmp_path / "git").write_text(f'#!/bin/sh\ncase " $* " in *" fetch "*) echo "fatal: no fetch $*" >&2; exit 128;; '
                               f'esac\nexec {shutil.which("git")} "$@"\n')
-    (fake / "git").chmod(0o755)
-    env = {**ENV, "PATH": f"{fake}:{ENV['PATH']}", "GH_TOKEN": "fake-token-0000", "GITHUB_REPOSITORY": "ex/fake",
+    (tmp_path / "git").chmod(0o755)
+    env = {**ENV, "PATH": f"{tmp_path}:{ENV['PATH']}", "GH_TOKEN": "fake-token-0000", "GITHUB_REPOSITORY": "ex/fake",
            "GITHUB_SERVER_URL": "https://example.invalid"}
     done = run(clone, "--ci", env=env)
     out = done.stdout + done.stderr
@@ -290,49 +302,3 @@ def test_nothing_printed_carries_the_token_or_the_fetch_url(repo: Path, tmp_path
     assert "x-access-token" not in out and "example.invalid/ex/fake" not in out
 
 
-@pytest.mark.parametrize(("old", "new", "code"), [
-    ("Texts don't go out at night.", "Texts go out at night.", 1), ("Texts don’t go out.", "Texts do not go out.", 0),
-    ("A firm cannot see the phone.", "A firm can see the phone.", 1), ("Sent without a link.", "Sent with a link.", 1)])
-def test_a_dropped_contracted_negation_fails(repo: Path, old: str, new: str, code: int) -> None:
-    """Review F4: n't, cannot, none, nor and without are negations."""
-    commit(repo, {"docs/a.md": A + old + "\n"})
-    commit(repo, {"docs/a.md": A, "docs/b.md": f"# Fake notes\n{new}\n"})
-    assert check(repo, {"removed": [entry("docs/a.md", old, "docs/b.md:2")]}).returncode == code
-
-
-@pytest.mark.parametrize(("cite", "kept", "code"), [("docs/b.md:4", PLAIN, 0), ("docs/a.md:5", PLAIN, 1),
-                                                   ("docs/b.md:4", "Layout words, plain, are here.", 1)])
-def test_a_citation_may_follow_its_line_to_where_the_map_moved_it(repo: Path, cite: str, kept: str, code: int) -> None:
-    """Review F2: the crate-guide split; a citation of a listed line kept whole at its target passes."""
-    commit(repo, {"docs/d.md": "`docs/a.md:5`\n"})
-    moved = A.splitlines()[2:5]
-    commit(repo, {"docs/a.md": drop(A, *moved), "docs/d.md": f"`{cite}`\n",
-                  "docs/b.md": "# Fake notes\n" + "".join(f"{line}\n" for line in moved[:2]) + f"{kept}\n"})
-    doc = {"removed": [entry("docs/a.md", line, f"docs/b.md:{n}") for n, line in enumerate(moved, 2)]}
-    done = check(repo, doc)
-    assert done.returncode == code and (code == 0 or "docs/d.md:1 cites" in done.stdout), done.stdout
-
-
-def test_a_short_citation_takes_the_last_path_on_its_line(repo: Path) -> None:
-    """Review F3: "`docs/a.md:1`, also `:4`" cites line 4 of docs/a.md."""
-    commit(repo, {"docs/c.md": "See `docs/other.md:1` and `:3` of `docs/a.md:1`, also `:4`.\n"})
-    line = "The phone never leaves the vault."
-    commit(repo, {"docs/a.md": drop(A, line), "docs/b.md": f"# Fake notes\n{line}\n"})
-    done = check(repo, {"removed": [entry("docs/a.md", line, "docs/b.md:2")]})
-    assert done.returncode == 1 and "cites `:4`: line 4 changed" in done.stdout, done.stdout
-
-
-def test_a_whole_line_in_a_long_target_passes(repo: Path) -> None:
-    """Review F7: a line kept byte for byte needs no token test, so no 20-line cap."""
-    commit(repo, {"docs/a.md": drop(A, FACT), "docs/b.md": "# Fake notes\n" + "x\n" * 10 + f"{FACT}\n" + "x\n" * 13})
-    assert check(repo, {"removed": [entry("docs/a.md", FACT, "docs/b.md:1-25")]}).returncode == 0
-
-
-def test_an_untouched_citation_of_a_line_a_move_took_over_fails(repo: Path) -> None:
-    """Review 2 F1: only a citation new in this change may cite a moved line; an old one still sees drift."""
-    commit(repo, {"docs/b.md": "# Fake notes\nRule B: fee is $75.\n", "docs/d.md": "`docs/b.md:2`\n"})
-    rule = "Rule A: never text at night."
-    commit(repo, {"docs/a.md": A + rule + "\n"})
-    commit(repo, {"docs/a.md": A, "docs/b.md": f"# Fake notes\n{rule}\nRule B: fee is $75.\n"})
-    done = check(repo, {"removed": [entry("docs/a.md", rule, "docs/b.md:2")]})
-    assert done.returncode == 1 and "docs/d.md:1 cites `docs/b.md:2`" in done.stdout, done.stdout
