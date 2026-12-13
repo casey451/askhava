@@ -81511,7 +81511,7 @@
    "deps": [
     "T499"
    ],
-   "status": "MERGE_PENDING",
+   "status": "DONE",
    "attempts": 3,
    "slug": "brains-compact",
    "type": "docs",
@@ -81629,13 +81629,66 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 23,
      "head_sha": "4a49333a791a2e748eed0025cf4c390f0ad43293",
-     "pr": null,
-     "checks": null,
+     "pr": 2105,
+     "checks": [
+      {
+       "name": "keeper",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "gate",
+       "conclusion": null
+      },
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-13T21:39:31Z",
      "ended_at": "2026-12-13T22:15:55Z",
-     "result": "MERGE_PENDING",
+     "result": "done",
      "usage": {
       "worker": {
        "tokens": 432006,
@@ -81678,7 +81731,98 @@
     "enabled": true,
     "why": "auto-merge on #2105 (gh pr merge)",
     "head": "4a49333a791a2e748eed0025cf4c390f0ad43293"
-   }
+   },
+   "merged_sha": "334b6d80d136b4fc410a809abb0411641e3a8609",
+   "merged_at": "2026-12-13T22:28:57Z",
+   "files": [
+    "docs/brains/README.md",
+    "docs/brains/accessibility-forms.md",
+    "docs/brains/ai-intake.md",
+    "docs/brains/contractor-lead-experience.md",
+    "docs/brains/deploy-operations.md",
+    "docs/brains/email-deliverability.md",
+    "docs/decisions.md",
+    "docs/for-casey-review.md",
+    "docs/reviews/doc-maps/T513.json",
+    "kit/prompts/T016.md",
+    "kit/prompts/T018.md",
+    "kit/prompts/T025.md",
+    "kit/prompts/T026.md",
+    "kit/prompts/T027.md",
+    "kit/prompts/T028.md",
+    "kit/prompts/T029.md",
+    "kit/prompts/T030.md",
+    "kit/prompts/T041.md",
+    "kit/prompts/T044.md",
+    "kit/prompts/T045.md",
+    "kit/prompts/T053.md",
+    "kit/prompts/T055.md",
+    "kit/prompts/T072.md",
+    "kit/prompts/T081.md",
+    "kit/prompts/T082.md",
+    "kit/prompts/T083.md",
+    "kit/prompts/T093.md",
+    "kit/prompts/T094.md",
+    "kit/prompts/T096.md",
+    "kit/prompts/T101.md",
+    "kit/prompts/T102.md",
+    "kit/prompts/T107.md",
+    "kit/prompts/T115.md",
+    "kit/prompts/T117.md",
+    "kit/prompts/T122.md",
+    "kit/prompts/T123.md",
+    "kit/prompts/T129.md",
+    "kit/prompts/T131.md",
+    "kit/prompts/T132.md",
+    "kit/prompts/T133.md",
+    "kit/prompts/T134.md",
+    "kit/prompts/T137.md",
+    "kit/prompts/T141.md",
+    "kit/prompts/T147.md",
+    "kit/prompts/T149.md",
+    "kit/prompts/T155.md",
+    "kit/prompts/T161.md",
+    "kit/prompts/T165.md",
+    "kit/prompts/T167.md",
+    "kit/prompts/T176.md",
+    "kit/prompts/T178.md",
+    "kit/prompts/T182.md",
+    "kit/prompts/T185.md",
+    "kit/prompts/T186.md",
+    "kit/prompts/T193.md",
+    "kit/prompts/T196.md",
+    "kit/prompts/T198.md",
+    "kit/prompts/T200.md",
+    "kit/prompts/T201.md",
+    "kit/prompts/T202.md",
+    "kit/prompts/T207.md",
+    "kit/prompts/T208.md",
+    "kit/prompts/T215.md",
+    "kit/prompts/T218.md",
+    "kit/prompts/T224.md",
+    "kit/prompts/T248.md",
+    "kit/prompts/T261.md",
+    "kit/prompts/T268.md",
+    "kit/prompts/T294.md",
+    "kit/prompts/T299.md",
+    "kit/prompts/T313.md",
+    "kit/prompts/T329.md",
+    "kit/prompts/T360.md",
+    "kit/prompts/T375.md",
+    "kit/prompts/T379.md",
+    "kit/prompts/T388.md",
+    "kit/prompts/T392.md",
+    "kit/prompts/T468.md",
+    "kit/prompts/T469.md",
+    "kit/prompts/T470.md",
+    "kit/prompts/T490.md",
+    "kit/prompts/T495.md",
+    "kit/prompts/T496.md",
+    "kit/prompts/T593.md",
+    "kit/prompts/T659.md",
+    "kit/prompts/T730.md",
+    "kit/prompts/T737.md"
+   ]
   },
   {
    "id": "T514",
@@ -159578,7 +159722,7 @@
    ],
    "lane": "5",
    "wip_used": true,
-   "reviewed_sha": "bdfa59d6b3f41fa4d9786a68f1f6aae5ecc57bca",
+   "reviewed_sha": "aeeec1ac9a7c3b0687d4e2d0ab9ce77d4ddae2db",
    "review_lease": {
     "task": "T628",
     "session": "actions-49141824852",
@@ -159621,6 +159765,14 @@
       "Ally": "success"
      },
      "at": "2026-12-13T22:26:30Z"
+    },
+    {
+     "from": "bdfa59d6b3f41fa4d9786a68f1f6aae5ecc57bca",
+     "to": "aeeec1ac9a7c3b0687d4e2d0ab9ce77d4ddae2db",
+     "main": "334b6d80d136b4fc410a809abb0411641e3a8609",
+     "how": "runner",
+     "checks": {},
+     "at": "2026-12-13T22:29:05Z"
     }
    ],
    "update_waiting_since": null,
@@ -177483,7 +177635,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T22:28:23Z",
+ "updated_at": "2026-12-13T22:29:22Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

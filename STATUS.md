@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T22:28:23Z by runner 81dda0afae59 (actions).
+Updated 2026-12-13T22:29:22Z by runner 81dda0afae59 (actions).
 
-**Idle since 22:15Z; 875 of 983 done; week 35% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 22:28Z; 876 of 983 done; week 35% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 875 of 983 build tasks (owner gates not counted)
+- **Tasks done:** 876 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 22:15Z (no task in progress)
+- **Lane:** idle since 22:28Z (no task in progress)
 - **Week:** 35% used, 124.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:28Z, 0 min before this update
+- **Last run:** 22:29Z, 0 min before this update
 - **Keeper:** last ran 22:28Z, next wake 22:48Z
 
 ## Needs attention
@@ -24,7 +24,7 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T513 | docs/brains guides compacted, part 1: README, accessibility, | MERGE_PENDING | 4 | 36 min | 22:15Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
+| T513 | docs/brains guides compacted, part 1: README, accessibility, | done | 4 | 36 min | 22:15Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
 | T978 | Intake: carrier-only text pick provenance (W08) | MERGE_PENDING | 1 | 71 min | 21:20Z |  |
 | T508 | Crate notes compacted: intake (D-3856) | MERGE_PENDING | 2 | 74 min | 20:25Z | Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other lin |
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 1 | 2 min | 20:05Z | PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integ |
@@ -60,7 +60,7 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 ## Progress (requirements verified)
 
 **Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
-**Tasks merged (throughput only):** 875 of 983
+**Tasks merged (throughput only):** 876 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -97,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 8 of 121 done
+- stage 6: 9 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 1 of 2 done
 - stage kit: 14 of 15 done
