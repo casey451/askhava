@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T17:36:18Z by runner 028d9909dd4b (actions).
+Updated 2026-12-13T17:36:40Z by runner 5002636ac5e7 (actions).
 
-**Building: T628 in progress since 16:59Z; 872 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T513 in progress since 17:14Z; 872 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 872 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T628 claimed 16:59Z, lease until 20:31Z; lane 2: T513 claimed 17:14Z, lease until 20:30Z; lane 3: T977 claimed 16:46Z, lease until 20:12Z; lane 4: T508 claimed 16:59Z, lease until 20:36Z; lane 5: T551 claimed 17:17Z, lease until 20:34Z
+- **Lane:** lane 2: T513 claimed 17:14Z, lease until 20:30Z; lane 3: T977 claimed 16:46Z, lease until 20:12Z; lane 4: T508 claimed 16:59Z, lease until 20:36Z; lane 5: T551 claimed 17:17Z, lease until 20:34Z
 - **Week:** 32% used, 128.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:35Z, 0 min before this update
+- **Last run:** 17:36Z, 0 min before this update
 - **Keeper:** last ran 17:07Z, next wake 17:27Z
 
 ## Needs attention
@@ -16,11 +16,12 @@ Updated 2026-12-13T17:36:18Z by runner 028d9909dd4b (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
-- Strict plan check red: 16 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 32%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T628 | Crate notes compacted: server (D-3856) | QUEUED | 1 | 35 min | 17:34Z | Reviewer after the findings round (head 5002636ac5e700c68db10f8294a5bb476219b57c) ended FINDINGS: / 1. app/server/NOTES. |
 | T552 | docs/for-casey-review.md: settled items archived after the l | BLOCKED | 2 | 2 min | 17:05Z | PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json |
 | T552 | docs/for-casey-review.md: settled items archived after the l | QUEUED | 1 | 5 min | 16:59Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | done | 6 | 48 min | 15:39Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
@@ -87,11 +88,11 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T628 (lease until 2026-12-13T20:31:44Z)
+- nothing
 - lane 2: T513 (lease until 2026-12-13T20:30:28Z)
 - lane 3: T977 (lease until 2026-12-13T20:12:28Z)
 - lane 4: T508 (lease until 2026-12-13T20:36:17Z)
 - lane 5: T551 (lease until 2026-12-13T20:34:22Z)
 
 ## Last usage reading
-- {"task": "T552", "at": "2026-12-13T17:05:11Z", "cache_creation_input_tokens": 34923, "input_tokens": 18, "output_tokens": 4047, "cache_read_input_tokens": 172793}
+- {"task": "T628", "at": "2026-12-13T17:34:30Z", "cache_creation_input_tokens": 144671, "cache_read_input_tokens": 1535382, "output_tokens": 30207, "input_tokens": 96}
