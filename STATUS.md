@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T04:38:09Z by runner 4f0f641456b7 (actions).
+Updated 2026-12-13T05:15:12Z by runner 4f0f641456b7 (actions).
 
-**Idle since 04:36Z; 868 of 983 done; week 27% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 05:12Z; 869 of 983 done; week 27% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 868 of 983 build tasks (owner gates not counted)
+- **Tasks done:** 869 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 04:36Z (no task in progress)
+- **Lane:** idle since 05:12Z (no task in progress)
 - **Week:** 27% used, 142.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:37Z, 0 min before this update
+- **Last run:** 04:38Z, 36 min before this update
 - **Keeper:** last ran 04:38Z, next wake 04:58Z
 
 ## Needs attention
@@ -20,7 +20,7 @@ Updated 2026-12-13T04:38:09Z by runner 4f0f641456b7 (actions).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 2 | 27 min | 04:36Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
-| T975 | Web chat: atomic identity and code challenge lifecycle (W01– | MERGE_PENDING | 1 | 2 h 0 min | 04:04Z |  |
+| T975 | Web chat: atomic identity and code challenge lifecycle (W01– | done | 1 | 2 h 0 min | 04:04Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 1 | 24 min | 03:57Z |  |
 | T498 | Documentation efficiency audit: inventory, measure and plan  | done | 1 | 55 min | 03:06Z |  |
 | T620 | validate_tasks (harness): a named list of Phase 2 tasks may  | done | 1 | 52 min | 23:39Z |  |
@@ -29,7 +29,6 @@ Updated 2026-12-13T04:38:09Z by runner 4f0f641456b7 (actions).
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | done | 4 | 44 min | 15:46Z | review_missing on a36e7c18ccd9 (D-3728): not proven reviewed or worker-made / (b) 85cca0286b81 T125 review: P3-06 names  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | BLOCKED | 3 | 14 min | 13:14Z |  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | QUEUED | 2 | 13 min | 12:57Z |  |
-| T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | BLOCKED | 1 | 11 min | 04:49Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -37,7 +36,7 @@ Updated 2026-12-13T04:38:09Z by runner 4f0f641456b7 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
-**Tasks merged (throughput only):** 868 of 983
+**Tasks merged (throughput only):** 869 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -74,7 +73,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 1 of 121 done
+- stage 6: 2 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 1 of 2 done
 - stage kit: 14 of 15 done
