@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-13T18:37:15Z by runner 0de7bd63251b (actions).
+Updated 2026-12-13T18:38:35Z by runner 236c58cb95f2 (actions).
 
 **Building: T508 in progress since 18:07Z; 872 of 983 done; week 34% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 872 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T508 claimed 18:07Z, lease until 21:37Z; lane 4: T513 claimed 18:33Z, lease until 21:36Z; lane 5: T628 claimed 17:56Z, lease until 21:20Z
+- **Lane:** lane 2: T508 claimed 18:07Z, lease until 21:37Z; lane 4: T513 claimed 18:33Z, lease until 21:38Z; lane 5: T628 claimed 17:56Z, lease until 21:20Z
 - **Week:** 34% used, 125.5M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:36Z, 0 min before this update
+- **Last run:** 18:37Z, 0 min before this update
 - **Keeper:** last ran 18:32Z, next wake 18:52Z
 
 ## Needs attention
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
-- Strict plan check red: 16 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 32%; regenerate
+- Strict plan check red: 17 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -93,7 +93,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T508 (lease until 2026-12-13T21:37:15Z)
-- lane 4: T513 (lease until 2026-12-13T21:36:04Z)
+- lane 4: T513 (lease until 2026-12-13T21:38:35Z)
 - lane 5: T628 (lease until 2026-12-13T21:20:14Z)
 
 ## Last usage reading
