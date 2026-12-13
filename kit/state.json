@@ -79967,6 +79967,11 @@
      "at": "2026-12-13T14:53:47Z",
      "attempt": 6,
      "note": "prehandin; done: draft applied, limits in docstring, lock, D-7185, committed f27c3fa; next: prehandin; tests: 95 pass (compaction+lock), 85 ci_workflow; turns: 14"
+    },
+    {
+     "at": "2026-12-13T14:55:55Z",
+     "attempt": 6,
+     "note": "worker returned; done: T499 committed f27c3fa; next: suites then reviewer; tests: pytest 95 pass; turns: 1"
     }
    ],
    "last_failure": "Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS:\nF1: scripts/check_doc_compaction.py:159 schema_problems only checks that base is a string. A symbolic base (origin/main, main, HEAD, HEAD~N) passes on the branch (merge base equals it) but after merge a --ci run on main fails with \"base is not an ancestor of HEAD^1\". Fix: require base to match ^[0-9a-f]{40}$ and add a test for a symbolic base.\nF2: a misspelled path in the map (files or entries, e.g. app/jobs/CLAUD.md, existing neither at base nor now) passes silently and disables the cited-line check for the file meant. blob() at line 91 returns None for every git cat-file failure, so a git error reads as file absent. Fix: in check_map report a problem for each path the map names that exists neither at the base nor now, add a test; optionally make blob tell path-absent from other git errors.\nre-queued after plan fix D-7190: D-7190 (#2086, acf1d45): all three attempts' review findings in the goal; fresh start\nre-queued after plan fix D-7196: D-7196 (#2088, 061d83a): reviewed draft in docs/handoff/drafts/IMPL-T499; apply it, rerun checks, hand in\nre-queued after plan fix D-7202: D-7202 (#2090): refreshed reviewed draft and stated scope",
@@ -175938,7 +175943,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T14:53:48Z",
+ "updated_at": "2026-12-13T14:55:55Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
