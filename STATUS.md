@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T21:39:44Z by runner b3c51647b5ea (actions).
+Updated 2026-12-13T21:40:41Z by runner b3c51647b5ea (actions).
 
-**Idle since 21:20Z; 875 of 983 done; week 35% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T513 in progress since 21:39Z; 875 of 983 done; week 35% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 875 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 21:20Z (no task in progress)
-- **Week:** 35% used, 123.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:25Z, 13 min before this update
+- **Lane:** lane 3: T513 claimed 21:39Z, lease until 00:39Z
+- **Week:** 35% used, 124.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 21:25Z, 14 min before this update
 - **Keeper:** last ran 21:25Z, next wake 21:45Z
 
 ## Needs attention
@@ -87,7 +87,7 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-13T20:06:49Z (week)): week: 70.3M used, 123.7M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-27T09:04:42Z.
+- Pacing (session_reading 2026-12-13T21:23:53Z (week)): week: 70.0M used, 124.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-27T10:45:50Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -103,6 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 3: T513 (lease until 2026-12-14T00:39:31Z)
 
 ## Last usage reading
 - {"task": "T978", "at": "2026-12-13T21:20:34Z", "cache_creation_input_tokens": 128244, "input_tokens": 144, "cache_read_input_tokens": 3887249, "output_tokens": 30983}
