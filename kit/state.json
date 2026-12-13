@@ -79948,7 +79948,7 @@
     "T828",
     "T836"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 5,
    "slug": "doc-compaction-tools",
    "type": "harness",
@@ -79994,7 +79994,7 @@
      "note": "T499 review: tests pass, probing number token after mixed-case names"
     }
    ],
-   "last_failure": "Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS:\nF1: scripts/check_doc_compaction.py:159 schema_problems only checks that base is a string. A symbolic base (origin/main, main, HEAD, HEAD~N) passes on the branch (merge base equals it) but after merge a --ci run on main fails with \"base is not an ancestor of HEAD^1\". Fix: require base to match ^[0-9a-f]{40}$ and add a test for a symbolic base.\nF2: a misspelled path in the map (files or entries, e.g. app/jobs/CLAUD.md, existing neither at base nor now) passes silently and disables the cited-line check for the file meant. blob() at line 91 returns None for every git cat-file failure, so a git error reads as file absent. Fix: in check_map report a problem for each path the map names that exists neither at the base nor now, add a test; optionally make blob tell path-absent from other git errors.\nre-queued after plan fix D-7190: D-7190 (#2086, acf1d45): all three attempts' review findings in the goal; fresh start\nre-queued after plan fix D-7196: D-7196 (#2088, 061d83a): reviewed draft in docs/handoff/drafts/IMPL-T499; apply it, rerun checks, hand in",
+   "last_failure": "Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS:\nF1: scripts/check_doc_compaction.py:159 schema_problems only checks that base is a string. A symbolic base (origin/main, main, HEAD, HEAD~N) passes on the branch (merge base equals it) but after merge a --ci run on main fails with \"base is not an ancestor of HEAD^1\". Fix: require base to match ^[0-9a-f]{40}$ and add a test for a symbolic base.\nF2: a misspelled path in the map (files or entries, e.g. app/jobs/CLAUD.md, existing neither at base nor now) passes silently and disables the cited-line check for the file meant. blob() at line 91 returns None for every git cat-file failure, so a git error reads as file absent. Fix: in check_map report a problem for each path the map names that exists neither at the base nor now, add a test; optionally make blob tell path-absent from other git errors.\nre-queued after plan fix D-7190: D-7190 (#2086, acf1d45): all three attempts' review findings in the goal; fresh start\nre-queued after plan fix D-7196: D-7196 (#2088, 061d83a): reviewed draft in docs/handoff/drafts/IMPL-T499; apply it, rerun checks, hand in\nre-queued after plan fix D-7202: D-7202 (#2090): refreshed reviewed draft and stated scope",
    "history": [
     {
      "attempt": 1,
@@ -80117,7 +80117,7 @@
      "wip_skipped": "84ddb8636544 changes .github"
     }
    ],
-   "reason": "Reviewer after the findings round (head 84ddb8636544f31030cabfd47658625f86c95124) FINDINGS:\nF1: scripts/check_doc_compaction.py:56 and :214: the lookbehind (?<![A-Z]-) only works when the ID pattern on line 54 caught the ID; with no word boundary before the capital (PostgreSQL-16, iOS-17, macOS-14) the number is in no token. Counterexample: docs/a.md \"Runs on PostgreSQL-16 only.\" moved to docs/b.md:2 as \"Runs on PostgreSQL-15 only.\" prints ok, exit 0. Fix: drop a number match only when its span lies inside an ID match from line 54, as done for paths; add a PostgreSQL-16 to PostgreSQL-15 test.\nF2: scripts/check_doc_compaction.py:227: keyword tokens (never/not/no/only/before/after) are still extracted from inside paths; found() rejects them because a / sits beside them. \"Read docs/spec/before-launch.md first.\" reworded to \"First read docs/spec/before-launch.md.\" fails with ['before']. Fix: apply the same in-path span filter to keyword matches.\nF3: scripts/check_doc_compaction.py:381 and :393-396: on main, when HEAD^1 cannot be read, ci_base returns None and the step prints \"no map changed; skipped\" and exits 0 (a missing result counted as passed). Fix: deepen history, then fail with an error instead of skipping.\nNote: line budget is at the 800 cap (owned lines 800); fixes need compaction elsewhere.",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-12-13T06:00:20Z",
@@ -80144,6 +80144,19 @@
      "plan_head": "061d83a735795e72e87cc3099ed6069ec50162c0",
      "plan_then": "58c8476fb0aa02eefc1d3f63da456fb63c4053f2948e57719039cf20df8a1dd5",
      "plan_now": "bb0e3854b9106845ce987e661c0f4a2383e6dd1216b255bcf080159537d7faed"
+    },
+    {
+     "at": "2026-12-13T12:38:35Z",
+     "reason": "D-7202 (#2090): refreshed reviewed draft and stated scope",
+     "by": "manual-6afeab3ebf2e",
+     "was": "Reviewer after the findings round (head 84ddb8636544f31030cabfd47658625f86c95124) FINDINGS:\nF1: scripts/check_doc_compaction.py:56 and :214: the lookbehind (?<![A-Z]-) only works when the ID pattern on line 54 caught the ID; with no word boundary before the capital (PostgreSQL-16, iOS-17, macOS-14) the number is in no token. Counterexample: docs/a.md \"Runs on PostgreSQL-16 only.\" moved to docs/b.md:2 as \"Runs on PostgreSQL-15 only.\" prints ok, exit 0. Fix: drop a number match only when its span lies inside an ID match from line 54, as done for paths; add a PostgreSQL-16 to PostgreSQL-15 test.\nF2: scripts/check_doc_compaction.py:227: keyword tokens (never/not/no/only/before/after) are still extracted from inside paths; found() rejects them because a / sits beside them. \"Read docs/spec/before-launch.md first.\" reworded to \"First read docs/spec/before-launch.md.\" fails with ['before']. Fix: apply the same in-path span filter to keyword matches.\nF3: scripts/check_doc_compaction.py:381 and :393-396: on main, when HEAD^1 cannot be read, ci_base returns None and the step prints \"no map changed; skipped\" and exits 0 (a missing result counted as passed). Fix: deepen history, then fail with an error instead of skipping.\nNote: line budget is at the 800 cap (owned lines 800); fixes need compaction elsewhere.",
+     "attempts": 5,
+     "plan_fix": "D-7202",
+     "plan_since": "2026-12-13T09:21:14Z",
+     "plan_base": "061d83a735795e72e87cc3099ed6069ec50162c0",
+     "plan_head": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2",
+     "plan_then": "bb0e3854b9106845ce987e661c0f4a2383e6dd1216b255bcf080159537d7faed",
+     "plan_now": "06accf39e6df848169e9d4f66052dea67fd62750ac4c416d63b26d2e9f5c062b"
     }
    ]
   },
@@ -175904,7 +175917,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T12:17:55Z",
+ "updated_at": "2026-12-13T12:38:35Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -176002,8 +176015,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "061d83a735795e72e87cc3099ed6069ec50162c0",
- "starter": "actions",
+ "runner_sha": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "66cf7a7334329d2b479d3c1c2f31bca011c45300",

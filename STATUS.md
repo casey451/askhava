@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T12:17:55Z by runner 061d83a73579 (actions).
+Updated 2026-12-13T12:38:35Z by runner e68d31392f4f (manual).
 
 **Idle since 12:15Z; 871 of 983 done; week 31% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,19 +8,14 @@ Updated 2026-12-13T12:17:55Z by runner 061d83a73579 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 12:15Z (no task in progress)
 - **Week:** 31% used, 136.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:17Z, 0 min before this update
+- **Last run:** 12:18Z, 19 min before this update
 - **Keeper:** last ran 12:17Z, next wake 12:37Z
 
 ## Needs attention
-- BLOCKED T499: Reviewer after the findings round (head 84ddb8636544f31030cabfd47658625f86c95124) FINDINGS:
-F1: scripts/check_doc_compaction.py:56 and :214: the lookbehind (?<![A-Z]-) only works when the ID pattern on line 54 caught the ID; with no word boundary before the capital (PostgreSQL-16, iOS-17, macOS-14) the number is in no token. Counterexample: docs/a.md "Runs on PostgreSQL-16 only." moved to docs/b.md:2 as "Runs on PostgreSQL-15 only." prints ok, exit 0. Fix: drop a number match only when its span lies inside an ID match from line 54, as done for paths; add a PostgreSQL-16 to PostgreSQL-15 test.
-F2: scripts/check_doc_compaction.py:227: keyword tokens (never/not/no/only/before/after) are still extracted from inside paths; found() rejects them because a / sits beside them. "Read docs/spec/before-launch.md first." reworded to "First read docs/spec/before-launch.md." fails with ['before']. Fix: apply the same in-path span filter to keyword matches.
-F3: scripts/check_doc_compaction.py:381 and :393-396: on main, when HEAD^1 cannot be read, ci_base returns None and the step prints "no map changed; skipped" and exits 0 (a missing result counted as passed). Fix: deepen history, then fail with an error instead of skipping.
-Note: line budget is at the 800 cap (owned lines 800); fixes need compaction elsewhere.
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T977 (since 2026-12-13T12:15:55Z, no attempt used; a plan change fixes it): T977: dependency T980 is DONE but its owned file tests/integration/tests/webchat_w06_field_limits.rs is not on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+81 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+83 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -47,7 +42,7 @@ Note: line budget is at the 800 cap (owned lines 800); fixes need compaction els
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
+**Requirements verified:** 480 of 736 (65.2%) · partial 249 · unstarted 7
 **Tasks merged (throughput only):** 871 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -56,14 +51,14 @@ Note: line budget is at the 800 cap (owned lines 800); fixes need compaction els
 | ai | 14 | 12 | 3 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
+| consent | 26 | 9 | 0 | 35 |
 | fees | 23 | 29 | 0 | 52 |
-| intake | 24 | 20 | 0 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
+| intake | 21 | 23 | 0 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 32 | 13 | 0 | 45 |
-| ops-recovery | 31 | 22 | 1 | 54 |
+| messaging | 31 | 14 | 0 | 45 |
+| ops-recovery | 30 | 23 | 1 | 54 |
 | privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 32 | 24 | 0 | 56 |
@@ -71,7 +66,7 @@ Note: line budget is at the 800 cap (owned lines 800); fixes need compaction els
 | security | 27 | 26 | 2 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 30 | 0 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| wording | 29 | 3 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
