@@ -1,17 +1,18 @@
 # Ask Hava build status
 
-Updated 2026-12-13T17:04:34Z by runner e7a7253a75e9 (actions).
+Updated 2026-12-13T17:05:12Z by runner e7a7253a75e9 (actions).
 
 **Building: T628 in progress since 16:59Z; 872 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 872 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T628 claimed 16:59Z, lease until 19:59Z; lane 3: T977 claimed 16:46Z, lease until 19:48Z; lane 4: T508 claimed 16:59Z, lease until 19:59Z; lane 5: T552 claimed 17:02Z, lease until 20:04Z
+- **Lane:** lane 1: T628 claimed 16:59Z, lease until 19:59Z; lane 3: T977 claimed 16:46Z, lease until 19:48Z; lane 4: T508 claimed 16:59Z, lease until 19:59Z
 - **Week:** 32% used, 128.5M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 17:04Z, 0 min before this update
 - **Keeper:** last ran 17:02Z, next wake 17:22Z
 
 ## Needs attention
+- BLOCKED T552: plan gap reported: PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json:41539, docs/handoff/drafts/GROK-PF5/FABLE-RULINGS.md:75) and :3785 (docs/handoff/drafts/CI-SPEED/CI-SPEED-findings.md:120) sit inside the second-to-last section (line 3769, Texting registration plan); the last section (3918) must stay. Nothing is movable. Reviewer confirmed at head e7a7253a75e928a6496a9db69635a4e06eeb64e7.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T552 --plan-fix D-### --reason "..."` (D-2859)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
@@ -20,7 +21,8 @@ Updated 2026-12-13T17:04:34Z by runner e7a7253a75e9 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T552 | docs/for-casey-review.md: settled items archived after the l | QUEUED | 1 | 5 min | 16:59Z | Worker moved nothing: docs/for-casey-review.md is now cited at :3795 (kit/prompts/T237.md:100, T578.md:9 and :69, kit/ta |
+| T552 | docs/for-casey-review.md: settled items archived after the l | BLOCKED | 2 | 2 min | 17:05Z | PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json |
+| T552 | docs/for-casey-review.md: settled items archived after the l | QUEUED | 1 | 5 min | 16:59Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | done | 6 | 48 min | 15:39Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
 | T977 | Web chat: registered opaque attribution only (W07) | check_failed | 1 | 92 min | 15:38Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T980 | Web chat: bounded form fields and transcript (W06) | done | 2 | 59 min | 10:50Z | Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS: / 1. app/site/src/chat.rs:558-559 box |
@@ -35,7 +37,6 @@ Updated 2026-12-13T17:04:34Z by runner e7a7253a75e9 (actions).
 | T498 | Documentation efficiency audit: inventory, measure and plan  | done | 1 | 55 min | 03:06Z |  |
 | T620 | validate_tasks (harness): a named list of Phase 2 tasks may  | done | 1 | 52 min | 23:39Z |  |
 | T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | proof_missing | 2 | 62 min | 18:16Z | runner smoke red on 212ab420a3d7 (bash scripts/smoke.sh, D-3530): / test td_ai_32_a_bad_field_keeps_the_values ... ok /  |
-| T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | QUEUED | 1 | 53 min | 17:04Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -89,7 +90,6 @@ A requirement is verified only when every task naming it merged green, every tes
 - T628 (lease until 2026-12-13T19:59:09Z)
 - lane 3: T977 (lease until 2026-12-13T19:48:51Z)
 - lane 4: T508 (lease until 2026-12-13T19:59:45Z)
-- lane 5: T552 (lease until 2026-12-13T20:04:34Z)
 
 ## Last usage reading
-- {"task": "T552", "at": "2026-12-13T16:59:22Z", "output_tokens": 15054, "input_tokens": 60, "cache_read_input_tokens": 992220, "cache_creation_input_tokens": 69951}
+- {"task": "T552", "at": "2026-12-13T17:05:11Z", "cache_creation_input_tokens": 34923, "input_tokens": 18, "output_tokens": 4047, "cache_read_input_tokens": 172793}

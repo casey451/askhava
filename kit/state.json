@@ -86831,8 +86831,8 @@
    "deps": [
     "T499"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "BLOCKED",
+   "attempts": 2,
    "slug": "for-casey-archive",
    "type": "docs",
    "stage": "6",
@@ -86845,7 +86845,7 @@
     7211,
     7212
    ],
-   "last_failure": "Worker moved nothing: docs/for-casey-review.md is now cited at :3795 (kit/prompts/T237.md:100, T578.md:9 and :69, kit/tasks.json:41539, GROK-PF5/FABLE-RULINGS.md:75), inside the Texting registration plan section; only that section and the last section follow it, so no section can move (reviewer confirmed this, head 66f246e9c2). Plan fix needed. Reviewer findings: D-7209 cites D-7208, which is not on main; the citation list omits FABLE-RULINGS.md:75 and CI-SPEED-findings.md:120 (:3785).",
+   "last_failure": "PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json:41539, docs/handoff/drafts/GROK-PF5/FABLE-RULINGS.md:75) and :3785 (docs/handoff/drafts/CI-SPEED/CI-SPEED-findings.md:120) sit inside the second-to-last section (line 3769, Texting registration plan); the last section (3918) must stay. Nothing is movable. Reviewer confirmed at head e7a7253a75e928a6496a9db69635a4e06eeb64e7.",
    "history": [
     {
      "attempt": 1,
@@ -86869,12 +86869,32 @@
        "turns": 9
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 8,
+     "head_sha": "e7a7253a75e928a6496a9db69635a4e06eeb64e7",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-13T17:02:34Z",
+     "ended_at": "2026-12-13T17:05:11Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 105888,
+       "turns": 4
+      },
+      "reviewer": {
+       "tokens": 105893,
+       "turns": 5
+      }
+     }
     }
    ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": ""
-   }
+   "reason": "plan gap reported: PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json:41539, docs/handoff/drafts/GROK-PF5/FABLE-RULINGS.md:75) and :3785 (docs/handoff/drafts/CI-SPEED/CI-SPEED-findings.md:120) sit inside the second-to-last section (line 3769, Texting registration plan); the last section (3918) must stay. Nothing is movable. Reviewer confirmed at head e7a7253a75e928a6496a9db69635a4e06eeb64e7.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T552 --plan-fix D-### --reason \"...\"` (D-2859)"
   },
   {
    "id": "T540",
@@ -165265,11 +165285,11 @@
  "usage": {
   "last_reading": {
    "task": "T552",
-   "at": "2026-12-13T16:59:22Z",
-   "output_tokens": 15054,
-   "input_tokens": 60,
-   "cache_read_input_tokens": 992220,
-   "cache_creation_input_tokens": 69951
+   "at": "2026-12-13T17:05:11Z",
+   "cache_creation_input_tokens": 34923,
+   "input_tokens": 18,
+   "output_tokens": 4047,
+   "cache_read_input_tokens": 172793
   },
   "source": "session_reading 2026-12-13T17:01:44Z (week)",
   "by_task": {
@@ -176183,15 +176203,15 @@
     "estimated_bytes": 40203,
     "estimated_tokens": 46961,
     "usage_counting": "message_id",
-    "output_tokens": 15054,
-    "input_tokens": 60,
-    "cache_read_input_tokens": 992220,
-    "cache_creation_input_tokens": 69951,
-    "worker_tokens": 858040,
-    "worker_turns": 22,
-    "reviewer_tokens": 219245,
-    "reviewer_turns": 9,
-    "last_model": "claude-sonnet-5-5"
+    "output_tokens": 19101,
+    "input_tokens": 78,
+    "cache_read_input_tokens": 1165013,
+    "cache_creation_input_tokens": 104874,
+    "worker_tokens": 963928,
+    "worker_turns": 26,
+    "reviewer_tokens": 325138,
+    "reviewer_turns": 14,
+    "last_model": "claude-opus-5-5"
    },
    "T628": {
     "estimated_bytes": 179263,
@@ -176205,11 +176225,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-13T16:59:22Z",
-    "tokens": 184287
+    "tokens": 240554
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 18860173
+    "tokens": 18916440
    }
   },
   "session_reading": {
@@ -176220,7 +176240,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T17:04:34Z",
+ "updated_at": "2026-12-13T17:05:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
