@@ -1,21 +1,21 @@
 # Brain: AI intake with the Claude API
 
-- **Purpose:** how Ask Hava should call the Claude API to read a homeowner's request and word its questions and job card, how to treat what comes back, and where the current plan meets or misses Anthropic's documentation and the published guidance on LLM security and classification.
+- **Purpose:** how Laftly calls the Claude API to read a homeowner's request and word its questions and job card, how to treat the reply, and where the plan meets or misses Anthropic's documentation and published guidance on LLM security and classification.
 - **Who reads it:** any session building or reviewing the `ai` crate (the adapter, the schemas, the deterministic stand-in), the `intake` conversation (reading, trade matching, the question bank, photo asks), the `privacy` scrubber and inbound reader, `quotes` (AI quote summary, note screening), and any task whose prompt touches AI-*, INT-020, INT-021, INT-026, INT-039 to INT-041, INT-044 to INT-046, PRIV-014, PRIV-026, PRIV-029, PICK-003, PICK-052 or CARD-013.
 - **How to use it:** read the section for your task, run the review checklist (section 15) before you open the PR, and cite the source tag (`[N#]`, list in section 16) when you rely on a rule.
 - **Last verified:** 2026-10-29.
-- **It never overrides `docs/spec/` or `docs/architecture.md`.** If this file and the spec disagree, build the spec, and report the disagreement in your task report (and `docs/decisions.md` if your task owns that file). Tags: `[inferred]` = not backed by a primary source; reasoning only.
+- **Never above the spec** ([README](README.md)). Tags: `[inferred]` = not backed by a primary source; reasoning only.
 
 ## 1. The contract the plan fixes
 
-The plan treats the model as a narrow, replaceable reader that sits behind plain code on both sides. In one line: scrubbed text in, schema-checked fields and checked words out, no tools, no decisions.
+The model is a narrow, replaceable reader behind plain code on both sides. In one line: scrubbed text in, schema-checked fields and checked words out, no tools, no decisions.
 
 - **What goes in.** Only `ScrubbedText`, a type only `privacy` can build (AI-004, architecture section 8). The scrubber (AI-002, AI-003, AI-020) removes stated names, the vault name, 7+ digit runs (also spelled out in English or Spanish), street numbers, emails, links and handles, after NFKC normalization and removal of Unicode format characters. Quote text from businesses is scrubbed too (AI-002). The name-and-address answer never reaches the AI (INT-027). No web-chat text is sent before its phone code is verified (AI-021). Photos go only after zero retention and the AI-018 photo sentence (AI-016, CARD-013), and always after metadata is stripped (PRIV-014).
 - **What comes out.** Fixed fields (AI-010: trade, job type, emergency, urgent, language, major, missing info) and, inside AI-019, four kinds of words: a reworded next bank question, one follow-up the expert brief allows, the job card and project file, and the INT-046 image prompt. Everything fails closed: a schema failure is discarded (AI-005), a word check failure falls back to the template or her own scrubbed words (AI-019, AI-021).
 - **What it never does.** No tools; nothing it returns is executed; it never moves money, releases details, chooses recipients or judges safety (AI-006). Its emergency and urgent fields are recorded only; the INT-002 keyword match alone sends the 911 text (INT-026). Gas words override its handyman reading (AI-012). Keyword rules give an independent second opinion on trade and job type (AI-011, INT-040). It never guesses a license class (AI-017).
 - **When it runs at all.** Stand-in during the build (AI-009); real model only from the Railway test project on fake data in Phase 2 (AI-008); in live only after zero retention, or before it only with the owner switch on, the provider's terms recorded and the privacy policy matching (AI-008, AI-018). Summaries of quotes stay off at launch (PICK-003).
 
-These choices match the authorities closely. OWASP's prompt-injection entry asks for least privilege with "extended functions in code, not through the model", deterministic code that validates output formats, and human approval for high-risk actions [N20]; its excessive-agency entry asks for "authorization in downstream systems rather than relying on an LLM to decide if an action is allowed" [N23]. Willison's "lethal trifecta" is private data plus untrusted content plus a way to communicate out; he says the only safe course is to avoid the combination [N29]. Ask Hava's AI holds no private data (scrubbed input), and its only outward channel is words that pass code checks into fixed slots, so two legs are cut [inferred from N29].
+The authorities agree. OWASP's prompt-injection entry asks for least privilege with "extended functions in code, not through the model", deterministic code that validates output formats, and human approval for high-risk actions [N20]; its excessive-agency entry asks for "authorization in downstream systems rather than relying on an LLM to decide if an action is allowed" [N23]. Willison's "lethal trifecta" is private data plus untrusted content plus a way to communicate out; he says the only safe course is to avoid the combination [N29]. Laftly's AI holds no private data (scrubbed input), and its only outward channel is words that pass code checks into fixed slots, so two legs are cut [inferred from N29].
 
 ## 2. Calling the API: the request shape
 
@@ -42,7 +42,7 @@ OWASP: "Treat the model as any other user, adopting a zero-trust approach", enco
 
 ## 4. Prompt injection: homeowner text, quote text and photos
 
-- **No filter catches every injection.** OWASP says prevention measures only reduce impact [N20]. Willison is "generally skeptical about attempts to use AI to filter and catch prompt injection attacks" because "it's impossible to reliably predict the shape of every potential attack" [N28]. So the plan's defence is to limit what a successful injection can change, and AI-007 tests that, which is the right shape [N20 item 7, "adversarial testing"].
+- **No filter catches every injection.** OWASP says prevention measures only reduce impact [N20]. Willison is "generally skeptical about attempts to use AI to filter and catch prompt injection attacks" because "it's impossible to reliably predict the shape of every potential attack" [N28]. So the plan limits what a successful injection can change and AI-007 tests that: the right shape [N20 item 7, "adversarial testing"].
 - **What an injection could still reach**, and the guard:
   - A wrong trade or job type: the keyword second opinion (AI-011), disagreement asking her (INT-040), and her approval of the card (INT-041).
   - A contact detail, link or off-platform push in a card or question: CARD-008, the URL ban (AI-021), PICK-052 for notes.
@@ -59,7 +59,7 @@ OWASP: "Treat the model as any other user, adopting a zero-trust approach", enco
 
 From Anthropic's error reference [N2] and rate-limit page [N3]:
 
-| Response | Meaning | Ask Hava action |
+| Response | Meaning | Laftly action |
 |---|---|---|
 | 400 `invalid_request_error` | Bad request, unsupported schema feature, or a spend limit reached | No retry; alert; AI-off path |
 | 401, 403 | Key problem | No retry; critical alert; AI-off path |
@@ -71,9 +71,9 @@ From Anthropic's error reference [N2] and rate-limit page [N3]:
 | 200 with `refusal` or `max_tokens` | Billed, output may not fit the schema [N1] | Discard; AI-off path for this step |
 
 - Keep the `request-id` header with each AI call stat (no text), since support asks for it [N2].
-- Anthropic's SDKs retry twice by default with backoff [N2]; Ask Hava calls the API through reqwest (BUILD_BRIEF.md:112), so it must do this itself.
+- Anthropic's SDKs retry twice by default with backoff [N2]; Laftly calls the API through reqwest (BUILD_BRIEF.md:112), so it must do this itself.
 - OWASP asks for timeouts and graceful degradation under load [N24].
-- **Where the plan stands.** INT-021 holds the request ("we have your message" once) and retries the reading every 30 minutes. AI-008 already defines a complete AI-off path: keyword rules, fixed questions, cards from fields and her words. Holding an urgent request for 30 minutes when that path exists is a worse outcome than using it [inferred]. Proposal 4.
+- **Where the plan stands.** INT-021 holds the request ("we have your message" once) and retries the reading every 30 minutes. AI-008 already defines a complete AI-off path: keyword rules, fixed questions, cards from fields and her words. Holding an urgent request 30 minutes when that path exists is worse than using it [inferred]. Proposal 4.
 
 ## 6. Cost and volume
 
@@ -190,7 +190,7 @@ The Usage Policy fetched on 2026-10-29 (showing an effective date of November 12
 
 ## 16. Sources and why they are authoritative
 
-Anthropic is the provider; its documentation defines what the Claude API does and its terms bind Ask Hava (N1 to N19). `docs.claude.com` links now redirect to `platform.claude.com`. OWASP's GenAI project publishes the industry list of LLM application risks (N20 to N25). NIST is the US standards agency (N26, N27). Willison is the developer who named prompt injection and writes about it continuously (N28, N29). N30 to N32 are research papers on calibration and abstention (N32 peer-reviewed at ICML 2017; N30 and N31 as arXiv records). N33 is the Unicode standard.
+Anthropic, the provider: its docs define the Claude API and its terms bind Laftly (N1 to N19); `docs.claude.com` links redirect to `platform.claude.com`. OWASP's GenAI project: the industry list of LLM application risks (N20 to N25). NIST, the US standards agency (N26, N27). Willison, who named prompt injection and writes on it often (N28, N29). N30 to N32: research papers on calibration and abstention (N32 peer-reviewed at ICML 2017; N30 and N31 arXiv records). N33: the Unicode standard.
 
 - [N1] Structured outputs: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
 - [N2] Errors: https://platform.claude.com/docs/en/api/errors
