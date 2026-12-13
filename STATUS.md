@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T17:15:56Z by runner 1d5a90fd038a (actions).
+Updated 2026-12-13T17:16:48Z by runner 3682efac0460 (actions).
 
 **Building: T628 in progress since 16:59Z; 872 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 872 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T628 claimed 16:59Z, lease until 20:15Z; lane 2: T513 claimed 17:14Z, lease until 20:14Z; lane 3: T977 claimed 16:46Z, lease until 20:12Z; lane 4: T508 claimed 16:59Z, lease until 20:11Z
+- **Lane:** lane 1: T628 claimed 16:59Z, lease until 20:15Z; lane 2: T513 claimed 17:14Z, lease until 20:14Z; lane 3: T977 claimed 16:46Z, lease until 20:12Z; lane 4: T508 claimed 16:59Z, lease until 20:16Z
 - **Week:** 32% used, 128.5M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:15Z, 0 min before this update
+- **Last run:** 17:16Z, 0 min before this update
 - **Keeper:** last ran 17:07Z, next wake 17:27Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-13T17:15:56Z by runner 1d5a90fd038a (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
-- Strict plan check red: 16 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - T628 (lease until 2026-12-13T20:15:55Z)
 - lane 2: T513 (lease until 2026-12-13T20:14:57Z)
 - lane 3: T977 (lease until 2026-12-13T20:12:28Z)
-- lane 4: T508 (lease until 2026-12-13T20:11:34Z)
+- lane 4: T508 (lease until 2026-12-13T20:16:48Z)
 
 ## Last usage reading
 - {"task": "T552", "at": "2026-12-13T17:05:11Z", "cache_creation_input_tokens": 34923, "input_tokens": 18, "output_tokens": 4047, "cache_read_input_tokens": 172793}
