@@ -18129,3 +18129,4 @@
 - 2026-12-13T09:09:24Z runner 061d83a73579 (manual): {"T499": "BLOCKED -> QUEUED"}
 - 2026-12-13T09:17:45Z runner c30cb309bc08 (actions): {}
 - 2026-12-13T09:20:36Z runner c30cb309bc08 (actions): {}
+- 2026-12-13T09:21:30Z runner 061d83a73579 (actions): {"T499": "QUEUED -> IN_PROGRESS"}; T499 estimated 467k tokens (calibrated); week has 135.4M left (no five-hour budget, D-3056) after 622k still running in another lane (session_reading 2026-12-13T08:55:52Z (week)); claimed
