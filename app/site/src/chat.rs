@@ -547,10 +547,28 @@ fn recent_said(said: &str) -> Vec<Said> {
     kept.into()
 }
 
-/// D-6342 (W06), WEB-006: whether her words fit, by UTF-8 bytes first (so counting is bounded),
-/// then Unicode scalar values; checked before any scrub, database or provider work.
+/// D-6342 (W06), WEB-006, D-7199: whether her words fit, by raw UTF-8 bytes first (so counting
+/// is bounded), then Unicode scalar values other than `\r`, as the box's `maxlength` counts a
+/// line break the browser sends as CRLF; checked before any scrub, database or provider work.
 fn words_fit(words: &str) -> bool {
-    words.len() <= WORDS_MAX_BYTES && words.chars().count() <= WORDS_MAX_CHARS
+    words.len() <= WORDS_MAX_BYTES && box_chars(words) <= WORDS_MAX_CHARS
+}
+
+/// D-7199: her words' length as the box counts it: a CRLF line break is one character.
+fn box_chars(words: &str) -> usize {
+    words.chars().filter(|&c| c != '\r').count()
+}
+
+/// D-7199, A11Y-030: her first [`WORDS_MAX_CHARS`] as the box counts them (CR not counted).
+fn box_first(words: &str) -> String {
+    let mut counted = 0;
+    words
+        .chars()
+        .take_while(|&c| {
+            counted += usize::from(c != '\r');
+            counted <= WORDS_MAX_CHARS
+        })
+        .collect()
 }
 
 /// D-6342 (W06), SEC-042: whether every one-line field is within [`FIELD_MAX_BYTES`]; a longer
@@ -643,7 +661,7 @@ async fn post<C: ChatKeys>(
 fn refill(form: &Posted, ask: Ask, notice: Option<Notice>) -> String {
     let message_step = !matches!(form.step.as_str(), "number" | "code");
     if message_step && ask == Ask::Message && notice.is_some_and(|n| n.1) {
-        form.words.chars().take(WORDS_MAX_CHARS).collect()
+        box_first(&form.words)
     } else {
         String::new()
     }
@@ -1201,7 +1219,7 @@ impl<C: ChatKeys> Chat<C> {
     /// database or provider work: the error, and her first [`WORDS_MAX_CHARS`] back in the box,
     /// escaped. Nothing is stored, logged or added to `said`; she must send again.
     async fn too_long(&self, turn: Turn, words: &str) -> Response {
-        let words = words.chars().take(WORDS_MAX_CHARS).collect();
+        let words = box_first(words);
         let state = (String::new(), false);
         self.render_page(turn, (Ask::Message, Some(TOO_LONG)), words, state)
             .await
@@ -1748,8 +1766,8 @@ mod replay_boundary {
 #[cfg(test)]
 mod field_limits {
     use super::{
-        FIELD_MAX_BYTES, MAX_SAID, Posted, SAID_LINE_MAX_CHARS, WORDS_MAX_CHARS, fields_fit,
-        recent_said, words_fit,
+        FIELD_MAX_BYTES, MAX_SAID, Posted, SAID_LINE_MAX_CHARS, WORDS_MAX_CHARS, box_first,
+        fields_fit, recent_said, words_fit,
     };
 
     /// D-6342 (W06): 1,000 characters fit and 1,001 do not, for ASCII and four-byte Unicode.
@@ -1767,6 +1785,21 @@ mod field_limits {
         }
         assert!(words_fit(""));
         assert!(!words_fit(&"a".repeat(4 * WORDS_MAX_CHARS + 1)));
+    }
+
+    /// D-7199: a CRLF line break counts as one character, as the box's `maxlength` counts it.
+    #[test]
+    fn crlf_counts_as_one_character() {
+        let crlf = format!("{}\r\n{}", "a".repeat(499), "a".repeat(499));
+        assert!(words_fit(&crlf), "998 a and one CRLF fit");
+        assert!(!words_fit(&"a".repeat(WORDS_MAX_CHARS + 1)), "1,001, no CR");
+        assert!(!words_fit(&format!("{crlf}aa")), "1,001 with one CRLF");
+        let breaks = "a\r\n".repeat(WORDS_MAX_CHARS);
+        assert_eq!(
+            box_first(&breaks).chars().filter(|&c| c != '\r').count(),
+            WORDS_MAX_CHARS
+        );
+        assert_eq!(box_first(&format!("{crlf}aaa")), format!("{crlf}a"));
     }
 
     /// D-6342 (W06): each one-line field is bounded on its own.
