@@ -87007,6 +87007,11 @@
      "at": "2026-12-13T19:04:03Z",
      "attempt": 2,
      "note": "worker done; done: T551 worker committed; next: suites then reviewer; tests: worker prehandin green; turns: 3"
+    },
+    {
+     "at": "2026-12-13T19:07:34Z",
+     "attempt": 2,
+     "note": "T551 review: checks green, cited lines and tags verified, writing report"
     }
    ],
    "last_failure": "review_missing on cb08999bd137 (D-3728): not proven reviewed or worker-made\n(b) 69a3c19327be T551: map: no --worker-agent transcript holds Git's `[claude/task/T551-brains-compact-2 <abbrev>]` line for it",
@@ -176784,7 +176789,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T19:04:26Z",
+ "updated_at": "2026-12-13T19:07:35Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
