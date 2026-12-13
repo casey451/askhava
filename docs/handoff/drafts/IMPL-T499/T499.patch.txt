@@ -476,10 +476,10 @@ index 0000000..272f832
 +    sys.exit(main())
 diff --git a/tests/test_check_doc_compaction.py b/tests/test_check_doc_compaction.py
 new file mode 100644
-index 0000000..8ce6749
+index 0000000..024b005
 --- /dev/null
 +++ b/tests/test_check_doc_compaction.py
-@@ -0,0 +1,354 @@
+@@ -0,0 +1,338 @@
 +"""Tests for scripts/check_doc_compaction.py (T499; D-3856, D-3892, D-5676, D-6751, D-6770, D-6772, D-7190).
 +
 +Each test builds a throwaway git repository in tmp_path with fake content: every failure case of the goal
@@ -516,12 +516,11 @@ index 0000000..8ce6749
 +
 +def commit(repo: Path, files: dict[str, str | bytes | None]) -> str:
 +    for path, text in files.items():
-+        target = repo / path
 +        if text is None:
-+            target.unlink()
++            (repo / path).unlink()
 +            continue
-+        target.parent.mkdir(parents=True, exist_ok=True)
-+        target.write_bytes(text if isinstance(text, bytes) else text.encode())
++        (repo / path).parent.mkdir(parents=True, exist_ok=True)
++        (repo / path).write_bytes(text if isinstance(text, bytes) else text.encode())
 +    git(repo, "add", "-A")
 +    git(repo, "commit", "-q", "--allow-empty", "-m", "fake change")
 +    return git(repo, "rev-parse", "HEAD")
@@ -538,21 +537,16 @@ index 0000000..8ce6749
 +
 +@pytest.fixture()
 +def repo(tmp_path: Path) -> Path:
++    git(tmp_path, "init", "-q", "-b", "main", "r")
 +    root = tmp_path / "r"
-+    root.mkdir()
-+    git(root, "init", "-q", "-b", "main")
 +    commit(root, {"docs/a.md": A, "docs/b.md": "# Fake notes\n", "docs/c.md": CITES, "docs/other.md": "x\n"})
 +    return root
 +
 +
-+def write_map(repo: Path, doc: dict, raw: str | None = None) -> Path:
++def check(repo: Path, doc: dict, raw: str | None = None) -> subprocess.CompletedProcess:
 +    path = repo.parent / "map.json"
 +    path.write_text(raw if raw is not None else json.dumps({"base": git(repo, "rev-parse", "HEAD~1"), **doc}))
-+    return path
-+
-+
-+def check(repo: Path, doc: dict) -> subprocess.CompletedProcess:
-+    return run(repo, "--map", str(write_map(repo, doc)))
++    return run(repo, "--map", str(path))
 +
 +
 +def drop(text: str, *lines: str) -> str:
@@ -588,12 +582,6 @@ index 0000000..8ce6749
 +    commit(repo, {"docs/a.md": A + old + "\n"})
 +    commit(repo, {"docs/a.md": A, "docs/b.md": f"# Fake notes\nOnly at {word} do texts go out.\n"})
 +    assert check(repo, {"removed": [entry("docs/a.md", old, "docs/b.md:2")]}).returncode == 0
-+
-+
-+def test_an_entry_for_a_line_not_removed_fails(repo: Path) -> None:
-+    commit(repo, {"docs/a.md": drop(A, PLAIN), "docs/b.md": "# Fake notes\nPlain words about layout here.\n"})
-+    doc = {"removed": [entry("docs/a.md", PLAIN, "docs/b.md:2"), entry("docs/a.md", FACT, "docs/a.md:3")]}
-+    assert "was not removed" in check(repo, doc).stdout
 +
 +
 +def test_a_section_with_blank_and_repeated_lines_moves_byte_identical(repo: Path) -> None:
@@ -643,6 +631,8 @@ index 0000000..8ce6749
 +    ({"removed": [{**GOOD, "targets": ["docs/b.md:1-25"]}]}, {"docs/b.md": "x\n" * 25}, "span over 20"),
 +    ({}, {"docs/b.md": b"# Fake notes\n\xff\n"}, "not UTF-8"),
 +    ({"moves": {"docs/a.md": "docs/n.md"}}, {}, "also has removed-line entries"),
++    ({"removed": [GOOD, entry("docs/a.md", FACT, "docs/a.md:3")]}, {}, "was not removed"),
++    ({"removed": [], "moves": {"docs/a.md": "docs/n.md"}}, {"docs/n.md": A}, "be gone now"),  # review F1
 +    ({"removed": [{**GOOD, "targets": ["docs/b.md:1"]}]}, {"docs/b.md": "Layout words, plain.\n"}, "'# Fake notes'"),
 +    ({"removed": [], "moves": {"docs/c.md": "docs/b.md"}}, {"docs/b.md": CITES, "docs/c.md": None},
 +     "targeted 0x: '# Fake notes'"),
@@ -653,13 +643,13 @@ index 0000000..8ce6749
 +                  "docs/handoff/drafts/k.md": PLAIN, "docs/reviews/doc-maps/m.json": PLAIN, **files})
 +    done = check(repo, {"removed": [GOOD], **doc})
 +    assert done.returncode == 1 and says in done.stdout, done.stdout
-+    assert check(repo, {"removed": [GOOD]}).returncode == (1 if files else 0)
++    assert check(repo, {"removed": [GOOD]}).returncode == (1 if "docs/b.md" in files else 0)
 +
 +
 +def test_a_repeated_map_key_fails(repo: Path) -> None:
 +    commit(repo, {"docs/a.md": drop(A, PLAIN), "docs/b.md": "# Fake notes\nLayout words, plain, are here.\n"})
 +    raw = f'{{"base": "{git(repo, "rev-parse", "HEAD~1")}", "removed": [], "removed": {json.dumps([GOOD])}}}'
-+    assert "repeats a key" in run(repo, "--map", str(write_map(repo, {}, raw))).stdout
++    assert "repeats a key" in check(repo, {}, raw).stdout
 +
 +
 +@pytest.mark.parametrize("map_path", ["docs/reviews/doc-maps/m.json", "docs/m.json"])
@@ -790,12 +780,6 @@ index 0000000..8ce6749
 +    commit(repo, {"docs/a.md": A + old + "\n"})
 +    commit(repo, {"docs/a.md": A, "docs/b.md": f"# Fake notes\n{new}\n"})
 +    assert check(repo, {"removed": [entry("docs/a.md", old, "docs/b.md:2")]}).returncode == code
-+
-+
-+def test_a_move_whose_old_path_stays_fails(repo: Path) -> None:
-+    """Review F1: a move's old path is gone now, else its own changes would go unchecked."""
-+    commit(repo, {"docs/n.md": A, "docs/a.md": A.replace("# Fake guide", "# Something else")})
-+    assert "be gone now" in check(repo, {"moves": {"docs/a.md": "docs/n.md"}}).stdout
 +
 +
 +@pytest.mark.parametrize(("cite", "kept", "code"), [("docs/b.md:4", PLAIN, 0), ("docs/a.md:5", PLAIN, 1),

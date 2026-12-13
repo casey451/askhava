@@ -7,10 +7,10 @@ Base: `acf1d45b7d3494b81a61ca1187e79b6926532ab6` (origin/main). Patch: `T499.pat
 | file | +lines |
 |---|---|
 | scripts/check_doc_compaction.py | 435 |
-| tests/test_check_doc_compaction.py | 354 |
+| tests/test_check_doc_compaction.py | 338 |
 | .github/workflows/ci.yml | 7 |
 | docs/code-docs.md | 9 |
-| **total** | **805: 205 over the 600 budget** (after review round 2; 784 after round 1, 707 before) |
+| **total** | **789** (trimmed after review round 2; the plan caps this task at 800, `scripts/validate_tasks.py`; 805 before the trim, 784 after round 1, 707 at first) |
 
 I did not trim further, because every test left is either a goal case or a mutation-killing case. Budget overrun is a goal point I could not meet: see "Open points".
 
@@ -96,7 +96,7 @@ All run with `/tmp/claude-0/t499-draft/mutate.py`, which applies each mutant, ru
 
 ## Open points
 
-1. **Line budget.** The total is 805 lines against 600. Either the plan accepts it, or the tests are merged further at some cost to readability.
+1. **Line budget.** The total is 789 lines, under the plan's 800 cap (the prompt's own budget says 600). Either the plan accepts it, or the tests are merged further at some cost to readability.
 2. **Unnamed files.** A compaction that edits a file the map does not name at all (not as an entry, target or move) is not checked. This cannot be enforced without banning edits to shared docs. The writing standard ("a map names every crate `CLAUDE.md` it changes") is the mitigation. A PR that compacts and carries no map is likewise not checked.
 3. **Token presence is not semantics.** A negation can move within a range (for example "must not X" becoming "must X; not Y") and still pass.
 4. **Citation rule for new targets.** Citations of a target file that is new at the base count as "changed" (the base side is missing and the now side present). This literal reading of D-6751 makes a new backticked citation of a new target fail, which D-6770 forbids anyway.
@@ -146,3 +146,9 @@ After this round: 65 and 85 tests pass, ruff is clean, `check_code_docs` reports
   - targets limited to files that existed at the base, or to an allow-list (crate `CLAUDE.md`/`NOTES.md`, `docs/*.md` minus reviews and handoff);
   - every new target file named in the map's PR description and in `docs/README.md`.
 - The reviewer checklist for T507 to T514 can cover this meanwhile.
+
+## Trim to the 800-line cap
+
+Two tests became cases of `test_a_bad_map_fails` with the same scenarios and assertions: "entry for a line not removed" and "move whose old path stays" (review F1). That test's good-map control now expects failure only when the case rewrites `docs/b.md`. I also merged `write_map` into `check` and tightened `commit` and the fixture.
+
+No test case was dropped and no check was weakened: the suite still passes 65 tests and all 38 mutants are killed.
