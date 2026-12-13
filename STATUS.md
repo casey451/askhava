@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T15:42:50Z by runner e68d31392f4f (actions).
+Updated 2026-12-13T15:49:48Z by runner e68d31392f4f (actions).
 
 **Idle since 15:39Z; 871 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-13T15:42:50Z by runner e68d31392f4f (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:39Z (no task in progress)
 - **Week:** 32% used, 130.9M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:42Z, 0 min before this update
+- **Last run:** 15:43Z, 6 min before this update
 - **Keeper:** last ran 15:42Z, next wake 16:02Z
 
 ## Needs attention
@@ -34,7 +34,6 @@ Updated 2026-12-13T15:42:50Z by runner e68d31392f4f (actions).
 | T620 | validate_tasks (harness): a named list of Phase 2 tasks may  | done | 1 | 52 min | 23:39Z |  |
 | T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | proof_missing | 2 | 62 min | 18:16Z | runner smoke red on 212ab420a3d7 (bash scripts/smoke.sh, D-3530): / test td_ai_32_a_bad_field_keeps_the_values ... ok /  |
 | T126 | Stage 5 cleanup: dead code, duplicates, docs up to date (end | QUEUED | 1 | 53 min | 17:04Z |  |
-| T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | done | 4 | 44 min | 15:46Z | review_missing on a36e7c18ccd9 (D-3728): not proven reviewed or worker-made / (b) 85cca0286b81 T125 review: P3-06 names  |
 
 ### Plan and harness merges on main
 - none
