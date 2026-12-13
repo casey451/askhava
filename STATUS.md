@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T04:10:33Z by runner 4f0f641456b7 (actions).
+Updated 2026-12-13T04:13:57Z by runner 4f0f641456b7 (actions).
 
 **Building: T499 in progress since 04:08Z; 868 of 983 done; week 26% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 868 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T499 claimed 04:08Z, lease until 07:08Z
+- **Lane:** lane 2: T499 claimed 04:08Z, lease until 07:13Z
 - **Week:** 26% used, 142.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:07Z, 2 min before this update
+- **Last run:** 04:10Z, 3 min before this update
 - **Keeper:** last ran 04:06Z, next wake 04:26Z
 
 ## Needs attention
@@ -29,7 +29,6 @@ Updated 2026-12-13T04:10:33Z by runner 4f0f641456b7 (actions).
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | BLOCKED | 3 | 14 min | 13:14Z |  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | QUEUED | 2 | 13 min | 12:57Z |  |
 | T125 | Fresh Opus audit, part 3 of 3 and summary: portals, server,  | BLOCKED | 1 | 11 min | 04:49Z |  |
-| T550 | Fresh Opus audit, part 2 of 3: intake, businesses, messaging | done | 3 | 53 min | 04:13Z | review_missing on 572c71c80bb0 (D-3728): not proven reviewed or worker-made / (b) 572c71c80bb0 T550 review: P2-17 fold m |
 
 ### Plan and harness merges on main
 - none
@@ -81,7 +80,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T499 (lease until 2026-12-13T07:08:50Z)
+- lane 2: T499 (lease until 2026-12-13T07:13:57Z)
 
 ## Last usage reading
 - {"task": "T975", "at": "2026-12-13T04:04:13Z", "input_tokens": 217, "cache_read_input_tokens": 5972706, "output_tokens": 57990, "cache_creation_input_tokens": 248757}
