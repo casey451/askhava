@@ -72,16 +72,6 @@ pub struct CheckedPhotoPost {
 /// The most chat lines a page carries forward.
 const MAX_SAID: usize = 20;
 
-/// D-6342 (W06): the most characters of one carried `said` line; a longer line is untrusted.
-const SAID_LINE_MAX_CHARS: usize = 2 * WORDS_MAX_CHARS;
-
-/// D-6342 (W06): the most UTF-8 bytes her words may take (four per character at the limit).
-const WORDS_MAX_BYTES: usize = 4 * WORDS_MAX_CHARS;
-
-/// D-6342 (W06): the most bytes of any one-line field (`csrf`, `chat`, `message`, `g`, `step`,
-/// `number`, `code`); every real value of each format is far shorter.
-const FIELD_MAX_BYTES: usize = 256;
-
 /// SEC-042, D-3882: the page's CSRF token, which `server`'s chat layer puts in the request's
 /// extensions; the form posts it as `csrf`. No `Debug`, so it cannot reach a log (R6).
 #[derive(Clone)]
@@ -263,10 +253,6 @@ const WRONG_CODE: Notice = (
 const TOO_MANY: Notice = ("Too many tries. Please wait a bit and try again.", true);
 const TRY_LATER: Notice = (
     "We can't take new requests right now. Please try again later.",
-    true,
-);
-const TOO_LONG: Notice = (
-    "Your message is over 1,000 characters, so we didn't send it. The first 1,000 are back in the box. Check the ending, shorten it and press Send again.",
     true,
 );
 const OPEN: Notice = ("Thanks, we've got your request.", false);
@@ -672,6 +658,22 @@ fn keeps_number(ask: Ask, notice: Option<Notice>) -> bool {
         Ask::Message | Ask::Live => false,
     }
 }
+
+/// D-6342 (W06), D-6928, A11Y-030: the error for words over [`WORDS_MAX_CHARS`].
+const TOO_LONG: Notice = (
+    "Your message is over 1,000 characters, so we didn't send it. The first 1,000 are back in the box. Check the ending, shorten it and press Send again.",
+    true,
+);
+
+/// D-6342 (W06): the most characters of one carried `said` line; a longer line is untrusted.
+const SAID_LINE_MAX_CHARS: usize = 2 * WORDS_MAX_CHARS;
+
+/// D-6342 (W06): the most UTF-8 bytes her words may take (four per character at the limit).
+const WORDS_MAX_BYTES: usize = 4 * WORDS_MAX_CHARS;
+
+/// D-6342 (W06): the most bytes of any one-line field (`csrf`, `chat`, `message`, `g`, `step`,
+/// `number`, `code`); every real value of each format is far shorter.
+const FIELD_MAX_BYTES: usize = 256;
 
 /// AI-021, A11Y-035, T593: the most characters the chat box takes (its `maxlength`, and the home
 /// request box's); longer words, posted or carried, are refused, never cut (D-6342, D-6928).
