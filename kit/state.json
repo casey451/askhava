@@ -152642,11 +152642,12 @@
      }
     }
    ],
-   "reviewed_sha": "5a58cf85e2eac71db7f5433eea79673fc86634aa",
+   "reviewed_sha": "33bcb9767cbbd24d693fff08db848e7c70519f65",
    "review_lease": {
     "task": "T977",
-    "session": "actions-49114571422",
-    "expires": "2026-12-13T18:00:49Z"
+    "session": "actions-49135377506",
+    "expires": "2026-12-13T20:12:28Z",
+    "lane": "3"
    },
    "branch": "claude/task/T977-web-chat-source-allowlist",
    "auto_merge": {
@@ -152654,7 +152655,6 @@
     "why": "auto-merge on #2091 (gh pr merge)",
     "head": "5a58cf85e2eac71db7f5433eea79673fc86634aa"
    },
-   "merge_turn_since": "2026-12-13T15:49:39Z",
    "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_late.sh, D-6860)\nNOTICE:  database \"askhava_ci_late_1\" does not exist, skipping\nlate 1: j1_full.spec.ts exit 0 in 91s\npassed 1\nNOTICE:  database \"askhava_ci_late_2\" does not exist, skipping\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: success, E2e: failure\n##[error]Process completed with exit code 1.",
    "lane": "3",
    "wip_claim": {
@@ -152663,7 +152663,19 @@
    },
    "runner_closed_prs": [
     2091
-   ]
+   ],
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "d79283865e0957144f9c1aa12127ca07d74a6755",
+     "to": "33bcb9767cbbd24d693fff08db848e7c70519f65",
+     "main": "db01f8e1e907db80c21285b3213f75a6344490cd",
+     "how": "hand-in",
+     "at": "2026-12-13T17:50:40Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T978",
@@ -176523,7 +176535,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T17:49:24Z",
+ "updated_at": "2026-12-13T17:50:40Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -176621,7 +176633,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "80779ab9e2a8fea95b9780be82e2a6e49e444b88",
+ "runner_sha": "d79283865e0957144f9c1aa12127ca07d74a6755",
  "starter": "actions",
  "smoke_runs": [
   {
