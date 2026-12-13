@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T17:08:57Z by runner 1d5a90fd038a (actions).
+Updated 2026-12-13T17:10:06Z by runner d79283865e09 (actions).
 
 **Building: T628 in progress since 16:59Z; 872 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 872 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T628 claimed 16:59Z, lease until 20:08Z; lane 3: T977 claimed 16:46Z, lease until 20:08Z; lane 4: T508 claimed 16:59Z, lease until 19:59Z
+- **Lane:** lane 1: T628 claimed 16:59Z, lease until 20:08Z; lane 3: T977 claimed 16:46Z, lease until 20:10Z; lane 4: T508 claimed 16:59Z, lease until 19:59Z
 - **Week:** 32% used, 128.5M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:08Z, 0 min before this update
+- **Last run:** 17:09Z, 1 min before this update
 - **Keeper:** last ran 17:07Z, next wake 17:27Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-13T17:08:57Z by runner 1d5a90fd038a (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
-- Strict plan check red: 16 problem(s) on tasks still to run (+87 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+88 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -88,7 +88,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T628 (lease until 2026-12-13T20:08:56Z)
-- lane 3: T977 (lease until 2026-12-13T20:08:20Z)
+- lane 3: T977 (lease until 2026-12-13T20:10:06Z)
 - lane 4: T508 (lease until 2026-12-13T19:59:45Z)
 
 ## Last usage reading
