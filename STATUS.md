@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T18:30:05Z by runner 80779ab9e2a8 (actions).
+Updated 2026-12-13T18:30:53Z by runner 80779ab9e2a8 (actions).
 
-**Building: T552 in progress since 17:46Z; 872 of 983 done; week 33% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T508 in progress since 18:07Z; 872 of 983 done; week 33% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 872 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T552 claimed 17:46Z, lease until 21:24Z; lane 2: T508 claimed 18:07Z, lease until 21:27Z; lane 5: T628 claimed 17:56Z, lease until 21:20Z
+- **Lane:** lane 2: T508 claimed 18:07Z, lease until 21:27Z; lane 5: T628 claimed 17:56Z, lease until 21:20Z
 - **Week:** 33% used, 127.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:28Z, 1 min before this update
+- **Last run:** 18:28Z, 2 min before this update
 - **Keeper:** last ran 18:09Z, next wake 18:29Z
 
 ## Needs attention
@@ -20,12 +20,13 @@ Updated 2026-12-13T18:30:05Z by runner 80779ab9e2a8 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T552 | docs/for-casey-review.md: settled items archived after the l | MERGE_PENDING | 3 | 43 min | 18:30Z | PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json |
 | T977 | Web chat: registered opaque attribution only (W07) | MERGE_PENDING | 2 | 64 min | 17:50Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | QUEUED | 1 | 35 min | 17:50Z | Reviewer on head 3cdece30ee255228e572d3064adbb2c61d3656fc ended FINDINGS after the fix round. (1) Brand misses with fals |
 | T508 | Crate notes compacted: intake (D-3856) | QUEUED | 1 | 41 min | 17:41Z | Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other lin |
 | T551 | docs/brains guides compacted, part 2: legal, operator, payme | QUEUED | 1 | 21 min | 17:38Z | review_missing on cb08999bd137 (D-3728): not proven reviewed or worker-made / (b) 69a3c19327be T551: map: no --worker-ag |
 | T628 | Crate notes compacted: server (D-3856) | QUEUED | 1 | 35 min | 17:34Z | Reviewer after the findings round (head 5002636ac5e700c68db10f8294a5bb476219b57c) ended FINDINGS: / 1. app/server/NOTES. |
-| T552 | docs/for-casey-review.md: settled items archived after the l | BLOCKED | 2 | 2 min | 17:05Z | PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json |
+| T552 | docs/for-casey-review.md: settled items archived after the l | BLOCKED | 2 | 2 min | 17:05Z |  |
 | T552 | docs/for-casey-review.md: settled items archived after the l | QUEUED | 1 | 5 min | 16:59Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | done | 6 | 48 min | 15:39Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
 | T977 | Web chat: registered opaque attribution only (W07) | check_failed | 1 | 92 min | 15:38Z |  |
@@ -90,9 +91,9 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T552 (lease until 2026-12-13T21:24:06Z)
+- nothing
 - lane 2: T508 (lease until 2026-12-13T21:27:52Z)
 - lane 5: T628 (lease until 2026-12-13T21:20:14Z)
 
 ## Last usage reading
-- {"task": "T513", "at": "2026-12-13T17:50:14Z", "cache_creation_input_tokens": 229416, "output_tokens": 58922, "input_tokens": 224, "cache_read_input_tokens": 6130057}
+- {"task": "T552", "at": "2026-12-13T18:30:03Z", "output_tokens": 6291, "cache_creation_input_tokens": 42680, "input_tokens": 35, "cache_read_input_tokens": 435033}
