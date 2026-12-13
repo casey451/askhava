@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T17:00:40Z by runner e7a7253a75e9 (actions).
+Updated 2026-12-13T17:01:23Z by runner 66f246e9c2cd (actions).
 
 **Building: T628 in progress since 16:59Z; 872 of 983 done; week 32% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 872 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T628 claimed 16:59Z, lease until 19:59Z; lane 2: T552 claimed 16:53Z, lease until 19:57Z; lane 3: T977 claimed 16:46Z, lease until 19:48Z; lane 4: T508 claimed 16:59Z, lease until 19:59Z
+- **Lane:** lane 1: T628 claimed 16:59Z, lease until 19:59Z; lane 3: T977 claimed 16:46Z, lease until 19:48Z; lane 4: T508 claimed 16:59Z, lease until 19:59Z
 - **Week:** 32% used, 128.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:59Z, 1 min before this update
+- **Last run:** 17:00Z, 0 min before this update
 - **Keeper:** last ran 16:20Z, next wake 22:00Z
 
 ## Needs attention
@@ -20,6 +20,7 @@ Updated 2026-12-13T17:00:40Z by runner e7a7253a75e9 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T552 | docs/for-casey-review.md: settled items archived after the l | QUEUED | 1 | 5 min | 16:59Z | Worker moved nothing: docs/for-casey-review.md is now cited at :3795 (kit/prompts/T237.md:100, T578.md:9 and :69, kit/ta |
 | T499 | Docs tooling (harness): lossless compaction check and writin | done | 6 | 48 min | 15:39Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
 | T977 | Web chat: registered opaque attribution only (W07) | check_failed | 1 | 92 min | 15:38Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T980 | Web chat: bounded form fields and transcript (W06) | done | 2 | 59 min | 10:50Z | Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS: / 1. app/site/src/chat.rs:558-559 box |
@@ -86,9 +87,8 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T628 (lease until 2026-12-13T19:59:09Z)
-- lane 2: T552 (lease until 2026-12-13T19:57:50Z)
 - lane 3: T977 (lease until 2026-12-13T19:48:51Z)
 - lane 4: T508 (lease until 2026-12-13T19:59:45Z)
 
 ## Last usage reading
-- {"task": "T499", "at": "2026-12-13T15:39:10Z", "cache_creation_input_tokens": 150765, "cache_read_input_tokens": 2109772, "input_tokens": 102, "output_tokens": 33555}
+- {"task": "T552", "at": "2026-12-13T16:59:22Z", "output_tokens": 15054, "input_tokens": 60, "cache_read_input_tokens": 992220, "cache_creation_input_tokens": 69951}
