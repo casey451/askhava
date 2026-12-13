@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T19:52:37Z by runner 0a2d156be181 (actions).
+Updated 2026-12-13T19:55:44Z by runner 6adaa3c76ab0 (actions).
 
-**Building: T508 in progress since 19:11Z; 873 of 983 done; week 34% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T508 in progress since 19:11Z; 874 of 983 done; week 34% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 873 of 983 build tasks (owner gates not counted)
+- **Tasks done:** 874 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 4: T508 claimed 19:11Z, lease until 22:47Z
 - **Week:** 34% used, 125.5M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:52Z, 0 min before this update
+- **Last run:** 19:53Z, 2 min before this update
 - **Keeper:** last ran 19:52Z, next wake 22:50Z
 
 ## Needs attention
@@ -18,7 +18,7 @@ Updated 2026-12-13T19:52:37Z by runner 0a2d156be181 (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 17 problem(s) on tasks still to run (+87 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+89 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -28,7 +28,7 @@ Updated 2026-12-13T19:52:37Z by runner 0a2d156be181 (actions).
 | T628 | Crate notes compacted: server (D-3856) | MERGE_PENDING | 2 | 63 min | 18:59Z | Reviewer after the findings round (head 5002636ac5e700c68db10f8294a5bb476219b57c) ended FINDINGS: / 1. app/server/NOTES. |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | QUEUED | 2 | 22 min | 18:55Z |  |
 | T552 | docs/for-casey-review.md: settled items archived after the l | done | 3 | 43 min | 18:30Z | PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json |
-| T977 | Web chat: registered opaque attribution only (W07) | MERGE_PENDING | 2 | 64 min | 17:50Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
+| T977 | Web chat: registered opaque attribution only (W07) | done | 2 | 64 min | 17:50Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | QUEUED | 1 | 35 min | 17:50Z |  |
 | T508 | Crate notes compacted: intake (D-3856) | QUEUED | 1 | 41 min | 17:41Z | Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other lin |
 | T551 | docs/brains guides compacted, part 2: legal, operator, payme | QUEUED | 1 | 21 min | 17:38Z |  |
@@ -55,7 +55,7 @@ Updated 2026-12-13T19:52:37Z by runner 0a2d156be181 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
-**Tasks merged (throughput only):** 873 of 983
+**Tasks merged (throughput only):** 874 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -92,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 6 of 121 done
+- stage 6: 7 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 1 of 2 done
 - stage kit: 14 of 15 done
