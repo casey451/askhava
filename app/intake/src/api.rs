@@ -87,6 +87,8 @@ pub use crate::job_texts::{
     UNREACHABLE_CLOSED_TEMPLATE, job_homeowner, job_text_body, job_text_step, parse_job_text,
     paused_under_lock, run_job_text,
 };
+pub use crate::limits::PRE_CODE_TURNS;
+pub use crate::limits::WEB_CHATS_PER_IP;
 pub use crate::limits::{
     ALERT_TRIES, Admission, Key, Limit, LimitError, REQUESTS_ALL, REQUESTS_PER_IP,
     REQUESTS_PER_PHONE, Window, admit, admit_new_request, count_emergency_request,
@@ -182,6 +184,10 @@ pub use crate::summary_step::{
 };
 pub use crate::text_failed_urgency::contact_urgent;
 pub use crate::text_pick_reply::answer_opted_out_pick;
+pub use crate::web_chat::ChatAdmit;
+pub use crate::web_chat::ChatBrowser;
+pub use crate::web_chat::ChatPost;
+pub use crate::web_chat::admit_chat;
 pub use crate::web_chat::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, ChatStep, Checked, CodeStep, MAX_CODE_TRIES,
     chat_message, check_code, check_code_replay, request_source, screen as web_chat_screen,

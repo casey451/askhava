@@ -1012,6 +1012,22 @@ async fn photo_kit(pool: &PgPool) -> PhotoKit {
         .route(UPLOAD, upload);
     let app = photo_guard(chat, pool.clone());
     let (cookie, token) = browser(&app).await;
+    // D-6929: bind KEY to this browser through the kit's page route before step nine.
+    let first = format!(
+        "csrf={token}&chat={KEY}&message={}&step=message&words=my+sink+leaks",
+        Uuid::new_v4()
+    );
+    let form = "application/x-www-form-urlencoded";
+    let _bound = send(
+        &app,
+        "POST",
+        "/request",
+        &cookie,
+        "same-origin",
+        form,
+        first.into(),
+    )
+    .await;
     let (session, request, job) = step_nine(&mut pool.acquire().await.expect("db")).await;
     PhotoKit {
         app,

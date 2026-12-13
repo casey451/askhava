@@ -40,6 +40,11 @@
 //! successful send completes only its own generation; [`check_code`] reserves one of five tries
 //! on the exact live challenge before Verify, then revalidates and uses it once in the opening
 //! transaction. No row lock is held across Verify.
+//!
+//! T976 (SEC-014, SEC-040, SEC-042, D-6342): [`admit_chat`] runs first on every route `POST`.
+//! A new key's first message creates the session bound to the digest of the guard's
+//! cookie-derived token and counts it per trusted IP; every later `POST` must come from that
+//! browser within the binding's life, and unverified messages spend [`PRE_CODE_TURNS`].
 
 use std::net::IpAddr;
 
@@ -62,7 +67,9 @@ use thiserror::Error;
 use crate::conversation::{BUSINESS_SIGNUP_TEMPLATE, shows_business_intent};
 use crate::emergency::{Check, check};
 use crate::handlers::{PageReply, page_reply};
-use crate::limits::{Admission, admit_new_request};
+use crate::limits::{
+    Admission, PRE_CODE_TURNS, WEB_CHATS_PER_IP, admit_new_request, admit_web_chat,
+};
 use crate::models::{self, IntakeError};
 use crate::order::{Path, SPANISH_NOT_YET_TEMPLATE, Step, order};
 use crate::replies::RawReply;
@@ -283,6 +290,186 @@ pub async fn start_chat(
 
 fn digest(key: &SecretString) -> Vec<u8> {
     Sha256::digest(key.expose_secret().as_bytes()).to_vec()
+}
+
+/// D-6342: what one web-chat `POST` is to [`admit_chat`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChatPost {
+    /// A chat message under its page-sent ID: it may start a session bound to this browser and
+    /// spends one of the session's [`PRE_CODE_TURNS`] (a resent ID spends none).
+    Message(Uuid),
+    /// CON-025, TD-CON-36: a message while homeowner texting is live: screened only, so it never
+    /// creates a session (a new key goes on with none); an existing one is checked as `Message`.
+    Screen(Uuid),
+    /// The number, code or photo step: only this browser's existing live session.
+    Step,
+}
+
+/// SEC-040, SEC-042, D-6342: the browser behind one `POST`, as `server`'s guard vouched for it.
+/// No `Debug`, so the proof cannot reach a log.
+#[derive(Clone, Copy)]
+pub struct ChatBrowser<'a> {
+    /// The guard's cookie-derived `ChatCsrf` token, never a posted field; empty when missing.
+    pub proof: &'a str,
+    /// The trusted client IP, when the guard read one.
+    pub ip: Option<IpAddr>,
+    /// The live environment, where a `POST` with no trusted IP starts no session.
+    pub live: bool,
+}
+
+/// D-6342: what [`admit_chat`] lets one `POST` do; every answer but `Go` ran nothing else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChatAdmit {
+    /// The post goes on.
+    Go,
+    /// The session spent its [`PRE_CODE_TURNS`]: only the local safety screen may run.
+    Spent,
+    /// Not this browser's live session (another browser, a lost cookie, a changed portal
+    /// session, expired, purged or an unbound old row): the page starts a fresh chat.
+    Fresh,
+    /// No new session now: [`WEB_CHATS_PER_IP`] is spent, live had no trusted IP, or a number
+    /// or code step names no session (its first message was refused; a step creates none).
+    Busy,
+    /// No browser proof at all.
+    Refused,
+}
+
+/// Unverified bindings end this long after the first admitted `POST` (D-6342).
+const UNVERIFIED_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_hours(1);
+/// Verified bindings end this long after verification (D-6342).
+const VERIFIED_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_hours(24);
+
+/// SEC-014, SEC-040, SEC-042, D-6342: admit one web-chat `POST` before any read, scrub, code,
+/// opt-out, vault or dispatch step. A message whose key is new creates the session bound to the
+/// SHA256 digest of `browser.proof` and counts it in [`WEB_CHATS_PER_IP`] in the same transaction
+/// (refused: the row is removed, the count and alert stay); any other `POST` must match the
+/// stored digest within the binding's life (an hour from the first admission, 24 hours from
+/// verification, never renewed). An unverified message then spends one of [`PRE_CODE_TURNS`].
+///
+/// # Errors
+///
+/// [`IntakeError::Database`] or [`ChatError::Limit`]; nothing of the call is kept.
+pub async fn admit_chat(
+    db: &mut PgConnection,
+    key: &SecretString,
+    browser: ChatBrowser<'_>,
+    (post, g_code, now): (ChatPost, Option<&str>, Timestamp),
+) -> Result<ChatAdmit, ChatError> {
+    if browser.proof.is_empty() {
+        return Ok(ChatAdmit::Refused);
+    }
+    let proof = Sha256::digest([b"askhava.web_chat.browser\0", browser.proof.as_bytes()].concat());
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let admit = admit_in(&mut tx, key, (browser, &proof), (post, g_code, now)).await;
+    match admit {
+        Ok(_) => tx.commit().await.map_err(|_| IntakeError::Database)?,
+        Err(_) => tx.rollback().await.map_err(|_| IntakeError::Database)?,
+    }
+    admit
+}
+
+/// [`admit_chat`]'s steps inside its transaction.
+async fn admit_in(
+    tx: &mut PgConnection,
+    key: &SecretString,
+    (browser, proof): (ChatBrowser<'_>, &[u8]),
+    (post, g_code, now): (ChatPost, Option<&str>, Timestamp),
+) -> Result<ChatAdmit, ChatError> {
+    if let ChatPost::Message(turn) = post
+        && let Some(id) = sqlx::query_scalar!(
+            "INSERT INTO intake.web_chat_session (key_digest, request_source, started_at, \
+             browser_digest, pre_code_turns, last_turn_id) VALUES ($1, $2, $3, $4, 1, $5) \
+             ON CONFLICT (key_digest) DO NOTHING RETURNING id",
+            digest(key),
+            request_source(g_code),
+            now.to_sqlx() as _,
+            proof,
+            turn
+        )
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|_| IntakeError::Database)?
+    {
+        return new_session(tx, id, browser, now).await;
+    }
+    bound(tx, key, proof, (post, now)).await
+}
+
+/// SEC-014, SEC-040, D-6342: count the session just created in [`WEB_CHATS_PER_IP`]; refused (or
+/// no trusted IP in live) removes it again.
+async fn new_session(
+    tx: &mut PgConnection,
+    id: Uuid,
+    browser: ChatBrowser<'_>,
+    now: Timestamp,
+) -> Result<ChatAdmit, ChatError> {
+    let admitted = match browser.ip {
+        None if browser.live => Admission::Refused(WEB_CHATS_PER_IP),
+        ip => admit_web_chat(tx, ip, now)
+            .await
+            .map_err(|_| ChatError::Limit)?,
+    };
+    if admitted == Admission::Admitted {
+        return Ok(ChatAdmit::Go);
+    }
+    sqlx::query!("DELETE FROM intake.web_chat_session WHERE id = $1", id)
+        .execute(tx)
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    Ok(ChatAdmit::Busy)
+}
+
+/// SEC-042, D-6342: the existing session of `key`, locked, only when `proof` is its browser and
+/// its binding is live; an unverified message then spends one pre-code turn.
+async fn bound(
+    tx: &mut PgConnection,
+    key: &SecretString,
+    proof: &[u8],
+    (post, now): (ChatPost, Timestamp),
+) -> Result<ChatAdmit, ChatError> {
+    let row = sqlx::query!(
+        "SELECT id, browser_digest IS NOT DISTINCT FROM $2 AS \"mine!\", \
+         CASE WHEN verified_at IS NULL THEN started_at > $4 ELSE verified_at > $3 END \
+         AS \"live!\", \
+         conversation_id IS NULL AS \"pre_code!\", pre_code_turns, last_turn_id \
+         FROM intake.web_chat_session WHERE key_digest = $1 FOR UPDATE",
+        digest(key),
+        proof,
+        (now - VERIFIED_LIFE).to_sqlx() as _,
+        (now - UNVERIFIED_LIFE).to_sqlx() as _
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    let Some(row) = row else {
+        return Ok(match post {
+            ChatPost::Screen(_) => ChatAdmit::Go,
+            ChatPost::Step => ChatAdmit::Busy,
+            ChatPost::Message(_) => ChatAdmit::Fresh,
+        });
+    };
+    if !(row.mine && row.live) {
+        return Ok(ChatAdmit::Fresh);
+    }
+    let (ChatPost::Message(turn) | ChatPost::Screen(turn)) = post else {
+        return Ok(ChatAdmit::Go);
+    };
+    if !row.pre_code || row.last_turn_id == Some(turn) {
+        return Ok(ChatAdmit::Go);
+    }
+    if row.pre_code_turns >= PRE_CODE_TURNS {
+        return Ok(ChatAdmit::Spent);
+    }
+    sqlx::query!(
+        "UPDATE intake.web_chat_session SET pre_code_turns = pre_code_turns + 1, \
+         last_turn_id = $2 WHERE id = $1",
+        row.id,
+        turn
+    )
+    .execute(tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    Ok(ChatAdmit::Go)
 }
 
 async fn session(db: &mut PgConnection, key: &SecretString) -> Result<Session, ChatError> {
@@ -1616,4 +1803,177 @@ pub fn web_chat_order(path: Path, emergency: bool) -> Vec<ChatStep> {
         .into_iter()
         .filter(|s| !shown.contains(s));
     page.into_iter().chain(rest.map(ChatStep::Then)).collect()
+}
+
+#[cfg(test)]
+mod admission_tests {
+    //! T976 (SEC-014, SEC-040, SEC-042, D-6342): [`admit_chat`]'s binding life, browser match,
+    //! per-IP clock hour, shared missing-IP bucket, live refusal and pre-code turns. Fake data.
+    use super::*;
+    use sqlx::PgPool;
+
+    const A: &str = "fake-proof-browser-a";
+    const B: &str = "fake-proof-browser-b";
+
+    fn key(n: u8) -> SecretString {
+        SecretString::from(format!("{:032x}", 0xfe00 + u32::from(n)))
+    }
+
+    fn at(minutes: i64) -> Timestamp {
+        "2026-06-01T15:00:00Z".parse::<Timestamp>().expect("time")
+            + jiff::SignedDuration::from_mins(minutes)
+    }
+
+    fn browser(proof: &str, ip: u8, live: bool) -> ChatBrowser<'_> {
+        let ip = (ip > 0).then(|| IpAddr::from([198, 51, 100, ip]));
+        ChatBrowser { proof, ip, live }
+    }
+
+    async fn admit(
+        pool: &PgPool,
+        n: u8,
+        (b, post): (ChatBrowser<'_>, ChatPost),
+        now: i64,
+    ) -> ChatAdmit {
+        let mut db = pool.acquire().await.expect("db");
+        admit_chat(&mut db, &key(n), b, (post, None, at(now)))
+            .await
+            .expect("admit")
+    }
+
+    async fn rows(pool: &PgPool) -> i64 {
+        let n = sqlx::query_scalar!("SELECT count(*) AS \"n!\" FROM intake.web_chat_session");
+        n.fetch_one(pool).await.expect("rows")
+    }
+
+    fn message() -> ChatPost {
+        ChatPost::Message(Uuid::new_v4())
+    }
+
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn binding_is_this_browser_and_ends_without_renewal(pool: PgPool) {
+        assert_eq!(
+            admit(&pool, 1, (browser(A, 1, false), message()), 0).await,
+            ChatAdmit::Go
+        );
+        assert_eq!(
+            admit(&pool, 1, (browser("", 1, false), ChatPost::Step), 1).await,
+            ChatAdmit::Refused
+        );
+        assert_eq!(
+            admit(&pool, 1, (browser(B, 1, false), ChatPost::Step), 1).await,
+            ChatAdmit::Fresh
+        );
+        assert_eq!(
+            admit(&pool, 1, (browser(B, 1, false), message()), 1).await,
+            ChatAdmit::Fresh
+        );
+        assert_eq!(
+            admit(&pool, 1, (browser(A, 2, false), ChatPost::Step), 59).await,
+            ChatAdmit::Go
+        );
+        assert_eq!(
+            admit(&pool, 1, (browser(A, 1, false), ChatPost::Step), 60).await,
+            ChatAdmit::Fresh
+        );
+        assert_eq!(
+            admit(&pool, 2, (browser(A, 1, false), ChatPost::Step), 0).await,
+            ChatAdmit::Busy
+        );
+        assert_eq!(rows(&pool).await, 1, "a step never creates a session");
+        let verified = sqlx::query!(
+            "UPDATE intake.web_chat_session SET contact_id = gen_random_uuid(), \
+             code_sent_at = $1, verified_at = $1",
+            at(50).to_sqlx() as _
+        );
+        verified.execute(&pool).await.expect("verify");
+        let day = 50 + 24 * 60;
+        assert_eq!(
+            admit(&pool, 1, (browser(A, 1, false), ChatPost::Step), day - 1).await,
+            ChatAdmit::Go
+        );
+        assert_eq!(
+            admit(&pool, 1, (browser(A, 1, false), ChatPost::Step), day).await,
+            ChatAdmit::Fresh
+        );
+    }
+
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn ten_sessions_per_ip_per_clock_hour(pool: PgPool) {
+        for n in 1..=10 {
+            assert_eq!(
+                admit(&pool, n, (browser(A, 1, true), message()), 5).await,
+                ChatAdmit::Go
+            );
+        }
+        assert_eq!(
+            admit(&pool, 11, (browser(A, 1, true), message()), 59).await,
+            ChatAdmit::Busy
+        );
+        assert_eq!(rows(&pool).await, 10);
+        assert_eq!(
+            admit(&pool, 12, (browser(A, 2, true), message()), 59).await,
+            ChatAdmit::Go
+        );
+        assert_eq!(
+            admit(&pool, 11, (browser(A, 1, true), message()), 60).await,
+            ChatAdmit::Go
+        );
+        assert_eq!(rows(&pool).await, 12);
+    }
+
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn missing_ip_is_refused_live_and_shared_elsewhere(pool: PgPool) {
+        assert_eq!(
+            admit(&pool, 1, (browser(A, 0, true), message()), 0).await,
+            ChatAdmit::Busy
+        );
+        assert_eq!(rows(&pool).await, 0);
+        for n in 1..=10 {
+            let proof = if n % 2 == 0 { A } else { B };
+            assert_eq!(
+                admit(&pool, n, (browser(proof, 0, false), message()), 0).await,
+                ChatAdmit::Go
+            );
+        }
+        assert_eq!(
+            admit(&pool, 11, (browser(B, 0, false), message()), 0).await,
+            ChatAdmit::Busy
+        );
+        assert_eq!(
+            admit(&pool, 12, (browser(B, 3, false), message()), 0).await,
+            ChatAdmit::Go
+        );
+    }
+
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn ten_pre_code_turns_and_a_resent_turn_counts_once(pool: PgPool) {
+        let first = Uuid::new_v4();
+        let a = browser(A, 1, false);
+        assert_eq!(
+            admit(&pool, 1, (a, ChatPost::Message(first)), 0).await,
+            ChatAdmit::Go
+        );
+        assert_eq!(
+            admit(&pool, 1, (a, ChatPost::Message(first)), 0).await,
+            ChatAdmit::Go
+        );
+        for _ in 2..=10 {
+            assert_eq!(
+                admit(&pool, 1, (a, ChatPost::Screen(Uuid::new_v4())), 1).await,
+                ChatAdmit::Go
+            );
+        }
+        assert_eq!(admit(&pool, 1, (a, message()), 2).await, ChatAdmit::Spent);
+        assert_eq!(admit(&pool, 1, (a, ChatPost::Step), 2).await, ChatAdmit::Go);
+        assert_eq!(
+            admit(&pool, 2, (a, ChatPost::Screen(Uuid::new_v4())), 2).await,
+            ChatAdmit::Go
+        );
+        assert_eq!(
+            rows(&pool).await,
+            1,
+            "a live-texting screen creates no session"
+        );
+    }
 }
