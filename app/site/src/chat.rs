@@ -547,28 +547,37 @@ fn recent_said(said: &str) -> Vec<Said> {
     kept.into()
 }
 
-/// D-6342 (W06), WEB-006, D-7199: whether her words fit, by raw UTF-8 bytes first (so counting
-/// is bounded), then Unicode scalar values other than `\r`, as the box's `maxlength` counts a
-/// line break the browser sends as CRLF; checked before any scrub, database or provider work.
+/// D-6342 (W06), WEB-006, D-7199, D-7200: whether her words fit, by raw UTF-8 bytes first (so
+/// counting is bounded), then Unicode scalar values with each CRLF pair counted once, as the box's
+/// `maxlength` counts a line break the browser sends as CRLF; a lone `\r` counts as one. Checked
+/// before any scrub, database or provider work.
 fn words_fit(words: &str) -> bool {
     words.len() <= WORDS_MAX_BYTES && box_chars(words) <= WORDS_MAX_CHARS
 }
 
-/// D-7199: her words' length as the box counts it: a CRLF line break is one character.
+/// D-7199, D-7200: her words' length as the box counts it: a CRLF pair is one character, every
+/// other scalar value (a lone `\r` too) is one.
 fn box_chars(words: &str) -> usize {
-    words.chars().filter(|&c| c != '\r').count()
+    words.chars().count() - words.matches("\r\n").count()
 }
 
-/// D-7199, A11Y-030: her first [`WORDS_MAX_CHARS`] as the box counts them (CR not counted).
+/// D-7199, D-7200, A11Y-030: her first [`WORDS_MAX_CHARS`] as the box counts them; a CRLF pair is
+/// kept or dropped whole, so the refill never ends on the CR of a line break.
 fn box_first(words: &str) -> String {
+    let mut kept = String::new();
     let mut counted = 0;
-    words
-        .chars()
-        .take_while(|&c| {
-            counted += usize::from(c != '\r');
-            counted <= WORDS_MAX_CHARS
-        })
-        .collect()
+    let mut rest = words.chars().peekable();
+    while let Some(c) = rest.next() {
+        if counted == WORDS_MAX_CHARS {
+            break;
+        }
+        counted += 1;
+        kept.push(c);
+        if c == '\r' && rest.next_if_eq(&'\n').is_some() {
+            kept.push('\n');
+        }
+    }
+    kept
 }
 
 /// D-6342 (W06), SEC-042: whether every one-line field is within [`FIELD_MAX_BYTES`]; a longer
@@ -1800,6 +1809,14 @@ mod field_limits {
             WORDS_MAX_CHARS
         );
         assert_eq!(box_first(&format!("{crlf}aaa")), format!("{crlf}a"));
+        let full = "a".repeat(WORDS_MAX_CHARS - 1);
+        assert!(words_fit(&format!("{full}\r\n")), "999 a and one CRLF fit");
+        let max = "a".repeat(WORDS_MAX_CHARS);
+        assert!(!words_fit(&format!("{max}\r")), "1,000 a and a lone CR");
+        assert!(!words_fit(&format!("{max}{}", "\r".repeat(3_000))));
+        assert_eq!(box_first(&format!("{max}\r")), max);
+        assert_eq!(box_first(&format!("{max}\r\nmore")), max);
+        assert_eq!(box_first(&format!("{full}\r\nmore")), format!("{full}\r\n"));
     }
 
     /// D-6342 (W06): each one-line field is bounded on its own.
