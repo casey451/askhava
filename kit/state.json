@@ -79964,11 +79964,6 @@
    ],
    "progress": [
     {
-     "at": "2026-12-13T06:17:18Z",
-     "attempt": 4,
-     "note": "build; done: script, tests, ci step; next: mutation checks, docs, decisions, lock; tests: 21 pass 1 fail (ci step) before step added; turns: 14"
-    },
-    {
      "at": "2026-12-13T06:20:45Z",
      "attempt": 4,
      "note": "prehandin; done: committed 9db73b9a99; next: prehandin both; tests: 22 pass 0 fail; turns: 24"
@@ -79992,6 +79987,11 @@
      "at": "2026-12-13T06:37:39Z",
      "attempt": 4,
      "note": "fix round done; done: fix 10e14b9352; next: reviewer 2 then --after; tests: pytest 107 pass; turns: 3"
+    },
+    {
+     "at": "2026-12-13T06:40:36Z",
+     "attempt": 4,
+     "note": "T499 review: symlinked target dir/file bypasses the maps/drafts guard; checking a moved-file citation case"
     }
    ],
    "last_failure": "Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS:\nF1: scripts/check_doc_compaction.py:159 schema_problems only checks that base is a string. A symbolic base (origin/main, main, HEAD, HEAD~N) passes on the branch (merge base equals it) but after merge a --ci run on main fails with \"base is not an ancestor of HEAD^1\". Fix: require base to match ^[0-9a-f]{40}$ and add a test for a symbolic base.\nF2: a misspelled path in the map (files or entries, e.g. app/jobs/CLAUD.md, existing neither at base nor now) passes silently and disables the cited-line check for the file meant. blob() at line 91 returns None for every git cat-file failure, so a git error reads as file absent. Fix: in check_map report a problem for each path the map names that exists neither at the base nor now, add a test; optionally make blob tell path-absent from other git errors.\nre-queued after plan fix D-7190: D-7190 (#2086, acf1d45): all three attempts' review findings in the goal; fresh start",
@@ -175531,7 +175531,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T06:39:53Z",
+ "updated_at": "2026-12-13T06:40:36Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -175629,7 +175629,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "abb783793309dd0db2a5418da987a0c15f71f049",
+ "runner_sha": "10e14b9352fddc49e5474b9ac248da644e7031aa",
  "starter": "actions",
  "smoke_runs": [
   {
