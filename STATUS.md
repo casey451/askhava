@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-13T12:16:00Z by runner 061d83a73579 (actions).
+Updated 2026-12-13T12:16:43Z by runner 061d83a73579 (actions).
 
 **Idle since 12:15Z; 871 of 983 done; week 31% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-13T12:16:00Z by runner 061d83a73579 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 12:15Z (no task in progress)
 - **Week:** 31% used, 136.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:20Z, 55 min before this update
+- **Last run:** 11:20Z, 56 min before this update
 - **Keeper:** last ran 11:08Z, next wake 11:28Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ F3: scripts/check_doc_compaction.py:381 and :393-396: on main, when HEAD^1 canno
 Note: line budget is at the 800 cap (owned lines 800); fixes need compaction elsewhere.
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T977 (since 2026-12-13T12:15:55Z, no attempt used; a plan change fixes it): T977: dependency T980 is DONE but its owned file tests/integration/tests/webchat_w06_field_limits.rs is not on main
 - Strict plan check red: 14 problem(s) on tasks still to run (+81 on DONE tasks); first: T508: stored context_pct 25% but it measures 29%; regenerate
 
 ## Last 24 hours
