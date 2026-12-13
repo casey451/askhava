@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-13T05:17:31Z by runner fd1ef05a97e7 (actions).
+Updated 2026-12-13T05:22:21Z by runner fd1ef05a97e7 (actions).
 
 **Building: T499 in progress since 05:15Z; 869 of 983 done; week 27% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 869 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T499 claimed 05:15Z, lease until 08:17Z
+- **Lane:** lane 2: T499 claimed 05:15Z, lease until 08:22Z
 - **Week:** 27% used, 140.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:16Z, 0 min before this update
+- **Last run:** 05:18Z, 4 min before this update
 - **Keeper:** last ran 04:38Z, next wake 04:58Z
 
 ## Needs attention
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T976 (since 2026-12-13T05:15:08Z, no attempt used; a plan change fixes it): T976: dependency T975 is DONE but its owned file migrations/0226_intake_web_chat_challenge.sql is not on main; T976: dependency T975 is DONE but its owned file tests/integration/tests/webchat_w01_identity_race.rs is not on main; T976: dependency T975 is DONE but its owned file tests/integration/tests/webchat_w02_try_reservation.rs is not on main; T976: dependency T975 is DONE but its owned file tests/integration/tests/webchat_w03_challenge_lifecycle.rs is not on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+76 on DONE tasks); first: T499: stored context_pct 14% but it measures 19%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+76 on DONE tasks); first: T499: stored context_pct 14% but it measures 22%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -81,7 +81,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T499 (lease until 2026-12-13T08:17:31Z)
+- lane 2: T499 (lease until 2026-12-13T08:22:21Z)
 
 ## Last usage reading
 - {"task": "T499", "at": "2026-12-13T04:36:10Z", "input_tokens": 129, "cache_creation_input_tokens": 218407, "output_tokens": 75767, "cache_read_input_tokens": 3427046}
