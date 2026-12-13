@@ -12,19 +12,14 @@
    "lane": "1"
   },
   "2": null,
-  "3": {
-   "task": "T499",
-   "session": "actions-49060520867",
-   "expires": "2026-12-13T06:56:12Z",
-   "lane": "3"
-  },
+  "3": null,
   "4": null,
   "5": null,
   "6": null,
   "7": null,
   "fix": null
  },
- "seq": 17980,
+ "seq": 17981,
  "runner_sha": "c19598c0712d6e95dd8ecdebae77f2cf6a5a7f7c",
  "starter": "actions"
 }
