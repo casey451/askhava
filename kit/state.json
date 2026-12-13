@@ -158719,6 +158719,11 @@
      "at": "2026-12-13T17:58:44Z",
      "attempt": 2,
      "note": "restore notes; done: undid six moves and merges; next: in-place wording cuts; tests: not run; turns: 12"
+    },
+    {
+     "at": "2026-12-13T18:03:46Z",
+     "attempt": 2,
+     "note": "wording cuts; done: 313 in-place cuts, 4.5 KB, map rewritten; next: casey line, prehandin; tests: compaction check run; turns: 30"
     }
    ],
    "last_failure": "Reviewer after the findings round (head 5002636ac5e700c68db10f8294a5bb476219b57c) ended FINDINGS:\n1. app/server/NOTES.md: the six moved end-of-file lines now sit inside other tasks' multi-line notes (task 811 line 169 splits task 254's note at 168/170; task 915 line 192 splits task 433's note at 191/193; task 849 line 195 sits between task 433 line 194 and a task 449 entry), scattering their own notes; saving is only 242 bytes of 136,919 (plan expects about 23,268). Fix: undo the six moves and merges, or pick lines whose new position does not split another note.\n2. docs/reviews/doc-maps/T628.json: `left` blames the pinned line counts, but in-place wording cuts keep every line number; the plan's main saving (merging about 235 task-note lines into their rules/owns lines) is not explained; \"about 20 KB\" should be about 23 KB. Do in-place wording cuts first, largest lines first, then rewrite `left` plainly with the correct size.\n3. docs/for-casey-review.md:3927: repeats the wrong reason; reword after finding 2.",
@@ -176584,7 +176589,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T17:58:44Z",
+ "updated_at": "2026-12-13T18:03:47Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -176682,7 +176687,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "48c4033739bb6169c7cdf3248b80ce1e60c0dcb7",
+ "runner_sha": "1af4eb8c84d50cde6185366c04c7020b4eb2196e",
  "starter": "actions",
  "smoke_runs": [
   {
