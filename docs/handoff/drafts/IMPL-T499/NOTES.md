@@ -1,6 +1,6 @@
 # T499 draft: notes
 
-Base: `acf1d45b7d3494b81a61ca1187e79b6926532ab6` (origin/main). Patch: `T499.patch.txt` (`git diff HEAD` with the new files added as intent-to-add). It reverse-applies cleanly to the worktree. Nothing was committed or pushed.
+Base: `acf1d45b7d3494b81a61ca1187e79b6926532ab6` (origin/main). Files: `check_doc_compaction.py.txt` and `test_check_doc_compaction.py.txt` (copy to `scripts/check_doc_compaction.py` and `tests/test_check_doc_compaction.py`) and `ci_and_code_docs.patch.txt` (`git apply`; `.github/workflows/ci.yml` and `docs/code-docs.md`). Applied together they give the tree that was tested. Nothing was committed or pushed.
 
 ## Files and changed lines (budget: 600)
 
