@@ -81540,6 +81540,11 @@
      "at": "2026-12-13T21:45:21Z",
      "attempt": 4,
      "note": "worker done; done: no-edit resume verified; next: suites then review; tests: prehandin green; turns: 3"
+    },
+    {
+     "at": "2026-12-13T21:47:38Z",
+     "attempt": 4,
+     "note": "T513 review: checks pass, reading brain diffs"
     }
    ],
    "last_failure": "review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made\n(b) ed7e082922eb T513 review: restore who compares a paid source in contractor-lead-experience; capitalize sentence in D-7223: no --worker-agent transcript holds Git's `[claude/task/T513-brains-compact <abbrev>]` line for it\nre-queued after plan fix D-7245: D-7245 (#2100, 81dda0a): resume WIP a3; reviewer never commits",
@@ -177430,7 +177435,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T21:46:20Z",
+ "updated_at": "2026-12-13T21:47:38Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
