@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-13T22:16:39Z by runner 4a49333a791a (actions).
+Updated 2026-12-13T22:16:49Z by runner 4a49333a791a (actions).
 
-**Building: T513 in progress since 21:39Z; 875 of 983 done; week 35% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 22:15Z; 875 of 983 done; week 35% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 875 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 3: T513 claimed 21:39Z, lease until 00:49Z
+- **Lane:** idle since 22:15Z (no task in progress)
 - **Week:** 35% used, 124.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 22:16Z, 0 min before this update
 - **Keeper:** last ran 22:15Z, next wake 00:52Z
@@ -24,10 +24,11 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T513 | docs/brains guides compacted, part 1: README, accessibility, | MERGE_PENDING | 4 | 36 min | 22:15Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
 | T978 | Intake: carrier-only text pick provenance (W08) | MERGE_PENDING | 1 | 71 min | 21:20Z |  |
 | T508 | Crate notes compacted: intake (D-3856) | MERGE_PENDING | 2 | 74 min | 20:25Z | Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other lin |
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 1 | 2 min | 20:05Z | PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integ |
-| T513 | docs/brains guides compacted, part 1: README, accessibility, | BLOCKED | 3 | 24 min | 19:49Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
+| T513 | docs/brains guides compacted, part 1: README, accessibility, | BLOCKED | 3 | 24 min | 19:49Z |  |
 | T551 | docs/brains guides compacted, part 2: legal, operator, payme | done | 2 | 57 min | 19:45Z | review_missing on cb08999bd137 (D-3728): not proven reviewed or worker-made / (b) 69a3c19327be T551: map: no --worker-ag |
 | T628 | Crate notes compacted: server (D-3856) | MERGE_PENDING | 2 | 63 min | 18:59Z | Reviewer after the findings round (head 5002636ac5e700c68db10f8294a5bb476219b57c) ended FINDINGS: / 1. app/server/NOTES. |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | QUEUED | 2 | 22 min | 18:55Z |  |
@@ -103,7 +104,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T513 (lease until 2026-12-14T00:49:55Z)
 
 ## Last usage reading
-- {"task": "T978", "at": "2026-12-13T21:20:34Z", "cache_creation_input_tokens": 128244, "input_tokens": 144, "cache_read_input_tokens": 3887249, "output_tokens": 30983}
+- {"task": "T513", "at": "2026-12-13T22:15:55Z", "cache_creation_input_tokens": 80261, "output_tokens": 17458, "input_tokens": 90, "cache_read_input_tokens": 1799558}
