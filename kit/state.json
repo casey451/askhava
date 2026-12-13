@@ -86950,7 +86950,7 @@
    "deps": [
     "T499"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "for-casey-archive",
    "type": "docs",
@@ -86964,7 +86964,7 @@
     7211,
     7212
    ],
-   "last_failure": "PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json:41539, docs/handoff/drafts/GROK-PF5/FABLE-RULINGS.md:75) and :3785 (docs/handoff/drafts/CI-SPEED/CI-SPEED-findings.md:120) sit inside the second-to-last section (line 3769, Texting registration plan); the last section (3918) must stay. Nothing is movable. Reviewer confirmed at head e7a7253a75e928a6496a9db69635a4e06eeb64e7.",
+   "last_failure": "PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json:41539, docs/handoff/drafts/GROK-PF5/FABLE-RULINGS.md:75) and :3785 (docs/handoff/drafts/CI-SPEED/CI-SPEED-findings.md:120) sit inside the second-to-last section (line 3769, Texting registration plan); the last section (3918) must stay. Nothing is movable. Reviewer confirmed at head e7a7253a75e928a6496a9db69635a4e06eeb64e7.\nre-queued after plan fix D-7233: D-7233 (#2095, db01f8e): nothing movable at e7a7253; re-measure at claim, else record the no-move outcome in the doc-efficiency-plan row",
    "history": [
     {
      "attempt": 1,
@@ -87013,7 +87013,22 @@
      }
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json:41539, docs/handoff/drafts/GROK-PF5/FABLE-RULINGS.md:75) and :3785 (docs/handoff/drafts/CI-SPEED/CI-SPEED-findings.md:120) sit inside the second-to-last section (line 3769, Texting registration plan); the last section (3918) must stay. Nothing is movable. Reviewer confirmed at head e7a7253a75e928a6496a9db69635a4e06eeb64e7.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T552 --plan-fix D-### --reason \"...\"` (D-2859)"
+   "reason": null,
+   "requeues": [
+    {
+     "at": "2026-12-13T17:41:58Z",
+     "reason": "D-7233 (#2095, db01f8e): nothing movable at e7a7253; re-measure at claim, else record the no-move outcome in the doc-efficiency-plan row",
+     "by": "manual-a2033a75ae17",
+     "was": "plan gap reported: PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json:41539, docs/handoff/drafts/GROK-PF5/FABLE-RULINGS.md:75) and :3785 (docs/handoff/drafts/CI-SPEED/CI-SPEED-findings.md:120) sit inside the second-to-last section (line 3769, Texting registration plan); the last section (3918) must stay. Nothing is movable. Reviewer confirmed at head e7a7253a75e928a6496a9db69635a4e06eeb64e7.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T552 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 2,
+     "plan_fix": "D-7233",
+     "plan_since": "2026-12-13T17:02:34Z",
+     "plan_base": "e7a7253a75e928a6496a9db69635a4e06eeb64e7",
+     "plan_head": "db01f8e1e907db80c21285b3213f75a6344490cd",
+     "plan_then": "80576a62b922559eb21ec13047dd898d45de915a56913c4d88fdb936d59a0c70",
+     "plan_now": "4b2afcfa8b0a6bc541f756503022680e6329389aa27b95932ca563b51e52e38d"
+    }
+   ]
   },
   {
    "id": "T540",
@@ -176448,7 +176463,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T17:40:56Z",
+ "updated_at": "2026-12-13T17:41:58Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -176546,8 +176561,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e7a7253a75e928a6496a9db69635a4e06eeb64e7",
- "starter": "actions",
+ "runner_sha": "db01f8e1e907db80c21285b3213f75a6344490cd",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "4f0f641456b70769a51af85faca0b54afeb524b0",
