@@ -79837,7 +79837,16 @@
      "attempt": 1,
      "note": "awaiting runner smoke on hand-in head; done: both reviews approved; next: --after verdict; tests: prehandin green; turns: 12"
     }
-   ]
+   ],
+   "reviewed_sha": "0d421b1aec80a21eb765bee176e4710e4700d3ff",
+   "review_lease": {
+    "task": "T498",
+    "session": "actions-49054174454",
+    "expires": "2026-12-13T05:54:53Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T498-doc-efficiency-audit",
+   "head_check_since": null
   },
   {
    "id": "T499",
@@ -175093,7 +175102,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T02:58:23Z",
+ "updated_at": "2026-12-13T03:06:32Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -175191,7 +175200,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c990ce12b5bb2f6d4883106fc65384082e4b0e8a",
+ "runner_sha": "0d421b1aec80a21eb765bee176e4710e4700d3ff",
  "starter": "actions",
  "smoke_runs": [
   {
