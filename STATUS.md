@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-14T06:29:06Z by runner d27e24185f94 (actions).
+Updated 2026-12-14T06:29:27Z by runner c1c5e1b14e07 (actions).
 
 **Idle since 06:26Z; 879 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-14T06:29:06Z by runner d27e24185f94 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 06:26Z (no task in progress)
 - **Week:** 39% used, 118.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:28Z, 0 min before this update
-- **Keeper:** last ran 05:49Z, next wake 08:49Z
+- **Last run:** 06:29Z, 0 min before this update
+- **Keeper:** last ran 06:29Z, next wake 06:49Z
 
 ## Needs attention
 - BLOCKED T236: over budget: Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb.
@@ -19,7 +19,7 @@ Updated 2026-12-14T06:29:06Z by runner d27e24185f94 (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 15 problem(s) on tasks still to run (+97 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+94 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
