@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T08:25:31Z by runner 5919a9cf129e (actions).
+Updated 2026-12-14T08:31:03Z by runner 5919a9cf129e (actions).
 
-**Idle since 08:19Z; 880 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T511 in progress since 08:30Z; 880 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 880 of 984 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 08:19Z (no task in progress)
+- **Lane:** lane 1: T511 claimed 08:30Z, lease until 11:30Z
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:54Z, 31 min before this update
+- **Last run:** 08:26Z, 4 min before this update
 - **Keeper:** last ran 07:53Z, next wake 08:13Z
 
 ## Needs attention
@@ -17,7 +17,6 @@ Updated 2026-12-14T08:25:31Z by runner 5919a9cf129e (actions).
 2. tests/integration/tests/ai_budget.rs:408 and :414: the shared-budget case passes even if read_message drops the contact (app/intake/src/service.rs:1923 contact: None), because both reads are on the same conversation. Attach the verified session to a second conversa; split the task or fix the plan, then run `python3 -m runner --requeue T236 --plan-fix D-### --reason "..."` (D-6028)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
 - Strict plan check red: 14 problem(s) on tasks still to run (+94 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
@@ -83,7 +82,7 @@ Updated 2026-12-14T08:25:31Z by runner 5919a9cf129e (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-14T06:28:24Z (week)): week: 78.0M used, 116.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-27T20:57:50Z.
+- Pacing (session_reading 2026-12-14T07:52:42Z (week)): week: 78.0M used, 116.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-27T21:00:44Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -98,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T511 (lease until 2026-12-14T11:30:52Z)
 
 ## Last usage reading
 - {"task": "T124", "at": "2026-12-14T07:34:29Z", "cache_creation_input_tokens": 59957, "cache_read_input_tokens": 995076, "input_tokens": 61, "output_tokens": 13116}
