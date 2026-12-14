@@ -202,6 +202,9 @@ pub async fn set_ai_switch(
 
 /// Reads one scrubbed request only when [`ai_mode`] allows it; otherwise returns
 /// [`AiOff::SwitchOff`] without calling the adapter, and intake runs keyword-only (AI-008).
+/// A thin wrapper over a held connection that no app code calls: it applies only the AI-008 gate
+/// and the AI-021 admission, records null scope columns, and holds `db` across the call; the app
+/// reads through `budget::read_scoped` (AI-029, D-7244).
 ///
 /// # Errors
 ///
@@ -222,7 +225,7 @@ pub async fn read_intake<T: Transport>(
 /// The AI part of the weekly summary: counts only, built by code, never free text (AI-014).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct WeeklyCounts {
-    /// AI calls made (daily-cap refusals excluded).
+    /// AI calls made (daily-cap and budget refusals excluded, AI-028).
     pub calls: i64,
     /// Calls that ended without a reading, so the step ran on the AI-off path.
     pub ended: i64,
@@ -243,9 +246,9 @@ pub async fn weekly_counts(db: &mut PgConnection) -> Result<WeeklyCounts, AiErro
     let r = sqlx::query!(
         r#"SELECT
           (SELECT count(*) FROM ai.call_stat WHERE at > now() - interval '7 days'
-             AND outcome <> 'daily_cap') AS "calls!",
+             AND outcome NOT IN ('daily_cap', 'budget')) AS "calls!",
           (SELECT count(*) FROM ai.call_stat WHERE at > now() - interval '7 days'
-             AND outcome NOT IN ('ok', 'daily_cap')) AS "ended!",
+             AND outcome NOT IN ('ok', 'daily_cap', 'budget')) AS "ended!",
           count(*) AS "readings!", count(*) FILTER (WHERE emergency) AS "emergencies!",
           count(*) FILTER (WHERE spanish) AS "spanish!"
         FROM ai.reading WHERE at > now() - interval '7 days'"#
