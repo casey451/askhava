@@ -1,21 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-14T05:00:59Z by runner d34c9ee6d9bb (actions).
+Updated 2026-12-14T05:30:42Z by runner c1c5e1b14e07 (actions).
 
-**Idle since 04:40Z; 879 of 984 done; week 38% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T236 in progress since 05:30Z; 879 of 984 done; week 38% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 879 of 984 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 04:40Z (no task in progress)
-- **Week:** 38% used, 122.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:00Z, 0 min before this update
+- **Lane:** lane 1: T236 claimed 05:30Z, lease until 08:30Z
+- **Week:** 38% used, 118.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 05:28Z, 2 min before this update
 - **Keeper:** last ran 05:00Z, next wake 05:20Z
 
 ## Needs attention
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit
-- PLAN GAP T124 (since 2026-12-14T04:56:42Z, no attempt used; a plan change fixes it): T124: prompt kit/prompts/T124.md is missing; run scripts/gen_prompts.py; T124: branch claude/task/T124-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
 - Strict plan check red: 14 problem(s) on tasks still to run (+94 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
@@ -54,7 +53,7 @@ Updated 2026-12-14T05:00:59Z by runner d34c9ee6d9bb (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 491 of 736 (66.7%) · partial 238 · unstarted 7
-**Tasks merged (throughput only):** 879 of 983
+**Tasks merged (throughput only):** 879 of 984
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -82,7 +81,7 @@ Updated 2026-12-14T05:00:59Z by runner d34c9ee6d9bb (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-14T00:43:47Z (week)): week: 72.0M used, 122.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-27T13:55:46Z.
+- Pacing (session_reading 2026-12-14T04:59:57Z (week)): week: 76.0M used, 118.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-27T19:45:24Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -97,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T236 (lease until 2026-12-14T08:30:22Z)
 
 ## Last usage reading
 - {"task": "T236", "at": "2026-12-14T04:40:05Z", "output_tokens": 116182, "input_tokens": 352, "cache_read_input_tokens": 14910440, "cache_creation_input_tokens": 500395}
