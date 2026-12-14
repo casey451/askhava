@@ -162,6 +162,19 @@ const KEYS: &[&str] = &[
     "ASKHAVA_AI_MODEL",
     "ASKHAVA_AI_TIMEOUT_SECONDS",
     "ASKHAVA_AI_DAILY_CAP",
+    // Parsed by `askhava_ai::api::Budgets` through `AiConfig::from_pairs` (T236, AI-028, D-1154).
+    "ASKHAVA_AI_READINGS_PER_MESSAGE",
+    "ASKHAVA_AI_REWORDS_PER_QUESTION",
+    "ASKHAVA_AI_REWORDS",
+    "ASKHAVA_AI_FOLLOW_UPS",
+    "ASKHAVA_AI_CARD_EDITS",
+    "ASKHAVA_AI_CONCEPT_PROMPTS",
+    "ASKHAVA_AI_PHOTO_CALLS",
+    "ASKHAVA_AI_PHOTOS",
+    "ASKHAVA_AI_DAY_CALLS",
+    "ASKHAVA_AI_JOB_CALLS",
+    "ASKHAVA_AI_QUOTE_READS",
+    "ASKHAVA_AI_TEXT_CHARS",
     // Parsed by `askhava_picks::api::ConfirmSettings::from_pairs` (T063, PICK-019, D-1503).
     "ASKHAVA_PICK_CONFIRM_WINDOW_MINUTES",
     // Parsed by `askhava_calls::api::PinWait::from_pairs` (T080, CALL-013).

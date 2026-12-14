@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO ai.call_budget (key, used)\n           VALUES ('alert:' || $1 || ':' || (now() AT TIME ZONE 'America/Phoenix')::date::text, 1)\n           ON CONFLICT (key) DO NOTHING RETURNING used",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "used",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ai.call_budget",
+            "name": "used"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c605bdfc62b3b804c29014d41ee59bb97740ef3df7f0cc2dcf7d0e92370ee39a"
+}

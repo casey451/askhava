@@ -66,7 +66,7 @@ async fn budget_rows(pool: &PgPool) -> i64 {
 }
 
 async fn today(pool: &PgPool) -> i64 {
-    calls_today(&mut *pool.acquire().await.unwrap())
+    calls_today(&mut pool.acquire().await.unwrap())
         .await
         .unwrap()
 }
