@@ -18663,3 +18663,4 @@
 - 2026-12-14T20:34:50Z runner cc3fd2126512 (manual): {"T394": "BLOCKED -> QUEUED"}
 - 2026-12-14T20:35:16Z runner cc3fd2126512 (manual): {"T299": "BLOCKED -> QUEUED"}
 - 2026-12-14T21:24:21Z runner cc3fd2126512 (actions): {"T685": "IN_PROGRESS -> QUEUED", "T985": "IN_PROGRESS -> QUEUED"}
+- 2026-12-14T21:25:26Z runner cc3fd2126512 (actions): {"T299": "QUEUED -> IN_PROGRESS"}; T299 estimated 1.6M tokens (calibrated); week has 104.0M left (no five-hour budget, D-3056) (session_reading 2026-12-14T20:10:15Z (week)); claimed
