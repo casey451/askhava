@@ -177981,7 +177981,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T06:29:27Z",
+ "updated_at": "2026-12-14T06:34:30Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -178079,8 +178079,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c1c5e1b14e07346debfaab7e2bc464014c965266",
- "starter": "actions",
+ "runner_sha": "44c989984f1cda9ed9b5d94a639e93889802b4f2",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "e7a7253a75e928a6496a9db69635a4e06eeb64e7",
@@ -178374,7 +178374,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 7250,
+ "next_decision": 7251,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
@@ -182692,6 +182692,12 @@
    "at": "2026-12-14T03:21:29Z",
    "reason": "T124 (retired ID reused once): harness task applying the reviewed PF-GROK-4 patch (four-digit task IDs, T511 named context limit)",
    "session": "manual-21be447264e2"
+  },
+  {
+   "number": 7250,
+   "at": "2026-12-14T06:34:30Z",
+   "reason": "T236 plan fix after attempt 3 (budget stop): attempt 4 resumes WIP a3 (d27e241) and fixes only the reviewer's two test findings",
+   "session": "manual-62e03842fa78"
   }
  ],
  "lanes_fallback_history": [
