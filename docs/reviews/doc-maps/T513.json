@@ -1,0 +1,532 @@
+{
+ "base": "0a2d156be1817447046ef2191d318a7e5503e791",
+ "removed": [
+  {
+   "path": "docs/brains/README.md",
+   "sha256": "5374eff1c30da7e31d1d0d490f21a4ac70e2d36e150b5e443d18eb89ff0a92e8",
+   "targets": [
+    "docs/brains/README.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/README.md",
+   "sha256": "bf53235fbc5b3b0b4d197ea9326ee345b2eaa33f6783b74e9690e7637ae58d73",
+   "targets": [
+    "docs/brains/README.md:5"
+   ]
+  },
+  {
+   "path": "docs/brains/README.md",
+   "sha256": "ba23ecc7801579a2f93112aff69c45aa64547cbc8dd663372ae93d540aab2de9",
+   "targets": [
+    "docs/brains/README.md:26"
+   ]
+  },
+  {
+   "path": "docs/brains/README.md",
+   "sha256": "7825a157ca75196fe0b7b6e78897edac71b44f2fa8c995bae20ac87d6c36219c",
+   "targets": [
+    "docs/brains/README.md:27"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "3f53616cc226350a884fe7aec35cc4ee176887194f1c0cb4ad10ce14f8d9514d",
+   "targets": [
+    "docs/brains/accessibility-forms.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "d2c53414fffe0b7f021311a5e83ce8a6737c47506a3f25cb1e7d7fd2c38c4821",
+   "targets": [
+    "docs/brains/accessibility-forms.md:5"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "a921fef69af9c7912650cca23d7795f0cfa4cb5aad16330e489086869f1de060",
+   "targets": [
+    "docs/brains/accessibility-forms.md:7",
+    "docs/brains/README.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "59846104a210e5d48c10231476f3d45ac9400ee3af3ef7fbf2af97116e60d605",
+   "targets": [
+    "docs/brains/accessibility-forms.md:11"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "08a87918ecdc5f61336c4626737fd8e5a75761a387051340f3b6823d87eef42a",
+   "targets": [
+    "docs/brains/accessibility-forms.md:13"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "8c2927ab01ee568c4913e631718295d83fedb16575c933aa7468f5f75ab799ac",
+   "targets": [
+    "docs/brains/accessibility-forms.md:17"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "2f89004eeab2158fe1ebee17abebd8583d7483b7756b1b761d04cdffb748d688",
+   "targets": [
+    "docs/brains/accessibility-forms.md:27"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "e194c71e585b73d13fb1729918ae66f029eda41af9a017ed14662350e5c67bb0",
+   "targets": [
+    "docs/brains/accessibility-forms.md:32"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "a3fad8d279516d16a2f378ced9480026c55a344c9fca48a2bb822700d2b6ddf7",
+   "targets": [
+    "docs/brains/accessibility-forms.md:33"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "d637cc18219156cea4b0461234e25cd72aaccf749668ccf6c21b6403b7cf323a",
+   "targets": [
+    "docs/brains/accessibility-forms.md:37"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "241bc5735e165c7d56f85f464e02dfa0b00f475b3ab973c296b65a2541658eb0",
+   "targets": [
+    "docs/brains/accessibility-forms.md:46"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "8e4b32994f056eb305009e34e52d9fb457ae8ff05499817ef8d8775e049e0c52",
+   "targets": [
+    "docs/brains/accessibility-forms.md:48"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "02dd0452dab8904487ef22a17832c95f09f2bf6795eb121d65a613be9bdf7383",
+   "targets": [
+    "docs/brains/accessibility-forms.md:54"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "143c7299f014ae55ac0a5f01d7bd81e1cbac3f8fc6ff361c1afaa047782067ec",
+   "targets": [
+    "docs/brains/accessibility-forms.md:60"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "15c41867d09a92029f2645229ff4d7a8e3a4d5342d452a0d814c39d1dcb872c0",
+   "targets": [
+    "docs/brains/accessibility-forms.md:81"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "599e93b5a51f0abdcf8c0aaa87ae63239b52f1bf7eed40143a230f8484f02d4e",
+   "targets": [
+    "docs/brains/accessibility-forms.md:83"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "014fa2334f45e45f559cd84ff8d94214e100885e78d30bbca038309e4e5dec76",
+   "targets": [
+    "docs/brains/accessibility-forms.md:89"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "f4e008444b9382268d41236bcff90eafae645dc34a61d8d32acd1c27efdf34f5",
+   "targets": [
+    "docs/brains/accessibility-forms.md:97"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "7a9e5d4be01ecc6c7e53cebae2d4bf146d329d742fb5ee52b60063a6c65681c4",
+   "targets": [
+    "docs/brains/accessibility-forms.md:100"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "6427c4acbc59ac8afa401ed692a7bb92d29a6ddd41dfc3084e9a3447e880c56e",
+   "targets": [
+    "docs/brains/accessibility-forms.md:106"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "7538675997670f5843ebbf83870f571fcc12a5f6e6b4521b9717bfb568b6535d",
+   "targets": [
+    "docs/brains/accessibility-forms.md:110"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "50ad81172e10f28ff6ee900265d3758112a1353793015ade226716c20d729d3f",
+   "targets": [
+    "docs/brains/accessibility-forms.md:113"
+   ]
+  },
+  {
+   "path": "docs/brains/accessibility-forms.md",
+   "sha256": "06f360b2e2517170f04537f113b639979fd839dee4a592bdd72e8d42f62c0083",
+   "targets": [
+    "docs/brains/accessibility-forms.md:217"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "bf7df290165a2fc7f756dd3500c08257e42a3390d80684429493fd2d080ffd5b",
+   "targets": [
+    "docs/brains/ai-intake.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "5a776c35c5ab49807e0d3f81b078f0f68a0ec09bf5eff5ba16a73292bc411a71",
+   "targets": [
+    "docs/brains/ai-intake.md:7",
+    "docs/brains/README.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "d224cfa558ef24bc697f3e725b21d641c95d21b1c6fc971fc9e3f2a8602989d5",
+   "targets": [
+    "docs/brains/ai-intake.md:11"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "3bc69e5af4c7a4758aa3b2d5ee1515d9634101cc66a939f24f4c7261d3686e46",
+   "targets": [
+    "docs/brains/ai-intake.md:18"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "ed7ab693e7a9d778f425129bae2f60696b80b0a78e2a21490a2beb3ce053dbd7",
+   "targets": [
+    "docs/brains/ai-intake.md:45"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "fcfd797399c84d10e3c4e006e9c4e951540b0298119b0ce43cc226d4406bf117",
+   "targets": [
+    "docs/brains/ai-intake.md:62"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "3f012571f74c12405d3a8d1b80a682d15ba66c1d9ff0e7596b9c3849576858ab",
+   "targets": [
+    "docs/brains/ai-intake.md:74"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "2252ff4d49359cd312c9b72218eaa5d10901ea25b9fc9493351a370a3921dd7e",
+   "targets": [
+    "docs/brains/ai-intake.md:76"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "fc7fec1a71469459431e7d1ae884507b2b0621a689baf4f5e98187429129ae57",
+   "targets": [
+    "docs/brains/ai-intake.md:193"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "decee5950233bbf131e2fd940e2270765627061b837d84070883e6aa86ed1b53",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "a67a6d43b05e4bb57070c6ce0763a595f9937d809283036a45b8b69bbd98d5a6",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:7",
+    "docs/brains/README.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "fa3df807290b9807a9eb270ba4ffc69ed9a25a0a291f0e696371f0a985efe88e",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:9"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "3f710544df08b78e7c0aafaf96bbd8d2e6b7521c18f5ffb5de0230326f3a193a",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:13"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "7317f63d5bb1ec286d714de80e42e6bdaa2818fd6a0a75308f1ef33779f4fe22",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:29"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "f30dc48341ed3516b9ec9e448f0331ee5d7fa04ed04733658f3b3564ed70e9ad",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:44"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "1a15c1e9edfbe7c6bcbe1520c4fe14f659b68ff905bacc43d404cce7e4065768",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:50"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "88fcafa56c03cc7d06892c90cbd07ba605d464de2bb21fc081b998dd4a89da22",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:52"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "8c467835735492c6eb896d14b12c0624381b4a96d95cfa473f3ac8808f8242e2",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:57"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "48494b97fc3479651de5f699fd4c445f70e1d4d300506791092fddfd74f9de3c",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:75"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "f6759b23ba9da9f7ce2a7e51c4cafbf85cd2c636fece1c4de17ca6c709de7318",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:77"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "6d8e4a2fdfddcc4d79cab855d0cc9d349d41be39c3fa1ad42f416f1e1b9cfb0f",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:79"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "051a156543aab6de8f9aca14774ab1052336096b90a4c8d97ec0f481ad82612d",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:87"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "df7b33d167802ddb864d7a64dfc943e0c01db267b31ae4a244c93333894d3d50",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:91"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "0458029497dd8f697495edce2c9aee4bbfb4f94f2ee70cdbc35f69529d7f07f5",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:99"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "6e54dc340c274cb5d7bf070d5c7867d945766ace48fcfba89dd498d8909ab276",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:116"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "0171f1a4ec5e417c3b3d818bb5f9ba8b9c8487688d2cee97ec21ab9586844e4d",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:126"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "46abc656475931d2d3b8cba7ec073bb3ab598221f7ba5114a547d73b97aa7a07",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:127"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "500bb01a41c9f093800a838c44637422aad5dd89aa074a513f132872a7dd5379",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:129"
+   ]
+  },
+  {
+   "path": "docs/brains/contractor-lead-experience.md",
+   "sha256": "939397bf7b7d83d2a1b538e3a81184ff329f77ed4b6195e1f2a486e9b484e4b3",
+   "targets": [
+    "docs/brains/contractor-lead-experience.md:144"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "7b2764e2af617773f8318382ac67f53ce878056b86660ae3b05b03a35652a00f",
+   "targets": [
+    "docs/brains/deploy-operations.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "067a20fdaa69a5d59ee8c2e3a43c20d06984dd44afba0f5354e65d52b5efe59a",
+   "targets": [
+    "docs/brains/deploy-operations.md:7",
+    "docs/brains/README.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "e8a87488b3ade7053f8ef9fdd8f1489e3675f8e10778433f2f708e1933f7d31e",
+   "targets": [
+    "docs/brains/deploy-operations.md:13"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "129a8e63253ea4c6c955fb05d3dffd80a72b00b4793897ce201ede839841cb30",
+   "targets": [
+    "docs/brains/deploy-operations.md:30"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "d8574620422bf7ce952f1778e7a04dfdd928ac8808f5269d69ed7ecb58c4d255",
+   "targets": [
+    "docs/brains/deploy-operations.md:80"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "a56586498f7fdf187e78e1cd1576870031f05fb05a8a02935f20337d713ac22b",
+   "targets": [
+    "docs/brains/email-deliverability.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "c4bb346e8a183f0f812e7d4eadd4d3ea2de3793400348a169ff9a387a0ac0360",
+   "targets": [
+    "docs/brains/email-deliverability.md:7",
+    "docs/brains/README.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "e0267f8ef464100f6fe1cad8e86d985ef996e5bfd3669b93773ede655fd77f07",
+   "targets": [
+    "docs/brains/email-deliverability.md:22"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "9fc6641983dbedb80908a172b3c3b21afa10ef4e294787e6d05ef189c80fe09b",
+   "targets": [
+    "docs/brains/email-deliverability.md:30"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "a2e126635b816f32416a9a2cade59f95368104f9ae74fc8347bdac6deaee4906",
+   "targets": [
+    "docs/brains/email-deliverability.md:38"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "781387fd055ca5d0c1d5b6ef008e1399e4525eb659beb17da3e21fc33508d98a",
+   "targets": [
+    "docs/brains/email-deliverability.md:44"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "050d7f178992c5b1e7aa505da13fdc8d4fc401766d5ec129f21cc7be1a76d38a",
+   "targets": [
+    "docs/brains/email-deliverability.md:46"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "48afa633b1ba9f5080ead45a6d460463d6e9967653c9312929cfe93f30099aef",
+   "targets": [
+    "docs/brains/email-deliverability.md:61"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "ed7e02ed451e2652e7cdc546d557d9ddc11d3945179f18e3ad741dcf4e5aa5c9",
+   "targets": [
+    "docs/brains/email-deliverability.md:80"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "708b5f6a339149ace2902cdb9155c536154ba2a3570b1b5d865ce5cdb1b71dd1",
+   "targets": [
+    "docs/brains/email-deliverability.md:85"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "3eac69accd4bf89fad2c2fa7421b94bf84521ff5d69df02a9cbfa7cd97459514",
+   "targets": [
+    "docs/brains/email-deliverability.md:94"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "d97fcaea40d2b78c06b853caab263f98517f7864c1e7af61765450f17abca4bd",
+   "targets": [
+    "docs/brains/email-deliverability.md:100"
+   ]
+  },
+  {
+   "path": "docs/brains/email-deliverability.md",
+   "sha256": "53f0fa140e2bdfcb698367bd12075820bf1e39ca6246971c1339eddda1d7dd79",
+   "targets": [
+    "docs/brains/email-deliverability.md:125"
+   ]
+  }
+ ],
+ "left": [
+  "Old brand (D-3347) kept where the check pins it: cited lines (contractor-lead-experience 132; deploy-operations 141, 142, 149; email-deliverability 62, 111, 117, 118) and lines with the old name inside a quotation or backticked text (contractor-lead-experience 106; email-deliverability 35, 37, 50, 75, 86, 122); a later plan change that unpins the citations or updates the quoted wording can rename them (D-6769: noted in docs/for-casey-review.md, no taker promised).",
+  "Larger cuts above each brain's last cited line (accessibility-forms 156, ai-intake 174, contractor-lead-experience 136, deploy-operations 150, email-deliverability 118) are limited to in-place shortening; the review checklists changed only where the brand was renamed, so the text pasted into readers' prompts barely changes."
+ ]
+}

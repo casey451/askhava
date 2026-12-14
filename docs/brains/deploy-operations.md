@@ -1,16 +1,16 @@
 # Brain: Deploying and operating a small Rust service on Railway with PostgreSQL
 
-- **Purpose:** how Ask Hava's one image becomes a running `web` and `worker` on Railway, how it is configured, watched, backed up, restored and cut over at Gate C, and where the plan meets or misses what Railway, Cloudflare and the operations literature say.
+- **Purpose:** how Laftly's one image becomes a running `web` and `worker` on Railway, how it is configured, watched, backed up, restored and cut over at Gate C, and where the plan meets or misses what Railway, Cloudflare and the operations literature say.
 - **Who reads it:** any session on the `ops` or `recovery` crates, the binaries' startup and shutdown, the Dockerfile (T019), `/healthz` and the health page (T106), the nightly export (T109), the runbook (T117), the DNS records file (T116), the account checklist (T122), the Railway test project (T135), the Railway restore drill (T139), the handover pack (T141) and Gate C (T145); requirements OPS-001 to OPS-047, SEC-001 to SEC-003, SEC-012, SEC-021, SEC-035, SEC-036, SEC-040, SEC-044, SEC-045, SEC-049, PRIV-016 to PRIV-018, PRIV-024, PRIV-029.
 - **How to use it:** read the section for your task, run the checklist (section 14) before hand-in, and cite the principle tag (`O1` to `O26`) and the source tag (`[H#]`, section 15) when you rely on a rule.
 - **Last verified:** 2026-10-29 (every `[H#]` page fetched that day).
-- **It never overrides `docs/spec/` or `docs/architecture.md`.** If this file and the spec disagree, build the spec and report the disagreement in your task report. `[inferred]` = reasoning no fetched source states; **verify with host** = a host claim to check in the dashboard before relying on it. Database internals (roles, pools, timeouts, PITR detail) are in `postgres-operations.md` (cited as PG-P#); binary shutdown and request IDs are in `rust-production.md` (cited as R#). This file does not repeat them.
+- **Never above the spec** ([README](README.md)). `[inferred]` = reasoning no fetched source states; **verify with host** = a host claim to check in the dashboard before relying on it. Database internals (roles, pools, timeouts, PITR detail) are in `postgres-operations.md` (cited as PG-P#); binary shutdown and request IDs are in `rust-production.md` (cited as R#). This file does not repeat them.
 
 Task-number note: the brief that commissioned this file named T119 for deploy and T137 for the restore drill; in `kit/tasks.json` those are the J4 journey and the real-AI test. The deploy tasks are T019, T135 and T139, used here.
 
 ## 1. Who this draws on
 
-- **Railway's own documentation** (it is the host; its docs define what a deploy, variable, backup and restart are on its platform) [H1] to [H15]. Railway community answers by staff and moderators [H16] are used only where the docs are silent, and are marked.
+- **Railway's own documentation** (the host's own definition of a deploy, variable, backup and restart) [H1] to [H15]; community answers by Railway staff and moderators [H16] only where the docs are silent, marked.
 - **The Twelve-Factor App** (Heroku's statement of how a hosted app separates config, build and run) [H17].
 - **Google's SRE book and workbook** (the standard text on monitoring and paging) [H18].
 - **PostgreSQL documentation** on logical dumps and continuous archiving [H19], with the PostgreSQL brain.
@@ -27,7 +27,7 @@ Task-number note: the brief that commissioned this file named T119 for deploy an
 
 ## 3. What a deploy is, end to end
 
-**O3. Build, release, run are separate stages, and a release is immutable.** "The twelve-factor app uses strict separation between the build, release, and run stages"; "Every release should always have a unique release ID" [H17]. For Ask Hava the release ID is the commit SHA in the OPS-043 release record.
+**O3. Build, release, run are separate stages, and a release is immutable.** "The twelve-factor app uses strict separation between the build, release, and run stages"; "Every release should always have a unique release ID" [H17]. For Laftly the release ID is the commit SHA in the OPS-043 release record.
 
 **O4. The Railway sequence.** (1) Build the Dockerfile (builder `DOCKERFILE`) [H8]. (2) Pre-deploy command, if set: it runs "between building and deploying", "in a separate container", "within your private network" with "your application's environment variables", volumes not mounted; "If your command fails, it will not be retried and the deployment will not proceed" [H2]. (3) Start the new deployment and poll the healthcheck path until a 2xx; the default timeout is 300 seconds, after which "the deploy will be marked as failed"; Railway checks from the hostname `healthcheck.railway.app` [H1]. (4) Rollover: the old deployment "remains active" for the overlap time, then gets SIGTERM and, after the draining time, SIGKILL; both are settings (`RAILWAY_DEPLOYMENT_OVERLAP_SECONDS`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`) [H7]. (5) Rollback returns to an earlier successful deployment within the plan's retention: "Both the Docker image and custom variables are restored during the rollback process" [H6]. This answers R14's "verify with the host": Railway's contract is SIGTERM, then SIGKILL after the draining seconds.
 
@@ -77,7 +77,7 @@ Task-number note: the brief that commissioned this file named T119 for deploy an
 
 **O22. One JSON line per event on stdout, in the shape Railway reads.** Twelve-Factor: each process writes its event stream "unbuffered, to `stdout`" [H17]. Railway parses JSON only when "The entire JSON log must be emitted on a single line", reads `message` and `level` fields, and keeps logs 30 days on Pro, 7 on Hobby; it drops lines beyond 500 per second per replica [H14]. tracing-subscriber's JSON format nests event fields under `fields` unless `flatten_event(true)` puts them "into the root object" [H26]. Request IDs come from R15. Railway's 30-day log store is a copy of the request log outside the app's control, so it may hold only what PRIV-016 allows [inferred].
 
-**O23. What never enters a log or Sentry.** OWASP's exclusion list includes "Session identification values", "Access tokens", "Sensitive personal data", "Database connection strings" and "Encryption keys" [H24]: for Ask Hava, no phone, name, address, email, link token, Verify code, cookie or `DATABASE_URL`. Sentry's SDK "purposefully does not send PII" unless `send_default_pii` is on; `before_send` should "scrub any data before it is sent"; server-side scrubbing in the Sentry UI is a second layer that applies "immediately for new events" [H25]. Set both (PRIV-017).
+**O23. What never enters a log or Sentry.** OWASP's exclusion list includes "Session identification values", "Access tokens", "Sensitive personal data", "Database connection strings" and "Encryption keys" [H24]: for Laftly, no phone, name, address, email, link token, Verify code, cookie or `DATABASE_URL`. Sentry's SDK "purposefully does not send PII" unless `send_default_pii` is on; `before_send` should "scrub any data before it is sent"; server-side scrubbing in the Sentry UI is a second layer that applies "immediately for new events" [H25]. Set both (PRIV-017).
 
 ## 9. Backups and restores (OPS-012 to OPS-019, PRIV-018, PRIV-029)
 

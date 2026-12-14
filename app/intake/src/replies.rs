@@ -9,8 +9,8 @@
 //! (JOB-019 to JOB-023, D-4051, D-4064): a CLOSE or CERRAR text, a cancel-intent message or a lone
 //! open number answering "Close which?" that closes jobs or asks which ends the reply as
 //! [`Reply::Closed`]; a mere mention adds the JOB-023 line and goes on. A clear "<number> YES"
-//! from her phone (an inbox row; web chat never) with a live job picks (`text_pick_reply`,
-//! [`Reply::Picked`], PICK-015, D-4727). Everything else goes to `receive_text` as before, so
+//! from her phone (an inbox row whose carrier-recorded sender is her contact, D-6342; web chat
+//! never) with a live job picks (`text_pick_reply`, [`Reply::Picked`], PICK-015, D-4727). Everything else goes to `receive_text` as before, so
 //! consent and the 911 screen keep their own paths; a text that is not clear never reaches
 //! `answer_close` or a pick. The INT-032 "That's 2 jobs" wiring stays D-999's open
 //! gap. Before all of that, a check-in answer on one of her Connected jobs goes to
@@ -336,7 +336,8 @@ fn with_first(reply: Reply, first: Option<Queued>) -> Reply {
 
 /// A text in open request `conversation` that is not an opt-out or HELP (TXT-031, INT-019,
 /// INT-038, JOB-019, PICK-015, INT-027, D-4142, D-4727): a LIST answered, the wait restarted, a
-/// clear under-18 text stopped, a close by text, a "<number> YES" from her phone (`raw` present)
+/// clear under-18 text stopped, a close by text, a "<number> YES" from her phone (`raw` present
+/// and, D-6342, the inbox row's carrier-recorded sender her contact; never ID existence alone)
 /// picked (`text_pick_reply`), then the name-and-address answer (a stop after its screen).
 /// The first item ends the reply; the second is the JOB-023 line for a reply that goes on.
 async fn in_request(

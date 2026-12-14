@@ -1,10 +1,10 @@
 # Brain: email deliverability (Gmail, Yahoo, Outlook, Resend)
 
-- **Purpose:** what makes Ask Hava's email reach a business owner's inbox and phone, what Gmail, Yahoo and Outlook require, how Resend's webhooks, suppressions and inbound mail work, and where the current plan meets or misses that.
+- **Purpose:** what makes Laftly's email reach a business owner's inbox and phone, what Gmail, Yahoo and Outlook require, how Resend's webhooks, suppressions and inbound mail work, and where the current plan meets or misses that.
 - **Who reads it:** any session building or reviewing the email adapter in `messaging`, `privacy::api::read_inbound_email()`, business notices (CARD-020 to CARD-022, PICK-026, PICK-037, FEE-031), homeowner emails in web-and-email mode (TXT-034), DNS records, or any task whose prompt names SEC-025, SEC-028, BIZ-040 to BIZ-045 or PRIV-026.
 - **How to use it:** read section 1 for the rules that bind, sections 3 to 6 for the code you are writing, then run the checklist in section 10. Cite the tag (`[M1]`, list in section 11) when a choice rests on it.
 - **Last verified:** 2026-10-29.
-- **It never overrides `docs/spec/` or `docs/architecture.md`.** If this file and the spec disagree, build the spec and report the disagreement in your task report (and `docs/decisions.md` if your task owns that file). Tags: `[inferred]` = reasoning, not backed by a source read for this file.
+- **Never above the spec** ([README](README.md)). Tags: `[inferred]` = reasoning, not backed by a source read for this file.
 
 ## 1. What the mailbox providers require
 
@@ -19,7 +19,7 @@
 
 **Outlook.com** (Hotmail, Live, Outlook): from 5 May 2025, senders of over 5,000 messages a day need SPF, DKIM and DMARC; non-compliant mail goes to Junk, with rejection to follow; Safe Senders doesn't override it [O1].
 
-**What this means for Ask Hava.** On Resend's free tier Ask Hava sends at most 100 emails a day (SEC-025, [R8]), so it is nowhere near bulk-sender status. SEC-025 already meets the bulk rules anyway (SPF, DKIM, aligned DMARC moving to reject). Meeting them early costs nothing and protects the day volume grows [inferred].
+**What this means for Laftly.** On Resend's free tier Laftly sends at most 100 emails a day (SEC-025, [R8]), so it is nowhere near bulk-sender status. SEC-025 meets the bulk rules anyway (SPF, DKIM, aligned DMARC moving to reject): early, that costs nothing and protects the day volume grows [inferred].
 
 ## 2. Who sets these rules and why they are credible
 
@@ -27,7 +27,7 @@
 - **M3AAWG** (Messaging, Malware and Mobile Anti-Abuse Working Group) is the industry body of mailbox providers and senders; its Sender Best Common Practices (27 August 2026 edition) is the shared reference for bounce, complaint and warm-up handling [K1].
 - **IETF RFC 8058** defines one-click unsubscribe [I1].
 - **The FTC** enforces CAN-SPAM [F1].
-- **Resend** is Ask Hava's provider (SEC-025); its docs say what it will do [R1]-[R9]. **Svix** runs Resend's webhook delivery and documents the signature scheme [R2].
+- **Resend** is Laftly's provider (SEC-025); its docs say what it will do [R1]-[R9]. **Svix** runs Resend's webhook delivery and documents the signature scheme [R2].
 - **Al Iverson** (Spam Resource blog) is a long-time deliverability practitioner [L1; credibility note inferred].
 
 ## 3. Domain, sender and authentication
@@ -35,15 +35,15 @@
 - **Dedicated sending subdomain.** Resend recommends a subdomain such as `notifications.acme.com` over the root, for "reputation isolation and sending purpose transparency", and warns against lookalike domains [R9]. M3AAWG likewise suggests distinct subdomains by purpose [K1]. SEC-025 uses `notify.askhava.com` with one fixed sender, "Ask Hava" <jobs@notify.askhava.com>, and a monitored Reply-To on askhava.com. Keep that one From address for every business notice [M1].
 - **DMARC progression.** Start at `p=none` and read the aggregate (`rua`) reports; `quarantine` can hide problems because mail "often still arrives"; `reject` makes failures "visible, loud, and immediate"; `pct` "is not widely followed by mailbox providers", so don't rely on it for a gradual rollout [R7]. SEC-025 sets this order and requires `p=reject` before the first real business email.
 - The DMARC record at `_dmarc.askhava.com` also governs subdomains unless an `sp=` tag or a subdomain record says otherwise, and a `reject` policy there also hits any other service that sends as `@askhava.com` (a help-desk reply, a Google Workspace mailbox, a form tool) [inferred: RFC 7489 was not read for this file]. List every service that sends as askhava.com in the DMARC reports before moving past `none`.
-- No BIMI, no dedicated IP (SEC-025). On a shared IP the provider's pool reputation matters; Resend's subdomain and suppression handling are what Ask Hava controls [inferred].
+- No BIMI, no dedicated IP (SEC-025). On a shared IP the provider's pool reputation matters; Resend's subdomain and suppression handling are what Laftly controls [inferred].
 
 ## 4. Keeping notices transactional
 
 **The law.** CAN-SPAM classifies a message by its "primary purpose" [F1]. A message is transactional or relationship content when it only "facilitates, completes, or confirms a commercial transaction that the recipient already has agreed to", gives safety or security information, "notifies the recipient about a change in the terms or features of a membership, subscription, account", covers employment, or "delivers goods or services as part of a transaction that the recipient already has agreed to"; the FTC "views these categories narrowly" [F1]. A mixed message is commercial if "the subject line would lead the recipient to think it's a commercial message" or the transactional part isn't at the beginning [F1]. Even transactional mail "may not contain false or misleading routing information"; penalties run up to $53,088 per email [F1].
 
-**Why Ask Hava's notices are transactional** [inferred: an application of [F1], not a legal opinion]:
+**Why Laftly's notices are transactional** [inferred: an application of [F1], not a legal opinion]:
 - A business opted in at sign-up, accepted the business terms and ticked the job types it wants (BIZ-004, BIZ-019). A **job card** delivers the service it signed up for: a job it may quote. A **pick, Confirm reminder, release or receipt** (PICK-037, FEE-031) completes or confirms a transaction it started by quoting. **Account notices** (BIZ-031, BIZ-040, BIZ-044) report the state of its account.
-- Google's own test points the same way: these follow "an explicit action or request by the user" [M3]. Job cards are the closest call, because they go to everyone in a trade who can pause them, which looks like Google's "some notifications" [M3]. Section 6 proposes handling that with an easy stop.
+- Google's own test agrees: these follow "an explicit action or request by the user" [M3]. Job cards are the closest call: they go to everyone in a trade who can pause them, like Google's "some notifications" [M3]; section 6 proposes an easy stop.
 - Homeowner emails in web-and-email mode (TXT-034) are about her own request; pick codes are one-time codes, which Google lists as non-subscription [M3].
 
 **Wording that keeps them transactional:**
@@ -58,7 +58,7 @@
 - **Resend's events** [R3]: `email.delivered` (handed to the recipient's server), `email.delivery_delayed` ("temporary issue", may be retried), `email.bounced` ("permanently rejected"), `email.complained` (marked as spam), `email.failed`, `email.suppressed`, `email.received`. Opens and clicks exist but SEC-025 turns tracking off.
 - **Hard bounce:** "A permanent failure indicates that the message should not be retried" [K1]. BIZ-040 marks the address unverified, banners the portal, emails the owner's other verified addresses and lists the business in the digest. CARD-019's count already leaves out a business whose every card notice hard-bounced.
 - **Soft bounce:** "re-queue the message and retry later"; don't treat it as permanent [K1]. M3AAWG removes an address that "bounces consecutively at least two times over two weeks or more" [K1]. The spec has no rule for repeated temporary failures (P-EMAIL-2).
-- **Complaints from Gmail are invisible.** Resend notes Gmail and Google Workspace "may not send a complaint event" [R4]; Gmail sends no per-recipient complaint reports, only an aggregate spam rate in Postmaster Tools [B1]. Postmaster Tools may show no data on low-volume days [M4]. So BIZ-040's complaint path fires mostly for Yahoo and Microsoft addresses. Ask Hava's real early warning is behavioral: the BIZ-042 inbox check, BIZ-044's missed-cards email, BIZ-045's per-address status and the quote rate per business [inferred].
+- **Complaints from Gmail are invisible.** Resend notes Gmail and Google Workspace "may not send a complaint event" [R4]; Gmail sends no per-recipient complaint reports, only an aggregate spam rate in Postmaster Tools [B1]. Postmaster Tools may show no data on low-volume days [M4]. So BIZ-040's complaint path fires mostly for Yahoo and Microsoft addresses. Laftly's real early warning is behavioral: the BIZ-042 inbox check, BIZ-044's missed-cards email, BIZ-045's per-address status and the quote rate per business [inferred].
 - **Resend's suppression list** is team-wide: a suppressed address is skipped "across all your domains and subdomains" until removed; removing it without fixing the cause gets it "automatically re-suppressed" [R4]. So when a business fixes its mailbox and re-verifies (BIZ-040), Ask Hava must remove the suppression through the API first, or the verification email itself is silently skipped (P-EMAIL-3).
 
 ## 6. Resend webhooks, inbound mail and unsubscribe headers
@@ -77,12 +77,12 @@
 
 **List-Unsubscribe headers:**
 - RFC 8058: `List-Unsubscribe` "MUST contain one HTTPS URI"; `List-Unsubscribe-Post` must be exactly `List-Unsubscribe=One-Click`; both headers must be covered by a valid DKIM signature; the provider's POST carries no cookies or auth, and the sender "MUST NOT return an HTTPS redirect" [I1]. M3AAWG also says to process unsubscribe requests sent to the From and Reply-To addresses [K1].
-- Not required for Ask Hava's transactional mail [M2]. Recommended for job-card and open-cards emails anyway, mapped to "stop job-card emails to this address" (never picks, money or account notices): a business that wants fewer emails gets a stop button in Gmail instead of reaching for "Report spam" [inferred] (P-EMAIL-5). That URL must work repeatedly and without a session, unlike SEC-025's single-use action links [inferred from I1].
+- Not required for Laftly's transactional mail [M2]. Recommended for job-card and open-cards emails anyway, mapped to "stop job-card emails to this address" (never picks, money or account notices): a business that wants fewer emails gets a stop button in Gmail instead of reaching for "Report spam" [inferred] (P-EMAIL-5). That URL must work repeatedly and without a session, unlike SEC-025's single-use action links [inferred from I1].
 
 ## 7. Content, links and warm-up
 
 - **Plain-text part and size:** every email has one and stays under 100 KB (SEC-025, A11Y-019). Gmail clips long messages, hiding the footer and links [inferred].
-- **Links:** only to askhava.com (SEC-025), never a shortener: shared shortener domains carry other senders' reputation into your message [L1]. Open and click tracking stay off (SEC-025); click tracking rewrites links through a shared tracking domain [L1].
+- **Links:** only to laftly.com (SEC-025), never a shortener: shared shortener domains carry other senders' reputation into your message [L1]. Open and click tracking stay off (SEC-025); click tracking rewrites links through a shared tracking domain [L1].
 - **Warm-up:** "Start low and slow"; M3AAWG suggests "6 weeks of warm-up as an average" for a new domain, warming a new subdomain "even when the parent domain already has a reputation", spreading sends through the day, and watching deferrals; "Artificial warming practices are not recommended" [K1]. Google says start with engaged recipients [M1]. `notify.askhava.com` is new at launch. Its first mail is naturally gentle: verification codes and sample cards to businesses that just signed up (BIZ-040, BIZ-042) [inferred]. Don't send a backlog of cards to every business on day one; P-EMAIL-8 asks for a watch on deferrals.
 - **Capacity:** at 100 a day, 5 jobs to 10 businesses plus open-cards emails and picks can hit the cap. SEC-025's 70% alert and OPS-038 deferral exist for this; buy the paid plan ($20 a month for 50,000, no daily cap [R8]) before the projected month.
 
@@ -91,13 +91,13 @@
 - **Gmail app:** "By default, notifications are turned on for any email messages in your Primary label"; a "High priority only" level limits alerts to mail Gmail judges important [M5]. Mail sorted into Promotions or Updates is outside the Primary default, so it doesn't alert [inferred from M5]. BIZ-042's "move it to the Primary tab" step is right.
 - **iPhone Mail:** alerts can be set per account, or limited to VIP senders with VIP alerts turned on [P2]. BIZ-042's "add to VIP and turn on VIP alerts" step is right.
 - **Focus, Do Not Disturb and Sleep** decide whether any alert sounds; BIZ-042's test emergency email checks this on the person's real phone.
-- **Web push** (BIZ-041): on iOS and iPadOS 16.4 or later it works only for web apps added to the Home Screen, permission must follow a tap, it uses the standard Push API, Notifications API and service workers through Apple's push service, and it integrates with Focus [P1]. Push is the one channel where Ask Hava, not the mail filter, decides that a notice appears [inferred]. Email stays the fallback (BIZ-041).
+- **Web push** (BIZ-041): on iOS and iPadOS 16.4 or later it works only for web apps added to the Home Screen, permission must follow a tap, it uses the standard Push API, Notifications API and service workers through Apple's push service, and it integrates with Focus [P1]. Push is the one channel where Laftly, not the mail filter, decides that a notice appears [inferred]. Email stays the fallback (BIZ-041).
 
 ## 9. Requirement map and proposed requirements
 
 | Topic | Covered by | Gap |
 |---|---|---|
-| Provider, subdomain, one sender, Reply-To, SPF/DKIM/DMARC progression, no tracking, plain text, size, signed links | SEC-025 | DMARC on other askhava.com senders; root MX choice (P-EMAIL-7) |
+| Provider, subdomain, one sender, Reply-To, SPF/DKIM/DMARC progression, no tracking, plain text, size, signed links | SEC-025 | DMARC on other laftly.com senders; root MX choice (P-EMAIL-7) |
 | Footer, no promotions | SEC-028 | no test for promotional phrases (P-EMAIL-6) |
 | Hard bounce and complaint | BIZ-040, CARD-019 | soft bounces (P-EMAIL-2); suppression removal (P-EMAIL-3); Gmail complaints invisible (P-EMAIL-1) |
 | Inbound | PRIV-026 | provider retention (P-EMAIL-7) |
@@ -122,7 +122,7 @@
 - [ ] From is "Ask Hava" <jobs@notify.askhava.com>; Reply-To is the monitored help address; never no-reply.
 - [ ] Subject states the job or account fact; transactional content first; no promotion, referral or recruiting line.
 - [ ] Footer per SEC-028; "Manage email notices" link works.
-- [ ] Plain-text part present; under 100 KB; links only to askhava.com; no shortener, pixel or click redirect.
+- [ ] Plain-text part present; under 100 KB; links only to laftly.com; no shortener, pixel or click redirect.
 - [ ] Action links signed, single-use, bound to one person and object (SEC-025); any unsubscribe URL is the reusable exception.
 - [ ] Webhooks verified on the raw body, constant-time, timestamp checked, deduped, stored before 2xx.
 - [ ] Bounce, complaint and suppressed events update the address status (BIZ-040, BIZ-045); re-verification clears the provider suppression.
