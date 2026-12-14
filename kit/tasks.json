@@ -41749,6 +41749,7 @@
    "stage": "6",
    "module": null,
    "deps": [
+    "T124",
     "T236",
     "T297",
     "T299",
@@ -70272,6 +70273,71 @@
    "branch": "claude/task/T298-ai-endpoint-client",
    "prompt": "kit/prompts/T298.md",
    "acceptance": "TD-AI-23 passes; with no AI keys set, the dev settings give the stand-in client at `http://127.0.0.1:4010/anthropic`; `ASKHAVA_ADAPTER_MODE_AI=api` stops start-up in dev and ci naming the key; live with no key set gives the AI-off endpoint naming `ASKHAVA_AI_API_KEY`, not an error; no test opens a connection to a non-loopback host; every existing `adapters` and `ai` test passes unchanged. D-6398: implementation draft written ahead by ChatGPT (IMPL-F part 1) against main e5a88a5: `docs/handoff/drafts/IMPL-F/T298.patch.txt` (notes `docs/handoff/drafts/IMPL-F/NOTES-part1.md.txt`). The overseer applied T296's and T298's patches together on main 1eaaf54: `askhava-ai` 39, `askhava-adapters` 80 and `askhava-core` 56 tests pass (the new `ai_endpoint` cases among them) and clippy `-D warnings` is clean; `cargo fmt` is still needed (`docs/handoff/drafts/IMPL-F/run-results.txt`). It also needs `app/adapters/src/api.rs` (exports), `app/adapters/src/tests/mod.rs`, `app/adapters/Cargo.toml` plus `Cargo.lock` (`tracing-subscriber`, already a workspace dependency, as a dev-dependency) and the three new setting names in `app/core/src/settings.rs` (`ASKHAVA_ADAPTER_MODE_AI`, `ASKHAVA_AI_BASE_URL`, `ASKHAVA_AI_API_KEY`), now owned; no real network call and no key anywhere. The overseer changed one userinfo test vector in the filed draft from an address-shaped `user@` the API host to `https://api.anthropic.com@example.com`, because `scripts/pii_scan.py` fails any email-shaped string on a non-example domain; keep test vectors pii_scan-clean. A starting point, not proof: confirm the new tests fail on main first, then run every check yourself. D-6516: implementation draft written ahead: `docs/handoff/drafts/STAGE6-A/T298.patch.txt` (notes `NOTES-T298.md.txt`; it adds the dev-dependency `tracing-subscriber` to `Cargo.lock`). Overseer run on main 90ceb774d: askhava-adapters lib 80/80, askhava-core lib 56/56, clippy and fmt clean (`docs/handoff/drafts/IMPL-S/run-results.md`). The goal, acceptance and TD rows win over the draft; correct a test only toward the spec and change only setup, every assertion unchanged (D-6440); a starting point, not proof. D-6594 (ChatGPT AUDIT-3, `docs/handoff/drafts/AUDIT-3/`): current anchors on main: the AI setting keys in `app/core/src/settings.rs` and the real-key guard in `stand_ins/server.py`, by name."
+  },
+  {
+   "id": "T124",
+   "slug": "four-digit-task-ids",
+   "title": "Harness: task IDs take three or four digits, and T511 gets a named context limit (PF-GROK-4)",
+   "goal": "Plan change D-7249 (retired ID T124 reused once; every ID from T001 to T999 is used or retired, which has blocked three plan fixes this week). Apply `docs/handoff/drafts/PF-GROK-4/PF-GROK-4.patch.txt` (Casey's Grok run, read-only against `main` d7546ca; applied cleanly by the overseer on a080281, where the six changed Python test files passed, 243 tests, and `plan_health.py --all-eligible` no longer reported T511) with `git apply`, unchanged unless a hunk no longer applies, in which case make the same change by hand and say so. Part A: task IDs are `T` plus three or four digits (`^T\\d{3,4}$`; new IDs start at T1000) in `scripts/validate_tasks.py` (`TASK_ID`, and `MUTANT_OVERRIDE` with an end guard so `T1000` is never read as `T100`), `runner/status.py`, `scripts/check_pr_change.py` (`TASK_BRANCH`, so a `claude/task/T1000-*` branch keeps the task path check), `scripts/plan_pages.py`, `scripts/gen_prompts.py` (prompt glob in number order, T999 before T1000), `tests/test_check_ai_smell.py`, and the two Rust helpers in `tests/integration/tests/architecture_migrations.rs` (`header`) and `tests/integration/tests/task_registry.rs` (`is_task_id`), each with the patch's tests that T1000 is accepted and T10000 and T12 are refused. Part B: `scripts/validate_tasks.py` gets `CONTEXT_LIMIT_WHOLE_DOC = frozenset({\"T511\"})`, mapped to the existing 75% history limit in `context_limit`, with its pinning test, because T511 owns and rewrites the whole 514 KB `docs/test-design.md`; no other task's limit or measurement changes, and the existing `CONTEXT_LIMIT_HISTORY` assertion stays as it is. No existing assertion is weakened or removed; no other refactor. Rewrite `kit/plan.lock` only with `python3 scripts/check_plan_lock.py --write`. The merge-line tie-break (`runner/cycle.py` `_line_key`) stays as it is (D-7249). Prove the Rust tests in Ci (`cargo test -p askhava-integration --test architecture_migrations --test task_registry`).",
+   "type": "harness",
+   "phase": 0,
+   "stage": "checkpoint",
+   "module": null,
+   "deps": [
+    "T226",
+    "T250",
+    "T252",
+    "T327",
+    "T563",
+    "T620",
+    "T753",
+    "T788",
+    "T883",
+    "T885"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "runner/status.py",
+    "scripts/check_pr_change.py",
+    "scripts/gen_prompts.py",
+    "scripts/plan_pages.py",
+    "scripts/validate_tasks.py",
+    "tests/integration/tests/architecture_migrations.rs",
+    "tests/integration/tests/task_registry.rs",
+    "tests/test_check_ai_smell.py",
+    "tests/test_check_pr_change.py",
+    "tests/test_gen_prompts.py",
+    "tests/test_plan_health.py",
+    "tests/test_status.py",
+    "tests/test_validate_tasks.py"
+   ],
+   "reads": [
+    "docs/handoff/drafts/PF-GROK-4/PF-GROK-4.patch.txt"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-7249"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 13,
+    "lines": 300,
+    "context_pct": 47
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T124-four-digit-task-ids",
+   "prompt": "kit/prompts/T124.md",
+   "acceptance": "`git apply` of the draft (or the same change by hand where a hunk moved); `python3 -m pytest tests/test_validate_tasks.py tests/test_check_pr_change.py tests/test_status.py tests/test_plan_health.py tests/test_gen_prompts.py tests/test_check_ai_smell.py` passes with the new tests; the two Rust tests pass in Ci; `python3 scripts/plan_health.py --all-eligible` reports no context gap for T511; `validate_tasks.py`, `gen_prompts.py --check` and `check_plan_lock.py` pass. Fake data only; every existing assertion and Ci, Twin and Ally stay intact."
   }
  ]
 }
