@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T10:49:40Z by runner 732af0cfd0de (actions).
+Updated 2026-12-14T10:51:52Z by runner 732af0cfd0de (actions).
 
 **Building: T236 in progress since 10:24Z; 880 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 880 of 984 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T236 claimed 10:24Z, lease until 13:49Z
+- **Lane:** lane 1: T236 claimed 10:24Z, lease until 13:51Z
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:30Z, 19 min before this update
+- **Last run:** 10:50Z, 1 min before this update
 - **Keeper:** last ran 09:24Z, next wake 15:04Z
 
 ## Needs attention
@@ -43,7 +43,6 @@ Updated 2026-12-14T10:49:40Z by runner 732af0cfd0de (actions).
 | T552 | docs/for-casey-review.md: settled items archived after the l | QUEUED | 1 | 5 min | 16:59Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | done | 6 | 48 min | 15:39Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
 | T977 | Web chat: registered opaque attribution only (W07) | check_failed | 1 | 92 min | 15:38Z |  |
-| T980 | Web chat: bounded form fields and transcript (W06) | done | 2 | 59 min | 10:50Z | Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS: / 1. app/site/src/chat.rs:558-559 box |
 
 ### Plan and harness merges on main
 - none
@@ -94,7 +93,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T236 (lease until 2026-12-14T13:49:40Z)
+- T236 (lease until 2026-12-14T13:51:52Z)
 
 ## Last usage reading
 - {"task": "T511", "at": "2026-12-14T09:01:03Z", "input_tokens": 37, "cache_read_input_tokens": 390396, "output_tokens": 5302, "cache_creation_input_tokens": 58376}
