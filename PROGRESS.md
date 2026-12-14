@@ -18671,3 +18671,4 @@
 - 2026-12-14T21:29:45Z runner 6c21898a79ee (actions): {}
 - 2026-12-14T21:34:39Z runner 6c21898a79ee (actions): {}
 - 2026-12-14T21:35:33Z runner 6c21898a79ee (actions): {}
+- 2026-12-14T21:36:20Z runner 6c21898a79ee (actions): {"T394": "QUEUED -> IN_PROGRESS"}; T394 estimated 1.2M tokens (calibrated); week has 100.8M left (no five-hour budget, D-3056) after 3.2M still running in another lane (session_reading 2026-12-14T20:10:15Z (week)); claimed
