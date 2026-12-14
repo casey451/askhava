@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-14T04:56:45Z by runner d34c9ee6d9bb (actions).
+Updated 2026-12-14T04:57:43Z by runner d34c9ee6d9bb (actions).
 
 **Idle since 04:40Z; 879 of 984 done; week 38% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,14 @@ Updated 2026-12-14T04:56:45Z by runner d34c9ee6d9bb (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 04:40Z (no task in progress)
 - **Week:** 38% used, 122.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:43Z, 13 min before this update
+- **Last run:** 04:43Z, 14 min before this update
 - **Keeper:** last ran 04:42Z, next wake 05:02Z
 
 ## Needs attention
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
+- PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit
+- PLAN GAP T124 (since 2026-12-14T04:56:42Z, no attempt used; a plan change fixes it): T124: prompt kit/prompts/T124.md is missing; run scripts/gen_prompts.py; T124: branch claude/task/T124-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
 - Strict plan check red: 14 problem(s) on tasks still to run (+94 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
