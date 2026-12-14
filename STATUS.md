@@ -1,20 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-14T08:34:19Z by runner 5919a9cf129e (actions).
+Updated 2026-12-14T09:01:04Z by runner 5919a9cf129e (actions).
 
-**Building: T511 in progress since 08:30Z; 880 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 09:01Z; 880 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 880 of 984 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T511 claimed 08:30Z, lease until 11:33Z
+- **Lane:** idle since 09:01Z (no task in progress)
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:33Z, 0 min before this update
+- **Last run:** 08:34Z, 26 min before this update
 - **Keeper:** last ran 08:33Z, next wake 11:33Z
 
 ## Needs attention
 - BLOCKED T236: over budget: Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb.
 1. app/ai/src/tests/budget.rs:125: the "a new day resets hers" assertion cannot fail. Rewrite exactly 'day:' || HER || ':' || <Arizona today> to yesterday and assert rows_affected() == 1 before rewriting, so the date-keyed row is proven to exist.
 2. tests/integration/tests/ai_budget.rs:408 and :414: the shared-budget case passes even if read_message drops the contact (app/intake/src/service.rs:1923 contact: None), because both reads are on the same conversation. Attach the verified session to a second conversa; split the task or fix the plan, then run `python3 -m runner --requeue T236 --plan-fix D-### --reason "..."` (D-6028)
+- BLOCKED T511: stage proof missing
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
@@ -23,6 +24,7 @@ Updated 2026-12-14T08:34:19Z by runner 5919a9cf129e (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T511 | docs/test-design.md: shared preambles compacted, entries and | proof_missing | 1 | 30 min | 09:01Z |  |
 | T124 | Harness: task IDs take three or four digits, and T511 gets a | done | 1 | 52 min | 07:34Z |  |
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 3 | 55 min | 06:26Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
 | T236 | AI-call budgets per conversation and per job, and no AI call | QUEUED | 2 | 3 h 3 min | 04:40Z |  |
@@ -97,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T511 (lease until 2026-12-14T11:33:27Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T124", "at": "2026-12-14T07:34:29Z", "cache_creation_input_tokens": 59957, "cache_read_input_tokens": 995076, "input_tokens": 61, "output_tokens": 13116}
+- {"task": "T511", "at": "2026-12-14T09:01:03Z", "input_tokens": 37, "cache_read_input_tokens": 390396, "output_tokens": 5302, "cache_creation_input_tokens": 58376}
