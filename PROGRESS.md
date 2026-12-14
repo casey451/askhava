@@ -18609,3 +18609,4 @@
 - 2026-12-14T15:56:09Z runner 497e74938ea8 (actions): {}
 - 2026-12-14T15:57:50Z runner 497e74938ea8 (actions): {"T685": "QUEUED -> IN_PROGRESS"}; T685 estimated 1.1M tokens (calibrated); week has 110.4M left (no five-hour budget, D-3056) after 1.6M still running in another lane (session_reading 2026-12-14T14:32:42Z (week)); claimed
 - 2026-12-14T16:00:41Z runner 497e74938ea8 (actions): {}
+- 2026-12-14T16:01:55Z runner 497e74938ea8 (actions): {"T985": "QUEUED -> IN_PROGRESS"}; T985 estimated 390k tokens (calibrated); week has 109.2M left (no five-hour budget, D-3056) after 2.8M still running in another lane (session_reading 2026-12-14T14:32:42Z (week)); claimed
