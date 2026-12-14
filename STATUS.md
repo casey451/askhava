@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-14T09:03:06Z by runner 5919a9cf129e (actions).
+Updated 2026-12-14T09:12:04Z by runner 5919a9cf129e (actions).
 
 **Idle since 09:01Z; 880 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-12-14T09:03:06Z by runner 5919a9cf129e (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 09:01Z (no task in progress)
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:02Z, 0 min before this update
+- **Last run:** 09:03Z, 8 min before this update
 - **Keeper:** last ran 09:03Z, next wake 09:23Z
 
 ## Needs attention
 - BLOCKED T236: over budget: Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb.
 1. app/ai/src/tests/budget.rs:125: the "a new day resets hers" assertion cannot fail. Rewrite exactly 'day:' || HER || ':' || <Arizona today> to yesterday and assert rows_affected() == 1 before rewriting, so the date-keyed row is proven to exist.
 2. tests/integration/tests/ai_budget.rs:408 and :414: the shared-budget case passes even if read_message drops the contact (app/intake/src/service.rs:1923 contact: None), because both reads are on the same conversation. Attach the verified session to a second conversa; split the task or fix the plan, then run `python3 -m runner --requeue T236 --plan-fix D-### --reason "..."` (D-6028)
-- BLOCKED T511: stage proof missing
+- BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
