@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT count(*) AS \"n!\" FROM ai.call_stat WHERE outcome <> 'daily_cap'\n           AND at >= date_trunc('day', now() AT TIME ZONE 'America/Phoenix') AT TIME ZONE 'America/Phoenix'",
+  "query": "SELECT COALESCE((SELECT used FROM ai.call_budget WHERE key = 'cap:' ||\n             (now() AT TIME ZONE 'America/Phoenix')::date::text), 0)::bigint AS \"n!\"",
   "describe": {
     "columns": [
       {
@@ -17,5 +17,5 @@
       null
     ]
   },
-  "hash": "3a8b836716ccedbee17118f2ef175616defd8a837f518a8814594a17c6e5a8e7"
+  "hash": "c579ff1dcf1a2becb1e3a309eb263a7e3c88ae24dadab00cef975876bda69a47"
 }

@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO ai.call_budget (key, used)\n           VALUES ($1 || CASE WHEN $3 THEN ':' || (now() AT TIME ZONE 'America/Phoenix')::date::text\n                                ELSE '' END, 1)\n           ON CONFLICT (key) DO UPDATE SET used = ai.call_budget.used + 1\n             WHERE ai.call_budget.used < $2\n           RETURNING used",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "used",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ai.call_budget",
+            "name": "used"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f4417ed9352bd04a30c6ab3281da19b2346bef08ee06113af2f8903fec6daf6d"
+}

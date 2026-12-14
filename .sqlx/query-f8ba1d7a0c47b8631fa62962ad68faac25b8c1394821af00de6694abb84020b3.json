@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM ai.call_stat WHERE outcome = 'budget'\n           AND attempts = 0 AND conversation_id IS NOT NULL AND step IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f8ba1d7a0c47b8631fa62962ad68faac25b8c1394821af00de6694abb84020b3"
+}

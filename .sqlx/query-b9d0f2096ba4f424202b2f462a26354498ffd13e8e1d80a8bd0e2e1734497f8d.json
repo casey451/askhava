@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM intake.conversation c WHERE c.id = $1\n             AND c.closed_at IS NULL AND NOT EXISTS (SELECT 1 FROM intake.intake_answer a\n               WHERE a.conversation_id = c.id AND a.answered_at > $2)) AS \"current!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "current!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b9d0f2096ba4f424202b2f462a26354498ffd13e8e1d80a8bd0e2e1734497f8d"
+}

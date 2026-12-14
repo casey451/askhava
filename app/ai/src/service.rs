@@ -1,15 +1,13 @@
 //! One AI call from request to record (AI-001, AI-006, AI-021, AI-023, AI-024, AI-025).
 //!
-//! [`read_intake`] makes no call for a web-chat session before its phone code is verified, and
-//! none past the daily cap (which alerts once a day) (AI-021). Otherwise it builds the request
-//! (the versioned instruction, the scrubbed text inside `<homeowner_message>`, the schema in
-//! `output_config`, the model setting, no tools: AI-006, AI-015, AI-022, AI-024, AI-025), sends
-//! it with the AI-023 timeout and retries, uses the reply only on an `end_turn` stop with one
-//! schema-valid text block (AI-005), and records the call with the model ID, instruction version
-//! and request ID (AI-024). Every other ending returns [`AiOff::CallEnded`], and a key or spend
-//! error raises an owner alert (AI-023). A reading is stored without text in `ai.reading` and
-//! streamed off-database with the call record (AI-013). No transaction is open during the network
-//! call (R11). The AI-008 gate in front of it is `switch::read_intake`.
+//! [`call`] builds the request (the versioned instruction, the first 1,600 scrubbed characters in
+//! `<homeowner_message>`, the schema in `output_config`, the model setting, no tools: AI-006,
+//! AI-015, AI-022, AI-024, AI-025, AI-028), sends it with the AI-023 timeout and retries, uses
+//! the reply only on an `end_turn` stop with one schema-valid text block (AI-005); [`record`]
+//! stores the model ID, instruction version and request ID (AI-024), a key or spend alert once a
+//! day (AI-023) and the text-free reading (AI-013). Every other ending is [`AiOff::CallEnded`].
+//! The app's entry is `budget::read_scoped` (AI-028, AI-029); [`read_intake`] on a held
+//! connection is for tests, admitted under the daily cap only (AI-021, D-7244).
 
 use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
@@ -67,6 +65,8 @@ pub enum AiOff {
     NotVerified,
     /// The daily AI-call cap is reached: no call was made.
     DailyCap,
+    /// An AI-028 budget of the step is spent: no call was made, and nothing is said about it.
+    Budget,
     /// The call ended without a usable reading (error, timeout, stop, schema or catalog).
     CallEnded,
     /// In live, the AI-008 switch is off (or a record it needs is missing) and zero retention is
@@ -202,9 +202,18 @@ pub(crate) fn intake_request(config: &AiConfig, text: &ScrubbedText) -> Value {
         "model": config.model(),
         "max_tokens": MAX_TOKENS,
         "system": INTAKE_READING.text,
-        "messages": [{"role": "user", "content": wrap(Tag::HomeownerMessage, text.as_str())}],
+        "messages": [{"role": "user", "content": wrap(Tag::HomeownerMessage, sent_part(config, text))}],
         "output_config": {"format": {"type": "json_schema", "schema": intake_schema()}},
     })
+}
+
+/// The first [`crate::budget::Budgets::text_chars`] characters of `text`, the only part sent; the
+/// stored request and the AI-off card keep all of it (AI-028).
+fn sent_part<'a>(config: &AiConfig, text: &'a ScrubbedText) -> &'a str {
+    let text = text.as_str();
+    text.char_indices()
+        .nth(config.budgets().text_chars())
+        .map_or(text, |(end, _)| &text[..end])
 }
 
 /// The reading in a reply: only an `end_turn` stop with exactly one text block is read (AI-005).
@@ -226,11 +235,13 @@ pub(crate) fn reading_from_reply(
     parse_reading(text, open).map_err(CallEnd::Discarded)
 }
 
-/// Reads one scrubbed request (AI-005, AI-010, AI-021, AI-023, AI-024).
+/// Reads one scrubbed request on a held connection, for tests only: no AI-028 budget and no
+/// scope, the AI-021 admission still applies (AI-005, AI-010, AI-021, AI-023, AI-024, D-7244).
+/// The app reads through [`crate::budget::read_scoped`], which holds no connection over the call.
 ///
 /// # Errors
 ///
-/// [`AiError::Database`] when the cap count or the call record cannot be written.
+/// [`AiError::Database`] when the admission or the call record cannot be written.
 pub async fn read_intake<T: Transport>(
     db: &mut PgConnection,
     transport: &T,
@@ -244,20 +255,29 @@ pub async fn read_intake<T: Transport>(
     {
         return Ok(Intake::AiOff(AiOff::NotVerified));
     }
-    let mut row = CallRow {
-        subject: call.subject,
-        instruction: INTAKE_READING,
-        model: config.model(),
-        request_id: None,
-        outcome: "daily_cap",
-        http_status: None,
-        attempts: 0,
-        alert: Some("ai.daily_cap"),
-    };
-    if models::calls_today(db).await? >= config.daily_cap() {
+    if !models::admit_call(db, config).await? {
+        let mut row = CallRow::new(call.subject, names(), config.model());
+        row.alert = Some("ai.daily_cap");
         record(db, &row, None).await?;
         return Ok(Intake::AiOff(AiOff::DailyCap));
     }
+    let (row, result) = self::call(transport, config, call).await;
+    record(db, &row, result.as_ref().ok()).await?;
+    Ok(result.map_or(Intake::AiOff(AiOff::CallEnded), Intake::Reading))
+}
+
+fn names() -> (&'static str, &'static str) {
+    (INTAKE_READING.job, INTAKE_READING.version)
+}
+
+/// Sends one admitted reading and builds its record, holding no connection (AI-005, AI-023,
+/// AI-024, AI-029).
+pub(crate) async fn call<'a, T: Transport>(
+    transport: &T,
+    config: &'a AiConfig,
+    call: &IntakeCall<'_>,
+) -> (CallRow<'a>, Result<IntakeReading, CallEnd>) {
+    let mut row = CallRow::new(call.subject, names(), config.model());
     let body = intake_request(config, call.text);
     let (sent, attempts) = send(transport, config, INTAKE_READING.job, call.subject, &body).await;
     let result = sent.and_then(|reply| {
@@ -270,8 +290,7 @@ pub async fn read_intake<T: Transport>(
         Err(CallEnd::Http { status, alert }) => ("http_error", Some(i32::from(status)), alert),
         Err(end) => (end.code(), None, None),
     };
-    record(db, &row, result.as_ref().ok()).await?;
-    Ok(result.map_or(Intake::AiOff(AiOff::CallEnded), Intake::Reading))
+    (row, result)
 }
 
 /// A request ID safe to store: 1 to 128 ASCII letters, digits, `_` or `-`.
@@ -284,8 +303,8 @@ fn is_request_id(id: &str) -> bool {
 
 /// Writes the call record and, for the first alert of its kind today, raises the owner alert
 /// and stores its ID on the record, and the reading, if any, with its off-database copy, in one
-/// short transaction (AI-013, AI-021, AI-023).
-async fn record(
+/// short transaction (AI-013, AI-021, AI-023, AI-028).
+pub(crate) async fn record(
     db: &mut PgConnection,
     row: &CallRow<'_>,
     reading: Option<&IntakeReading>,
@@ -293,7 +312,7 @@ async fn record(
     let mut tx = db.begin().await.map_err(|_| AiError::Database)?;
     let mut alert_id = None;
     if let Some(kind) = row.alert
-        && !models::alerted_today(&mut tx, kind).await?
+        && models::claim_alert(&mut tx, kind).await?
     {
         let alert = NewAlert {
             kind,
