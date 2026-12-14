@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T19:29:12Z by runner 0bb882464f8e (actions).
+Updated 2026-12-14T20:07:15Z by runner 0bb882464f8e (actions).
 
 **Building: T985 in progress since 17:53Z; 881 of 987 done; week 41% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T985 claimed 17:53Z, lease until 21:30Z; lane 2: T685 claimed 17:51Z, lease until 21:42Z; lane 3: T394 claimed 19:00Z, lease until 22:29Z
+- **Lane:** lane 1: T985 claimed 17:53Z, lease until 21:30Z; lane 2: T685 claimed 17:51Z, lease until 21:42Z; lane 3: T394 claimed 19:00Z, lease until 23:07Z
 - **Week:** 41% used, 110.5M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:28Z, 0 min before this update
+- **Last run:** 20:07Z, 0 min before this update
 - **Keeper:** last ran 14:33Z, next wake 17:15Z
 
 ## Needs attention
@@ -31,9 +31,6 @@ Updated 2026-12-14T19:29:12Z by runner 0bb882464f8e (actions).
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | done | 4 | 36 min | 22:15Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
 | T978 | Intake: carrier-only text pick provenance (W08) | done | 1 | 71 min | 21:20Z |  |
 | T508 | Crate notes compacted: intake (D-3856) | done | 2 | 74 min | 20:25Z | Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other lin |
-| T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 1 | 2 min | 20:05Z |  |
-| T513 | docs/brains guides compacted, part 1: README, accessibility, | BLOCKED | 3 | 24 min | 19:49Z |  |
-| T551 | docs/brains guides compacted, part 2: legal, operator, payme | done | 2 | 57 min | 19:45Z | review_missing on cb08999bd137 (D-3728): not proven reviewed or worker-made / (b) 69a3c19327be T551: map: no --worker-ag |
 
 ### Plan and harness merges on main
 - none
@@ -86,7 +83,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T985 (lease until 2026-12-14T21:30:45Z)
 - lane 2: T685 (lease until 2026-12-14T21:42:45Z)
-- lane 3: T394 (lease until 2026-12-14T22:29:12Z)
+- lane 3: T394 (lease until 2026-12-14T23:07:15Z)
 
 ## Last usage reading
 - {"task": "T299", "at": "2026-12-14T18:21:40Z", "input_tokens": 196, "cache_creation_input_tokens": 216268, "cache_read_input_tokens": 14370058, "output_tokens": 83330}
