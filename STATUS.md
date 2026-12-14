@@ -1,17 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-14T06:26:42Z by runner d27e24185f94 (actions).
+Updated 2026-12-14T06:27:28Z by runner d27e24185f94 (actions).
 
-**Building: T236 in progress since 05:30Z; 879 of 984 done; week 38% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 06:26Z; 879 of 984 done; week 38% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 879 of 984 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T236 claimed 05:30Z, lease until 09:20Z
+- **Lane:** idle since 06:26Z (no task in progress)
 - **Week:** 38% used, 118.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:21Z, 5 min before this update
+- **Last run:** 06:21Z, 6 min before this update
 - **Keeper:** last ran 05:49Z, next wake 08:49Z
 
 ## Needs attention
+- BLOCKED T236: over budget: Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb.
+1. app/ai/src/tests/budget.rs:125: the "a new day resets hers" assertion cannot fail. Rewrite exactly 'day:' || HER || ':' || <Arizona today> to yesterday and assert rows_affected() == 1 before rewriting, so the date-keyed row is proven to exist.
+2. tests/integration/tests/ai_budget.rs:408 and :414: the shared-budget case passes even if read_message drops the contact (app/intake/src/service.rs:1923 contact: None), because both reads are on the same conversation. Attach the verified session to a second conversa; split the task or fix the plan, then run `python3 -m runner --requeue T236 --plan-fix D-### --reason "..."` (D-6028)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit
@@ -21,7 +24,8 @@ Updated 2026-12-14T06:26:42Z by runner d27e24185f94 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T236 | AI-call budgets per conversation and per job, and no AI call | QUEUED | 2 | 3 h 3 min | 04:40Z | runner smoke red on b4214b5d0e47 (bash scripts/smoke.sh, D-3530): / test server::tests::a_half_set_pair_names_the_missin |
+| T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 3 | 55 min | 06:26Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
+| T236 | AI-call budgets per conversation and per job, and no AI call | QUEUED | 2 | 3 h 3 min | 04:40Z |  |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | done | 4 | 36 min | 22:15Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
 | T978 | Intake: carrier-only text pick provenance (W08) | done | 1 | 71 min | 21:20Z |  |
 | T508 | Crate notes compacted: intake (D-3856) | done | 2 | 74 min | 20:25Z | Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other lin |
@@ -95,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T236 (lease until 2026-12-14T09:20:24Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T236", "at": "2026-12-14T04:40:05Z", "output_tokens": 116182, "input_tokens": 352, "cache_read_input_tokens": 14910440, "cache_creation_input_tokens": 500395}
+- {"task": "T236", "at": "2026-12-14T06:26:08Z", "input_tokens": 245, "cache_creation_input_tokens": 301463, "cache_read_input_tokens": 15103682, "output_tokens": 102972}
