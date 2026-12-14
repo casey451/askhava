@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T13:01:43Z by runner 71b653930a28 (actions).
+Updated 2026-12-14T13:25:06Z by runner 7312ab24ae61 (actions).
 
-**Idle since 12:08Z; 880 of 984 done; week 40% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 13:18Z; 881 of 984 done; week 40% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 880 of 984 build tasks (owner gates not counted)
+- **Tasks done:** 881 of 984 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 12:08Z (no task in progress)
+- **Lane:** idle since 13:18Z (no task in progress)
 - **Week:** 40% used, 116.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:01Z, 0 min before this update
+- **Last run:** 13:02Z, 22 min before this update
 - **Keeper:** last ran 13:01Z, next wake 13:21Z
 
 ## Needs attention
@@ -16,12 +16,12 @@ Updated 2026-12-14T13:01:43Z by runner 71b653930a28 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+94 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+98 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T236 | AI-call budgets per conversation and per job, and no AI call | MERGE_PENDING | 4 | 104 min | 12:08Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
+| T236 | AI-call budgets per conversation and per job, and no AI call | done | 4 | 104 min | 12:08Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
 | T511 | docs/test-design.md: shared preambles compacted, entries and | proof_missing | 1 | 30 min | 09:01Z |  |
 | T124 | Harness: task IDs take three or four digits, and T511 gets a | done | 1 | 52 min | 07:34Z |  |
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 3 | 55 min | 06:26Z |  |
@@ -50,13 +50,13 @@ Updated 2026-12-14T13:01:43Z by runner 71b653930a28 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 491 of 736 (66.7%) · partial 238 · unstarted 7
-**Tasks merged (throughput only):** 880 of 984
+**Requirements verified:** 491 of 736 (66.7%) · partial 240 · unstarted 5
+**Tasks merged (throughput only):** 881 of 984
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 32 | 3 | 0 | 35 |
-| ai | 14 | 12 | 3 | 29 |
+| ai | 14 | 14 | 1 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
 | consent | 28 | 7 | 0 | 35 |
@@ -88,7 +88,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 12 of 121 done
+- stage 6: 13 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 2 of 3 done
 - stage kit: 14 of 15 done
