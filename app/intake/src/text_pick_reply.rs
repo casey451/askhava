@@ -4,8 +4,9 @@
 //! `replies::in_request` calls [`text_pick_reply`] after the close by text and before the
 //! name-and-address answer, `receive_text` and the order dispatcher; a pick ends the reply as
 //! `Reply::Picked`, `None` falls through unchanged. "From her phone" is read from the data: the
-//! text's ID is a `messaging.inbox` row; web chat's page-sent IDs are not, so web chat never
-//! picks. A 911-list match never picks (`receive_text` keeps the only 911 screen, INT-002). The
+//! text's ID is a `messaging.inbox` row whose `messaging.inbox_contact` sender is `msg.contact`
+//! (D-6342, T978); a page-sent ID, even one equal to another sender's inbox row, is not, so web
+//! chat never picks. A 911-list match never picks (`receive_text` keeps the only 911 screen, INT-002). The
 //! pick is `service::answer_text_pick` (its `begin()` a savepoint in the reply's transaction),
 //! logged by `picks` with channel `text`, its terms acceptance with channel `text_pick` (D-5646).
 //!
@@ -14,7 +15,7 @@
 //! stores a pick with channel `page` and queues no text (PICK-030, CON-013, D-1614).
 
 use askhava_core::api::homeowner_terms;
-use askhava_messaging::api::inbox_message;
+use askhava_messaging::api::{alert_contact, inbox_message};
 use askhava_ops::api::Actor;
 use askhava_picks::api::rules::read_text_pick;
 use askhava_picks::api::{OptedOutYes, PicksError, TextPickDone, opted_out_yes};
@@ -55,16 +56,34 @@ pub(crate) async fn text_pick_reply(
     {
         return Ok(None);
     }
-    let from_phone = inbox_message(tx, msg.inbox_id)
-        .await
-        .map_err(|_| IntakeError::Database)?
-        .is_some();
-    if !from_phone || live_jobs(tx, conversation).await?.is_empty() {
+    if !from_her_phone(tx, msg).await? || live_jobs(tx, conversation).await?.is_empty() {
         return Ok(None);
     }
     let (version, text) = homeowner_terms();
     let terms = PublishedTerms { version, text };
     answer_text_pick(tx, secret, msg, (settings, &terms)).await
+}
+
+/// PICK-015, TERMS-016, D-6342 (T978): `msg` came from her own phone through the signed carrier
+/// webhook: its ID is a `messaging.inbox` row and that row's `messaging.inbox_contact` sender,
+/// written only by `messaging`'s inbound step on verified carrier ingress, is `msg.contact`. An
+/// ID that merely exists (a browser message ID colliding with another sender's text) is not proof.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`] when either read fails.
+async fn from_her_phone(tx: &mut PgConnection, msg: &TextIn<'_>) -> Result<bool, IntakeError> {
+    let stored = inbox_message(tx, msg.inbox_id)
+        .await
+        .map_err(|_| IntakeError::Database)?
+        .is_some();
+    if !stored {
+        return Ok(false);
+    }
+    let sender = alert_contact(tx, msg.inbox_id)
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    Ok(sender == Some(msg.contact))
 }
 
 /// PICK-030, CON-013, D-050, D-478, D-1614, D-4727 (T741): a "<number> YES" text from opted-out
