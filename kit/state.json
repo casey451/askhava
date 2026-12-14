@@ -34649,6 +34649,11 @@
      "at": "2026-12-14T02:31:59Z",
      "attempt": 2,
      "note": "T236 review: tests pass locally, checking switch gate and reword key type"
+    },
+    {
+     "at": "2026-12-14T02:57:13Z",
+     "attempt": 2,
+     "note": "fix round done; done: reword lifetime fix; next: suites then re-review; tests: worker green; turns: 6"
     }
    ]
   },
@@ -177843,7 +177848,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T02:54:02Z",
+ "updated_at": "2026-12-14T02:57:13Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -177941,7 +177946,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "a0802818c042c9bc58e6a41c2dfe2a7271d89388",
+ "runner_sha": "903003529d2e0dede6594c978156ed5f4c88d600",
  "starter": "actions",
  "smoke_runs": [
   {
