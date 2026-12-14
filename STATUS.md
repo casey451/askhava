@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T18:42:45Z by runner 1f043d1180d6 (actions).
+Updated 2026-12-14T19:00:22Z by runner b02422d4e46b (actions).
 
-**Building: T985 in progress since 17:53Z; 881 of 986 done; week 41% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T985 in progress since 17:53Z; 881 of 987 done; week 41% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 881 of 986 build tasks (owner gates not counted)
+- **Tasks done:** 881 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T985 claimed 17:53Z, lease until 21:30Z; lane 2: T685 claimed 17:51Z, lease until 21:42Z
 - **Week:** 41% used, 109.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:41Z, 0 min before this update
+- **Last run:** 18:43Z, 16 min before this update
 - **Keeper:** last ran 14:33Z, next wake 17:15Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-14T18:42:45Z by runner 1f043d1180d6 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+98 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+98 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -34,26 +34,24 @@ Updated 2026-12-14T18:42:45Z by runner 1f043d1180d6 (actions).
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 1 | 2 min | 20:05Z |  |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | BLOCKED | 3 | 24 min | 19:49Z |  |
 | T551 | docs/brains guides compacted, part 2: legal, operator, payme | done | 2 | 57 min | 19:45Z | review_missing on cb08999bd137 (D-3728): not proven reviewed or worker-made / (b) 69a3c19327be T551: map: no --worker-ag |
-| T628 | Crate notes compacted: server (D-3856) | done | 2 | 63 min | 18:59Z | Reviewer after the findings round (head 5002636ac5e700c68db10f8294a5bb476219b57c) ended FINDINGS: / 1. app/server/NOTES. |
-| T513 | docs/brains guides compacted, part 1: README, accessibility, | QUEUED | 2 | 22 min | 18:55Z |  |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 491 of 736 (66.7%) · partial 240 · unstarted 5
-**Tasks merged (throughput only):** 881 of 986
+**Requirements verified:** 489 of 736 (66.4%) · partial 242 · unstarted 5
+**Tasks merged (throughput only):** 881 of 987
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 32 | 3 | 0 | 35 |
-| ai | 14 | 14 | 1 | 29 |
+| ai | 13 | 15 | 1 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
 | consent | 28 | 7 | 0 | 35 |
 | fees | 23 | 29 | 0 | 52 |
-| intake | 25 | 19 | 0 | 44 |
+| intake | 24 | 20 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
@@ -80,7 +78,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 13 of 122 done
+- stage 6: 13 of 123 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 2 of 4 done
 - stage kit: 14 of 15 done
