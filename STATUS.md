@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T04:02:24Z by runner d34c9ee6d9bb (actions).
+Updated 2026-12-14T04:04:39Z by runner b4214b5d0e47 (actions).
 
 **Building: T236 in progress since 01:36Z; 879 of 983 done; week 37% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 879 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T236 claimed 01:36Z, lease until 06:59Z
+- **Lane:** lane 1: T236 claimed 01:36Z, lease until 07:04Z
 - **Week:** 37% used, 122.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:00Z, 1 min before this update
+- **Last run:** 04:03Z, 1 min before this update
 - **Keeper:** last ran 02:53Z, next wake 05:34Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-14T04:02:24Z by runner d34c9ee6d9bb (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+94 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+97 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -46,7 +46,6 @@ Updated 2026-12-14T04:02:24Z by runner d34c9ee6d9bb (actions).
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 4 | 31 min | 06:41Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 3 | 24 min | 05:40Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 2 | 27 min | 04:36Z |  |
-| T975 | Web chat: atomic identity and code challenge lifecycle (W01– | done | 1 | 2 h 0 min | 04:04Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -97,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T236 (lease until 2026-12-14T06:59:45Z)
+- T236 (lease until 2026-12-14T07:04:39Z)
 
 ## Last usage reading
 - {"task": "T513", "at": "2026-12-13T22:15:55Z", "cache_creation_input_tokens": 80261, "output_tokens": 17458, "input_tokens": 90, "cache_read_input_tokens": 1799558}
