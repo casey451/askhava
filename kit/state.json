@@ -44283,8 +44283,8 @@
     "T976",
     "T977"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "BLOCKED",
+   "attempts": 1,
    "slug": "ai-intake-wiring",
    "type": "build",
    "stage": "6",
@@ -44297,10 +44297,6 @@
     7275,
     7276
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-14T17:45:26Z",
@@ -44339,6 +44335,35 @@
      "session": "actions-49324773343",
      "expires": "2026-12-14T19:45:59Z",
      "lane": "2"
+    }
+   ],
+   "reason": "over budget: T299 worker stopped at budget: stop. Commits 78963abc4b (work) and 8a274907dd (pii sentinel fix) on claude/task/T299-ai-intake-wiring. ai_wiring tests: 10 pass; fmt and clippy clean; check_code_docs 0 problems. NOT run after the sentinel fix: bash scripts/prehandin.sh and --ally; existing inbound-route, web-chat and ai_budget suites. Diff about 1240 lines against the 600-line budget (test file 604 lines). No review done.; split the task or fix the plan, then run `python3 -m runner --requeue T299 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "last_failure": "T299 worker stopped at budget: stop. Commits 78963abc4b (work) and 8a274907dd (pii sentinel fix) on claude/task/T299-ai-intake-wiring. ai_wiring tests: 10 pass; fmt and clippy clean; check_code_docs 0 problems. NOT run after the sentinel fix: bash scripts/prehandin.sh and --ally; existing inbound-route, web-chat and ai_budget suites. Diff about 1240 lines against the 600-line budget (test file 604 lines). No review done.",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 172,
+     "head_sha": "8a274907dd042481ee9181627cd4842ae2aade53",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-14T17:42:43Z",
+     "ended_at": "2026-12-14T18:21:40Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 14669852,
+       "turns": 99
+      },
+      "reviewer": {
+       "tokens": 0,
+       "turns": 0
+      }
+     },
+     "over_budget": true,
+     "wip_skipped": "PII scan: tests/integration/tests/ai_wiring.rs in 78963abc4b01"
     }
    ]
   },
@@ -167438,12 +167463,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T236",
-   "at": "2026-12-14T12:08:37Z",
-   "output_tokens": 27924,
-   "cache_read_input_tokens": 3116497,
-   "input_tokens": 142,
-   "cache_creation_input_tokens": 213405
+   "task": "T299",
+   "at": "2026-12-14T18:21:40Z",
+   "input_tokens": 196,
+   "cache_creation_input_tokens": 216268,
+   "cache_read_input_tokens": 14370058,
+   "output_tokens": 83330
   },
   "source": "session_reading 2026-12-14T14:32:42Z (week)",
   "by_task": {
@@ -178489,17 +178514,27 @@
    },
    "T299": {
     "estimated_bytes": 557805,
-    "estimated_tokens": 1620031
+    "estimated_tokens": 1620031,
+    "usage_counting": "message_id",
+    "input_tokens": 196,
+    "cache_creation_input_tokens": 216268,
+    "cache_read_input_tokens": 14370058,
+    "output_tokens": 83330,
+    "worker_tokens": 14669852,
+    "worker_turns": 99,
+    "reviewer_tokens": 0,
+    "reviewer_turns": 0,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-14T12:08:37Z",
-    "tokens": 553120
+    "start": "2026-12-14T18:21:40Z",
+    "tokens": 1736799
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 31998439
+    "tokens": 33735238
    }
   },
   "session_reading": {
@@ -178510,7 +178545,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T18:20:32Z",
+ "updated_at": "2026-12-14T18:21:50Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

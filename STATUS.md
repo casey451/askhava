@@ -1,17 +1,18 @@
 # Ask Hava build status
 
-Updated 2026-12-14T18:20:32Z by runner 8a274907dd04 (actions).
+Updated 2026-12-14T18:21:50Z by runner 8a274907dd04 (actions).
 
 **Building: T985 in progress since 17:53Z; 881 of 986 done; week 41% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 986 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T985 claimed 17:53Z, lease until 20:58Z; lane 2: T685 claimed 17:51Z, lease until 21:17Z; lane 3: T299 claimed 17:42Z, lease until 21:20Z
+- **Lane:** lane 1: T985 claimed 17:53Z, lease until 20:58Z; lane 2: T685 claimed 17:51Z, lease until 21:17Z
 - **Week:** 41% used, 109.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:19Z, 1 min before this update
+- **Last run:** 18:21Z, 0 min before this update
 - **Keeper:** last ran 14:33Z, next wake 17:15Z
 
 ## Needs attention
+- BLOCKED T299: over budget: T299 worker stopped at budget: stop. Commits 78963abc4b (work) and 8a274907dd (pii sentinel fix) on claude/task/T299-ai-intake-wiring. ai_wiring tests: 10 pass; fmt and clippy clean; check_code_docs 0 problems. NOT run after the sentinel fix: bash scripts/prehandin.sh and --ally; existing inbound-route, web-chat and ai_budget suites. Diff about 1240 lines against the 600-line budget (test file 604 lines). No review done.; split the task or fix the plan, then run `python3 -m runner --requeue T299 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
@@ -21,6 +22,7 @@ Updated 2026-12-14T18:20:32Z by runner 8a274907dd04 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T299 | server and intake: the AI client built once per process and  | BLOCKED | 1 | 38 min | 18:21Z | T299 worker stopped at budget: stop. Commits 78963abc4b (work) and 8a274907dd (pii sentinel fix) on claude/task/T299-ai- |
 | T236 | AI-call budgets per conversation and per job, and no AI call | done | 4 | 104 min | 12:08Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
 | T511 | docs/test-design.md: shared preambles compacted, entries and | proof_missing | 1 | 30 min | 09:01Z |  |
 | T124 | Harness: task IDs take three or four digits, and T511 gets a | done | 1 | 52 min | 07:34Z |  |
@@ -87,7 +89,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T985 (lease until 2026-12-14T20:58:37Z)
 - lane 2: T685 (lease until 2026-12-14T21:17:52Z)
-- lane 3: T299 (lease until 2026-12-14T21:20:32Z)
 
 ## Last usage reading
-- {"task": "T236", "at": "2026-12-14T12:08:37Z", "output_tokens": 27924, "cache_read_input_tokens": 3116497, "input_tokens": 142, "cache_creation_input_tokens": 213405}
+- {"task": "T299", "at": "2026-12-14T18:21:40Z", "input_tokens": 196, "cache_creation_input_tokens": 216268, "cache_read_input_tokens": 14370058, "output_tokens": 83330}
