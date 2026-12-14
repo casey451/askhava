@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T17:51:47Z by runner 497e74938ea8 (actions).
+Updated 2026-12-14T17:54:09Z by runner 497e74938ea8 (actions).
 
-**Building: T685 in progress since 17:51Z; 881 of 986 done; week 41% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T985 in progress since 17:53Z; 881 of 986 done; week 41% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 986 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T685 claimed 17:51Z, lease until 20:51Z; lane 3: T299 claimed 17:42Z, lease until 20:50Z
-- **Week:** 41% used, 110.4M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:51Z, 0 min before this update
+- **Lane:** lane 1: T985 claimed 17:53Z, lease until 20:53Z; lane 2: T685 claimed 17:51Z, lease until 20:51Z; lane 3: T299 claimed 17:42Z, lease until 20:50Z
+- **Week:** 41% used, 109.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 17:52Z, 1 min before this update
 - **Keeper:** last ran 14:33Z, next wake 17:15Z
 
 ## Needs attention
@@ -70,7 +70,7 @@ Updated 2026-12-14T17:51:47Z by runner 497e74938ea8 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-14T14:32:42Z (week)): week: 83.6M used, 110.4M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-28T07:56:12Z.
+- Pacing (session_reading 2026-12-14T14:32:42Z (week)): week: 84.8M used, 109.2M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-28T07:58:29Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -85,7 +85,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T985 (lease until 2026-12-14T20:53:51Z)
 - lane 2: T685 (lease until 2026-12-14T20:51:35Z)
 - lane 3: T299 (lease until 2026-12-14T20:50:06Z)
 
