@@ -18649,3 +18649,4 @@
 - 2026-12-14T18:40:59Z runner 1f043d1180d6 (actions): {}
 - 2026-12-14T18:42:45Z runner 1f043d1180d6 (actions): {}
 - 2026-12-14T19:00:22Z runner b02422d4e46b (actions): {"T1004": "None -> QUEUED"}
+- 2026-12-14T19:01:22Z runner b02422d4e46b (actions): {"T394": "QUEUED -> IN_PROGRESS"}; T394 estimated 1.0M tokens (calibrated); week has 110.5M left (no five-hour budget, D-3056) after 1.5M still running in another lane (session_reading 2026-12-14T14:32:42Z (week)); claimed
