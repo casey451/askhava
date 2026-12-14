@@ -34569,8 +34569,8 @@
     "T977",
     "T546"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "ai-call-budgets",
    "type": "build",
    "stage": "6",
@@ -34584,7 +34584,7 @@
     7238
    ],
    "reason": null,
-   "last_failure": "PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integration/tests/ai_zero_retention.rs, tests/integration/tests/vault_scrub_photo_review.rs, tests/integration/tests/inbound_scrub_context.rs\nAdding conversation/job/step/business fields to IntakeCall (app/ai/src/service.rs:52) breaks the four-field IntakeCall literals in these five test files (sentinel.rs:330, prop_prompt_injection.rs:271, ai_zero_retention.rs:60, vault_scrub_photo_review.rs:90, inbound_scrub_context.rs:164). Owners: T966, T072/T424, T025, T926, T257/T317/T671. Reviewer confirmed. Smallest plan change: give T236 these files for setup lines only (as D-6398 and D-6846 did for adapter_calls.rs and reply_budget.rs) and raise its file budget.\nre-queued after plan fix D-7244: D-7244 (#2107, d7546ca): IntakeCall keeps four fields; scope travels beside it; GROK-PF10 T236 points folded in",
+   "last_failure": "runner smoke red on b4214b5d0e47 (bash scripts/smoke.sh, D-3530):\ntest server::tests::a_half_set_pair_names_the_missing_key_in_every_environment ... ok\ntest server::tests::both_vault_keys_build_the_sender_keys ... ok\ntest server::tests::no_public_base_url_is_no_routes_in_dev_and_ci_and_an_error_in_test_and_live ... ok\ntest server::tests::no_vault_keys_is_no_sender_in_dev_and_ci_and_an_error_in_test_and_live ... ok\ntest server::picture_media::tests::picture_media_fetches_and_deletes_at_the_stand_in ... ok\ntest server::tests::server_replay_refuses_wrong_arguments ... ok\ntest server::tests::the_homeowner_number_is_required_in_test_and_live ... ok\ntest server::tests::the_notice_senders_need_the_postal_setting_in_test_and_live ... ok\ntest server::tests::the_sender_is_registered_under_text_kind_only_with_keys ... ok\ntest server::tests::page_pick_keys_need_the_vault_the_id_secret_and_twilio ... ok\ntest server::tests::with_a_public_base_url_every_key_is_required_and_named ... ok\ntest business_texting_follows_the_stored_switch_and_the_number ... FAILED\ntest server::tests::the_texting_client_asks_for_status_callbacks_only_with_a_public_base_url ... ok\ntest server::business_text_phone::tests::a_line_opens_under_business_text_and_a_missing_one_never ... ok\n\nfailures:\n\n---- business_texting_follows_the_stored_switch_and_the_number stdout ----\n\nthread 'business_texting_follows_the_stored_switch_and_the_number' (359363) panicked at tests/integration/tests/business_texting_switch.rs:222:10:\nnotice run: HandlerError(\"business notice is malformed\")\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    business_texting_follows_the_stored_switch_and_the_number\n\ntest result: FAILED. 42 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.59s\n\nerror: test failed, to rerun pass `-p askhava-integration --test business_texting_switch`",
    "history": [
     {
      "attempt": 1,
@@ -34608,6 +34608,29 @@
        "turns": 7
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 182,
+     "head_sha": "b4214b5d0e47a074e9ab98aa178bd62dd5029650",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-14T01:36:36Z",
+     "ended_at": "2026-12-14T04:40:05Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 10709763,
+       "turns": 107
+      },
+      "reviewer": {
+       "tokens": 4817606,
+       "turns": 70
+      }
+     }
     }
    ],
    "requeues": [
@@ -34625,10 +34648,6 @@
      "plan_now": "4274a62af1f145af14864de004d566474a00c2991d19eda56a77cb07d46d7385"
     }
    ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-14T02:59:44Z",
@@ -166885,12 +166904,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T513",
-   "at": "2026-12-13T22:15:55Z",
-   "cache_creation_input_tokens": 80261,
-   "output_tokens": 17458,
-   "input_tokens": 90,
-   "cache_read_input_tokens": 1799558
+   "task": "T236",
+   "at": "2026-12-14T04:40:05Z",
+   "output_tokens": 116182,
+   "input_tokens": 352,
+   "cache_read_input_tokens": 14910440,
+   "cache_creation_input_tokens": 500395
   },
   "source": "session_reading 2026-12-14T00:43:47Z (week)",
   "by_task": {
@@ -177874,14 +177893,14 @@
     "estimated_bytes": 498487,
     "estimated_tokens": 1441623,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 57831,
-    "input_tokens": 28,
-    "cache_read_input_tokens": 363103,
-    "output_tokens": 7559,
-    "worker_tokens": 271401,
-    "worker_turns": 7,
-    "reviewer_tokens": 157120,
-    "reviewer_turns": 7,
+    "cache_creation_input_tokens": 558226,
+    "input_tokens": 380,
+    "cache_read_input_tokens": 15273543,
+    "output_tokens": 123741,
+    "worker_tokens": 10981164,
+    "worker_turns": 114,
+    "reviewer_tokens": 4974726,
+    "reviewer_turns": 77,
     "last_model": "claude-opus-5-5"
    },
    "T978": {
@@ -177901,12 +177920,12 @@
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-13T22:15:55Z",
-    "tokens": 277764
+    "start": "2026-12-14T04:40:05Z",
+    "tokens": 2107973
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 27146903
+    "tokens": 29254876
    }
   },
   "session_reading": {
@@ -177917,7 +177936,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T04:04:39Z",
+ "updated_at": "2026-12-14T04:40:06Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
