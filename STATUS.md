@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T03:59:45Z by runner b4214b5d0e47 (actions).
+Updated 2026-12-14T04:02:24Z by runner d34c9ee6d9bb (actions).
 
-**Building: T236 in progress since 01:36Z; 878 of 983 done; week 37% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T236 in progress since 01:36Z; 879 of 983 done; week 37% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 878 of 983 build tasks (owner gates not counted)
+- **Tasks done:** 879 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T236 claimed 01:36Z, lease until 06:59Z
 - **Week:** 37% used, 122.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:59Z, 0 min before this update
+- **Last run:** 04:00Z, 1 min before this update
 - **Keeper:** last ran 02:53Z, next wake 05:34Z
 
 ## Needs attention
@@ -16,14 +16,14 @@ Updated 2026-12-14T03:59:45Z by runner b4214b5d0e47 (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 16 problem(s) on tasks still to run (+96 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+94 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | done | 4 | 36 min | 22:15Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
 | T978 | Intake: carrier-only text pick provenance (W08) | done | 1 | 71 min | 21:20Z |  |
-| T508 | Crate notes compacted: intake (D-3856) | MERGE_PENDING | 2 | 74 min | 20:25Z | Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other lin |
+| T508 | Crate notes compacted: intake (D-3856) | done | 2 | 74 min | 20:25Z | Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other lin |
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 1 | 2 min | 20:05Z | PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integ |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | BLOCKED | 3 | 24 min | 19:49Z |  |
 | T551 | docs/brains guides compacted, part 2: legal, operator, payme | done | 2 | 57 min | 19:45Z | review_missing on cb08999bd137 (D-3728): not proven reviewed or worker-made / (b) 69a3c19327be T551: map: no --worker-ag |
@@ -54,7 +54,7 @@ Updated 2026-12-14T03:59:45Z by runner b4214b5d0e47 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 491 of 736 (66.7%) · partial 238 · unstarted 7
-**Tasks merged (throughput only):** 878 of 983
+**Tasks merged (throughput only):** 879 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -91,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 11 of 121 done
+- stage 6: 12 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 1 of 2 done
 - stage kit: 14 of 15 done
