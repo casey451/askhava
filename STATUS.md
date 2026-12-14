@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T22:30:00Z by runner cfa76cfad0ad (actions).
+Updated 2026-12-14T22:30:44Z by runner 6c21898a79ee (actions).
 
-**Building: T985 in progress since 21:28Z; 881 of 987 done; week 50% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T985 in progress since 21:28Z; 881 of 987 done; week 51% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 2: T985 claimed 21:28Z, lease until 01:00Z
-- **Week:** 50% used, 100.8M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:29Z, 0 min before this update
+- **Week:** 51% used, 100.8M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 22:30Z, 0 min before this update
 - **Keeper:** last ran 22:25Z, next wake 01:03Z
 
 ## Needs attention
@@ -20,7 +20,7 @@ Updated 2026-12-14T22:30:00Z by runner cfa76cfad0ad (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+98 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+98 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
