@@ -751,7 +751,9 @@ def check(
             print(f"WARNING {warning}")
         problems.extend(pii_scan.size_stops(root))
     expected = {Path(task["prompt"]).name for task in tasks}
-    for path in sorted((root / PROMPTS_DIR).glob("T[0-9][0-9][0-9].md")):
+    globs = ("T[0-9][0-9][0-9].md", "T[0-9][0-9][0-9][0-9].md")  # T001 to T999, then T1000 on
+    found = (p for g in globs for p in (root / PROMPTS_DIR).glob(g))
+    for path in sorted(found, key=lambda p: (len(p.name), p.name)):  # number order: T999 before T1000
         if path.name not in expected:
             problems.append(f"orphan prompt with no task: {path.name}")
     return problems
