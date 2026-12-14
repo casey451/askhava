@@ -31,7 +31,7 @@ PHOENIX = timezone(timedelta(hours=-7))  # Arizona keeps standard time all year
 QUIET_RUN = timedelta(minutes=90)  # a last run older than this gets a warning line
 DAY = timedelta(hours=24)
 REASON_CHARS = 120
-TASK_ID = re.compile(r"^T\d{3}$")
+TASK_ID = re.compile(r"^T\d{3,4}$")
 Redact = Callable[[str], str]
 
 

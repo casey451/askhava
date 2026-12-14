@@ -325,9 +325,10 @@ fn header(plan: &Plan, text: &str) -> Option<(String, String)> {
         line = lines.next()?;
     }
     let (module, rest) = line.strip_prefix("-- ")?.split_once(" (")?;
-    let task = rest.get(..4)?;
+    let width = if rest.get(5..6) == Some(")") { 5 } else { 4 };
+    let task = rest.get(..width)?;
     let task_ok = task.starts_with('T') && task[1..].chars().all(|ch| ch.is_ascii_digit());
-    let closed = rest[4..].starts_with(')');
+    let closed = rest[width..].starts_with(')');
     (task_ok && closed && plan.schemas.contains(module))
         .then(|| (module.to_string(), task.to_string()))
 }
@@ -1073,4 +1074,20 @@ fn td_sec_10_cross_schema_calls_are_exactly_the_listed_ones() {
             "{case}: no {want:?} in {findings:?}"
         );
     }
+}
+
+/// D-491, D-492: a header names a task of three or four digits; T10000 and T12 are refused.
+#[test]
+fn migration_header_reads_three_and_four_digit_task_ids() {
+    let plan = load_plan(&repo_root());
+    let owner = |text: &str| header(&plan, text).map(|(_, task)| task);
+    assert_eq!(owner("-- core (T001): x"), Some("T001".to_string()));
+    assert_eq!(owner("-- core (T999)"), Some("T999".to_string()));
+    assert_eq!(owner("-- core (T1000): x"), Some("T1000".to_string()));
+    assert_eq!(
+        owner("-- no-transaction\n-- core (T1000)"),
+        Some("T1000".to_string())
+    );
+    assert_eq!(owner("-- core (T10000)"), None);
+    assert_eq!(owner("-- core (T12)"), None);
 }

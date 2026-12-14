@@ -414,3 +414,15 @@ def test_f_plan_health_prints_it_report_only_and_survives_a_fault(tmp_path: Path
     monkeypatch.setattr(plan_pages, "warnings", lambda *a: 1 / 0)
     assert ph.main(["--root", str(root), "--state", str(state_file), "T002", "--pages"]) == 0
     assert "check (f) unavailable: ZeroDivisionError" in capsys.readouterr().out
+
+
+def test_f_four_digit_task_ids_are_read(tmp_path: Path) -> None:
+    import plan_pages
+
+    assert plan_pages.TASK_ID.match("T1000") and plan_pages.TASK_ID.match("T999")
+    assert plan_pages.TASK_ID.match("T10000") is None and plan_pages.TASK_ID.match("T12") is None
+    assert plan_pages.DECLINES.search("The entry is T1000's; this task skips it.")
+    assert plan_pages.DECLINES.search("The entry is T10000's; this task skips it.") is None
+    root = pages_repo(tmp_path, [plan_task("T1000", goal="It serves `GET /terms` from `site`.")])
+    found = plan_pages.warnings(root, ["T1000"])
+    assert len(found) == 1 and "T1000: serves `GET /terms` (its goal)" in found[0]
