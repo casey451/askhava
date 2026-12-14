@@ -38945,8 +38945,8 @@
   {
    "id": "T299",
    "slug": "ai-intake-wiring",
-   "title": "server and intake: the AI client built once per process and the AI reading called from texts and web chat",
-   "goal": "IC-23's second half (D-2065): T236 builds the first intake caller of the AI reading (in `app/intake/src/service.rs`, through the gated `read_intake` taking the pool, with no connection held across the provider await, AI-029) and T298 the AI endpoint settings and the real Claude client, but nothing builds the client in a running process (`app/server/src/main.rs` and `app/server/src/bin/worker.rs` build no AI client today) or calls the reading from a homeowner's text or web chat, so the app would run AI-off for ever and the war games would never exercise the AI. (1) In `app/server/src/ai_client.rs`, build from the settings one `ai::api::AdapterTransport` over T298's client (one reused HTTP client) with its `ai::api::AiConfig` (the AI-023 reply budget T296 set, the AI-024 model, the AI-021 cap), once per process at start-up and shared by reference: in the web process, and in the worker if the text path's AI turn runs there (below); a settings error stops start-up naming the key, except T298's AI-off endpoint in live (no key set), with which the process starts, every step takes the AI-off path with no request made, and one high owner alert and one log line name the missing setting, never a value (D-2065); with no AI keys in dev and ci it is the stand-in; start-up makes no AI call. (2) The text path: in `app/server/src/inbound_text.rs` the webhook's transaction commits its durable record of the text before any AI call is made for it and never awaits the AI inside it (AI-029's webhook half, which T236 left to this task); the AI turn then runs off that transaction, either in the request after the commit or in a `core.task` queued in that transaction and run by the worker. Choose, log the reason in `docs/decisions.md`, and make sure a process stopped between the commit and the turn never loses the step (at worst it is asked on the AI-off path). The homeowner's wait is end to end: if the worker runs the turn, the queue and poll wait before it counts inside AI-023's 3-second reply budget (the AI call gets only what is left, and none left means the AI-off path at once) and inside the time to the next question that T234 and T297 measure, never only the AI call's own time. The AI-008 case through the real inbound route needs the route to know its environment: use the `Environment` T317 adds to the route's state (`Webhooks` in `app/server/src/inbound_text.rs`, set from the settings in `main.rs`; D-2206) and pass it to the gated entry; add no other field to `Webhooks`, since the done tests that build it are T317's (D-2206). The turn (`app/intake/src/ai_turn.rs`) calls T236's caller at each step of the INT-043 order that makes an AI call as the code then stands (the intake reading today) and sends the next step through the outbox: the one the applied reading leads to, or the fixed question-bank question at once (INT-021, INT-039) when the AI-008 switch is off, the AI-023 budget runs out, an AI-028 budget or the AI-021 cap refuses the call, or the reading fails or is discarded; steps that make no AI call never wait on one. (3) The web-chat path (T103's `app/intake/src/web_chat.rs` and `app/site/src/chat.rs`): no AI call before the session's phone code is verified (AI-021); after it, the same turn, the page showing the next question within the reply budget (AI-023). On both paths only `ScrubbedText` reaches `ai` (AI-004), no call is made before the consent text went and the ZIP and area check passed (AI-028), and no database connection or open transaction is held while the AI is awaited (AI-029). The AI writing calls (reword, follow-up, card, project file; D-990) are not this task's: IC-53 tracks them. Update `app/server/CLAUDE.md`, `app/intake/CLAUDE.md` and `docs/architecture.md` (shared), and name in the hand-in the commit and the tests that close IC-23 for the next plan change. Plan change D-4292: this task now depends on T645 (the web chat's opt-out words, INT-038 stop and stored first-message language) and T646 (the chat's client IP for the new-request limit). In `chat_message` keep T645's order: the opt-out check first, then the 911 check and the under-18 stop, and only then the AI turn; no AI call is made for a chat message that opted out or that the INT-038 stop closed, and the turn uses the session's stored language. Plan change D-4326: ordered after T656, which first changes `app/site/src/chat.rs`'s failed-submit page (the focused error summary, `aria-invalid` and the refilled words and number, A11Y-030); this task keeps them. Plan change D-4360: the INT-043 order is walked by `app/intake/src/order_dispatch.rs` (T671 to T675), whose trade check uses the stored keyword reading (the AI-off path). The dispatcher runs inside `reply_in`'s and the webhook's transaction, so it never awaits the AI: at a step that makes an AI call it hands the step to this task's AI turn (after the commit or in the queued task chosen above, AI-029) and takes the turn's result as the step's answer when it lands; this task owns that file after T675 and runs after it. Plan change D-4360: T672's dispatcher rebuilds the question bank's position on each text by replaying the stored answers keyed on their question IDs; an AI follow-up or reworded question must be stored under its own question ID so the replay stays in step with the AI on. Plan change D-5280: also correct `app/server/src/inbound_text.rs`'s doc comments at `:21`, `:855` and `:956`, which say the HELP reply reaches an opted-out number; it no longer does (T803).",
+   "title": "server and intake: the AI client built once per process and the AI reading called from texts",
+   "goal": "IC-23's second half (D-2065): T236 builds the first intake caller of the AI reading (`intake::api::read_message` over `ai::api::read_scoped`, with no connection held across the provider await, AI-029; not `read_intake`, which no app code calls, D-7271) and T298 the AI endpoint settings and the real Claude client, but nothing builds the client in a running process (`app/server/src/main.rs` and `app/server/src/bin/worker.rs` build no AI client today) or calls the reading from a homeowner's text, so the app would run AI-off for ever and the war games would never exercise the AI. (1) In `app/server/src/ai_client.rs`, build from the settings one `ai::api::AdapterTransport` over T298's client (one reused HTTP client) with its `ai::api::AiConfig` (the AI-023 reply budget T296 set, the AI-024 model, the AI-021 cap), once per process at start-up and shared by reference: in the web process, and in the worker if the text path's AI turn runs there (below); a settings error stops start-up naming the key, except T298's AI-off endpoint in live (no key set), with which the process starts, every step takes the AI-off path with no request made, and one high owner alert and one log line name the missing setting, never a value (D-2065); with no AI keys in dev and ci it is the stand-in; start-up makes no AI call. (2) The text path: in `app/server/src/inbound_text.rs` the webhook's transaction commits its durable record of the text before any AI call is made for it and never awaits the AI inside it (AI-029's webhook half, which T236 left to this task); the AI turn then runs off that transaction, either in the request after the commit or in a `core.task` queued in that transaction and run by the worker. Neither `read_message` nor `AiConfig` takes a per-call deadline and this task owns neither (D-7271): prefer the request after the commit, with the durable row only as the backstop, or report a plan gap. Choose, log the reason in `docs/decisions.md`, and make sure a process stopped between the commit and the turn never loses the step (at worst it is asked on the AI-off path). The homeowner's wait is end to end: if the worker runs the turn, the queue and poll wait before it counts inside AI-023's 3-second reply budget (the AI call gets only what is left, and none left means the AI-off path at once) and inside the time to the next question that T234 and T297 measure, never only the AI call's own time. The AI-008 case through the real inbound route needs the route to know its environment: use the `Environment` T317 adds to the route's state (`Webhooks` in `app/server/src/inbound_text.rs`, set in `app/server/src/lib.rs`; D-2206) and pass it to the gated entry; add no other field to `Webhooks`, since done tests build it (D-2206): reach the client another way, none meaning the AI-off path (D-7271). The turn (`app/intake/src/ai_turn.rs`) calls T236's caller at each step of the INT-043 order that makes an AI call as the code then stands (the intake reading today) and sends the next step through the outbox: the one the applied reading leads to, or the fixed question-bank question at once (INT-021, INT-039) when the AI-008 switch is off, the AI-023 budget runs out, an AI-028 budget or the AI-021 cap refuses the call, or the reading fails or is discarded; steps that make no AI call never wait on one. (3) The web chat is T1000's (D-7271): the dispatcher's hand-off below also covers the page sink (`first_for_page`, `page_steps`), so T1000 changes no `order_dispatch.rs`; it keeps their signatures (`web_dispatch.rs`, `summary_step.rs` and `handlers.rs` call them) and today's AI-off page behaviour until T1000 wires it. On the text path only `ScrubbedText` reaches `ai` (AI-004), no call is made before the consent text went and the ZIP and area check passed (AI-028), and no database connection or open transaction is held while the AI is awaited (AI-029). The AI writing calls (reword, follow-up, card, project file; D-990) are not this task's: IC-53 tracks them. Update `app/server/CLAUDE.md`, `app/intake/CLAUDE.md` and `docs/architecture.md` (shared), and name in the hand-in the commit and the tests that close IC-23 for the next plan change. Plan change D-4360: the INT-043 order is walked by `app/intake/src/order_dispatch.rs` (T671 to T675), whose trade check uses the stored keyword reading (the AI-off path). The dispatcher runs inside `reply_in`'s and the webhook's transaction, so it never awaits the AI: at a step that makes an AI call it hands the step to this task's AI turn (after the commit or in the queued task chosen above, AI-029) and takes the turn's result as the step's answer when it lands; this task owns that file after T675 and runs after it. Plan change D-4360: T672's dispatcher rebuilds the question bank's position on each text by replaying the stored answers keyed on their question IDs; an AI follow-up or reworded question must be stored under its own question ID so the replay stays in step with the AI on. Plan change D-5280: also correct `app/server/src/inbound_text.rs`'s doc comments now at `:22-23` and `:969-970` (D-7271), which say the HELP reply reaches a listed number; it no longer does (T803); there and at `:202` say Laftly, not \"Ask Hava\". Plan change D-7271: of TD-AI-25 this task writes the start-up, `api`-mode, text-turn log and no-key cases; T1000 the web-chat ones.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -38990,8 +38990,6 @@
     "app/server/src/ai_client.rs",
     "app/server/src/inbound_text.rs",
     "app/intake/src/ai_turn.rs",
-    "app/intake/src/web_chat.rs",
-    "app/site/src/chat.rs",
     "tests/integration/tests/ai_wiring.rs",
     "app/intake/src/order_dispatch.rs"
    ],
@@ -38999,7 +38997,6 @@
     "docs/architecture.md",
     "docs/architecture/02-intake.md",
     "docs/architecture/02-server.md",
-    "docs/architecture/02-site.md",
     "docs/code-docs.md",
     "docs/spec/ai.md",
     "docs/spec/intake.md",
@@ -39030,15 +39027,15 @@
     "D-3467",
     "D-3844",
     "D-4292",
-    "D-4294",
     "D-4326",
     "D-4360",
     "D-5280",
-    "D-6342"
+    "D-7244",
+    "D-7271"
    ],
    "cites": [],
    "budget": {
-    "files": 7,
+    "files": 5,
     "lines": 600,
     "context_pct": 40
    },
@@ -39049,7 +39046,7 @@
    ],
    "branch": "claude/task/T299-ai-intake-wiring",
    "prompt": "kit/prompts/T299.md",
-   "acceptance": "TD-AI-24 and TD-AI-25 pass against PostgreSQL and the stand-ins; every existing inbound-route, web-chat and `ai_budget` case passes unchanged; no app code awaits an AI call inside the webhook's transaction or while holding a database connection; the hand-in names the commit and tests that close IC-23. `tests/e2e/j4_outage.spec.ts` (T119's) passes unchanged with the client built, its AI-down step now reaching the stand-in's sticky 529 (D-3844). D-6342: preserve W01\u2013W07 identity/expiry, browser proof, admission, field and attribution guards through AI wiring; no pre-code AI, rerun applicable webchat suites unchanged."
+   "acceptance": "TD-AI-24 and this task's TD-AI-25 cases (D-7271) pass against PostgreSQL and the stand-ins; every existing inbound-route, web-chat and `ai_budget` case passes unchanged; no app code awaits an AI call inside the webhook's transaction or while holding a database connection; the hand-in names the commit and tests that close IC-23. `tests/e2e/j4_outage.spec.ts` (T119's) passes unchanged with the client built (its AI-down step runs through the web chat, so reaching the stand-in's sticky 529 is T1000's; D-3844, D-7271). D-7271: D-6342's web-chat guards are T1000's; this task changes no web-chat file but `order_dispatch.rs`'s page sink, and every web-chat suite passes unchanged."
   },
   {
    "id": "T300",
@@ -40490,7 +40487,8 @@
     "T703",
     "T960",
     "T845",
-    "T855"
+    "T855",
+    "T1000"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -41434,7 +41432,8 @@
     "T127",
     "T980",
     "T981",
-    "T569"
+    "T569",
+    "T1000"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -41857,7 +41856,8 @@
     "T577",
     "T578",
     "T635",
-    "T413"
+    "T413",
+    "T1000"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -45389,7 +45389,7 @@
    "id": "T394",
    "slug": "ai-writing-calls",
    "title": "ai and intake (harness): the AI writing calls (reword, follow-up, job card, project file) wired through the scrub, check and budget rules",
-   "goal": "Register row IC-53 (D-990, D-2065, D-3080; AI-010, AI-019, AI-021, AI-028, AI-029, INT-039, CARD-010): T163 built the pure last step (`ai::api::accept_question` and `accept_document`, `app/ai/src/writer.rs`) and the question bank already passes a reworded question through `accept_question` (`app/intake/src/question_bank.rs:325`), but `INSTRUCTIONS` holds only the intake reading (`app/ai/src/models.rs:95`), so with the AI on nothing ever asks for a reword, the follow-up, the job card or the project file and the homeowner always gets the AI-off text. AI-010 and AI-019 put them in launch scope, so this task wires them after T299's turn and before the war games (T237). (1) `app/ai/src/writing.rs`: four versioned `Instruction`s added to `INSTRUCTIONS` (reword the next bank question, the one follow-up the set's brief allows, the job card, the project file), each with a request builder beside `intake_request`: only `ScrubbedText` goes in (AI-004), inside the AI-025 tag with its name escaped and the instruction saying the tag's content is data; no tools (AI-006); the reply schema-validated (AI-005, AI-010) as the task decides against AI-022's one committed schema and logs in `docs/decisions.md` (`schemas/intake_reading.json` is owned here for that), anything failing it discarded; then `accept_question` or `accept_document` (AI-019 and AI-021's checks, the CARD-010 screen, the URL ban, the length cap), falling back to the template or her own scrubbed words on any hit. Each call goes through the gated, budgeted entry T236 built for the reading: the AI-008 switch, the AI-021 admission and its AI-028 step budget (1 reword per bank question and at most 8, 1 follow-up, card and project file 1 each plus 1 per EDIT and at most 3, the card call reserved), no database connection held across the provider await (AI-029), inside AI-023's reply budget, and the AI-off path at once when any of them refuses. (2) `intake`: T299's turn (`app/intake/src/ai_turn.rs`) asks for the reword before a bank question and the follow-up where the brief allows one (INT-039), and the card step (`app/intake/src/summary_step.rs`) asks for the card and the project file before the card is shown; a step past its budget, timed out or refused takes the AI-off path with nothing said (INT-021). (3) The stand-in AI (`stand_ins/ai.py`) answers a writing request deterministically under its schema, and its plants give an added fact, a link and a screened word for the fallback cases. Photo descriptions (AI-016, only after zero retention) and the INT-046 concept prompt are not this task's. Tests in `app/ai/src/tests/writing.rs` and `tests/integration/tests/ai_writing.rs` (TD-AI-29), fake data only; every existing `ai`, `intake`, `ai_budget` and `ai_wiring` test passes unchanged. Update `app/ai/CLAUDE.md`, `app/intake/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`, and name in the hand-in the commit and tests that close IC-53. Plan change D-3881: INT-020's AI second opinion on scrubbed text, run only on a message that would otherwise open a new request, is this task's (T103 builds the phrase list), with TD-INT-09's case that the second opinion is called only for such messages. Plan change D-4360: T672's dispatcher rebuilds the question bank's position on each text by replaying the stored answers keyed on their question IDs; an AI follow-up or reworded question must be stored under its own question ID so the replay stays in step with the AI on.",
+   "goal": "Register row IC-53 (D-990, D-2065, D-3080; AI-010, AI-019, AI-021, AI-028, AI-029, INT-039, CARD-010): T163 built the pure last step (`ai::api::accept_question` and `accept_document`, `app/ai/src/writer.rs`) and the question bank already passes a reworded question through `accept_question` (`app/intake/src/question_bank.rs:325`), but `INSTRUCTIONS` holds only the intake reading (`app/ai/src/models.rs:95`), so with the AI on nothing ever asks for a reword, the follow-up, the job card or the project file and the homeowner always gets the AI-off text. AI-010 and AI-019 put them in launch scope, so this task wires them after T299's turn and before the war games (T237). (1) `app/ai/src/writing.rs`: four versioned `Instruction`s added to `INSTRUCTIONS` (reword the next bank question, the one follow-up the set's brief allows, the job card, the project file), each with a request builder beside `intake_request`: only `ScrubbedText` goes in (AI-004), inside the AI-025 tag with its name escaped and the instruction saying the tag's content is data; no tools (AI-006); the reply schema-validated (AI-005, AI-010) as the task decides against AI-022's one committed schema and logs in `docs/decisions.md` (`schemas/intake_reading.json` is owned here for that), anything failing it discarded; then `accept_question` or `accept_document` (AI-019 and AI-021's checks, the CARD-010 screen, the URL ban, the length cap), falling back to the template or her own scrubbed words on any hit. Each call goes through the gated, budgeted entry T236 built for the reading: the AI-008 switch, the AI-021 admission and its AI-028 step budget (1 reword per bank question and at most 8, 1 follow-up, card and project file 1 each plus 1 per EDIT and at most 3, the card call reserved), no database connection held across the provider await (AI-029), inside AI-023's reply budget, and the AI-off path at once when any of them refuses. (2) `intake`: T299's turn (`app/intake/src/ai_turn.rs`) asks for the reword before a bank question and the follow-up where the brief allows one (INT-039), and the card step (`app/intake/src/summary_step.rs`) asks for the card and the project file before the card is shown; a step past its budget, timed out or refused takes the AI-off path with nothing said (INT-021). (3) The stand-in AI (`stand_ins/ai.py`) answers a writing request deterministically under its schema, and its plants give an added fact, a link and a screened word for the fallback cases. Photo descriptions (AI-016, only after zero retention) and the INT-046 concept prompt are not this task's. Tests in `app/ai/src/tests/writing.rs` and `tests/integration/tests/ai_writing.rs` (TD-AI-29), fake data only; every existing `ai`, `intake`, `ai_budget` and `ai_wiring` test passes unchanged. Update `app/ai/CLAUDE.md`, `app/intake/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`, and name in the hand-in the commit and tests that close IC-53. Plan change D-3881: INT-020's AI second opinion on scrubbed text, run only on a message that would otherwise open a new request, is this task's (T103 builds the phrase list), with TD-INT-09's case that the second opinion is called only for such messages. Plan change D-4360: T672's dispatcher rebuilds the question bank's position on each text by replaying the stored answers keyed on their question IDs; an AI follow-up or reworded question must be stored under its own question ID so the replay stays in step with the AI on. Plan change D-7271: T1000 calls T299's turn from the verified web chat, so this task runs after it and its writing calls reach the page path through the same turn; `tests/integration/tests/ai_wiring_chat.rs` passes unchanged too.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -45397,7 +45397,8 @@
    "deps": [
     "T299",
     "T236",
-    "T420"
+    "T420",
+    "T1000"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -45453,7 +45454,8 @@
     "D-2065",
     "D-3080",
     "D-3881",
-    "D-4360"
+    "D-4360",
+    "D-7271"
    ],
    "cites": [],
    "budget": {
@@ -58805,7 +58807,8 @@
     "T236",
     "T790",
     "T876",
-    "T922"
+    "T922",
+    "T1000"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -67350,7 +67353,8 @@
     "T975",
     "T976",
     "T977",
-    "T997"
+    "T997",
+    "T1000"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -70339,6 +70343,132 @@
    "branch": "claude/task/T124-four-digit-task-ids",
    "prompt": "kit/prompts/T124.md",
    "acceptance": "`git apply` of the draft (or the same change by hand where a hunk moved); `python3 -m pytest tests/test_validate_tasks.py tests/test_check_pr_change.py tests/test_status.py tests/test_plan_health.py tests/test_gen_prompts.py tests/test_check_ai_smell.py` passes with the new tests; the two Rust tests pass in Ci; `python3 scripts/plan_health.py --all-eligible` reports no context gap for T511; `validate_tasks.py`, `gen_prompts.py --check` and `check_plan_lock.py` pass. Fake data only; every existing assertion and Ci, Twin and Ally stay intact."
+  },
+  {
+   "id": "T1000",
+   "slug": "ai-web-chat-wiring",
+   "title": "server, intake and site: the AI reading called from the verified web chat",
+   "goal": "Plan change D-7271 (split from T299, whose measured context was over its limit): IC-23's web-chat half (D-2065). T299 builds the AI client once per process (`app/server/src/ai_client.rs`) and the AI turn (`app/intake/src/ai_turn.rs`), which calls T236's `intake::api::read_message` (`app/intake/src/service.rs`: `NotYet` before the consent text went and the ZIP and area check passed, AI-028; `AiOff(NotVerified)` for a web chat whose phone code is not verified, AI-021; through `ai::api::read_scoped`, AI-029), and its hand-off in `app/intake/src/order_dispatch.rs` at a step that makes an AI call covers the page sink. This task calls that turn from the served web chat. Today the verified page turn runs in `ChatParts::rendered_turn` (`app/server/src/chat_codes.rs:274-325`) in one transaction from `intake::api::lock_chat_page` through the vault scrub (`read_bound`), `web_dispatch_rendered_with_number` (`app/intake/src/web_dispatch.rs:591`) and the page render, on the pool connection `app/site/src/chat.rs` acquires and passes in (`:880-893`; `ChatKeys::rendered_turn` takes `&mut PgConnection`, `:145-153`); T103's `chat_message` (`app/intake/src/web_chat.rs:515`) is only the no-keys path, where no session passes the code (`chat.rs:1141-1163`). (1) No AI call before the session's phone code is verified (AI-021), nor before its consent text went and its ZIP and area check passed (AI-028), nor while the AI-008 switch is off. After it, at a step that makes an AI call the page turn commits what it stored, releases every connection (the one `chat.rs` acquired included), awaits T299's turn with no connection or open transaction held (AI-029), then takes a connection again, re-locks the page (`lock_chat_page` re-checks the age stop, the session and the texting handoff) and applies and renders the turn's result, so the page shows the next question within AI-023's reply budget, end to end; the fixed bank question at once (INT-021) when the AI-008 switch is off, an AI-028 budget or the AI-021 cap refuses, the budget runs out, or the reading fails or is discarded. Only `ScrubbedText` reaches `ai` (AI-004): the words after the vault scrub, never her raw words. A retried `POST` with the same message ID makes no second call. (2) The web process's one client (T299's) reaches `ChatParts` through a builder beside `with_clock`, set in `app/server/src/lib.rs` or `main.rs` (shared); `chat_keys(&settings, pairs)` keeps its signature (done tests call it: `app/server/tests/chat_clock.rs:99`, `app/server/tests/web_chat_after_code.rs:126`, `app/server/tests/web_chat_client_ip.rs:99`), and without the client the page turn runs as today on the AI-off path. Any `ChatKeys` change keeps a default body for every method the done tests' implementations leave out (`tests/integration/tests/webchat_w04_bearer_binding.rs:92`, `webchat_w05_admission.rs:107`, `webchat_w06_field_limits.rs:107`, `webchat_w07_source_code.rs:92`, `webchat_w08_carrier_provenance.rs:97`; T976, T977, T978, T980). (3) Keep T645's order (D-4292): the opt-out check first (`rendered_turn` runs `detect_opt_out` before anything), then the 911 check and the under-18 stop, and only then the AI turn; no AI call is made for a chat message that opted out or that the INT-038 stop closed, and the turn uses the session's stored language. Keep T649's raw-words hand-off (D-4294: her name-and-address answer reaches only the vault), T656's failed-submit page (D-4326: the focused error summary, `aria-invalid` and the refilled words and number, A11Y-030) and D-6342's W01 to W08 guards (identity and expiry, browser proof, admission, field limits, source attribution, carrier provenance). TD-AI-25's web-chat cases go in `tests/integration/tests/ai_wiring_chat.rs` (`tests/integration/tests/ai_wiring.rs` is T299's done test): no turn reaches the stand-in before the code is verified; after it one call per allowed reading and the next question shown; a held call shows the fixed bank question within the budget plus 1 second; a retried `POST` with the same message ID makes no second call; a sentinel name and phone typed into the chat never appear in a request body the stand-in received; the `stand_in`-mode web log over a full chat turn holds no `x-api-key` value, no request body and no part of the sentinel name or phone. Fake data only. If applying the turn's result needs a change to `order_dispatch.rs`, `ai_turn.rs` or `web_chat.rs`, which this task does not own, stop and report a plan gap. Update `app/server/CLAUDE.md`, `app/intake/CLAUDE.md`, `app/site/CLAUDE.md` and `docs/architecture.md` (shared), and name in the hand-in the commit and tests that close IC-23's web-chat half.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "intake",
+   "deps": [
+    "T299",
+    "T127"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security",
+    "privacy"
+   ],
+   "owns": [
+    "app/server/src/chat_codes.rs",
+    "app/intake/src/web_dispatch.rs",
+    "app/site/src/chat.rs",
+    "tests/integration/tests/ai_wiring_chat.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/02-site.md",
+    "docs/code-docs.md",
+    "app/intake/src/ai_turn.rs",
+    "docs/spec/ai.md",
+    "docs/spec/intake.md",
+    "docs/spec/security.md",
+    "docs/brains/ai-intake.md",
+    "docs/brains/rust-production.md"
+   ],
+   "requirements": [
+    "AI-021",
+    "AI-029",
+    "AI-023",
+    "AI-028",
+    "AI-008",
+    "AI-004",
+    "INT-021"
+   ],
+   "tests": [
+    "TD-AI-25"
+   ],
+   "decisions": [
+    "D-2038",
+    "D-2065",
+    "D-3844",
+    "D-4292",
+    "D-4294",
+    "D-4326",
+    "D-6342",
+    "D-7244",
+    "D-7271"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 500,
+    "context_pct": 36
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1000-ai-web-chat-wiring",
+   "prompt": "kit/prompts/T1000.md",
+   "acceptance": "This task's TD-AI-25 cases pass against PostgreSQL and the stand-ins; every existing web-chat, `ai_budget` and `ai_wiring` case passes unchanged, including the W01 to W08 suites (`tests/integration/tests/webchat_w0*.rs`, D-6342); no AI call before the phone code is verified; `tests/e2e/j4_outage.spec.ts` (T119's) passes unchanged, its AI-down step (`tests/e2e/j4.ts` `step4Ai`, through the web chat) now reaching the stand-in's sticky 529 and its 5-second next-question waits running with a real AI attempt (D-3844); no app code awaits an AI call while holding a database connection or inside the page turn's transaction; the hand-in names the commit and tests that close IC-23's web-chat half."
+  },
+  {
+   "id": "T1001",
+   "slug": "before-accounts-t1000",
+   "title": "validate_tasks (harness): T1000 joins the before-accounts list (D-7271)",
+   "goal": "Plan change D-7271: T299's web-chat half was split into T1000 (phase 2, stage 6, no vendor account needed, as T299), and `scripts/validate_tasks.py` `check_gate_order` refuses a Phase 2 work task with no account checkpoint ancestor unless it is in `BEFORE_ACCOUNTS` (`:172`, T620, D-7165), so T1000 now depends on T127. Add \"T1000\" to `BEFORE_ACCOUNTS` and name D-7271 in its comment; change nothing else in the script: no rule, helper or other entry. `tests/test_validate_tasks.py` names no ID of the list (it patches the constant, and `test_real_task_graph_passes` checks the real list on the real graph), so change it only if a run shows a test needs the new ID, never removing or narrowing an assertion. Rewrite `kit/plan.lock` (`python3 scripts/check_plan_lock.py --write`) for the changed locked script and append a `docs/decisions.md` entry. This task does not change `kit/tasks.json`; the overseer's follow-up plan change drops T127 from T1000's deps after this merges (as D-7174 did after T620). Run `python3 -m pytest tests/test_validate_tasks.py -q` and `python3 scripts/validate_tasks.py` (0 errors on main's graph), then `scripts/prehandin.sh --quick`.",
+   "type": "harness",
+   "phase": 0,
+   "stage": "checkpoint",
+   "module": null,
+   "deps": [
+    "T124",
+    "T620",
+    "T753",
+    "T885"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "scripts/validate_tasks.py",
+    "tests/test_validate_tasks.py"
+   ],
+   "reads": [
+    "docs/code-docs.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-7165",
+    "D-7271"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 20,
+    "context_pct": 15
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1001-before-accounts-t1000",
+   "prompt": "kit/prompts/T1001.md",
+   "acceptance": "`BEFORE_ACCOUNTS` holds the 20 IDs it held plus T1000, and nothing else in `scripts/validate_tasks.py` changed; no existing test assertion is removed or narrowed; `tests/test_validate_tasks.py` passes; `validate_tasks.py` reports 0 errors on main. Reviewer checks no rule in `check_gate_order` was loosened."
   }
  ]
 }
