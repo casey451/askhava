@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T22:27:31Z by runner cfa76cfad0ad (actions).
+Updated 2026-12-14T22:30:00Z by runner cfa76cfad0ad (actions).
 
-**Building: T394 in progress since 21:36Z; 881 of 987 done; week 50% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T985 in progress since 21:28Z; 881 of 987 done; week 50% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T394 claimed 21:36Z, lease until 01:27Z; lane 2: T985 claimed 21:28Z, lease until 01:00Z
+- **Lane:** lane 2: T985 claimed 21:28Z, lease until 01:00Z
 - **Week:** 50% used, 100.8M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:26Z, 0 min before this update
+- **Last run:** 22:29Z, 0 min before this update
 - **Keeper:** last ran 22:25Z, next wake 01:03Z
 
 ## Needs attention
@@ -25,9 +25,10 @@ Updated 2026-12-14T22:27:31Z by runner cfa76cfad0ad (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T394 | ai (harness): the AI writing calls' instructions, schemas, g | QUEUED | 2 | 52 min | 22:29Z | Reviewer 2 on head cfa76cfad0ad5e1e48ec0e94ff077298bf53bdc2: app/ai/src/writing.rs:274 (text_from_reply) and :359-360 (c |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 2 | 55 min | 22:19Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
 | T685 | businesses, quotes and picks: the monthly missed-cards email | BLOCKED | 1 | 43 min | 22:11Z | Budget stop after the fix round. Reviewer finding (BIZ-051: monthly missed-cards email reached businesses that left) was |
-| T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 1 | 68 min | 20:09Z | PLAN GAP: outside ownership: tests/security/tests/startup_and_supply.rs / Runner smoke on 0bb882464f8e red: td_sec_05_ev |
+| T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 1 | 68 min | 20:09Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 1 | 38 min | 18:21Z |  |
 | T236 | AI-call budgets per conversation and per job, and no AI call | done | 4 | 104 min | 12:08Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
 | T511 | docs/test-design.md: shared preambles compacted, entries and | proof_missing | 1 | 30 min | 09:01Z |  |
@@ -84,8 +85,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T394 (lease until 2026-12-15T01:27:31Z)
+- nothing
 - lane 2: T985 (lease until 2026-12-15T01:00:29Z)
 
 ## Last usage reading
-- {"task": "T299", "at": "2026-12-14T22:19:57Z", "output_tokens": 102504, "input_tokens": 292, "cache_read_input_tokens": 23174198, "cache_creation_input_tokens": 320873}
+- {"task": "T394", "at": "2026-12-14T22:29:07Z", "cache_read_input_tokens": 7681634, "input_tokens": 216, "cache_creation_input_tokens": 282708, "output_tokens": 71650}
