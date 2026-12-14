@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T07:53:44Z by runner 44c989984f1c (actions).
+Updated 2026-12-14T08:25:31Z by runner 5919a9cf129e (actions).
 
-**Idle since 07:34Z; 879 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 08:19Z; 880 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 879 of 984 build tasks (owner gates not counted)
+- **Tasks done:** 880 of 984 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 07:34Z (no task in progress)
+- **Lane:** idle since 08:19Z (no task in progress)
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:53Z, 0 min before this update
+- **Last run:** 07:54Z, 31 min before this update
 - **Keeper:** last ran 07:53Z, next wake 08:13Z
 
 ## Needs attention
@@ -24,7 +24,7 @@ Updated 2026-12-14T07:53:44Z by runner 44c989984f1c (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T124 | Harness: task IDs take three or four digits, and T511 gets a | MERGE_PENDING | 1 | 52 min | 07:34Z |  |
+| T124 | Harness: task IDs take three or four digits, and T511 gets a | done | 1 | 52 min | 07:34Z |  |
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 3 | 55 min | 06:26Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
 | T236 | AI-call budgets per conversation and per job, and no AI call | QUEUED | 2 | 3 h 3 min | 04:40Z |  |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | done | 4 | 36 min | 22:15Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
@@ -55,7 +55,7 @@ Updated 2026-12-14T07:53:44Z by runner 44c989984f1c (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 491 of 736 (66.7%) · partial 238 · unstarted 7
-**Tasks merged (throughput only):** 879 of 984
+**Tasks merged (throughput only):** 880 of 984
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -94,7 +94,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 5: 509 of 509 done
 - stage 6: 12 of 121 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 1 of 3 done
+- stage checkpoint: 2 of 3 done
 - stage kit: 14 of 15 done
 
 ## Running
