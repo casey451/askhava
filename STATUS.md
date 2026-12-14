@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T15:05:30Z by runner e59656f59a6b (actions).
+Updated 2026-12-14T15:46:30Z by runner 9899f83c6b3e (actions).
 
-**Building: T685 in progress since 14:04Z; 881 of 984 done; week 41% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T985 in progress since 14:14Z; 881 of 986 done; week 41% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 881 of 984 build tasks (owner gates not counted)
+- **Tasks done:** 881 of 986 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T685 claimed 14:04Z, lease until 18:05Z; lane 3: T985 claimed 14:14Z, lease until 17:49Z
+- **Lane:** lane 3: T985 claimed 14:14Z, lease until 17:49Z
 - **Week:** 41% used, 112.9M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:04Z, 0 min before this update
+- **Last run:** 15:24Z, 22 min before this update
 - **Keeper:** last ran 14:33Z, next wake 17:15Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-14T15:05:30Z by runner e59656f59a6b (actions).
 - PLAN GAP T299 (since 2026-12-14T14:04:47Z, no attempt used; a plan change fixes it): T299: measures 61% of the context window, over its 45% limit
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 15 problem(s) on tasks still to run (+98 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+98 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -43,8 +43,6 @@ Updated 2026-12-14T15:05:30Z by runner e59656f59a6b (actions).
 | T628 | Crate notes compacted: server (D-3856) | QUEUED | 1 | 35 min | 17:34Z |  |
 | T552 | docs/for-casey-review.md: settled items archived after the l | BLOCKED | 2 | 2 min | 17:05Z |  |
 | T552 | docs/for-casey-review.md: settled items archived after the l | QUEUED | 1 | 5 min | 16:59Z |  |
-| T499 | Docs tooling (harness): lossless compaction check and writin | done | 6 | 48 min | 15:39Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
-| T977 | Web chat: registered opaque attribution only (W07) | check_failed | 1 | 92 min | 15:38Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -89,13 +87,13 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 13 of 121 done
+- stage 6: 13 of 122 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 2 of 3 done
+- stage checkpoint: 2 of 4 done
 - stage kit: 14 of 15 done
 
 ## Running
-- T685 (lease until 2026-12-14T18:05:30Z)
+- nothing
 - lane 3: T985 (lease until 2026-12-14T17:49:11Z)
 
 ## Last usage reading

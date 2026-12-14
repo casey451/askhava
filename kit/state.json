@@ -34959,7 +34959,8 @@
     "T577",
     "T578",
     "T635",
-    "T413"
+    "T413",
+    "T1000"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -61448,7 +61449,8 @@
    "deps": [
     "T299",
     "T236",
-    "T420"
+    "T420",
+    "T1000"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -108051,7 +108053,7 @@
     "T816",
     "T977"
    ],
-   "status": "IN_PROGRESS",
+   "status": "QUEUED",
    "attempts": 0,
    "slug": "missed-cards-email",
    "type": "build",
@@ -108098,6 +108100,13 @@
      "at": "2026-12-14T15:03:58Z",
      "attempt": 1,
      "note": "redo doc commit; done: none; next: commit; tests: not run; turns: 1"
+    }
+   ],
+   "stale_leases": [
+    {
+     "task": "T685",
+     "session": "actions-49295548213",
+     "expires": "2026-12-14T18:05:30Z"
     }
    ]
   },
@@ -129296,7 +129305,8 @@
     "T236",
     "T790",
     "T876",
-    "T922"
+    "T922",
+    "T1000"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -151783,7 +151793,8 @@
     "T975",
     "T976",
     "T977",
-    "T997"
+    "T997",
+    "T1000"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -152145,7 +152156,8 @@
     "T703",
     "T960",
     "T845",
-    "T855"
+    "T855",
+    "T1000"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -154202,7 +154214,8 @@
     "T127",
     "T980",
     "T981",
-    "T569"
+    "T569",
+    "T1000"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -167323,6 +167336,32 @@
     "tests/test_status.py",
     "tests/test_validate_tasks.py"
    ]
+  },
+  {
+   "id": "T1000",
+   "deps": [
+    "T299",
+    "T127"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "ai-web-chat-wiring",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1001",
+   "deps": [
+    "T124",
+    "T620",
+    "T753",
+    "T885"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "before-accounts-t1000",
+   "type": "harness",
+   "stage": "checkpoint"
   }
  ],
  "owner_waits": [],
@@ -178430,7 +178469,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T15:05:30Z",
+ "updated_at": "2026-12-14T15:46:30Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -178528,7 +178567,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e59656f59a6b38a50134e974221711623dfb93d3",
+ "runner_sha": "9899f83c6b3ea427b791e30c5dd37aae8f4916cd",
  "starter": "actions",
  "smoke_runs": [
   {
