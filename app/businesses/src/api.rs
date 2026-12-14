@@ -126,6 +126,7 @@ pub use crate::links::{
     YELP_HOSTS, YELP_SHAPES, business_names, check_links, on_site, review_links,
     save_business_name, save_review_links, screen_names,
 };
+pub use crate::missed_cards_switch::{missed_cards_email_on, set_missed_cards_email};
 pub use crate::models::{Business, BusinessesError, Insurance};
 pub use crate::notice_emails::{
     NOTICE_KINDS, NoticeParts, address_changed_words, after_hours_off_words, license_unknown_words,

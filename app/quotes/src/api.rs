@@ -114,6 +114,7 @@ pub use crate::models::{
     BusinessReach, CardBusiness, CardDecision, CardJob, CardLines, Coverage, OfferTown,
     OwnerPauses, Pool, Pooled, QuotesError, Reach, Recipient, Skip, within_radius,
 };
+pub use crate::month_cards::{last_month, last_month_cards};
 pub use crate::notes::{
     NOTE_LIMIT, NoteFlag, NoteProblem, NoteScreener, OFF_PLATFORM, check_note, screen_note,
 };

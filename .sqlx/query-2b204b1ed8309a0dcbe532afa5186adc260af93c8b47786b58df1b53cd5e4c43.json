@@ -1,0 +1,51 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.business_id AS \"business!\",\n                  count(*) AS \"got!\",\n                  count(*) FILTER (WHERE q.quoted) AS \"quoted!\",\n                  count(*) FILTER (WHERE NOT q.quoted AND c.sent_at <= $3) AS \"ended!\"\n             FROM quotes.job_card c\n             CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM quotes.quote x\n                  WHERE x.job_id = c.job_id AND x.business_id = c.business_id) AS quoted) q\n            WHERE c.sent_at >= $1 AND c.sent_at < $2\n            GROUP BY c.business_id\n            ORDER BY c.business_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "business!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "quotes.job_card",
+            "name": "business_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "got!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "quoted!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "ended!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "2b204b1ed8309a0dcbe532afa5186adc260af93c8b47786b58df1b53cd5e4c43"
+}

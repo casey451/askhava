@@ -60,6 +60,7 @@ mod job_page;
 mod job_text;
 mod late_cards;
 mod models;
+mod month_cards;
 mod notes;
 mod notify;
 mod open_cards;

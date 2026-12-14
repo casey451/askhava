@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT missed_cards_email FROM businesses.business WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "missed_cards_email",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "businesses.business",
+            "name": "missed_cards_email"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "dea2e2271505cff9454fdbe1f9467fe37b3ff4ff453be7a057c6fe163463906d"
+}
