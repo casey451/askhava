@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-14T09:24:15Z by runner 5919a9cf129e (actions).
+Updated 2026-12-14T10:16:39Z by runner 71b653930a28 (manual).
 
 **Idle since 09:01Z; 880 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,10 @@ Updated 2026-12-14T09:24:15Z by runner 5919a9cf129e (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 09:01Z (no task in progress)
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:23Z, 0 min before this update
+- **Last run:** 09:24Z, 51 min before this update
 - **Keeper:** last ran 09:24Z, next wake 15:04Z
 
 ## Needs attention
-- BLOCKED T236: over budget: Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb.
-1. app/ai/src/tests/budget.rs:125: the "a new day resets hers" assertion cannot fail. Rewrite exactly 'day:' || HER || ':' || <Arizona today> to yesterday and assert rows_affected() == 1 before rewriting, so the date-keyed row is proven to exist.
-2. tests/integration/tests/ai_budget.rs:408 and :414: the shared-budget case passes even if read_message drops the contact (app/intake/src/service.rs:1923 contact: None), because both reads are on the same conversation. Attach the verified session to a second conversa; split the task or fix the plan, then run `python3 -m runner --requeue T236 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
@@ -47,8 +44,6 @@ Updated 2026-12-14T09:24:15Z by runner 5919a9cf129e (actions).
 | T499 | Docs tooling (harness): lossless compaction check and writin | done | 6 | 48 min | 15:39Z | Reviewer after the findings round (head be53b5a0535eec6941ed385ed8b9a217bb0cc241) FINDINGS: / F1: scripts/check_doc_comp |
 | T977 | Web chat: registered opaque attribution only (W07) | check_failed | 1 | 92 min | 15:38Z |  |
 | T980 | Web chat: bounded form fields and transcript (W06) | done | 2 | 59 min | 10:50Z | Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS: / 1. app/site/src/chat.rs:558-559 box |
-| T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 5 | 26 min | 09:47Z |  |
-| T980 | Web chat: bounded form fields and transcript (W06) | QUEUED | 1 | 42 min | 09:35Z |  |
 
 ### Plan and harness merges on main
 - none

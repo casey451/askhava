@@ -34569,7 +34569,7 @@
     "T977",
     "T546"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "ai-call-budgets",
    "type": "build",
@@ -34583,8 +34583,8 @@
     7237,
     7238
    ],
-   "reason": "over budget: Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb.\n1. app/ai/src/tests/budget.rs:125: the \"a new day resets hers\" assertion cannot fail. Rewrite exactly 'day:' || HER || ':' || <Arizona today> to yesterday and assert rows_affected() == 1 before rewriting, so the date-keyed row is proven to exist.\n2. tests/integration/tests/ai_budget.rs:408 and :414: the shared-budget case passes even if read_message drops the contact (app/intake/src/service.rs:1923 contact: None), because both reads are on the same conversation. Attach the verified session to a second conversa; split the task or fix the plan, then run `python3 -m runner --requeue T236 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb.\n1. app/ai/src/tests/budget.rs:125: the \"a new day resets hers\" assertion cannot fail. Rewrite exactly 'day:' || HER || ':' || <Arizona today> to yesterday and assert rows_affected() == 1 before rewriting, so the date-keyed row is proven to exist.\n2. tests/integration/tests/ai_budget.rs:408 and :414: the shared-budget case passes even if read_message drops the contact (app/intake/src/service.rs:1923 contact: None), because both reads are on the same conversation. Attach the verified session to a second conversation of the same homeowner, with its web_chat consent record, and keep the third-read-refused assertion.\nNotes: health_figures.rs still counts budget rows (follow-up plan entry, not T236); Ally prehandin skipped by the worker.",
+   "reason": null,
+   "last_failure": "Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb.\n1. app/ai/src/tests/budget.rs:125: the \"a new day resets hers\" assertion cannot fail. Rewrite exactly 'day:' || HER || ':' || <Arizona today> to yesterday and assert rows_affected() == 1 before rewriting, so the date-keyed row is proven to exist.\n2. tests/integration/tests/ai_budget.rs:408 and :414: the shared-budget case passes even if read_message drops the contact (app/intake/src/service.rs:1923 contact: None), because both reads are on the same conversation. Attach the verified session to a second conversation of the same homeowner, with its web_chat consent record, and keep the third-read-refused assertion.\nNotes: health_figures.rs still counts budget rows (follow-up plan entry, not T236); Ally prehandin skipped by the worker.\nre-queued after plan fix D-7250: D-7250 (#2112): resume WIP a3 (d27e241); only the reviewer's two test fixes",
    "history": [
     {
      "attempt": 1,
@@ -34670,6 +34670,19 @@
      "plan_head": "d7546ca929dce54972b848045e0550369ebac227",
      "plan_then": "7c75a36e521a7d08a309c2b0de49aa0535f119acdf2aa8b8d76ad7471a6226cc",
      "plan_now": "4274a62af1f145af14864de004d566474a00c2991d19eda56a77cb07d46d7385"
+    },
+    {
+     "at": "2026-12-14T10:16:39Z",
+     "reason": "D-7250 (#2112): resume WIP a3 (d27e241); only the reviewer's two test fixes",
+     "by": "manual-0bf97340e906",
+     "was": "over budget: Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb.\n1. app/ai/src/tests/budget.rs:125: the \"a new day resets hers\" assertion cannot fail. Rewrite exactly 'day:' || HER || ':' || <Arizona today> to yesterday and assert rows_affected() == 1 before rewriting, so the date-keyed row is proven to exist.\n2. tests/integration/tests/ai_budget.rs:408 and :414: the shared-budget case passes even if read_message drops the contact (app/intake/src/service.rs:1923 contact: None), because both reads are on the same conversation. Attach the verified session to a second conversa; split the task or fix the plan, then run `python3 -m runner --requeue T236 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 3,
+     "plan_fix": "D-7250",
+     "plan_since": "2026-12-14T05:30:22Z",
+     "plan_base": "44c989984f1cda9ed9b5d94a639e93889802b4f2",
+     "plan_head": "71b653930a2861f385787b608b5871ea93f31920",
+     "plan_then": "4274a62af1f145af14864de004d566474a00c2991d19eda56a77cb07d46d7385",
+     "plan_now": "353555e430679b5ab783e30cffedad1d97f613e758199cfb4283d7ac52d4d05e"
     }
    ],
    "progress": [
@@ -178195,7 +178208,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T09:24:15Z",
+ "updated_at": "2026-12-14T10:16:39Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -178293,8 +178306,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "5919a9cf129e701a88e9c41a37936b145a5300ce",
- "starter": "actions",
+ "runner_sha": "71b653930a2861f385787b608b5871ea93f31920",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "e7a7253a75e928a6496a9db69635a4e06eeb64e7",
