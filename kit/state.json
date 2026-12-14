@@ -34684,6 +34684,7 @@
   {
    "id": "T237",
    "deps": [
+    "T124",
     "T236",
     "T297",
     "T299",
@@ -166865,6 +166866,26 @@
     "scripts/validate_tasks.py",
     "tests/test_validate_tasks.py"
    ]
+  },
+  {
+   "id": "T124",
+   "deps": [
+    "T226",
+    "T250",
+    "T252",
+    "T327",
+    "T563",
+    "T620",
+    "T753",
+    "T788",
+    "T883",
+    "T885"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "four-digit-task-ids",
+   "type": "harness",
+   "stage": "checkpoint"
   }
  ],
  "owner_waits": [],
@@ -177936,7 +177957,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T04:42:28Z",
+ "updated_at": "2026-12-14T04:56:45Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -178034,7 +178055,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "d7546ca929dce54972b848045e0550369ebac227",
+ "runner_sha": "d34c9ee6d9bbe0e0b99fbbd621ac8f03be401896",
  "starter": "actions",
  "smoke_runs": [
   {
