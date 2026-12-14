@@ -11,6 +11,7 @@ The layer-3 crate every AI call goes through (`docs/architecture.md` section 3).
 - `ai` depends on no crate that sends, charges or releases: `tests/no_tools.rs::output_never_sends_charges_or_releases`.
 - No transaction is open during a network call; the call row and its alert commit together after it (R11).
 - `ai.call_stat` holds no text, only codes and IDs (PRIV-016).
+- AI-028/AI-029: every budget and the AI-021 cap is one `ai.call_budget` reservation statement; no connection is held over a provider await in `budget::read_scoped` (`tests/integration/tests/ai_budget.rs`, `tests/budget.rs`).
 - `ai.reading` has no text column; trade and job type leave only through the off-database stream (`ai_zero_retention.rs::readings_go_off_database_as_codes_and_the_week_is_counts`).
 - The gate reads only the newest `ai.provider_terms` row, its zero-retention date included; a newer incomplete row closes it (`ai_zero_retention.rs::a_newer_incomplete_terms_row_closes_the_gate`).
 - Other crates reach only the gated `read_intake`; never export `service::read_intake` (AI-008).

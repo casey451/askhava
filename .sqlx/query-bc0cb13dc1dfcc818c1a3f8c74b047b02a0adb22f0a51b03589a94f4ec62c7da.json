@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ai.call_budget SET key = 'day:' || split_part(key, ':', 2) || ':' || ((now() AT TIME ZONE 'America/Phoenix')::date - 1)::text WHERE key LIKE 'day:%'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "bc0cb13dc1dfcc818c1a3f8c74b047b02a0adb22f0a51b03589a94f4ec62c7da"
+}

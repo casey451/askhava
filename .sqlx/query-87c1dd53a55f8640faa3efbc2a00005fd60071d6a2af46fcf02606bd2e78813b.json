@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ai.call_budget SET key = 'day:' || $1 || ':' || ((now() AT TIME ZONE 'America/Phoenix')::date - 1)::text WHERE key = 'day:' || $1 || ':' || (now() AT TIME ZONE 'America/Phoenix')::date::text",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "87c1dd53a55f8640faa3efbc2a00005fd60071d6a2af46fcf02606bd2e78813b"
+}
