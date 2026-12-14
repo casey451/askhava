@@ -1,0 +1,375 @@
+PF-GROK-4 draft patch for casey451/askhava at d7546ca929dce54972b848045e0550369ebac227 (main, Dec 13, 2026).
+Draft only: nothing here was committed or pushed. Apply from the repo root with: git apply PF-GROK-4.patch.txt
+Part A widens task IDs to T plus 3 or 4 digits (^T\d{3,4}$) and adds the tests. Part B is the T511 context fix.
+Both parts apply in one go; Part B also applies alone on top of Part A. After applying, run
+python3 scripts/check_plan_lock.py --write (never edit kit/plan.lock by hand) and add a decisions entry
+with a runner-reserved D- number, since four locked scripts change.
+
+===================== PART A: four-digit task IDs (code + tests) =====================
+diff --git a/runner/status.py b/runner/status.py
+index b7bfc7907a..82fa5cbd94 100644
+--- a/runner/status.py
++++ b/runner/status.py
+@@ -29,11 +29,11 @@ from runner.state import State
+ 
+ PHOENIX = timezone(timedelta(hours=-7))  # Arizona keeps standard time all year
+ QUIET_RUN = timedelta(minutes=90)  # a last run older than this gets a warning line
+ DAY = timedelta(hours=24)
+ REASON_CHARS = 120
+-TASK_ID = re.compile(r"^T\d{3}$")
++TASK_ID = re.compile(r"^T\d{3,4}$")
+ Redact = Callable[[str], str]
+ 
+ 
+ def _plain(text: str) -> str:
+     return text
+diff --git a/scripts/check_pr_change.py b/scripts/check_pr_change.py
+index 6385c4b274..64abcaa72e 100644
+--- a/scripts/check_pr_change.py
++++ b/scripts/check_pr_change.py
+@@ -54,11 +54,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
+ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ 
+ import check_plan_lock  # noqa: E402
+ from runner import state as runner_state, verify  # noqa: E402
+ 
+-TASK_BRANCH = re.compile(r"^claude/task/(?P<id>T\d{3})-")
++TASK_BRANCH = re.compile(r"^claude/task/(?P<id>T\d{3,4})-")
+ DECISION = re.compile(r"^- \*\*(D-\d{3,})\*\*")
+ REQ_LINE = re.compile(r"^- \*\*(?P<id>[A-Z0-9]+-\d{3})\*\* ")
+ DECISIONS = "docs/decisions.md"
+ LOCK = check_plan_lock.LOCK_FILE.as_posix()
+ 
+diff --git a/scripts/gen_prompts.py b/scripts/gen_prompts.py
+index a830b7e9dc..3f83f6ae0a 100644
+--- a/scripts/gen_prompts.py
++++ b/scripts/gen_prompts.py
+@@ -749,11 +749,13 @@ def check(
+     if strict:
+         for warning in pii_scan.size_warnings(root):
+             print(f"WARNING {warning}")
+         problems.extend(pii_scan.size_stops(root))
+     expected = {Path(task["prompt"]).name for task in tasks}
+-    for path in sorted((root / PROMPTS_DIR).glob("T[0-9][0-9][0-9].md")):
++    globs = ("T[0-9][0-9][0-9].md", "T[0-9][0-9][0-9][0-9].md")  # T001 to T999, then T1000 on
++    found = (p for g in globs for p in (root / PROMPTS_DIR).glob(g))
++    for path in sorted(found, key=lambda p: (len(p.name), p.name)):  # number order: T999 before T1000
+         if path.name not in expected:
+             problems.append(f"orphan prompt with no task: {path.name}")
+     return problems
+ 
+ 
+diff --git a/scripts/plan_pages.py b/scripts/plan_pages.py
+index 98ea1ae2b4..fe0781b950 100644
+--- a/scripts/plan_pages.py
++++ b/scripts/plan_pages.py
+@@ -52,13 +52,13 @@ GET_ROW = re.compile(r"^\|\s*GET\s*\|\s*(/[^\s|]*)\s*\|[^|]*\|\s*([^|]*?)\s*\|",
+ GOAL_GET = re.compile(r"`GET (/[^`\s]*)`")
+ QUOTED_PATH = re.compile(r"\"(/[^\"\s]*)\"")
+ NOT_PAGES = re.compile(r"\[\s*\"(/[^\"]*)\",")
+ OUTSIDE = re.compile(r"stand[-_ ]in|\bstripe\b|\btwilio\b", re.IGNORECASE)
+ REGISTRY = re.compile(r"\b(PAGE_STATES|PAGE_ENTRIES|NOT_PAGES)\b|page_states\.ts")
+-DECLINES = re.compile(r"\badds (none|no)\b|\bis T\d{3}'s\b")
++DECLINES = re.compile(r"\badds (none|no)\b|\bis T\d{3,4}'s\b")
+ SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z(`])")
+-TASK_ID = re.compile(r"^T\d{3}$")
++TASK_ID = re.compile(r"^T\d{3,4}$")
+ 
+ 
+ @dataclass
+ class Plan:
+     """The plan and the three files the check reads, read once for every task."""
+diff --git a/scripts/validate_tasks.py b/scripts/validate_tasks.py
+index a08796a1c9..d3c8a85bf4 100644
+--- a/scripts/validate_tasks.py
++++ b/scripts/validate_tasks.py
+@@ -37,11 +37,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
+ 
+ import trace_spec  # sibling script, imported after its folder is on the path
+ 
+ TASKS_FILE = Path("kit/tasks.json")
+ TEST_DESIGN = Path("docs/test-design.md")
+-TASK_ID = re.compile(r"^T\d{3}$")
++TASK_ID = re.compile(r"^T\d{3,4}$")
+ SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+ TD_ROW = re.compile(r"^\| (?P<id>TD-[A-Z0-9]+-\d{2}) \|")
+ DECISION_ID = re.compile(r"^D-\d{3,}$")
+ CITE = re.compile(r"^(?P<path>[^\s:]+):(?P<line>\d+)$")
+ 
+@@ -238,11 +238,11 @@ TWIN_GATE = "twin/gate.py"
+ TWIN_WORKFLOW = ".github/workflows/twin.yml"
+ E2E_HARNESS = (".github/workflows/a11y.yml", "tests/e2e/playwright.config.ts")
+ MIGRATION = re.compile(r"^migrations/(?P<number>\d{4})_[a-z0-9_]+\.sql$")
+ TD_RANGE = re.compile(r"(TD-[A-Z0-9]+-)(\d{2}) to TD-[A-Z0-9]+-(\d{2})")
+ TD_TOKEN = re.compile(r"TD-[A-Z0-9]+-\d{2}")
+-MUTANT_OVERRIDE = re.compile(r"killed by (?P<td>TD-[A-Z0-9]+-\d{2}), owned by (?P<task>T\d{3})")
++MUTANT_OVERRIDE = re.compile(r"killed by (?P<td>TD-[A-Z0-9]+-\d{2}), owned by (?P<task>T\d{3,4})(?!\d)")
+ 
+ REQUIRED_KEYS: dict[str, type | tuple[type, ...]] = {
+     "id": str,
+     "slug": str,
+     "title": str,
+diff --git a/tests/integration/tests/architecture_migrations.rs b/tests/integration/tests/architecture_migrations.rs
+index 57b0becd7a..3ca6f578f6 100644
+--- a/tests/integration/tests/architecture_migrations.rs
++++ b/tests/integration/tests/architecture_migrations.rs
+@@ -323,13 +323,14 @@ fn header(plan: &Plan, text: &str) -> Option<(String, String)> {
+     let mut line = lines.next()?;
+     if line.trim_end() == "-- no-transaction" {
+         line = lines.next()?;
+     }
+     let (module, rest) = line.strip_prefix("-- ")?.split_once(" (")?;
+-    let task = rest.get(..4)?;
++    let width = if rest.get(5..6) == Some(")") { 5 } else { 4 };
++    let task = rest.get(..width)?;
+     let task_ok = task.starts_with('T') && task[1..].chars().all(|ch| ch.is_ascii_digit());
+-    let closed = rest[4..].starts_with(')');
++    let closed = rest[width..].starts_with(')');
+     (task_ok && closed && plan.schemas.contains(module))
+         .then(|| (module.to_string(), task.to_string()))
+ }
+ 
+ fn load_migrations(root: &Path, plan: &Plan) -> Vec<Migration> {
+@@ -1072,5 +1073,21 @@ fn td_sec_10_cross_schema_calls_are_exactly_the_listed_ones() {
+             findings[0].contains(want),
+             "{case}: no {want:?} in {findings:?}"
+         );
+     }
+ }
++
++/// D-491, D-492: a header names a task of three or four digits; T10000 and T12 are refused.
++#[test]
++fn migration_header_reads_three_and_four_digit_task_ids() {
++    let plan = load_plan(&repo_root());
++    let owner = |text: &str| header(&plan, text).map(|(_, task)| task);
++    assert_eq!(owner("-- core (T001): x"), Some("T001".to_string()));
++    assert_eq!(owner("-- core (T999)"), Some("T999".to_string()));
++    assert_eq!(owner("-- core (T1000): x"), Some("T1000".to_string()));
++    assert_eq!(
++        owner("-- no-transaction\n-- core (T1000)"),
++        Some("T1000".to_string())
++    );
++    assert_eq!(owner("-- core (T10000)"), None);
++    assert_eq!(owner("-- core (T12)"), None);
++}
+diff --git a/tests/integration/tests/task_registry.rs b/tests/integration/tests/task_registry.rs
+index 1a3278cfc3..475eeceef7 100644
+--- a/tests/integration/tests/task_registry.rs
++++ b/tests/integration/tests/task_registry.rs
+@@ -246,13 +246,15 @@ fn deferred_list(file: &Value) -> Vec<Deferred> {
+         reason: field(e, "reason"),
+     };
+     entries.iter().map(entry).collect()
+ }
+ 
+-/// A task ID: `T` and three digits.
++/// A task ID: `T` and three or four digits.
+ fn is_task_id(owner: &str) -> bool {
+-    owner.len() == 4 && owner.starts_with('T') && owner[1..].chars().all(|c| c.is_ascii_digit())
++    matches!(owner.len(), 4 | 5)
++        && owner.starts_with('T')
++        && owner[1..].chars().all(|c| c.is_ascii_digit())
+ }
+ 
+ /// TD-OPS-36's verdict: the problems (a queued kind with neither handler nor entry, an entry
+ /// without owner or reason) and the stale entries (deferred but registered).
+ fn verdict(
+@@ -536,5 +538,12 @@ async fn td_ops_37_checks_at_once_raise_one_alert(pool: PgPool) {
+         check.await.expect("joined").expect("check");
+     }
+     let raised = alerts(&pool).await;
+     assert_eq!(raised.len(), 1, "one alert from checks at once: {raised:?}");
+ }
++
++/// TD-OPS-36: a deferred entry's owner is T and three or four digits.
++#[test]
++fn td_ops_36_a_deferred_owner_is_t_and_three_or_four_digits() {
++    assert!(is_task_id("T999") && is_task_id("T1000"));
++    assert!(!is_task_id("T10000") && !is_task_id("T12") && !is_task_id("X1000"));
++}
+diff --git a/tests/test_check_ai_smell.py b/tests/test_check_ai_smell.py
+index 84f7b633ff..2f1dd60a96 100644
+--- a/tests/test_check_ai_smell.py
++++ b/tests/test_check_ai_smell.py
+@@ -107,9 +107,9 @@ def test_plain_copy_passes(tmp_path: Path) -> None:
+ 
+ 
+ def test_cold_read_is_in_every_prompt_and_the_brief() -> None:
+     template = (REPO_ROOT / "kit/prompts/TEMPLATE.md").read_text(encoding="utf-8")
+     assert "scripts/check_ai_smell.py" in template and "cold read (WORD-028)" in template
+-    for prompt in sorted((REPO_ROOT / "kit/prompts").glob("T[0-9][0-9][0-9].md")):
++    for prompt in sorted([*(REPO_ROOT / "kit/prompts").glob("T[0-9][0-9][0-9].md"), *(REPO_ROOT / "kit/prompts").glob("T[0-9][0-9][0-9][0-9].md")]):
+         assert "cold read (WORD-028)" in prompt.read_text(encoding="utf-8"), prompt.name
+     assert "## AI smell" in (REPO_ROOT / "docs/voice.md").read_text(encoding="utf-8")
+     assert "AI smell (WORD-027, WORD-028" in (REPO_ROOT / "BUILD_BRIEF.md").read_text(encoding="utf-8")
+diff --git a/tests/test_check_pr_change.py b/tests/test_check_pr_change.py
+index 6262da594d..bb827c7f66 100644
+--- a/tests/test_check_pr_change.py
++++ b/tests/test_check_pr_change.py
+@@ -441,5 +441,20 @@ def test_trim_crate_from_module_only_and_from_owned_paths_only(tmp_path: Path, m
+         {"id": "T050", "module": "foo", "owns": []},
+         {"id": "T050", "owns": ["app/foo/src/a.rs"]},
+     ):
+         monkeypatch.setattr(cc, "task_for_branch", lambda *_a, task=task: task)
+         assert trim_run(root) == 1
++
++
++def test_four_digit_task_branch_gets_the_task_path_check(tmp_path: Path, monkeypatch) -> None:
++    """claude/task/T1000-x is a task branch and keeps the path check; T10000 and T12 are not task ids."""
++    monkeypatch.setattr(cc, "BASE", [])
++    assert cc.TASK_BRANCH.match("claude/task/T999-fix").group("id") == "T999"
++    assert cc.TASK_BRANCH.match("claude/task/T1000-fix").group("id") == "T1000"
++    assert cc.TASK_BRANCH.match("claude/task/T10000-fix") is None
++    assert cc.TASK_BRANCH.match("claude/task/T12-fix") is None
++    (tmp_path / "kit").mkdir()
++    graph = {**TASKS, "tasks": [*TASKS["tasks"], {"id": "T1000", "type": "docs", "owns": ["docs/sources.md"], "deps": []}]}
++    (tmp_path / "kit/tasks.json").write_text(json.dumps(graph), encoding="utf-8")
++    assert cc.task_paths_check(tmp_path, "claude/task/T1000-fix", ["docs/sources.md"]) == []
++    assert any("runner/x.py" in p for p in cc.task_paths_check(tmp_path, "claude/task/T1000-fix", ["runner/x.py"]))
++    assert cc.task_for_branch(tmp_path, "claude/task/T1000-fix")["id"] == "T1000"
+diff --git a/tests/test_gen_prompts.py b/tests/test_gen_prompts.py
+index e17a50fe1f..41dfab4e8f 100644
+--- a/tests/test_gen_prompts.py
++++ b/tests/test_gen_prompts.py
+@@ -672,5 +672,21 @@ def test_no_merge_base_or_malformed_entries_only_report(tmp_path: Path, capsys:
+     assert "state or base unread" in capsys.readouterr().out
+     state.write_text(json.dumps({"tasks": [{"status": "DONE"}, "junk", {"id": "T900", "status": "DONE"}]}),
+                      encoding="utf-8")
+     assert capped_check(root, state) == 0
+     assert "WARN" not in capsys.readouterr().out
++
++
++def test_check_reads_four_digit_prompts_in_number_order(
++    tmp_path: Path, capsys: pytest.CaptureFixture[str]
++) -> None:
++    root = make_repo(tmp_path / "a", [fake_task()])
++    gp.main(["--root", str(root)])
++    for name in ("T1000.md", "T999.md", "T10000.md", "T12.md"):
++        (root / "kit/prompts" / name).write_text("old", encoding="utf-8")
++    assert gp.main(["--root", str(root), "--check"]) == 1
++    out = capsys.readouterr().out
++    assert out.index("orphan prompt with no task: T999.md") < out.index("orphan prompt with no task: T1000.md")
++    assert "T10000.md" not in out and "T12.md" not in out
++    later = make_repo(tmp_path / "b", [fake_task(id="T1000", branch="claude/task/T1000-fake-thing", prompt="kit/prompts/T1000.md")])
++    gp.main(["--root", str(later)])
++    assert gp.main(["--root", str(later), "--check"]) == 0
+diff --git a/tests/test_plan_health.py b/tests/test_plan_health.py
+index f5c28ed0cc..fd965295d1 100644
+--- a/tests/test_plan_health.py
++++ b/tests/test_plan_health.py
+@@ -412,5 +412,17 @@ def test_f_plan_health_prints_it_report_only_and_survives_a_fault(tmp_path: Path
+     assert ph.main(["--root", str(root), "--state", str(state_file), "T002"]) == 0
+     assert "page-states" not in capsys.readouterr().out  # only under --all or --pages
+     monkeypatch.setattr(plan_pages, "warnings", lambda *a: 1 / 0)
+     assert ph.main(["--root", str(root), "--state", str(state_file), "T002", "--pages"]) == 0
+     assert "check (f) unavailable: ZeroDivisionError" in capsys.readouterr().out
++
++
++def test_f_four_digit_task_ids_are_read(tmp_path: Path) -> None:
++    import plan_pages
++
++    assert plan_pages.TASK_ID.match("T1000") and plan_pages.TASK_ID.match("T999")
++    assert plan_pages.TASK_ID.match("T10000") is None and plan_pages.TASK_ID.match("T12") is None
++    assert plan_pages.DECLINES.search("The entry is T1000's; this task skips it.")
++    assert plan_pages.DECLINES.search("The entry is T10000's; this task skips it.") is None
++    root = pages_repo(tmp_path, [plan_task("T1000", goal="It serves `GET /terms` from `site`.")])
++    found = plan_pages.warnings(root, ["T1000"])
++    assert len(found) == 1 and "T1000: serves `GET /terms` (its goal)" in found[0]
+diff --git a/tests/test_status.py b/tests/test_status.py
+index f47e34a1a7..ffbddb6412 100644
+--- a/tests/test_status.py
++++ b/tests/test_status.py
+@@ -164,5 +164,13 @@ def test_board_readings_tolerate_failures(tmp_path: Path) -> None:
+ 
+     env = GitHubEnv(tmp_path, GRAPH, tmp_path, repo="fake-owner/fake-repo", starter="routine", runner_sha="f" * 40, run=broken)
+     env.state_head = "f" * 40
+     board = env.board(NOW)
+     assert board.strict == () and board.last_run is None and board.merges == ()
++
++
++def test_four_digit_build_tasks_count_and_malformed_ids_do_not() -> None:
++    graph = [{"id": "T999", "type": "build"}, {"id": "T1000", "type": "build"},
++             {"id": "T10000", "type": "build"}, {"id": "T12", "type": "build"}]
++    assert [t["id"] for t in status.build_tasks(graph)] == ["T999", "T1000"]
++    state = st.with_task(st.with_task(st.new_state(), "T999", status=st.DONE), "T1000", status=st.DONE)
++    assert status.done_count(state, graph) == (2, 2)
+diff --git a/tests/test_validate_tasks.py b/tests/test_validate_tasks.py
+index c4dc380828..582347961e 100644
+--- a/tests/test_validate_tasks.py
++++ b/tests/test_validate_tasks.py
+@@ -960,5 +960,25 @@ def test_the_war_games_gate_must_hold_some_war_games_task(tmp_path: Path) -> Non
+ def test_war_games_gate_sits_between_the_account_checkpoint_and_finished(tmp_path: Path) -> None:
+     tasks = valid_tasks()
+     task(tasks, "T006")["deps"] = ["T005"]
+     task(tasks, "T013")["deps"] = ["T002"]
+     assert_error(errors_for(tmp_path, tasks), "gate finished must come after gate war-games-go")
++
++
++def test_four_digit_task_ids_are_accepted_and_run_after_t999() -> None:
++    """Task IDs are T plus three or four digits: T1000 is valid and runs after T999; T10000 and T12 are refused."""
++    assert vt.TASK_ID.match("T001") and vt.TASK_ID.match("T999") and vt.TASK_ID.match("T1000")
++    assert vt.TASK_ID.match("T10000") is None and vt.TASK_ID.match("T12") is None
++    assert vt.check_identity(make_task("T1000", "later-fix")) == []
++    assert_error(vt.check_identity(make_task("T10000", "too-wide")), "id must look like T001")
++    assert_error(vt.check_identity(make_task("T12", "too-short")), "id must look like T001")
++    order = vt.serial_order([make_task("T999", "first"), make_task("T1000", "second", deps=["T999"])])
++    assert [t["id"] for t in order] == ["T999", "T1000"]
++
++
++def test_mutant_override_reads_the_whole_four_digit_owner() -> None:
++    """MUTANT_OVERRIDE never reads T100 out of T1000, and refuses T10000 and T12."""
++    row = "flip it (killed by TD-TST-02, owned by {})"
++    assert vt.MUTANT_OVERRIDE.search(row.format("T001")).group("task") == "T001"
++    assert vt.MUTANT_OVERRIDE.search(row.format("T1000")).group("task") == "T1000"
++    assert vt.MUTANT_OVERRIDE.search(row.format("T10000")) is None
++    assert vt.MUTANT_OVERRIDE.search(row.format("T12")) is None
+
+===================== PART B: T511 context fix (option b: a named per-task limit) =====================
+diff --git a/scripts/validate_tasks.py b/scripts/validate_tasks.py
+index d3c8a85bf4..4cfc093c48 100644
+--- a/scripts/validate_tasks.py
++++ b/scripts/validate_tasks.py
+@@ -220,10 +220,13 @@ MAX_HARNESS_CONTEXT_PCT = 50
+ MAX_CLEANUP_CONTEXT_PCT = 65
+ # Harness tasks finished before D-1036 that edited the twin's two largest files whole (63 to 69%); their
+ # measured budgets are history, stored honestly under a limit of their own rather than trimmed (D-1036).
+ # T170 finished (October 30) reading the whole brief at 51% of the window; its record is history too (D-1350).
+ CONTEXT_LIMIT_HISTORY = frozenset({"T005", "T006", "T007", "T170"})
++# T511 owns docs/test-design.md (about 514 KB) and compacts it in place, so the whole file counts (about 65%
++# alone, 70% with its prompt and read); it alone may use the history limit (PF-GROK-4).
++CONTEXT_LIMIT_WHOLE_DOC = frozenset({"T511"})
+ MAX_HISTORY_CONTEXT_PCT = 75
+ MAX_REQUIREMENTS = 12  # was 25 (D-119)
+ MAX_TESTS = 6
+ # Harness, docs, audit and cleanup work keeps the D-119 limits; the P-1 limits above bind build tasks,
+ # the ones a single worker session writes application code for (D-485).
+@@ -454,11 +457,11 @@ def check_models(task: Task, models: Models = Models()) -> list[str]:
+     return errors
+ 
+ 
+ def context_limit(task: Task) -> int:
+     """The most of the context window a task may fill, by type (D-1036)."""
+-    if task["id"] in CONTEXT_LIMIT_HISTORY:
++    if task["id"] in CONTEXT_LIMIT_HISTORY or task["id"] in CONTEXT_LIMIT_WHOLE_DOC:
+         return MAX_HISTORY_CONTEXT_PCT
+     return {"harness": MAX_HARNESS_CONTEXT_PCT, "cleanup": MAX_CLEANUP_CONTEXT_PCT}.get(task["type"], MAX_CONTEXT_PCT)
+ 
+ 
+ def check_size(task: Task, models: Models = Models()) -> list[str]:
+diff --git a/tests/test_validate_tasks.py b/tests/test_validate_tasks.py
+index 582347961e..4db69a128e 100644
+--- a/tests/test_validate_tasks.py
++++ b/tests/test_validate_tasks.py
+@@ -980,5 +980,12 @@ def test_mutant_override_reads_the_whole_four_digit_owner() -> None:
+     row = "flip it (killed by TD-TST-02, owned by {})"
+     assert vt.MUTANT_OVERRIDE.search(row.format("T001")).group("task") == "T001"
+     assert vt.MUTANT_OVERRIDE.search(row.format("T1000")).group("task") == "T1000"
+     assert vt.MUTANT_OVERRIDE.search(row.format("T10000")) is None
+     assert vt.MUTANT_OVERRIDE.search(row.format("T12")) is None
++
++
++def test_t511_whole_document_cleanup_has_its_own_named_limit() -> None:
++    """T511 owns docs/test-design.md and rewrites it in place, so the whole file counts; only it may store up to 75."""
++    assert vt.CONTEXT_LIMIT_WHOLE_DOC == {"T511"}
++    assert vt.context_limit(make_task("T511", "test-design-preambles", type="cleanup")) == vt.MAX_HISTORY_CONTEXT_PCT == 75
++    assert vt.context_limit(make_task("T126", "stage-cleanup", type="cleanup")) == vt.MAX_CLEANUP_CONTEXT_PCT == 65
