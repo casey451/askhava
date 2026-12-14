@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T12:08:38Z by runner 096110b0792e (actions).
+Updated 2026-12-14T12:09:30Z by runner 096110b0792e (actions).
 
-**Building: T236 in progress since 10:24Z; 880 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 12:08Z; 880 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 880 of 984 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T236 claimed 10:24Z, lease until 14:39Z
+- **Lane:** idle since 12:08Z (no task in progress)
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:40Z, 27 min before this update
+- **Last run:** 11:40Z, 28 min before this update
 - **Keeper:** last ran 09:24Z, next wake 15:04Z
 
 ## Needs attention
@@ -21,9 +21,10 @@ Updated 2026-12-14T12:08:38Z by runner 096110b0792e (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T236 | AI-call budgets per conversation and per job, and no AI call | MERGE_PENDING | 4 | 104 min | 12:08Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
 | T511 | docs/test-design.md: shared preambles compacted, entries and | proof_missing | 1 | 30 min | 09:01Z |  |
 | T124 | Harness: task IDs take three or four digits, and T511 gets a | done | 1 | 52 min | 07:34Z |  |
-| T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 3 | 55 min | 06:26Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
+| T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 3 | 55 min | 06:26Z |  |
 | T236 | AI-call budgets per conversation and per job, and no AI call | QUEUED | 2 | 3 h 3 min | 04:40Z |  |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | done | 4 | 36 min | 22:15Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
 | T978 | Intake: carrier-only text pick provenance (W08) | done | 1 | 71 min | 21:20Z |  |
@@ -93,7 +94,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T236 (lease until 2026-12-14T14:39:57Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T511", "at": "2026-12-14T09:01:03Z", "input_tokens": 37, "cache_read_input_tokens": 390396, "output_tokens": 5302, "cache_creation_input_tokens": 58376}
+- {"task": "T236", "at": "2026-12-14T12:08:37Z", "output_tokens": 27924, "cache_read_input_tokens": 3116497, "input_tokens": 142, "cache_creation_input_tokens": 213405}

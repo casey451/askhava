@@ -34569,7 +34569,7 @@
     "T977",
     "T546"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 3,
    "slug": "ai-call-budgets",
    "type": "build",
@@ -34655,6 +34655,30 @@
       }
      },
      "over_budget": true
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 60,
+     "head_sha": "096110b0792e50f21170d5e1d158a7582739a732",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-14T10:24:21Z",
+     "ended_at": "2026-12-14T12:08:37Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 1149506,
+       "turns": 35
+      },
+      "reviewer": {
+       "tokens": 2208462,
+       "turns": 35
+      }
+     },
+     "continued_from": "claude/wip/T236-a3"
     }
    ],
    "requeues": [
@@ -34717,12 +34741,6 @@
      "note": "T236 review: test fix and sqlx cache verified, reviewing full diff"
     }
    ],
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": "",
-    "continued_sha": "d27e24185f94ecfb6e3df59a4e491a412210d6fb",
-    "continued_from": "claude/wip/T236-a3"
-   },
    "wip_used": true,
    "reviewed_sha": "096110b0792e50f21170d5e1d158a7582739a732",
    "review_lease": {
@@ -34731,7 +34749,11 @@
     "expires": "2026-12-14T14:39:57Z"
    },
    "branch": "claude/task/T236-ai-call-budgets",
-   "head_check_since": null
+   "auto_merge": {
+    "enabled": true,
+    "why": "auto-merge on #2114 (gh pr merge)",
+    "head": "096110b0792e50f21170d5e1d158a7582739a732"
+   }
   },
   {
    "id": "T237",
@@ -167161,12 +167183,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T511",
-   "at": "2026-12-14T09:01:03Z",
-   "input_tokens": 37,
-   "cache_read_input_tokens": 390396,
-   "output_tokens": 5302,
-   "cache_creation_input_tokens": 58376
+   "task": "T236",
+   "at": "2026-12-14T12:08:37Z",
+   "output_tokens": 27924,
+   "cache_read_input_tokens": 3116497,
+   "input_tokens": 142,
+   "cache_creation_input_tokens": 213405
   },
   "source": "session_reading 2026-12-14T09:23:15Z (week)",
   "by_task": {
@@ -178150,14 +178172,14 @@
     "estimated_bytes": 499946,
     "estimated_tokens": 1448141,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 859689,
-    "input_tokens": 625,
-    "cache_read_input_tokens": 30377225,
-    "output_tokens": 226713,
-    "worker_tokens": 23850976,
-    "worker_turns": 210,
-    "reviewer_tokens": 7613276,
-    "reviewer_turns": 110,
+    "cache_creation_input_tokens": 1073094,
+    "input_tokens": 767,
+    "cache_read_input_tokens": 33493722,
+    "output_tokens": 254637,
+    "worker_tokens": 25000482,
+    "worker_turns": 245,
+    "reviewer_tokens": 9821738,
+    "reviewer_turns": 145,
     "last_model": "claude-opus-5-5"
    },
    "T978": {
@@ -178205,12 +178227,12 @@
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-14T04:40:05Z",
-    "tokens": 4298416
+    "start": "2026-12-14T12:08:37Z",
+    "tokens": 553120
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 31445319
+    "tokens": 31998439
    }
   },
   "session_reading": {
@@ -178221,7 +178243,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T12:08:38Z",
+ "updated_at": "2026-12-14T12:09:30Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
