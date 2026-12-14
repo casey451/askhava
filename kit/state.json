@@ -166942,6 +166942,11 @@
      "at": "2026-12-14T06:55:56Z",
      "attempt": 1,
      "note": "T124 review: patch matches byte-for-byte, Python tests pass, trying Rust tests"
+    },
+    {
+     "at": "2026-12-14T07:27:54Z",
+     "attempt": 1,
+     "note": "after; done: reviewed approved; next: runner smoke on head; tests: py 243 pass, rust pass; turns: 1"
     }
    ]
   }
@@ -178019,7 +178024,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T06:55:57Z",
+ "updated_at": "2026-12-14T07:27:54Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
