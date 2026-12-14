@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-14T20:10:55Z by runner 0bb882464f8e (actions).
+Updated 2026-12-14T20:11:13Z by runner b02422d4e46b (actions).
 
 **Building: T985 in progress since 17:53Z; 881 of 987 done; week 45% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-14T20:10:55Z by runner 0bb882464f8e (actions).
 - **Lane:** lane 1: T985 claimed 17:53Z, lease until 21:30Z; lane 2: T685 claimed 17:51Z, lease until 21:42Z
 - **Week:** 45% used, 110.5M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 20:10Z, 0 min before this update
-- **Keeper:** last ran 14:33Z, next wake 17:15Z
+- **Keeper:** last ran 20:11Z, next wake 21:33Z
 
 ## Needs attention
 - BLOCKED T299: over budget: T299 worker stopped at budget: stop. Commits 78963abc4b (work) and 8a274907dd (pii sentinel fix) on claude/task/T299-ai-intake-wiring. ai_wiring tests: 10 pass; fmt and clippy clean; check_code_docs 0 problems. NOT run after the sentinel fix: bash scripts/prehandin.sh and --ally; existing inbound-route, web-chat and ai_budget suites. Diff about 1240 lines against the 600-line budget (test file 604 lines). No review done.; split the task or fix the plan, then run `python3 -m runner --requeue T299 --plan-fix D-### --reason "..."` (D-6028)
