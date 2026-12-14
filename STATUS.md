@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T07:34:31Z by runner 5637f81fc72a (actions).
+Updated 2026-12-14T07:35:28Z by runner 5637f81fc72a (actions).
 
-**Building: T124 in progress since 06:41Z; 879 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 07:34Z; 879 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 879 of 984 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T124 claimed 06:41Z, lease until 10:27Z
+- **Lane:** idle since 07:34Z (no task in progress)
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:29Z, 5 min before this update
+- **Last run:** 07:29Z, 6 min before this update
 - **Keeper:** last ran 06:29Z, next wake 06:49Z
 
 ## Needs attention
@@ -24,6 +24,7 @@ Updated 2026-12-14T07:34:31Z by runner 5637f81fc72a (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T124 | Harness: task IDs take three or four digits, and T511 gets a | MERGE_PENDING | 1 | 52 min | 07:34Z |  |
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 3 | 55 min | 06:26Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
 | T236 | AI-call budgets per conversation and per job, and no AI call | QUEUED | 2 | 3 h 3 min | 04:40Z |  |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | done | 4 | 36 min | 22:15Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
@@ -97,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T124 (lease until 2026-12-14T10:27:54Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T236", "at": "2026-12-14T06:26:08Z", "input_tokens": 245, "cache_creation_input_tokens": 301463, "cache_read_input_tokens": 15103682, "output_tokens": 102972}
+- {"task": "T124", "at": "2026-12-14T07:34:29Z", "cache_creation_input_tokens": 59957, "cache_read_input_tokens": 995076, "input_tokens": 61, "output_tokens": 13116}
