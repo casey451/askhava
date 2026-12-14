@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-14T08:33:27Z by runner 5919a9cf129e (actions).
+Updated 2026-12-14T08:34:19Z by runner 5919a9cf129e (actions).
 
 **Building: T511 in progress since 08:30Z; 880 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-14T08:33:27Z by runner 5919a9cf129e (actions).
 - **Lane:** lane 1: T511 claimed 08:30Z, lease until 11:33Z
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 08:33Z, 0 min before this update
-- **Keeper:** last ran 07:53Z, next wake 08:13Z
+- **Keeper:** last ran 08:33Z, next wake 11:33Z
 
 ## Needs attention
 - BLOCKED T236: over budget: Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb.
