@@ -34723,7 +34723,15 @@
     "continued_sha": "d27e24185f94ecfb6e3df59a4e491a412210d6fb",
     "continued_from": "claude/wip/T236-a3"
    },
-   "wip_used": true
+   "wip_used": true,
+   "reviewed_sha": "096110b0792e50f21170d5e1d158a7582739a732",
+   "review_lease": {
+    "task": "T236",
+    "session": "actions-49263215076",
+    "expires": "2026-12-14T14:39:57Z"
+   },
+   "branch": "claude/task/T236-ai-call-budgets",
+   "head_check_since": null
   },
   {
    "id": "T237",
@@ -178213,7 +178221,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T11:39:57Z",
+ "updated_at": "2026-12-14T12:08:38Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
