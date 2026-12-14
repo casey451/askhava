@@ -18,7 +18,13 @@
 //! (CON-012, JOB-020, D-005), marks the live jobs paused by the homeowner on a sole-word CANCEL or
 //! CANCELAR (CON-029) and enqueues [`OPTED_OUT_LIVE_KIND`] for the CON-028 notice (D-129, D-372).
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue as enqueue_task, sha256_hex};
+use askhava_ai::api::{
+    AiConfig, AiOff, CallScope, Intake, IntakeCall, IntakeReading, OpenTrades, Origin, Transport,
+    read_scoped,
+};
+use askhava_core::api::{
+    Claimed, Environment, HandlerError, NewTask, enqueue as enqueue_task, sha256_hex,
+};
 use askhava_jobs::api::{current, mark_emergency};
 use askhava_messaging::api::{
     CALL_BACK_ALERT, Detected, EmergencyFacts, Exemption, Language, Line, NewText, Relation,
@@ -32,7 +38,9 @@ use askhava_ops::api::{
 use askhava_picks::api::{
     PicksError, TextPickDone, TextPickIn, terms_line, text_pick, withdraw_paused,
 };
+use askhava_privacy::api::ScrubbedText;
 use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -1784,4 +1792,150 @@ fn pick_error(e: &PicksError) -> IntakeError {
         PicksError::Audit => IntakeError::Audit,
         PicksError::Database | PicksError::Verify => IntakeError::Database,
     }
+}
+
+/// One inbound message to read (AI-028, AI-029): the request, the message and when it came, the
+/// web-chat session it came from (none for a text), her scrubbed words and the open trades.
+#[derive(Debug)]
+pub struct MessageCall<'a> {
+    /// The request (conversation) the message belongs to.
+    pub conversation: Uuid,
+    /// The inbound message's ID: the call's subject and its reading budget.
+    pub message: Uuid,
+    /// When the message came; a later answer in the request means its step moved on.
+    pub received_at: Timestamp,
+    /// The web-chat session, or none for a text.
+    pub web_chat: Option<Uuid>,
+    /// Her scrubbed words.
+    pub text: &'a ScrubbedText,
+    /// The trades open in the catalog.
+    pub open: &'a OpenTrades,
+}
+
+/// What reading one inbound message came to (AI-028, AI-029).
+#[derive(Debug, Clone, PartialEq)]
+pub enum MessageReading {
+    /// The consent text has not gone or the ZIP and area check has not passed: no AI call.
+    NotYet,
+    /// The step runs on the AI-off path (INT-021), nothing said about why.
+    AiOff(AiOff),
+    /// A reading for a step that is still current: the caller applies it.
+    Current(IntakeReading),
+    /// A reading that came back after its step moved on: recorded, never applied.
+    Discarded,
+}
+
+/// What a request holds before a reading may be asked for (AI-028, AI-021).
+struct ReadFacts {
+    contact: Uuid,
+    job: Option<Uuid>,
+    ready: bool,
+    verified: bool,
+}
+
+/// The request's facts on one short connection (AI-028, AI-029): consent text gone (an `sms`
+/// record, or for web chat the `web_chat` record made at code check), the area check passed (a
+/// property with a ZIP), the newest job, the homeowner's vault contact and whether the session's
+/// code is verified.
+async fn read_facts(
+    db: &mut PgConnection,
+    msg: &MessageCall<'_>,
+) -> Result<Option<ReadFacts>, IntakeError> {
+    let row = sqlx::query!(
+        r#"SELECT h.contact_id,
+             COALESCE(c.job_id, (SELECT j.job_id FROM intake.request_job j
+               WHERE j.conversation_id = c.id ORDER BY j.opened_at DESC LIMIT 1)) AS job_id,
+             (c.closed_at IS NULL
+              AND EXISTS (SELECT 1 FROM intake.consent_record r WHERE r.conversation_id = c.id
+                AND r.channel = CASE WHEN $2::uuid IS NULL THEN 'sms' ELSE 'web_chat' END)
+              AND EXISTS (SELECT 1 FROM intake.property p
+                WHERE p.homeowner_id = c.homeowner_id AND p.zip IS NOT NULL)) AS "ready!",
+             EXISTS (SELECT 1 FROM intake.web_chat_session s WHERE s.id = $2
+               AND s.conversation_id = c.id AND s.verified_at IS NOT NULL) AS "verified!"
+           FROM intake.conversation c JOIN intake.homeowner h ON h.id = c.homeowner_id
+           WHERE c.id = $1"#,
+        msg.conversation,
+        msg.web_chat
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    Ok(row.map(|r| ReadFacts {
+        contact: r.contact_id,
+        job: r.job_id,
+        ready: r.ready,
+        verified: r.verified,
+    }))
+}
+
+/// Whether the step a reading was asked for is still current (AI-029): the request is open and
+/// has no answer newer than the message.
+async fn still_current(db: &mut PgConnection, msg: &MessageCall<'_>) -> Result<bool, IntakeError> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM intake.conversation c WHERE c.id = $1
+             AND c.closed_at IS NULL AND NOT EXISTS (SELECT 1 FROM intake.intake_answer a
+               WHERE a.conversation_id = c.id AND a.answered_at > $2)) AS "current!""#,
+        msg.conversation,
+        msg.received_at.to_sqlx() as _
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| IntakeError::Database)
+}
+
+/// Reads one inbound message through the gated pool entry (AI-008, AI-021, AI-028, AI-029,
+/// D-2038, D-7244): no AI call before the consent text and the area check; the call is scoped
+/// to the request, its job, her vault contact (which a verified web chat shares with her texts)
+/// and the message's reading budget; no connection is held while the AI answers; the reading is
+/// returned only if its step is still current on a new connection, otherwise discarded. Wiring
+/// it into the text and web-chat paths is T299's (IC-23, D-2065).
+///
+/// # Errors
+///
+/// [`IntakeError::Database`] when a read, a reservation or the call record fails.
+pub async fn read_message<T: Transport>(
+    pool: &PgPool,
+    ai: (&T, &AiConfig, Environment),
+    msg: &MessageCall<'_>,
+) -> Result<MessageReading, IntakeError> {
+    let db_err = |_| IntakeError::Database;
+    let mut db = pool.acquire().await.map_err(db_err)?;
+    let facts = read_facts(&mut db, msg).await?;
+    drop(db);
+    let Some(facts) = facts.filter(|f| f.ready) else {
+        return Ok(MessageReading::NotYet);
+    };
+    let origin = match msg.web_chat {
+        None => Origin::Text,
+        Some(_) => Origin::WebChat {
+            code_verified: facts.verified,
+        },
+    };
+    let call = IntakeCall {
+        subject: msg.message,
+        origin,
+        text: msg.text,
+        open: msg.open,
+    };
+    let scope = CallScope {
+        conversation: msg.conversation,
+        job: facts.job,
+        contact: Some(facts.contact),
+        step: askhava_ai::api::Step::Reading {
+            message: msg.message,
+        },
+    };
+    let reading = match read_scoped(pool, ai, &call, &scope)
+        .await
+        .map_err(|_| IntakeError::Database)?
+    {
+        Intake::Reading(reading) => reading,
+        Intake::AiOff(off) => return Ok(MessageReading::AiOff(off)),
+    };
+    let mut db = pool.acquire().await.map_err(db_err)?;
+    Ok(if still_current(&mut db, msg).await? {
+        MessageReading::Current(reading)
+    } else {
+        MessageReading::Discarded
+    })
 }

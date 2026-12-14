@@ -169,6 +169,7 @@ pub use crate::service::{
     receive_text, record_terms_acceptance, release_emergency, safe_hold, sole_cancel,
     terms_acceptances,
 };
+pub use crate::service::{MessageCall, MessageReading, read_message};
 pub use crate::service::{
     PageAnswered, PageScreened, SAFETY_CALL_BACK_KIND, answer_how_soon_for_page,
     ask_how_soon_for_page, offer_emergency_choice_for_page, page_warned, run_safety_call_back,

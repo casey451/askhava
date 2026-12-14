@@ -18,6 +18,8 @@ use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
 
+use crate::budget::{Budgets, CallScope};
+
 /// The model ID setting (AI-024).
 pub const MODEL_KEY: &str = "ASKHAVA_AI_MODEL";
 /// The per-call timeout setting, in seconds (AI-023).
@@ -100,11 +102,13 @@ pub struct AiConfig {
     model: String,
     timeout: Duration,
     daily_cap: i64,
+    budgets: Budgets,
 }
 
 impl AiConfig {
-    /// Reads [`MODEL_KEY`] (default [`DEFAULT_MODEL`]), [`TIMEOUT_KEY`] (1 to 5, default 3)
-    /// and [`DAILY_CAP_KEY`] (1 to 1,000,000, default 2,000) (AI-021, AI-023, AI-024, D-811).
+    /// Reads [`MODEL_KEY`] (default [`DEFAULT_MODEL`]), [`TIMEOUT_KEY`] (1 to 5, default 3),
+    /// [`DAILY_CAP_KEY`] (1 to 1,000,000, default 2,000) and the AI-028 [`Budgets`] (AI-021,
+    /// AI-023, AI-024, AI-028, D-811, D-1154).
     ///
     /// # Errors
     ///
@@ -118,11 +122,13 @@ impl AiConfig {
             model: DEFAULT_MODEL.to_owned(),
             timeout: Duration::from_secs(DEFAULT_TIMEOUT_SECONDS),
             daily_cap: DEFAULT_DAILY_CAP,
+            budgets: Budgets::default(),
         };
         for (name, value) in pairs {
             let value = value.trim();
             match name.as_str() {
                 _ if value.is_empty() => {}
+                budget if config.budgets.set(budget, value)? => {}
                 MODEL_KEY if is_model_id(value) => value.clone_into(&mut config.model),
                 TIMEOUT_KEY => config.timeout = Duration::from_secs(number(TIMEOUT_KEY, value, 5)?),
                 DAILY_CAP_KEY => config.daily_cap = number(DAILY_CAP_KEY, value, 1_000_000)?,
@@ -150,6 +156,12 @@ impl AiConfig {
     pub fn daily_cap(&self) -> i64 {
         self.daily_cap
     }
+
+    /// The AI-028 per-step budgets.
+    #[must_use]
+    pub fn budgets(&self) -> &Budgets {
+        &self.budgets
+    }
 }
 
 fn is_model_id(value: &str) -> bool {
@@ -162,7 +174,11 @@ fn is_model_id(value: &str) -> bool {
         })
 }
 
-fn number<T: TryFrom<u64>>(key: &'static str, value: &str, max: u64) -> Result<T, SettingsError> {
+pub(crate) fn number<T: TryFrom<u64>>(
+    key: &'static str,
+    value: &str,
+    max: u64,
+) -> Result<T, SettingsError> {
     value
         .parse::<u64>()
         .ok()
@@ -291,55 +307,123 @@ pub enum AiError {
     Database,
 }
 
-/// One `ai.call_stat` row: IDs and code names only (AI-024, PRIV-016).
+/// One `ai.call_stat` row: IDs and code names only (AI-024, AI-028, PRIV-016).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CallRow<'a> {
     pub subject: Uuid,
-    pub instruction: Instruction,
+    pub job: &'static str,
+    pub version: &'static str,
     pub model: &'a str,
     pub request_id: Option<String>,
     pub outcome: &'static str,
     pub http_status: Option<i32>,
     pub attempts: i32,
     pub alert: Option<&'static str>,
+    pub scope: Option<ScopeColumns>,
 }
 
-/// AI calls recorded since the start of today in Arizona, daily-cap refusals excluded (AI-021).
-pub(crate) async fn calls_today(db: &mut PgConnection) -> Result<i64, AiError> {
+/// The scope columns of a call record; all null for the held-connection wrapper (AI-028, D-7244).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ScopeColumns {
+    conversation: Uuid,
+    job: Option<Uuid>,
+    step: &'static str,
+    business: Option<Uuid>,
+}
+
+impl<'a> CallRow<'a> {
+    /// A record of no call yet: outcome `daily_cap`, no attempt, no alert, no scope.
+    pub(crate) fn new(
+        subject: Uuid,
+        (job, version): (&'static str, &'static str),
+        model: &'a str,
+    ) -> Self {
+        Self {
+            subject,
+            job,
+            version,
+            model,
+            request_id: None,
+            outcome: "daily_cap",
+            http_status: None,
+            attempts: 0,
+            alert: None,
+            scope: None,
+        }
+    }
+
+    /// The same record with `scope`'s request, job, step and quoting business (AI-028).
+    pub(crate) fn with_scope(mut self, scope: &CallScope<'_>) -> Self {
+        let business = match scope.step {
+            crate::budget::Step::QuoteRead { business } => Some(business),
+            _ => None,
+        };
+        self.scope = Some(ScopeColumns {
+            conversation: scope.conversation,
+            job: scope.job,
+            step: scope.step.code(),
+            business,
+        });
+        self
+    }
+}
+
+/// The AI-021 admission: reserves one slot of today's Arizona counter row in one statement, only
+/// while it is below the cap, so concurrent calls past the cap never reach the transport; a
+/// reservation counts for its day whether or not the call finishes (D-1757).
+pub(crate) async fn admit_call(db: &mut PgConnection, config: &AiConfig) -> Result<bool, AiError> {
+    let cap = i32::try_from(config.daily_cap()).unwrap_or(i32::MAX);
+    Ok(crate::budget::reserve_one(db, "cap", cap, true)
+        .await?
+        .is_some())
+}
+
+/// The AI-021 slots reserved today in Arizona: the daily-cap counter row itself, which `budget`
+/// and `daily_cap` refusals never take (AI-021, AI-028, D-1154, D-1757).
+///
+/// # Errors
+///
+/// [`AiError::Database`] when the counter cannot be read.
+pub async fn calls_today(db: &mut PgConnection) -> Result<i64, AiError> {
     sqlx::query_scalar!(
-        r#"SELECT count(*) AS "n!" FROM ai.call_stat WHERE outcome <> 'daily_cap'
-           AND at >= date_trunc('day', now() AT TIME ZONE 'America/Phoenix') AT TIME ZONE 'America/Phoenix'"#
+        r#"SELECT COALESCE((SELECT used FROM ai.call_budget WHERE key = 'cap:' ||
+             (now() AT TIME ZONE 'America/Phoenix')::date::text), 0)::bigint AS "n!""#
     )
     .fetch_one(db)
     .await
     .map_err(|_| AiError::Database)
 }
 
-/// Whether an alert of this kind was already recorded today, so each kind alerts once a day.
-pub(crate) async fn alerted_today(db: &mut PgConnection, alert: &str) -> Result<bool, AiError> {
-    sqlx::query_scalar!(
-        r#"SELECT EXISTS (SELECT 1 FROM ai.call_stat WHERE alert = $1
-           AND at >= date_trunc('day', now() AT TIME ZONE 'America/Phoenix') AT TIME ZONE 'America/Phoenix') AS "seen!""#,
+/// Claims today's alert of kind `alert` in one statement, so each kind alerts once a day even
+/// under a race; true for the one caller that claimed it (AI-021, AI-023, D-1757).
+pub(crate) async fn claim_alert(db: &mut PgConnection, alert: &str) -> Result<bool, AiError> {
+    let claimed = sqlx::query_scalar!(
+        r#"INSERT INTO ai.call_budget (key, used)
+           VALUES ('alert:' || $1 || ':' || (now() AT TIME ZONE 'America/Phoenix')::date::text, 1)
+           ON CONFLICT (key) DO NOTHING RETURNING used"#,
         alert
     )
-    .fetch_one(db)
+    .fetch_optional(db)
     .await
-    .map_err(|_| AiError::Database)
+    .map_err(|_| AiError::Database)?;
+    Ok(claimed.is_some())
 }
 
-/// Inserts one call record, with the ID of the owner alert it raised, if any (AI-023, AI-024).
+/// Inserts one call record with its scope, if any, and the ID of the owner alert it raised
+/// (AI-023, AI-024, AI-028).
 pub(crate) async fn insert_call(
     db: &mut PgConnection,
     row: &CallRow<'_>,
     alert_id: Option<Uuid>,
 ) -> Result<(), AiError> {
+    let scope = row.scope;
     sqlx::query!(
         "INSERT INTO ai.call_stat (subject_id, job, instruction_version, model, request_id, \
-         outcome, http_status, attempts, alert, alert_id) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+         outcome, http_status, attempts, alert, alert_id, conversation_id, job_id, step, \
+         business_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
         row.subject,
-        row.instruction.job,
-        row.instruction.version,
+        row.job,
+        row.version,
         row.model,
         row.request_id,
         row.outcome,
@@ -347,6 +431,10 @@ pub(crate) async fn insert_call(
         row.attempts,
         row.alert,
         alert_id,
+        scope.map(|s| s.conversation),
+        scope.and_then(|s| s.job),
+        scope.map(|s| s.step),
+        scope.and_then(|s| s.business),
     )
     .execute(db)
     .await
