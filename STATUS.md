@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T10:25:26Z by runner 71b653930a28 (actions).
+Updated 2026-12-14T10:29:39Z by runner af85f5b67ff0 (actions).
 
 **Building: T236 in progress since 10:24Z; 880 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 880 of 984 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T236 claimed 10:24Z, lease until 13:24Z
+- **Lane:** lane 1: T236 claimed 10:24Z, lease until 13:29Z
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:16Z, 8 min before this update
+- **Last run:** 10:25Z, 4 min before this update
 - **Keeper:** last ran 09:24Z, next wake 15:04Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-14T10:25:26Z by runner 71b653930a28 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+94 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+97 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -94,7 +94,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T236 (lease until 2026-12-14T13:24:21Z)
+- T236 (lease until 2026-12-14T13:29:38Z)
 
 ## Last usage reading
 - {"task": "T511", "at": "2026-12-14T09:01:03Z", "input_tokens": 37, "cache_read_input_tokens": 390396, "output_tokens": 5302, "cache_creation_input_tokens": 58376}
