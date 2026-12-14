@@ -121,13 +121,16 @@ async fn td_ai_18_the_day_backstop_spares_the_card_and_resets_next_day(pool: PgP
     let next = scope(reading(40));
     assert_eq!(admits(&pool, &config, &next).await, Admission::Budget);
     last_then_refused(&pool, &config, &scope(Step::Card), 4).await;
-    sqlx::query!(
-        "UPDATE ai.call_budget SET key = 'day:' || split_part(key, ':', 2) || ':' || \
-         ((now() AT TIME ZONE 'America/Phoenix')::date - 1)::text WHERE key LIKE 'day:%'"
+    let moved = sqlx::query(
+        "UPDATE ai.call_budget SET key = 'day:' || $1 || ':' || \
+         ((now() AT TIME ZONE 'America/Phoenix')::date - 1)::text \
+         WHERE key = 'day:' || $1 || ':' || (now() AT TIME ZONE 'America/Phoenix')::date::text",
     )
+    .bind(HER.to_string())
     .execute(&pool)
     .await
     .unwrap();
+    assert_eq!(moved.rows_affected(), 1);
     assert_eq!(admits(&pool, &config, &next).await, Admission::Admitted);
 }
 

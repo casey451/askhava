@@ -187,6 +187,25 @@ async fn web_chat(pool: &PgPool, (homeowner, conversation): (Uuid, Uuid), verifi
     session
 }
 
+/// Closes her texted request and opens her next one (one open request per homeowner), so a
+/// budget shared across the two can only be her contact's.
+async fn second_conversation(pool: &PgPool, (homeowner, first): (Uuid, Uuid)) -> Uuid {
+    sqlx::query("UPDATE intake.conversation SET closed_at = now() WHERE id = $1")
+        .bind(first)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query_scalar(
+        "INSERT INTO intake.conversation (homeowner_id, language, first_inbox_id,
+           consent_template, consent_sent_at, opened_at)
+         VALUES ($1, 'en', gen_random_uuid(), 'consent_first', now(), now()) RETURNING id",
+    )
+    .bind(homeowner)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
 /// Reads message `message` of `conversation` (from web chat `session`, if any).
 async fn read(
     pool: &PgPool,
@@ -391,8 +410,8 @@ async fn td_ai_21_twenty_readings_of_one_message_make_two_calls(pool: PgPool) {
 }
 
 /// TD-AI-18 (AI-028, AI-021): before the consent text went, or before the ZIP and area check
-/// passed, a message makes zero calls; a verified web chat and her text share one budget; an
-/// unverified session makes zero calls.
+/// passed, a message makes zero calls; her text on one request and a verified web chat on her
+/// next request share one contact budget; an unverified session makes zero calls.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_ai_18_no_call_before_consent_and_area_and_web_chat_shares(pool: PgPool) {
     let two = config(&[(DAY_CALLS_KEY, "2")]);
@@ -405,18 +424,17 @@ async fn td_ai_18_no_call_before_consent_and_area_and_web_chat_shares(pool: PgPo
     }
     assert_eq!(transport.calls(), 0);
     let texted = request(&pool, true, true).await;
-    let chat = web_chat(&pool, texted, true).await;
-    let unverified = web_chat(&pool, texted, false).await;
-    let off = read(&pool, ai, (texted.1, Uuid::new_v4(), Some(unverified))).await;
-    assert_eq!(off, MessageReading::AiOff(AiOff::NotVerified));
-    assert_eq!(transport.calls(), 0);
     let first = read(&pool, ai, (texted.1, Uuid::new_v4(), None)).await;
-    let second = read(&pool, ai, (texted.1, Uuid::new_v4(), Some(chat))).await;
-    assert!(matches!(
-        (first, second),
-        (MessageReading::Current(_), MessageReading::Current(_))
-    ));
-    let third = read(&pool, ai, (texted.1, Uuid::new_v4(), None)).await;
+    assert!(matches!(first, MessageReading::Current(_)));
+    let chatted = (texted.0, second_conversation(&pool, texted).await);
+    let chat = web_chat(&pool, chatted, true).await;
+    let unverified = web_chat(&pool, chatted, false).await;
+    let off = read(&pool, ai, (chatted.1, Uuid::new_v4(), Some(unverified))).await;
+    assert_eq!(off, MessageReading::AiOff(AiOff::NotVerified));
+    assert_eq!(transport.calls(), 1);
+    let second = read(&pool, ai, (chatted.1, Uuid::new_v4(), Some(chat))).await;
+    assert!(matches!(second, MessageReading::Current(_)));
+    let third = read(&pool, ai, (chatted.1, Uuid::new_v4(), Some(chat))).await;
     assert_eq!(third, MessageReading::AiOff(AiOff::Budget));
     assert_eq!(transport.calls(), 2);
 }
