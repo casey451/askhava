@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-14T07:27:54Z by runner 5637f81fc72a (actions).
+Updated 2026-12-14T07:34:31Z by runner 5637f81fc72a (actions).
 
 **Building: T124 in progress since 06:41Z; 879 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-14T07:27:54Z by runner 5637f81fc72a (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T124 claimed 06:41Z, lease until 10:27Z
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:56Z, 31 min before this update
+- **Last run:** 07:29Z, 5 min before this update
 - **Keeper:** last ran 06:29Z, next wake 06:49Z
 
 ## Needs attention
@@ -47,7 +47,6 @@ Updated 2026-12-14T07:27:54Z by runner 5637f81fc72a (actions).
 | T980 | Web chat: bounded form fields and transcript (W06) | done | 2 | 59 min | 10:50Z | Reviewer after fix round, head ee956eb4809e9d1f1497064962bae188b47c0db2, FINDINGS: / 1. app/site/src/chat.rs:558-559 box |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 5 | 26 min | 09:47Z |  |
 | T980 | Web chat: bounded form fields and transcript (W06) | QUEUED | 1 | 42 min | 09:35Z |  |
-| T976 | Web chat: browser ownership and pre-code admission (W04–W05) | done | 1 | 101 min | 07:31Z |  |
 
 ### Plan and harness merges on main
 - none

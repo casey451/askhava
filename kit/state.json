@@ -166948,7 +166948,15 @@
      "attempt": 1,
      "note": "after; done: reviewed approved; next: runner smoke on head; tests: py 243 pass, rust pass; turns: 1"
     }
-   ]
+   ],
+   "reviewed_sha": "5637f81fc72a2f6a0c04274948ba709caea47dae",
+   "review_lease": {
+    "task": "T124",
+    "session": "actions-49227228185",
+    "expires": "2026-12-14T10:27:54Z"
+   },
+   "branch": "claude/task/T124-four-digit-task-ids",
+   "head_check_since": null
   }
  ],
  "owner_waits": [],
@@ -178024,7 +178032,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T07:27:54Z",
+ "updated_at": "2026-12-14T07:34:31Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
