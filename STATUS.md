@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-13T23:38:02Z by runner 334b6d80d136 (actions).
+Updated 2026-12-14T00:24:58Z by runner aa9372c9d929 (actions).
 
-**Idle since 22:28Z; 876 of 983 done; week 36% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 00:18Z; 877 of 983 done; week 36% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 876 of 983 build tasks (owner gates not counted)
+- **Tasks done:** 877 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 22:28Z (no task in progress)
+- **Lane:** idle since 00:18Z (no task in progress)
 - **Week:** 36% used, 124.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:37Z, 0 min before this update
+- **Last run:** 23:38Z, 46 min before this update
 - **Keeper:** last ran 23:38Z, next wake 05:18Z
 
 ## Needs attention
@@ -19,13 +19,13 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 16 problem(s) on tasks still to run (+91 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+92 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | done | 4 | 36 min | 22:15Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
-| T978 | Intake: carrier-only text pick provenance (W08) | MERGE_PENDING | 1 | 71 min | 21:20Z |  |
+| T978 | Intake: carrier-only text pick provenance (W08) | done | 1 | 71 min | 21:20Z |  |
 | T508 | Crate notes compacted: intake (D-3856) | MERGE_PENDING | 2 | 74 min | 20:25Z | Reviewer 2 on head 028d9909dd4b09a0a67f1013d133ac189ebf39d7: FINDINGS. In-place trims dropped facts held by no other lin |
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 1 | 2 min | 20:05Z | PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integ |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | BLOCKED | 3 | 24 min | 19:49Z |  |
@@ -52,7 +52,6 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 | T975 | Web chat: atomic identity and code challenge lifecycle (W01– | done | 1 | 2 h 0 min | 04:04Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | QUEUED | 1 | 24 min | 03:57Z |  |
 | T498 | Documentation efficiency audit: inventory, measure and plan  | done | 1 | 55 min | 03:06Z |  |
-| T620 | validate_tasks (harness): a named list of Phase 2 tasks may  | done | 1 | 52 min | 23:39Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -60,7 +59,7 @@ Adding conversation/job/step/business fields to IntakeCall (app/ai/src/service.r
 ## Progress (requirements verified)
 
 **Requirements verified:** 489 of 736 (66.4%) · partial 240 · unstarted 7
-**Tasks merged (throughput only):** 876 of 983
+**Tasks merged (throughput only):** 877 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -97,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 9 of 121 done
+- stage 6: 10 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 1 of 2 done
 - stage kit: 14 of 15 done

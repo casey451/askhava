@@ -81394,7 +81394,7 @@
      "lane": "2"
     }
    ],
-   "reviewed_sha": "41a89c6968da77e596f403879aed7b5acde724eb",
+   "reviewed_sha": "ed65290b2d26f6613ba3fb3cd29b1bb13546ff93",
    "review_lease": {
     "task": "T508",
     "session": "actions-49150124436",
@@ -81436,11 +81436,23 @@
       "Ally": "success"
      },
      "at": "2026-12-13T21:39:31Z"
+    },
+    {
+     "from": "41a89c6968da77e596f403879aed7b5acde724eb",
+     "to": "ed65290b2d26f6613ba3fb3cd29b1bb13546ff93",
+     "main": "aa9372c9d929f4a4eff623c3e946831dd750cf10",
+     "how": "runner",
+     "checks": {
+      "Ci": "success",
+      "Ally": "success",
+      "Twin": "success"
+     },
+     "at": "2026-12-14T00:24:43Z"
     }
    ],
    "update_waiting_since": null,
    "update_push_failures": null,
-   "merge_turn_since": "2026-12-13T20:56:55Z"
+   "merge_turn_since": "2026-12-14T00:24:43Z"
   },
   {
    "id": "T509",
@@ -153608,7 +153620,7 @@
     "T977",
     "T906"
    ],
-   "status": "MERGE_PENDING",
+   "status": "DONE",
    "attempts": 0,
    "slug": "web-chat-carrier-provenance",
    "type": "build",
@@ -153650,13 +153662,70 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 84,
      "head_sha": "94d98d2845be98f14a8116351fb0cf5cfa7371b5",
-     "pr": null,
-     "checks": null,
+     "pr": 2104,
+     "checks": [
+      {
+       "name": "backup lane ${{ needs.gate.outputs.lane }}",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "keeper",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "gate",
+       "conclusion": "success"
+      },
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-13T20:08:47Z",
      "ended_at": "2026-12-13T21:20:34Z",
-     "result": "MERGE_PENDING",
+     "result": "done",
      "usage": {
       "worker": {
        "tokens": 2894046,
@@ -153705,7 +153774,17 @@
    ],
    "update_waiting_since": null,
    "update_push_failures": null,
-   "merge_turn_since": "2026-12-13T23:36:00Z"
+   "merge_turn_since": "2026-12-13T23:36:00Z",
+   "merged_sha": "aa9372c9d929f4a4eff623c3e946831dd750cf10",
+   "merged_at": "2026-12-14T00:18:38Z",
+   "files": [
+    "app/intake/NOTES.md",
+    "app/intake/src/replies.rs",
+    "app/intake/src/text_pick_reply.rs",
+    "app/messaging/NOTES.md",
+    "docs/decisions.md",
+    "tests/integration/tests/webchat_w08_carrier_provenance.rs"
+   ]
   },
   {
    "id": "T981",
@@ -177648,7 +177727,7 @@
    }
   }
  },
- "updated_at": "2026-12-13T23:38:02Z",
+ "updated_at": "2026-12-14T00:24:58Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -177746,7 +177825,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "334b6d80d136b4fc410a809abb0411641e3a8609",
+ "runner_sha": "aa9372c9d929f4a4eff623c3e946831dd750cf10",
  "starter": "actions",
  "smoke_runs": [
   {
