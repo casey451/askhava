@@ -34569,7 +34569,7 @@
     "T977",
     "T546"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "ai-call-budgets",
    "type": "build",
@@ -34583,21 +34583,8 @@
     7237,
     7238
    ],
-   "reason": "plan gap reported: PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integration/tests/ai_zero_retention.rs, tests/integration/tests/vault_scrub_photo_review.rs, tests/integration/tests/inbound_scrub_context.rs\nAdding conversation/job/step/business fields to IntakeCall (app/ai/src/service.rs:52) breaks the four-field IntakeCall literals in these five test files (sentinel.rs:330, prop_prompt_injection.rs:271, ai_zero_retention.rs:60, vault_scrub_photo_review.rs:90, inbound_scrub_context.rs:164). Owners: T966, T072/T424, T025, T926, T257/T317/T671. R; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T236 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integration/tests/ai_zero_retention.rs, tests/integration/tests/vault_scrub_photo_review.rs, tests/integration/tests/inbound_scrub_context.rs\nAdding conversation/job/step/business fields to IntakeCall (app/ai/src/service.rs:52) breaks the four-field IntakeCall literals in these five test files (sentinel.rs:330, prop_prompt_injection.rs:271, ai_zero_retention.rs:60, vault_scrub_photo_review.rs:90, inbound_scrub_context.rs:164). Owners: T966, T072/T424, T025, T926, T257/T317/T671. Reviewer confirmed. Smallest plan change: give T236 these files for setup lines only (as D-6398 and D-6846 did for adapter_calls.rs and reply_budget.rs) and raise its file budget.",
-   "plan_gap": {
-    "at": "2026-12-13T20:05:56Z",
-    "problems": [
-     "outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integration/tests/ai_zero_retention.rs, tests/integration/tests/vault_scrub_photo_review.rs, tests/integration/tests/inbound_scrub_context.rs"
-    ],
-    "paths": [
-     "app/server/tests/sentinel.rs",
-     "tests/integration/tests/prop_prompt_injection.rs",
-     "tests/integration/tests/ai_zero_retention.rs",
-     "tests/integration/tests/vault_scrub_photo_review.rs",
-     "tests/integration/tests/inbound_scrub_context.rs"
-    ]
-   },
+   "reason": null,
+   "last_failure": "PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integration/tests/ai_zero_retention.rs, tests/integration/tests/vault_scrub_photo_review.rs, tests/integration/tests/inbound_scrub_context.rs\nAdding conversation/job/step/business fields to IntakeCall (app/ai/src/service.rs:52) breaks the four-field IntakeCall literals in these five test files (sentinel.rs:330, prop_prompt_injection.rs:271, ai_zero_retention.rs:60, vault_scrub_photo_review.rs:90, inbound_scrub_context.rs:164). Owners: T966, T072/T424, T025, T926, T257/T317/T671. Reviewer confirmed. Smallest plan change: give T236 these files for setup lines only (as D-6398 and D-6846 did for adapter_calls.rs and reply_budget.rs) and raise its file budget.\nre-queued after plan fix D-7244: D-7244 (#2107, d7546ca): IntakeCall keeps four fields; scope travels beside it; GROK-PF10 T236 points folded in",
    "history": [
     {
      "attempt": 1,
@@ -34621,6 +34608,21 @@
        "turns": 7
       }
      }
+    }
+   ],
+   "requeues": [
+    {
+     "at": "2026-12-14T01:26:44Z",
+     "reason": "D-7244 (#2107, d7546ca): IntakeCall keeps four fields; scope travels beside it; GROK-PF10 T236 points folded in",
+     "by": "manual-fbcebeccf4f9",
+     "was": "plan gap reported: PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integration/tests/ai_zero_retention.rs, tests/integration/tests/vault_scrub_photo_review.rs, tests/integration/tests/inbound_scrub_context.rs\nAdding conversation/job/step/business fields to IntakeCall (app/ai/src/service.rs:52) breaks the four-field IntakeCall literals in these five test files (sentinel.rs:330, prop_prompt_injection.rs:271, ai_zero_retention.rs:60, vault_scrub_photo_review.rs:90, inbound_scrub_context.rs:164). Owners: T966, T072/T424, T025, T926, T257/T317/T671. R; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T236 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-7244",
+     "plan_since": "2026-12-13T20:03:45Z",
+     "plan_base": "6adaa3c76ab0ad6f13fc98972306d40ee1f1f019",
+     "plan_head": "d7546ca929dce54972b848045e0550369ebac227",
+     "plan_then": "7c75a36e521a7d08a309c2b0de49aa0535f119acdf2aa8b8d76ad7471a6226cc",
+     "plan_now": "4274a62af1f145af14864de004d566474a00c2991d19eda56a77cb07d46d7385"
     }
    ]
   },
@@ -177727,7 +177729,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T01:09:32Z",
+ "updated_at": "2026-12-14T01:26:44Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -177825,7 +177827,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "aa9372c9d929f4a4eff623c3e946831dd750cf10",
+ "runner_sha": "d7546ca929dce54972b848045e0550369ebac227",
  "starter": "manual",
  "smoke_runs": [
   {
