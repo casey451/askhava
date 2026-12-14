@@ -41857,7 +41857,8 @@
     "T578",
     "T635",
     "T413",
-    "T1000"
+    "T1000",
+    "T1004"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -42609,7 +42610,8 @@
     "T626",
     "T627",
     "T628",
-    "T629"
+    "T629",
+    "T1004"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -45388,17 +45390,15 @@
   {
    "id": "T394",
    "slug": "ai-writing-calls",
-   "title": "ai and intake (harness): the AI writing calls (reword, follow-up, job card, project file) wired through the scrub, check and budget rules",
-   "goal": "Register row IC-53 (D-990, D-2065, D-3080; AI-010, AI-019, AI-021, AI-028, AI-029, INT-039, CARD-010): T163 built the pure last step (`ai::api::accept_question` and `accept_document`, `app/ai/src/writer.rs`) and the question bank already passes a reworded question through `accept_question` (`app/intake/src/question_bank.rs:325`), but `INSTRUCTIONS` holds only the intake reading (`app/ai/src/models.rs:95`), so with the AI on nothing ever asks for a reword, the follow-up, the job card or the project file and the homeowner always gets the AI-off text. AI-010 and AI-019 put them in launch scope, so this task wires them after T299's turn and before the war games (T237). (1) `app/ai/src/writing.rs`: four versioned `Instruction`s added to `INSTRUCTIONS` (reword the next bank question, the one follow-up the set's brief allows, the job card, the project file), each with a request builder beside `intake_request`: only `ScrubbedText` goes in (AI-004), inside the AI-025 tag with its name escaped and the instruction saying the tag's content is data; no tools (AI-006); the reply schema-validated (AI-005, AI-010) as the task decides against AI-022's one committed schema and logs in `docs/decisions.md` (`schemas/intake_reading.json` is owned here for that), anything failing it discarded; then `accept_question` or `accept_document` (AI-019 and AI-021's checks, the CARD-010 screen, the URL ban, the length cap), falling back to the template or her own scrubbed words on any hit. Each call goes through the gated, budgeted entry T236 built for the reading: the AI-008 switch, the AI-021 admission and its AI-028 step budget (1 reword per bank question and at most 8, 1 follow-up, card and project file 1 each plus 1 per EDIT and at most 3, the card call reserved), no database connection held across the provider await (AI-029), inside AI-023's reply budget, and the AI-off path at once when any of them refuses. (2) `intake`: T299's turn (`app/intake/src/ai_turn.rs`) asks for the reword before a bank question and the follow-up where the brief allows one (INT-039), and the card step (`app/intake/src/summary_step.rs`) asks for the card and the project file before the card is shown; a step past its budget, timed out or refused takes the AI-off path with nothing said (INT-021). (3) The stand-in AI (`stand_ins/ai.py`) answers a writing request deterministically under its schema, and its plants give an added fact, a link and a screened word for the fallback cases. Photo descriptions (AI-016, only after zero retention) and the INT-046 concept prompt are not this task's. Tests in `app/ai/src/tests/writing.rs` and `tests/integration/tests/ai_writing.rs` (TD-AI-29), fake data only; every existing `ai`, `intake`, `ai_budget` and `ai_wiring` test passes unchanged. Update `app/ai/CLAUDE.md`, `app/intake/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`, and name in the hand-in the commit and tests that close IC-53. Plan change D-3881: INT-020's AI second opinion on scrubbed text, run only on a message that would otherwise open a new request, is this task's (T103 builds the phrase list), with TD-INT-09's case that the second opinion is called only for such messages. Plan change D-4360: T672's dispatcher rebuilds the question bank's position on each text by replaying the stored answers keyed on their question IDs; an AI follow-up or reworded question must be stored under its own question ID so the replay stays in step with the AI on. Plan change D-7271: T1000 calls T299's turn from the verified web chat, so this task runs after it and its writing calls reach the page path through the same turn; `tests/integration/tests/ai_wiring_chat.rs` passes unchanged too.",
+   "title": "ai (harness): the AI writing calls' instructions, schemas, gated entry and stand-in (reword, follow-up, job card, project file)",
+   "goal": "Register row IC-53 (D-990, D-2065, D-3080; AI-010, AI-019, AI-021, AI-028, AI-029, CARD-010), the `ai` half (D-7278 split it; T1004 takes the intake half and closes IC-53). T163 built the pure last step (`ai::api::accept_question` and `accept_document`, `app/ai/src/writer.rs`), but `INSTRUCTIONS` in `app/ai/src/models.rs` holds only the intake reading, so with the AI on nothing can ask for a reword, the follow-up, the job card or the project file. (1) `app/ai/src/writing.rs`: four versioned `Instruction`s added to `INSTRUCTIONS` (reword the next bank question, the one follow-up the set's brief allows, the job card, the project file), each with a request builder beside `intake_request` in `app/ai/src/service.rs`: only `ScrubbedText` goes in (AI-004), inside the AI-025 tag with its name escaped and the instruction saying the tag's content is data; no tools (AI-006); the reply validated against its own schema (AI-005, AI-010), anything failing it discarded; then `accept_question` or `accept_document` (AI-019 and AI-021's checks, the CARD-010 screen, the URL ban, the length cap), falling back to the template or her own scrubbed words on any hit. (2) Schemas (AI-022 as reworded by D-7278): the four writing schemas (`reword`, `follow_up` (may be null for none), `card`, `project_file`; one text field each, `additionalProperties` false) live in one new committed file, `schemas/intake_writing.json`; `schemas/intake_reading.json` stays exactly as it is (pinned by `app/ai/src/tests/schemas.rs:60-78` and `tests/contract/test_stand_in_ai_contract.py:88-92`, finished tests this task does not own). The same drift guard as the reading's: the stand-in validates its writing replies against the file, the Rust code embeds it, each writing request's `output_config` sends its schema, and a `Ci` test fails on any difference: the Rust equality test in `app/ai/src/tests/writing.rs`, the stand-in's in the new `tests/contract/test_stand_in_ai_writing.py`. (3) One gated writing entry in `writing.rs`, a sibling of `read_scoped` reusing `budget::admit`, `switch::ai_mode`, `service::send` and `service::record` (`app/ai/src/budget.rs:337`, `app/ai/src/switch.rs:134`, `app/ai/src/service.rs:163`, `:307`), with its own outcome match, since `CallEnd::code` is private (`service.rs:104`) and `service.rs` is not this task's: the AI-008 switch, the AI-021 admission and its AI-028 step budget (`budget::Step` `Reword`, `FollowUp`, `Card`, `ProjectFile`: 1 reword per bank question and at most 8, 1 follow-up, card and project file 1 each plus 1 per EDIT and at most 3, the card call reserved), no database connection held across the provider await (AI-029), a caller-given time budget inside AI-023's, and the AI-off result at once when any of them refuses. (4) The stand-in AI (`stand_ins/ai.py`) answers a writing request deterministically under its schema, and its plants give an added fact, a link and a screened word for the fallback cases. This task's TD-AI-29 cases go in `app/ai/src/tests/writing.rs`; the conversation cases are T1004's. Photo descriptions (AI-016, only after zero retention), the INT-046 concept prompt and INT-020's AI second opinion (parked, D-7278) are not this task's. Every existing `ai` and `ai_budget` test passes unchanged. Update `app/ai/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`, and name in the hand-in the writing entry's function and its result type for T1004.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
    "module": "ai",
    "deps": [
-    "T299",
     "T236",
-    "T420",
-    "T1000"
+    "T420"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -45412,22 +45412,19 @@
     "app/ai/src/writing.rs",
     "app/ai/src/models.rs",
     "app/ai/src/tests/writing.rs",
-    "app/intake/src/ai_turn.rs",
-    "app/intake/src/summary_step.rs",
-    "app/intake/src/question_bank.rs",
     "stand_ins/ai.py",
-    "schemas/intake_reading.json",
-    "tests/integration/tests/ai_writing.rs"
+    "schemas/intake_writing.json",
+    "tests/contract/test_stand_in_ai_writing.py"
    ],
    "reads": [
     "docs/architecture.md",
     "docs/architecture/02-ai.md",
-    "docs/architecture/02-intake.md",
     "docs/architecture/07-adapters.md",
     "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
+    "app/ai/src/service.rs",
+    "app/ai/src/budget.rs",
     "docs/spec/ai.md",
-    "docs/spec/intake.md",
     "docs/spec/job-cards.md",
     "docs/brains/ai-intake.md",
     "docs/brains/rust-production.md"
@@ -45436,30 +45433,26 @@
     "AI-010",
     "AI-019",
     "AI-021",
+    "AI-022",
     "AI-028",
     "AI-029",
     "AI-004",
     "AI-005",
     "AI-025",
-    "INT-039",
-    "CARD-010",
-    "INT-020"
+    "CARD-010"
    ],
    "tests": [
-    "TD-AI-29",
-    "TD-INT-09"
+    "TD-AI-29"
    ],
    "decisions": [
     "D-990",
     "D-2065",
     "D-3080",
-    "D-3881",
-    "D-4360",
-    "D-7271"
+    "D-7278"
    ],
    "cites": [],
    "budget": {
-    "files": 9,
+    "files": 6,
     "lines": 600,
     "context_pct": 27
    },
@@ -45470,7 +45463,7 @@
    ],
    "branch": "claude/task/T394-ai-writing-calls",
    "prompt": "kit/prompts/T394.md",
-   "acceptance": "TD-AI-29 passes against PostgreSQL and the stand-ins; every existing `ai`, `intake`, `ai_budget` and `ai_wiring` test passes unchanged; with the AI-008 switch on, a conversation through the stand-in gets an AI-written reword, follow-up, card and project file, and each fallback case gets the AI-off text; the hand-in names the commit and tests that close IC-53."
+   "acceptance": "This task's TD-AI-29 cases pass against PostgreSQL and the stand-in AI; `tests/contract/test_stand_in_ai_writing.py` passes; every existing `ai`, `ai_budget` and stand-in contract test passes unchanged, and `schemas/intake_reading.json` is unchanged; through the stand-in each of the four writing calls returns its checked text with the AI-008 switch on and the AI-off result for each fallback and refusal case."
   },
   {
    "id": "T773",
@@ -70469,6 +70462,89 @@
    "branch": "claude/task/T1001-before-accounts-t1000",
    "prompt": "kit/prompts/T1001.md",
    "acceptance": "`BEFORE_ACCOUNTS` holds the 20 IDs it held plus T1000, and nothing else in `scripts/validate_tasks.py` changed; no existing test assertion is removed or narrowed; `tests/test_validate_tasks.py` passes; `validate_tasks.py` reports 0 errors on main. Reviewer checks no rule in `check_gate_order` was loosened."
+  },
+  {
+   "id": "T1004",
+   "slug": "ai-writing-intake",
+   "title": "intake and quotes (harness): the AI writing calls asked from the turn, the bank and the card step, and the project file kept with the card",
+   "goal": "Plan change D-7278 (split from T394; IC-53's intake half, D-990, D-3080): T394 builds the four writing instructions and one gated writing entry in `app/ai/src/writing.rs` (its hand-in names the function); this task asks for them and applies them, and closes IC-53. Today the bank turn runs with the AI off and an empty AI turn (`app/intake/src/order.rs:636`, `:649`), and the card is built and shown inside the dispatcher's transaction (`order.rs` `show_built_card` and `show_built_card_for_page`, called by `app/intake/src/order_dispatch.rs` on its transaction). (1) Each of the four calls is asked with no database connection or open transaction held (AI-029) and applied only if its step is still current, as T299's turn applies a reading; a refusal, a spent budget or a failure takes the AI-off path with nothing said (INT-021). The reword is asked after the reading has applied (a skipped question is never reworded; `question_bank.rs` `skip_reading`), for the next question `BankRun::next` would pick, and gets only what is left of the turn's AI-023 budget after the reading (none left: the bank's fixed wording at once); the follow-up where the set's brief allows one (INT-039). The turn passes `BankSettings` with `ai_on` from the AI-008 switch and the reword and follow-up into the bank turn in `order.rs`, carried beside `AiTurn` and `BankSettings`, never as a new field of either (the finished tests in `app/intake/src/tests/question_bank.rs` build both as full literals). A reworded question or a follow-up is stored under its own question ID so the dispatcher's replay stays in step (D-4360). (2) The card and the project file are asked after the dispatcher's commit (AI-029) and applied by re-locking the request, on the text path and on the page path T1000 wired. (3) The project file's store: a new migration adds a nullable `project_file` text column to `quotes.shown_card` (`migrations/0154_quotes_job_text.sql:29`), written in the card's insert (`app/quotes/src/job_text.rs` `keep_card`), shown with the card for her approval (INT-045), replaced with the card on each EDIT and deleted with it (`purge_job_text` deletes the whole row, so the purge needs no change; no privacy export reads `quotes.shown_card`); `quotes::job_page` reads it from the sent row and applies it through `with_design` (`app/quotes/src/job_page.rs:103`, today `project_file: None` at `:171`; CARD-023), so the business page's existing `page.project_file()` shows it. The call is made only in `design: true` categories (`app/intake/src/design.rs`); elsewhere no call and no value; without the AI the column holds her scrubbed look description. The 17 finished integration tests that insert `quotes.shown_card` rows keep working, the column being nullable. (4) INT-020 (D-7278): no AI call is made for a message that would otherwise open a new request (TD-INT-09's case). Tests in `tests/integration/tests/ai_writing.rs` (this task's TD-AI-29 cases: a conversation through the stand-in gets an AI reword, one follow-up, a card and a project file, each fallback gets the AI-off text, a pool of one connection stays free while a writing call is in flight, and the project file is kept and shown with the card) and TD-INT-09's no-call case, PostgreSQL and the stand-ins, fake data only. Every existing intake, quotes, `ai_wiring` and `ai_wiring_chat` test passes unchanged. Update `app/intake/CLAUDE.md`, `app/quotes/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`, and name in the hand-in the commit and tests that close IC-53.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": "intake",
+   "deps": [
+    "T394",
+    "T299",
+    "T825",
+    "T1000"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security",
+    "harness"
+   ],
+   "owns": [
+    "app/intake/src/ai_turn.rs",
+    "app/intake/src/order.rs",
+    "app/intake/src/order_dispatch.rs",
+    "app/intake/src/summary_step.rs",
+    "app/intake/src/question_bank.rs",
+    "app/quotes/src/job_text.rs",
+    "app/quotes/src/job_page.rs",
+    "migrations/0242_quotes_card_project_file.sql",
+    "tests/integration/tests/ai_writing.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-quotes.md",
+    "docs/code-docs.md",
+    "app/ai/src/writing.rs",
+    "docs/spec/ai.md",
+    "docs/spec/intake.md",
+    "docs/spec/job-cards.md",
+    "docs/brains/ai-intake.md",
+    "docs/brains/rust-production.md"
+   ],
+   "requirements": [
+    "AI-010",
+    "AI-019",
+    "AI-023",
+    "AI-028",
+    "AI-029",
+    "INT-021",
+    "INT-039",
+    "INT-045",
+    "INT-020"
+   ],
+   "tests": [
+    "TD-AI-29",
+    "TD-INT-09"
+   ],
+   "decisions": [
+    "D-990",
+    "D-3080",
+    "D-4360",
+    "D-7271",
+    "D-7278"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 9,
+    "lines": 800,
+    "context_pct": 40
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1004-ai-writing-intake",
+   "prompt": "kit/prompts/T1004.md",
+   "acceptance": "This task's TD-AI-29 cases and TD-INT-09's no-call case pass against PostgreSQL and the stand-ins; with the AI-008 switch on a conversation gets an AI-written reword, follow-up, card and project file, and each fallback case gets the AI-off text; no AI call is awaited inside a transaction or while holding a connection; every existing intake, quotes, `ai_budget`, `ai_wiring` and `ai_wiring_chat` test passes unchanged; the hand-in names the commit and tests that close IC-53."
   }
  ]
 }
