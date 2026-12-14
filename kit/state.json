@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T513",
+ "current": "T236",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -34569,13 +34569,13 @@
     "T977",
     "T546"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "ai-call-budgets",
    "type": "build",
    "stage": "6",
-   "attempt_started_at": "2026-12-13T20:03:45Z",
-   "lane": "3",
+   "attempt_started_at": "2026-12-14T01:36:36Z",
+   "lane": "1",
    "decision_ids": [
     7234,
     7235,
@@ -166716,7 +166716,7 @@
    "input_tokens": 90,
    "cache_read_input_tokens": 1799558
   },
-  "source": "session_reading 2026-12-13T21:23:53Z (week)",
+  "source": "session_reading 2026-12-14T00:43:47Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -177695,8 +177695,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T236": {
-    "estimated_bytes": 497852,
-    "estimated_tokens": 1437499,
+    "estimated_bytes": 498487,
+    "estimated_tokens": 1441623,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 57831,
     "input_tokens": 28,
@@ -177741,7 +177741,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T01:37:38Z",
+ "updated_at": "2026-12-14T01:37:59Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -177842,13 +177842,6 @@
  "runner_sha": "d7546ca929dce54972b848045e0550369ebac227",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2",
-   "ok": true,
-   "at": "2026-12-13T14:06:28Z",
-   "why": "start routine (pre-session)",
-   "seconds": 1498
-  },
   {
    "sha": "e68d31392f4f09b3c4375e335f6d3726d45eb2f2",
    "ok": true,
@@ -177998,24 +177991,32 @@
    "why": "start routine (ancestry reuse of b3c51647b5ea, 2026-12-13T21:39:05Z)",
    "reused": "2026-12-13T21:39:05Z",
    "base": "b3c51647b5ea958675c399aa50c66cf799e4e39e"
+  },
+  {
+   "sha": "d7546ca929dce54972b848045e0550369ebac227",
+   "ok": true,
+   "at": "2026-12-14T01:36:36Z",
+   "why": "start routine (ancestry reuse of b3c51647b5ea, 2026-12-13T21:39:05Z)",
+   "reused": "2026-12-13T21:39:05Z",
+   "base": "b3c51647b5ea958675c399aa50c66cf799e4e39e"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T513 estimated 227k tokens (calibrated); week has 124.0M left (no five-hour budget, D-3056) (session_reading 2026-12-13T21:23:53Z (week)); claimed",
-  "at": "2026-12-13T21:39:31Z",
+  "last": "T236 estimated 1.4M tokens (calibrated); week has 122.0M left (no five-hour budget, D-3056) (session_reading 2026-12-14T00:43:47Z (week)); claimed",
+  "at": "2026-12-14T01:36:36Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 70000000,
+    "used": 72000000,
     "budget": 194000000,
-    "left": 124000000,
+    "left": 122000000,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   },
-  "remaining_estimate": 375418960,
-  "projected_finish": "2026-12-27T10:45:50Z"
+  "remaining_estimate": 374511818,
+  "projected_finish": "2026-12-27T13:55:46Z"
  },
  "main_red_history": [
   {
