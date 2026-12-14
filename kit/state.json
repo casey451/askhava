@@ -61524,7 +61524,7 @@
     "T236",
     "T420"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "ai-writing-calls",
    "type": "harness",
@@ -61560,17 +61560,8 @@
      "note": "smoke_red on startup_and_supply td_sec_05 CLASSIFIED; done: worker+review; next: fix-round worker; tests: smoke red 1; turns: 2"
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: outside ownership: tests/security/tests/startup_and_supply.rs\nRunner smoke on 0bb882464f8e red: td_sec_05_every_route_input_refuses_unknown_fields: app/ai/src/writing.rs writing_schema and text_from_reply (serde_json::from_str, lines 175 and 234) are not in CLASSIFIED. Fix: add rows `ai-output ai/src/writing.rs text_from_reply` and `embedded ai/src/writing.rs writing_schema` next to the schemas.rs rows (startup_and_supply.rs:61,64), with a decisions.md entry. File is owned by T121; T394 scope and shared paths do not include it. Reviewer confirmed with evidence.; the last pre-hand-in ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T394 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: outside ownership: tests/security/tests/startup_and_supply.rs\nRunner smoke on 0bb882464f8e red: td_sec_05_every_route_input_refuses_unknown_fields: app/ai/src/writing.rs writing_schema and text_from_reply (serde_json::from_str, lines 175 and 234) are not in CLASSIFIED. Fix: add rows `ai-output ai/src/writing.rs text_from_reply` and `embedded ai/src/writing.rs writing_schema` next to the schemas.rs rows (startup_and_supply.rs:61,64), with a decisions.md entry. File is owned by T121; T394 scope and shared paths do not include it. Reviewer confirmed with evidence.; the last pre-hand-in gate before it: runner smoke red on 0bb882464f8e (bash scripts/smoke.sh, D-3530):\n\ntest result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.67s\n\n     Running tests/startup_and_supply.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/startup_and_supply-1261cbd890a23941)\n\nrunning 6 tests\ntest td_sec_05_wrong_keys_and_accounts_stop_startup ... ok\ntest td_sec_05_planted_strict_inputs_pass_the_scan ... ok\ntest td_sec_05_planted_loose_inputs_fail_the_scan ... ok\ntest td_sec_24_supply_chain_steps_are_present_and_fail_on_a_gap ... ok\ntest td_sec_24_every_workflow_action_and_image_is_pinned ... ok\ntest td_sec_05_every_route_input_refuses_unknown_fields ... FAILED\n\nfailures:\n\n---- td_sec_05_every_route_input_refuses_unknown_fields stdout ----\n\nthread 'td_sec_05_every_route_input_refuses_unknown_fields' (194244) panicked at tests/security/tests/startup_and_supply.rs:784:5:\nassertion `left == right` failed\n  left: [\"app/ai/src/writing.rs writing_schema: F2/F4/F5 site not in CLASSIFIED\", \"app/ai/src/writing.rs text_from_reply: F2/F4/F5 site not in CLASSIFIED\"]\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_sec_05_every_route_input_refuses_unknown_fields\n\ntest result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.19s\n\nerror: test failed, to rerun pass `-p askhava-security --test startup_and_supply`",
-   "plan_gap": {
-    "at": "2026-12-14T20:09:17Z",
-    "problems": [
-     "outside ownership: tests/security/tests/startup_and_supply.rs"
-    ],
-    "paths": [
-     "tests/security/tests/startup_and_supply.rs"
-    ]
-   },
+   "reason": null,
+   "last_failure": "PLAN GAP: outside ownership: tests/security/tests/startup_and_supply.rs\nRunner smoke on 0bb882464f8e red: td_sec_05_every_route_input_refuses_unknown_fields: app/ai/src/writing.rs writing_schema and text_from_reply (serde_json::from_str, lines 175 and 234) are not in CLASSIFIED. Fix: add rows `ai-output ai/src/writing.rs text_from_reply` and `embedded ai/src/writing.rs writing_schema` next to the schemas.rs rows (startup_and_supply.rs:61,64), with a decisions.md entry. File is owned by T121; T394 scope and shared paths do not include it. Reviewer confirmed with evidence.; the last pre-hand-in gate before it: runner smoke red on 0bb882464f8e (bash scripts/smoke.sh, D-3530):\n\ntest result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.67s\n\n     Running tests/startup_and_supply.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/startup_and_supply-1261cbd890a23941)\n\nrunning 6 tests\ntest td_sec_05_wrong_keys_and_accounts_stop_startup ... ok\ntest td_sec_05_planted_strict_inputs_pass_the_scan ... ok\ntest td_sec_05_planted_loose_inputs_fail_the_scan ... ok\ntest td_sec_24_supply_chain_steps_are_present_and_fail_on_a_gap ... ok\ntest td_sec_24_every_workflow_action_and_image_is_pinned ... ok\ntest td_sec_05_every_route_input_refuses_unknown_fields ... FAILED\n\nfailures:\n\n---- td_sec_05_every_route_input_refuses_unknown_fields stdout ----\n\nthread 'td_sec_05_every_route_input_refuses_unknown_fields' (194244) panicked at tests/security/tests/startup_and_supply.rs:784:5:\nassertion `left == right` failed\n  left: [\"app/ai/src/writing.rs writing_schema: F2/F4/F5 site not in CLASSIFIED\", \"app/ai/src/writing.rs text_from_reply: F2/F4/F5 site not in CLASSIFIED\"]\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_sec_05_every_route_input_refuses_unknown_fields\n\ntest result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.19s\n\nerror: test failed, to rerun pass `-p askhava-security --test startup_and_supply`\nre-queued after plan fix D-7284: D-7284 (#2121, cc3fd21): T394 retries fresh on the regenerated RUNNER_PUSH_TOKEN",
    "history": [
     {
      "attempt": 1,
@@ -61595,6 +61586,21 @@
       }
      },
      "wip_skipped": "0bb882464f8e changes a protected or locked path: stand_ins/ai.py"
+    }
+   ],
+   "requeues": [
+    {
+     "at": "2026-12-14T20:34:50Z",
+     "reason": "D-7284 (#2121, cc3fd21): T394 retries fresh on the regenerated RUNNER_PUSH_TOKEN",
+     "by": "manual-7efd0303ce40",
+     "was": "plan gap reported: PLAN GAP: outside ownership: tests/security/tests/startup_and_supply.rs\nRunner smoke on 0bb882464f8e red: td_sec_05_every_route_input_refuses_unknown_fields: app/ai/src/writing.rs writing_schema and text_from_reply (serde_json::from_str, lines 175 and 234) are not in CLASSIFIED. Fix: add rows `ai-output ai/src/writing.rs text_from_reply` and `embedded ai/src/writing.rs writing_schema` next to the schemas.rs rows (startup_and_supply.rs:61,64), with a decisions.md entry. File is owned by T121; T394 scope and shared paths do not include it. Reviewer confirmed with evidence.; the last pre-hand-in ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T394 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-7284",
+     "plan_since": "2026-12-14T19:00:18Z",
+     "plan_base": "b02422d4e46b4be2f16d50fdf09c0fa85a29ec2a",
+     "plan_head": "cc3fd212651202475b0380f9c3ac2742ae46c190",
+     "plan_then": "c73f685b8ac00e6560e7785917b8d358600d86eda47c926837d00ddd5a39e9c1",
+     "plan_now": "441db17185c221a0d4649ebd8c1c081f8cdf7b2bc0b966e0368d291b395fa90e"
     }
    ]
   },
@@ -178656,7 +178662,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T20:15:44Z",
+ "updated_at": "2026-12-14T20:34:50Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -178754,7 +178760,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b02422d4e46b4be2f16d50fdf09c0fa85a29ec2a",
+ "runner_sha": "cc3fd212651202475b0380f9c3ac2742ae46c190",
  "starter": "manual",
  "smoke_runs": [
   {
