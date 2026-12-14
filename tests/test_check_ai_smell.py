@@ -109,7 +109,7 @@ def test_plain_copy_passes(tmp_path: Path) -> None:
 def test_cold_read_is_in_every_prompt_and_the_brief() -> None:
     template = (REPO_ROOT / "kit/prompts/TEMPLATE.md").read_text(encoding="utf-8")
     assert "scripts/check_ai_smell.py" in template and "cold read (WORD-028)" in template
-    for prompt in sorted((REPO_ROOT / "kit/prompts").glob("T[0-9][0-9][0-9].md")):
+    for prompt in sorted([*(REPO_ROOT / "kit/prompts").glob("T[0-9][0-9][0-9].md"), *(REPO_ROOT / "kit/prompts").glob("T[0-9][0-9][0-9][0-9].md")]):
         assert "cold read (WORD-028)" in prompt.read_text(encoding="utf-8"), prompt.name
     assert "## AI smell" in (REPO_ROOT / "docs/voice.md").read_text(encoding="utf-8")
     assert "AI smell (WORD-027, WORD-028" in (REPO_ROOT / "BUILD_BRIEF.md").read_text(encoding="utf-8")

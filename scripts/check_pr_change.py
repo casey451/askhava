@@ -56,7 +56,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import check_plan_lock  # noqa: E402
 from runner import state as runner_state, verify  # noqa: E402
 
-TASK_BRANCH = re.compile(r"^claude/task/(?P<id>T\d{3})-")
+TASK_BRANCH = re.compile(r"^claude/task/(?P<id>T\d{3,4})-")
 DECISION = re.compile(r"^- \*\*(D-\d{3,})\*\*")
 REQ_LINE = re.compile(r"^- \*\*(?P<id>[A-Z0-9]+-\d{3})\*\* ")
 DECISIONS = "docs/decisions.md"

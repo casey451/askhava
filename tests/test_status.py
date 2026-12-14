@@ -166,3 +166,11 @@ def test_board_readings_tolerate_failures(tmp_path: Path) -> None:
     env.state_head = "f" * 40
     board = env.board(NOW)
     assert board.strict == () and board.last_run is None and board.merges == ()
+
+
+def test_four_digit_build_tasks_count_and_malformed_ids_do_not() -> None:
+    graph = [{"id": "T999", "type": "build"}, {"id": "T1000", "type": "build"},
+             {"id": "T10000", "type": "build"}, {"id": "T12", "type": "build"}]
+    assert [t["id"] for t in status.build_tasks(graph)] == ["T999", "T1000"]
+    state = st.with_task(st.with_task(st.new_state(), "T999", status=st.DONE), "T1000", status=st.DONE)
+    assert status.done_count(state, graph) == (2, 2)

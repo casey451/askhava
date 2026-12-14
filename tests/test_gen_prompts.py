@@ -674,3 +674,19 @@ def test_no_merge_base_or_malformed_entries_only_report(tmp_path: Path, capsys: 
                      encoding="utf-8")
     assert capped_check(root, state) == 0
     assert "WARN" not in capsys.readouterr().out
+
+
+def test_check_reads_four_digit_prompts_in_number_order(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_repo(tmp_path / "a", [fake_task()])
+    gp.main(["--root", str(root)])
+    for name in ("T1000.md", "T999.md", "T10000.md", "T12.md"):
+        (root / "kit/prompts" / name).write_text("old", encoding="utf-8")
+    assert gp.main(["--root", str(root), "--check"]) == 1
+    out = capsys.readouterr().out
+    assert out.index("orphan prompt with no task: T999.md") < out.index("orphan prompt with no task: T1000.md")
+    assert "T10000.md" not in out and "T12.md" not in out
+    later = make_repo(tmp_path / "b", [fake_task(id="T1000", branch="claude/task/T1000-fake-thing", prompt="kit/prompts/T1000.md")])
+    gp.main(["--root", str(later)])
+    assert gp.main(["--root", str(later), "--check"]) == 0
