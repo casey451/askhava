@@ -200,6 +200,28 @@ async fn td_biz_57_the_owners_switch_off_sends_none_and_only_the_owner_can_switc
 }
 
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_57_a_business_that_left_last_month_gets_none(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (gone, [owner, _], _) = business(&mut db, 6, 3).await;
+    let (_, _, stays) = business(&mut db, 6, 3).await;
+    leave(&mut db, gone, at("2026-10-20T17:00:00Z"))
+        .await
+        .expect("leaves");
+    assert_eq!(missed_cards_email_on(&mut db, gone).await, Ok(false));
+    let refused = set_missed_cards_email(&mut db, owner, true).await;
+    assert_eq!(
+        refused,
+        Err(BusinessesError::Refused),
+        "no switch write after leaving"
+    );
+
+    run(&pool, FIRST).await;
+    let sent = emails(&mut db).await;
+    assert_eq!(sent.len(), 1, "leaving stops all notices (BIZ-051)");
+    assert_eq!(sent[0].1, stays, "only the business that stayed");
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_biz_57_on_any_other_day_nothing_runs(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     business(&mut db, 6, 3).await;

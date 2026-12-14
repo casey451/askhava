@@ -5,7 +5,8 @@
 //! key) and each run queues the next day's at 9 a.m. Arizona time first. A run acts only when
 //! `messaging::api::first_of_month` holds (the Arizona date): for every business with a job card
 //! last month (`quotes::api::last_month_cards`), it reads the owner's switch
-//! (`businesses::api::missed_cards_email_on`) and asks `messaging::api::missed_email_due`; when it
+//! (`businesses::api::missed_cards_email_on`, `false` for a business that left, BIZ-051, D-7263)
+//! and asks `messaging::api::missed_email_due`; when it
 //! says so, `missed_cards_line` (the spec's sentence with the inbox-steps and backup-address links
 //! the composition gives) is stored once with `queue_email` as `EmailClass::Bulk` to the owner's
 //! sign-in mailbox, so above the daily limit's share it waits for the reset (OPS-038). It is an
@@ -114,7 +115,8 @@ pub async fn run_missed_cards_email(
     Ok(())
 }
 
-/// BIZ-044, D-1994, CON-019: stores `business`'s email to its owner when the switch is on and
+/// BIZ-044, BIZ-051, D-1994, D-7263, CON-019: stores `business`'s email to its owner when the
+/// switch is on (never for a business that left) and
 /// `missed_email_due` says so. A business ID with no business row (a card's `business_id` has no
 /// foreign key) is skipped after one log line naming only the ID (D-6850).
 async fn email_business(
