@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T18:28:33Z by runner b9b24423438a (actions).
+Updated 2026-12-14T18:30:45Z by runner b9b24423438a (actions).
 
 **Building: T985 in progress since 17:53Z; 881 of 986 done; week 41% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 986 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T985 claimed 17:53Z, lease until 21:28Z; lane 2: T685 claimed 17:51Z, lease until 21:17Z
+- **Lane:** lane 1: T985 claimed 17:53Z, lease until 21:30Z; lane 2: T685 claimed 17:51Z, lease until 21:17Z
 - **Week:** 41% used, 109.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:22Z, 5 min before this update
+- **Last run:** 18:29Z, 1 min before this update
 - **Keeper:** last ran 14:33Z, next wake 17:15Z
 
 ## Needs attention
@@ -36,7 +36,6 @@ Updated 2026-12-14T18:28:33Z by runner b9b24423438a (actions).
 | T551 | docs/brains guides compacted, part 2: legal, operator, payme | done | 2 | 57 min | 19:45Z | review_missing on cb08999bd137 (D-3728): not proven reviewed or worker-made / (b) 69a3c19327be T551: map: no --worker-ag |
 | T628 | Crate notes compacted: server (D-3856) | done | 2 | 63 min | 18:59Z | Reviewer after the findings round (head 5002636ac5e700c68db10f8294a5bb476219b57c) ended FINDINGS: / 1. app/server/NOTES. |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | QUEUED | 2 | 22 min | 18:55Z |  |
-| T552 | docs/for-casey-review.md: settled items archived after the l | done | 3 | 43 min | 18:30Z | PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json |
 
 ### Plan and harness merges on main
 - none
@@ -87,7 +86,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T985 (lease until 2026-12-14T21:28:33Z)
+- T985 (lease until 2026-12-14T21:30:45Z)
 - lane 2: T685 (lease until 2026-12-14T21:17:52Z)
 
 ## Last usage reading
