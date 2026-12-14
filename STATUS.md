@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T05:35:45Z by runner d34c9ee6d9bb (actions).
+Updated 2026-12-14T05:40:24Z by runner 44c989984f1c (actions).
 
 **Building: T236 in progress since 05:30Z; 879 of 984 done; week 38% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 879 of 984 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T236 claimed 05:30Z, lease until 08:30Z
+- **Lane:** lane 1: T236 claimed 05:30Z, lease until 08:40Z
 - **Week:** 38% used, 118.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:35Z, 0 min before this update
+- **Last run:** 05:36Z, 3 min before this update
 - **Keeper:** last ran 05:35Z, next wake 08:32Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-14T05:35:45Z by runner d34c9ee6d9bb (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+94 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+96 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -45,7 +45,6 @@ Updated 2026-12-14T05:35:45Z by runner d34c9ee6d9bb (actions).
 | T980 | Web chat: bounded form fields and transcript (W06) | QUEUED | 1 | 42 min | 09:35Z |  |
 | T976 | Web chat: browser ownership and pre-code admission (W04–W05) | done | 1 | 101 min | 07:31Z |  |
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 4 | 31 min | 06:41Z |  |
-| T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 3 | 24 min | 05:40Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -53,7 +52,7 @@ Updated 2026-12-14T05:35:45Z by runner d34c9ee6d9bb (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 491 of 736 (66.7%) · partial 238 · unstarted 7
-**Tasks merged (throughput only):** 879 of 983
+**Tasks merged (throughput only):** 879 of 984
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -96,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T236 (lease until 2026-12-14T08:30:22Z)
+- T236 (lease until 2026-12-14T08:40:24Z)
 
 ## Last usage reading
 - {"task": "T236", "at": "2026-12-14T04:40:05Z", "output_tokens": 116182, "input_tokens": 352, "cache_read_input_tokens": 14910440, "cache_creation_input_tokens": 500395}
