@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-14T04:41:15Z by runner b4214b5d0e47 (actions).
+Updated 2026-12-14T04:42:28Z by runner d7546ca929dc (actions).
 
 **Idle since 04:40Z; 879 of 984 done; week 38% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,15 +8,15 @@ Updated 2026-12-14T04:41:15Z by runner b4214b5d0e47 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 04:40Z (no task in progress)
 - **Week:** 38% used, 122.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:40Z, 0 min before this update
-- **Keeper:** last ran 02:53Z, next wake 05:34Z
+- **Last run:** 04:42Z, 0 min before this update
+- **Keeper:** last ran 04:42Z, next wake 05:02Z
 
 ## Needs attention
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 15 problem(s) on tasks still to run (+97 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+94 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
