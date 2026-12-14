@@ -61578,7 +61578,13 @@
     7282,
     7283
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-14T22:48:21Z",
+     "attempt": 3,
+     "note": "build; done: writing.rs, schema file, stand-in writing; next: tests; tests: not run; turns: 25"
+    }
+   ],
    "reason": null,
    "last_failure": "Reviewer 2 on head cfa76cfad0ad5e1e48ec0e94ff077298bf53bdc2: app/ai/src/writing.rs:274 (text_from_reply) and :359-360 (checked). A reply of only invisible characters, e.g. {\"text\": \"\u200b\u00ad\"}, passes trim() but screen_normalize (app/ai/src/schemas.rs:337) strips format characters, leaving \"\". accept_question and accept_document return \"\" with no hit, so write_scoped returns Writing::Written(\"\"). Fix: apply the blank rule to the checked text in `checked` (empty after trim becomes the AI-off text with WriteOff::Call(AiOff::CallEnded), or a schema discard) and add a test with zero-width and soft-hyphen-only replies for every writing kind. Earlier finding (blank/whitespace text) is fixed in cfa76cfad0.",
    "history": [
@@ -178771,7 +178777,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T22:42:33Z",
+ "updated_at": "2026-12-14T22:48:21Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -178870,7 +178876,7 @@
   ]
  },
  "runner_sha": "6c21898a79ee4f9afd495bd0c01bae529bb050c2",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "44c989984f1cda9ed9b5d94a639e93889802b4f2",
