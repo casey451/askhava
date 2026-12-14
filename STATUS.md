@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T17:41:05Z by runner 497e74938ea8 (actions).
+Updated 2026-12-14T17:42:48Z by runner 497e74938ea8 (actions).
 
-**Building: T685 in progress since 15:57Z; 881 of 986 done; week 41% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 13:18Z; 881 of 986 done; week 41% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 986 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T685 claimed 15:57Z, lease until 19:44Z; lane 3: T985 claimed 16:01Z, lease until 19:41Z
+- **Lane:** idle since 13:18Z (no task in progress)
 - **Week:** 41% used, 109.2M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:11Z, 29 min before this update
+- **Last run:** 17:41Z, 0 min before this update
 - **Keeper:** last ran 14:33Z, next wake 17:15Z
 
 ## Needs attention
@@ -37,7 +37,6 @@ Updated 2026-12-14T17:41:05Z by runner 497e74938ea8 (actions).
 | T552 | docs/for-casey-review.md: settled items archived after the l | done | 3 | 43 min | 18:30Z | PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json |
 | T977 | Web chat: registered opaque attribution only (W07) | done | 2 | 64 min | 17:50Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | QUEUED | 1 | 35 min | 17:50Z |  |
-| T508 | Crate notes compacted: intake (D-3856) | QUEUED | 1 | 41 min | 17:41Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -88,8 +87,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T685 (lease until 2026-12-14T19:44:52Z)
-- lane 3: T985 (lease until 2026-12-14T19:41:47Z)
+- nothing
 
 ## Last usage reading
 - {"task": "T236", "at": "2026-12-14T12:08:37Z", "output_tokens": 27924, "cache_read_input_tokens": 3116497, "input_tokens": 142, "cache_creation_input_tokens": 213405}
