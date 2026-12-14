@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T21:43:11Z by runner 6c21898a79ee (actions).
+Updated 2026-12-14T21:44:23Z by runner 6c21898a79ee (actions).
 
 **Building: T394 in progress since 21:36Z; 881 of 987 done; week 45% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T394 claimed 21:36Z, lease until 00:39Z; lane 2: T985 claimed 21:28Z, lease until 00:38Z; lane 3: T685 claimed 21:27Z, lease until 00:43Z; lane 4: T299 claimed 21:24Z, lease until 00:35Z
+- **Lane:** lane 1: T394 claimed 21:36Z, lease until 00:39Z; lane 2: T985 claimed 21:28Z, lease until 00:38Z; lane 3: T685 claimed 21:27Z, lease until 00:43Z; lane 4: T299 claimed 21:24Z, lease until 00:44Z
 - **Week:** 45% used, 100.8M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:39Z, 3 min before this update
+- **Last run:** 21:43Z, 0 min before this update
 - **Keeper:** last ran 20:11Z, next wake 21:33Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-14T21:43:11Z by runner 6c21898a79ee (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+99 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+100 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -82,7 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - T394 (lease until 2026-12-15T00:39:37Z)
 - lane 2: T985 (lease until 2026-12-15T00:38:23Z)
 - lane 3: T685 (lease until 2026-12-15T00:43:11Z)
-- lane 4: T299 (lease until 2026-12-15T00:35:33Z)
+- lane 4: T299 (lease until 2026-12-15T00:44:23Z)
 
 ## Last usage reading
 - {"task": "T394", "at": "2026-12-14T20:09:17Z", "cache_read_input_tokens": 7977522, "cache_creation_input_tokens": 268933, "input_tokens": 174, "output_tokens": 74246}
