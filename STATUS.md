@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-14T20:34:50Z by runner cc3fd2126512 (manual).
+Updated 2026-12-14T20:35:16Z by runner cc3fd2126512 (manual).
 
 **Building: T985 in progress since 17:53Z; 881 of 987 done; week 45% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,11 +8,10 @@ Updated 2026-12-14T20:34:50Z by runner cc3fd2126512 (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T985 claimed 17:53Z, lease until 21:30Z; lane 2: T685 claimed 17:51Z, lease until 21:42Z
 - **Week:** 45% used, 110.5M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:16Z, 18 min before this update
+- **Last run:** 20:35Z, 0 min before this update
 - **Keeper:** last ran 20:11Z, next wake 21:33Z
 
 ## Needs attention
-- BLOCKED T299: over budget: T299 worker stopped at budget: stop. Commits 78963abc4b (work) and 8a274907dd (pii sentinel fix) on claude/task/T299-ai-intake-wiring. ai_wiring tests: 10 pass; fmt and clippy clean; check_code_docs 0 problems. NOT run after the sentinel fix: bash scripts/prehandin.sh and --ally; existing inbound-route, web-chat and ai_budget suites. Diff about 1240 lines against the 600-line budget (test file 604 lines). No review done.; split the task or fix the plan, then run `python3 -m runner --requeue T299 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json

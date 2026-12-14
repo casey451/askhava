@@ -44285,7 +44285,7 @@
     "T976",
     "T977"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "ai-intake-wiring",
    "type": "build",
@@ -44339,8 +44339,8 @@
      "lane": "2"
     }
    ],
-   "reason": "over budget: T299 worker stopped at budget: stop. Commits 78963abc4b (work) and 8a274907dd (pii sentinel fix) on claude/task/T299-ai-intake-wiring. ai_wiring tests: 10 pass; fmt and clippy clean; check_code_docs 0 problems. NOT run after the sentinel fix: bash scripts/prehandin.sh and --ally; existing inbound-route, web-chat and ai_budget suites. Diff about 1240 lines against the 600-line budget (test file 604 lines). No review done.; split the task or fix the plan, then run `python3 -m runner --requeue T299 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "T299 worker stopped at budget: stop. Commits 78963abc4b (work) and 8a274907dd (pii sentinel fix) on claude/task/T299-ai-intake-wiring. ai_wiring tests: 10 pass; fmt and clippy clean; check_code_docs 0 problems. NOT run after the sentinel fix: bash scripts/prehandin.sh and --ally; existing inbound-route, web-chat and ai_budget suites. Diff about 1240 lines against the 600-line budget (test file 604 lines). No review done.",
+   "reason": null,
+   "last_failure": "T299 worker stopped at budget: stop. Commits 78963abc4b (work) and 8a274907dd (pii sentinel fix) on claude/task/T299-ai-intake-wiring. ai_wiring tests: 10 pass; fmt and clippy clean; check_code_docs 0 problems. NOT run after the sentinel fix: bash scripts/prehandin.sh and --ally; existing inbound-route, web-chat and ai_budget suites. Diff about 1240 lines against the 600-line budget (test file 604 lines). No review done.\nre-queued after plan fix D-7284: D-7284 (#2121, cc3fd21): T299 retries fresh on the regenerated RUNNER_PUSH_TOKEN",
    "history": [
     {
      "attempt": 1,
@@ -44366,6 +44366,21 @@
      },
      "over_budget": true,
      "wip_skipped": "PII scan: tests/integration/tests/ai_wiring.rs in 78963abc4b01"
+    }
+   ],
+   "requeues": [
+    {
+     "at": "2026-12-14T20:35:16Z",
+     "reason": "D-7284 (#2121, cc3fd21): T299 retries fresh on the regenerated RUNNER_PUSH_TOKEN",
+     "by": "manual-cdbd1e8ccb67",
+     "was": "over budget: T299 worker stopped at budget: stop. Commits 78963abc4b (work) and 8a274907dd (pii sentinel fix) on claude/task/T299-ai-intake-wiring. ai_wiring tests: 10 pass; fmt and clippy clean; check_code_docs 0 problems. NOT run after the sentinel fix: bash scripts/prehandin.sh and --ally; existing inbound-route, web-chat and ai_budget suites. Diff about 1240 lines against the 600-line budget (test file 604 lines). No review done.; split the task or fix the plan, then run `python3 -m runner --requeue T299 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 1,
+     "plan_fix": "D-7284",
+     "plan_since": "2026-12-14T17:42:43Z",
+     "plan_base": "497e74938ea823c8169964011754f91a2defbac8",
+     "plan_head": "cc3fd212651202475b0380f9c3ac2742ae46c190",
+     "plan_then": "35041ec2534f7a8674ea5b4a90d8807cbd54b61d5b4dcf50a5ceca56087c3470",
+     "plan_now": "b0e9ff064b8a995214a40be77974c7cf245e194e76bdecaadc63d2a6771b8557"
     }
    ]
   },
@@ -178662,7 +178677,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T20:34:50Z",
+ "updated_at": "2026-12-14T20:35:16Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
