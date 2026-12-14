@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T22:15:14Z by runner cc3fd2126512 (actions).
+Updated 2026-12-14T22:16:41Z by runner 2062749942cc (actions).
 
 **Building: T394 in progress since 21:36Z; 881 of 987 done; week 50% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T394 claimed 21:36Z, lease until 01:14Z; lane 2: T985 claimed 21:28Z, lease until 01:00Z; lane 4: T299 claimed 21:24Z, lease until 01:14Z
+- **Lane:** lane 1: T394 claimed 21:36Z, lease until 01:14Z; lane 2: T985 claimed 21:28Z, lease until 01:00Z; lane 4: T299 claimed 21:24Z, lease until 01:16Z
 - **Week:** 50% used, 100.8M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:15Z, 0 min before this update
+- **Last run:** 22:15Z, 1 min before this update
 - **Keeper:** last ran 22:14Z, next wake 01:03Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-14T22:15:14Z by runner cc3fd2126512 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 13 problem(s) on tasks still to run (+98 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+98 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -30,7 +30,6 @@ Updated 2026-12-14T22:15:14Z by runner cc3fd2126512 (actions).
 | T124 | Harness: task IDs take three or four digits, and T511 gets a | done | 1 | 52 min | 07:34Z |  |
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 3 | 55 min | 06:26Z |  |
 | T236 | AI-call budgets per conversation and per job, and no AI call | QUEUED | 2 | 3 h 3 min | 04:40Z |  |
-| T513 | docs/brains guides compacted, part 1: README, accessibility, | done | 4 | 36 min | 22:15Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
 
 ### Plan and harness merges on main
 - none
@@ -83,7 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T394 (lease until 2026-12-15T01:14:45Z)
 - lane 2: T985 (lease until 2026-12-15T01:00:29Z)
-- lane 4: T299 (lease until 2026-12-15T01:14:57Z)
+- lane 4: T299 (lease until 2026-12-15T01:16:41Z)
 
 ## Last usage reading
 - {"task": "T685", "at": "2026-12-14T22:11:20Z", "input_tokens": 247, "cache_read_input_tokens": 10781729, "cache_creation_input_tokens": 232174, "output_tokens": 58304}
