@@ -1,17 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-14T22:20:20Z by runner 4b69752afa67 (actions).
+Updated 2026-12-14T22:20:48Z by runner 2062749942cc (actions).
 
 **Building: T394 in progress since 21:36Z; 881 of 987 done; week 50% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T394 claimed 21:36Z, lease until 01:20Z; lane 2: T985 claimed 21:28Z, lease until 01:00Z; lane 4: T299 claimed 21:24Z, lease until 01:18Z
+- **Lane:** lane 1: T394 claimed 21:36Z, lease until 01:20Z; lane 2: T985 claimed 21:28Z, lease until 01:00Z
 - **Week:** 50% used, 100.8M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:18Z, 1 min before this update
+- **Last run:** 22:20Z, 0 min before this update
 - **Keeper:** last ran 22:14Z, next wake 01:03Z
 
 ## Needs attention
+- BLOCKED T299: over budget: Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS:
+1. app/intake/src/order_dispatch.rs:219-244 ai_answer runs step 5 in a new transaction without the guard reply_step uses (place.waiting_safe || !may_queue(tx, conversation, TextKind::Request)); other out-of-webhook entries (ask_open_again :1259, entry :1484, timer_next :3393) check it. A 911 hold set between hand-off and backstop/turn still gets trade_ask queued (INT-005). Fix: add the guard after the lock, leave marker unclaimed or claim with nothing sent; add a test with a hold set before the backstop runs.
+2. tests/integrati; split the task or fix the plan, then run `python3 -m runner --requeue T299 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - BLOCKED T685: over budget: Budget stop after the fix round. Reviewer finding (BIZ-051: monthly missed-cards email reached businesses that left) was fixed in d415ac91dc: missed_cards_email_on now false for status removed, set_missed_cards_email refuses a left business, new test td_biz_57_a_business_that_left_last_month_gets_none, D-7263, regenerated two .sqlx queries. Only cargo fmt --check and cargo check -p askhava-businesses ran on the fix. Still to run: cargo clippy --workspace --all-targets -- -D warnings; cargo test -p askhava-businesses and -p askhava-picks; cargo test -p askhava-integration --test missed_cards_em; split the task or fix the plan, then run `python3 -m runner --requeue T685 --plan-fix D-### --reason "..."` (D-6028)
 - Waiting for Casey: T127
@@ -22,9 +25,10 @@ Updated 2026-12-14T22:20:20Z by runner 4b69752afa67 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T299 | server and intake: the AI client built once per process and  | BLOCKED | 2 | 55 min | 22:19Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
 | T685 | businesses, quotes and picks: the monthly missed-cards email | BLOCKED | 1 | 43 min | 22:11Z | Budget stop after the fix round. Reviewer finding (BIZ-051: monthly missed-cards email reached businesses that left) was |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 1 | 68 min | 20:09Z | PLAN GAP: outside ownership: tests/security/tests/startup_and_supply.rs / Runner smoke on 0bb882464f8e red: td_sec_05_ev |
-| T299 | server and intake: the AI client built once per process and  | BLOCKED | 1 | 38 min | 18:21Z | T299 worker stopped at budget: stop. Commits 78963abc4b (work) and 8a274907dd (pii sentinel fix) on claude/task/T299-ai- |
+| T299 | server and intake: the AI client built once per process and  | BLOCKED | 1 | 38 min | 18:21Z |  |
 | T236 | AI-call budgets per conversation and per job, and no AI call | done | 4 | 104 min | 12:08Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
 | T511 | docs/test-design.md: shared preambles compacted, entries and | proof_missing | 1 | 30 min | 09:01Z |  |
 | T124 | Harness: task IDs take three or four digits, and T511 gets a | done | 1 | 52 min | 07:34Z |  |
@@ -82,7 +86,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T394 (lease until 2026-12-15T01:20:20Z)
 - lane 2: T985 (lease until 2026-12-15T01:00:29Z)
-- lane 4: T299 (lease until 2026-12-15T01:18:13Z)
 
 ## Last usage reading
-- {"task": "T685", "at": "2026-12-14T22:11:20Z", "input_tokens": 247, "cache_read_input_tokens": 10781729, "cache_creation_input_tokens": 232174, "output_tokens": 58304}
+- {"task": "T299", "at": "2026-12-14T22:19:57Z", "output_tokens": 102504, "input_tokens": 292, "cache_read_input_tokens": 23174198, "cache_creation_input_tokens": 320873}
