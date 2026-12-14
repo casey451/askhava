@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T20:35:16Z by runner cc3fd2126512 (manual).
+Updated 2026-12-14T21:24:21Z by runner cc3fd2126512 (actions).
 
-**Building: T985 in progress since 17:53Z; 881 of 987 done; week 45% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 20:09Z; 881 of 987 done; week 45% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T985 claimed 17:53Z, lease until 21:30Z; lane 2: T685 claimed 17:51Z, lease until 21:42Z
+- **Lane:** idle since 20:09Z (no task in progress)
 - **Week:** 45% used, 110.5M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:35Z, 0 min before this update
+- **Last run:** 20:35Z, 48 min before this update
 - **Keeper:** last ran 20:11Z, next wake 21:33Z
 
 ## Needs attention
@@ -29,38 +29,37 @@ Updated 2026-12-14T20:35:16Z by runner cc3fd2126512 (manual).
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 3 | 55 min | 06:26Z |  |
 | T236 | AI-call budgets per conversation and per job, and no AI call | QUEUED | 2 | 3 h 3 min | 04:40Z |  |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | done | 4 | 36 min | 22:15Z | review_missing on 77f3c9942f20 (D-3728): not proven reviewed or worker-made / (b) ed7e082922eb T513 review: restore who  |
-| T978 | Intake: carrier-only text pick provenance (W08) | done | 1 | 71 min | 21:20Z |  |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 0 of 736 (0.0%) · partial 731 · unstarted 5
+**Requirements verified:** 489 of 736 (66.4%) · partial 242 · unstarted 5
 **Tasks merged (throughput only):** 881 of 987
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 0 | 35 | 0 | 35 |
-| ai | 0 | 28 | 1 | 29 |
-| businesses | 0 | 57 | 1 | 58 |
-| calls | 0 | 25 | 0 | 25 |
-| consent | 0 | 35 | 0 | 35 |
-| fees | 0 | 52 | 0 | 52 |
-| intake | 0 | 44 | 0 | 44 |
-| job-cards | 0 | 24 | 0 | 24 |
-| licensing | 0 | 48 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 0 | 45 | 0 | 45 |
-| ops-recovery | 0 | 53 | 1 | 54 |
-| privacy | 0 | 31 | 0 | 31 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 0 | 56 | 0 | 56 |
-| recurring | 0 | 11 | 0 | 11 |
-| security | 0 | 53 | 2 | 55 |
-| terms | 0 | 35 | 0 | 35 |
-| website | 0 | 30 | 0 | 30 |
-| wording | 0 | 32 | 0 | 32 |
+| accessibility | 32 | 3 | 0 | 35 |
+| ai | 13 | 15 | 1 | 29 |
+| businesses | 39 | 18 | 1 | 58 |
+| calls | 19 | 6 | 0 | 25 |
+| consent | 28 | 7 | 0 | 35 |
+| fees | 23 | 29 | 0 | 52 |
+| intake | 24 | 20 | 0 | 44 |
+| job-cards | 17 | 7 | 0 | 24 |
+| licensing | 25 | 23 | 0 | 48 |
+| lifecycle | 27 | 1 | 0 | 28 |
+| messaging | 32 | 13 | 0 | 45 |
+| ops-recovery | 31 | 22 | 1 | 54 |
+| privacy | 10 | 21 | 0 | 31 |
+| quiet-hours | 5 | 4 | 0 | 9 |
+| quotes-pick | 32 | 24 | 0 | 56 |
+| recurring | 10 | 1 | 0 | 11 |
+| security | 27 | 26 | 2 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 30 | 0 | 0 | 30 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -80,8 +79,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T985 (lease until 2026-12-14T21:30:45Z)
-- lane 2: T685 (lease until 2026-12-14T21:42:45Z)
+- nothing
 
 ## Last usage reading
 - {"task": "T394", "at": "2026-12-14T20:09:17Z", "cache_read_input_tokens": 7977522, "cache_creation_input_tokens": 268933, "input_tokens": 174, "output_tokens": 74246}
