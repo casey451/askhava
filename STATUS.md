@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T06:34:30Z by runner 44c989984f1c (manual).
+Updated 2026-12-14T06:41:59Z by runner 44c989984f1c (actions).
 
-**Idle since 06:26Z; 879 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T124 in progress since 06:41Z; 879 of 984 done; week 39% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 879 of 984 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 06:26Z (no task in progress)
-- **Week:** 39% used, 118.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:30Z, 4 min before this update
+- **Lane:** lane 1: T124 claimed 06:41Z, lease until 09:41Z
+- **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 06:34Z, 7 min before this update
 - **Keeper:** last ran 06:29Z, next wake 06:49Z
 
 ## Needs attention
@@ -48,7 +48,6 @@ Updated 2026-12-14T06:34:30Z by runner 44c989984f1c (manual).
 | T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 5 | 26 min | 09:47Z |  |
 | T980 | Web chat: bounded form fields and transcript (W06) | QUEUED | 1 | 42 min | 09:35Z |  |
 | T976 | Web chat: browser ownership and pre-code admission (W04–W05) | done | 1 | 101 min | 07:31Z |  |
-| T499 | Docs tooling (harness): lossless compaction check and writin | BLOCKED | 4 | 31 min | 06:41Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -84,7 +83,7 @@ Updated 2026-12-14T06:34:30Z by runner 44c989984f1c (manual).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-14T04:59:57Z (week)): week: 76.0M used, 118.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-27T19:45:24Z.
+- Pacing (session_reading 2026-12-14T06:28:24Z (week)): week: 78.0M used, 116.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-27T20:57:50Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -99,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T124 (lease until 2026-12-14T09:41:43Z)
 
 ## Last usage reading
 - {"task": "T236", "at": "2026-12-14T06:26:08Z", "input_tokens": 245, "cache_creation_input_tokens": 301463, "cache_read_input_tokens": 15103682, "output_tokens": 102972}
