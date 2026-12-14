@@ -40799,7 +40799,7 @@
    "id": "T962",
    "slug": "portal-fallback-link",
    "title": "Harness: close J4 served portal fallback residual",
-   "goal": "Plan change D-6333: Close M14 missing fallback if logged. Use actual worker-created portal notice and authorized homeowner\u2019s real usable quote link, existing scoped token rules, no DB-row substitute or synthesized URL. If absent implement only scoped display/read integration in owned homeowner portal files, no new contact exposure. Exercise actual worker with/without update email, link usable, wrong homeowner denied, no duplicate notices; re-run J4 with banner preserved. If another path required get ownership ruling. Update docs/decisions.md. D-6755: not deferred. A new `app/messaging/src/portal_notice.rs` reads the worker-created `messaging.portal_notice` rows (exported through the shared `messaging::api`); `app/server/src/homeowner_portal.rs` changes only to pass `id_secret` into the portal read; the quote link's token comes from `askhava_jobs::api::quote_token::issue`.",
+   "goal": "Plan change D-6333: Close M14 missing fallback if logged. Use actual worker-created portal notice and authorized homeowner\u2019s real usable quote link, existing scoped token rules, no DB-row substitute or synthesized URL. If absent implement only scoped display/read integration in owned homeowner portal files, no new contact exposure. Exercise actual worker with/without update email, link usable, wrong homeowner denied, no duplicate notices; re-run J4 with banner preserved. If another path required get ownership ruling. Update docs/decisions.md. D-6755: not deferred. A new `app/messaging/src/portal_notice.rs` reads the worker-created `messaging.portal_notice` rows (exported through the shared `messaging::api`); `app/server/src/homeowner_portal.rs` changes only to pass `id_secret` into the portal read; the quote link's token comes from `askhava_jobs::api::quote_token::issue`. Plan change D-7248 (PF-GROK-3, checked on `main` d7546ca): J4's served journey fails closure with \"a sent message the journey's steps do not declare\" when it starts between about 16:24 and 17:00 Arizona time, because `sendingHours` in `tests/e2e/j4.ts` moves the clock only above 17:00 and the hourly open-cards email (`picks.open_cards_email`, `app/picks/src/open_cards_run.rs`; 5 p.m. default slot) then reaches the cooling business for the third homeowner's still-unquoted card, which J4 does not declare (two of two December 13 starts in that window failed; 31 of 31 outside passed). In `sendingHours` the late bound becomes `seconds >= 16 * HOUR` (a start from 16:00 moves to 9:00 the next day, as J1's and J2's guards do); no template is ignored, the one-to-one match is unchanged, nothing sleeps. T962 also owns `tests/e2e/sentinel_inventory.ts` solely so `matchDeclared` names, on either failure, only the unmatched row's or declaration's template ID and surface (never a canary, recipient ID or body), so the next failure says which message it was.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -40825,7 +40825,8 @@
     "tests/e2e/j4.ts",
     "tests/e2e/j4_outage.spec.ts",
     "app/messaging/src/portal_notice.rs",
-    "app/server/src/homeowner_portal.rs"
+    "app/server/src/homeowner_portal.rs",
+    "tests/e2e/sentinel_inventory.ts"
    ],
    "reads": [
     "docs/test-design.md",
@@ -40835,11 +40836,12 @@
    "tests": [],
    "decisions": [
     "D-6333",
-    "D-6755"
+    "D-6755",
+    "D-7248"
    ],
    "cites": [],
    "budget": {
-    "files": 6,
+    "files": 7,
     "lines": 450,
     "context_pct": 21
    },
