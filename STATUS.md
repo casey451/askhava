@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T02:32:00Z by runner 1f22373a8dc2 (actions).
+Updated 2026-12-14T02:49:10Z by runner a0802818c042 (actions).
 
-**Building: T236 in progress since 01:36Z; 877 of 983 done; week 36% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T236 in progress since 01:36Z; 878 of 983 done; week 36% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 877 of 983 build tasks (owner gates not counted)
+- **Tasks done:** 878 of 983 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T236 claimed 01:36Z, lease until 05:31Z
 - **Week:** 36% used, 122.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:30Z, 1 min before this update
+- **Last run:** 02:32Z, 16 min before this update
 - **Keeper:** last ran 00:44Z, next wake 06:24Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-14T02:32:00Z by runner 1f22373a8dc2 (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T511 (since 2026-12-13T16:46:04Z, no attempt used; a plan change fixes it): T511: measures 70% of the context window, over its 65% limit; T511: dependency T499 is DONE but its owned file scripts/check_doc_compaction.py is not on main; T511: dependency T499 is DONE but its owned file tests/test_check_doc_compaction.py is not on main
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 17 problem(s) on tasks still to run (+95 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+93 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -27,7 +27,7 @@ Updated 2026-12-14T02:32:00Z by runner 1f22373a8dc2 (actions).
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 1 | 2 min | 20:05Z | PLAN GAP: outside ownership: app/server/tests/sentinel.rs, tests/integration/tests/prop_prompt_injection.rs, tests/integ |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | BLOCKED | 3 | 24 min | 19:49Z |  |
 | T551 | docs/brains guides compacted, part 2: legal, operator, payme | done | 2 | 57 min | 19:45Z | review_missing on cb08999bd137 (D-3728): not proven reviewed or worker-made / (b) 69a3c19327be T551: map: no --worker-ag |
-| T628 | Crate notes compacted: server (D-3856) | MERGE_PENDING | 2 | 63 min | 18:59Z | Reviewer after the findings round (head 5002636ac5e700c68db10f8294a5bb476219b57c) ended FINDINGS: / 1. app/server/NOTES. |
+| T628 | Crate notes compacted: server (D-3856) | done | 2 | 63 min | 18:59Z | Reviewer after the findings round (head 5002636ac5e700c68db10f8294a5bb476219b57c) ended FINDINGS: / 1. app/server/NOTES. |
 | T513 | docs/brains guides compacted, part 1: README, accessibility, | QUEUED | 2 | 22 min | 18:55Z |  |
 | T552 | docs/for-casey-review.md: settled items archived after the l | done | 3 | 43 min | 18:30Z | PLAN GAP: docs/for-casey-review.md:3795 (cited by kit/prompts/T237.md:100, kit/prompts/T578.md:9 and :69, kit/tasks.json |
 | T977 | Web chat: registered opaque attribution only (W07) | done | 2 | 64 min | 17:50Z | Ci: failure; E2e: failure / E2e failed at step: The late journeys, each on its own new database and clock (scripts/e2e_l |
@@ -56,7 +56,7 @@ Updated 2026-12-14T02:32:00Z by runner 1f22373a8dc2 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 491 of 736 (66.7%) · partial 238 · unstarted 7
-**Tasks merged (throughput only):** 877 of 983
+**Tasks merged (throughput only):** 878 of 983
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 10 of 121 done
+- stage 6: 11 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 1 of 2 done
 - stage kit: 14 of 15 done
