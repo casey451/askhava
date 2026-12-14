@@ -44311,6 +44311,11 @@
      "at": "2026-12-14T16:09:10Z",
      "attempt": 1,
      "note": "build; done: ai_turn, dispatcher hand-off, route turn, ai_client, ai_wiring 10 tests; next: fmt/clippy, regressions, docs; tests: ai_wiring 10 pass; turns: 75"
+    },
+    {
+     "at": "2026-12-14T16:40:37Z",
+     "attempt": 1,
+     "note": "hand-in; done: 2 commits, prehandin green, ally skipped (Ci runs it); next: none; tests: ai_wiring 10 pass, route/intake regressions pass; turns: 100"
     }
    ]
   },
@@ -178480,7 +178485,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T16:39:24Z",
+ "updated_at": "2026-12-14T16:40:37Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -178578,7 +178583,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "844610fdbb1ff34c93e422e47295cb4013b18bdf",
+ "runner_sha": "8a9fe1e148bbece76297414c1c065f88ba0723c5",
  "starter": "actions",
  "smoke_runs": [
   {
