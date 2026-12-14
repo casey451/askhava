@@ -39,7 +39,7 @@ import trace_spec  # sibling script, imported after its folder is on the path
 
 TASKS_FILE = Path("kit/tasks.json")
 TEST_DESIGN = Path("docs/test-design.md")
-TASK_ID = re.compile(r"^T\d{3}$")
+TASK_ID = re.compile(r"^T\d{3,4}$")
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 TD_ROW = re.compile(r"^\| (?P<id>TD-[A-Z0-9]+-\d{2}) \|")
 DECISION_ID = re.compile(r"^D-\d{3,}$")
@@ -222,6 +222,9 @@ MAX_CLEANUP_CONTEXT_PCT = 65
 # measured budgets are history, stored honestly under a limit of their own rather than trimmed (D-1036).
 # T170 finished (October 30) reading the whole brief at 51% of the window; its record is history too (D-1350).
 CONTEXT_LIMIT_HISTORY = frozenset({"T005", "T006", "T007", "T170"})
+# T511 owns docs/test-design.md (about 514 KB) and compacts it in place, so the whole file counts (about 65%
+# alone, 70% with its prompt and read); it alone may use the history limit (PF-GROK-4).
+CONTEXT_LIMIT_WHOLE_DOC = frozenset({"T511"})
 MAX_HISTORY_CONTEXT_PCT = 75
 MAX_REQUIREMENTS = 12  # was 25 (D-119)
 MAX_TESTS = 6
@@ -240,7 +243,7 @@ E2E_HARNESS = (".github/workflows/a11y.yml", "tests/e2e/playwright.config.ts")
 MIGRATION = re.compile(r"^migrations/(?P<number>\d{4})_[a-z0-9_]+\.sql$")
 TD_RANGE = re.compile(r"(TD-[A-Z0-9]+-)(\d{2}) to TD-[A-Z0-9]+-(\d{2})")
 TD_TOKEN = re.compile(r"TD-[A-Z0-9]+-\d{2}")
-MUTANT_OVERRIDE = re.compile(r"killed by (?P<td>TD-[A-Z0-9]+-\d{2}), owned by (?P<task>T\d{3})")
+MUTANT_OVERRIDE = re.compile(r"killed by (?P<td>TD-[A-Z0-9]+-\d{2}), owned by (?P<task>T\d{3,4})(?!\d)")
 
 REQUIRED_KEYS: dict[str, type | tuple[type, ...]] = {
     "id": str,
@@ -456,7 +459,7 @@ def check_models(task: Task, models: Models = Models()) -> list[str]:
 
 def context_limit(task: Task) -> int:
     """The most of the context window a task may fill, by type (D-1036)."""
-    if task["id"] in CONTEXT_LIMIT_HISTORY:
+    if task["id"] in CONTEXT_LIMIT_HISTORY or task["id"] in CONTEXT_LIMIT_WHOLE_DOC:
         return MAX_HISTORY_CONTEXT_PCT
     return {"harness": MAX_HARNESS_CONTEXT_PCT, "cleanup": MAX_CLEANUP_CONTEXT_PCT}.get(task["type"], MAX_CONTEXT_PCT)
 

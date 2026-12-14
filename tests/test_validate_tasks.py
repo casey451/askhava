@@ -962,3 +962,30 @@ def test_war_games_gate_sits_between_the_account_checkpoint_and_finished(tmp_pat
     task(tasks, "T006")["deps"] = ["T005"]
     task(tasks, "T013")["deps"] = ["T002"]
     assert_error(errors_for(tmp_path, tasks), "gate finished must come after gate war-games-go")
+
+
+def test_four_digit_task_ids_are_accepted_and_run_after_t999() -> None:
+    """Task IDs are T plus three or four digits: T1000 is valid and runs after T999; T10000 and T12 are refused."""
+    assert vt.TASK_ID.match("T001") and vt.TASK_ID.match("T999") and vt.TASK_ID.match("T1000")
+    assert vt.TASK_ID.match("T10000") is None and vt.TASK_ID.match("T12") is None
+    assert vt.check_identity(make_task("T1000", "later-fix")) == []
+    assert_error(vt.check_identity(make_task("T10000", "too-wide")), "id must look like T001")
+    assert_error(vt.check_identity(make_task("T12", "too-short")), "id must look like T001")
+    order = vt.serial_order([make_task("T999", "first"), make_task("T1000", "second", deps=["T999"])])
+    assert [t["id"] for t in order] == ["T999", "T1000"]
+
+
+def test_mutant_override_reads_the_whole_four_digit_owner() -> None:
+    """MUTANT_OVERRIDE never reads T100 out of T1000, and refuses T10000 and T12."""
+    row = "flip it (killed by TD-TST-02, owned by {})"
+    assert vt.MUTANT_OVERRIDE.search(row.format("T001")).group("task") == "T001"
+    assert vt.MUTANT_OVERRIDE.search(row.format("T1000")).group("task") == "T1000"
+    assert vt.MUTANT_OVERRIDE.search(row.format("T10000")) is None
+    assert vt.MUTANT_OVERRIDE.search(row.format("T12")) is None
+
+
+def test_t511_whole_document_cleanup_has_its_own_named_limit() -> None:
+    """T511 owns docs/test-design.md and rewrites it in place, so the whole file counts; only it may store up to 75."""
+    assert vt.CONTEXT_LIMIT_WHOLE_DOC == {"T511"}
+    assert vt.context_limit(make_task("T511", "test-design-preambles", type="cleanup")) == vt.MAX_HISTORY_CONTEXT_PCT == 75
+    assert vt.context_limit(make_task("T126", "stage-cleanup", type="cleanup")) == vt.MAX_CLEANUP_CONTEXT_PCT == 65
