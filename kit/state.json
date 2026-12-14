@@ -44283,7 +44283,7 @@
     "T976",
     "T977"
    ],
-   "status": "IN_PROGRESS",
+   "status": "QUEUED",
    "attempts": 0,
    "slug": "ai-intake-wiring",
    "type": "build",
@@ -44326,6 +44326,14 @@
      "at": "2026-12-14T16:45:59Z",
      "attempt": 1,
      "note": "reviewing T299 diff; code read done, running ai_wiring tests"
+    }
+   ],
+   "stale_leases": [
+    {
+     "task": "T299",
+     "session": "actions-49324773343",
+     "expires": "2026-12-14T19:45:59Z",
+     "lane": "2"
     }
    ]
   },
@@ -178510,7 +178518,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T16:45:59Z",
+ "updated_at": "2026-12-14T17:41:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -178608,7 +178616,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "8a9fe1e148bbece76297414c1c065f88ba0723c5",
+ "runner_sha": "497e74938ea823c8169964011754f91a2defbac8",
  "starter": "actions",
  "smoke_runs": [
   {
