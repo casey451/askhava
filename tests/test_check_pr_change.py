@@ -443,3 +443,18 @@ def test_trim_crate_from_module_only_and_from_owned_paths_only(tmp_path: Path, m
     ):
         monkeypatch.setattr(cc, "task_for_branch", lambda *_a, task=task: task)
         assert trim_run(root) == 1
+
+
+def test_four_digit_task_branch_gets_the_task_path_check(tmp_path: Path, monkeypatch) -> None:
+    """claude/task/T1000-x is a task branch and keeps the path check; T10000 and T12 are not task ids."""
+    monkeypatch.setattr(cc, "BASE", [])
+    assert cc.TASK_BRANCH.match("claude/task/T999-fix").group("id") == "T999"
+    assert cc.TASK_BRANCH.match("claude/task/T1000-fix").group("id") == "T1000"
+    assert cc.TASK_BRANCH.match("claude/task/T10000-fix") is None
+    assert cc.TASK_BRANCH.match("claude/task/T12-fix") is None
+    (tmp_path / "kit").mkdir()
+    graph = {**TASKS, "tasks": [*TASKS["tasks"], {"id": "T1000", "type": "docs", "owns": ["docs/sources.md"], "deps": []}]}
+    (tmp_path / "kit/tasks.json").write_text(json.dumps(graph), encoding="utf-8")
+    assert cc.task_paths_check(tmp_path, "claude/task/T1000-fix", ["docs/sources.md"]) == []
+    assert any("runner/x.py" in p for p in cc.task_paths_check(tmp_path, "claude/task/T1000-fix", ["runner/x.py"]))
+    assert cc.task_for_branch(tmp_path, "claude/task/T1000-fix")["id"] == "T1000"

@@ -54,9 +54,9 @@ QUOTED_PATH = re.compile(r"\"(/[^\"\s]*)\"")
 NOT_PAGES = re.compile(r"\[\s*\"(/[^\"]*)\",")
 OUTSIDE = re.compile(r"stand[-_ ]in|\bstripe\b|\btwilio\b", re.IGNORECASE)
 REGISTRY = re.compile(r"\b(PAGE_STATES|PAGE_ENTRIES|NOT_PAGES)\b|page_states\.ts")
-DECLINES = re.compile(r"\badds (none|no)\b|\bis T\d{3}'s\b")
+DECLINES = re.compile(r"\badds (none|no)\b|\bis T\d{3,4}'s\b")
 SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z(`])")
-TASK_ID = re.compile(r"^T\d{3}$")
+TASK_ID = re.compile(r"^T\d{3,4}$")
 
 
 @dataclass

@@ -248,9 +248,11 @@ fn deferred_list(file: &Value) -> Vec<Deferred> {
     entries.iter().map(entry).collect()
 }
 
-/// A task ID: `T` and three digits.
+/// A task ID: `T` and three or four digits.
 fn is_task_id(owner: &str) -> bool {
-    owner.len() == 4 && owner.starts_with('T') && owner[1..].chars().all(|c| c.is_ascii_digit())
+    matches!(owner.len(), 4 | 5)
+        && owner.starts_with('T')
+        && owner[1..].chars().all(|c| c.is_ascii_digit())
 }
 
 /// TD-OPS-36's verdict: the problems (a queued kind with neither handler nor entry, an entry
@@ -537,4 +539,11 @@ async fn td_ops_37_checks_at_once_raise_one_alert(pool: PgPool) {
     }
     let raised = alerts(&pool).await;
     assert_eq!(raised.len(), 1, "one alert from checks at once: {raised:?}");
+}
+
+/// TD-OPS-36: a deferred entry's owner is T and three or four digits.
+#[test]
+fn td_ops_36_a_deferred_owner_is_t_and_three_or_four_digits() {
+    assert!(is_task_id("T999") && is_task_id("T1000"));
+    assert!(!is_task_id("T10000") && !is_task_id("T12") && !is_task_id("X1000"));
 }
