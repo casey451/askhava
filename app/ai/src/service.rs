@@ -1,15 +1,13 @@
 //! One AI call from request to record (AI-001, AI-006, AI-021, AI-023, AI-024, AI-025).
 //!
-//! [`read_intake`] makes no call for a web-chat session before its phone code is verified, and
-//! none past the daily cap (which alerts once a day) (AI-021). Otherwise it builds the request
-//! (the versioned instruction, the scrubbed text inside `<homeowner_message>`, the schema in
-//! `output_config`, the model setting, no tools: AI-006, AI-015, AI-022, AI-024, AI-025), sends
-//! it with the AI-023 timeout and retries, uses the reply only on an `end_turn` stop with one
-//! schema-valid text block (AI-005), and records the call with the model ID, instruction version
-//! and request ID (AI-024). Every other ending returns [`AiOff::CallEnded`], and a key or spend
-//! error raises an owner alert (AI-023). A reading is stored without text in `ai.reading` and
-//! streamed off-database with the call record (AI-013). No transaction is open during the network
-//! call (R11). The AI-008 gate in front of it is `switch::read_intake`.
+//! [`call`] builds the request (the versioned instruction, the first 1,600 scrubbed characters in
+//! `<homeowner_message>`, the schema in `output_config`, the model setting, no tools: AI-006,
+//! AI-015, AI-022, AI-024, AI-025, AI-028), sends it with the AI-023 timeout and retries, uses
+//! the reply only on an `end_turn` stop with one schema-valid text block (AI-005); [`record`]
+//! stores the model ID, instruction version and request ID (AI-024), a key or spend alert once a
+//! day (AI-023) and the text-free reading (AI-013). Every other ending is [`AiOff::CallEnded`].
+//! The app's entry is `budget::read_scoped` (AI-028, AI-029); [`read_intake`] on a held
+//! connection is for tests, admitted under the daily cap only (AI-021, D-7244).
 
 use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
