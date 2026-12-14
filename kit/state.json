@@ -156095,7 +156095,7 @@
     "T126",
     "T236"
    ],
-   "status": "IN_PROGRESS",
+   "status": "QUEUED",
    "attempts": 0,
    "slug": "owner-ai-terms-date",
    "type": "harness",
@@ -156133,6 +156133,14 @@
      "at": "2026-12-14T14:49:11Z",
      "attempt": 1,
      "note": "T985 review: diff read, running owned tests"
+    }
+   ],
+   "stale_leases": [
+    {
+     "task": "T985",
+     "session": "actions-49296823285",
+     "expires": "2026-12-14T17:49:11Z",
+     "lane": "3"
     }
    ]
   },
@@ -178469,7 +178477,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T15:46:30Z",
+ "updated_at": "2026-12-14T15:50:09Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -178567,7 +178575,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "9899f83c6b3ea427b791e30c5dd37aae8f4916cd",
+ "runner_sha": "497e74938ea823c8169964011754f91a2defbac8",
  "starter": "actions",
  "smoke_runs": [
   {

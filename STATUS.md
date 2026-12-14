@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-14T15:46:30Z by runner 9899f83c6b3e (actions).
+Updated 2026-12-14T15:50:09Z by runner 497e74938ea8 (actions).
 
-**Building: T985 in progress since 14:14Z; 881 of 986 done; week 41% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 13:18Z; 881 of 986 done; week 41% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 986 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 3: T985 claimed 14:14Z, lease until 17:49Z
+- **Lane:** idle since 13:18Z (no task in progress)
 - **Week:** 41% used, 112.9M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:24Z, 22 min before this update
+- **Last run:** 15:47Z, 2 min before this update
 - **Keeper:** last ran 14:33Z, next wake 17:15Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-14T15:46:30Z by runner 9899f83c6b3e (actions).
 - PLAN GAP T299 (since 2026-12-14T14:04:47Z, no attempt used; a plan change fixes it): T299: measures 61% of the context window, over its 45% limit
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+98 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+98 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -50,7 +50,7 @@ Updated 2026-12-14T15:46:30Z by runner 9899f83c6b3e (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 491 of 736 (66.7%) · partial 240 · unstarted 5
-**Tasks merged (throughput only):** 881 of 984
+**Tasks merged (throughput only):** 881 of 986
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -94,7 +94,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T985 (lease until 2026-12-14T17:49:11Z)
 
 ## Last usage reading
 - {"task": "T236", "at": "2026-12-14T12:08:37Z", "output_tokens": 27924, "cache_read_input_tokens": 3116497, "input_tokens": 142, "cache_creation_input_tokens": 213405}
