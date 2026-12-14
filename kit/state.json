@@ -34653,6 +34653,11 @@
      "at": "2026-12-14T05:40:24Z",
      "attempt": 3,
      "note": "build; done: ai budget.rs, migration 0229, admission, scope columns; next: intake read_message, tests; tests: askhava-ai 39 pass; turns: 40"
+    },
+    {
+     "at": "2026-12-14T05:46:33Z",
+     "attempt": 3,
+     "note": "tests; done: ai budget + intake read_message + tests green (ai 45, ai_budget 7); next: settings keys, .sqlx, docs, checks; tests: pass; turns: 60"
     }
    ],
    "wip_claim": {
@@ -177934,7 +177939,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T05:40:24Z",
+ "updated_at": "2026-12-14T05:46:33Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -178032,7 +178037,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "44c989984f1cda9ed9b5d94a639e93889802b4f2",
+ "runner_sha": "eb507a02915dbe8497b56dd653d1ae4953fc4859",
  "starter": "actions",
  "smoke_runs": [
   {
