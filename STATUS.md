@@ -1,18 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-14T22:11:51Z by runner d415ac91dc89 (actions).
+Updated 2026-12-14T22:12:32Z by runner d415ac91dc89 (actions).
 
 **Building: T394 in progress since 21:36Z; 881 of 987 done; week 45% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T394 claimed 21:36Z, lease until 01:11Z; lane 2: T985 claimed 21:28Z, lease until 01:00Z; lane 3: T685 claimed 21:27Z, lease until 01:10Z; lane 4: T299 claimed 21:24Z, lease until 01:06Z
+- **Lane:** lane 1: T394 claimed 21:36Z, lease until 01:11Z; lane 2: T985 claimed 21:28Z, lease until 01:00Z; lane 4: T299 claimed 21:24Z, lease until 01:06Z
 - **Week:** 45% used, 100.8M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 22:11Z, 0 min before this update
 - **Keeper:** last ran 20:11Z, next wake 21:33Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
+- BLOCKED T685: over budget: Budget stop after the fix round. Reviewer finding (BIZ-051: monthly missed-cards email reached businesses that left) was fixed in d415ac91dc: missed_cards_email_on now false for status removed, set_missed_cards_email refuses a left business, new test td_biz_57_a_business_that_left_last_month_gets_none, D-7263, regenerated two .sqlx queries. Only cargo fmt --check and cargo check -p askhava-businesses ran on the fix. Still to run: cargo clippy --workspace --all-targets -- -D warnings; cargo test -p askhava-businesses and -p askhava-picks; cargo test -p askhava-integration --test missed_cards_em; split the task or fix the plan, then run `python3 -m runner --requeue T685 --plan-fix D-### --reason "..."` (D-6028)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
@@ -21,6 +22,7 @@ Updated 2026-12-14T22:11:51Z by runner d415ac91dc89 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T685 | businesses, quotes and picks: the monthly missed-cards email | BLOCKED | 1 | 43 min | 22:11Z | Budget stop after the fix round. Reviewer finding (BIZ-051: monthly missed-cards email reached businesses that left) was |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 1 | 68 min | 20:09Z | PLAN GAP: outside ownership: tests/security/tests/startup_and_supply.rs / Runner smoke on 0bb882464f8e red: td_sec_05_ev |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 1 | 38 min | 18:21Z | T299 worker stopped at budget: stop. Commits 78963abc4b (work) and 8a274907dd (pii sentinel fix) on claude/task/T299-ai- |
 | T236 | AI-call budgets per conversation and per job, and no AI call | done | 4 | 104 min | 12:08Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
@@ -81,8 +83,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T394 (lease until 2026-12-15T01:11:40Z)
 - lane 2: T985 (lease until 2026-12-15T01:00:29Z)
-- lane 3: T685 (lease until 2026-12-15T01:10:32Z)
 - lane 4: T299 (lease until 2026-12-15T01:06:28Z)
 
 ## Last usage reading
-- {"task": "T394", "at": "2026-12-14T20:09:17Z", "cache_read_input_tokens": 7977522, "cache_creation_input_tokens": 268933, "input_tokens": 174, "output_tokens": 74246}
+- {"task": "T685", "at": "2026-12-14T22:11:20Z", "input_tokens": 247, "cache_read_input_tokens": 10781729, "cache_creation_input_tokens": 232174, "output_tokens": 58304}
