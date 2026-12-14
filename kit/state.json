@@ -61537,7 +61537,13 @@
     7282,
     7283
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-14T21:39:37Z",
+     "attempt": 2,
+     "note": "reading; done: read prompt and ai crate; next: write writing.rs, schema, stand-in; tests: not run; turns: 20"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: tests/security/tests/startup_and_supply.rs\nRunner smoke on 0bb882464f8e red: td_sec_05_every_route_input_refuses_unknown_fields: app/ai/src/writing.rs writing_schema and text_from_reply (serde_json::from_str, lines 175 and 234) are not in CLASSIFIED. Fix: add rows `ai-output ai/src/writing.rs text_from_reply` and `embedded ai/src/writing.rs writing_schema` next to the schemas.rs rows (startup_and_supply.rs:61,64), with a decisions.md entry. File is owned by T121; T394 scope and shared paths do not include it. Reviewer confirmed with evidence.; the last pre-hand-in gate before it: runner smoke red on 0bb882464f8e (bash scripts/smoke.sh, D-3530):\n\ntest result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.67s\n\n     Running tests/startup_and_supply.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/startup_and_supply-1261cbd890a23941)\n\nrunning 6 tests\ntest td_sec_05_wrong_keys_and_accounts_stop_startup ... ok\ntest td_sec_05_planted_strict_inputs_pass_the_scan ... ok\ntest td_sec_05_planted_loose_inputs_fail_the_scan ... ok\ntest td_sec_24_supply_chain_steps_are_present_and_fail_on_a_gap ... ok\ntest td_sec_24_every_workflow_action_and_image_is_pinned ... ok\ntest td_sec_05_every_route_input_refuses_unknown_fields ... FAILED\n\nfailures:\n\n---- td_sec_05_every_route_input_refuses_unknown_fields stdout ----\n\nthread 'td_sec_05_every_route_input_refuses_unknown_fields' (194244) panicked at tests/security/tests/startup_and_supply.rs:784:5:\nassertion `left == right` failed\n  left: [\"app/ai/src/writing.rs writing_schema: F2/F4/F5 site not in CLASSIFIED\", \"app/ai/src/writing.rs text_from_reply: F2/F4/F5 site not in CLASSIFIED\"]\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_sec_05_every_route_input_refuses_unknown_fields\n\ntest result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.19s\n\nerror: test failed, to rerun pass `-p askhava-security --test startup_and_supply`\nre-queued after plan fix D-7284: D-7284 (#2121, cc3fd21): T394 retries fresh on the regenerated RUNNER_PUSH_TOKEN",
    "history": [
@@ -178635,7 +178641,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T21:38:23Z",
+ "updated_at": "2026-12-14T21:39:37Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
