@@ -108472,6 +108472,11 @@
      "at": "2026-12-15T05:10:01Z",
      "attempt": 3,
      "note": "diagnose; done: Ally red is a j4.ts:368 race (stripe-down timer read unpolled after \"sent\"), same T685 code passed Ally at af0d2bf; next: run own tests, prehandin; tests: not run; turns: 9"
+    },
+    {
+     "at": "2026-12-15T05:37:37Z",
+     "attempt": 3,
+     "note": "hand-in; done: own tests 7/7 pass, prehandin green, --ally skipped (timeout); Ally red is an untouched j4.ts:368 race; next: report; tests: 7 pass 0 fail; turns: 24"
     }
    ],
    "stale_leases": [
@@ -179200,7 +179205,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T05:10:01Z",
+ "updated_at": "2026-12-15T05:37:37Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
