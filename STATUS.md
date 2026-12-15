@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T02:11:17Z by runner 08590cbdbf1a (manual).
+Updated 2026-12-15T02:12:00Z by runner 08590cbdbf1a (actions).
 
-**Building: T685 in progress since 00:25Z; 881 of 987 done; week 59% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T685 in progress since 00:25Z; 882 of 987 done; week 59% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 881 of 987 build tasks (owner gates not counted)
+- **Tasks done:** 882 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 4: T685 claimed 00:25Z, lease until 05:00Z
 - **Week:** 59% used, 84.8M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:05Z, 5 min before this update
+- **Last run:** 02:11Z, 0 min before this update
 - **Keeper:** last ran 02:05Z, next wake 05:03Z
 
 ## Needs attention
@@ -26,7 +26,7 @@ Previous findings 1-3 verified fixed. Worker report: ai_wiring 11 pass, prehandi
 |---|---|---|---|---|---|---|
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | MERGE_PENDING | 4 | 94 min | 02:02Z | Reviewer 2 on head cfa76cfad0ad5e1e48ec0e94ff077298bf53bdc2: app/ai/src/writing.rs:274 (text_from_reply) and :359-360 (c |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 3 | 83 min | 01:43Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
-| T985 | AI readiness: reject future commercial-terms evidence (O05) | MERGE_PENDING | 1 | 76 min | 01:04Z |  |
+| T985 | AI readiness: reject future commercial-terms evidence (O05) | done | 1 | 76 min | 01:04Z |  |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 3 | 55 min | 23:36Z |  |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | QUEUED | 2 | 52 min | 22:29Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 2 | 55 min | 22:19Z |  |
@@ -45,7 +45,7 @@ Previous findings 1-3 verified fixed. Worker report: ai_wiring 11 pass, prehandi
 ## Progress (requirements verified)
 
 **Requirements verified:** 489 of 736 (66.4%) · partial 242 · unstarted 5
-**Tasks merged (throughput only):** 881 of 987
+**Tasks merged (throughput only):** 882 of 987
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -82,7 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 13 of 123 done
+- stage 6: 14 of 123 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 2 of 4 done
 - stage kit: 14 of 15 done

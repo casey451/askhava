@@ -61780,7 +61780,7 @@
      "plan_now": "1f1e519940537841ac34eae6b3fd99f3c2e4b48f8c04909715557f363acdeb5d"
     }
    ],
-   "reviewed_sha": "d9c5b2dbd065ad9a6bc638c825e85c5314d478a3",
+   "reviewed_sha": "c3a5ee3348c90465f4da1a3e033a8630dff3bdac",
    "review_lease": {
     "task": "T394",
     "session": "actions-49427580189",
@@ -61792,7 +61792,22 @@
     "enabled": true,
     "why": "auto-merge on #2128 (gh pr merge)",
     "head": "d9c5b2dbd065ad9a6bc638c825e85c5314d478a3"
-   }
+   },
+   "merge_turn_since": "2026-12-15T02:11:51Z",
+   "update_merges": [
+    {
+     "from": "d9c5b2dbd065ad9a6bc638c825e85c5314d478a3",
+     "to": "c3a5ee3348c90465f4da1a3e033a8630dff3bdac",
+     "main": "1910952311ddb653b1490d954be8fa4c5a3ce6d1",
+     "how": "runner",
+     "checks": {
+      "Twin": "success"
+     },
+     "at": "2026-12-15T02:11:51Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T395",
@@ -156489,7 +156504,7 @@
     "T126",
     "T236"
    ],
-   "status": "MERGE_PENDING",
+   "status": "DONE",
    "attempts": 0,
    "slug": "owner-ai-terms-date",
    "type": "harness",
@@ -156556,13 +156571,58 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 64,
      "head_sha": "3dbefefd88a6f4cbfd8b3d6d8f8a74c9f7346da1",
-     "pr": null,
-     "checks": null,
+     "pr": 2127,
+     "checks": [
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-14T23:47:52Z",
      "ended_at": "2026-12-15T01:04:40Z",
-     "result": "MERGE_PENDING",
+     "result": "done",
      "usage": {
       "worker": {
        "tokens": 1911623,
@@ -156598,7 +156658,21 @@
    ],
    "update_waiting_since": null,
    "update_push_failures": null,
-   "merge_turn_since": "2026-12-15T01:57:15Z"
+   "merge_turn_since": "2026-12-15T01:57:15Z",
+   "merged_sha": "1910952311ddb653b1490d954be8fa4c5a3ce6d1",
+   "merged_at": "2026-12-15T02:11:53Z",
+   "files": [
+    ".sqlx/query-8b82d592fb53195723d93590e1055d8ddf90f415cc29d699238584e49145a1a6.json",
+    ".sqlx/query-acaecac0da51837ebf017a587bcd94cf1aa20e21d251715df8557c21079d492c.json",
+    "app/ai/NOTES.md",
+    "app/ai/src/checklist.rs",
+    "app/ai/src/switch.rs",
+    "app/portals/NOTES.md",
+    "app/portals/src/owner_ai_switch.rs",
+    "docs/decisions.md",
+    "tests/integration/tests/ai_zero_retention.rs",
+    "tests/integration/tests/owner_o05_future_terms.rs"
+   ]
   },
   {
    "id": "T986",
@@ -178995,7 +179069,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T02:11:17Z",
+ "updated_at": "2026-12-15T02:12:00Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -179094,7 +179168,7 @@
   ]
  },
  "runner_sha": "08590cbdbf1a028775b2965218029d3b19bf9478",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "7312ab24ae61238239886ed5f11a2b1aa20b55d6",
