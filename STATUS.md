@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-15T02:50:09Z by runner 1910952311dd (actions).
+Updated 2026-12-15T03:17:24Z by runner 07a174630b73 (manual).
 
 **Idle since 02:39Z; 882 of 987 done; week 61% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,10 @@ Updated 2026-12-15T02:50:09Z by runner 1910952311dd (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 02:39Z (no task in progress)
 - **Week:** 61% used, 84.8M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:49Z, 0 min before this update
+- **Last run:** 02:50Z, 26 min before this update
 - **Keeper:** last ran 02:50Z, next wake 03:10Z
 
 ## Needs attention
-- BLOCKED T299: Reviewer 2 (head f5ad6071a75eca12733760d4b07b5fe879fb0d20) FINDINGS:
-F1 (correctness, INT-005): after a 911 hold the trade step can be lost, against D-7274. D-7274 and app/intake/NOTES.md say a backstop after the hold asks the bank trade_ask; true only if SAFE arrives within 30 s because the backstop runs once. Case: ZIP text reaches step 5 with no trade read and is handed off; before the turn applies a 911 text sets the hold; the turn returns None and purges; the backstop runs at ~30 s during the hold, ai_answer returns None, the task finishes, marker stays unclaimed. After SAFE, reply_step (order_dispatch.rs:830) calls ask_open_again -> open_question_again (:2094-2097); with no trade and asked(TRADE_ASK)==0 it returns nothing, so the step is lost. Second case: trade_ask already asked once and SAFE within 30 s gives the question twice (SAFE re-sends, backstop ask_trade sends again). Smaller gap: ai_answer's early return during the hold skips request_wait::schedule that reply_step calls on a hold (:824-826). No test sends SAFE after the hold. Fixes: backstop returns a retry error or re-enqueues while waiting_safe; or open_question_again treats an unclaimed ai_turn marker like an asked trade_ask. Needs a test (hold, backstop during hold, SAFE, exactly one trade_ask) and D-7274 prose change.
-Previous findings 1-3 verified fixed. Worker report: ai_wiring 11 pass, prehandin green.
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
