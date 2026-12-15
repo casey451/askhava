@@ -44285,7 +44285,7 @@
     "T976",
     "T977"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 4,
    "slug": "ai-intake-wiring",
    "type": "build",
@@ -44339,8 +44339,8 @@
      "lane": "2"
     }
    ],
-   "reason": "Reviewer (head 8e4902c8b52bf5e924b9288951507ccbfcd3d103) FINDINGS:\nF1: D-7288's fix is missing. app/intake/src/order_dispatch.rs:868-870 and app/intake/src/ai_turn.rs:358-362, :2093-2096: ai_answer returns Ok(None) on place.waiting_safe without request_wait::schedule (reply_step does, :824-826); backstop run_ai_turn_at returns Ok(()) so the task is never re-run; after SAFE open_question_again sends nothing when asked(TRADE_ASK)==0 and ignores the unclaimed ai_turn.<inbox> marker. Reproduced: held=0 safe_rows=1 tasks=1 after_safe=0 (no trade question after SAFE). Needed: held turn/backstop leaves the step pending and schedules the wait; after SAFE exactly one trade_ask whichever of SAFE path and backstop runs first; ai_wiring.rs gains both cases (also trade_ask asked once, hand-off, hold, SAFE within 30 s must not duplicate).\nF2: app/intake/NOTES.md:540 says a backstop after the hold then asks the bank trade_ask; D-7288 (4) requires correcting it once F1 is fixed.\nTests td_ai_24_a_911_hold_before_the_turn/backstop_queues_nothing (ai_wiring.rs:603, :631) never send SAFE.\nMinor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds no client and logs nothing.",
-   "last_failure": "Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS:\n1. app/intake/src/order_dispatch.rs:219-244 ai_answer runs step 5 in a new transaction without the guard reply_step uses (place.waiting_safe || !may_queue(tx, conversation, TextKind::Request)); other out-of-webhook entries (ask_open_again :1259, entry :1484, timer_next :3393) check it. A 911 hold set between hand-off and backstop/turn still gets trade_ask queued (INT-005). Fix: add the guard after the lock, leave marker unclaimed or claim with nothing sent; add a test with a hold set before the backstop runs.\n2. tests/integration/tests/ai_wiring.rs:324-333 td_ai_24_no_call_before_consent_or_area_check tests only the out-of-area ZIP; add the consent-not-sent case or rename/doc it.\n3. tests/integration/tests/ai_wiring.rs:480-507 TD-AI-25 text-turn case checks only a phone; add a stated fake name and assert it is in neither log nor request body.\nMinor: main.rs ai.map_or(app.clone(), ...) clones needlessly.\nWorker also did not run prehandin --ally (budget stop); e2e/ally hand-in suites unavailable.\nre-queued after plan fix D-7285: D-7285 (#2125, 08590cb): Fable ruling, fresh attempt with caps 26M tokens / 160 turns and points a-f\nre-queued after plan fix D-7288: D-7288 (#2129, 07a1746): resume WIP a3 f5ad607, fix review F1 only",
+   "reason": null,
+   "last_failure": "Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS:\n1. app/intake/src/order_dispatch.rs:219-244 ai_answer runs step 5 in a new transaction without the guard reply_step uses (place.waiting_safe || !may_queue(tx, conversation, TextKind::Request)); other out-of-webhook entries (ask_open_again :1259, entry :1484, timer_next :3393) check it. A 911 hold set between hand-off and backstop/turn still gets trade_ask queued (INT-005). Fix: add the guard after the lock, leave marker unclaimed or claim with nothing sent; add a test with a hold set before the backstop runs.\n2. tests/integration/tests/ai_wiring.rs:324-333 td_ai_24_no_call_before_consent_or_area_check tests only the out-of-area ZIP; add the consent-not-sent case or rename/doc it.\n3. tests/integration/tests/ai_wiring.rs:480-507 TD-AI-25 text-turn case checks only a phone; add a stated fake name and assert it is in neither log nor request body.\nMinor: main.rs ai.map_or(app.clone(), ...) clones needlessly.\nWorker also did not run prehandin --ally (budget stop); e2e/ally hand-in suites unavailable.\nre-queued after plan fix D-7285: D-7285 (#2125, 08590cb): Fable ruling, fresh attempt with caps 26M tokens / 160 turns and points a-f\nre-queued after plan fix D-7288: D-7288 (#2129, 07a1746): resume WIP a3 f5ad607, fix review F1 only\nre-queued after plan fix D-7289: D-7289 (#2131): resume WIP a4 8e4902c, make D-7288's hold fix named by content",
    "history": [
     {
      "attempt": 1,
@@ -44479,6 +44479,19 @@
      "plan_head": "07a174630b731f79a132e6aa7aa480cc0282364d",
      "plan_then": "4c9cec303405b00832347a6f4fe113e6e78ffff8a8821a9c4a2660b8db9129d0",
      "plan_now": "7c5e4f0a9bf249a65d0d70b173108dbdceb18568f1c5892545dfc67ccf68bea1"
+    },
+    {
+     "at": "2026-12-15T16:30:26Z",
+     "reason": "D-7289 (#2131): resume WIP a4 8e4902c, make D-7288's hold fix named by content",
+     "by": "manual-193194cb59f4",
+     "was": "Reviewer (head 8e4902c8b52bf5e924b9288951507ccbfcd3d103) FINDINGS:\nF1: D-7288's fix is missing. app/intake/src/order_dispatch.rs:868-870 and app/intake/src/ai_turn.rs:358-362, :2093-2096: ai_answer returns Ok(None) on place.waiting_safe without request_wait::schedule (reply_step does, :824-826); backstop run_ai_turn_at returns Ok(()) so the task is never re-run; after SAFE open_question_again sends nothing when asked(TRADE_ASK)==0 and ignores the unclaimed ai_turn.<inbox> marker. Reproduced: held=0 safe_rows=1 tasks=1 after_safe=0 (no trade question after SAFE). Needed: held turn/backstop leaves the step pending and schedules the wait; after SAFE exactly one trade_ask whichever of SAFE path and backstop runs first; ai_wiring.rs gains both cases (also trade_ask asked once, hand-off, hold, SAFE within 30 s must not duplicate).\nF2: app/intake/NOTES.md:540 says a backstop after the hold then asks the bank trade_ask; D-7288 (4) requires correcting it once F1 is fixed.\nTests td_ai_24_a_911_hold_before_the_turn/backstop_queues_nothing (ai_wiring.rs:603, :631) never send SAFE.\nMinor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds no client and logs nothing.",
+     "attempts": 4,
+     "plan_fix": "D-7289",
+     "plan_since": "2026-12-15T03:21:35Z",
+     "plan_base": "07a174630b731f79a132e6aa7aa480cc0282364d",
+     "plan_head": "5781c5d47b1989e95df675f5fef9049c46243d28",
+     "plan_then": "7c5e4f0a9bf249a65d0d70b173108dbdceb18568f1c5892545dfc67ccf68bea1",
+     "plan_now": "7a6b6559a46f1906b49f27bf1e9333e59bf9159ea7acf04ecb9fbe60921a47a0"
     }
    ],
    "wip_used": true,
@@ -179839,7 +179852,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T14:04:19Z",
+ "updated_at": "2026-12-15T16:30:26Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -179937,7 +179950,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "36aa4281c634ceb5f1be39ee415088502b8b1e3e",
+ "runner_sha": "5781c5d47b1989e95df675f5fef9049c46243d28",
  "starter": "manual",
  "smoke_runs": [
   {

@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-15T14:04:19Z by runner 36aa4281c634 (manual).
+Updated 2026-12-15T16:30:26Z by runner 5781c5d47b19 (manual).
 
 **Idle since 13:27Z; 887 of 987 done; week 70% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,15 +8,11 @@ Updated 2026-12-15T14:04:19Z by runner 36aa4281c634 (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 13:27Z (no task in progress)
 - **Week:** 70% used, 54.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:40Z, 24 min before this update
+- **Last run:** 14:04Z, 2 h 25 min before this update
 - **Keeper:** last ran 13:39Z, next wake 19:19Z
+- **WARNING:** no runner cycle logged for over 90 minutes before this update
 
 ## Needs attention
-- BLOCKED T299: Reviewer (head 8e4902c8b52bf5e924b9288951507ccbfcd3d103) FINDINGS:
-F1: D-7288's fix is missing. app/intake/src/order_dispatch.rs:868-870 and app/intake/src/ai_turn.rs:358-362, :2093-2096: ai_answer returns Ok(None) on place.waiting_safe without request_wait::schedule (reply_step does, :824-826); backstop run_ai_turn_at returns Ok(()) so the task is never re-run; after SAFE open_question_again sends nothing when asked(TRADE_ASK)==0 and ignores the unclaimed ai_turn.<inbox> marker. Reproduced: held=0 safe_rows=1 tasks=1 after_safe=0 (no trade question after SAFE). Needed: held turn/backstop leaves the step pending and schedules the wait; after SAFE exactly one trade_ask whichever of SAFE path and backstop runs first; ai_wiring.rs gains both cases (also trade_ask asked once, hand-off, hold, SAFE within 30 s must not duplicate).
-F2: app/intake/NOTES.md:540 says a backstop after the hold then asks the bank trade_ask; D-7288 (4) requires correcting it once F1 is fixed.
-Tests td_ai_24_a_911_hold_before_the_turn/backstop_queues_nothing (ai_wiring.rs:603, :631) never send SAFE.
-Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds no client and logs nothing.
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
