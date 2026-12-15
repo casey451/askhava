@@ -25,7 +25,10 @@ use askhava_adapters::api::{
 };
 use askhava_core::api::brand;
 use askhava_ops::api::{NewAlert, Severity, raise_alert, raise_kind_once};
-use askhava_privacy::api::{Field, Purpose, Reader, Vault, read_contact, read_update_address};
+use askhava_privacy::api::{
+    ConversationAddress, Field, Purpose, Reader, Vault, read_contact, read_conversation_for_send,
+    read_update_address,
+};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
@@ -642,6 +645,12 @@ fn day_start(now: Timestamp) -> Timestamp {
     Timestamp::from_second(secs).unwrap_or(now)
 }
 
+/// PICK-030, D-050, D-6793: the opted-out pick emails (the Terms-line email and the pick
+/// confirmation, T578), sent only to her conversation address
+/// (`privacy::api::read_conversation_for_send`), never to `privacy.contact.email`.
+pub const CONVERSATION_TEMPLATES: [&str; 2] =
+    ["opted_out_pick_terms_email", "opted_out_pick_done_email"];
+
 /// Where an email goes, resolved at send time; it must name the kind it was queued for.
 #[derive(Clone, Copy)]
 pub enum EmailTo<'a> {
@@ -802,7 +811,9 @@ async fn waiting_or_sent(
 /// address for an update email and never for anything else (TXT-018, PICK-029; a bounced one, or
 /// one whose row is not in the email's subject IDs because she replaced the address, is none and
 /// the email is dropped), PRIV-031's data-request link only to that address while confirmed
-/// (D-5340, D-5670; a new address clears `confirmed_at`), a business's as given.
+/// (D-5340, D-5670; a new address clears `confirmed_at`), an opted-out pick email only to her
+/// conversation address (PICK-030, D-050, D-6793: none drops it, never the contact email), a
+/// business's as given.
 async fn email_address(
     db: &mut PgConnection,
     to: EmailTo<'_>,
@@ -824,6 +835,15 @@ async fn email_address(
                 .map_err(|_| EmailError::NoAddress)?
                 .filter(|u| !u.status.bounced && claim.subject.contains(&u.status.row))
                 .map(|u| u.address)
+                .ok_or(EmailError::NoAddress)
+        }
+        EmailTo::Homeowner(vault)
+            if CONVERSATION_TEMPLATES.contains(&claim.template_id.as_str()) =>
+        {
+            read_conversation_for_send(db, vault, claim.recipient)
+                .await
+                .map_err(|_| EmailError::NoAddress)?
+                .map(ConversationAddress::into_secret)
                 .ok_or(EmailError::NoAddress)
         }
         EmailTo::Homeowner(vault) => homeowner_email(db, vault, claim.recipient)

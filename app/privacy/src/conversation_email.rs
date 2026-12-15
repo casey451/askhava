@@ -14,13 +14,15 @@
 //! contact, sealed under `VAULT_KEY` with associated data naming the row ID (the `stated_name`
 //! sealing, as `privacy.update_email`), so a ciphertext moved to another row fails to open.
 //!
-//! Two reads open it, each audited (the `email` field's name only, never the value), counted for
+//! Three reads open it, each audited (the `email` field's name only, never the value), counted for
 //! SEC-047 and committed before the plaintext leaves, on a bare connection (D-753):
 //! [`read_conversation_for_pick_code`] for `picks`' pick code by email under the `(Picks,
 //! PickCode)` grant, whose field list stays `[Phone]` so `privacy.contact.email` stays unreadable
 //! under it; and [`read_own_conversation_email`] for her own record under `(PortalsHomeowner,
 //! OwnRecord)`, which takes no contact ID but the proof's (SEC-046) and which T870 puts in her
-//! download. The contact purge deletes the row ([`forget_conversation_email`]).
+//! download; and [`read_conversation_for_send`] for `messaging`'s opted-out pick emails under
+//! `(Messaging, ConversationSend)` (PICK-030, D-6778), which audits a miss by contact ID only.
+//! The contact purge deletes the row ([`forget_conversation_email`]).
 
 use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use secrecy::{ExposeSecret, SecretString};
@@ -36,6 +38,8 @@ use crate::vault::{Vault, count_read, db_err, ensure_bare};
 pub const CONVERSATION_EMAIL_STORED: &str = "conversation_email_stored";
 /// The audit subject kind of a conversation address row.
 const SUBJECT: &str = "privacy.conversation_email";
+/// The audit subject kind of a contact, for a send that found no conversation address (D-7277).
+const CONTACT_SUBJECT: &str = "privacy.contact";
 
 /// The greetings that may open her message, folded, longest first (D-6292).
 const GREETINGS: [&[&str]; 8] = [
@@ -284,10 +288,44 @@ pub async fn read_own_conversation_email(
     open(db, vault, (gate, Actor::Homeowner(own)), own).await
 }
 
+/// PICK-030, D-050, PRIV-003, PRIV-004, D-6778, D-7277: opens contact `contact`'s conversation
+/// address for `messaging`'s send of an opted-out pick email under `(Messaging,
+/// ConversationSend)`'s `Email` field, at send time on a bare connection, audited and counted like
+/// [`read_conversation_for_pick_code`]. With no row it writes one IDs-only audit row (the contact
+/// ID under `privacy.contact`, the grant's action, not counted) and returns `None`, so the email is
+/// dropped; it never falls back to `privacy.contact.email`. Only `messaging` may call it.
+///
+/// # Errors
+/// As [`read_conversation_for_pick_code`].
+pub async fn read_conversation_for_send(
+    db: &mut PgConnection,
+    vault: &Vault,
+    contact: Uuid,
+) -> Result<Option<ConversationAddress>, VaultError> {
+    let gate = (
+        Reader::Messaging,
+        Purpose::ConversationSend,
+        &[Field::Email][..],
+    );
+    let found = open(db, vault, (gate, Actor::System), contact).await?;
+    if found.is_none() {
+        let grant = grant_for(gate.0, gate.1, gate.2).unwrap_or_else(|| unreachable!());
+        let entry = AuditEntry {
+            actor: Actor::System,
+            action: grant.action,
+            subject_kind: CONTACT_SUBJECT,
+            subject_id: contact,
+            change: Change::Action,
+        };
+        audit(db, &entry).await.map_err(|_| VaultError::Audit)?;
+    }
+    Ok(found)
+}
+
 /// A read's reader, purpose and the contact fields its grant must hold.
 type Gate<'a> = (Reader, Purpose, &'a [Field]);
 
-/// The shared read: the grant (always registered: both pairs are in `GRANTS`), a bare
+/// The shared read: the grant (always registered: every pair is in `GRANTS`), a bare
 /// connection, then open, audit, count and commit before the address leaves (PRIV-003, D-753).
 async fn open(
     db: &mut PgConnection,
