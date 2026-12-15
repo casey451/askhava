@@ -579,14 +579,7 @@ async fn td_ai_24_a_911_hold_before_the_turn_queues_nothing(pool: PgPool) {
         async move { text(&app, 2, ZIP).await }
     });
     relay.wait_for_call(1).await;
-    sqlx::query(
-        "INSERT INTO intake.emergency_event (conversation_id, inbox_id, matched, text_queued_at, \
-         warned_by, created_at) SELECT id, gen_random_uuid(), 'gas', now(), 'text', now() \
-         FROM intake.conversation",
-    )
-    .execute(&pool)
-    .await
-    .expect("911 hold");
+    hold_911(&pool).await;
     relay.hold.send_replace(false);
     assert_eq!(sent.await.expect("route"), StatusCode::OK);
     run_backstop(&pool).await;
@@ -597,6 +590,51 @@ async fn td_ai_24_a_911_hold_before_the_turn_queues_nothing(pool: PgPool) {
     );
     assert_eq!(outbox(&pool).await, before, "nothing queued");
     assert_eq!(scalar(&pool, HELD).await, 0, "a held turn keeps no words");
+}
+
+/// TD-AI-24, D-7285 (a) (INT-005): a turn stopped after the hand-off, then a 911 hold set before
+/// the queued backstop runs: the backstop queues no trade question and keeps no words.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_ai_24_a_911_hold_before_the_backstop_queues_nothing(pool: PgPool) {
+    let si = stand_in();
+    let relay = start_relay(&si).await;
+    let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
+    first_text(&pool, &app, &relay).await;
+    let before = outbox(&pool).await;
+    relay.hold.send_replace(true);
+    let sent = tokio::spawn({
+        let app = (Arc::clone(&app.0), app.1.clone());
+        async move { text(&app, 2, ZIP).await }
+    });
+    relay.wait_for_call(1).await;
+    sent.abort();
+    assert!(sent.await.is_err(), "the turn was stopped");
+    hold_911(&pool).await;
+    run_backstop(&pool).await;
+    assert_eq!(
+        trade_asks(&pool).await,
+        0,
+        "no trade question during the hold"
+    );
+    assert_eq!(outbox(&pool).await, before, "nothing queued");
+    assert_eq!(
+        scalar(&pool, HELD).await,
+        0,
+        "a held backstop keeps no words"
+    );
+    relay.hold.send_replace(false);
+}
+
+/// INT-005: a 911 text queued and not yet answered SAFE in every request: the hold.
+async fn hold_911(pool: &PgPool) {
+    sqlx::query(
+        "INSERT INTO intake.emergency_event (conversation_id, inbox_id, matched, text_queued_at, \
+         warned_by, created_at) SELECT id, gen_random_uuid(), 'gas', now(), 'text', now() \
+         FROM intake.conversation",
+    )
+    .execute(pool)
+    .await
+    .expect("911 hold");
 }
 
 /// TD-AI-24 (AI-029, PRIV-008, D-7274): a hand-off superseded by a newer text in the request is
