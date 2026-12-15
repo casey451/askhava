@@ -158953,6 +158953,11 @@
      "at": "2026-12-15T08:00:40Z",
      "attempt": 1,
      "note": "T537 review: found Spanish wording gap in owner-reply email, writing report"
+    },
+    {
+     "at": "2026-12-15T08:02:53Z",
+     "attempt": 1,
+     "note": "fix F1 Spanish owner reply; done: code, test, D-7291; next: checks; tests: not run; turns: 10"
     }
    ]
   },
@@ -179417,7 +179422,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T08:00:40Z",
+ "updated_at": "2026-12-15T08:02:53Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
