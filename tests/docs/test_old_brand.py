@@ -22,6 +22,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = Path(__file__).resolve().parent / "old_brand_inventory.py"
 
+# CC_START.md is not listed: it keeps the routine's real name, "Ask Hava build runner", until step 4.
 CLEAN = [
     "README.md",
     "PHONE_SETUP.md",
@@ -68,6 +69,14 @@ def test_clean_file_has_no_old_brand(path: str) -> None:
         ("SET askhava.actor = 'x'", "setting askhava.<name>"),
         ("X-Askhava-Signature: x", "header X-Askhava-*"),
         ("repo casey451/askhava", "other askhava"),
+        ("fn ask_hava_greets()", "name ask_hava_*"),
+        ("const P: &str = \"ASKHAVA_\";", "env var ASKHAVA_*"),
+        ("let p = \"askhava_\";", "identifier askhava_<name>"),
+        ("x_askhava_message_key", "embedded askhava"),
+        ("libaskhava_core.so", "embedded askhava"),
+        ("https://askhava.test/q", "fake domain askhava.test/.example"),
+        ("mail@askhava.example", "fake domain askhava.test/.example"),
+        ("HAVA ONLY", "prose Hava alone"),
     ],
 )
 def test_each_form_is_counted_once(line: str, form: str) -> None:

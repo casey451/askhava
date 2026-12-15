@@ -1,36 +1,39 @@
 # Old brand inventory
 
-Snapshot of `main` at `9decae0b6`, written by `python3 tests/docs/old_brand_inventory.py`. It goes stale with every merge: run it again rather than trusting these numbers. What to do with each kind is in `docs/reviews/old-brand-switch-plan.md`. Customer-visible text already says Laftly (`app/core/data/brand.json`, guarded by `tests/docs/test_brand_literals.py`); this lists what is left.
+Snapshot of the checkout at `74560aea5`, written by `python3 tests/docs/old_brand_inventory.py`. It goes stale with every merge: run it again rather than trusting these numbers. What to do with each kind is in `docs/reviews/old-brand-switch-plan.md`. Customer-visible text already says Laftly (`app/core/data/brand.json`, guarded by `tests/docs/test_brand_literals.py`); this lists what is left.
 
 ## Counts by form
 
 | Form | Tag | Files | Matches |
 |---|---|---|---|
-| domain askhava.com | needs care | 317 | 950 |
-| prose Ask Hava | rename | 606 | 3197 |
-| name ask-hava-* | needs care | 10 | 58 |
-| prose Hava alone | rename | 50 | 212 |
-| env var ASKHAVA_* | needs care | 471 | 3457 |
-| header X-Askhava-* | needs care | 11 | 19 |
-| crate askhava-<name> | needs care | 1584 | 5166 |
-| identifier askhava_<name> | needs care | 2052 | 16412 |
-| setting askhava.<name> | needs care | 193 | 351 |
-| other askhava | needs care | 549 | 774 |
+| domain askhava.com | needs care | 321 | 970 |
+| fake domain askhava.test/.example | rename | 183 | 323 |
+| prose Ask Hava | rename | 610 | 3228 |
+| name ask-hava-* | needs care | 14 | 68 |
+| name ask_hava_* | needs care | 45 | 105 |
+| prose Hava alone | rename | 55 | 239 |
+| env var ASKHAVA_* | needs care | 1372 | 4631 |
+| header X-Askhava-* | needs care | 13 | 21 |
+| crate askhava-<name> | needs care | 1586 | 5169 |
+| identifier askhava_<name> | needs care | 2537 | 17459 |
+| setting askhava.<name> | needs care | 28 | 36 |
+| other askhava | needs care | 553 | 835 |
+| embedded askhava | needs care | 14 | 37 |
 
 ## Counts by area
 
 | Area | Files | Matches by form |
 |---|---|---|
-| app code | 730 | identifier askhava_<name> 3482, env var ASKHAVA_* 1293, crate askhava-<name> 705, prose Ask Hava 116, setting askhava.<name> 95, other askhava 73, domain askhava.com 31, header X-Askhava-* 4, prose Hava alone 3 |
+| app code | 730 | identifier askhava_<name> 3482, env var ASKHAVA_* 1310, crate askhava-<name> 705, prose Ask Hava 116, fake domain askhava.test/.example 90, other askhava 73, domain askhava.com 31, setting askhava.<name> 5, header X-Askhava-* 4, name ask_hava_* 3, prose Hava alone 3, embedded askhava 2 |
 | applied migrations (stay) | 98 | identifier askhava_<name> 300, prose Ask Hava 5, domain askhava.com 2, crate askhava-<name> 1 |
-| build kit and scripts | 32 | crate askhava-<name> 299, identifier askhava_<name> 269, env var ASKHAVA_* 162, prose Ask Hava 123, name ask-hava-* 47, other askhava 40, domain askhava.com 28, prose Hava alone 22, setting askhava.<name> 22, header X-Askhava-* 2 |
-| docs | 107 | prose Ask Hava 275, env var ASKHAVA_* 71, other askhava 40, domain askhava.com 36, identifier askhava_<name> 31, crate askhava-<name> 17, prose Hava alone 8, name ask-hava-* 6, header X-Askhava-* 1, setting askhava.<name> 1 |
-| generated prompts (regenerate) | 991 | crate askhava-<name> 2424, prose Ask Hava 860, identifier askhava_<name> 737, domain askhava.com 368, env var ASKHAVA_* 250, other askhava 70, prose Hava alone 40, header X-Askhava-* 2, name ask-hava-* 1 |
-| history (stays as written) | 659 | identifier askhava_<name> 5826, crate askhava-<name> 1287, env var ASKHAVA_* 1092, prose Ask Hava 1029, other askhava 338, setting askhava.<name> 139, domain askhava.com 134, prose Hava alone 64, header X-Askhava-* 8, name ask-hava-* 3 |
-| keeps it on purpose | 4 | prose Ask Hava 32, prose Hava alone 13, other askhava 7, identifier askhava_<name> 4, setting askhava.<name> 4, crate askhava-<name> 3, env var ASKHAVA_* 2, header X-Askhava-* 2 |
+| build kit and scripts | 33 | crate askhava-<name> 299, identifier askhava_<name> 281, env var ASKHAVA_* 182, prose Ask Hava 123, name ask-hava-* 47, other askhava 40, domain askhava.com 28, prose Hava alone 22, fake domain askhava.test/.example 21, name ask_hava_* 5, header X-Askhava-* 2, setting askhava.<name> 1 |
+| docs | 109 | prose Ask Hava 275, env var ASKHAVA_* 75, other askhava 40, domain askhava.com 36, identifier askhava_<name> 33, crate askhava-<name> 17, prose Hava alone 8, name ask-hava-* 6, name ask_hava_* 3, embedded askhava 2, fake domain askhava.test/.example 1, header X-Askhava-* 1 |
+| generated prompts (regenerate) | 991 | crate askhava-<name> 2424, identifier askhava_<name> 1738, env var ASKHAVA_* 1309, prose Ask Hava 860, domain askhava.com 368, other askhava 70, prose Hava alone 40, header X-Askhava-* 2, name ask_hava_* 2, name ask-hava-* 1 |
+| history (stays as written) | 663 | identifier askhava_<name> 5836, crate askhava-<name> 1287, env var ASKHAVA_* 1147, prose Ask Hava 1029, other askhava 338, domain askhava.com 134, fake domain askhava.test/.example 129, prose Hava alone 65, name ask_hava_* 40, setting askhava.<name> 10, header X-Askhava-* 8, name ask-hava-* 3, embedded askhava 1 |
+| keeps it on purpose | 8 | other askhava 68, prose Ask Hava 63, prose Hava alone 33, identifier askhava_<name> 26, domain askhava.com 20, env var ASKHAVA_* 18, embedded askhava 12, name ask-hava-* 10, setting askhava.<name> 7, crate askhava-<name> 6, fake domain askhava.test/.example 5, header X-Askhava-* 4, name ask_hava_* 4 |
 | other config | 25 | crate askhava-<name> 206, identifier askhava_<name> 15, other askhava 4, prose Ask Hava 3, domain askhava.com 2, setting askhava.<name> 2 |
-| sources (protected, stays) | 58 | prose Ask Hava 645, domain askhava.com 291, prose Hava alone 59, name ask-hava-* 1, other askhava 1 |
-| tests | 501 | identifier askhava_<name> 5748, env var ASKHAVA_* 587, crate askhava-<name> 224, other askhava 201, prose Ask Hava 109, setting askhava.<name> 88, domain askhava.com 58, prose Hava alone 3 |
+| sources (protected, stays) | 59 | prose Ask Hava 645, domain askhava.com 291, prose Hava alone 62, name ask_hava_* 10, embedded askhava 4, name ask-hava-* 1, other askhava 1 |
+| tests | 502 | identifier askhava_<name> 5748, env var ASKHAVA_* 590, crate askhava-<name> 224, other askhava 201, prose Ask Hava 109, fake domain askhava.test/.example 77, domain askhava.com 58, name ask_hava_* 38, embedded askhava 16, setting askhava.<name> 11, prose Hava alone 6 |
 
 ## Prose and domain by file, outside history, generated prompts, sources and old migrations
 
@@ -38,7 +41,9 @@ Doc files are listed one by one; code and tests are grouped by folder. Identifie
 
 | Doc | Matches |
 |---|---|
+| `docs/reviews/old-brand-inventory.md (keeps it on purpose)` | 30 |
 | `docs/catalog/trade_kb/trade_summaries.md` | 27 |
+| `tests/docs/test_old_brand.py (keeps it on purpose)` | 24 |
 | `app/ai/data/word_022_phrases.json (keeps it on purpose)` | 20 |
 | `docs/brains/email-deliverability.md` | 17 |
 | `docs/threat-model.md` | 14 |
@@ -46,9 +51,11 @@ Doc files are listed one by one; code and tests are grouped by folder. Identifie
 | `docs/brains/legal-terms-privacy.md` | 12 |
 | `docs/brains/sms-compliance.md` | 12 |
 | `scripts/trace_spec.py (keeps it on purpose)` | 10 |
+| `tests/docs/old_brand_inventory.py (keeps it on purpose)` | 10 |
 | `docs/spec/businesses.md` | 9 |
 | `docs/spec/fees.md` | 9 |
 | `docs/spec/quotes-pick.md` | 8 |
+| `docs/reviews/old-brand-switch-plan.md (keeps it on purpose)` | 7 |
 | `docs/catalog/trade_kb/trades/hvac.yaml` | 6 |
 | `docs/catalog/trade_kb/foundation/az_license_master.md` | 5 |
 | `docs/catalog/trade_kb/trades/electrical.yaml` | 5 |
@@ -149,6 +156,7 @@ Doc files are listed one by one; code and tests are grouped by folder. Identifie
 | `tests/test_trace_spec.py` | 1 | 7 |
 | `app/payments` | 6 | 6 |
 | `tests/test_check_ai_smell.py` | 1 | 6 |
+| `tests/e2e` | 3 | 5 |
 | `twin/templates_es.json` | 1 | 5 |
 | `.github/workflows` | 4 | 4 |
 | `app/server` | 3 | 4 |
@@ -162,7 +170,6 @@ Doc files are listed one by one; code and tests are grouped by folder. Identifie
 | `app/privacy` | 2 | 2 |
 | `app/recovery` | 2 | 2 |
 | `runner/github_env.py` | 1 | 2 |
-| `tests/e2e` | 2 | 2 |
 | `tests/test_pii_scan.py` | 1 | 2 |
 | `Cargo.toml` | 1 | 1 |
 | `Dockerfile` | 1 | 1 |
@@ -176,4 +183,4 @@ Doc files are listed one by one; code and tests are grouped by folder. Identifie
 | `tests/recovery` | 1 | 1 |
 | `twin/vendors.py` | 1 | 1 |
 
-Tags: `rename` is plain wording; `needs care` changes a name something else depends on (see the switch plan). Forms counted: 10.
+Tags: `rename` is plain wording; `needs care` changes a name something else depends on (see the switch plan). Forms counted: 13.

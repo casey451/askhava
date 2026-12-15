@@ -32,15 +32,19 @@ REPORT = Path("docs/reviews/old-brand-inventory.md")
 # Each form: (name, pattern, tag). The order matters: a span is counted by the first form that matches it.
 FORMS: list[tuple[str, re.Pattern[str], str]] = [
     ("domain askhava.com", re.compile(r"askhava\.com", re.I), "needs care"),
+    ("fake domain askhava.test/.example", re.compile(r"\baskhava\.(?:test|example)\b", re.I), "rename"),
     ("prose Ask Hava", re.compile(r"\b[Aa]sk [Hh]ava\b|\bASK HAVA\b|\bAskHava\b"), "rename"),
     ("name ask-hava-*", re.compile(r"\bask-hava\b", re.I), "needs care"),
-    ("prose Hava alone", re.compile(r"(?<![Aa]sk )(?<!ask-)\bHava\b"), "rename"),
-    ("env var ASKHAVA_*", re.compile(r"\bASKHAVA_[A-Z0-9_]+"), "needs care"),
+    ("name ask_hava_*", re.compile(r"ask_hava", re.I), "needs care"),
+    ("prose Hava alone", re.compile(r"(?<![Aa]sk )(?<!ask-)\b(?:Hava|HAVA)\b"), "rename"),
+    ("env var ASKHAVA_*", re.compile(r"\bASKHAVA_[A-Z0-9_]*"), "needs care"),
     ("header X-Askhava-*", re.compile(r"\bX-Askhava-[A-Za-z-]+", re.I), "needs care"),
     ("crate askhava-<name>", re.compile(r"\baskhava-[a-z][a-z-]*"), "needs care"),
-    ("identifier askhava_<name>", re.compile(r"\baskhava_[a-z][a-z0-9_]*"), "needs care"),
+    ("identifier askhava_<name>", re.compile(r"\baskhava_[a-z0-9_]*"), "needs care"),
     ("setting askhava.<name>", re.compile(r"\baskhava\.(?!com\b)[a-z_]+"), "needs care"),
     ("other askhava", re.compile(r"\baskhava\b", re.I), "needs care"),
+    # Last: the name inside a longer word, such as x_askhava_message_key or libaskhava_core.
+    ("embedded askhava", re.compile(r"ask[ _-]?hava", re.I), "needs care"),
 ]
 
 # Where a file sits decides whether its old name is renamed, waits, or stays as written.
@@ -130,7 +134,7 @@ def render(per_file: dict[str, Counter[str]], sha: str) -> str:
     lines = [
         "# Old brand inventory",
         "",
-        f"Snapshot of `main` at `{sha}`, written by `python3 tests/docs/old_brand_inventory.py`. "
+        f"Snapshot of the checkout at `{sha}`, written by `python3 tests/docs/old_brand_inventory.py`. "
         "It goes stale with every merge: run it again rather than trusting these numbers. "
         "What to do with each kind is in `docs/reviews/old-brand-switch-plan.md`. "
         "Customer-visible text already says Laftly (`app/core/data/brand.json`, guarded by "
