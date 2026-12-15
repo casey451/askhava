@@ -108310,7 +108310,7 @@
     "T816",
     "T977"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "missed-cards-email",
    "type": "build",
@@ -108374,8 +108374,8 @@
     }
    ],
    "lane": "3",
-   "reason": "over budget: Budget stop after the fix round. Reviewer finding (BIZ-051: monthly missed-cards email reached businesses that left) was fixed in d415ac91dc: missed_cards_email_on now false for status removed, set_missed_cards_email refuses a left business, new test td_biz_57_a_business_that_left_last_month_gets_none, D-7263, regenerated two .sqlx queries. Only cargo fmt --check and cargo check -p askhava-businesses ran on the fix. Still to run: cargo clippy --workspace --all-targets -- -D warnings; cargo test -p askhava-businesses and -p askhava-picks; cargo test -p askhava-integration --test missed_cards_em; split the task or fix the plan, then run `python3 -m runner --requeue T685 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Budget stop after the fix round. Reviewer finding (BIZ-051: monthly missed-cards email reached businesses that left) was fixed in d415ac91dc: missed_cards_email_on now false for status removed, set_missed_cards_email refuses a left business, new test td_biz_57_a_business_that_left_last_month_gets_none, D-7263, regenerated two .sqlx queries. Only cargo fmt --check and cargo check -p askhava-businesses ran on the fix. Still to run: cargo clippy --workspace --all-targets -- -D warnings; cargo test -p askhava-businesses and -p askhava-picks; cargo test -p askhava-integration --test missed_cards_email; bash scripts/prehandin.sh. The fix has not had a new reviewer.",
+   "reason": null,
+   "last_failure": "Budget stop after the fix round. Reviewer finding (BIZ-051: monthly missed-cards email reached businesses that left) was fixed in d415ac91dc: missed_cards_email_on now false for status removed, set_missed_cards_email refuses a left business, new test td_biz_57_a_business_that_left_last_month_gets_none, D-7263, regenerated two .sqlx queries. Only cargo fmt --check and cargo check -p askhava-businesses ran on the fix. Still to run: cargo clippy --workspace --all-targets -- -D warnings; cargo test -p askhava-businesses and -p askhava-picks; cargo test -p askhava-integration --test missed_cards_email; bash scripts/prehandin.sh. The fix has not had a new reviewer.\nre-queued after plan fix D-7286: D-7286 (#2125, 08590cb): resume WIP a1 d415ac9, remaining checks and a fresh review",
    "history": [
     {
      "attempt": 1,
@@ -108408,7 +108408,22 @@
     "attempt": 1,
     "kind": "blocked",
     "at": "2026-12-14T22:11:50Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-15T00:10:03Z",
+     "reason": "D-7286 (#2125, 08590cb): resume WIP a1 d415ac9, remaining checks and a fresh review",
+     "by": "manual-ff7898f90344",
+     "was": "over budget: Budget stop after the fix round. Reviewer finding (BIZ-051: monthly missed-cards email reached businesses that left) was fixed in d415ac91dc: missed_cards_email_on now false for status removed, set_missed_cards_email refuses a left business, new test td_biz_57_a_business_that_left_last_month_gets_none, D-7263, regenerated two .sqlx queries. Only cargo fmt --check and cargo check -p askhava-businesses ran on the fix. Still to run: cargo clippy --workspace --all-targets -- -D warnings; cargo test -p askhava-businesses and -p askhava-picks; cargo test -p askhava-integration --test missed_cards_em; split the task or fix the plan, then run `python3 -m runner --requeue T685 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 1,
+     "plan_fix": "D-7286",
+     "plan_since": "2026-12-14T21:27:36Z",
+     "plan_base": "6c21898a79ee4f9afd495bd0c01bae529bb050c2",
+     "plan_head": "08590cbdbf1a028775b2965218029d3b19bf9478",
+     "plan_then": "965c429cae8a59d558dd35869d24bfbca9e0f1321097f79d4a6cd4073e17bc86",
+     "plan_now": "03e5e9bed7596920aed07b20a67fbbe1f7fb54aa515e4882efccc27a399ab507"
+    }
+   ]
   },
   {
    "id": "T686",
@@ -178831,7 +178846,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T00:09:37Z",
+ "updated_at": "2026-12-15T00:10:03Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

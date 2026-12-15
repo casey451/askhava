@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-15T00:09:37Z by runner 08590cbdbf1a (manual).
+Updated 2026-12-15T00:10:03Z by runner 08590cbdbf1a (manual).
 
 **Building: T985 in progress since 23:47Z; 881 of 987 done; week 53% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,12 @@ Updated 2026-12-15T00:09:37Z by runner 08590cbdbf1a (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T985 claimed 23:47Z, lease until 02:53Z
 - **Week:** 53% used, 88.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:54Z, 15 min before this update
+- **Last run:** 00:09Z, 0 min before this update
 - **Keeper:** last ran 23:38Z, next wake 01:03Z
 
 ## Needs attention
 - BLOCKED T394: Reviewer 3 on head 3c2d10e442c17de8059535f8a5f795ff5357ddb4: app/ai/src/writing.rs:443 is_invisible misses U+1D159, U+16FE4 and private-use characters (U+E000-F8FF, U+F0000-FFFFD, U+100000-10FFFD), so a reply made only of them is Written for all four kinds. app/ai/src/tests/writing.rs:36 FILLERS does not cover these. Fix: add them to is_invisible and FILLERS.
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
-- BLOCKED T685: over budget: Budget stop after the fix round. Reviewer finding (BIZ-051: monthly missed-cards email reached businesses that left) was fixed in d415ac91dc: missed_cards_email_on now false for status removed, set_missed_cards_email refuses a left business, new test td_biz_57_a_business_that_left_last_month_gets_none, D-7263, regenerated two .sqlx queries. Only cargo fmt --check and cargo check -p askhava-businesses ran on the fix. Still to run: cargo clippy --workspace --all-targets -- -D warnings; cargo test -p askhava-businesses and -p askhava-picks; cargo test -p askhava-integration --test missed_cards_em; split the task or fix the plan, then run `python3 -m runner --requeue T685 --plan-fix D-### --reason "..."` (D-6028)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
