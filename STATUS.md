@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T03:23:44Z by runner 1910952311dd (actions).
+Updated 2026-12-15T03:27:37Z by runner 478985cd9fcf (actions).
 
 **Building: T299 in progress since 03:21Z; 882 of 987 done; week 61% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 882 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T299 claimed 03:21Z, lease until 06:21Z
+- **Lane:** lane 1: T299 claimed 03:21Z, lease until 06:27Z
 - **Week:** 61% used, 72.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:17Z, 6 min before this update
+- **Last run:** 03:23Z, 3 min before this update
 - **Keeper:** last ran 02:50Z, next wake 03:10Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-15T03:23:44Z by runner 1910952311dd (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 13 problem(s) on tasks still to run (+99 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+99 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -86,7 +86,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T299 (lease until 2026-12-15T06:21:35Z)
+- T299 (lease until 2026-12-15T06:27:37Z)
 
 ## Last usage reading
 - {"task": "T685", "at": "2026-12-15T02:39:15Z", "cache_creation_input_tokens": 203461, "output_tokens": 37005, "cache_read_input_tokens": 2694326, "input_tokens": 160}
