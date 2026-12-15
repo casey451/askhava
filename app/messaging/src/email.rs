@@ -149,8 +149,8 @@ pub enum EmailClass {
     Bulk,
 }
 
-/// What an email says; localized notices have English and draft Spanish lines (TXT-014, CON-028,
-/// TD-CON-28, PICK-046). OPS-036 fixes the owner-reply wording.
+/// What an email says; each has an English and a draft Spanish line (TXT-014, CON-028, TD-CON-28,
+/// PICK-046).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Notice<'a> {
     /// An important text that failed 3 retries, its body as sent (TXT-014).
@@ -307,7 +307,7 @@ fn notice_lines(notice: Notice<'_>, to: &Recipient<'_>) -> Result<(String, Strin
     let short = short_name(to.language);
     Ok(match notice {
         Notice::TextFailed(text) => text_failed_lines(text, to),
-        Notice::OwnerReply { words } => owner_reply_lines(words, short),
+        Notice::OwnerReply { words } => owner_reply_lines(words, short, to.language),
         Notice::OptedOut => {
             let registry = Registry::embedded().map_err(|_| EmailError::Template)?;
             let text = registry
@@ -355,13 +355,20 @@ fn notice_lines(notice: Notice<'_>, to: &Recipient<'_>) -> Result<(String, Strin
     })
 }
 
-/// OPS-036, D-6594: the subject and body of the owner's reply email; the body is exactly
-/// "Reply from the <short name> owner: <words>" and the words go out as the owner typed them.
-fn owner_reply_lines(words: &str, short: &str) -> (String, String) {
-    (
-        format!("{short}: The owner wrote back to you"),
-        format!("Reply from the {short} owner: {words}"),
-    )
+/// OPS-036, D-6594, A11Y-034: the subject and body of the owner's reply email in her language;
+/// the English body is exactly "Reply from the <short name> owner: <words>", the Spanish one
+/// uses `portals::owner_help::reply_body`'s opening (draft, TXT-003); the words go out as typed.
+fn owner_reply_lines(words: &str, short: &str, language: Language) -> (String, String) {
+    match language {
+        Language::En => (
+            format!("{short}: The owner wrote back to you"),
+            format!("Reply from the {short} owner: {words}"),
+        ),
+        Language::Es => (
+            format!("{short}: El dueño le respondió"),
+            format!("Respuesta del dueño de {short}: {words}"),
+        ),
+    }
 }
 
 /// PRIV-031, TXT-018, TXT-003, D-5339: the subject and lines of the data-request link email:

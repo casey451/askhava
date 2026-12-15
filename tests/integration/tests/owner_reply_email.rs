@@ -39,6 +39,7 @@ impl Clock for FixedClock {
 
 struct Delivery {
     to: String,
+    subject: String,
     plain: String,
     html: String,
 }
@@ -55,6 +56,7 @@ impl EmailAdapter for Mail {
         let mut sent = self.0.lock().expect("mail");
         sent.push(Delivery {
             to: email.to.to_owned(),
+            subject: email.subject.to_owned(),
             plain: email.text.to_owned(),
             html: email.html.to_owned(),
         });
@@ -103,7 +105,7 @@ fn email_key() -> SecretString {
 
 async fn queue(
     db: &mut PgConnection,
-    (id, audience): (Uuid, Audience),
+    (id, audience, language): (Uuid, Audience, Language),
     subjects: &[Uuid],
     words: &str,
 ) -> Uuid {
@@ -113,7 +115,7 @@ async fn queue(
     let to = Recipient {
         id,
         audience,
-        language: Language::En,
+        language,
         manage_url: &url,
     };
     let email = NewEmail {
@@ -174,6 +176,10 @@ fn check(delivery: &Delivery, words: &str, html_words: &str) {
         delivery.plain.split_once("\n\n--\n").expect("footer").0,
         format!("{prefix}{words}")
     );
+    assert_eq!(
+        delivery.subject,
+        format!("{}: The owner wrote back to you", brand().short_name())
+    );
     assert!(delivery.html.contains("<html lang=\"en\">"));
     assert!(canonical_html(&delivery.html).contains(&format!("<p>{prefix}{html_words}</p>")));
 }
@@ -187,14 +193,14 @@ async fn owner_replies_reach_both_addresses_once(pool: PgPool) {
     let (home, business, mailbox) = recipients(&mut db, &vault).await;
     let home_row = queue(
         &mut db,
-        (home, Audience::Homeowner),
+        (home, Audience::Homeowner, Language::En),
         &[Uuid::new_v4()],
         WORDS,
     )
     .await;
     let biz_row = queue(
         &mut db,
-        (mailbox, Audience::Business),
+        (mailbox, Audience::Business, Language::En),
         &[business, Uuid::new_v4()],
         ESCAPED_WORDS,
     )
@@ -225,4 +231,34 @@ async fn owner_replies_reach_both_addresses_once(pool: PgPool) {
         "The literal text is &lt;b&gt;&amp;&quot;&apos;",
     );
     assert!(!biz.html.contains("<b>&"));
+}
+
+/// A11Y-034, D-7291: a Spanish recipient gets the Spanish subject and opening, as in the text
+/// version (`portals::owner_help::reply_body`), inside `<html lang="es">`.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_spanish_recipient_gets_the_spanish_reply_email(pool: PgPool) {
+    let vault = vault();
+    let mail = Mail::default();
+    let mut db = pool.acquire().await.expect("db");
+    let (home, _, _) = recipients(&mut db, &vault).await;
+    let words = "Aquí está la actualización que pidió.";
+    queue(
+        &mut db,
+        (home, Audience::Homeowner, Language::Es),
+        &[Uuid::new_v4()],
+        words,
+    )
+    .await;
+    drain(&pool, &vault, &mail, 1).await;
+    let sent = mail.0.lock().expect("mail");
+    assert_eq!(sent.len(), 1);
+    let short = brand().es().short_name();
+    let body = format!("Respuesta del dueño de {short}: {words}");
+    assert_eq!(sent[0].subject, format!("{short}: El dueño le respondió"));
+    assert_eq!(
+        sent[0].plain.split_once("\n\n--\n").expect("footer").0,
+        body
+    );
+    assert!(sent[0].html.contains("<html lang=\"es\">"));
+    assert!(!sent[0].html.contains("Reply from the"));
 }
