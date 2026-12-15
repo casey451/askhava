@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T09:38:36Z by runner adafa32e4b0d (actions).
+Updated 2026-12-15T10:12:46Z by runner f607ad4e12d9 (actions).
 
-**Idle since 08:55Z; 884 of 987 done; week 69% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 10:06Z; 885 of 987 done; week 69% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 884 of 987 build tasks (owner gates not counted)
+- **Tasks done:** 885 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 08:55Z (no task in progress)
+- **Lane:** idle since 10:06Z (no task in progress)
 - **Week:** 69% used, 56.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:38Z, 0 min before this update
+- **Last run:** 09:39Z, 33 min before this update
 - **Keeper:** last ran 09:38Z, next wake 15:18Z
 
 ## Needs attention
@@ -26,7 +26,7 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T537 | messaging: the owner-reply email notice (D-6594) | MERGE_PENDING | 1 | 76 min | 08:55Z |  |
+| T537 | messaging: the owner-reply email notice (D-6594) | done | 1 | 76 min | 08:55Z |  |
 | T685 | businesses, quotes and picks: the monthly missed-cards email | done | 3 | 72 min | 06:20Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 4 | 54 min | 04:15Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
 | T685 | businesses, quotes and picks: the monthly missed-cards email | check_failed | 2 | 2 h 14 min | 02:39Z |  |
@@ -47,7 +47,7 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 ## Progress (requirements verified)
 
 **Requirements verified:** 491 of 736 (66.7%) · partial 240 · unstarted 5
-**Tasks merged (throughput only):** 884 of 987
+**Tasks merged (throughput only):** 885 of 987
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -84,7 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 16 of 123 done
+- stage 6: 17 of 123 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 2 of 4 done
 - stage kit: 14 of 15 done
