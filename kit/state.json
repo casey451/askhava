@@ -61760,7 +61760,16 @@
    "wip_claim": {
     "attempt": 4,
     "remote_sha": ""
-   }
+   },
+   "reviewed_sha": "d9c5b2dbd065ad9a6bc638c825e85c5314d478a3",
+   "review_lease": {
+    "task": "T394",
+    "session": "actions-49427580189",
+    "expires": "2026-12-15T04:31:46Z",
+    "lane": "3"
+   },
+   "branch": "claude/task/T394-ai-writing-calls",
+   "head_check_since": null
   },
   {
    "id": "T395",
@@ -178963,7 +178972,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T02:00:57Z",
+ "updated_at": "2026-12-15T02:02:30Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -179061,7 +179070,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b7cf05e578fa295623cc6d2970eb4b1abc298351",
+ "runner_sha": "d9c5b2dbd065ad9a6bc638c825e85c5314d478a3",
  "starter": "actions",
  "smoke_runs": [
   {
