@@ -294,10 +294,14 @@ async fn terms(conn: &mut PgConnection, form: &TermsForm, owner: sqlx::types::Uu
         Ok(terms) => terms,
         Err(errors) => return Ok(Err(errors)),
     };
-    record_provider_terms(conn, &terms, owner)
-        .await
-        .map_err(|_| OwnerToolError::Database)?;
-    Ok(Ok("The provider's terms are recorded."))
+    match record_provider_terms(conn, &terms, owner).await {
+        Ok(()) => Ok(Ok("The provider's terms are recorded.")),
+        Err(ChecklistError::FutureCheckedOn) => Ok(Err(vec![(
+            "checked_on",
+            "Enter today's date or an earlier date.".to_owned(),
+        )])),
+        Err(ChecklistError::Database | ChecklistError::Duplicate) => Err(OwnerToolError::Database),
+    }
 }
 
 async fn policy(conn: &mut PgConnection, form: &PolicyForm, owner: sqlx::types::Uuid) -> Made {
@@ -311,7 +315,9 @@ async fn policy(conn: &mut PgConnection, form: &PolicyForm, owner: sqlx::types::
             let why = "That version name is already recorded. Use a new one.";
             Ok(Err(vec![("version", why.to_owned())]))
         }
-        Err(ChecklistError::Database) => Err(OwnerToolError::Database),
+        Err(ChecklistError::Database | ChecklistError::FutureCheckedOn) => {
+            Err(OwnerToolError::Database)
+        }
     }
 }
 

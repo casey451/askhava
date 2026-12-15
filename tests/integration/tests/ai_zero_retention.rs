@@ -79,7 +79,7 @@ async fn terms(
     sqlx::query(
         "INSERT INTO ai.provider_terms (terms_url, checked_on, inputs_not_used_for_training, \
          retention_days, flagged_retention_days, spend_limit_cents, expected_monthly_cents) \
-         VALUES ('https://example.com/fake-terms', now()::date, $1, 30, $2, $3, 2000)",
+         VALUES ('https://example.com/fake-terms', (now() AT TIME ZONE 'America/Phoenix')::date, $1, 30, $2, $3, 2000)",
     )
     .bind(training_free)
     .bind(flagged)
