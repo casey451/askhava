@@ -274,6 +274,48 @@ async fn td_biz_57_above_90_percent_of_the_limit_it_waits_for_the_reset(pool: Pg
     assert_eq!(status, "queued", "held, not sent: it goes after the reset");
 }
 
+/// A business with two October cards that ended unquoted plus one card per `(sent, quoted)`.
+async fn two_missed_and(db: &mut PgConnection, more: &[(&str, bool)]) -> Uuid {
+    let (id, _, mailbox) = business(db, 2, 2).await;
+    for (sent, quoted) in more {
+        card(db, id, sent, *quoted).await;
+    }
+    mailbox
+}
+
+/// Each business's email turns on one edge of last month's Arizona window (FIRST is 9 a.m. on
+/// November 1 in Arizona): EVE (October 31, 11:30 p.m. Arizona) counts in October; 11:30 p.m.
+/// on September 30 Arizona (October 1 in UTC) and September 30 midday do not; an October 31
+/// card still inside its 24 hours at the run counts as got but not as ended without a quote.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_57_last_month_is_the_arizona_month_and_a_card_ends_after_24_hours(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    // 2 of 3 ended: due only if EVE counts in October (a UTC month drops it to 2 cards).
+    let due = two_missed_and(&mut db, &[(EVE, true)]).await;
+    // 2 cards: due only if September 30, Arizona time, wrongly counts (UTC or all earlier).
+    two_missed_and(&mut db, &[("2026-10-01T06:30:00Z", false)]).await;
+    two_missed_and(&mut db, &[("2026-09-30T17:00:00Z", false)]).await;
+    // 1 of 4 ended: due only if the card 20 hours old at the run counts as ended.
+    let (open, _, _) = business(&mut db, 1, 1).await;
+    for sent in [OCTOBER, OCTOBER] {
+        card(&mut db, open, sent, true).await;
+    }
+    card(&mut db, open, "2026-10-31T20:00:00Z", false).await;
+
+    run(&pool, FIRST).await;
+    let sent = emails(&mut db).await;
+    let to: Vec<Uuid> = sent.iter().map(|e| e.1).collect();
+    assert_eq!(
+        to,
+        vec![due],
+        "only the business whose third card was October 31, Arizona"
+    );
+    assert_eq!(
+        sent[0].2,
+        filled("{brand_short}: 2 of your 3 job requests closed before you quoted")
+    );
+}
+
 #[test]
 fn td_biz_57_the_spanish_email_has_its_own_subject_and_line() {
     let month = MonthCards {
