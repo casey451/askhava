@@ -37,6 +37,7 @@ Builds the two processes from one crate: `server` (the `web` process, Axum) and 
 - BIZ-037, BIZ-043, D-6345: a queued business email whose template `email_due::purpose_of` maps goes only to a mailbox that fits that purpose now (account: owner main only): `tests/integration/tests/left_business_notice_gates.rs`.
 - SEC-017, CALL-002, D-6377: a voice turn's pooled connection goes back to the pool only through `TurnConn::finish`; dropped otherwise it is closed: `tests/integration/tests/call_turn_binding.rs::td_call_14_unfinished_turn_connection_is_closed`.
 - PRIV-031, SEC-046, D-6311: her download (GET and verified copy) carries only her own conversation address, read once through her proof (`portals::api::own_conversation_item`), as one `requests` item and none when absent: `tests/integration/tests/conversation_email_download.rs`.
+- AI-029, D-2065: one AI client per web process, built at start-up (none in live without a key: AI-off, one High alert); the inbound route runs the AI turn only after its commit: `tests/integration/tests/ai_wiring.rs`.
 
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/server/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/server/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).

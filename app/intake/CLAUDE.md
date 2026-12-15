@@ -51,5 +51,6 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - TXT-032 web cards-out email only to the update address, in the cards-out transaction: `cards_out_email.rs`. More: `(never 130)` in NOTES.md.
 - INT-038: an age-stopped web session never verifies; under 13 one detached marker stays: `web_age_bar.rs`. More: `(never 131)` in NOTES.md.
 - TXT-024: a paused-line 911 page message raises one alert per message: `web_chat_paused_emergency.rs`.
+- AI-029, INT-005: the text path's AI turn runs after the webhook's commit, queues nothing during a 911 hold, and its marker is taken once: `ai_wiring.rs`. More: `(never 133)` in NOTES.md.
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).

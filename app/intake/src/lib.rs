@@ -31,6 +31,7 @@ mod age;
 mod age_purge;
 mod age_school;
 mod ai_on;
+mod ai_turn;
 pub mod api;
 mod cards_out;
 mod check_in_replies;
