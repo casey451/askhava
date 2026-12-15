@@ -1,0 +1,65 @@
+# `askhava-portals` file map
+
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+
+- `src/action_links.rs`: Secure email action links for every former text keyword.
+- `src/address_changes.rs`: The notice and backup address changes behind SEC-038's step-up.
+- `src/api.rs`: The public face of `askhava-portals`: everything other crates may call.
+- `src/business_actions.rs`: The business action pages an email link opens and the quote form's checks.
+- `src/business_auth.rs`: Business sign-in.
+- `src/business_left.rs`: Leaving the service in the portal and the optional reason.
+- `src/business_portal.rs`: The business portal home and its step-up gate.
+- `src/business_signup.rs`: The business sign-up screens.
+- `src/checkin.rs`: The homeowner's check-in answer page at `/c/{token}/{answer}`.
+- `src/code_challenge.rs`: The local challenge that binds every homeowner Verify code to its purpose and subject, with its try cap.
+- `src/confirm_moves.rs`: The Confirm press's eligibility re-check and its job move.
+- `src/confirm_pay.rs`: The business's Confirm review step: what the page shows and what a press answers.
+- `src/confirm_waiver.rs`: The Confirm route's $0 decision and its one release.
+- `src/data_download.rs`: "Download my data" and the code-checked delete or copy request of the homeowner portal.
+- `src/data_request_link.rs`: The emailed single-use link that confirms a delete or copy request made in the signed-in portal for a number on the suppression list.
+- `src/digest_flags.rs`: The weekly digest and the owner-portal flags.
+- `src/email_check.rs`: The sign-up inbox check and the sample pick step screens.
+- `src/emergency_switch_page.rs`: The "Emergency emails at any hour" switch page with its test emergency email.
+- `src/feedback.rs`: The homeowner's private feedback page at `/f/{token}`.
+- `src/guarded_changes.rs`: The step-up-guarded team and billing changes.
+- `src/health_page.rs`: The owner health page and its monthly spot-check.
+- `src/help.rs`: The business portal's Get help form and the site help page's message form.
+- `src/homeowner_portal.rs`: The homeowner portal: sign-in by phone and texted code, her own record, the texts-off switch and the forms of "Download my data".
+- `src/intake_report.rs`: The monthly intake accuracy report on the owner portal.
+- `src/job_release.rs`: The released job's page in the business portal.
+- `src/job_types_page.rs`: The business's Job types page after sign-up.
+- `src/lib.rs`: Portals (`askhava-portals`, layer 8).
+- `src/limits.rs`: The portals' rate limits.
+- `src/models.rs`: The business sign-in queries on `portals.login_link`, `portals.business_session` and `portals.session`.
+- `src/money_view.rs`: The owner money view page, its expense entry and its monthly CSV.
+- `src/not_a_fit.rs`: "Not a fit for us" on the business job page.
+- `src/notice_log.rs`: The notice log on each portal job page.
+- `src/notice_settings.rs`: The business's notice-address and channel page.
+- `src/owner_ai_switch.rs`: The owner's AI page: what the "AI on scrubbed text" switch still needs, the two account checklist forms and the switch itself.
+- `src/owner_auth.rs`: Casey's owner sign-in.
+- `src/owner_complaint.rs`: Casey's "Count as a complaint" on a check-in PROBLEM report, and the reports he counts from.
+- `src/owner_digest_page.rs`: The owner digest page.
+- `src/owner_help.rs`: The owner help page and its screened reply box.
+- `src/owner_portal.rs`: The owner portal's home and settings pages and the changes their forms post.
+- `src/owner_release.rs`: The owner's release button: re-sends a release that already went out, never makes one.
+- `src/owner_step_up_page.rs`: The owner's step-up page and the owner door's own paths.
+- `src/phone_approval.rs`: The owner's waiting-phones page.
+- `src/photo_upload.rs`: The homeowner's photo upload page on her portal.
+- `src/pick_flow.rs`: The quote page's pick review step and the pick result.
+- `src/quote_cards.rs`: The quote cards on the served quote page.
+- `src/quote_page.rs`: The homeowner's quote page at `/q/{token}`.
+- `src/receipts_page.rs`: The business's "Why was I charged?" page for one charge.
+- `src/scorecard.rs`: The owner's pilot scorecard page and its weekly minutes form.
+- `src/scorecard_lines.rs`: OPS-039's go and stop lines and their pure color judge.
+- `src/scorecard_panels.rs`: OPS-046's first-six-weeks email panel and OPS-047's figures per pushed trade, as plain view structs for T158's scorecard page.
+- `src/security.rs`: The shared web security every browser-facing router uses.
+- `src/session.rs`: Portal sessions, their `__Host-` cookies and the CSRF tokens bound to them.
+- `src/status.rs`: The job-status checks of the portals.
+- `src/step_up_page.rs`: The business step-up code page and its code.
+- `src/team_page.rs`: The business team page.
+- `src/text_consent_page.rs`: The business text-consent page.
+- `src/update_channel.rs`: The quote page's update choice.
+- `src/tests/`: in-crate tests (9 files).
+- `data/`: 1 file.
+- `static/`: 3 files.
+- `templates/`: 51 files.
