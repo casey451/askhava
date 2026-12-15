@@ -37049,7 +37049,8 @@
     "T921",
     "T990",
     "T993",
-    "T538"
+    "T538",
+    "T1005"
    ],
    "model": null,
    "effort": null,
@@ -70558,6 +70559,58 @@
    "branch": "claude/task/T1004-ai-writing-intake",
    "prompt": "kit/prompts/T1004.md",
    "acceptance": "This task's TD-AI-29 cases and TD-INT-09's no-call case pass against PostgreSQL and the stand-ins; with the AI-008 switch on a conversation gets an AI-written reword, follow-up, card and project file, and each fallback case gets the AI-off text; no AI call is awaited inside a transaction or while holding a connection; every existing intake, quotes, `ai_budget`, `ai_wiring` and `ai_wiring_chat` test passes unchanged; the hand-in names the commit and tests that close IC-53."
+  },
+  {
+   "id": "T1005",
+   "slug": "pre-smoke-cap-50-min",
+   "title": "runner (harness): the pre-session smoke cap rises from 35 to 50 minutes so slow hosted runners no longer stall the build",
+   "goal": "Plan change D-7306 (Fable's ruling, December 15, 2026; D-1178, D-2028, D-5682). The runner's pre-session smoke on main 77b0d43 timed out three times in a row at `PRE_SMOKE_TIMEOUT` (2100 s, `runner/github_env.py:90`), with Ci, Twin and Ally green on the same tree: every test binary ran about 1.9x slower than the last green smoke (1539 s on f607ad4), with no hang and a cached build, and the green margin was already thin (1539 to 1697 s of 2100). A timeout gives no verdict and nothing is claimed (`runner/cycle.py:2248` to `:2260`), so slow hosted runners stall the build. Change, in `runner/github_env.py`, `.github/workflows/backup-runner.yml`, `tests/test_runner_pre_smoke.py` and `tests/test_runner_plan_half_smoke.py` only: (1) `PRE_SMOKE_TIMEOUT` becomes 3000 s (50 minutes), with its comment citing D-7306; `SMOKE_TIMEOUT` (540 s, the in-session call under the 600-second Bash limit) does not change. (2) The workflow step \"Run the start-routine smoke before the session (D-2028)\" gets `timeout-minutes: 55` (cap plus 5 minutes), nothing else in that step changes. (3) Check every other reader of `PRE_SMOKE_TIMEOUT` (the detached background smoke, `runner/github_env.py:96`, `:1624`, `:1648`, `:1817`, `:1833`; `runner/__main__.py:76`) and the job's `timeout-minutes: 350`, and say in the report that each still fits; if one does not, report `PLAN GAP:` instead of changing other files. Spec change (CLAUDE.md rule 6, logged under D-7306): `tests/test_runner_plan_half_smoke.py:92` pins `ge.PRE_SMOKE_TIMEOUT == 3000 and pre[\"timeout-minutes\"] == 55`, and `tests/test_runner_pre_smoke.py:265`'s upper bound becomes 55; no other assertion changes, and any that would is a `PLAN GAP:` report. No `runner/cycle.py`, `runner/__main__.py`, `scripts/smoke.sh` or state-schema change. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the runner's pre-session smoke cap) and `docs/decisions.md`.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T902",
+    "T908"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    "runner/github_env.py",
+    ".github/workflows/backup-runner.yml",
+    "tests/test_runner_pre_smoke.py",
+    "tests/test_runner_plan_half_smoke.py"
+   ],
+   "reads": [
+    "docs/code-docs.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-1178",
+    "D-2028",
+    "D-5682",
+    "D-7306"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 60,
+    "context_pct": 46
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1005-pre-smoke-cap-50-min",
+   "prompt": "kit/prompts/T1005.md",
+   "acceptance": "`python3 -m pytest tests/test_runner_pre_smoke.py tests/test_runner_plan_half_smoke.py tests/test_smoke_timeout.py` passes, and every other `tests/test_runner_*.py` passes unchanged; `ge.PRE_SMOKE_TIMEOUT == 3000`, the pre-session smoke step's `timeout-minutes` is 55 and still at least `PRE_SMOKE_TIMEOUT / 60 + 5`, and `PRE_SMOKE_TIMEOUT > SMOKE_TIMEOUT`; `git diff origin/main -- runner/cycle.py runner/__main__.py scripts/smoke.sh kit/state_schema.json` is empty; the only changed assertions are the two D-7306 pins."
   }
  ]
 }
