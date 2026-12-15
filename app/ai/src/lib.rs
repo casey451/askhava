@@ -17,6 +17,7 @@ mod schemas;
 mod service;
 mod switch;
 mod writer;
+mod writing;
 
 #[cfg(test)]
 mod tests;
