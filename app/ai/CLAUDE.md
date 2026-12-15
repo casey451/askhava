@@ -21,6 +21,7 @@ The layer-3 crate every AI call goes through (`docs/architecture.md` section 3).
 - `app/ai/data/word_022_phrases.json` equals `scripts/trace_spec.py`'s `_NOT_A_CONTRACTOR_PATTERNS`: `tests/docs/test_word_022_phrases.py`.
 - The openers list holds no brand or market name and every question-bank and card fixed text passes `adds_fact`: `tests/adds_fact_openers.rs` (TD-AI-26).
 - A failed check never returns the AI's text, and the phrase file failing to load refuses every AI text (D-988).
+- `schemas/intake_writing.json`'s `$defs`, `writing_schema` and each writing request's `output_config` stay equal, and a checked writing text with no alphanumeric character is never `Written` (D-7287): `tests/writing.rs` (TD-AI-29).
 
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/ai/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/ai/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).

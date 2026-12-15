@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT job || ':' || instruction_version || ':' || outcome || ':' || coalesce(step, '')\n             AS \"record!\"\n           FROM ai.call_stat ORDER BY at, job",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "record!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d6f4230ab63c9a11177349bad9e51012fe901f546f7216dfcea8dc991b414fee"
+}
