@@ -658,6 +658,60 @@ async fn td_ai_24_a_911_hold_before_the_backstop_queues_nothing(pool: PgPool) {
     relay.hold.send_replace(false);
 }
 
+/// Text `n` at the trade step with its reading held while a 911 hold starts (INT-005): the turn
+/// then finds the hold, sends nothing and leaves its hand-off pending.
+async fn turn_during_hold(
+    pool: &PgPool,
+    app: &(Arc<ManualClock>, Router),
+    relay: &Relay,
+    (n, words, call): (u32, &'static str, usize),
+) {
+    relay.hold.send_replace(true);
+    let sent = tokio::spawn({
+        let app = (Arc::clone(&app.0), app.1.clone());
+        async move { text(&app, n, words).await }
+    });
+    relay.wait_for_call(call).await;
+    hold_911(pool).await;
+    relay.hold.send_replace(false);
+    assert_eq!(sent.await.expect("route"), StatusCode::OK);
+}
+
+/// TD-AI-24, D-7288 (1)-(3), D-7289 (i) (INT-005): a 911 hold starts before the turn applies, the
+/// backstop runs during the hold (nothing goes), then SAFE: exactly one `trade_ask`, and a later
+/// backstop adds none.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_ai_24_hold_backstop_then_safe_asks_the_trade_once(pool: PgPool) {
+    let si = stand_in();
+    let relay = start_relay(&si).await;
+    let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
+    first_text(&pool, &app, &relay).await;
+    turn_during_hold(&pool, &app, &relay, (2, ZIP, 1)).await;
+    run_backstop(&pool).await;
+    assert_eq!(trade_asks(&pool).await, 0, "nothing during the hold");
+    assert_eq!(text(&app, 3, "SAFE").await, StatusCode::OK);
+    assert_eq!(trade_asks(&pool).await, 1, "one trade question after SAFE");
+    run_backstop(&pool).await;
+    assert_eq!(trade_asks(&pool).await, 1, "still one after the backstop");
+}
+
+/// TD-AI-24, D-7288 (2)-(3), D-7289 (ii) (INT-005, INT-014): `trade_ask` asked once, her reply
+/// handed off and its turn held by a 911 hold, SAFE within the 30 s before the backstop, then the
+/// backstop: still one `trade_ask` after SAFE.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_ai_24_asked_once_hold_safe_then_backstop_asks_once(pool: PgPool) {
+    let si = stand_in();
+    let relay = start_relay(&si).await;
+    let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
+    to_trade_step(&pool, &app, &relay).await;
+    turn_during_hold(&pool, &app, &relay, (3, NO_TRADE, 2)).await;
+    assert_eq!(trade_asks(&pool).await, 1, "nothing during the hold");
+    assert_eq!(text(&app, 4, "SAFE").await, StatusCode::OK);
+    assert_eq!(trade_asks(&pool).await, 2, "one trade question after SAFE");
+    run_backstop(&pool).await;
+    assert_eq!(trade_asks(&pool).await, 2, "still one after the backstop");
+}
+
 /// INT-005: a 911 text queued and not yet answered SAFE in every request: the hold.
 async fn hold_911(pool: &PgPool) {
     sqlx::query(
@@ -800,6 +854,47 @@ async fn td_ai_25_no_key_in_live_runs_ai_off(pool: PgPool) {
     let app = route(&pool, Environment::Live, None);
     to_trade_step_off(&pool, &app).await;
     assert_eq!(relay.calls(), 0, "no request left the process");
+}
+
+/// TD-AI-25 (D-2065, D-7289, SEC-001): a client chosen (`api` mode, a key set) with no
+/// `ASKHAVA_ID_SECRET`, or a blank one, builds no client: one High alert and one log line each
+/// name the missing setting, and no value is logged.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_ai_25_no_id_secret_runs_ai_off_with_alert(pool: PgPool) {
+    let log = Capture::default();
+    let _guard = tracing::subscriber::set_default(log.clone());
+    let extra = [
+        ("ASKHAVA_ADAPTER_MODE_AI", "api"),
+        ("ASKHAVA_AI_API_KEY", KEY_SENTINEL),
+    ];
+    let (settings, pairs) = app_settings("test", &extra);
+    let without = |blank: bool| -> Vec<(String, String)> {
+        let mut kept: Vec<_> = pairs
+            .iter()
+            .filter(|(k, _)| k != "ASKHAVA_ID_SECRET")
+            .cloned()
+            .collect();
+        if blank {
+            kept.push(("ASKHAVA_ID_SECRET".to_owned(), " ".to_owned()));
+        }
+        kept
+    };
+    for (blank, lines) in [(false, 1), (true, 2)] {
+        let built = ai_client::ai_from_settings(&settings, &pool, &without(blank)).await;
+        assert!(built.expect("start-up succeeds").is_none(), "no client");
+        let named = log
+            .text()
+            .lines()
+            .filter(|l| l.contains("ASKHAVA_ID_SECRET"))
+            .count();
+        assert_eq!(named, lines, "one log line names the setting each time");
+    }
+    let high =
+        "SELECT count(*) FROM ops.alert WHERE kind = 'ai.api_key_missing' AND severity = 'high'";
+    assert_eq!(scalar(&pool, high).await, 1, "one high alert");
+    for value in [KEY_SENTINEL, ID_SECRET] {
+        assert!(!log.text().contains(value), "the log holds no value");
+    }
 }
 
 /// [`to_trade_step`] for a route with no client: the bank question each time.

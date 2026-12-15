@@ -15,6 +15,9 @@
 //! ([`run_ai_turn_at`]) runs the AI-off path, since the 3-second reply budget is long gone when it
 //! runs. The marker is claimed once (`taken`) under the homeowner lock, so the route and the
 //! backstop never both send; a newer hand-off in the same request supersedes an older one.
+//! While a 911 text waits for SAFE the turn and the backstop send nothing and leave the marker
+//! waiting (INT-005, D-7288); the SAFE path then claims it ([`claim_pending`]) and asks the trade
+//! question once, so a turn or backstop after it takes nothing.
 //! Outside [`handing_off`] (the retry's rerun, the intake tests, the web chat) nothing is handed
 //! off and the step runs on the AI-off path inline, as before.
 
@@ -252,6 +255,38 @@ pub(crate) async fn claim(
     Ok(free)
 }
 
+/// AI-029, INT-005, JOB-006 (D-7288): claims every hand-off of `conversation` still pending (its
+/// marker waiting and not taken) at `at`, under the homeowner lock the caller holds, so a turn or
+/// backstop that runs later takes nothing; `true` when one was pending. The SAFE path calls it to
+/// ask the step a 911 hold kept pending, once.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub(crate) async fn claim_pending(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    at: Timestamp,
+) -> Result<bool, IntakeError> {
+    let claimed = sqlx::query!(
+        r#"INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at)
+           SELECT DISTINCT w.conversation_id, w.question_id, $3, $4::timestamptz
+             FROM intake.intake_answer w
+            WHERE w.conversation_id = $1 AND w.question_id LIKE 'ai_turn.%' AND w.choice = $2
+              AND NOT EXISTS (SELECT 1 FROM intake.intake_answer t
+                WHERE t.conversation_id = $1 AND t.question_id = w.question_id
+                  AND t.choice = $3)"#,
+        conversation,
+        WAITING,
+        TAKEN,
+        at.to_sqlx() as _
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    Ok(claimed.rows_affected() > 0)
+}
+
 /// Her held scrubbed words for the handed-off `message` (PRIV-008).
 async fn held_words(db: &mut PgConnection, message: Uuid) -> Result<String, IntakeError> {
     let kept = description(db, message)
@@ -348,7 +383,8 @@ pub async fn run_ai_turn(
 }
 
 /// AI-029, INT-021, JOB-006 (D-2065): the [`AI_TURN_KIND`] backstop: the handed-off step on the
-/// AI-off path at once (its reply budget is spent), or nothing when the route already took it.
+/// AI-off path at once (its reply budget is spent), or nothing when the route or the SAFE path
+/// already took it or a 911 hold keeps it pending (INT-005, D-7288).
 ///
 /// # Errors
 ///

@@ -9,7 +9,8 @@
 //! `Extension`. A settings error stops start-up naming the key, never a value. In live with no
 //! `ASKHAVA_AI_API_KEY` (T298's `AiEndpoint::Off`) start-up goes on with no client, so every step
 //! takes the AI-off path with no request made, and one High [`KEY_MISSING_ALERT`] (once an
-//! Arizona day) and one log line name the missing setting. Start-up makes no AI call. The worker
+//! Arizona day) and one log line name the missing setting; so does a client with no
+//! `ASKHAVA_ID_SECRET` (D-7289). Start-up makes no AI call. The worker
 //! builds none: its `intake.ai_turn` backstop always runs the AI-off path.
 
 use std::io;
@@ -53,9 +54,9 @@ impl AiAdapter for Wire {
 }
 
 /// AI-001, AI-009, AI-021, AI-023, AI-024, SEC-001, D-2065: the process's AI client from
-/// `settings` and `pairs` (the environment's settings), as the module comment says; `None` when
-/// live has no key (after the alert and the log line) or no ID secret is set (no route then
-/// texts). Makes no AI call.
+/// `settings` and `pairs` (the environment's settings), as the module comment says; `None`, after
+/// the alert and the log line, when live has no key or no `ASKHAVA_ID_SECRET` is set (D-7289).
+/// Makes no AI call.
 ///
 /// # Errors
 ///
@@ -76,22 +77,27 @@ pub async fn ai_from_settings(
             return Ok(None);
         }
     };
-    let secret = pairs
+    let Some(secret) = pairs
         .iter()
         .find(|(k, v)| k == ID_SECRET && !v.trim().is_empty())
-        .map(|(_, v)| SecretString::from(v.clone()));
-    Ok(secret.map(|secret| {
-        let transport = AdapterTransport::new(wire, secret);
+        .map(|(_, v)| SecretString::from(v.clone()))
+    else {
+        key_missing(pool, ID_SECRET).await;
+        return Ok(None);
+    };
+    let transport = AdapterTransport::new(wire, secret);
+    Ok(Some(
         Arc::new(TurnClient::new(transport, config)) as SharedAi
-    }))
+    ))
 }
 
-/// D-2065, SEC-001: one log line and one High alert naming the missing `setting`, never a value;
-/// an alert that cannot be written is logged and start-up goes on (AI-off needs no database).
+/// D-2065, D-7289, SEC-001: one log line and one High alert naming the missing `setting` (the AI
+/// key, or the ID secret the AI's idempotency keys derive from), never a value; an alert that
+/// cannot be written is logged and start-up goes on (AI-off needs no database).
 async fn key_missing(pool: &PgPool, setting: &'static str) {
     tracing::error!(
         setting,
-        "the AI key is not set; every step runs on the AI-off path"
+        "an AI setting is not set; every step runs on the AI-off path"
     );
     let raised = match pool.acquire().await {
         Ok(mut db) => raise_alert_once_a_day(&mut db, KEY_MISSING_ALERT, Severity::High)

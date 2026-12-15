@@ -848,9 +848,9 @@ pub(crate) async fn reply_step(
 /// AI-029, INT-005, INT-043, INT-021, CON-009 (T299, D-2065): the handed-off reading step of
 /// `msg` in request `conversation`, run by `ai_turn` after the webhook committed, with the trade
 /// `ai_turn::read_trade` gives (the AI's) or the keyword reading. Like every entry outside the
-/// webhook's transaction, after taking the lock it queues nothing and leaves the hand-off
-/// unclaimed while a 911 text waits for SAFE or T856's guard refuses the request (as
-/// [`reply_step`]); `None` when it took nothing (also when the hand-off was taken or
+/// webhook's transaction, after taking the lock it queues nothing, leaves the hand-off
+/// unclaimed and schedules the wait while a 911 text waits for SAFE or T856's guard refuses the
+/// request (as [`reply_step`]; after SAFE [`open_question_again`] asks it, D-7288); `None` when it took nothing (also when the hand-off was taken or
 /// superseded), else the texts queued: step 5 when no trade is read yet and her town is stored,
 /// then the open step as [`reply_step`] asks it.
 ///
@@ -868,6 +868,7 @@ pub(crate) async fn ai_answer(
         return Ok(None);
     };
     if place.waiting_safe || !may_queue(tx, conversation, TextKind::Request).await? {
+        crate::request_wait::schedule(tx, conversation).await?;
         return Ok(None);
     }
     if !crate::ai_turn::claim(tx, conversation, msg).await? {
@@ -2080,9 +2081,11 @@ async fn kept_words(tx: &mut PgConnection, job: Uuid) -> Result<String, IntakeEr
     Ok(kept.map(|d| d.text()).unwrap_or_default())
 }
 
-/// INT-014, INT-015, D-4441: the open step-5 question again with no row written: `trade_ask` once
-/// asked while no trade is read, else "Which fits best?" while asked and not answered; else
-/// nothing.
+/// INT-014, INT-015, D-4441, INT-005 (D-7288): the open step-5 question again with no row
+/// written: `trade_ask` once asked while no trade is read, else "Which fits best?" while asked and
+/// not answered; else nothing. An AI-turn hand-off a 911 hold kept pending is claimed here (no
+/// later turn or backstop sends it) and stands for the trade question: never asked, it is asked
+/// as [`ask_trade`] asks it.
 async fn open_question_again<S: Seam>(
     tx: &mut PgConnection,
     sink: &S,
@@ -2092,7 +2095,12 @@ async fn open_question_again<S: Seam>(
 ) -> Result<Vec<S::Out>, IntakeError> {
     let conversation = request.1;
     let Some(trade) = place.trades.first() else {
+        let pending =
+            crate::ai_turn::claim_pending(tx, conversation, request.0.received_at).await?;
         if asked(tx, conversation, TRADE_ASK).await? == 0 {
+            if pending {
+                return ask_trade(tx, sink, request, settings).await;
+            }
             return Ok(Vec::new());
         }
         return Ok(vec![send_trade_ask(tx, sink, request, settings).await?]);
