@@ -29,7 +29,7 @@ pub use crate::consent_phone::{CONSENT_PHONE_CLEARED, PhoneClear, clear_consent_
 pub use crate::contact_fields::{CONTACT_FIELDS_SET, set_name_address};
 pub use crate::conversation_email::{
     CONVERSATION_EMAIL_STORED, ConversationAddress, keep_conversation_address,
-    read_conversation_for_pick_code, read_own_conversation_email,
+    read_conversation_for_pick_code, read_conversation_for_send, read_own_conversation_email,
 };
 pub use crate::handlers::{
     PURGE_KIND, RECHECK_KIND, purge_target, run_complaint_hold, run_complaint_hold_at,

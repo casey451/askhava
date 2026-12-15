@@ -60,11 +60,12 @@ pub use crate::coverage_email::{
     town_words, trade_subject,
 };
 pub use crate::email::{
-    COMPLAINT_ALERT, DailyLimit, EMAIL_ACTION, EMAIL_ROW, EmailClass, EmailEvent, EmailSent,
-    EmailTo, FROM, MailboxKind, NewEmail, Notice, OnDomain, PostalAddress, REFUSED_ALERT,
-    Recipient, Rendered, SETUP_ALERT, Sender, UpdateChannel, WEBHOOK_GRACE, WEBHOOKS_SILENT_ALERT,
-    check_webhook_silence, email_log, email_status, next_reset, queue_email, receive_email_event,
-    render as render_email, reply_to, send_email, set_update_channel, short_name, update_channel,
+    COMPLAINT_ALERT, CONVERSATION_TEMPLATES, DailyLimit, EMAIL_ACTION, EMAIL_ROW, EmailClass,
+    EmailEvent, EmailSent, EmailTo, FROM, MailboxKind, NewEmail, Notice, OnDomain, PostalAddress,
+    REFUSED_ALERT, Recipient, Rendered, SETUP_ALERT, Sender, UpdateChannel, WEBHOOK_GRACE,
+    WEBHOOKS_SILENT_ALERT, check_webhook_silence, email_log, email_status, next_reset, queue_email,
+    receive_email_event, render as render_email, reply_to, send_email, set_update_channel,
+    short_name, update_channel,
 };
 pub use crate::email_due::{
     BATCH as EMAIL_DUE_BATCH, BusinessAddresses, DueAddress, DueBusiness, EMAIL_DUE_KIND,
