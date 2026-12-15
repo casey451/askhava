@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-15T13:39:23Z by runner 36aa4281c634 (actions).
+Updated 2026-12-15T14:04:19Z by runner 36aa4281c634 (manual).
 
 **Idle since 13:27Z; 887 of 987 done; week 70% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-15T13:39:23Z by runner 36aa4281c634 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 13:27Z (no task in progress)
 - **Week:** 70% used, 54.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:39Z, 0 min before this update
+- **Last run:** 13:40Z, 24 min before this update
 - **Keeper:** last ran 13:39Z, next wake 19:19Z
 
 ## Needs attention
@@ -47,7 +47,7 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 491 of 736 (66.7%) · partial 240 · unstarted 5
+**Requirements verified:** 488 of 736 (66.3%) · partial 243 · unstarted 5
 **Tasks merged (throughput only):** 887 of 987
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -56,9 +56,9 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 | ai | 15 | 13 | 1 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
+| consent | 27 | 8 | 0 | 35 |
 | fees | 23 | 29 | 0 | 52 |
-| intake | 24 | 20 | 0 | 44 |
+| intake | 22 | 22 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
