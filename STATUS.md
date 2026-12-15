@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T04:32:50Z by runner 0b0134bd410d (actions).
+Updated 2026-12-15T05:08:07Z by runner 0b0134bd410d (actions).
 
-**Idle since 04:15Z; 882 of 987 done; week 63% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T685 in progress since 05:07Z; 882 of 987 done; week 63% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 882 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 04:15Z (no task in progress)
-- **Week:** 63% used, 72.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:32Z, 0 min before this update
+- **Lane:** lane 1: T685 claimed 05:07Z, lease until 08:07Z
+- **Week:** 63% used, 68.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 04:32Z, 35 min before this update
 - **Keeper:** last ran 04:32Z, next wake 04:52Z
 
 ## Needs attention
@@ -41,7 +41,6 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 | T511 | docs/test-design.md: shared preambles compacted, entries and | proof_missing | 1 | 30 min | 09:01Z |  |
 | T124 | Harness: task IDs take three or four digits, and T511 gets a | done | 1 | 52 min | 07:34Z |  |
 | T236 | AI-call budgets per conversation and per job, and no AI call | BLOCKED | 3 | 55 min | 06:26Z |  |
-| T236 | AI-call budgets per conversation and per job, and no AI call | QUEUED | 2 | 3 h 3 min | 04:40Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -77,7 +76,7 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-15T02:49:14Z (week)): week: 122.0M used, 72.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-28T19:27:00Z.
+- Pacing (session_reading 2026-12-15T04:31:05Z (week)): week: 126.0M used, 68.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-28T21:14:10Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -92,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T685 (lease until 2026-12-15T08:07:56Z)
 
 ## Last usage reading
 - {"task": "T299", "at": "2026-12-15T04:15:48Z", "input_tokens": 148, "output_tokens": 29974, "cache_creation_input_tokens": 173947, "cache_read_input_tokens": 2834301}
