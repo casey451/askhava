@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-15T01:05:31Z by runner 3dbefefd88a6 (actions).
+Updated 2026-12-15T01:05:44Z by runner 3dbefefd88a6 (actions).
 
-**Building: T985 in progress since 23:47Z; 881 of 987 done; week 53% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T299 in progress since 00:19Z; 881 of 987 done; week 53% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T985 claimed 23:47Z, lease until 03:23Z; lane 2: T299 claimed 00:19Z, lease until 04:04Z; lane 3: T394 claimed 00:28Z, lease until 03:59Z; lane 4: T685 claimed 00:25Z, lease until 04:01Z
+- **Lane:** lane 2: T299 claimed 00:19Z, lease until 04:04Z; lane 3: T394 claimed 00:28Z, lease until 03:59Z; lane 4: T685 claimed 00:25Z, lease until 04:01Z
 - **Week:** 53% used, 84.8M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 01:05Z, 0 min before this update
 - **Keeper:** last ran 23:38Z, next wake 01:03Z
@@ -21,6 +21,7 @@ Updated 2026-12-15T01:05:31Z by runner 3dbefefd88a6 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T985 | AI readiness: reject future commercial-terms evidence (O05) | MERGE_PENDING | 1 | 76 min | 01:04Z |  |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 3 | 55 min | 23:36Z | Reviewer 2 on head cfa76cfad0ad5e1e48ec0e94ff077298bf53bdc2: app/ai/src/writing.rs:274 (text_from_reply) and :359-360 (c |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | QUEUED | 2 | 52 min | 22:29Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 2 | 55 min | 22:19Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
@@ -82,10 +83,10 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T985 (lease until 2026-12-15T03:23:34Z)
+- nothing
 - lane 2: T299 (lease until 2026-12-15T04:04:20Z)
 - lane 3: T394 (lease until 2026-12-15T03:59:16Z)
 - lane 4: T685 (lease until 2026-12-15T04:01:06Z)
 
 ## Last usage reading
-- {"task": "T394", "at": "2026-12-14T23:36:34Z", "output_tokens": 86299, "cache_creation_input_tokens": 275377, "input_tokens": 228, "cache_read_input_tokens": 9114219}
+- {"task": "T985", "at": "2026-12-15T01:04:40Z", "cache_creation_input_tokens": 96221, "cache_read_input_tokens": 2748602, "input_tokens": 117, "output_tokens": 21888}
