@@ -31,7 +31,7 @@ REPORT = Path("docs/reviews/old-brand-inventory.md")
 
 # Each form: (name, pattern, tag). The order matters: a span is counted by the first form that matches it.
 FORMS: list[tuple[str, re.Pattern[str], str]] = [
-    ("domain askhava.com", re.compile(r"askhava\.com", re.I), "needs care"),
+    ("domain askhava.com", re.compile(r"askhava\.com", re.I), "rename"),
     ("fake domain askhava.test/.example", re.compile(r"\baskhava\.(?:test|example)\b", re.I), "rename"),
     ("prose Ask Hava", re.compile(r"\b[Aa]sk [Hh]ava\b|\bASK HAVA\b|\bAskHava\b"), "rename"),
     ("name ask-hava-*", re.compile(r"\bask-hava\b", re.I), "needs care"),

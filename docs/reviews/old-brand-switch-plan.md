@@ -43,6 +43,9 @@ stays. Counts by file are in `old-brand-inventory.md`, written by
    it is code only; after, every rename is a migration plus a secret rotation on Railway, Stripe,
    Resend, Sentry and the AI provider (`docs/account-checklist.md:18-24,62-75`), and again for
    the live accounts at Gate C.
+   Replace every `askhava.com` address, link and mail address with its `laftly.com` form.
+   `laftly.com` is Laftly's only domain. Casey owns `askhava.com` for a different project
+   (December 15, 2026), so nothing redirects from it and Laftly must not use it.
 4. **External names.** Each needs Casey or a careful hand:
    - Claude routine "Ask Hava build runner" and environment `ask-hava-build`
      (`BUILD_BRIEF.md:562-574`, `CC_START.md`, `PHONE_SETUP.md`). Rename in claude.ai first,
@@ -51,8 +54,6 @@ stays. Counts by file are in `old-brand-inventory.md`, written by
      URLs, but the runner and routines name the repo.
    - Workflow and check names in `.github/workflows/` (protected; branch rules name checks).
    - `/srv/askhava`, the `askhava-server` binary and the `askhava` unix user in `Dockerfile`.
-   - Whether `askhava.com` stays owned and redirects to `laftly.com`. To confirm with Casey;
-     `docs/dns-records.md` lists only `laftly.com`.
 5. **Comments in `app/`.** After step 3, so each file is touched once.
 6. **Brains.** `docs/brains/` lines are pasted into prompts, so regenerate with
    `python3 scripts/gen_prompts.py` and update `tests/test_gen_prompts.py` in the same change.
