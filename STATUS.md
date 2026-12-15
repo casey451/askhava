@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T22:38:33Z by runner f240128d7bcd (actions).
+Updated 2026-12-15T22:39:20Z by runner f240128d7bcd (actions).
 
-**Building: T1007 in progress since 21:55Z; 887 of 990 done; week 85% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 22:38Z; 887 of 990 done; week 85% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 887 of 990 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1007 claimed 21:55Z, lease until 01:01Z
+- **Lane:** idle since 22:38Z (no task in progress)
 - **Week:** 85% used, 32.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:28Z, 10 min before this update
+- **Last run:** 22:28Z, 11 min before this update
 - **Keeper:** last ran 22:27Z, next wake 01:03Z
 
 ## Needs attention
@@ -22,6 +22,7 @@ Updated 2026-12-15T22:38:33Z by runner f240128d7bcd (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1007 | validate_tasks (harness): T1006 joins the before-accounts li | MERGE_PENDING | 1 | 42 min | 22:38Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 5 | 49 min | 20:43Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
 | T1001 | validate_tasks (harness): T1000 joins the before-accounts li | done | 1 | 43 min | 13:13Z |  |
 | T632 | privacy and messaging: a send-time reader of her conversatio | done | 1 | 64 min | 11:19Z |  |
@@ -83,7 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1007 (lease until 2026-12-16T01:01:10Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T299", "at": "2026-12-15T20:43:34Z", "cache_read_input_tokens": 6998144, "cache_creation_input_tokens": 199580, "input_tokens": 169, "output_tokens": 40867}
+- {"task": "T1007", "at": "2026-12-15T22:38:29Z", "output_tokens": 5829, "cache_read_input_tokens": 419941, "input_tokens": 35, "cache_creation_input_tokens": 50369}
