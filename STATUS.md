@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-15T11:19:04Z by runner f63d06bedb49 (actions).
+Updated 2026-12-15T11:19:56Z by runner f63d06bedb49 (actions).
 
-**Building: T632 in progress since 10:15Z; 885 of 987 done; week 69% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 11:19Z; 885 of 987 done; week 69% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 885 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T632 claimed 10:15Z, lease until 14:13Z
+- **Lane:** idle since 11:19Z (no task in progress)
 - **Week:** 69% used, 56.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 11:13Z, 5 min before this update
 - **Keeper:** last ran 10:27Z, next wake 13:23Z
@@ -26,6 +26,7 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T632 | privacy and messaging: a send-time reader of her conversatio | MERGE_PENDING | 1 | 64 min | 11:19Z |  |
 | T537 | messaging: the owner-reply email notice (D-6594) | done | 1 | 76 min | 08:55Z |  |
 | T685 | businesses, quotes and picks: the monthly missed-cards email | done | 3 | 72 min | 06:20Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 4 | 54 min | 04:15Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
@@ -90,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T632 (lease until 2026-12-15T14:13:00Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T537", "at": "2026-12-15T08:55:02Z", "input_tokens": 132, "cache_read_input_tokens": 1956892, "output_tokens": 23106, "cache_creation_input_tokens": 127085}
+- {"task": "T632", "at": "2026-12-15T11:19:03Z", "input_tokens": 136, "cache_creation_input_tokens": 152841, "output_tokens": 34712, "cache_read_input_tokens": 4414017}
