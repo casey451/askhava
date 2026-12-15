@@ -31,7 +31,7 @@ pub enum AiMode {
 /// The first thing the switch still needs before it may turn on (AI-008, D-412, D-492).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Missing {
-    /// No provider-terms row is recorded.
+    /// No provider-terms row is recorded, or the newest has a future check date.
     Terms,
     /// The recorded terms do not say API inputs are not used for training.
     TrainingFree,
@@ -96,11 +96,12 @@ impl Readiness {
     }
 }
 
+/// AI-008: the newest terms must have been checked by today in Arizona.
 async fn readiness(db: &mut PgConnection) -> Result<Readiness, AiError> {
     let r = sqlx::query!(
         r#"WITH t AS (SELECT * FROM ai.provider_terms ORDER BY id DESC LIMIT 1),
            d AS (SELECT (now() AT TIME ZONE 'America/Phoenix')::date AS today)
-        SELECT EXISTS (SELECT 1 FROM t) AS "terms!",
+        SELECT EXISTS (SELECT 1 FROM t, d WHERE t.checked_on <= d.today) AS "terms!",
           COALESCE((SELECT inputs_not_used_for_training FROM t), false) AS "training_free!",
           COALESCE((SELECT flagged_retention_days IS NOT NULL FROM t), false) AS "flagged!",
           COALESCE((SELECT spend_limit_cents <= 3 * expected_monthly_cents FROM t), false) AS "spend!",

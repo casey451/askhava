@@ -8,7 +8,9 @@
 //! gate's read. The terms' audit subject is the new row's bigint ID as `from_u64_pair(0, id)`;
 //! the policy's text key goes nowhere near the audit row, whose subject is `Uuid::nil()`.
 
+use askhava_core::api::arizona_time;
 use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use jiff::Timestamp;
 use jiff::civil::Date;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -60,6 +62,9 @@ pub enum ChecklistError {
     /// A policy version with this name is already recorded; nothing changed.
     #[error("this policy version is already recorded")]
     Duplicate,
+    /// The terms were checked after today in Arizona (AI-008).
+    #[error("the terms check date is in the future")]
+    FutureCheckedOn,
     /// The database refused or dropped a statement; nothing changed.
     #[error("the ai checklist statement failed")]
     Database,
@@ -73,12 +78,13 @@ fn store<E>(_: E) -> ChecklistError {
 ///
 /// # Errors
 ///
-/// [`ChecklistError::Database`]; nothing is stored then.
+/// [`ChecklistError::FutureCheckedOn`] or [`ChecklistError::Database`]; nothing is stored then.
 pub async fn record_provider_terms(
     db: &mut PgConnection,
     terms: &ProviderTerms,
     owner: Uuid,
 ) -> Result<(), ChecklistError> {
+    validate_checked_on(terms.checked_on, Timestamp::now())?;
     let mut tx = db.begin().await.map_err(store)?;
     let id = sqlx::query_scalar!(
         "INSERT INTO ai.provider_terms (terms_url, checked_on, inputs_not_used_for_training, \
@@ -146,4 +152,32 @@ async fn audited(
         change: Change::Action,
     };
     audit(tx, &entry).await.map(drop).map_err(store)
+}
+
+/// AI-008: the evidence date may be today in Arizona or any earlier date.
+fn validate_checked_on(checked_on: Date, now: Timestamp) -> Result<(), ChecklistError> {
+    if checked_on > arizona_time(now).date() {
+        return Err(ChecklistError::FutureCheckedOn);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ChecklistError, validate_checked_on};
+    use jiff::{Timestamp, civil::Date};
+
+    #[test]
+    fn terms_date_rolls_over_at_arizona_midnight() {
+        let day: Date = "2026-11-24".parse().expect("day");
+        let before: Timestamp = "2026-11-24T06:59:59Z".parse().expect("instant");
+        let midnight: Timestamp = "2026-11-24T07:00:00Z".parse().expect("instant");
+        assert_eq!(
+            validate_checked_on(day, before),
+            Err(ChecklistError::FutureCheckedOn)
+        );
+        assert_eq!(validate_checked_on(day, midnight), Ok(()));
+        let later = "2026-11-25T07:00:00Z".parse().expect("later");
+        assert_eq!(validate_checked_on(day, later), Ok(()));
+    }
 }
