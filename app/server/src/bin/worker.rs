@@ -160,6 +160,9 @@ async fn schedule_checks(
     askhava_businesses::api::schedule_retests(conn, now)
         .await
         .map_err(io::Error::other)?;
+    askhava_picks::api::schedule_missed_cards(conn, now)
+        .await
+        .map_err(io::Error::other)?;
     askhava_picks::api::schedule_open_cards(conn, now)
         .await
         .map_err(io::Error::other)?;

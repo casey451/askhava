@@ -1976,6 +1976,7 @@ fn register_unreachable(
             .or_else(|_| PostalAddress::new(line, MailboxKind::PrivateMailbox))
             .ok()
     });
+    register_missed_cards(registry, (id_secret, clock), postal.clone());
     register_open_cards(registry, (id_secret, clock), postal.clone());
     let parts = Arc::new(StepParts {
         stripe,
@@ -2021,6 +2022,33 @@ fn register_unreachable_step(
             )
         },
     );
+}
+
+/// T685 (BIZ-044, OPS-038, D-4361, D-7247): `picks.missed_cards_email`, the daily run that on
+/// the first of the month queues the missed-cards email to each due owner, always registered, at
+/// the worker clock's now, with D-1994's settings; its inbox-steps link is the business help page
+/// (`portals::api::GET_HELP_ROUTE`) and its backup link the address page
+/// (`portals::api::ADDRESS_CHANGE_ROUTE`). Without the footer postal line a run queues only the
+/// next one.
+fn register_missed_cards(
+    registry: &mut Registry,
+    (id_secret, clock): (&SecretString, &Arc<dyn Clock>),
+    postal: Option<askhava_messaging::api::PostalAddress>,
+) {
+    use askhava_messaging::api::{MissedSettings, OnDomain};
+    use askhava_picks::api::{MISSED_CARDS_EMAIL_KIND, MissedCardsParts, run_missed_cards_email};
+    use askhava_portals::api::{ADDRESS_CHANGE_ROUTE, GET_HELP_ROUTE};
+    let parts = Arc::new(MissedCardsParts {
+        secret: id_secret.clone(),
+        postal,
+        settings: MissedSettings::default(),
+        fix_link: OnDomain(GET_HELP_ROUTE).to_string(),
+        backup_link: OnDomain(ADDRESS_CHANGE_ROUTE).to_string(),
+    });
+    let clock = Arc::clone(clock);
+    registry.register(MISSED_CARDS_EMAIL_KIND, move |pool, task| {
+        run_missed_cards_email(pool, Arc::clone(&parts), task, clock.now())
+    });
 }
 
 /// T684 (CARD-022, BIZ-038, OPS-038, D-4361, D-5017): `picks.open_cards_email`, the hourly

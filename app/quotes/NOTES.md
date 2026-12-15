@@ -276,3 +276,4 @@
 - [TXT-040] (task 876) D-6473: `cards_out_web_email` (the web-only cards-out email) is in `NOT_UPDATE_TEXTS`.
 - [TXT-040 CON-025] (task 801) D-6706: `web_existing_text_request` (the web chat's existing-text-request notice) is in `NOT_UPDATE_TEXTS`.
 - [INT-030 CARD-007] (task 823) D-5400: `Timing::NotSure` renders "How soon: Not sure" (`timing_text`); intake maps `not_sure` to it in `card_in`.
+- [BIZ-044 BIZ-025] (task 685) D-7261: `month_cards.rs` `last_month_cards` counts, per business with a card in the Arizona month before `now` (`last_month`), cards got, quoted (its quote on the job, withdrawn or not) and ended without its quote (window over by `now`). Tests `tests/integration/tests/missed_cards_email.rs` (TD-BIZ-57).
