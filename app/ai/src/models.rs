@@ -19,6 +19,7 @@ use sqlx::types::Uuid;
 use thiserror::Error;
 
 use crate::budget::{Budgets, CallScope};
+use crate::writing::{INTAKE_CARD, INTAKE_FOLLOW_UP, INTAKE_PROJECT_FILE, INTAKE_REWORD};
 
 /// The model ID setting (AI-024).
 pub const MODEL_KEY: &str = "ASKHAVA_AI_MODEL";
@@ -50,6 +51,11 @@ pub struct Instruction {
 pub struct BrandedText(&'static str);
 
 impl BrandedText {
+    /// A brand template as written in code (D-1932).
+    pub(crate) const fn new(template: &'static str) -> Self {
+        Self(template)
+    }
+
     /// The text with the installed brand's names in place (WORD-001, D-1932). A template with an
     /// unknown `{brand...}` token, which no instruction holds, is sent as written.
     #[must_use]
@@ -93,8 +99,15 @@ pub const INTAKE_READING: Instruction = Instruction {
     ),
 };
 
-/// The instruction of every AI job built so far, each with its version (AI-015).
-pub const INSTRUCTIONS: [Instruction; 1] = [INTAKE_READING];
+/// The instruction of every AI job built so far, each with its version (AI-015): the reading and
+/// the four writing calls (AI-010, D-7278).
+pub const INSTRUCTIONS: [Instruction; 5] = [
+    INTAKE_READING,
+    INTAKE_REWORD,
+    INTAKE_FOLLOW_UP,
+    INTAKE_CARD,
+    INTAKE_PROJECT_FILE,
+];
 
 /// The AI settings (AI-021, AI-023, AI-024), read from the same pairs `Settings::from_pairs` took.
 #[derive(Debug, Clone, PartialEq, Eq)]
