@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-15T23:34:21Z by runner 74a047c53a37 (actions).
+Updated 2026-12-15T23:39:28Z by runner 9decae0b699a (actions).
 
 **Idle since 22:50Z; 888 of 990 done; week 88% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-15T23:34:21Z by runner 74a047c53a37 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 22:50Z (no task in progress)
 - **Week:** 88% used, 32.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:33Z, 0 min before this update
+- **Last run:** 23:35Z, 4 min before this update
 - **Keeper:** last ran 23:34Z, next wake 23:54Z
 
 ## Needs attention
@@ -32,7 +32,6 @@ Updated 2026-12-15T23:34:21Z by runner 74a047c53a37 (actions).
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | done | 4 | 94 min | 02:02Z | Reviewer 2 on head cfa76cfad0ad5e1e48ec0e94ff077298bf53bdc2: app/ai/src/writing.rs:274 (text_from_reply) and :359-360 (c |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 3 | 83 min | 01:43Z |  |
 | T985 | AI readiness: reject future commercial-terms evidence (O05) | done | 1 | 76 min | 01:04Z |  |
-| T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 3 | 55 min | 23:36Z |  |
 
 ### Plan and harness merges on main
 - none
