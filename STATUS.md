@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T22:01:10Z by runner f240128d7bcd (actions).
+Updated 2026-12-15T22:26:30Z by runner e31a9b9445f3 (actions).
 
-**Building: T1007 in progress since 21:55Z; 887 of 990 done; week 81% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T1007 in progress since 21:55Z; 887 of 990 done; week 85% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 887 of 990 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T1007 claimed 21:55Z, lease until 01:01Z
-- **Week:** 81% used, 32.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:00Z, 0 min before this update
+- **Week:** 85% used, 32.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 22:26Z, 0 min before this update
 - **Keeper:** last ran 21:25Z, next wake 03:05Z
 
 ## Needs attention
@@ -34,8 +34,6 @@ Updated 2026-12-15T22:01:10Z by runner f240128d7bcd (actions).
 | T985 | AI readiness: reject future commercial-terms evidence (O05) | done | 1 | 76 min | 01:04Z |  |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 3 | 55 min | 23:36Z |  |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | QUEUED | 2 | 52 min | 22:29Z |  |
-| T299 | server and intake: the AI client built once per process and  | BLOCKED | 2 | 55 min | 22:19Z |  |
-| T685 | businesses, quotes and picks: the monthly missed-cards email | BLOCKED | 1 | 43 min | 22:11Z |  |
 
 ### Plan and harness merges on main
 - none
