@@ -42,6 +42,7 @@ The layer-3 crate that sends and receives messages (`docs/architecture.md` secti
 - `suppress_indexed` lists only by the digests given, in the caller's transaction: `app/server/tests/web_chat_stops.rs`. More: `(never 34)` in NOTES.md.
 - Only `UPDATE_TEMPLATES` rows are emailed as updates, only to the update address: `tests/integration/tests/update_email_sends.rs` (T730). More: `(never 35)` in NOTES.md.
 - PICK-037, BIZ-043, D-6494: a pick email goes only with the recipient's own Confirm link from `SendChecks::pick_email` (none: no email) and never logs it: `tests/integration/tests/business_notices.rs` (`t994_*`).
+- PICK-030, D-6793: a `CONVERSATION_TEMPLATES` email goes only to her conversation address, none drops it, never the contact email; other homeowner emails keep the contact email: `tests/integration/tests/conversation_email_send.rs` (T632).
 
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/messaging/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/messaging/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
