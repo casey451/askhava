@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use askhava_businesses::api::{
-    Acting, BusinessesError, Roles, add_member, add_owner, create, missed_cards_email_on,
+    Acting, BusinessesError, Roles, add_member, add_owner, create, leave, missed_cards_email_on,
     set_missed_cards_email,
 };
 use askhava_core::api::{Claimed, brand};
