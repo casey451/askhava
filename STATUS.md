@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T22:42:38Z by runner 99f26c98511b (actions).
+Updated 2026-12-15T22:59:05Z by runner 9decae0b699a (actions).
 
-**Idle since 22:38Z; 887 of 990 done; week 86% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 22:50Z; 888 of 990 done; week 86% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 887 of 990 build tasks (owner gates not counted)
+- **Tasks done:** 888 of 990 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 22:38Z (no task in progress)
+- **Lane:** idle since 22:50Z (no task in progress)
 - **Week:** 86% used, 32.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:42Z, 0 min before this update
+- **Last run:** 22:43Z, 15 min before this update
 - **Keeper:** last ran 22:42Z, next wake 23:02Z
 
 ## Needs attention
@@ -22,7 +22,7 @@ Updated 2026-12-15T22:42:38Z by runner 99f26c98511b (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1007 | validate_tasks (harness): T1006 joins the before-accounts li | MERGE_PENDING | 1 | 42 min | 22:38Z |  |
+| T1007 | validate_tasks (harness): T1006 joins the before-accounts li | done | 1 | 42 min | 22:38Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 5 | 49 min | 20:43Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
 | T1001 | validate_tasks (harness): T1000 joins the before-accounts li | done | 1 | 43 min | 13:13Z |  |
 | T632 | privacy and messaging: a send-time reader of her conversatio | done | 1 | 64 min | 11:19Z |  |
@@ -41,7 +41,7 @@ Updated 2026-12-15T22:42:38Z by runner 99f26c98511b (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 490 of 736 (66.6%) · partial 241 · unstarted 5
-**Tasks merged (throughput only):** 887 of 990
+**Tasks merged (throughput only):** 888 of 990
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -80,7 +80,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 5: 509 of 510 done
 - stage 6: 18 of 124 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 3 of 5 done
+- stage checkpoint: 4 of 5 done
 - stage kit: 14 of 15 done
 
 ## Running
