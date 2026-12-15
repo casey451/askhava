@@ -1,4 +1,4 @@
-# CC_START.md — paste this into Claude Code to start planning Ask Hava
+# CC_START.md — paste this into Claude Code to start planning Laftly
 
 **How to use it (phone):**
 1. Open the Claude app and go to **Code**.

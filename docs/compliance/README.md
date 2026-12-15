@@ -1,4 +1,4 @@
-# Ask Hava security readiness (ISO/IEC 27001:2022) — index
+# Laftly security readiness (ISO/IEC 27001:2022) — index
 
 **Status:** draft for owner review (D-2740, November 11, 2026). Nothing here is approved, certified or a legal conclusion. Items that need Casey or counsel say so.
 
