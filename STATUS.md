@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-15T20:15:19Z by runner b9700e6bc4ad (actions).
+Updated 2026-12-15T20:20:15Z by runner ad4bc0885e4f (actions).
 
 **Building: T299 in progress since 19:54Z; 887 of 988 done; week 77% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-15T20:15:19Z by runner b9700e6bc4ad (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T299 claimed 19:54Z, lease until 23:15Z
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:59Z, 15 min before this update
+- **Last run:** 20:16Z, 4 min before this update
 - **Keeper:** last ran 19:04Z, next wake 19:24Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-15T20:15:19Z by runner b9700e6bc4ad (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 16 problem(s) on tasks still to run (+103 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+103 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -41,7 +41,7 @@ Updated 2026-12-15T20:15:19Z by runner b9700e6bc4ad (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 491 of 736 (66.7%) · partial 240 · unstarted 5
-**Tasks merged (throughput only):** 887 of 987
+**Tasks merged (throughput only):** 887 of 988
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -77,7 +77,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 509 of 509 done
+- stage 5: 509 of 510 done
 - stage 6: 18 of 123 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 3 of 4 done
