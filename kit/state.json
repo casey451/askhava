@@ -44285,8 +44285,8 @@
     "T976",
     "T977"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 2,
+   "status": "BLOCKED",
+   "attempts": 3,
    "slug": "ai-intake-wiring",
    "type": "build",
    "stage": "6",
@@ -44339,7 +44339,7 @@
      "lane": "2"
     }
    ],
-   "reason": null,
+   "reason": "Reviewer 2 (head f5ad6071a75eca12733760d4b07b5fe879fb0d20) FINDINGS:\nF1 (correctness, INT-005): after a 911 hold the trade step can be lost, against D-7274. D-7274 and app/intake/NOTES.md say a backstop after the hold asks the bank trade_ask; true only if SAFE arrives within 30 s because the backstop runs once. Case: ZIP text reaches step 5 with no trade read and is handed off; before the turn applies a 911 text sets the hold; the turn returns None and purges; the backstop runs at ~30 s during the hold, ai_answer returns None, the task finishes, marker stays unclaimed. After SAFE, reply_step (order_dispatch.rs:830) calls ask_open_again -> open_question_again (:2094-2097); with no trade and asked(TRADE_ASK)==0 it returns nothing, so the step is lost. Second case: trade_ask already asked once and SAFE within 30 s gives the question twice (SAFE re-sends, backstop ask_trade sends again). Smaller gap: ai_answer's early return during the hold skips request_wait::schedule that reply_step calls on a hold (:824-826). No test sends SAFE after the hold. Fixes: backstop returns a retry error or re-enqueues while waiting_safe; or open_question_again treats an unclaimed ai_turn marker like an asked trade_ask. Needs a test (hold, backstop during hold, SAFE, exactly one trade_ask) and D-7274 prose change.\nPrevious findings 1-3 verified fixed. Worker report: ai_wiring 11 pass, prehandin green.",
    "last_failure": "Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS:\n1. app/intake/src/order_dispatch.rs:219-244 ai_answer runs step 5 in a new transaction without the guard reply_step uses (place.waiting_safe || !may_queue(tx, conversation, TextKind::Request)); other out-of-webhook entries (ask_open_again :1259, entry :1484, timer_next :3393) check it. A 911 hold set between hand-off and backstop/turn still gets trade_ask queued (INT-005). Fix: add the guard after the lock, leave marker unclaimed or claim with nothing sent; add a test with a hold set before the backstop runs.\n2. tests/integration/tests/ai_wiring.rs:324-333 td_ai_24_no_call_before_consent_or_area_check tests only the out-of-area ZIP; add the consent-not-sent case or rename/doc it.\n3. tests/integration/tests/ai_wiring.rs:480-507 TD-AI-25 text-turn case checks only a phone; add a stated fake name and assert it is in neither log nor request body.\nMinor: main.rs ai.map_or(app.clone(), ...) clones needlessly.\nWorker also did not run prehandin --ally (budget stop); e2e/ally hand-in suites unavailable.\nre-queued after plan fix D-7285: D-7285 (#2125, 08590cb): Fable ruling, fresh attempt with caps 26M tokens / 160 turns and points a-f",
    "history": [
     {
@@ -44391,6 +44391,29 @@
      },
      "over_budget": true,
      "wip_skipped": "PII scan: tests/integration/tests/ai_wiring.rs in 4d2b37b0b613"
+    },
+    {
+     "attempt": 3,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 227,
+     "head_sha": "f5ad6071a75eca12733760d4b07b5fe879fb0d20",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-15T00:19:57Z",
+     "ended_at": "2026-12-15T01:43:45Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 17634352,
+       "turns": 129
+      },
+      "reviewer": {
+       "tokens": 2996275,
+       "turns": 51
+      }
+     }
     }
    ],
    "requeues": [
@@ -44421,10 +44444,6 @@
      "plan_now": "4c9cec303405b00832347a6f4fe113e6e78ffff8a8821a9c4a2660b8db9129d0"
     }
    ],
-   "wip_claim": {
-    "attempt": 3,
-    "remote_sha": ""
-   },
    "wip": {
     "ref": "claude/wip/T299-a3",
     "sha": "f5ad6071a75eca12733760d4b07b5fe879fb0d20",
@@ -167827,12 +167846,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T985",
-   "at": "2026-12-15T01:04:40Z",
-   "cache_creation_input_tokens": 96221,
-   "cache_read_input_tokens": 2748602,
-   "input_tokens": 117,
-   "output_tokens": 21888
+   "task": "T299",
+   "at": "2026-12-15T01:43:45Z",
+   "output_tokens": 131536,
+   "input_tokens": 355,
+   "cache_creation_input_tokens": 418161,
+   "cache_read_input_tokens": 20080575
   },
   "source": "session_reading 2026-12-14T23:37:30Z (week)",
   "by_task": {
@@ -178900,14 +178919,14 @@
     "estimated_bytes": 559266,
     "estimated_tokens": 1624275,
     "usage_counting": "message_id",
-    "input_tokens": 488,
-    "cache_creation_input_tokens": 537141,
-    "cache_read_input_tokens": 37544256,
-    "output_tokens": 185834,
-    "worker_tokens": 37226548,
-    "worker_turns": 231,
-    "reviewer_tokens": 1041171,
-    "reviewer_turns": 18,
+    "input_tokens": 843,
+    "cache_creation_input_tokens": 955302,
+    "cache_read_input_tokens": 57624831,
+    "output_tokens": 317370,
+    "worker_tokens": 54860900,
+    "worker_turns": 360,
+    "reviewer_tokens": 4037446,
+    "reviewer_turns": 69,
     "last_model": "claude-opus-5-5"
    },
    "T394": {
@@ -178928,11 +178947,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-14T23:36:34Z",
-    "tokens": 1666411
+    "tokens": 4224520
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 41775476
+    "tokens": 44333585
    }
   },
   "session_reading": {
@@ -178943,7 +178962,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T01:44:27Z",
+ "updated_at": "2026-12-15T01:45:54Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
