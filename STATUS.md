@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T06:20:03Z by runner 75c8387f9f94 (actions).
+Updated 2026-12-15T06:20:50Z by runner 75c8387f9f94 (actions).
 
-**Building: T685 in progress since 05:07Z; 883 of 987 done; week 66% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 06:20Z; 883 of 987 done; week 66% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 883 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T685 claimed 05:07Z, lease until 08:43Z
+- **Lane:** idle since 06:20Z (no task in progress)
 - **Week:** 66% used, 68.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:48Z, 31 min before this update
+- **Last run:** 05:48Z, 32 min before this update
 - **Keeper:** last ran 05:47Z, next wake 08:45Z
 
 ## Needs attention
@@ -26,8 +26,9 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T685 | businesses, quotes and picks: the monthly missed-cards email | MERGE_PENDING | 3 | 72 min | 06:20Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 4 | 54 min | 04:15Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
-| T685 | businesses, quotes and picks: the monthly missed-cards email | check_failed | 2 | 2 h 14 min | 02:39Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
+| T685 | businesses, quotes and picks: the monthly missed-cards email | check_failed | 2 | 2 h 14 min | 02:39Z |  |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | done | 4 | 94 min | 02:02Z | Reviewer 2 on head cfa76cfad0ad5e1e48ec0e94ff077298bf53bdc2: app/ai/src/writing.rs:274 (text_from_reply) and :359-360 (c |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 3 | 83 min | 01:43Z |  |
 | T985 | AI readiness: reject future commercial-terms evidence (O05) | done | 1 | 76 min | 01:04Z |  |
@@ -91,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T685 (lease until 2026-12-15T08:43:00Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T299", "at": "2026-12-15T04:15:48Z", "input_tokens": 148, "output_tokens": 29974, "cache_creation_input_tokens": 173947, "cache_read_input_tokens": 2834301}
+- {"task": "T685", "at": "2026-12-15T06:20:01Z", "input_tokens": 86, "cache_read_input_tokens": 2213821, "cache_creation_input_tokens": 118649, "output_tokens": 17601}
