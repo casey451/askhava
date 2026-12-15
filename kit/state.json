@@ -61818,7 +61818,7 @@
      "plan_now": "1f1e519940537841ac34eae6b3fd99f3c2e4b48f8c04909715557f363acdeb5d"
     }
    ],
-   "reviewed_sha": "c3a5ee3348c90465f4da1a3e033a8630dff3bdac",
+   "reviewed_sha": "92575aa3997729a495e3e14b7b11711c80ec9e24",
    "review_lease": {
     "task": "T394",
     "session": "actions-49427580189",
@@ -61831,7 +61831,7 @@
     "why": "auto-merge on #2128 (gh pr merge)",
     "head": "d9c5b2dbd065ad9a6bc638c825e85c5314d478a3"
    },
-   "merge_turn_since": "2026-12-15T02:11:51Z",
+   "merge_turn_since": "2026-12-15T04:29:45Z",
    "update_merges": [
     {
      "from": "d9c5b2dbd065ad9a6bc638c825e85c5314d478a3",
@@ -61842,6 +61842,18 @@
       "Twin": "success"
      },
      "at": "2026-12-15T02:11:51Z"
+    },
+    {
+     "from": "c3a5ee3348c90465f4da1a3e033a8630dff3bdac",
+     "to": "92575aa3997729a495e3e14b7b11711c80ec9e24",
+     "main": "0b0134bd410db3fc6fec0f2cf0d4b305571367e2",
+     "how": "runner",
+     "checks": {
+      "Ci": "success",
+      "Ally": "success",
+      "Twin": "success"
+     },
+     "at": "2026-12-15T04:29:45Z"
     }
    ],
    "update_waiting_since": null,
@@ -108442,8 +108454,8 @@
     "T816",
     "T977"
    ],
-   "status": "MERGE_PENDING",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "missed-cards-email",
    "type": "build",
    "stage": "6",
@@ -108507,7 +108519,7 @@
    ],
    "lane": "4",
    "reason": null,
-   "last_failure": "Budget stop after the fix round. Reviewer finding (BIZ-051: monthly missed-cards email reached businesses that left) was fixed in d415ac91dc: missed_cards_email_on now false for status removed, set_missed_cards_email refuses a left business, new test td_biz_57_a_business_that_left_last_month_gets_none, D-7263, regenerated two .sqlx queries. Only cargo fmt --check and cargo check -p askhava-businesses ran on the fix. Still to run: cargo clippy --workspace --all-targets -- -D warnings; cargo test -p askhava-businesses and -p askhava-picks; cargo test -p askhava-integration --test missed_cards_email; bash scripts/prehandin.sh. The fix has not had a new reviewer.\nre-queued after plan fix D-7286: D-7286 (#2125, 08590cb): resume WIP a1 d415ac9, remaining checks and a fresh review",
+   "last_failure": "Ally: failure\nAlly failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)\n          |                                                                             ^\n      369 |   return intent;\n      370 | }\n      371 | async function fourHourRelease(j: J4, seeded: Seeded): Promise<void> {\n        at unreachableConfirm (/home/runner/work/askhava/askhava/tests/e2e/j4.ts:368:77)\n        at step3Stripe (/home/runner/work/askhava/askhava/tests/e2e/j4.ts:397:18)\n        at /home/runner/work/askhava/askhava/tests/a11y/j4_keyboard.spec.ts:121:3\n    Error Context: test-results/a11y/j4_keyboard-A11Y-005-A11Y--55d66-t-three-widths-on-each-page-late/error-context.md\n    Error Context: test-results/a11y/j4_keyboard-A11Y-005-A11Y--55d66-t-three-widths-on-each-page-late/error-context.md\n  Slow test file: [late] \u203a tests/a11y/j_full_keyboard.spec.ts (9.3m)\n  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel\n  1 failed\n    [late] \u203a tests/a11y/j4_keyboard.spec.ts:115:1 \u203a A11Y-005 A11Y-021 J4 keyboard-only: retries, suspension, Stripe outage, AI outage, recovery, closing checks; axe at three widths on each page \n  1620 passed (24.4m)\n##[error]Process completed with exit code 1.",
    "history": [
     {
      "attempt": 1,
@@ -108538,13 +108550,58 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 83,
      "head_sha": "b7cf05e578fa295623cc6d2970eb4b1abc298351",
-     "pr": null,
-     "checks": null,
+     "pr": 2130,
+     "checks": [
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "failure"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-15T00:25:13Z",
      "ended_at": "2026-12-15T02:39:15Z",
-     "result": "MERGE_PENDING",
+     "result": "check_failed",
      "usage": {
       "worker": {
        "tokens": 1473432,
@@ -179161,7 +179218,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T04:19:49Z",
+ "updated_at": "2026-12-15T04:30:00Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -179259,7 +179316,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1910952311ddb653b1490d954be8fa4c5a3ce6d1",
+ "runner_sha": "0b0134bd410db3fc6fec0f2cf0d4b305571367e2",
  "starter": "actions",
  "smoke_runs": [
   {
@@ -183987,12 +184044,8 @@
    ]
   },
   "4": {
-   "count": 0,
+   "count": 1,
    "last": [
-    {
-     "at": "2026-11-16T14:27:23Z",
-     "why": "T101 check_failed: Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n{\"timestamp\":\"2026-11-16T14:08:19.722671Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":180,\"kind\":\"ops.offdb_s"
-    },
     {
      "at": "2026-11-22T04:46:55Z",
      "why": "T616 check_failed: Ci: failure; Coverage: failure\nCoverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly)\ntest td_priv_21_sign_in_by_texted_code_and_the_same_answer_for_any_number ... ok\ntest td_"
@@ -184008,6 +184061,10 @@
     {
      "at": "2026-12-10T00:39:46Z",
      "why": "T969 check_failed: Ci: failure; E2e: failure; Ally: failure\nAlly failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)\n      31 |\n      32 | /** Read exactly the announced byte"
+    },
+    {
+     "at": "2026-12-15T04:29:45Z",
+     "why": "T685 check_failed: Ally: failure\nAlly failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)\n          |                                                                         "
     }
    ]
   },
