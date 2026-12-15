@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T00:26:35Z by runner 08590cbdbf1a (actions).
+Updated 2026-12-15T00:28:30Z by runner 08590cbdbf1a (actions).
 
 **Building: T985 in progress since 23:47Z; 881 of 987 done; week 53% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T985 claimed 23:47Z, lease until 03:23Z; lane 2: T299 claimed 00:19Z, lease until 03:26Z; lane 4: T685 claimed 00:25Z, lease until 03:25Z
-- **Week:** 53% used, 86.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:26Z, 0 min before this update
+- **Lane:** lane 1: T985 claimed 23:47Z, lease until 03:23Z; lane 2: T299 claimed 00:19Z, lease until 03:26Z; lane 3: T394 claimed 00:28Z, lease until 03:28Z; lane 4: T685 claimed 00:25Z, lease until 03:25Z
+- **Week:** 53% used, 84.8M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 00:27Z, 1 min before this update
 - **Keeper:** last ran 23:38Z, next wake 01:03Z
 
 ## Needs attention
@@ -67,7 +67,7 @@ Updated 2026-12-15T00:26:35Z by runner 08590cbdbf1a (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-14T23:37:30Z (week)): week: 108.0M used, 86.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-28T15:52:12Z.
+- Pacing (session_reading 2026-12-14T23:37:30Z (week)): week: 109.2M used, 84.8M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-28T15:55:13Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -84,6 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T985 (lease until 2026-12-15T03:23:34Z)
 - lane 2: T299 (lease until 2026-12-15T03:26:34Z)
+- lane 3: T394 (lease until 2026-12-15T03:28:14Z)
 - lane 4: T685 (lease until 2026-12-15T03:25:13Z)
 
 ## Last usage reading
