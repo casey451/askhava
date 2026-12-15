@@ -151,11 +151,13 @@ pub enum Purpose {
     PickCode,
     /// Show a released pick's details again to its signed-in business (PICK-024, D-1739).
     ReleasedView,
+    /// Send an email to her conversation address at send time (PICK-030, D-050, D-6778).
+    ConversationSend,
 }
 
 impl Purpose {
     /// Every purpose.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Send,
         Self::Inbound,
         Self::BridgeCall,
@@ -167,6 +169,7 @@ impl Purpose {
         Self::Rotation,
         Self::PickCode,
         Self::ReleasedView,
+        Self::ConversationSend,
     ];
 
     /// The purpose's code name, as in its grants' actions.
@@ -184,6 +187,7 @@ impl Purpose {
             Self::Rotation => "rotation",
             Self::PickCode => "pick_code",
             Self::ReleasedView => "released_view",
+            Self::ConversationSend => "conversation_send",
         }
     }
 }
@@ -223,8 +227,10 @@ pub struct Grant {
 /// never released (PICK-023), the call read-back is first name and street only (CALL-005), and
 /// `quotes` reads no contact field at all (PRIV-004); the page pick's code reads only the phone,
 /// for `picks` alone (PICK-013, D-1516); the business portal's released view, through `picks`, opens
-/// name, address and email, never the phone (PICK-023, PICK-024, D-1739).
-pub const GRANTS: [Grant; 11] = {
+/// name, address and email, never the phone (PICK-023, PICK-024, D-1739); `messaging`'s send to
+/// her conversation address opens only `Email`, apart from the contact-email send (PICK-030,
+/// D-6778, D-6799).
+pub const GRANTS: [Grant; 12] = {
     use Field::{Address, Email, Name, OnsiteContact, Phone};
     const ALL: &[Field] = &[Name, Phone, Email, Address, OnsiteContact];
     const CONTACT: &[Field] = &[Name, Phone, Email];
@@ -234,6 +240,12 @@ pub const GRANTS: [Grant; 11] = {
             Purpose::Send,
             ALL,
             "vault_read.messaging.send",
+        ),
+        grant(
+            Reader::Messaging,
+            Purpose::ConversationSend,
+            &[Email],
+            "vault_read.messaging.conversation_send",
         ),
         grant(
             Reader::Messaging,
