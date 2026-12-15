@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T22:00:12Z by runner 99f26c98511b (manual).
+Updated 2026-12-15T22:00:45Z by runner f240128d7bcd (actions).
 
 **Building: T1007 in progress since 21:55Z; 887 of 990 done; week 81% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 887 of 990 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1007 claimed 21:55Z, lease until 00:58Z
+- **Lane:** lane 1: T1007 claimed 21:55Z, lease until 01:00Z
 - **Week:** 81% used, 32.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:58Z, 1 min before this update
+- **Last run:** 22:00Z, 0 min before this update
 - **Keeper:** last ran 21:25Z, next wake 03:05Z
 
 ## Needs attention
@@ -42,7 +42,7 @@ Updated 2026-12-15T22:00:12Z by runner 99f26c98511b (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 486 of 736 (66.0%) · partial 245 · unstarted 5
+**Requirements verified:** 490 of 736 (66.6%) · partial 241 · unstarted 5
 **Tasks merged (throughput only):** 887 of 990
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -51,9 +51,9 @@ Updated 2026-12-15T22:00:12Z by runner 99f26c98511b (manual).
 | ai | 15 | 13 | 1 | 29 |
 | businesses | 39 | 18 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 25 | 10 | 0 | 35 |
+| consent | 28 | 7 | 0 | 35 |
 | fees | 23 | 29 | 0 | 52 |
-| intake | 22 | 22 | 0 | 44 |
+| intake | 23 | 21 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
@@ -86,7 +86,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1007 (lease until 2026-12-16T00:58:11Z)
+- T1007 (lease until 2026-12-16T01:00:45Z)
 
 ## Last usage reading
 - {"task": "T299", "at": "2026-12-15T20:43:34Z", "cache_read_input_tokens": 6998144, "cache_creation_input_tokens": 199580, "input_tokens": 169, "output_tokens": 40867}
