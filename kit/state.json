@@ -44286,8 +44286,8 @@
     "T976",
     "T977"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 4,
+   "status": "BLOCKED",
+   "attempts": 5,
    "slug": "ai-intake-wiring",
    "type": "build",
    "stage": "6",
@@ -44335,7 +44335,7 @@
      "lane": "2"
     }
    ],
-   "reason": null,
+   "reason": "review_missing on b9700e6bc4ad (D-3728): not proven reviewed or worker-made\n(b) 8e4902c8b52b T299 fix round: TD-AI-24 consent case in its own request with a control (review F1, D-7273): no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) c1147920b853 T299 fix round: TD-AI-24 case for a 911 hold set before the backstop (review F1, D-7285 (a)): no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) 478985cd9fcf Merge main into claude/task/T299-ai-intake-wiring for the next attempt (D-583): no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) f5ad6071a75e T299 fix round: purge held words on every turn outcome (D-7274), shared_ai doc order, server guide line: no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) c0aed91213c0 T299: D-7272, D-7273, architecture, crate guides and notes for the AI turn: no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) 50a264308542 T299: TD-AI-24 and TD-AI-25 text-path cases through the inbound route and the stand-in: no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) 67a51086cd6f T299: AI client built once per process and the text path's AI turn after the commit: no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it",
    "last_failure": "Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS:\n1. app/intake/src/order_dispatch.rs:219-244 ai_answer runs step 5 in a new transaction without the guard reply_step uses (place.waiting_safe || !may_queue(tx, conversation, TextKind::Request)); other out-of-webhook entries (ask_open_again :1259, entry :1484, timer_next :3393) check it. A 911 hold set between hand-off and backstop/turn still gets trade_ask queued (INT-005). Fix: add the guard after the lock, leave marker unclaimed or claim with nothing sent; add a test with a hold set before the backstop runs.\n2. tests/integration/tests/ai_wiring.rs:324-333 td_ai_24_no_call_before_consent_or_area_check tests only the out-of-area ZIP; add the consent-not-sent case or rename/doc it.\n3. tests/integration/tests/ai_wiring.rs:480-507 TD-AI-25 text-turn case checks only a phone; add a stated fake name and assert it is in neither log nor request body.\nMinor: main.rs ai.map_or(app.clone(), ...) clones needlessly.\nWorker also did not run prehandin --ally (budget stop); e2e/ally hand-in suites unavailable.\nre-queued after plan fix D-7285: D-7285 (#2125, 08590cb): Fable ruling, fresh attempt with caps 26M tokens / 160 turns and points a-f\nre-queued after plan fix D-7288: D-7288 (#2129, 07a1746): resume WIP a3 f5ad607, fix review F1 only\nre-queued after plan fix D-7289: D-7289 (#2131): resume WIP a4 8e4902c, make D-7288's hold fix named by content",
    "history": [
     {
@@ -44434,6 +44434,30 @@
       }
      },
      "continued_from": "claude/wip/T299-a3"
+    },
+    {
+     "attempt": 5,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 111,
+     "head_sha": "b9700e6bc4ad088a9aeea6c8e9033af2c8be3609",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-15T19:54:23Z",
+     "ended_at": "2026-12-15T20:43:34Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 5852351,
+       "turns": 66
+      },
+      "reviewer": {
+       "tokens": 1386409,
+       "turns": 21
+      }
+     },
+     "wip_dropped": "merging main into claude/wip/T299-a4 conflicted"
     }
    ],
    "requeues": [
@@ -44491,11 +44515,6 @@
     }
    ],
    "wip_used": true,
-   "wip_claim": {
-    "attempt": 5,
-    "remote_sha": "",
-    "wip_dropped": "merging main into claude/wip/T299-a4 conflicted"
-   },
    "wip": {
     "ref": "claude/wip/T299-a5",
     "sha": "b9700e6bc4ad088a9aeea6c8e9033af2c8be3609",
@@ -168706,12 +168725,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T1001",
-   "at": "2026-12-15T13:13:47Z",
-   "output_tokens": 6108,
-   "cache_read_input_tokens": 393864,
-   "input_tokens": 33,
-   "cache_creation_input_tokens": 50714
+   "task": "T299",
+   "at": "2026-12-15T20:43:34Z",
+   "cache_read_input_tokens": 6998144,
+   "cache_creation_input_tokens": 199580,
+   "input_tokens": 169,
+   "output_tokens": 40867
   },
   "source": "session_reading 2026-12-15T19:03:28Z (week)",
   "by_task": {
@@ -179779,14 +179798,14 @@
     "estimated_bytes": 563195,
     "estimated_tokens": 1635686,
     "usage_counting": "message_id",
-    "input_tokens": 991,
-    "cache_creation_input_tokens": 1129249,
-    "cache_read_input_tokens": 60459132,
-    "output_tokens": 347344,
-    "worker_tokens": 55719291,
-    "worker_turns": 388,
-    "reviewer_tokens": 6217425,
-    "reviewer_turns": 116,
+    "input_tokens": 1160,
+    "cache_creation_input_tokens": 1328829,
+    "cache_read_input_tokens": 67457276,
+    "output_tokens": 388211,
+    "worker_tokens": 61571642,
+    "worker_turns": 454,
+    "reviewer_tokens": 7603834,
+    "reviewer_turns": 137,
     "last_model": "claude-opus-5-5"
    },
    "T394": {
@@ -179848,12 +179867,12 @@
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-15T13:13:47Z",
-    "tokens": 96241
+    "start": "2026-12-15T20:43:34Z",
+    "tokens": 940430
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 47959808
+    "tokens": 48900238
    }
   },
   "session_reading": {
@@ -179864,7 +179883,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T20:44:18Z",
+ "updated_at": "2026-12-15T20:45:08Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
