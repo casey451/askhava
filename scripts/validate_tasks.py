@@ -168,11 +168,11 @@ ALLOWED_SHARED = frozenset(
     | {f"tests/{layer}/sqlx.toml" for layer in TEST_CRATES}
 )
 JOURNEYS = ("J1", "J2", "J3", "J4")
-# Phase 2 work tasks needing no vendor account; they may run before the account checkpoint (D-7165, D-7271)
+# Phase 2 work tasks needing no vendor account; they may run before the account checkpoint (D-7165, D-7271, D-7308)
 BEFORE_ACCOUNTS = frozenset(
     {"T236", "T299", "T394", "T498", "T499", "T508", "T511", "T513", "T537", "T551"}
     | {"T552", "T628", "T632", "T685", "T975", "T976", "T977", "T978", "T980", "T985"}
-    | {"T1000"}
+    | {"T1000", "T1006"}
 )
 GATE_KINDS = (
     "account-checkpoint",
