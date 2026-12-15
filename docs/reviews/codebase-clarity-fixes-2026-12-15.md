@@ -26,53 +26,8 @@ Casey's goal: a person, or a small model such as Qwen, opens this repository and
 ## A. Entry docs and repository map
 
 ### 1. Add `AGENTS.md` at the root: the map, commands and glossary
-- **Where:** new `AGENTS.md`.
-- **Problem:** there is no map of the repository. `docs/README.md`, which `docs/code-docs.md` section 1 names as step 2 for a fresh session, does not exist yet (T141 writes it, and T141 is QUEUED behind T140, T159 and T514). Root `CLAUDE.md` holds rules, not a map, and only Claude Code loads it; Hermes, Qwen-based tools and other agents commonly look for `AGENTS.md`.
-- **Fix:** write `AGENTS.md`, at most about 150 lines, with these parts and nothing else:
-  1. Two lines on what Laftly is and the name note (glossary below).
-  2. The folder map (draft below, checked against this commit).
-  3. Commands: full check `bash scripts/smoke.sh` (starts its own local PostgreSQL 16); one crate `cargo test -p askhava-<crate>`; one Python check `python3 -m pytest tests/<file> -q`; before a hand-in `bash scripts/prehandin.sh`.
-  4. Where a change goes: point to `docs/README.md` (T141) for change recipes; until it exists, the one line "Find the requirement ID in `docs/spec/`, then `rg -n '<ID>' app tests` (search hygiene in item 5)".
-  5. The glossary (draft below).
-  6. One line: "Rules for every session: `CLAUDE.md`."
-- **Route:** NEW.
-- **Check:** item 4 points root `CLAUDE.md` here; item 2 points `README.md` here.
-
-Draft folder map (verify each line on current `main`):
-
-| Path | What it is |
-|---|---|
-| `app/` | The product. One Rust crate per module, package `askhava-<module>`. Lower layers never call higher ones (`kit/layers.json`): core; ops, adapters; catalog, privacy; ai, messaging, payments, licensing; businesses, jobs; calls, quotes; picks; intake; recovery, portals, site. |
-| `app/server/` | The composition root: the `web` binary (`src/main.rs`), the `worker` binary (`src/bin/worker.rs`) and the twin's `rules_bridge`. Every HTTP route is served from here. |
-| `app/<crate>/CLAUDE.md`, `NOTES.md` | Each crate's short guide (purpose, never-break list) and its one-line-per-fact notes. Grep `NOTES.md`; never read it whole. |
-| `migrations/` | PostgreSQL migrations, numbered; each starts with a comment saying what and why. |
-| `docs/spec/` | The requirements, one ID per line (`FEE-001` and so on). This is what to build. `docs/spec/index.md` explains the prefixes. |
-| `docs/catalog/` | Catalog data the app loads: categories, job types, license map, markets, question bank. |
-| `docs/architecture.md`, `docs/architecture/` | Module boundaries, tables, layers, job states, routes; the folder holds the parts. |
-| `docs/decisions-current.md` | The decisions in force, one line each. Read this before the full log `docs/decisions.md` (6.7 MB; grep it by `D-####`, never read it). |
-| `docs/test-design.md` | How each requirement is tested, by `TD-` ID. Grep it. |
-| `docs/brains/`, `docs/design/`, `docs/voice.md`, `docs/legal/`, `docs/compliance/` | Expertise notes, the look of the pages, how customer words must sound, legal pages, compliance mapping. |
-| `tests/` | All test layers; see `tests/README.md` (item 14). |
-| `stand_ins/` | One Python server that fakes every vendor (Twilio, Stripe, Resend, Lob, Anthropic) at the vendor's URL shapes, for local runs and tests. |
-| `twin/` | A Python simulation of the whole business from the spec, which checks the promised rules across scenarios. It is a model, not the app; it calls the real Rust rules through `rules_bridge`. Never fix an app bug here. |
-| `schemas/` | JSON schemas for the AI intake reading and writing calls. |
-| `perf/` | Route benchmarks over seeded fake data. |
-| `scripts/` | The checks smoke and `Ci` run, plus plan tools. All locked. |
-| `sources/` | The original source documents, read-only. They hold superseded values (old fees, old brand); build from `docs/spec/`, never from here. |
-| `.sqlx/` | Generated offline query data (`cargo sqlx prepare`). Never edit by hand. |
-| **Build machinery (not the app)** | `runner/` (the Python build runner), `kit/` (the task plan `tasks.json`, generated `prompts/`, `plan.lock`), `.github/workflows/`, `BUILD_BRIEF.md`, `CC_START.md`, `PHONE_SETUP.md`, `docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/for-casey-review.md`, and the `claude/kit-state` branch. A session that changes the product after the build can ignore these. |
-
-Draft glossary (one line each; add only verified terms):
-- **Laftly**: the product's brand (D-3347). **Ask Hava**, **askhava** and **Havasu Home Quotes** are older names. Identifiers keep `askhava` on purpose (crate names, `ASKHAVA_*` settings, schema and role names); customer-facing words take the brand from `app/core/data/brand.json`, never a literal.
-- **Homeowner**: the person asking for quotes; code comments call her "she" and "her". **Business**: a contractor that receives job cards. **Owner**: Casey, who runs the service.
-- **Card**: a job card sent to eligible businesses. **Quote**: a business's answer. **Pick**: the homeowner's choice of a quote. **Introduction fee**: what a business pays at Confirm, by job size ($25, $75, $199), never "commission".
-- **Vault**: `privacy`'s sealed store of homeowner contact details. **Scrubbed text**: homeowner text with contact details removed; the only text the AI sees.
-- **Requirement ID** (`FEE-039`): a line in `docs/spec/`. **D-####**: a decision in `docs/decisions.md`. **T###**: a build task in `kit/tasks.json`. **TD-...**: a test-design entry.
-- **The changes file**: `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md`. **v9.3**: the technical blueprint it amends.
-- **Adapter modes**: real, sandbox, stand-in; settings pick one per vendor.
-- **Ci, Twin, Ally**: the three required checks (code, simulation, accessibility). **Smoke**: `scripts/smoke.sh`, the local copy of most of `Ci`.
-- **Runner, lane, lease, keeper**: the build machinery that claims and runs tasks. **Harness task**: a task allowed to change build machinery.
-- **Gate B**: Casey's own click-through after "Finished". **Gate C**: live keys and the first live charge.
+- **Status: added** in this pull request (`AGENTS.md`, checked against `main` at `77b0d43`). It holds the folder map, a "before you edit" list, how to find where a change goes, the commands and the glossary, and defers every rule to `CLAUDE.md`.
+- **Left to do:** items 2 and 4 link to it. When T141 writes `docs/README.md`, add one line to `AGENTS.md` pointing to its change recipes. Keep the map current when a top-level folder is added or retired.
 
 ### 2. Rewrite root `README.md` for people
 - **Where:** `README.md` (9 lines, not locked).
@@ -84,7 +39,7 @@ Draft glossary (one line each; add only verified terms):
 - **`docs/code-docs.md`** (locked): section 1 step 2 names `docs/README.md`, which does not exist yet. Make it "`AGENTS.md` (map); `docs/README.md` once T141 writes it". Its opening says "Ask Hava's code"; use Laftly. Section 2's paragraph "Until T437 makes `NOTES.md` a shared path..." is stale: T437 is DONE and `runner/verify.py` already names `NOTES.md`. Drop that interim rule (and its 2-entry cap and brand-wait sentence) so a reader does not follow a dead rule. **Route:** PLAN.
 - **`docs/architecture.md`** (sections 1, 2 and 12 are not locked): the title says "Ask Hava architecture"; use Laftly. The first paragraph of section 2 ("The verified intake page dispatcher shares...", D-6091) is an intake detail that landed at the top of the processes section; move it to `docs/architecture/02-intake.md`. **Route:** QUIET (shared path; no task touching the file in flight). Line-citation rule applies.
 - **`CC_START.md`**: says "start planning Ask Hava" and names an old model and the `ask-hava-build` environment. The runner now restarts itself through the keeper (`docs/ai-operating-manual.md` section 8). Add one line above the box: "Fallback only: use this when `gh run list --workflow backup-runner.yml` shows no queued or sleeping keeper run." Change only prose outside the box, because the box is the routine's prompt. **Route:** NEW (unlocked).
-- **`twin/app.py`** and **`twin/twin.py`** docstrings: "The Ask Hava app as specified in Plan v9" and "Ask Hava - digital twin". Say: "Python simulation of Laftly built from the spec; a test model, not the app." **Route:** NEW (unlocked; twin is not a protected path).
+- **`twin/app.py`** and **`twin/twin.py`** docstrings: "The Ask Hava app as specified in Plan v9" and "Ask Hava - digital twin". Say: "Python simulation of Laftly built from the spec; a test model, not the app." **Route:** PLAN (`twin/` is in `protected_paths` in `kit/tasks.json`: harness tasks only, or a `Plan-Change` trailer).
 
 ### 4. Point root `CLAUDE.md` at the map
 - **Where:** root `CLAUDE.md` (locked; T514 and T171 own it).
@@ -92,20 +47,19 @@ Draft glossary (one line each; add only verified terms):
 - **Fix:** add one line: "Map, commands and glossary: `AGENTS.md`." Split "Read first" item 4 into one line per file. Stay under 200 lines; keep lines 1 to 5 in place (they are cited).
 - **Route:** FOLD T514 (it already changes this file's "Read first" for `docs/decisions-current.md`).
 
-### 5. Cut search noise with a root `.ignore`
-- **Where:** new `.ignore` (read by ripgrep, so by Claude Code's search and most agent tools; not by `git grep` or the runner's Python).
+### 5. Cut search noise with a root `.ignore` (after the build)
+- **Status: not added.** A root `.ignore` hides files from ripgrep, and Claude Code's Grep and Glob tools use ripgrep, so it would hide them from the build agents too. 20 queued tasks list `docs/handoff/` files in their `reads`, and the overseer finds the newest hand-off there. Add it only after the last task merges.
 - **Problem:** a search returns history before code. `rg -l FEE-039` finds 29 files in `docs/handoff/` and 10 in `kit/prompts/` against 14 in `app/`. `kit/prompts/` is 29 MB of generated text (988 files) and `docs/handoff/` is 1,095 files of old session hand-offs, all restating rules, some with superseded values.
-- **Fix:**
+- **Fix (after the build):**
   ```
   # History and generated text: search with --no-ignore when you need it.
   kit/prompts/T*.md
   docs/handoff/
-  docs/archive/
   .sqlx/
   sources/03_business_and_design/website_prototype/
   ```
-  Add the "search with `--no-ignore` for history" line to `AGENTS.md`.
-- **Route:** NEW. **Check:** `rg -l FEE-039` lists `docs/spec/fees.md`, `app/` and `tests/` first; `bash scripts/smoke.sh` still green (nothing reads `.ignore`).
+  Then change `AGENTS.md`'s search line to say these are ignored and how to search them.
+- **Route:** NEW, after the build. **Check:** `rg -l FEE-039` lists `docs/spec/fees.md`, `app/` and `tests/` first.
 
 ### 6. Make the decision digest current, or say plainly that it is not
 - **Where:** `docs/decisions-current.md`.
@@ -114,11 +68,11 @@ Draft glossary (one line each; add only verified terms):
 - **Route:** FOLD T142 (a plan change to bring it forward), or the one-line note as a QUIET doc edit if T142 must wait.
 
 ### 7. Give every crate a generated file map
-- **Where:** new `app/<crate>/MAP.md` for all 19 crates, made by a new `scripts/gen_crate_maps.py`.
-- **Problem:** crate guides list invariants but never say which file does what. Crates hold 8 to 135 flat files (server 135, intake 81, portals 66). A small model must open files one by one to find code.
-- **Fix:** the script writes one line per `src/**/*.rs` file: path, then the first sentence of its `//!` header (item 9 makes that sentence short). `--check` fails when a map is stale; smoke and `Ci` run `--check`. Each crate `CLAUDE.md` `## Detail` gains "File map: `MAP.md`."
-- **Watch:** `tests/docs/test_brand_literals.py` scans every file under `app/` except names in `SKIP_NAMES` (`CLAUDE.md`, `NOTES.md`, `Cargo.toml`). Add `MAP.md` there, or a header that says "Laftly" fails the guard.
-- **Route:** PLAN (new script under the locked `scripts/` glob; `tests/docs/` edit; smoke and `Ci` lines). The generated `MAP.md` files are then NEW.
+- **Status: maps added** in this pull request as a dated snapshot: `app/<crate>/MAP.md` for all 19 crates, one line per `src/**/*.rs` file outside `src/tests/`, then a count of the in-crate tests and other folders. Each says it was generated at `77b0d43` and that `ls src/` is the truth.
+- **How the snapshot was made:** each line is the first sentence of the file's `//!` header, with parenthesized lists of requirement, decision and task IDs removed, a leading ID list dropped, sentences over 160 characters cut at their first colon, and the brand words replaced by "the service" (see the guard below).
+- **Left to do:** the maps go stale as tasks add files, and no task may edit them (they are not in any task's `owns` or in `shared_paths`). Write `scripts/gen_crate_maps.py` with the rules above and a `--check` mode that fails on a stale map; run `--check` in smoke and `Ci`; add `app/*/MAP.md` to `shared_paths` so tasks regenerate it; add "File map: `MAP.md`." to each crate `CLAUDE.md` `## Detail`. Item 9's short first header line makes the maps better.
+- **Watch:** `tests/docs/test_brand_literals.py` scans every file under `app/` except names in `SKIP_NAMES` (`CLAUDE.md`, `NOTES.md`, `Cargo.toml`). The snapshot passes by replacing brand words. The script can do the same, or add `MAP.md` to `SKIP_NAMES` (a plan change).
+- **Route:** PLAN (new script under the locked `scripts/` glob, `kit/tasks.json` `shared_paths`, smoke and `Ci` lines); the `CLAUDE.md` lines FOLD into the compaction tasks.
 
 ### 8. Split product from build machinery in every reader doc
 - **Where:** `AGENTS.md` (item 1), `docs/README.md` (T141).
@@ -171,10 +125,12 @@ Draft glossary (one line each; add only verified terms):
 - **Route:** QUIET (section 2 is not locked).
 
 ### 14. Add `tests/README.md`: which test goes where
+- **Status: added** in this pull request (`tests/README.md`): one line per location with what goes there and the command that runs it, the data files, and where a new test goes.
 - **Where:** new `tests/README.md`.
 - **Problem:** tests live in at least ten places: inline `#[cfg(test)]`, `app/<crate>/src/tests/`, `app/server/tests/` (81 files), `tests/integration/tests/` (400 flat files), `tests/security/`, `tests/recovery/`, `tests/fixtures/`, `tests/e2e/` (Playwright), `tests/a11y/`, `tests/twin/`, `tests/contract/`, `tests/docs/`, `tests/mutation/`, `tests/perf/`, and about 100 `tests/*.py` that test the runner and scripts. Crate guides name tests by bare file name (`age_stop_races.rs`, really `tests/integration/tests/age_stop_races.rs`). Integration file prefixes are mixed (`web_`, `webchat_`, `web_chat_` all exist).
 - **Fix:** one table, one line per location: what goes there and how to run it. A naming rule for new integration files: prefix with the owning crate or feature, one spelling (`web_chat_`). Do not rename existing tests now (queued tasks own them by path); list renames for after the build.
-- **Route:** NEW for the README. FOLD into the compaction tasks (T507, T509, T510, T627, T629): when a crate guide's never-break bullet names a test, give its repo path, not the bare file name.
+- **Left to do:** `docs/test-design.md` section 2 says contract tests live in `tests/contract/<vendor>/`; they are flat `tests/contract/test_*.py` files, and the table has no row for `app/server/tests/` (81 files). Fix both there (locked file: PLAN).
+- **Route:** NEW for the README (done). FOLD into the compaction tasks (T507, T509, T510, T627, T629): when a crate guide's never-break bullet names a test, give its repo path, not the bare file name.
 
 ### 15. Settings: one reference list
 - **Where:** `app/core/src/settings.rs` (the `KEYS` list) and string literals of `ASKHAVA_*` names in 36 other non-test files (149 distinct names).

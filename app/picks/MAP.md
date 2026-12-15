@@ -1,0 +1,47 @@
+# `askhava-picks` file map
+
+Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+
+- `src/address_wait_check.rs`: Whether a pick's release is waiting for an emergency address.
+- `src/aftermath.rs`: After the pick: the loss notice to every other quoter, "This job is no longer active." once, and the reply to a business asking about its live pick.
+- `src/api.rs`: The public face of `askhava-picks`: everything other crates may call.
+- `src/auto_confirm.rs`: The PICK-048 auto-confirm of a pick whose quote's box was ticked.
+- `src/backup_choice.rs`: The homeowner's backup choice at the pick.
+- `src/business_left.rs`: A business leaving ends its waiting picks.
+- `src/business_numbers.rs`: One business's pick counts for the portal's "Your numbers" panel.
+- `src/cant_take.rs`: "Can't take it".
+- `src/confirm.rs`: The business's Confirm window, the license re-checks at the pick and at Confirm, the recurring fee line and the reply to a business's YES or CONFIRM text.
+- `src/confirm_refused.rs`: The refused-at-Confirm ending and the public Confirm deadline.
+- `src/confirm_reminders.rs`: Confirm by email alone: the reminders, the window's extensions and the lapse.
+- `src/connect.rs`: A confirmed pick's job moves.
+- `src/contact_choice.rs`: How the homeowner chose to be reached at the page pick.
+- `src/digest_counts.rs`: The weekly digest's no-shows.
+- `src/dispute_steps.rs`: The `picks.dispute_opened` handler that judges FEE-050's auto-submit condition for a bank dispute and marks it through T191's `dispute_auto_submit`.
+- `src/email_code.rs`: The pick code by email when the service can't text the homeowner, and the "<number> YES" text from an opted-out homeowner's own phone.
+- `src/emergency_emails.rs`: Who gets an EMERGENCY pick email and when.
+- `src/final_status_end.rs`: A job's final status ends its waiting picks.
+- `src/flag_inputs.rs`: The owner flags' pick inputs, read-only, from `picks.pick` only.
+- `src/handlers.rs`: The pick notice and the Confirm window's timer.
+- `src/lib.rs`: Picks (`askhava-picks`, layer 6): the homeowner's pick and everything after it (docs/architecture.md section 3).
+- `src/missed_cards_run.rs`: The daily missed-cards email run, `picks.missed_cards_email`.
+- `src/models.rs`: The `picks` rows and their queries, all in the `picks` schema.
+- `src/money_notices.rs`: The business's money notices: the FEE-020 card-fix notice.
+- `src/open_cards_email.rs`: The daily open-cards email's words and the monthly missed-cards line.
+- `src/open_cards_run.rs`: The hourly open-cards email run, `picks.open_cards_email`.
+- `src/pick_ended.rs`: A pick `payments` ended before it was paid: the `payments.pick_ended` handler.
+- `src/pick_withdrawn.rs`: The withdrawn-pick notice to the business.
+- `src/press_end.rs`: Reconcile a Confirm press racing the end of its pick.
+- `src/release.rs`: The release: the homeowner's first name, job address and shared email, for the signed-in business portal, only for a `ReleaseProof`, once.
+- `src/release_resend.rs`: The owner's "Re-send the release": one more release notice for a release that already stands.
+- `src/released_view.rs`: The business portal's released view.
+- `src/reminder_run.rs`: The Confirm reminders' run.
+- `src/rules.rs`: The pure pick rules: the pick code's clock, tries and cooldown, the Verify send caps, and the reading and plan of a "<number> YES" text pick.
+- `src/scorecard_inputs.rs`: The pilot scorecard's pick inputs, read-only, from `picks.pick` only.
+- `src/service.rs`: The pick code and the "<number> YES" text pick.
+- `src/settle.rs`: The settle and the masked-line retry.
+- `src/settled_pick.rs`: A job's business of record.
+- `src/share_consent.rs`: The homeowner's share box at the pick.
+- `src/status.rs`: The pick statuses, the job stage a text pick reads and the Confirm window's status checks, and `jobs`' Awaiting confirm backstop length.
+- `src/unreachable_refund.rs`: What happens after a release when the business cannot reach the homeowner.
+- `src/unreachable_steps.rs`: The worker steps that run T191's unreachable-homeowner rules.
+- `src/tests/`: in-crate tests (9 files).

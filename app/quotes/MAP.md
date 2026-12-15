@@ -1,0 +1,43 @@
+# `askhava-quotes` file map
+
+Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+
+- `src/api.rs`: The public face of `askhava-quotes`: everything other crates may call.
+- `src/auto_confirm_box.rs`: The "Auto-confirm and pay if picked" tick stored with a quote.
+- `src/business_left.rs`: A business leaving withdraws its open quotes.
+- `src/business_numbers.rs`: One business's card and quote counts for the portal's "Your numbers" panel.
+- `src/capability_match.rs`: The capability skips of CARD-001 left to T155.
+- `src/card_notices.rs`: The job card as a business notice, and the card's sent count.
+- `src/card_pool.rs`: The card pool: everything matching needs to send one job's cards, read at send time.
+- `src/carded_job.rs`: The business job page's lookups.
+- `src/cards.rs`: The anonymous job card: what a business sees of a job.
+- `src/count_update.rs`: The quote-count update trigger.
+- `src/edit_withdraw.rs`: Saving, editing and withdrawing a business's quote before any pick.
+- `src/emergency_card_notice.rs`: The EMERGENCY job card notice and who gets it when.
+- `src/flag_inputs.rs`: The crowded-trade flag's quote inputs, read-only.
+- `src/formats.rs`: One quote format per category or job type, and the quote form's price fields.
+- `src/gate.rs`: The final plain-code gate every job card passes last.
+- `src/handlers.rs`: The every-window-ended check.
+- `src/health_figures.rs`: The quotes figures of the owner health page.
+- `src/home_numbers.rs`: The home page's three numbers.
+- `src/intake.rs`: Taking in a business's quote.
+- `src/intake_report.rs`: The quotes half of the monthly intake accuracy report.
+- `src/job_page.rs`: The business job page's data.
+- `src/job_text.rs`: The job's stored words and cards: the scrubbed description and the card shown, approved and sent, kept per job for 3 years after close.
+- `src/late_cards.rs`: Late job cards for a business that became eligible.
+- `src/lib.rs`: Quotes (`askhava-quotes`, layer 5): who receives each job card, the cards and the quotes (`docs/architecture.md` section 3).
+- `src/models.rs`: The records matching reads and returns, and the `quotes.job_card` query.
+- `src/month_cards.rs`: Last month's job cards per business for the monthly missed-cards email.
+- `src/notes.rs`: A quote's notes box: up to 300 characters about the job only.
+- `src/notify.rs`: The homeowner texts about quotes: the first-quote text, the quote-count updates and their 3-hour gap, the LIST text and the cards-out text.
+- `src/open_cards.rs`: The cards a business still has open, for the open-cards email.
+- `src/photos.rs`: Card photos: the screened copy a job card may carry, and the steps it must pass first.
+- `src/quote_card.rs`: The quote card a homeowner reads, and the business sees exactly as she does.
+- `src/quote_facts.rs`: A quote's PICK-040 quote facts, stored with the quote and read back for its card and for the quote form's "Same as last time" pre-fill.
+- `src/quote_rules.rs`: The rules a quote is checked against, read from the stored job, catalog and card.
+- `src/rules.rs`: Who receives a job card.
+- `src/scorecard_inputs.rs`: The pilot scorecard's quote inputs and PICK-052's returned-note record, read-only apart from [`record_note_returned`].
+- `src/service.rs`: Choosing and recording a job's card recipients.
+- `src/update_texts.rs`: The TXT-040 check on the homeowner's update texts after intake.
+- `src/withdrawn_quotes.rs`: The withdrawn quotes still held on a homeowner's jobs, for her "Download my data" file.
+- `src/tests/`: in-crate tests (13 files).

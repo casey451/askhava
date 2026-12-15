@@ -1,0 +1,59 @@
+# `askhava-server` file map
+
+Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+
+- `src/account_directory.rs`: The business account emails' address directory over the vault.
+- `src/action_links.rs`: The email action links, served.
+- `src/address_changes.rs`: The served notice and backup address changes.
+- `src/bin/rules_bridge.rs`: The `rules_bridge` process: the app's pure rules for the digital twin, JSON lines in and out.
+- `src/bin/worker.rs`: The `worker` process: starts the claim loop over `core.task`.
+- `src/business_contacts.rs`: The composition of the business contact store.
+- `src/business_guarded_changes.rs`: The served step-up-guarded business changes.
+- `src/business_leave_routes.rs`: The served leave screen and the pause question.
+- `src/business_portal.rs`: The served business portal.
+- `src/business_settings_routes.rs`: The served service-area settings, "This inbox is shared" switch and homeowner-calls contact card.
+- `src/business_signin.rs`: The served business sign-in pages.
+- `src/business_signup.rs`: The served business sign-up.
+- `src/business_step_up.rs`: The served business step-up code page.
+- `src/business_text_phone.rs`: The outbox sender's business phone reader.
+- `src/call_status.rs`: Twilio's status callbacks about the dialed leg of a masked call.
+- `src/cant_take_route.rs`: The served "Can't take it" page and button.
+- `src/catalog_start.rs`: The catalog file stored at start-up.
+- `src/chat_codes.rs`: The web chat's code step and its request checks.
+- `src/checkin.rs`: The check-in answer page, served.
+- `src/digest_email.rs`: The weekly digest email to the owner inbox.
+- `src/email_due.rs`: The queued-email drain's business addresses.
+- `src/email_provider.rs`: The one email provider, built from settings.
+- `src/health_watch.rs`: The 5-minute in-process health check and its alert.
+- `src/healthz.rs`: `GET /healthz`, the uptime monitor's probe.
+- `src/help_forms.rs`: The served help forms.
+- `src/homeowner_portal.rs`: The served homeowner portal: sign-in by phone and texted code, her home page and the texts-off switch.
+- `src/inbound_retry.rs`: The bounded retry of an inbound text a module error stopped.
+- `src/inbound_text.rs`: Twilio's inbound-text and status webhooks, routed to the modules.
+- `src/inbound_voice.rs`: Twilio's inbound voice webhook for the masked pool numbers.
+- `src/job_answers.rs`: The job's own intake answers as `quotes.
+- `src/job_page_route.rs`: The served business job page, `GET /b/jobs/{j}`.
+- `src/lib.rs`: The composition root both binaries share.
+- `src/liveness.rs`: The liveness exits of `web` and `worker`.
+- `src/main.rs`: The `web` process: the `server` binary.
+- `src/no_handler_alert.rs`: The hourly dead-letter check.
+- `src/offdb_stream.rs`: The off-database stream writer.
+- `src/owner_ai_routes.rs`: The served owner AI page: the account checklist's AI records and the "AI on scrubbed text" switch.
+- `src/owner_portal.rs`: The served owner home and settings pages and their switches.
+- `src/owner_reports.rs`: The served owner reports.
+- `src/owner_signin.rs`: The served owner sign-in, step-up and sign-out.
+- `src/owner_tools.rs`: The served owner refund review, audit log viewer and health page.
+- `src/payment_jobs.rs`: The production worker's `payments` jobs.
+- `src/phone_approval.rs`: The served owner's waiting-phones page.
+- `src/picture_media.rs`: The production picture-text media at Twilio: [`TwilioPictureMedia`] is the `privacy::api::PictureTextMedia` the composition hands to `take_picture_text`.
+- `src/release_hold.rs`: The held release.
+- `src/release_sink.rs`: The production release: `payments`' cleared pick becomes a paid or free pick, a proof and one release.
+- `src/request_timeout.rs`: The web process's whole-request time limit and panic answer.
+- `src/rotate_keys.rs`: `server rotate-keys` and `server retire-index-version <version>`: the vault key rotation run to the end, for the runbook's rotation step.
+- `src/static_files.rs`: The built browser files at `/static/<crate>/`.
+- `src/text_consent.rs`: The served business text-consent page.
+- `src/vendor_alerts.rs`: The Stripe-or-webhook-errors alert.
+- `src/voice_status.rs`: Twilio's callbacks about the calls the app places: their progress and the safety call's key press.
+- `src/watch_checks.rs`: The hourly vault-read check and the daily database-volume check.
+- `src/webhook_refusals.rs`: Webhook refusals as security events.
+- `tests/`: 81 files.
