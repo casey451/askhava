@@ -168700,13 +168700,7 @@
    "attempts": 0,
    "slug": "pre-smoke-cap-50-min",
    "type": "harness",
-   "stage": "5",
-   "plan_gap": {
-    "at": "2026-12-15T20:56:31Z",
-    "problems": [
-     "T1005: kit/runner_log.jsonl is named by D-1178, but no task owns it and it does not exist"
-    ]
-   }
+   "stage": "5"
   },
   {
    "id": "T1006",
@@ -180073,7 +180067,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T23:15:10Z",
+ "updated_at": "2026-12-15T23:31:48Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -180171,17 +180165,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "9decae0b699a0520b35befb6528eb05cb7eb27e8",
- "starter": "manual",
+ "runner_sha": "74a047c53a37cb7930ecf8f0ec48ee6c75affeb3",
+ "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "6c21898a79ee4f9afd495bd0c01bae529bb050c2",
-   "ok": true,
-   "at": "2026-12-14T21:27:36Z",
-   "why": "start routine (ancestry reuse of cc3fd2126512, 2026-12-14T21:23:49Z)",
-   "reused": "2026-12-14T21:23:49Z",
-   "base": "cc3fd212651202475b0380f9c3ac2742ae46c190"
-  },
   {
    "sha": "6c21898a79ee4f9afd495bd0c01bae529bb050c2",
    "ok": true,
@@ -180330,6 +180316,14 @@
    "why": "start routine (ancestry reuse of 77b0d43eea12, 2026-12-15T19:54:23Z)",
    "reused": "2026-12-15T19:54:23Z",
    "base": "77b0d43eea1256b303d4b4464951a23312206607"
+  },
+  {
+   "sha": "74a047c53a37cb7930ecf8f0ec48ee6c75affeb3",
+   "ok": false,
+   "at": "2026-12-15T23:31:04Z",
+   "why": "start routine (pre-session, ancestor of 9decae0b699a)",
+   "seconds": 2100,
+   "timed_out": true
   }
  ],
  "main_red": null,

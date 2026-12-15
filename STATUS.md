@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-15T23:15:10Z by runner 9decae0b699a (manual).
+Updated 2026-12-15T23:31:48Z by runner 74a047c53a37 (actions).
 
 **Idle since 22:50Z; 888 of 990 done; week 86% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,13 @@ Updated 2026-12-15T23:15:10Z by runner 9decae0b699a (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 22:50Z (no task in progress)
 - **Week:** 86% used, 32.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:59Z, 15 min before this update
+- **Last run:** 23:15Z, 16 min before this update
 - **Keeper:** last ran 22:42Z, next wake 23:02Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T1005 (since 2026-12-15T20:56:31Z, no attempt used; a plan change fixes it): T1005: kit/runner_log.jsonl is named by D-1178, but no task owns it and it does not exist
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
 - Strict plan check red: 14 problem(s) on tasks still to run (+103 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
