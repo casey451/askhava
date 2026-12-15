@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-15T20:57:28Z by runner ad4bc0885e4f (actions).
+Updated 2026-12-15T20:58:35Z by runner ad4bc0885e4f (manual).
 
 **Idle since 20:43Z; 887 of 988 done; week 81% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-15T20:57:28Z by runner ad4bc0885e4f (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 20:43Z (no task in progress)
 - **Week:** 81% used, 40.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:57Z, 0 min before this update
+- **Last run:** 20:58Z, 0 min before this update
 - **Keeper:** last ran 20:47Z, next wake 21:07Z
 
 ## Needs attention
@@ -50,7 +50,7 @@ Updated 2026-12-15T20:57:28Z by runner ad4bc0885e4f (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 491 of 736 (66.7%) · partial 240 · unstarted 5
+**Requirements verified:** 490 of 736 (66.6%) · partial 241 · unstarted 5
 **Tasks merged (throughput only):** 887 of 988
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -61,7 +61,7 @@ Updated 2026-12-15T20:57:28Z by runner ad4bc0885e4f (actions).
 | calls | 19 | 6 | 0 | 25 |
 | consent | 28 | 7 | 0 | 35 |
 | fees | 23 | 29 | 0 | 52 |
-| intake | 24 | 20 | 0 | 44 |
+| intake | 23 | 21 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
