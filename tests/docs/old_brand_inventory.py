@@ -44,7 +44,7 @@ FORMS: list[tuple[str, re.Pattern[str], str]] = [
     ("setting askhava.<name>", re.compile(r"\baskhava\.(?!com\b)[a-z_]+"), "needs care"),
     ("other askhava", re.compile(r"\baskhava\b", re.I), "needs care"),
     # Last: the name inside a longer word, such as x_askhava_message_key or libaskhava_core.
-    ("embedded askhava", re.compile(r"ask[ _-]?hava", re.I), "needs care"),
+    ("embedded askhava", re.compile(r"ask[ _-]?hava(?!su)", re.I), "needs care"),
 ]
 
 # Where a file sits decides whether its old name is renamed, waits, or stays as written.

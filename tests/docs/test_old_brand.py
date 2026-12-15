@@ -84,7 +84,10 @@ def test_each_form_is_counted_once(line: str, form: str) -> None:
     assert counts == {form: 1}, counts
 
 
-@pytest.mark.parametrize("line", ["Lake Havasu City", "Havasu Home Quotes", "Laftly", "laftly.com", "havana"])
+@pytest.mark.parametrize(
+    "line",
+    ["Lake Havasu City", "Havasu Home Quotes", "Laftly", "laftly.com", "havana", "We'll ask Havasu businesses", "ASK HAVASU"],
+)
 def test_lookalikes_are_not_counted(line: str) -> None:
     assert not inv.count_text(line)
 
