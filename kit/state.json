@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T1001",
+ "current": "T299",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -44285,12 +44285,12 @@
     "T976",
     "T977"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 4,
    "slug": "ai-intake-wiring",
    "type": "build",
    "stage": "6",
-   "attempt_started_at": "2026-12-15T03:21:35Z",
+   "attempt_started_at": "2026-12-15T19:54:23Z",
    "lane": "1",
    "decision_ids": [
     7272,
@@ -44299,38 +44299,7 @@
     7275,
     7276
    ],
-   "progress": [
-    {
-     "at": "2026-12-15T03:49:29Z",
-     "attempt": 4,
-     "note": "worker done; done: fix round commit c1147920b8; next: suites then review; tests: ai_wiring 12 pass; turns: n/a"
-    },
-    {
-     "at": "2026-12-15T03:53:54Z",
-     "attempt": 4,
-     "note": "Read the T299 diff; running ai_wiring tests and clippy."
-    },
-    {
-     "at": "2026-12-15T03:57:19Z",
-     "attempt": 4,
-     "note": "review round 1 findings; done: reviewer found td_ai_24 consent half cannot fail; next: fix-round worker then new reviewer; tests: ai_wiring 12 pass; turns: n/a"
-    },
-    {
-     "at": "2026-12-15T04:09:45Z",
-     "attempt": 4,
-     "note": "prehandin; done: TD-AI-24 consent case split, control, D-7273 fixed, mutation shown; next: commit; tests: ai_wiring 14 pass; turns: 7"
-    },
-    {
-     "at": "2026-12-15T04:11:07Z",
-     "attempt": 4,
-     "note": "fix round committed 8e4902c8b5; next: suites then new reviewer; tests: ai_wiring 14 pass; turns: n/a"
-    },
-    {
-     "at": "2026-12-15T04:13:39Z",
-     "attempt": 4,
-     "note": "reviewing T299 order_dispatch hold path against D-7288"
-    }
-   ],
+   "progress": [],
    "stale_leases": [
     {
      "task": "T299",
@@ -168700,7 +168669,7 @@
    "input_tokens": 33,
    "cache_creation_input_tokens": 50714
   },
-  "source": "session_reading 2026-12-15T11:20:49Z (week)",
+  "source": "session_reading 2026-12-15T19:03:28Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -179763,8 +179732,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T299": {
-    "estimated_bytes": 559266,
-    "estimated_tokens": 1628582,
+    "estimated_bytes": 563195,
+    "estimated_tokens": 1635686,
     "usage_counting": "message_id",
     "input_tokens": 991,
     "cache_creation_input_tokens": 1129249,
@@ -179851,7 +179820,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T19:19:56Z",
+ "updated_at": "2026-12-15T19:54:33Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -179950,15 +179919,8 @@
   ]
  },
  "runner_sha": "77b0d43eea1256b303d4b4464951a23312206607",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "cc3fd212651202475b0380f9c3ac2742ae46c190",
-   "ok": true,
-   "at": "2026-12-14T21:23:49Z",
-   "why": "start routine (pre-session, ancestor of 6c21898a79ee)",
-   "seconds": 1518
-  },
   {
    "sha": "6c21898a79ee4f9afd495bd0c01bae529bb050c2",
    "ok": true,
@@ -180108,24 +180070,31 @@
    "why": "start routine (pre-session)",
    "seconds": 2100,
    "timed_out": true
+  },
+  {
+   "sha": "77b0d43eea1256b303d4b4464951a23312206607",
+   "ok": true,
+   "at": "2026-12-15T19:54:23Z",
+   "why": "start routine (pre-session)",
+   "seconds": 1561
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T1001 estimated 357k tokens (calibrated); week has 54.0M left (no five-hour budget, D-3056) (session_reading 2026-12-15T11:20:49Z (week)); claimed",
-  "at": "2026-12-15T12:30:31Z",
+  "last": "T299 estimated 1.6M tokens (calibrated); week has 40.0M left (no five-hour budget, D-3056) (session_reading 2026-12-15T19:03:28Z (week)); claimed",
+  "at": "2026-12-15T19:54:23Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 140000000,
+    "used": 154000000,
     "budget": 194000000,
-    "left": 54000000,
+    "left": 40000000,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   },
-  "remaining_estimate": 376038594,
-  "projected_finish": "2026-12-29T02:09:01Z"
+  "remaining_estimate": 375000495,
+  "projected_finish": "2026-12-29T08:38:56Z"
  },
  "main_red_history": [
   {
