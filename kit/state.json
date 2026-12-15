@@ -44286,7 +44286,7 @@
     "T976",
     "T977"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 5,
    "slug": "ai-intake-wiring",
    "type": "build",
@@ -44335,8 +44335,8 @@
      "lane": "2"
     }
    ],
-   "reason": "review_missing on b9700e6bc4ad (D-3728): not proven reviewed or worker-made\n(b) 8e4902c8b52b T299 fix round: TD-AI-24 consent case in its own request with a control (review F1, D-7273): no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) c1147920b853 T299 fix round: TD-AI-24 case for a 911 hold set before the backstop (review F1, D-7285 (a)): no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) 478985cd9fcf Merge main into claude/task/T299-ai-intake-wiring for the next attempt (D-583): no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) f5ad6071a75e T299 fix round: purge held words on every turn outcome (D-7274), shared_ai doc order, server guide line: no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) c0aed91213c0 T299: D-7272, D-7273, architecture, crate guides and notes for the AI turn: no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) 50a264308542 T299: TD-AI-24 and TD-AI-25 text-path cases through the inbound route and the stand-in: no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) 67a51086cd6f T299: AI client built once per process and the text path's AI turn after the commit: no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it",
-   "last_failure": "Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS:\n1. app/intake/src/order_dispatch.rs:219-244 ai_answer runs step 5 in a new transaction without the guard reply_step uses (place.waiting_safe || !may_queue(tx, conversation, TextKind::Request)); other out-of-webhook entries (ask_open_again :1259, entry :1484, timer_next :3393) check it. A 911 hold set between hand-off and backstop/turn still gets trade_ask queued (INT-005). Fix: add the guard after the lock, leave marker unclaimed or claim with nothing sent; add a test with a hold set before the backstop runs.\n2. tests/integration/tests/ai_wiring.rs:324-333 td_ai_24_no_call_before_consent_or_area_check tests only the out-of-area ZIP; add the consent-not-sent case or rename/doc it.\n3. tests/integration/tests/ai_wiring.rs:480-507 TD-AI-25 text-turn case checks only a phone; add a stated fake name and assert it is in neither log nor request body.\nMinor: main.rs ai.map_or(app.clone(), ...) clones needlessly.\nWorker also did not run prehandin --ally (budget stop); e2e/ally hand-in suites unavailable.\nre-queued after plan fix D-7285: D-7285 (#2125, 08590cb): Fable ruling, fresh attempt with caps 26M tokens / 160 turns and points a-f\nre-queued after plan fix D-7288: D-7288 (#2129, 07a1746): resume WIP a3 f5ad607, fix review F1 only\nre-queued after plan fix D-7289: D-7289 (#2131): resume WIP a4 8e4902c, make D-7288's hold fix named by content",
+   "reason": null,
+   "last_failure": "Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS:\n1. app/intake/src/order_dispatch.rs:219-244 ai_answer runs step 5 in a new transaction without the guard reply_step uses (place.waiting_safe || !may_queue(tx, conversation, TextKind::Request)); other out-of-webhook entries (ask_open_again :1259, entry :1484, timer_next :3393) check it. A 911 hold set between hand-off and backstop/turn still gets trade_ask queued (INT-005). Fix: add the guard after the lock, leave marker unclaimed or claim with nothing sent; add a test with a hold set before the backstop runs.\n2. tests/integration/tests/ai_wiring.rs:324-333 td_ai_24_no_call_before_consent_or_area_check tests only the out-of-area ZIP; add the consent-not-sent case or rename/doc it.\n3. tests/integration/tests/ai_wiring.rs:480-507 TD-AI-25 text-turn case checks only a phone; add a stated fake name and assert it is in neither log nor request body.\nMinor: main.rs ai.map_or(app.clone(), ...) clones needlessly.\nWorker also did not run prehandin --ally (budget stop); e2e/ally hand-in suites unavailable.\nre-queued after plan fix D-7285: D-7285 (#2125, 08590cb): Fable ruling, fresh attempt with caps 26M tokens / 160 turns and points a-f\nre-queued after plan fix D-7288: D-7288 (#2129, 07a1746): resume WIP a3 f5ad607, fix review F1 only\nre-queued after plan fix D-7289: D-7289 (#2131): resume WIP a4 8e4902c, make D-7288's hold fix named by content\nre-queued after plan fix D-7307: D-7307 (#2139): continue reviewer-approved WIP a5 b9700e6",
    "history": [
     {
      "attempt": 1,
@@ -44512,6 +44512,19 @@
      "plan_head": "5781c5d47b1989e95df675f5fef9049c46243d28",
      "plan_then": "7c5e4f0a9bf249a65d0d70b173108dbdceb18568f1c5892545dfc67ccf68bea1",
      "plan_now": "7a6b6559a46f1906b49f27bf1e9333e59bf9159ea7acf04ecb9fbe60921a47a0"
+    },
+    {
+     "at": "2026-12-15T21:13:59Z",
+     "reason": "D-7307 (#2139): continue reviewer-approved WIP a5 b9700e6",
+     "by": "manual-bd41e8f9e45e",
+     "was": "review_missing on b9700e6bc4ad (D-3728): not proven reviewed or worker-made\n(b) 8e4902c8b52b T299 fix round: TD-AI-24 consent case in its own request with a control (review F1, D-7273): no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) c1147920b853 T299 fix round: TD-AI-24 case for a 911 hold set before the backstop (review F1, D-7285 (a)): no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) 478985cd9fcf Merge main into claude/task/T299-ai-intake-wiring for the next attempt (D-583): no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) f5ad6071a75e T299 fix round: purge held words on every turn outcome (D-7274), shared_ai doc order, server guide line: no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) c0aed91213c0 T299: D-7272, D-7273, architecture, crate guides and notes for the AI turn: no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) 50a264308542 T299: TD-AI-24 and TD-AI-25 text-path cases through the inbound route and the stand-in: no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it\n(b) 67a51086cd6f T299: AI client built once per process and the text path's AI turn after the commit: no --worker-agent transcript holds Git's `[claude/task/T299-ai-intake-wiring <abbrev>]` line for it",
+     "attempts": 5,
+     "plan_fix": "D-7307",
+     "plan_since": "2026-12-15T19:54:23Z",
+     "plan_base": "77b0d43eea1256b303d4b4464951a23312206607",
+     "plan_head": "e334e26c7244f49f42ff1c408eab81beb4aa3a5b",
+     "plan_then": "7a6b6559a46f1906b49f27bf1e9333e59bf9159ea7acf04ecb9fbe60921a47a0",
+     "plan_now": "b304e22c34af9bb67d470c5fa7620a71c5692609ae79089eec45cd0a84c9af14"
     }
    ],
    "wip_used": true,
@@ -179889,7 +179902,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T21:10:48Z",
+ "updated_at": "2026-12-15T21:13:59Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -179987,8 +180000,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "ad4bc0885e4f8eba17bf3fa06873c0590657f6c5",
- "starter": "actions",
+ "runner_sha": "e334e26c7244f49f42ff1c408eab81beb4aa3a5b",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "6c21898a79ee4f9afd495bd0c01bae529bb050c2",
