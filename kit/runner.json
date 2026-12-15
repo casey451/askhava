@@ -32,6 +32,7 @@
  "chance_rerun": true,
  "chance_rerun_note": "D-6074 (Nov 29; Casey: \"Fable decides\"; Fable's ruling, BUILD_BRIEF.md:272): when T908 lands, a failed required check on a reviewed MERGE_PENDING head whose every failed test location lies outside the task's changed and owned files is re-run once (rerun-failed-jobs) before the attempt fails, with an outbox item so the flaky test gets its fix task; a failure in run attempt 2 or later is judged as before. runner/github_env.py reads it (T908): on only when exactly true; false or removing the key goes back to failing at once. Nothing reads it before T908.",
  "claim_first": [
+  "T1005",
   "T990",
   "T954",
   "T927",
