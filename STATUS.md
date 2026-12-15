@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T08:55:03Z by runner b0bb83da47fc (actions).
+Updated 2026-12-15T08:55:54Z by runner b0bb83da47fc (actions).
 
-**Building: T537 in progress since 07:39Z; 884 of 987 done; week 69% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 08:55Z; 884 of 987 done; week 69% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 884 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T537 claimed 07:39Z, lease until 11:49Z
+- **Lane:** idle since 08:55Z (no task in progress)
 - **Week:** 69% used, 56.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:50Z, 4 min before this update
+- **Last run:** 08:50Z, 5 min before this update
 - **Keeper:** last ran 07:53Z, next wake 10:50Z
 
 ## Needs attention
@@ -26,6 +26,7 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T537 | messaging: the owner-reply email notice (D-6594) | MERGE_PENDING | 1 | 76 min | 08:55Z |  |
 | T685 | businesses, quotes and picks: the monthly missed-cards email | done | 3 | 72 min | 06:20Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 4 | 54 min | 04:15Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
 | T685 | businesses, quotes and picks: the monthly missed-cards email | check_failed | 2 | 2 h 14 min | 02:39Z |  |
@@ -91,7 +92,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T537 (lease until 2026-12-15T11:49:07Z)
 
 ## Last usage reading
-- {"task": "T685", "at": "2026-12-15T06:20:01Z", "input_tokens": 86, "cache_read_input_tokens": 2213821, "cache_creation_input_tokens": 118649, "output_tokens": 17601}
+- {"task": "T537", "at": "2026-12-15T08:55:02Z", "input_tokens": 132, "cache_read_input_tokens": 1956892, "output_tokens": 23106, "cache_creation_input_tokens": 127085}
