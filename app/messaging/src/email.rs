@@ -155,6 +155,11 @@ pub enum EmailClass {
 pub enum Notice<'a> {
     /// An important text that failed 3 retries, its body as sent (TXT-014).
     TextFailed(&'a str),
+    /// OPS-036, D-6594: the owner's screened reply, sent as its own email notice.
+    OwnerReply {
+        /// The exact words supplied by the owner.
+        words: &'a str,
+    },
     /// The confirmation of an opt-out recorded through any channel, never by text (CON-035).
     OptedOut,
     /// After an opt-out from a number with a live job, request `n` is still open (CON-028).
@@ -302,6 +307,7 @@ fn notice_lines(notice: Notice<'_>, to: &Recipient<'_>) -> Result<(String, Strin
     let short = short_name(to.language);
     Ok(match notice {
         Notice::TextFailed(text) => text_failed_lines(text, to),
+        Notice::OwnerReply { words } => owner_reply_lines(words, short, to.language),
         Notice::OptedOut => {
             let registry = Registry::embedded().map_err(|_| EmailError::Template)?;
             let text = registry
@@ -347,6 +353,22 @@ fn notice_lines(notice: Notice<'_>, to: &Recipient<'_>) -> Result<(String, Strin
             line.to_owned(),
         ),
     })
+}
+
+/// OPS-036, D-6594, A11Y-034: the subject and body of the owner's reply email in her language;
+/// the English body is exactly "Reply from the <short name> owner: <words>", the Spanish one
+/// uses `portals::owner_help::reply_body`'s opening (draft, TXT-003); the words go out as typed.
+fn owner_reply_lines(words: &str, short: &str, language: Language) -> (String, String) {
+    match language {
+        Language::En => (
+            format!("{short}: The owner wrote back to you"),
+            format!("Reply from the {short} owner: {words}"),
+        ),
+        Language::Es => (
+            format!("{short}: El dueño le respondió"),
+            format!("Respuesta del dueño de {short}: {words}"),
+        ),
+    }
 }
 
 /// PRIV-031, TXT-018, TXT-003, D-5339: the subject and lines of the data-request link email:
