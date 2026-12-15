@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T01:59:23Z by runner 08590cbdbf1a (actions).
+Updated 2026-12-15T02:00:39Z by runner b7cf05e578fa (actions).
 
 **Building: T394 in progress since 00:28Z; 881 of 987 done; week 59% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 881 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 3: T394 claimed 00:28Z, lease until 04:31Z; lane 4: T685 claimed 00:25Z, lease until 04:48Z
+- **Lane:** lane 3: T394 claimed 00:28Z, lease until 04:31Z; lane 4: T685 claimed 00:25Z, lease until 05:00Z
 - **Week:** 59% used, 84.8M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:59Z, 0 min before this update
+- **Last run:** 02:00Z, 0 min before this update
 - **Keeper:** last ran 01:59Z, next wake 04:34Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Previous findings 1-3 verified fixed. Worker report: ai_wiring 11 pass, prehandi
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 13 problem(s) on tasks still to run (+98 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+98 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -89,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 3: T394 (lease until 2026-12-15T04:31:46Z)
-- lane 4: T685 (lease until 2026-12-15T04:48:41Z)
+- lane 4: T685 (lease until 2026-12-15T05:00:39Z)
 
 ## Last usage reading
 - {"task": "T299", "at": "2026-12-15T01:43:45Z", "output_tokens": 131536, "input_tokens": 355, "cache_creation_input_tokens": 418161, "cache_read_input_tokens": 20080575}
