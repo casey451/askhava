@@ -1,7 +1,7 @@
 //! The owner's switch for the monthly missed-cards account email (BIZ-044; T685, D-331, D-1994,
 //! D-7247).
 //!
-//! The switch is `businesses.business.missed_cards_email` (migration 0230), on by default.
+//! The switch is `businesses.business.missed_cards_on` (migration 0230), on by default.
 //! [`missed_cards_email_on`] is what the `picks.missed_cards_email` run reads before it sends: it
 //! answers `false` for a business that left (`removed`), since leaving stops all notices (BIZ-051).
 //! [`set_missed_cards_email`] is the owner's write: only the current, not-removed owner of a
@@ -26,7 +26,7 @@ pub async fn missed_cards_email_on(
     business: Uuid,
 ) -> Result<bool, BusinessesError> {
     let on = sqlx::query_scalar!(
-        r#"SELECT missed_cards_email AND status <> 'removed' AS "on!"
+        r#"SELECT missed_cards_on AND status <> 'removed' AS "on!"
              FROM businesses.business WHERE id = $1"#,
         business
     )
@@ -50,7 +50,7 @@ pub async fn set_missed_cards_email(
     on: bool,
 ) -> Result<(), BusinessesError> {
     let done = sqlx::query!(
-        "UPDATE businesses.business b SET missed_cards_email = $3 \
+        "UPDATE businesses.business b SET missed_cards_on = $3 \
          WHERE b.id = $2 AND b.status <> 'removed' AND EXISTS (SELECT 1 FROM businesses.team_member m \
            WHERE m.id = $1 AND m.business_id = b.id AND m.is_owner AND m.removed_at IS NULL)",
         by.member,

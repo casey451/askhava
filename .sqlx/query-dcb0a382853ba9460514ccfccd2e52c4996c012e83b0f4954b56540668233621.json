@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE businesses.business b SET missed_cards_on = $3 WHERE b.id = $2 AND b.status <> 'removed' AND EXISTS (SELECT 1 FROM businesses.team_member m WHERE m.id = $1 AND m.business_id = b.id AND m.is_owner AND m.removed_at IS NULL)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dcb0a382853ba9460514ccfccd2e52c4996c012e83b0f4954b56540668233621"
+}

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT missed_cards_email AND status <> 'removed' AS \"on!\"\n             FROM businesses.business WHERE id = $1",
+  "query": "SELECT missed_cards_on AND status <> 'removed' AS \"on!\"\n             FROM businesses.business WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -19,5 +19,5 @@
       null
     ]
   },
-  "hash": "ec135f8d06467770d4fe716af8fec7618b74da87b35f206c82aee7c82f1caf7f"
+  "hash": "9e08dc552d9e065d3dc3d32abdd24f001d373e74f2b82c1b05ba048ec8b47dea"
 }
