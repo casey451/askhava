@@ -44285,7 +44285,7 @@
     "T976",
     "T977"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "ai-intake-wiring",
    "type": "build",
@@ -44339,8 +44339,8 @@
      "lane": "2"
     }
    ],
-   "reason": "over budget: Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS:\n1. app/intake/src/order_dispatch.rs:219-244 ai_answer runs step 5 in a new transaction without the guard reply_step uses (place.waiting_safe || !may_queue(tx, conversation, TextKind::Request)); other out-of-webhook entries (ask_open_again :1259, entry :1484, timer_next :3393) check it. A 911 hold set between hand-off and backstop/turn still gets trade_ask queued (INT-005). Fix: add the guard after the lock, leave marker unclaimed or claim with nothing sent; add a test with a hold set before the backstop runs.\n2. tests/integrati; split the task or fix the plan, then run `python3 -m runner --requeue T299 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS:\n1. app/intake/src/order_dispatch.rs:219-244 ai_answer runs step 5 in a new transaction without the guard reply_step uses (place.waiting_safe || !may_queue(tx, conversation, TextKind::Request)); other out-of-webhook entries (ask_open_again :1259, entry :1484, timer_next :3393) check it. A 911 hold set between hand-off and backstop/turn still gets trade_ask queued (INT-005). Fix: add the guard after the lock, leave marker unclaimed or claim with nothing sent; add a test with a hold set before the backstop runs.\n2. tests/integration/tests/ai_wiring.rs:324-333 td_ai_24_no_call_before_consent_or_area_check tests only the out-of-area ZIP; add the consent-not-sent case or rename/doc it.\n3. tests/integration/tests/ai_wiring.rs:480-507 TD-AI-25 text-turn case checks only a phone; add a stated fake name and assert it is in neither log nor request body.\nMinor: main.rs ai.map_or(app.clone(), ...) clones needlessly.\nWorker also did not run prehandin --ally (budget stop); e2e/ally hand-in suites unavailable.",
+   "reason": null,
+   "last_failure": "Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS:\n1. app/intake/src/order_dispatch.rs:219-244 ai_answer runs step 5 in a new transaction without the guard reply_step uses (place.waiting_safe || !may_queue(tx, conversation, TextKind::Request)); other out-of-webhook entries (ask_open_again :1259, entry :1484, timer_next :3393) check it. A 911 hold set between hand-off and backstop/turn still gets trade_ask queued (INT-005). Fix: add the guard after the lock, leave marker unclaimed or claim with nothing sent; add a test with a hold set before the backstop runs.\n2. tests/integration/tests/ai_wiring.rs:324-333 td_ai_24_no_call_before_consent_or_area_check tests only the out-of-area ZIP; add the consent-not-sent case or rename/doc it.\n3. tests/integration/tests/ai_wiring.rs:480-507 TD-AI-25 text-turn case checks only a phone; add a stated fake name and assert it is in neither log nor request body.\nMinor: main.rs ai.map_or(app.clone(), ...) clones needlessly.\nWorker also did not run prehandin --ally (budget stop); e2e/ally hand-in suites unavailable.\nre-queued after plan fix D-7285: D-7285 (#2125, 08590cb): Fable ruling, fresh attempt with caps 26M tokens / 160 turns and points a-f",
    "history": [
     {
      "attempt": 1,
@@ -44406,6 +44406,19 @@
      "plan_head": "cc3fd212651202475b0380f9c3ac2742ae46c190",
      "plan_then": "35041ec2534f7a8674ea5b4a90d8807cbd54b61d5b4dcf50a5ceca56087c3470",
      "plan_now": "b0e9ff064b8a995214a40be77974c7cf245e194e76bdecaadc63d2a6771b8557"
+    },
+    {
+     "at": "2026-12-15T00:09:37Z",
+     "reason": "D-7285 (#2125, 08590cb): Fable ruling, fresh attempt with caps 26M tokens / 160 turns and points a-f",
+     "by": "manual-4b9426e1ef2a",
+     "was": "over budget: Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS:\n1. app/intake/src/order_dispatch.rs:219-244 ai_answer runs step 5 in a new transaction without the guard reply_step uses (place.waiting_safe || !may_queue(tx, conversation, TextKind::Request)); other out-of-webhook entries (ask_open_again :1259, entry :1484, timer_next :3393) check it. A 911 hold set between hand-off and backstop/turn still gets trade_ask queued (INT-005). Fix: add the guard after the lock, leave marker unclaimed or claim with nothing sent; add a test with a hold set before the backstop runs.\n2. tests/integrati; split the task or fix the plan, then run `python3 -m runner --requeue T299 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 2,
+     "plan_fix": "D-7285",
+     "plan_since": "2026-12-14T21:24:15Z",
+     "plan_base": "6c21898a79ee4f9afd495bd0c01bae529bb050c2",
+     "plan_head": "08590cbdbf1a028775b2965218029d3b19bf9478",
+     "plan_then": "b0e9ff064b8a995214a40be77974c7cf245e194e76bdecaadc63d2a6771b8557",
+     "plan_now": "4c9cec303405b00832347a6f4fe113e6e78ffff8a8821a9c4a2660b8db9129d0"
     }
    ]
   },
@@ -178818,7 +178831,7 @@
    }
   }
  },
- "updated_at": "2026-12-14T23:53:30Z",
+ "updated_at": "2026-12-15T00:09:37Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -178916,8 +178929,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "6c21898a79ee4f9afd495bd0c01bae529bb050c2",
- "starter": "actions",
+ "runner_sha": "08590cbdbf1a028775b2965218029d3b19bf9478",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "44c989984f1cda9ed9b5d94a639e93889802b4f2",
