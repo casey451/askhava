@@ -149,12 +149,17 @@ pub enum EmailClass {
     Bulk,
 }
 
-/// What an email says; each has an English and a draft Spanish line (TXT-014, CON-028, TD-CON-28,
-/// PICK-046).
+/// What an email says; localized notices have English and draft Spanish lines (TXT-014, CON-028,
+/// TD-CON-28, PICK-046). OPS-036 fixes the owner-reply wording.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Notice<'a> {
     /// An important text that failed 3 retries, its body as sent (TXT-014).
     TextFailed(&'a str),
+    /// OPS-036, D-6594: the owner's screened reply, sent as its own email notice.
+    OwnerReply {
+        /// The exact words supplied by the owner.
+        words: &'a str,
+    },
     /// The confirmation of an opt-out recorded through any channel, never by text (CON-035).
     OptedOut,
     /// After an opt-out from a number with a live job, request `n` is still open (CON-028).
@@ -302,6 +307,7 @@ fn notice_lines(notice: Notice<'_>, to: &Recipient<'_>) -> Result<(String, Strin
     let short = short_name(to.language);
     Ok(match notice {
         Notice::TextFailed(text) => text_failed_lines(text, to),
+        Notice::OwnerReply { words } => owner_reply_lines(words, short),
         Notice::OptedOut => {
             let registry = Registry::embedded().map_err(|_| EmailError::Template)?;
             let text = registry
@@ -347,6 +353,15 @@ fn notice_lines(notice: Notice<'_>, to: &Recipient<'_>) -> Result<(String, Strin
             line.to_owned(),
         ),
     })
+}
+
+/// OPS-036, D-6594: the subject and body of the owner's reply email; the body is exactly
+/// "Reply from the <short name> owner: <words>" and the words go out as the owner typed them.
+fn owner_reply_lines(words: &str, short: &str) -> (String, String) {
+    (
+        format!("{short}: The owner wrote back to you"),
+        format!("Reply from the {short} owner: {words}"),
+    )
 }
 
 /// PRIV-031, TXT-018, TXT-003, D-5339: the subject and lines of the data-request link email:
