@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-15T18:15:19Z by runner 77b0d43eea12 (actions).
+Updated 2026-12-15T19:02:26Z by runner 77b0d43eea12 (actions).
 
 **Idle since 13:27Z; 887 of 987 done; week 76% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-15T18:15:19Z by runner 77b0d43eea12 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 13:27Z (no task in progress)
 - **Week:** 76% used, 54.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:15Z, 0 min before this update
+- **Last run:** 18:16Z, 46 min before this update
 - **Keeper:** last ran 18:15Z, next wake 18:35Z
 
 ## Needs attention
@@ -35,7 +35,6 @@ Updated 2026-12-15T18:15:19Z by runner 77b0d43eea12 (actions).
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 2 | 55 min | 22:19Z |  |
 | T685 | businesses, quotes and picks: the monthly missed-cards email | BLOCKED | 1 | 43 min | 22:11Z |  |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 1 | 68 min | 20:09Z |  |
-| T299 | server and intake: the AI client built once per process and  | BLOCKED | 1 | 38 min | 18:21Z |  |
 
 ### Plan and harness merges on main
 - none
