@@ -157,9 +157,10 @@ async fn text_write(pool: &PgPool, transport: &StandIn, kind: WriteKind<'_>, n: 
 
 /// Every call record as `job:version:outcome:step`.
 async fn records(pool: &PgPool) -> Vec<String> {
-    sqlx::query_scalar(
-        "SELECT job || ':' || instruction_version || ':' || outcome || ':' || coalesce(step, '') \
-         FROM ai.call_stat ORDER BY at, job",
+    sqlx::query_scalar!(
+        r#"SELECT job || ':' || instruction_version || ':' || outcome || ':' || coalesce(step, '')
+             AS "record!"
+           FROM ai.call_stat ORDER BY at, job"#
     )
     .fetch_all(pool)
     .await
