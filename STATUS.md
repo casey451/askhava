@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T10:27:53Z by runner f607ad4e12d9 (actions).
+Updated 2026-12-15T10:36:17Z by runner f63d06bedb49 (actions).
 
 **Building: T632 in progress since 10:15Z; 885 of 987 done; week 69% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 885 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T632 claimed 10:15Z, lease until 13:20Z
+- **Lane:** lane 1: T632 claimed 10:15Z, lease until 13:36Z
 - **Week:** 69% used, 56.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:27Z, 0 min before this update
+- **Last run:** 10:28Z, 7 min before this update
 - **Keeper:** last ran 10:27Z, next wake 13:23Z
 
 ## Needs attention
@@ -21,7 +21,7 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 13 problem(s) on tasks still to run (+101 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+103 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T632 (lease until 2026-12-15T13:20:50Z)
+- T632 (lease until 2026-12-15T13:36:16Z)
 
 ## Last usage reading
 - {"task": "T537", "at": "2026-12-15T08:55:02Z", "input_tokens": 132, "cache_read_input_tokens": 1956892, "output_tokens": 23106, "cache_creation_input_tokens": 127085}
