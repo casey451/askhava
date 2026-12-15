@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-15T00:10:03Z by runner 08590cbdbf1a (manual).
+Updated 2026-12-15T00:10:27Z by runner 08590cbdbf1a (manual).
 
 **Building: T985 in progress since 23:47Z; 881 of 987 done; week 53% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,11 +8,10 @@ Updated 2026-12-15T00:10:03Z by runner 08590cbdbf1a (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T985 claimed 23:47Z, lease until 02:53Z
 - **Week:** 53% used, 88.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:09Z, 0 min before this update
+- **Last run:** 00:10Z, 0 min before this update
 - **Keeper:** last ran 23:38Z, next wake 01:03Z
 
 ## Needs attention
-- BLOCKED T394: Reviewer 3 on head 3c2d10e442c17de8059535f8a5f795ff5357ddb4: app/ai/src/writing.rs:443 is_invisible misses U+1D159, U+16FE4 and private-use characters (U+E000-F8FF, U+F0000-FFFFD, U+100000-10FFFD), so a reply made only of them is Written for all four kinds. app/ai/src/tests/writing.rs:36 FILLERS does not cover these. Fix: add them to is_invisible and FILLERS.
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json

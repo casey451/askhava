@@ -61577,7 +61577,7 @@
     "T236",
     "T420"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "ai-writing-calls",
    "type": "harness",
@@ -61623,8 +61623,8 @@
      "note": "T394 review: blank-text fix probed, still-invisible chars found; reviewing remaining diff"
     }
    ],
-   "reason": "Reviewer 3 on head 3c2d10e442c17de8059535f8a5f795ff5357ddb4: app/ai/src/writing.rs:443 is_invisible misses U+1D159, U+16FE4 and private-use characters (U+E000-F8FF, U+F0000-FFFFD, U+100000-10FFFD), so a reply made only of them is Written for all four kinds. app/ai/src/tests/writing.rs:36 FILLERS does not cover these. Fix: add them to is_invisible and FILLERS.",
-   "last_failure": "Reviewer 2 on head cfa76cfad0ad5e1e48ec0e94ff077298bf53bdc2: app/ai/src/writing.rs:274 (text_from_reply) and :359-360 (checked). A reply of only invisible characters, e.g. {\"text\": \"\u200b\u00ad\"}, passes trim() but screen_normalize (app/ai/src/schemas.rs:337) strips format characters, leaving \"\". accept_question and accept_document return \"\" with no hit, so write_scoped returns Writing::Written(\"\"). Fix: apply the blank rule to the checked text in `checked` (empty after trim becomes the AI-off text with WriteOff::Call(AiOff::CallEnded), or a schema discard) and add a test with zero-width and soft-hyphen-only replies for every writing kind. Earlier finding (blank/whitespace text) is fixed in cfa76cfad0.",
+   "reason": null,
+   "last_failure": "Reviewer 2 on head cfa76cfad0ad5e1e48ec0e94ff077298bf53bdc2: app/ai/src/writing.rs:274 (text_from_reply) and :359-360 (checked). A reply of only invisible characters, e.g. {\"text\": \"\u200b\u00ad\"}, passes trim() but screen_normalize (app/ai/src/schemas.rs:337) strips format characters, leaving \"\". accept_question and accept_document return \"\" with no hit, so write_scoped returns Writing::Written(\"\"). Fix: apply the blank rule to the checked text in `checked` (empty after trim becomes the AI-off text with WriteOff::Call(AiOff::CallEnded), or a schema discard) and add a test with zero-width and soft-hyphen-only replies for every writing kind. Earlier finding (blank/whitespace text) is fixed in cfa76cfad0.\nre-queued after plan fix D-7287: D-7287 (#2125, 08590cb): one alphanumeric blank rule instead of a character list; fresh attempt",
    "history": [
     {
      "attempt": 1,
@@ -61712,6 +61712,19 @@
      "plan_head": "cc3fd212651202475b0380f9c3ac2742ae46c190",
      "plan_then": "c73f685b8ac00e6560e7785917b8d358600d86eda47c926837d00ddd5a39e9c1",
      "plan_now": "441db17185c221a0d4649ebd8c1c081f8cdf7b2bc0b966e0368d291b395fa90e"
+    },
+    {
+     "at": "2026-12-15T00:10:27Z",
+     "reason": "D-7287 (#2125, 08590cb): one alphanumeric blank rule instead of a character list; fresh attempt",
+     "by": "manual-dfedeb70d89f",
+     "was": "Reviewer 3 on head 3c2d10e442c17de8059535f8a5f795ff5357ddb4: app/ai/src/writing.rs:443 is_invisible misses U+1D159, U+16FE4 and private-use characters (U+E000-F8FF, U+F0000-FFFFD, U+100000-10FFFD), so a reply made only of them is Written for all four kinds. app/ai/src/tests/writing.rs:36 FILLERS does not cover these. Fix: add them to is_invisible and FILLERS.",
+     "attempts": 3,
+     "plan_fix": "D-7287",
+     "plan_since": "2026-12-14T22:40:56Z",
+     "plan_base": "6c21898a79ee4f9afd495bd0c01bae529bb050c2",
+     "plan_head": "08590cbdbf1a028775b2965218029d3b19bf9478",
+     "plan_then": "441db17185c221a0d4649ebd8c1c081f8cdf7b2bc0b966e0368d291b395fa90e",
+     "plan_now": "1f1e519940537841ac34eae6b3fd99f3c2e4b48f8c04909715557f363acdeb5d"
     }
    ]
   },
@@ -178846,7 +178859,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T00:10:03Z",
+ "updated_at": "2026-12-15T00:10:27Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
