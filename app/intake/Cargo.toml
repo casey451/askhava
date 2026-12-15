@@ -26,6 +26,8 @@ serde_json = { workspace = true }
 sha2 = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }
+# The AI turn's task-local hand-off (T299, D-2065).
+tokio = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]

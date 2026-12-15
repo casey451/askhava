@@ -72,7 +72,11 @@ async fn main() -> io::Result<()> {
     let statics = askhava_server::static_files::StaticRoot::from_settings(&settings);
     let parts = business_parts(&settings, &pool, vault, (hooks, limit, statics).into())?;
     let watch = askhava_server::liveness::watch_web(pool.clone(), liveness_limit()?);
+    let ai = shared_ai(&settings, &pool).await?;
     let app = askhava_server::build_router_with_clock(pool, control.router(), parts, clock);
+    let app = ai
+        .into_iter()
+        .fold(app, |app, ai| app.layer(axum::Extension(ai)));
     let serve = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
@@ -88,6 +92,15 @@ async fn main() -> io::Result<()> {
 /// `clock`, `control.clock()` taken once: the test-control clock in a `test-control` build, the
 /// system clock in the release build, so inbound texts, calls, picks and releases there keep
 /// business time with the worker (SEC-035, D-5836).
+/// The one AI client of this process, built once and shared by the routes (T299, D-2065).
+async fn shared_ai(
+    settings: &askhava_core::api::Settings,
+    pool: &sqlx::PgPool,
+) -> io::Result<Option<askhava_intake::api::SharedAi>> {
+    let pairs: Vec<(String, String)> = std::env::vars().collect();
+    askhava_server::ai_client::ai_from_settings(settings, pool, &pairs).await
+}
+
 fn served_hooks(
     settings: &askhava_core::api::Settings,
     pool: &sqlx::PgPool,
