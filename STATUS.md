@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T19:58:43Z by runner 8137456e5efc (actions).
+Updated 2026-12-15T20:15:19Z by runner b9700e6bc4ad (actions).
 
-**Building: T299 in progress since 19:54Z; 887 of 987 done; week 77% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T299 in progress since 19:54Z; 887 of 988 done; week 77% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 887 of 987 build tasks (owner gates not counted)
-- **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T299 claimed 19:54Z, lease until 22:58Z
+- **Tasks done:** 887 of 988 build tasks (owner gates not counted)
+- **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
+- **Lane:** lane 1: T299 claimed 19:54Z, lease until 23:15Z
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:55Z, 3 min before this update
+- **Last run:** 19:59Z, 15 min before this update
 - **Keeper:** last ran 19:04Z, next wake 19:24Z
 
 ## Needs attention
@@ -34,7 +34,6 @@ Updated 2026-12-15T19:58:43Z by runner 8137456e5efc (actions).
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | QUEUED | 2 | 52 min | 22:29Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 2 | 55 min | 22:19Z |  |
 | T685 | businesses, quotes and picks: the monthly missed-cards email | BLOCKED | 1 | 43 min | 22:11Z |  |
-| T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 1 | 68 min | 20:09Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -85,7 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T299 (lease until 2026-12-15T22:58:43Z)
+- T299 (lease until 2026-12-15T23:15:19Z)
 
 ## Last usage reading
 - {"task": "T1001", "at": "2026-12-15T13:13:47Z", "output_tokens": 6108, "cache_read_input_tokens": 393864, "input_tokens": 33, "cache_creation_input_tokens": 50714}
