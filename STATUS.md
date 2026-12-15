@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T05:40:15Z by runner 75c8387f9f94 (actions).
+Updated 2026-12-15T05:41:34Z by runner f8bc233e95e9 (actions).
 
-**Building: T685 in progress since 05:07Z; 882 of 987 done; week 63% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T685 in progress since 05:07Z; 883 of 987 done; week 63% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 882 of 987 build tasks (owner gates not counted)
+- **Tasks done:** 883 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T685 claimed 05:07Z, lease until 08:40Z
 - **Week:** 63% used, 68.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:39Z, 1 min before this update
+- **Last run:** 05:40Z, 0 min before this update
 - **Keeper:** last ran 04:32Z, next wake 04:52Z
 
 ## Needs attention
@@ -21,14 +21,14 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+99 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+100 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 4 | 54 min | 04:15Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
 | T685 | businesses, quotes and picks: the monthly missed-cards email | check_failed | 2 | 2 h 14 min | 02:39Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
-| T394 | ai (harness): the AI writing calls' instructions, schemas, g | MERGE_PENDING | 4 | 94 min | 02:02Z | Reviewer 2 on head cfa76cfad0ad5e1e48ec0e94ff077298bf53bdc2: app/ai/src/writing.rs:274 (text_from_reply) and :359-360 (c |
+| T394 | ai (harness): the AI writing calls' instructions, schemas, g | done | 4 | 94 min | 02:02Z | Reviewer 2 on head cfa76cfad0ad5e1e48ec0e94ff077298bf53bdc2: app/ai/src/writing.rs:274 (text_from_reply) and :359-360 (c |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 3 | 83 min | 01:43Z |  |
 | T985 | AI readiness: reject future commercial-terms evidence (O05) | done | 1 | 76 min | 01:04Z |  |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 3 | 55 min | 23:36Z |  |
@@ -48,7 +48,7 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 ## Progress (requirements verified)
 
 **Requirements verified:** 489 of 736 (66.4%) · partial 242 · unstarted 5
-**Tasks merged (throughput only):** 882 of 987
+**Tasks merged (throughput only):** 883 of 987
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -85,7 +85,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 509 done
-- stage 6: 14 of 123 done
+- stage 6: 15 of 123 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 2 of 4 done
 - stage kit: 14 of 15 done
