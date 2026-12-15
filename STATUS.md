@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-15T08:57:51Z by runner adafa32e4b0d (actions).
+Updated 2026-12-15T09:07:01Z by runner adafa32e4b0d (actions).
 
 **Idle since 08:55Z; 884 of 987 done; week 69% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-15T08:57:51Z by runner adafa32e4b0d (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 08:55Z (no task in progress)
 - **Week:** 69% used, 56.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:57Z, 0 min before this update
+- **Last run:** 08:58Z, 8 min before this update
 - **Keeper:** last ran 08:57Z, next wake 09:17Z
 
 ## Needs attention
@@ -40,7 +40,6 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 1 | 68 min | 20:09Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 1 | 38 min | 18:21Z |  |
 | T236 | AI-call budgets per conversation and per job, and no AI call | done | 4 | 104 min | 12:08Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
-| T511 | docs/test-design.md: shared preambles compacted, entries and | proof_missing | 1 | 30 min | 09:01Z |  |
 
 ### Plan and harness merges on main
 - none
