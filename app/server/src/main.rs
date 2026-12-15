@@ -88,10 +88,6 @@ async fn main() -> io::Result<()> {
     }
 }
 
-/// The webhooks, voice hooks, pick code keys and Stripe hooks, the webhooks and Stripe hooks on
-/// `clock`, `control.clock()` taken once: the test-control clock in a `test-control` build, the
-/// system clock in the release build, so inbound texts, calls, picks and releases there keep
-/// business time with the worker (SEC-035, D-5836).
 /// The one AI client of this process, built once and shared by the routes (T299, D-2065).
 async fn shared_ai(
     settings: &askhava_core::api::Settings,
@@ -101,6 +97,10 @@ async fn shared_ai(
     askhava_server::ai_client::ai_from_settings(settings, pool, &pairs).await
 }
 
+/// The webhooks, voice hooks, pick code keys and Stripe hooks, the webhooks and Stripe hooks on
+/// `clock`, `control.clock()` taken once: the test-control clock in a `test-control` build, the
+/// system clock in the release build, so inbound texts, calls, picks and releases there keep
+/// business time with the worker (SEC-035, D-5836).
 fn served_hooks(
     settings: &askhava_core::api::Settings,
     pool: &sqlx::PgPool,

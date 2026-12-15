@@ -4,7 +4,7 @@
 //! AI. The inbound route wraps its transaction in [`handing_off`]; when a text reaches the step
 //! that reads the request (step 5's trade answer, the only step that makes an AI call as the
 //! code stands), [`hand_off`] writes an `ai_turn.<inbox>` marker (`waiting`), holds her scrubbed
-//! words under the inbox ID (`quotes.job_description`, purged at the turn) and queues one
+//! words under the inbox ID (`quotes.job_description`, purged at every turn, taken or not) and queues one
 //! [`AI_TURN_KIND`] backstop task for [`BACKSTOP_AFTER`] later, all in that transaction, and sends
 //! nothing. After the commit the route runs [`run_ai_turn`]: the reading through
 //! `service::read_message` (no connection held while the AI answers, AI-029; no call before the
@@ -295,7 +295,8 @@ async fn read(
 }
 
 /// INT-043, INT-021, R11: takes the handed-off step in one transaction with `trade` (the AI's, or
-/// `None` for the AI-off path) and purges the held words once it is claimed.
+/// `None` for the AI-off path) and purges the held words on every outcome (PRIV-008, D-7274): taken,
+/// superseded, already taken, held by a 911 hold or refused; a later backstop then reads no words.
 async fn apply(
     pool: &PgPool,
     secret: &SecretString,
@@ -317,14 +318,12 @@ async fn apply(
         received_at: hand.received_at,
     };
     let step = crate::order_dispatch::ai_answer(&mut tx, secret, &msg, hand.conversation, settings);
-    let Some(texts) = TURN.scope(Turn::Read(trade), step).await? else {
-        return Ok(Vec::new());
-    };
+    let texts = TURN.scope(Turn::Read(trade), step).await?;
     purge_job_text(&mut tx, hand.message)
         .await
         .map_err(|_| IntakeError::Quotes)?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
-    Ok(texts)
+    Ok(texts.unwrap_or_default())
 }
 
 /// AI-029, AI-023, AI-028, AI-008, INT-021, INT-043 (D-2065): the AI turn of a handed-off text,

@@ -376,14 +376,26 @@ async fn to_trade_step(pool: &PgPool, app: &(Arc<ManualClock>, Router), relay: &
     assert_eq!(trade_asks(pool).await, 1, "the bank question once");
 }
 
+/// Her words still held under an inbox ID (PRIV-008).
+const HELD: &str = "SELECT count(*) FROM quotes.job_description WHERE job_id IN \
+                    (SELECT id FROM messaging.inbox)";
+
 /// The queued backstop of the newest hand-off, run as the worker runs it.
 async fn run_backstop(pool: &PgPool) {
-    let row =
-        sqlx::query("SELECT id, payload FROM core.task WHERE kind = $1 ORDER BY id DESC LIMIT 1")
-            .bind(AI_TURN_KIND)
-            .fetch_one(pool)
-            .await
-            .expect("a backstop task");
+    backstop(
+        pool,
+        "SELECT id, payload FROM core.task WHERE kind = $1 ORDER BY id DESC LIMIT 1",
+    )
+    .await;
+}
+
+/// The queued backstop of the task `sql` picks, run as the worker runs it.
+async fn backstop(pool: &PgPool, sql: &'static str) {
+    let row = sqlx::query(sql)
+        .bind(AI_TURN_KIND)
+        .fetch_one(pool)
+        .await
+        .expect("a backstop task");
     let task = Claimed {
         id: row.get("id"),
         kind: AI_TURN_KIND.to_owned(),
@@ -429,10 +441,8 @@ async fn td_ai_24_one_call_per_reading_and_the_next_step_once(pool: PgPool) {
         after,
         "the backstop of a taken turn sends nothing"
     );
-    let held = "SELECT count(*) FROM quotes.job_description WHERE job_id IN \
-                (SELECT id FROM messaging.inbox)";
     assert_eq!(
-        scalar(&pool, held).await,
+        scalar(&pool, HELD).await,
         0,
         "held words purged at the turn"
     );
@@ -586,6 +596,38 @@ async fn td_ai_24_a_911_hold_before_the_turn_queues_nothing(pool: PgPool) {
         "no trade question during the hold"
     );
     assert_eq!(outbox(&pool).await, before, "nothing queued");
+    assert_eq!(scalar(&pool, HELD).await, 0, "a held turn keeps no words");
+}
+
+/// TD-AI-24 (AI-029, PRIV-008, D-7274): a hand-off superseded by a newer text in the request is
+/// never taken, and its backstop still purges its held words.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_ai_24_a_superseded_hand_off_keeps_no_words(pool: PgPool) {
+    let si = stand_in();
+    let relay = start_relay(&si).await;
+    let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
+    first_text(&pool, &app, &relay).await;
+    relay.hold.send_replace(true);
+    let sent = tokio::spawn({
+        let app = (Arc::clone(&app.0), app.1.clone());
+        async move { text(&app, 2, ZIP).await }
+    });
+    relay.wait_for_call(1).await;
+    sent.abort();
+    assert!(sent.await.is_err(), "the older turn was stopped");
+    relay.hold.send_replace(false);
+    assert_eq!(text(&app, 3, PAINT).await, StatusCode::OK);
+    assert_eq!(scalar(&pool, HELD).await, 1, "the older words still held");
+    backstop(
+        &pool,
+        "SELECT id, payload FROM core.task WHERE kind = $1 ORDER BY id ASC LIMIT 1",
+    )
+    .await;
+    assert_eq!(
+        scalar(&pool, HELD).await,
+        0,
+        "a superseded hand-off keeps no words"
+    );
 }
 
 /// A tracing subscriber keeping every event's fields as text (the JSON log's content).
