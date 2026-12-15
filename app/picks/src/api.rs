@@ -134,6 +134,10 @@ pub use crate::handlers::{
     CONFIRM_ENDS_KIND, notice_sent, run_confirm_ends, run_confirm_ends_at, run_pick_notice,
 };
 pub use crate::handlers::{HOLD_END_TEMPLATE, hold_ask, hold_pick};
+pub use crate::missed_cards_run::{
+    MISSED_CARDS_EMAIL_KIND, MISSED_CARDS_TEMPLATE, MissedCardsParts, run_missed_cards_email,
+    schedule_missed_cards,
+};
 pub use crate::models::PicksError;
 pub use crate::money_notices::{
     BUSINESS_NOTICE_KIND, CARD_APPROVAL_TEMPLATE, CARD_FIX_TEMPLATE, RECEIPT_NO_RECIPIENT_ALERT,
