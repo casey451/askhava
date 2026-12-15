@@ -59,9 +59,11 @@ stored messaging/src/help_requests.rs run_help_notice
 stored messaging/src/spanish_switch.rs latest
 cli server/src/bin/rules_bridge.rs answer
 ai-output ai/src/schemas.rs parse_reading
+ai-output ai/src/writing.rs text_from_reply
 embedded adapters/src/signatures.rs STRIPE_IPS
 embedded ai/src/output_checks.rs is_opener word_022
 embedded ai/src/schemas.rs intake_schema
+embedded ai/src/writing.rs writing_schema
 embedded catalog/src/loader.rs parse
 embedded catalog/src/markets.rs parse_markets
 embedded catalog/src/question_bank.rs parse_bank

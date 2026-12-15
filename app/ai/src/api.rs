@@ -5,7 +5,9 @@
 //! AI-023 to AI-025); [`weekly_counts`] gives the weekly summary's counts (AI-014); [`open_trades`] gives it the catalog's open trades (AI-005);
 //! [`screen_text`] screens any AI-written text before use (AI-021); [`accept_question`] and
 //! [`accept_document`] run the AI-019 checks on an AI-written question, card or project file and
-//! fall back to the fixed template or her scrubbed words (AI-019, AI-021); [`quote_summary`] returns no
+//! fall back to the fixed template or her scrubbed words (AI-019, AI-021); [`write_scoped`] makes
+//! one gated writing call (reword, follow-up, job card, project file) and checks its text (AI-010,
+//! AI-019, AI-028, AI-029); [`quote_summary`] returns no
 //! summary while AI quote summaries are off (AI-006, PICK-003, D-373). Nothing here sends a text,
 //! moves money, releases a detail or chooses a recipient (AI-006).
 
@@ -36,6 +38,10 @@ pub use crate::switch::{
     set_ai_switch, weekly_counts, zero_retention_in_force,
 };
 pub use crate::writer::{Document, WriteSources, Written, accept_document, accept_question};
+pub use crate::writing::{
+    INTAKE_CARD, INTAKE_FOLLOW_UP, INTAKE_PROJECT_FILE, INTAKE_REWORD, WriteCall, WriteKind,
+    WriteOff, Writing, write_scoped,
+};
 
 /// The categories switched on in the catalog with their job types, for the AI-005 check.
 ///

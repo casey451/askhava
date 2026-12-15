@@ -14,6 +14,13 @@ TD-AI-14 and TD-AI-10 run against it (D-493); an unknown value in either header 
 `output_config.format.schema` uses a keyword the Claude API does not support (`docs/brains/
 ai-intake.md` section 2: number and length limits, array limits beyond `minItems` 0 or 1) or
 an object without `additionalProperties: false` gets the API's 400 (AI-022, AI-023, D-2760).
+
+A request whose schema is one of `schemas/intake_writing.json`'s `$defs` entries is a writing
+call (AI-010, AI-019, D-7278): the reword and follow-up answer the fixed question sent beside the
+tag, the card and project file her own tagged words, each as `{"text": ...}` validated against
+that entry. Writing plants (`WRITING_PLANTS`, and `PLANTS` as the text) give an added fact, a
+link, a screened word, an over-cap text, a blank text, an extra field and a null text, for
+TD-AI-29's fallback cases; a writing plant on any other request is a 400.
 """
 
 from __future__ import annotations
@@ -28,6 +35,12 @@ from typing import Any
 SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schemas" / "intake_reading.json"
 SCHEMA: dict[str, Any] = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 FIELDS = tuple(SCHEMA["properties"])
+WRITING_PATH = SCHEMA_PATH.parent / "intake_writing.json"
+WRITING: dict[str, Any] = json.loads(WRITING_PATH.read_text(encoding="utf-8"))["$defs"]
+QUESTION_LINES = ("Bank question: ", "Allowed follow-up: ")
+TAG = "homeowner_message"
+WRITING_PLANTS = ("added-fact", "blank", "extra-field", "none")
+WRITING_CAP = 4001  # one over AI-021's longest cap, the project file's 4,000 characters
 TRADES = ("plumbing", "heating_ac", "electrical", "handyman", "other")
 KEYWORDS = {
     "plumbing": ("leak", "toilet", "drain", "faucet", "pipe", "sink"),
@@ -214,7 +227,8 @@ def _reply(body: dict[str, Any], text: str, stop: str) -> Answer:
 def messages(body: dict[str, Any], fault: str = "", plant: str = "") -> Answer:
     """POST /v1/messages: a structured request (output_config) gets the intake reading as JSON
     text; any other request gets its own text back. Faults and plants come first (AI-023, AI-021)."""
-    if fault not in ("", "refusal", "max_tokens", *FAULTS) or plant not in ("", *PLANTS):
+    plants = ("", *PLANTS, *WRITING_PLANTS)
+    if fault not in ("", "refusal", "max_tokens", *FAULTS) or plant not in plants:
         return api_error(400, "invalid_request_error", "unknown x-stand-in-fault or x-stand-in-plant value")
     if fault in FAULTS:
         status, kind, message = FAULTS[fault]
@@ -230,13 +244,64 @@ def messages(body: dict[str, Any], fault: str = "", plant: str = "") -> Answer:
     if refusal:
         return refusal
     text = _user_text(body)
-    if body.get("output_config"):
+    kind = writing_kind(body)
+    if plant in WRITING_PLANTS and kind is None:
+        return api_error(400, "invalid_request_error", "a writing plant needs a writing request")
+    if kind is not None:
+        text, plant = json.dumps(write_text(kind, text, plant), sort_keys=True), ""
+    elif body.get("output_config"):
         text = json.dumps(read_request(ScrubbedText(text)), sort_keys=True)
     if fault == "refusal":
         return _reply(body, "", "refusal")
     if fault == "max_tokens":
         return _reply(body, text[: len(text) // 2], "max_tokens")
     return _reply(body, PLANTS.get(plant, text), "end_turn")
+
+
+def writing_kind(body: dict[str, Any]) -> str | None:
+    """The writing kind whose schema the request sends, or None for any other request (AI-022)."""
+    config = body.get("output_config")
+    fmt = config.get("format") if isinstance(config, dict) else None
+    schema = fmt.get("schema") if isinstance(fmt, dict) else None
+    return next((kind for kind, entry in WRITING.items() if entry == schema), None)
+
+
+def validate_writing(kind: str, reply: Any) -> dict[str, Any]:
+    """Check a writing reply against its `schemas/intake_writing.json` entry (AI-005, AI-022)."""
+    entry = WRITING[kind]
+    if not isinstance(reply, dict) or set(reply) != set(entry["required"]):
+        raise SchemaError("fields differ from the schema")
+    rule = entry["properties"]["text"]
+    allowed = [rule["type"]] if "type" in rule else [option["type"] for option in rule["anyOf"]]
+    value = reply["text"]
+    if not ((isinstance(value, str) and "string" in allowed) or (value is None and "null" in allowed)):
+        raise SchemaError("text has the wrong type")
+    return dict(reply)
+
+
+def _tagged_words(text: str) -> str:
+    """Her words from inside the AI-025 tag, unescaped as `ai::schemas::wrap` escaped them."""
+    inner = text.split(f"<{TAG}>\n", 1)[-1].rsplit(f"\n</{TAG}>", 1)[0]
+    return inner.replace("&#95;", "_").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+
+
+def write_text(kind: str, text: str, plant: str = "") -> dict[str, Any]:
+    """The deterministic writing reply: the fixed question sent for a reword or follow-up, her own
+    words for a card or project file; a plant replaces or extends it (AI-010, AI-019, TD-AI-29)."""
+    line = next((ln for ln in text.splitlines() if ln.startswith(QUESTION_LINES)), None)
+    base = line.split(": ", 1)[1] if line else _tagged_words(text).strip()
+    planted: dict[str, Any] = {
+        "added-fact": {"text": base + " The heater is 12 years old."},
+        "blank": {"text": "\u200b\u00ad"},
+        "extra-field": {"text": base, "note": "extra"},
+        "none": {"text": None},
+        "long": {"text": OPENING + "x" * (WRITING_CAP - len(OPENING))},
+    }
+    if plant in planted:
+        return planted[plant]
+    if plant in PLANTS:
+        return {"text": PLANTS[plant]}
+    return validate_writing(kind, {"text": base})
 
 
 def count_tokens(body: dict[str, Any]) -> Answer:
