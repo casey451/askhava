@@ -58,6 +58,7 @@ mod leaving;
 mod license_reapply;
 mod license_standing;
 mod links;
+mod missed_cards_switch;
 mod models;
 mod notice_emails;
 mod open_cards_times;

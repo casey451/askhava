@@ -476,3 +476,5 @@ async fn owner_told(
             _ => TeamError::Database,
         })
 }
+
+pub use crate::missed_cards_switch::{missed_cards_email_on, set_missed_cards_email};

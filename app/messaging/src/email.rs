@@ -189,6 +189,18 @@ pub enum Notice<'a> {
         /// Her quote page with T729's confirm token, only while the address is unconfirmed.
         confirm_link: Option<&'a str>,
     },
+    /// BIZ-044, D-331, D-1994: the monthly missed-cards account email to the owner, its one line
+    /// as `picks::api::missed_cards_line` built it in the owner's language (the counts, the inbox
+    /// steps link and the backup-address link); the subject names the counts. Queued as
+    /// [`EmailClass::Bulk`] (OPS-038).
+    MissedCards {
+        /// The line `missed_cards_line` built.
+        line: &'a str,
+        /// Cards that ended without a quote last month.
+        missed: u32,
+        /// Cards got last month.
+        got: u32,
+    },
     /// PRIV-031, TXT-018, SEC-028, D-5339: the single-use link that confirms her own delete or
     /// copy request, sent only to her confirmed update address; it carries no code.
     DataRequestLink {
@@ -324,6 +336,16 @@ fn notice_lines(notice: Notice<'_>, to: &Recipient<'_>) -> Result<(String, Strin
             confirm_link,
         } => update_lines(words, (quote_link, confirm_link), to),
         Notice::DataRequestLink { kind, link } => data_request_lines(kind, link, to.language),
+        Notice::MissedCards { line, missed, got } if es => (
+            format!(
+                "{short}: {missed} de sus {got} solicitudes de trabajo se cerraron antes de que cotizara"
+            ),
+            line.to_owned(),
+        ),
+        Notice::MissedCards { line, missed, got } => (
+            format!("{short}: {missed} of your {got} job requests closed before you quoted"),
+            line.to_owned(),
+        ),
     })
 }
 

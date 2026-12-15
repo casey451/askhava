@@ -53,6 +53,7 @@ mod emergency_emails;
 mod final_status_end;
 mod flag_inputs;
 mod handlers;
+mod missed_cards_run;
 mod models;
 mod money_notices;
 mod open_cards_email;
