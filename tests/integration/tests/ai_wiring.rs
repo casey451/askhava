@@ -521,23 +521,56 @@ async fn td_ai_24_switch_off_in_live_reaches_nothing(pool: PgPool) {
     assert_eq!(trade_asks(&pool).await, 2, "the bank question each time");
 }
 
-/// TD-AI-24 (AI-028): a text before the consent text went (its record gone, so the request may not
-/// be texted) or before the ZIP and area check passed (an out-of-area ZIP) makes no call.
+/// TD-AI-24 (AI-028): a text before the ZIP and area check passed (an out-of-area ZIP) makes no
+/// call.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-async fn td_ai_24_no_call_before_consent_or_area_check(pool: PgPool) {
+async fn td_ai_24_no_call_before_the_area_check(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
     let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
     first_text(&pool, &app, &relay).await;
     assert_eq!(text(&app, 2, "85004").await, StatusCode::OK);
     assert_eq!(relay.calls(), 0, "an out-of-area ZIP makes no call");
-    sqlx::query("DELETE FROM intake.consent_record")
-        .execute(&pool)
-        .await
-        .expect("no consent record");
-    assert_eq!(text(&app, 3, ZIP).await, StatusCode::OK);
-    assert_eq!(text(&app, 4, PAINT).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 0, "no call before the consent text went");
+}
+
+/// Runs the in-area ZIP and trade reply after the first text, with the request's consent record
+/// removed first when `withdraw` is set; returns the AI calls made and trade questions queued.
+async fn consent_case(pool: &PgPool, withdraw: bool) -> (usize, i64) {
+    let si = stand_in();
+    let relay = start_relay(&si).await;
+    let app = route(pool, Environment::Test, Some(client(pool, &relay).await));
+    first_text(pool, &app, &relay).await;
+    if withdraw {
+        sqlx::query("DELETE FROM intake.consent_record")
+            .execute(pool)
+            .await
+            .expect("no consent record");
+    }
+    assert_eq!(text(&app, 2, ZIP).await, StatusCode::OK);
+    assert_eq!(text(&app, 3, PAINT).await, StatusCode::OK);
+    (relay.calls(), trade_asks(pool).await)
+}
+
+/// TD-AI-24 (AI-028, D-7273): a text before the consent text went (its record gone, so the request
+/// may not be texted) makes no call and queues no trade question.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_ai_24_no_call_before_the_consent_text(pool: PgPool) {
+    assert_eq!(
+        consent_case(&pool, true).await,
+        (0, 0),
+        "no call, no question"
+    );
+}
+
+/// TD-AI-24 control (D-7273): the same texts with the consent record in place do reach the AI, so
+/// the consent case above can fail.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_ai_24_consent_in_place_makes_calls(pool: PgPool) {
+    let (calls, _) = consent_case(&pool, false).await;
+    assert!(
+        calls > 0,
+        "the in-area texts reach the AI with consent in place"
+    );
 }
 
 /// TD-AI-24 (AI-029, D-2065): an AI turn stopped after the webhook committed (its request dropped
