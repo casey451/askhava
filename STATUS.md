@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T02:39:17Z by runner b7cf05e578fa (actions).
+Updated 2026-12-15T02:40:07Z by runner b7cf05e578fa (actions).
 
-**Building: T685 in progress since 00:25Z; 882 of 987 done; week 60% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 02:39Z; 882 of 987 done; week 60% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 882 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 4: T685 claimed 00:25Z, lease until 05:00Z
+- **Lane:** idle since 02:39Z (no task in progress)
 - **Week:** 60% used, 84.8M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:25Z, 13 min before this update
+- **Last run:** 02:25Z, 14 min before this update
 - **Keeper:** last ran 02:24Z, next wake 05:03Z
 
 ## Needs attention
@@ -24,13 +24,14 @@ Previous findings 1-3 verified fixed. Worker report: ai_wiring 11 pass, prehandi
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T685 | businesses, quotes and picks: the monthly missed-cards email | MERGE_PENDING | 2 | 2 h 14 min | 02:39Z | Budget stop after the fix round. Reviewer finding (BIZ-051: monthly missed-cards email reached businesses that left) was |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | MERGE_PENDING | 4 | 94 min | 02:02Z | Reviewer 2 on head cfa76cfad0ad5e1e48ec0e94ff077298bf53bdc2: app/ai/src/writing.rs:274 (text_from_reply) and :359-360 (c |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 3 | 83 min | 01:43Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
 | T985 | AI readiness: reject future commercial-terms evidence (O05) | done | 1 | 76 min | 01:04Z |  |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 3 | 55 min | 23:36Z |  |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | QUEUED | 2 | 52 min | 22:29Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 2 | 55 min | 22:19Z |  |
-| T685 | businesses, quotes and picks: the monthly missed-cards email | BLOCKED | 1 | 43 min | 22:11Z | Budget stop after the fix round. Reviewer finding (BIZ-051: monthly missed-cards email reached businesses that left) was |
+| T685 | businesses, quotes and picks: the monthly missed-cards email | BLOCKED | 1 | 43 min | 22:11Z |  |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 1 | 68 min | 20:09Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 1 | 38 min | 18:21Z |  |
 | T236 | AI-call budgets per conversation and per job, and no AI call | done | 4 | 104 min | 12:08Z | Budget stop with reviewer FINDINGS on head d27e24185f94ecfb6e3df59a4e491a412210d6fb. / 1. app/ai/src/tests/budget.rs:125 |
@@ -89,7 +90,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 4: T685 (lease until 2026-12-15T05:00:57Z)
 
 ## Last usage reading
-- {"task": "T394", "at": "2026-12-15T02:02:27Z", "cache_creation_input_tokens": 289541, "output_tokens": 80497, "cache_read_input_tokens": 8293334, "input_tokens": 234}
+- {"task": "T685", "at": "2026-12-15T02:39:15Z", "cache_creation_input_tokens": 203461, "output_tokens": 37005, "cache_read_input_tokens": 2694326, "input_tokens": 160}
