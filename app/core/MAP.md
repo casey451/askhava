@@ -1,0 +1,22 @@
+# `askhava-core` file map
+
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+
+- `src/api.rs`: The public face of `askhava-core`: everything other crates may call.
+- `src/brand.rs`: The brand as data.
+- `src/clock.rs`: The injectable clock, Arizona time and the business clock.
+- `src/db.rs`: The database: the pool, the embedded migrations and the guarded-update outcome.
+- `src/db_metrics.rs`: Database measurements, numbers only: statements run and pool-acquire waits.
+- `src/homeowner_terms.rs`: The published homeowner Terms, compiled in once: a page or text pick accepts them, stored with their version and SHA256.
+- `src/ids.rs`: Derived IDs and link tokens.
+- `src/lib.rs`: The shared kernel.
+- `src/logging.rs`: Logging that cannot show personal data.
+- `src/queue_health.rs`: The worker's health as the task queue shows it, for `/healthz`.
+- `src/rate_limit.rs`: Rate-limit counters and the client IP they are keyed on.
+- `src/settings.rs`: Validated settings, parsed once at startup from `ASKHAVA_*` pairs.
+- `src/task_queries.rs`: Read-only questions about the task queue that other modules ask before they decide.
+- `src/tasks.rs`: The database task queue: every timer and event a worker runs.
+- `src/test_control.rs`: The test-control router: clock advance and delivered-message reads, for e2e runs only.
+- `src/webhooks.rs`: The one webhook dedupe helper every module uses.
+- `src/tests/`: in-crate tests (8 files).
+- `data/`: 1 file.
