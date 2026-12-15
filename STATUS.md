@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T13:27:50Z by runner 1c97d2fd3989 (actions).
+Updated 2026-12-15T13:33:45Z by runner 36aa4281c634 (actions).
 
-**Idle since 13:13Z; 886 of 987 done; week 70% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 13:27Z; 887 of 987 done; week 70% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 886 of 987 build tasks (owner gates not counted)
+- **Tasks done:** 887 of 987 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 13:13Z (no task in progress)
+- **Lane:** idle since 13:27Z (no task in progress)
 - **Week:** 70% used, 54.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:27Z, 0 min before this update
+- **Last run:** 13:28Z, 5 min before this update
 - **Keeper:** last ran 13:27Z, next wake 13:47Z
 
 ## Needs attention
@@ -26,7 +26,7 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1001 | validate_tasks (harness): T1000 joins the before-accounts li | MERGE_PENDING | 1 | 43 min | 13:13Z |  |
+| T1001 | validate_tasks (harness): T1000 joins the before-accounts li | done | 1 | 43 min | 13:13Z |  |
 | T632 | privacy and messaging: a send-time reader of her conversatio | done | 1 | 64 min | 11:19Z |  |
 | T537 | messaging: the owner-reply email notice (D-6594) | done | 1 | 76 min | 08:55Z |  |
 | T685 | businesses, quotes and picks: the monthly missed-cards email | done | 3 | 72 min | 06:20Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
@@ -48,7 +48,7 @@ Minor: app/server/src/ai_client.rs:80-87 key set but no ASKHAVA_ID_SECRET builds
 ## Progress (requirements verified)
 
 **Requirements verified:** 491 of 736 (66.7%) · partial 240 · unstarted 5
-**Tasks merged (throughput only):** 886 of 987
+**Tasks merged (throughput only):** 887 of 987
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -87,7 +87,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 5: 509 of 509 done
 - stage 6: 18 of 123 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 2 of 4 done
+- stage checkpoint: 3 of 4 done
 - stage kit: 14 of 15 done
 
 ## Running
