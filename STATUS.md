@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-15T22:27:30Z by runner e31a9b9445f3 (actions).
+Updated 2026-12-15T22:38:33Z by runner f240128d7bcd (actions).
 
 **Building: T1007 in progress since 21:55Z; 887 of 990 done; week 85% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-15T22:27:30Z by runner e31a9b9445f3 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T1007 claimed 21:55Z, lease until 01:01Z
 - **Week:** 85% used, 32.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:27Z, 0 min before this update
+- **Last run:** 22:28Z, 10 min before this update
 - **Keeper:** last ran 22:27Z, next wake 01:03Z
 
 ## Needs attention
@@ -33,7 +33,6 @@ Updated 2026-12-15T22:27:30Z by runner e31a9b9445f3 (actions).
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 3 | 83 min | 01:43Z |  |
 | T985 | AI readiness: reject future commercial-terms evidence (O05) | done | 1 | 76 min | 01:04Z |  |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | BLOCKED | 3 | 55 min | 23:36Z |  |
-| T394 | ai (harness): the AI writing calls' instructions, schemas, g | QUEUED | 2 | 52 min | 22:29Z |  |
 
 ### Plan and harness merges on main
 - none

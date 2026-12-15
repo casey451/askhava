@@ -168753,7 +168753,26 @@
      "attempt": 1,
      "note": "worker done; done: T1006 added to BEFORE_ACCOUNTS, committed f240128d7b; next: suites then reviewer; tests: pytest 90 pass; turns: 1"
     }
-   ]
+   ],
+   "reviewed_sha": "54ff6cb6c1fae327eb145e9af198f92613277e54",
+   "review_lease": {
+    "task": "T1007",
+    "session": "actions-49655970191",
+    "expires": "2026-12-16T01:01:10Z"
+   },
+   "branch": "claude/task/T1007-before-accounts-t1006",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "f240128d7bcdc96e1ce2d4a6a3a223a623e7396b",
+     "to": "54ff6cb6c1fae327eb145e9af198f92613277e54",
+     "main": "74a047c53a37cb7930ecf8f0ec48ee6c75affeb3",
+     "how": "hand-in",
+     "at": "2026-12-15T22:38:33Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   }
  ],
  "owner_waits": [],
@@ -179955,7 +179974,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T22:27:30Z",
+ "updated_at": "2026-12-15T22:38:33Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -180053,7 +180072,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e31a9b9445f31ee71bf7eb96f51b734242b06cb5",
+ "runner_sha": "f240128d7bcdc96e1ce2d4a6a3a223a623e7396b",
  "starter": "actions",
  "smoke_runs": [
   {
