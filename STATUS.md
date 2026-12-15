@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-15T21:29:27Z by runner e334e26c7244 (manual).
+Updated 2026-12-15T21:55:57Z by runner 99f26c98511b (actions).
 
-**Idle since 20:43Z; 887 of 988 done; week 81% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 20:43Z; 887 of 990 done; week 81% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 887 of 988 build tasks (owner gates not counted)
+- **Tasks done:** 887 of 990 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 20:43Z (no task in progress)
 - **Week:** 81% used, 40.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:25Z, 3 min before this update
+- **Last run:** 21:29Z, 26 min before this update
 - **Keeper:** last ran 21:25Z, next wake 03:05Z
 
 ## Needs attention
@@ -43,7 +43,7 @@ Updated 2026-12-15T21:29:27Z by runner e334e26c7244 (manual).
 ## Progress (requirements verified)
 
 **Requirements verified:** 490 of 736 (66.6%) · partial 241 · unstarted 5
-**Tasks merged (throughput only):** 887 of 988
+**Tasks merged (throughput only):** 887 of 990
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -80,9 +80,9 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 509 of 510 done
-- stage 6: 18 of 123 done
+- stage 6: 18 of 124 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 3 of 4 done
+- stage checkpoint: 3 of 5 done
 - stage kit: 14 of 15 done
 
 ## Running

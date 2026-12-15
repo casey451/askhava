@@ -29106,7 +29106,8 @@
     "T990",
     "T993",
     "T538",
-    "T1005"
+    "T1005",
+    "T1007"
    ],
    "status": "WAITING_FOR_OWNER",
    "attempts": 0,
@@ -168523,7 +168524,8 @@
   {
    "id": "T1000",
    "deps": [
-    "T299"
+    "T299",
+    "T1006"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -168705,6 +168707,29 @@
      "T1005: kit/runner_log.jsonl is named by D-1178, but no task owns it and it does not exist"
     ]
    }
+  },
+  {
+   "id": "T1006",
+   "deps": [
+    "T299",
+    "T127"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "ai-page-handoff",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1007",
+   "deps": [
+    "T1001"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "before-accounts-t1006",
+   "type": "harness",
+   "stage": "checkpoint"
   }
  ],
  "owner_waits": [],
@@ -179902,7 +179927,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T21:29:27Z",
+ "updated_at": "2026-12-15T21:55:57Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -180000,8 +180025,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e334e26c7244f49f42ff1c408eab81beb4aa3a5b",
- "starter": "manual",
+ "runner_sha": "99f26c98511b4bd5635f74b1b90fa5442c57825e",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "6c21898a79ee4f9afd495bd0c01bae529bb050c2",
