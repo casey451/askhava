@@ -37050,7 +37050,8 @@
     "T990",
     "T993",
     "T538",
-    "T1005"
+    "T1005",
+    "T1007"
    ],
    "model": null,
    "effort": null,
@@ -70356,13 +70357,14 @@
    "id": "T1000",
    "slug": "ai-web-chat-wiring",
    "title": "server, intake and site: the AI reading called from the verified web chat",
-   "goal": "Plan change D-7271 (split from T299, whose measured context was over its limit): IC-23's web-chat half (D-2065). T299 builds the AI client once per process (`app/server/src/ai_client.rs`) and the AI turn (`app/intake/src/ai_turn.rs`), which calls T236's `intake::api::read_message` (`app/intake/src/service.rs`: `NotYet` before the consent text went and the ZIP and area check passed, AI-028; `AiOff(NotVerified)` for a web chat whose phone code is not verified, AI-021; through `ai::api::read_scoped`, AI-029), and its hand-off in `app/intake/src/order_dispatch.rs` at a step that makes an AI call covers the page sink. This task calls that turn from the served web chat. Today the verified page turn runs in `ChatParts::rendered_turn` (`app/server/src/chat_codes.rs:274-325`) in one transaction from `intake::api::lock_chat_page` through the vault scrub (`read_bound`), `web_dispatch_rendered_with_number` (`app/intake/src/web_dispatch.rs:591`) and the page render, on the pool connection `app/site/src/chat.rs` acquires and passes in (`:880-893`; `ChatKeys::rendered_turn` takes `&mut PgConnection`, `:145-153`); T103's `chat_message` (`app/intake/src/web_chat.rs:515`) is only the no-keys path, where no session passes the code (`chat.rs:1141-1163`). (1) No AI call before the session's phone code is verified (AI-021), nor before its consent text went and its ZIP and area check passed (AI-028), nor while the AI-008 switch is off. After it, at a step that makes an AI call the page turn commits what it stored, releases every connection (the one `chat.rs` acquired included), awaits T299's turn with no connection or open transaction held (AI-029), then takes a connection again, re-locks the page (`lock_chat_page` re-checks the age stop, the session and the texting handoff) and applies and renders the turn's result, so the page shows the next question within AI-023's reply budget, end to end; the fixed bank question at once (INT-021) when the AI-008 switch is off, an AI-028 budget or the AI-021 cap refuses, the budget runs out, or the reading fails or is discarded. Only `ScrubbedText` reaches `ai` (AI-004): the words after the vault scrub, never her raw words. A retried `POST` with the same message ID makes no second call. (2) The web process's one client (T299's) reaches `ChatParts` through a builder beside `with_clock`, set in `app/server/src/lib.rs` or `main.rs` (shared); `chat_keys(&settings, pairs)` keeps its signature (done tests call it: `app/server/tests/chat_clock.rs:99`, `app/server/tests/web_chat_after_code.rs:126`, `app/server/tests/web_chat_client_ip.rs:99`), and without the client the page turn runs as today on the AI-off path. Any `ChatKeys` change keeps a default body for every method the done tests' implementations leave out (`tests/integration/tests/webchat_w04_bearer_binding.rs:92`, `webchat_w05_admission.rs:107`, `webchat_w06_field_limits.rs:107`, `webchat_w07_source_code.rs:92`, `webchat_w08_carrier_provenance.rs:97`; T976, T977, T978, T980). (3) Keep T645's order (D-4292): the opt-out check first (`rendered_turn` runs `detect_opt_out` before anything), then the 911 check and the under-18 stop, and only then the AI turn; no AI call is made for a chat message that opted out or that the INT-038 stop closed, and the turn uses the session's stored language. Keep T649's raw-words hand-off (D-4294: her name-and-address answer reaches only the vault), T656's failed-submit page (D-4326: the focused error summary, `aria-invalid` and the refilled words and number, A11Y-030) and D-6342's W01 to W08 guards (identity and expiry, browser proof, admission, field limits, source attribution, carrier provenance). TD-AI-25's web-chat cases go in `tests/integration/tests/ai_wiring_chat.rs` (`tests/integration/tests/ai_wiring.rs` is T299's done test): no turn reaches the stand-in before the code is verified; after it one call per allowed reading and the next question shown; a held call shows the fixed bank question within the budget plus 1 second; a retried `POST` with the same message ID makes no second call; a sentinel name and phone typed into the chat never appear in a request body the stand-in received; the `stand_in`-mode web log over a full chat turn holds no `x-api-key` value, no request body and no part of the sentinel name or phone. Fake data only. If applying the turn's result needs a change to `order_dispatch.rs`, `ai_turn.rs` or `web_chat.rs`, which this task does not own, stop and report a plan gap. Update `app/server/CLAUDE.md`, `app/intake/CLAUDE.md`, `app/site/CLAUDE.md` and `docs/architecture.md` (shared), and name in the hand-in the commit and tests that close IC-23's web-chat half.",
+   "goal": "Plan change D-7271 (split from T299, whose measured context was over its limit): IC-23's web-chat half (D-2065). T299 builds the AI client once per process (`app/server/src/ai_client.rs`) and the AI turn (`app/intake/src/ai_turn.rs`), which calls T236's `intake::api::read_message` (`app/intake/src/service.rs`: `NotYet` before the consent text went and the ZIP and area check passed, AI-028; `AiOff(NotVerified)` for a web chat whose phone code is not verified, AI-021; through `ai::api::read_scoped`, AI-029), and T1006 (D-7308) adds the page-sink hand-off in `app/intake/src/order_dispatch.rs` and `ai_turn.rs` (T299's covers texts only, `!S::PAGE`). This task calls T1006's page reading and apply entries from the served web chat. Today the verified page turn runs in `ChatParts::rendered_turn` (`app/server/src/chat_codes.rs:274-325`) in one transaction from `intake::api::lock_chat_page` through the vault scrub (`read_bound`), `web_dispatch_rendered_with_number` (`app/intake/src/web_dispatch.rs:591`) and the page render, on the pool connection `app/site/src/chat.rs` acquires and passes in (`:880-893`; `ChatKeys::rendered_turn` takes `&mut PgConnection`, `:145-153`); T103's `chat_message` (`app/intake/src/web_chat.rs:515`) is only the no-keys path, where no session passes the code (`chat.rs:1141-1163`). (1) No AI call before the session's phone code is verified (AI-021), nor before its consent text went and its ZIP and area check passed (AI-028), nor while the AI-008 switch is off. After it, at a step that makes an AI call the page turn commits what it stored, releases every connection (the one `chat.rs` acquired included), awaits T1006's page reading with no connection or open transaction held (AI-029), then takes a connection again, re-locks the page (`lock_chat_page` re-checks the age stop, the session and the texting handoff) and applies and renders the turn's result, so the page shows the next question within AI-023's reply budget, end to end; the fixed bank question at once (INT-021) when the AI-008 switch is off, an AI-028 budget or the AI-021 cap refuses, the budget runs out, or the reading fails or is discarded. Only `ScrubbedText` reaches `ai` (AI-004): the words after the vault scrub, never her raw words. A retried `POST` with the same message ID makes no second call. (2) The web process's one client (T299's) reaches `ChatParts` through a builder beside `with_clock`, set in `app/server/src/lib.rs` or `main.rs` (shared); `chat_keys(&settings, pairs)` keeps its signature (done tests call it: `app/server/tests/chat_clock.rs:99`, `app/server/tests/web_chat_after_code.rs:126`, `app/server/tests/web_chat_client_ip.rs:99`), and without the client the page turn runs as today on the AI-off path. Any `ChatKeys` change keeps a default body for every method the done tests' implementations leave out (`tests/integration/tests/webchat_w04_bearer_binding.rs:92`, `webchat_w05_admission.rs:107`, `webchat_w06_field_limits.rs:107`, `webchat_w07_source_code.rs:92`, `webchat_w08_carrier_provenance.rs:97`; T976, T977, T978, T980). (3) Keep T645's order (D-4292): the opt-out check first (`rendered_turn` runs `detect_opt_out` before anything), then the 911 check and the under-18 stop, and only then the AI turn; no AI call is made for a chat message that opted out or that the INT-038 stop closed, and the turn uses the session's stored language. Keep T649's raw-words hand-off (D-4294: her name-and-address answer reaches only the vault), T656's failed-submit page (D-4326: the focused error summary, `aria-invalid` and the refilled words and number, A11Y-030) and D-6342's W01 to W08 guards (identity and expiry, browser proof, admission, field limits, source attribution, carrier provenance). TD-AI-25's web-chat cases go in `tests/integration/tests/ai_wiring_chat.rs` (`tests/integration/tests/ai_wiring.rs` is T299's done test): no turn reaches the stand-in before the code is verified; after it one call per allowed reading and the next question shown; a held call shows the fixed bank question within the budget plus 1 second; a retried `POST` with the same message ID makes no second call; a sentinel name and phone typed into the chat never appear in a request body the stand-in received; the `stand_in`-mode web log over a full chat turn holds no `x-api-key` value, no request body and no part of the sentinel name or phone. Fake data only. D-7308 rules: a failed render after the second phase keeps the committed turn and shows it on the next load; T1006's `apply_page` claims the marker once and re-checks the 911 hold (INT-005) and the opt-out, and this task re-checks the age stop through `lock_chat_page` and tests them all end to end; a retried `POST` between phases makes no second call or apply and re-renders the last committed page, never running `page_steps(again)` while a page marker waits; a request dropped between phases shows the last committed page on the next load, and her next message is read as the trade answer (T1006 (4)); add cases for a one-connection pool with a held call, the sticky 529, the switch off in live, no call before consent and the area check, and the age stop. If applying the turn's result needs a change to `order_dispatch.rs`, `ai_turn.rs` or `web_chat.rs`, which this task does not own, stop and report a plan gap. Update `app/server/CLAUDE.md`, `app/intake/CLAUDE.md`, `app/site/CLAUDE.md` and `docs/architecture.md` (shared), and name in the hand-in the commit and tests that close IC-23's web-chat half.",
    "type": "build",
    "phase": 2,
    "stage": "6",
    "module": "intake",
    "deps": [
-    "T299"
+    "T299",
+    "T1006"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -70397,7 +70399,9 @@
     "AI-028",
     "AI-008",
     "AI-004",
-    "INT-021"
+    "INT-021",
+    "INT-005",
+    "INT-038"
    ],
    "tests": [
     "TD-AI-25"
@@ -70411,13 +70415,16 @@
     "D-4326",
     "D-6342",
     "D-7244",
-    "D-7271"
+    "D-7271",
+    "D-7308"
    ],
    "cites": [],
    "budget": {
     "files": 4,
-    "lines": 500,
-    "context_pct": 36
+    "lines": 600,
+    "context_pct": 36,
+    "attempt_tokens": 26000000,
+    "attempt_turns": 160
    },
    "checks": [
     "Ci",
@@ -70426,7 +70433,7 @@
    ],
    "branch": "claude/task/T1000-ai-web-chat-wiring",
    "prompt": "kit/prompts/T1000.md",
-   "acceptance": "This task's TD-AI-25 cases pass against PostgreSQL and the stand-ins; every existing web-chat, `ai_budget` and `ai_wiring` case passes unchanged, including the W01 to W08 suites (`tests/integration/tests/webchat_w0*.rs`, D-6342); no AI call before the phone code is verified; `tests/e2e/j4_outage.spec.ts` (T119's) passes unchanged, its AI-down step (`tests/e2e/j4.ts` `step4Ai`, through the web chat) now reaching the stand-in's sticky 529 and its 5-second next-question waits running with a real AI attempt (D-3844); no app code awaits an AI call while holding a database connection or inside the page turn's transaction; the hand-in names the commit and tests that close IC-23's web-chat half."
+   "acceptance": "This task's TD-AI-25 cases pass against PostgreSQL and the stand-ins; every existing web-chat, `ai_budget` and `ai_wiring` case passes unchanged, including the W01 to W08 suites (`tests/integration/tests/webchat_w0*.rs`, D-6342); no AI call before the phone code is verified; `tests/e2e/j4_outage.spec.ts` (T119's) passes unchanged, and the sticky-529 fallback is proven in `ai_wiring_chat.rs` with a message no keyword rule matches (D-7308; `step4Ai`'s \"AC blowing warm air\" is keyword-read as HVAC and never reaches the AI); no app code awaits an AI call while holding a database connection or inside the page turn's transaction; the hand-in names the commit and tests that close IC-23's web-chat half."
   },
   {
    "id": "T1001",
@@ -70612,6 +70619,121 @@
    "branch": "claude/task/T1005-pre-smoke-cap-50-min",
    "prompt": "kit/prompts/T1005.md",
    "acceptance": "`python3 -m pytest tests/test_runner_pre_smoke.py tests/test_runner_plan_half_smoke.py tests/test_smoke_timeout.py` passes, and every other `tests/test_runner_*.py` passes unchanged; `ge.PRE_SMOKE_TIMEOUT == 3000`, the pre-session smoke step's `timeout-minutes` is 55 and still at least `PRE_SMOKE_TIMEOUT / 60 + 5`, and `PRE_SMOKE_TIMEOUT > SMOKE_TIMEOUT`; `git diff origin/main -- runner/cycle.py runner/__main__.py scripts/smoke.sh kit/state_schema.json` is empty; the only changed assertions are the two D-7306 pins."
+  },
+  {
+   "id": "T1006",
+   "slug": "ai-page-handoff",
+   "title": "intake: the AI turn's hand-off covers the web chat's page sink (split from T1000, D-7308)",
+   "goal": "Plan change D-7308 (Fable's ruling on outside review PF-GROK-7, verified): T299 hands a homeowner's text to the AI turn only on the text path (`app/intake/src/order_dispatch.rs` `trade_check`, `(None, _) if !S::PAGE && crate::ai_turn::hand_off(...)`; `app/intake/src/ai_turn.rs` says the web chat hands nothing off and its `MessageCall` sets `web_chat: None`), and the reading reaches `trade_answer` only through `ai_turn.rs`'s private task-local `TURN`, so T1000, which owns neither file, has nothing to call. Change, in `order_dispatch.rs`, `ai_turn.rs` and the new `tests/integration/tests/ai_page_handoff.rs` only: (1) Inside a page hand-off scope, the trade step with no stored trade hands off for `PageSink` too: it writes the `ai_turn` marker and holds the scrubbed words as the text path does, shows nothing from that step, and queues a page backstop that sends no text. (2) Export through `app/intake/src/api.rs` (shared) `page_handing_off(work) -> (Output, Option<HandOff>)`, `read_page(pool, (ai, env), session, &HandOff) -> Option<String>` and `apply_page(tx, session, &HandOff, trade, settings) -> Option<Vec<PageReply>>` (names and shapes may be refined; T1000 calls exactly what is exported). `read_page` calls `read_message` with `web_chat: Some(session)`, so an unverified code gives `AiOff(NotVerified)` (AI-021) and nothing is called before the consent text and the area check (AI-028); it is awaited with no connection or transaction held (AI-029) and only `ScrubbedText` reaches `ai` (AI-004). (3) `apply_page` runs on the caller's connection after T1000's `lock_chat_page` (`web_chat.rs:865`) returned `Some` and never takes that lock itself; it returns nothing new when `place.waiting_safe` is set (INT-005), the session is age-stopped or opted out, or the marker is already taken or superseded; otherwise it claims the marker once, applies the reading through `trade_answer` (the fixed bank question when the reading is refused, fails, times out or is discarded, INT-021), and purges the held words on every outcome. (4) A page hand-off never applied stays `waiting`: its backstop sends nothing and purges the held words; her next page message is read by `trade_check` as the trade answer (a new hand-off supersedes the old marker), and a SAFE answer reaches `open_question_again` through `claim_pending`, which then asks the trade question once and purges the held words of every marker it claims (PRIV-008). (5) Outside the scope, page and text behaviour are unchanged (the extra purge on the text SAFE path aside): `first_for_page` and `page_steps` keep their signatures, and `tests/integration/tests/ai_wiring.rs` and every existing intake and web-chat test pass unchanged. Test each of (1) to (4) against PostgreSQL and the AI stand-in with fake data only, including a 911 hold set between hand-off and apply, a second apply of one marker, and a sentinel name and phone that never reach a request body. Do not change `web_dispatch.rs`, `chat_codes.rs` or `chat.rs` (T1000's). Update `app/intake/CLAUDE.md` and `docs/architecture.md` (shared).",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "intake",
+   "deps": [
+    "T299",
+    "T127"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security",
+    "privacy"
+   ],
+   "owns": [
+    "app/intake/src/order_dispatch.rs",
+    "app/intake/src/ai_turn.rs",
+    "tests/integration/tests/ai_page_handoff.rs"
+   ],
+   "reads": [
+    "docs/architecture/02-intake.md",
+    "docs/code-docs.md",
+    "docs/spec/ai.md",
+    "docs/spec/intake.md",
+    "docs/brains/ai-intake.md",
+    "docs/spec/privacy.md"
+   ],
+   "requirements": [
+    "AI-004",
+    "AI-008",
+    "AI-021",
+    "AI-028",
+    "AI-029",
+    "INT-005",
+    "INT-021",
+    "INT-038",
+    "INT-043",
+    "PRIV-008"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-7271",
+    "D-7307",
+    "D-7308"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 600,
+    "context_pct": 25,
+    "attempt_tokens": 26000000,
+    "attempt_turns": 160
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1006-ai-page-handoff",
+   "prompt": "kit/prompts/T1006.md",
+   "acceptance": "The new `ai_page_handoff.rs` cases pass against PostgreSQL and the stand-ins; `ai_wiring` and every existing intake, `ai_budget` and web-chat test (incl. `webchat_w0*.rs`) pass unchanged; outside a page hand-off scope no page or text behaviour changes; a 911 hold set before the apply gets nothing new until SAFE; one marker is applied at most once; held words are purged on every outcome; no AI call is awaited while a connection or transaction is held; a sentinel name and phone never appear in a request body the stand-in received."
+  },
+  {
+   "id": "T1007",
+   "slug": "before-accounts-t1006",
+   "title": "validate_tasks (harness): T1006 joins the before-accounts list (D-7308)",
+   "goal": "Plan change D-7308: T1000's page-sink hand-off was split into T1006 (phase 2, stage 6, no vendor account needed, as T299 and T1000), and `scripts/validate_tasks.py` `check_gate_order` refuses a Phase 2 work task with no account checkpoint ancestor unless it is in `BEFORE_ACCOUNTS` (`:172`, T620, D-7165), so T1006 now depends on T127. Add \"T1006\" to `BEFORE_ACCOUNTS` and name D-7308 in its comment; change nothing else in the script: no rule, helper or other entry. `tests/test_validate_tasks.py` names no ID of the list (it patches the constant, and `test_real_task_graph_passes` checks the real list on the real graph), so change it only if a run shows a test needs the new ID, never removing or narrowing an assertion. Rewrite `kit/plan.lock` (`python3 scripts/check_plan_lock.py --write`) for the changed locked script and append a `docs/decisions.md` entry. This task does not change `kit/tasks.json`; the overseer's follow-up plan change drops T127 from T1006's deps after this merges (as D-7305 did for T1000 after T1001). Run `python3 -m pytest tests/test_validate_tasks.py -q` and `python3 scripts/validate_tasks.py` (0 errors on main's graph), then `scripts/prehandin.sh --quick`.",
+   "type": "harness",
+   "phase": 0,
+   "stage": "checkpoint",
+   "module": null,
+   "deps": [
+    "T1001"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "scripts/validate_tasks.py",
+    "tests/test_validate_tasks.py"
+   ],
+   "reads": [
+    "docs/code-docs.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-7165",
+    "D-7271",
+    "D-7308"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 20,
+    "context_pct": 15
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1007-before-accounts-t1006",
+   "prompt": "kit/prompts/T1007.md",
+   "acceptance": "`BEFORE_ACCOUNTS` holds the 21 IDs it held plus T1006, and nothing else in `scripts/validate_tasks.py` changed; no existing test assertion is removed or narrowed; `tests/test_validate_tasks.py` passes; `validate_tasks.py` reports 0 errors on main. Reviewer checks no rule in `check_gate_order` was loosened."
   }
  ]
 }
