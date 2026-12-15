@@ -1,6 +1,6 @@
 # `askhava-site` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/api.rs`: The site's public surface.
 - `src/assets.rs`: The site's static files, compiled into the binary.

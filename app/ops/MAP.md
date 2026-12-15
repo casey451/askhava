@@ -1,6 +1,6 @@
 # `askhava-ops` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/alerts.rs`: The delivery-rate and coverage alerts and the delivery alert's automatic acknowledgement.
 - `src/api.rs`: The public face of `askhava-ops`: everything other crates may call.

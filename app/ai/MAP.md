@@ -1,6 +1,6 @@
 # `askhava-ai` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/api.rs`: The public face of `askhava-ai`: everything other crates may call.
 - `src/budget.rs`: AI-028's per-step call budgets below the AI-021 daily cap, and the pool-taking reading entry the app calls.

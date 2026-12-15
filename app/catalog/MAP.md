@@ -1,6 +1,6 @@
 # `askhava-catalog` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/api.rs`: The public face of `askhava-catalog`: everything other crates may call.
 - `src/category_list.rs`: The list of every stored category with its plural display name, and the kinds not offered, for the site's services and coverage pages.
@@ -13,4 +13,4 @@ Generated from each file's first `//!` line at `main` 77b0d43. Files added since
 - `src/restricted_words.rs`: The carrier-restricted content list.
 - `src/service.rs`: Storing the catalog and switching categories.
 - `src/tests/`: in-crate tests (5 files).
-- `data/`: 1 files.
+- `data/`: 1 file.

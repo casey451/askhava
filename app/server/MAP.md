@@ -1,6 +1,6 @@
 # `askhava-server` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/account_directory.rs`: The business account emails' address directory over the vault.
 - `src/action_links.rs`: The email action links, served.
@@ -31,7 +31,7 @@ Generated from each file's first `//!` line at `main` 77b0d43. Files added since
 - `src/inbound_retry.rs`: The bounded retry of an inbound text a module error stopped.
 - `src/inbound_text.rs`: Twilio's inbound-text and status webhooks, routed to the modules.
 - `src/inbound_voice.rs`: Twilio's inbound voice webhook for the masked pool numbers.
-- `src/job_answers.rs`: The job's own intake answers as `quotes.
+- `src/job_answers.rs`: The job's own intake answers as `quotes::api::PageParts.answers` pairs for the Quote link's page (`action_links`) and the card's job page (`job_page_route`).
 - `src/job_page_route.rs`: The served business job page, `GET /b/jobs/{j}`.
 - `src/lib.rs`: The composition root both binaries share.
 - `src/liveness.rs`: The liveness exits of `web` and `worker`.

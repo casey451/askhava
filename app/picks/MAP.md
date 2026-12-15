@@ -1,6 +1,6 @@
 # `askhava-picks` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/address_wait_check.rs`: Whether a pick's release is waiting for an emergency address.
 - `src/aftermath.rs`: After the pick: the loss notice to every other quoter, "This job is no longer active." once, and the reply to a business asking about its live pick.

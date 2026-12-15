@@ -1,6 +1,6 @@
 # `askhava-adapters` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/ai.rs`: The AI adapter: the Claude Messages API shape behind one trait, reachable during the build only at the deterministic stand-in.
 - `src/api.rs`: The public face of `askhava-adapters`: everything other crates may call.
@@ -20,4 +20,4 @@ Generated from each file's first `//!` line at `main` 77b0d43. Files added since
 - `src/verify.rs`: The Verify adapter: Twilio Verify behind one trait.
 - `src/voice.rs`: The voice adapter: standard programmable voice behind one trait.
 - `src/tests/`: in-crate tests (6 files).
-- `data/`: 1 files.
+- `data/`: 1 file.

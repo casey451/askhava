@@ -1,6 +1,6 @@
 # `askhava-quotes` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/api.rs`: The public face of `askhava-quotes`: everything other crates may call.
 - `src/auto_confirm_box.rs`: The "Auto-confirm and pay if picked" tick stored with a quote.

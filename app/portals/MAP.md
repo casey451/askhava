@@ -1,6 +1,6 @@
 # `askhava-portals` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/action_links.rs`: Secure email action links for every former text keyword.
 - `src/address_changes.rs`: The notice and backup address changes behind SEC-038's step-up.
@@ -60,6 +60,6 @@ Generated from each file's first `//!` line at `main` 77b0d43. Files added since
 - `src/text_consent_page.rs`: The business text-consent page.
 - `src/update_channel.rs`: The quote page's update choice.
 - `src/tests/`: in-crate tests (9 files).
-- `data/`: 1 files.
+- `data/`: 1 file.
 - `static/`: 3 files.
 - `templates/`: 51 files.

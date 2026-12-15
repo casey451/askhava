@@ -1,6 +1,6 @@
 # `askhava-intake` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/accepted_quote.rs`: The `picks.accepted_quote` handler: the homeowner's copy of the quote she accepted, by email after the Confirm.
 - `src/address_wait.rs`: The emergency address asked again, and the event once it arrives.

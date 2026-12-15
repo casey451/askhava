@@ -1,6 +1,6 @@
 # `askhava-licensing` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/api.rs`: The public face of `askhava-licensing`: everything other crates may call.
 - `src/card_facts.rs`: The license facts one quote card shows for one business and one job category.
@@ -19,4 +19,4 @@ Generated from each file's first `//!` line at `main` 77b0d43. Files added since
 - `src/rules.rs`: Who may receive a card on licenses alone.
 - `src/service.rs`: Storing the daily lists and running each business's daily check.
 - `src/tests/`: in-crate tests (10 files).
-- `templates/`: 1 files.
+- `templates/`: 1 file.

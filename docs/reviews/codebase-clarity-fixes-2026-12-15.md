@@ -49,7 +49,7 @@ Casey's goal: a person, or a small model such as Qwen, opens this repository and
 
 ### 5. Cut search noise with a root `.ignore` (after the build)
 - **Status: not added.** A root `.ignore` hides files from ripgrep, and Claude Code's Grep and Glob tools use ripgrep, so it would hide them from the build agents too. 20 queued tasks list `docs/handoff/` files in their `reads`, and the overseer finds the newest hand-off there. Add it only after the last task merges.
-- **Problem:** a search returns history before code. `rg -l FEE-039` finds 29 files in `docs/handoff/` and 10 in `kit/prompts/` against 14 in `app/`. `kit/prompts/` is 29 MB of generated text (988 files) and `docs/handoff/` is 1,095 files of old session hand-offs, all restating rules, some with superseded values.
+- **Problem:** a search returns history before code. `rg -l FEE-039` finds 29 files in `docs/handoff/` and 10 in `kit/prompts/` against 28 in `app/` (8 source files, 20 crate guides and notes). `kit/prompts/` is 29 MB of generated text (988 files) and `docs/handoff/` is 1,095 files of old session hand-offs, all restating rules, some with superseded values.
 - **Fix (after the build):**
   ```
   # History and generated text: search with --no-ignore when you need it.
@@ -64,15 +64,15 @@ Casey's goal: a person, or a small model such as Qwen, opens this repository and
 ### 6. Make the decision digest current, or say plainly that it is not
 - **Where:** `docs/decisions-current.md`.
 - **Problem:** it says "Through D-4081"; the log is at D-7305. A fresh session reading the digest misses over 3,000 decisions and may "fix" a deliberate later choice.
-- **Fix:** run T142 (QUEUED) early, or until it runs add to the first line: "Decisions after D-4081 are not here yet: grep `docs/decisions.md` for `D-4082` onward."
+- **Fix:** run T142 (QUEUED; T626, also QUEUED, owns the file too) early, or until it runs add to the first line: "Decisions after D-4081 are not here yet: grep `docs/decisions.md` for `D-4082` onward."
 - **Route:** FOLD T142 (a plan change to bring it forward), or the one-line note as a QUIET doc edit if T142 must wait.
 
 ### 7. Give every crate a generated file map
 - **Status: maps added** in this pull request as a dated snapshot: `app/<crate>/MAP.md` for all 19 crates, one line per `src/**/*.rs` file outside `src/tests/`, then a count of the in-crate tests and other folders. Each says it was generated at `77b0d43` and that `ls src/` is the truth.
-- **How the snapshot was made:** each line is the first sentence of the file's `//!` header, with parenthesized lists of requirement, decision and task IDs removed, a leading ID list dropped, sentences over 160 characters cut at their first colon, and the brand words replaced by "the service" (see the guard below).
-- **Left to do:** the maps go stale as tasks add files, and no task may edit them (they are not in any task's `owns` or in `shared_paths`). Write `scripts/gen_crate_maps.py` with the rules above and a `--check` mode that fails on a stale map; run `--check` in smoke and `Ci`; add `app/*/MAP.md` to `shared_paths` so tasks regenerate it; add "File map: `MAP.md`." to each crate `CLAUDE.md` `## Detail`. Item 9's short first header line makes the maps better.
+- **How the snapshot was made:** each line is the first sentence of the file's `//!` header, with parenthesized lists of requirement, decision and task IDs removed, a leading ID list dropped, sentences over 160 characters cut at their first colon followed by a space, and the brand words replaced by "the service" (see the guard below).
+- **Left to do:** the maps go stale as tasks add files, and no feature task may edit them (they are not in `shared_paths`; only T142 and T237 to T239, which own all of `app/`, could). Write `scripts/gen_crate_maps.py` with the rules above and a `--check` mode that fails on a stale map; run `--check` in smoke and `Ci`; add `app/*/MAP.md` to `shared_paths` so tasks regenerate it; add "File map: `MAP.md`." to each crate `CLAUDE.md` `## Detail`. Item 9's short first header line makes the maps better.
 - **Watch:** `tests/docs/test_brand_literals.py` scans every file under `app/` except names in `SKIP_NAMES` (`CLAUDE.md`, `NOTES.md`, `Cargo.toml`). The snapshot passes by replacing brand words. The script can do the same, or add `MAP.md` to `SKIP_NAMES` (a plan change).
-- **Route:** PLAN (new script under the locked `scripts/` glob, `kit/tasks.json` `shared_paths`, smoke and `Ci` lines); the `CLAUDE.md` lines FOLD into the compaction tasks.
+- **Route:** PLAN (new script under the locked `scripts/` glob, `kit/tasks.json` `shared_paths`, smoke and `Ci` lines); the `CLAUDE.md` lines FOLD into the compaction tasks. Until the script lands, the simplest refresh is to FOLD a map regeneration into T142, which owns all of `app/`.
 
 ### 8. Split product from build machinery in every reader doc
 - **Where:** `AGENTS.md` (item 1), `docs/README.md` (T141).
@@ -129,7 +129,7 @@ Casey's goal: a person, or a small model such as Qwen, opens this repository and
 - **Where:** new `tests/README.md`.
 - **Problem:** tests live in at least ten places: inline `#[cfg(test)]`, `app/<crate>/src/tests/`, `app/server/tests/` (81 files), `tests/integration/tests/` (400 flat files), `tests/security/`, `tests/recovery/`, `tests/fixtures/`, `tests/e2e/` (Playwright), `tests/a11y/`, `tests/twin/`, `tests/contract/`, `tests/docs/`, `tests/mutation/`, `tests/perf/`, and about 100 `tests/*.py` that test the runner and scripts. Crate guides name tests by bare file name (`age_stop_races.rs`, really `tests/integration/tests/age_stop_races.rs`). Integration file prefixes are mixed (`web_`, `webchat_`, `web_chat_` all exist).
 - **Fix:** one table, one line per location: what goes there and how to run it. A naming rule for new integration files: prefix with the owning crate or feature, one spelling (`web_chat_`). Do not rename existing tests now (queued tasks own them by path); list renames for after the build.
-- **Left to do:** `docs/test-design.md` section 2 says contract tests live in `tests/contract/<vendor>/`; they are flat `tests/contract/test_*.py` files, and the table has no row for `app/server/tests/` (81 files). Fix both there (locked file: PLAN).
+- **Left to do:** `docs/test-design.md` section 2 says contract tests live in `tests/contract/<vendor>/`; they are flat `tests/contract/test_*.py` files, and the table has no row for `app/server/tests/` (81 files). Fix both there (locked file, owned by T511, which is BLOCKED: PLAN).
 - **Route:** NEW for the README (done). FOLD into the compaction tasks (T507, T509, T510, T627, T629): when a crate guide's never-break bullet names a test, give its repo path, not the bare file name.
 
 ### 15. Settings: one reference list
@@ -157,7 +157,7 @@ Casey's goal: a person, or a small model such as Qwen, opens this repository and
 ### 18. Purpose sections say what the crate is, not what tasks built
 - **Where:** `## Purpose` in `app/businesses/CLAUDE.md` ("T041 built..."), `app/licensing/CLAUDE.md` ("T034 built..."), `app/payments/CLAUDE.md` ("T225 built its first part..."), `app/quotes/CLAUDE.md` ("T044 built..."). `app/ops/CLAUDE.md` and `app/recovery/CLAUDE.md` say "Ask Hava".
 - **Fix:** one or two sentences on what the crate owns now; task history to `NOTES.md` `(task NNN)` lines; Laftly for the brand.
-- **Route:** FOLD into the crate compaction tasks still queued (T507 payments, T509 messaging, T510 calls, jobs and licensing, T627 businesses and picks, T629 adapters, ai, catalog, core and ops). Recovery, quotes, portals and privacy: QUIET edits.
+- **Route:** FOLD into the queued compaction task that covers each crate: T627 businesses, T510 licensing, T507 payments, T509 quotes, T629 ops and recovery.
 
 ### 19. Cap new decision entries
 - **Where:** `docs/decisions.md` (6.7 MB; single entries up to 19,963 characters on one line); `docs/code-docs.md` section 7.

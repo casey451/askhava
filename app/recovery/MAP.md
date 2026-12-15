@@ -1,6 +1,6 @@
 # `askhava-recovery` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/api.rs`: The public face of `askhava-recovery`: everything other crates may call.
 - `src/backup.rs`: The nightly encrypted export and the PostgreSQL tool path helper.

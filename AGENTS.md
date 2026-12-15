@@ -17,7 +17,7 @@ Rules for every session are in `CLAUDE.md`. This file only says where things are
 | `docs/spec/` | The requirements, one ID per line (`FEE-001` and so on). This is what to build. `docs/spec/index.md` explains the prefixes. |
 | `docs/catalog/` | Data the app loads: categories, job types, license map, markets, question bank. |
 | `docs/architecture.md`, `docs/architecture/` | Module boundaries, tables, layers, job states, routes. The folder holds the per-module parts. |
-| `docs/decisions-current.md` | Decisions in force, one line each. Read this, not the full log `docs/decisions.md` (6.5 MB): grep that by `D-####`. |
+| `docs/decisions-current.md` | Decisions in force through D-4081, one line each. Read this first. For later decisions (the log is at D-7305) and full entries, grep `docs/decisions.md` (6.7 MB) by `D-####`; never read it whole. |
 | `docs/test-design.md` | What each test layer proves, by `TD-` ID. Grep it. |
 | `docs/voice.md`, `docs/copy/` | How customer words must sound, and the page and mail copy. |
 | `docs/design/`, `docs/brains/`, `docs/legal/`, `docs/compliance/` | The look of the pages, expertise notes, legal pages, compliance mapping. |
@@ -28,14 +28,14 @@ Rules for every session are in `CLAUDE.md`. This file only says where things are
 | `schemas/` | JSON schemas for the AI intake reading and writing calls. |
 | `perf/` | Route benchmarks over seeded fake data. |
 | `scripts/` | The checks that smoke and `Ci` run, plus plan tools. |
-| `sources/` | The original source documents, read-only. They hold superseded values (old fees, old name). Build from `docs/spec/`, never from here. |
+| `sources/` | The original source documents, read-only. They hold superseded values (old fees, old name). Start from `docs/spec/`, which cites these by line; `CLAUDE.md` gives the order of authority. |
 | `.sqlx/` | Generated offline query data (`cargo sqlx prepare`). Never edit by hand. |
 
 **Build machinery, not the app:** `runner/` (the build runner), `kit/` (the task plan `tasks.json`, generated `prompts/`, `plan.lock`), `.github/workflows/`, `.claude/`, `BUILD_BRIEF.md`, `CC_START.md`, `PHONE_SETUP.md`, `docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/for-casey-review.md`, the `tests/test_*.py` files, and the `claude/kit-state` branch.
 
 ## Before you edit
 
-- Locked files (`scripts/check_plan_lock.py`) and protected paths (`protected_paths` in `kit/tasks.json`) change only through a plan change: `docs/ai-operating-manual.md` section 7.
+- Locked files (`scripts/check_plan_lock.py`) change only through a plan change: `docs/ai-operating-manual.md` section 7. Protected paths (`protected_paths` in `kit/tasks.json`) change only in a harness task or a plan change.
 - Never add or remove lines above a line another file cites as `path:N`; `scripts/trace_spec.py` checks those citations.
 - Customer-facing words take the brand from `app/core/data/brand.json`, never a literal (`tests/docs/test_brand_literals.py` fails on one).
 
@@ -49,7 +49,7 @@ Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts
 
 ## Commands
 
-- Everything `Ci` checks except the slow audits: `bash scripts/smoke.sh` (starts a local PostgreSQL 16).
+- Most of what `Ci` checks: `bash scripts/smoke.sh` (starts a local PostgreSQL 16). It does not run the Playwright suites, coverage floors, named mutants or dependency audits.
 - One crate: `cargo test -p askhava-<crate>`.
 - One Python check: `python3 -m pytest tests/<path> -q`.
 - Before a hand-in: `bash scripts/prehandin.sh`.

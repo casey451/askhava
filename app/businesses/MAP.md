@@ -1,6 +1,6 @@
 # `askhava-businesses` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/about_us.rs`: The "About us" line and the public business name screen.
 - `src/account_emails.rs`: The welcome and phone-stopped emails.

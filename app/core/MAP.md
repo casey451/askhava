@@ -1,6 +1,6 @@
 # `askhava-core` file map
 
-Generated from each file's first `//!` line at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/api.rs`: The public face of `askhava-core`: everything other crates may call.
 - `src/brand.rs`: The brand as data.
@@ -19,4 +19,4 @@ Generated from each file's first `//!` line at `main` 77b0d43. Files added since
 - `src/test_control.rs`: The test-control router: clock advance and delivered-message reads, for e2e runs only.
 - `src/webhooks.rs`: The one webhook dedupe helper every module uses.
 - `src/tests/`: in-crate tests (8 files).
-- `data/`: 1 files.
+- `data/`: 1 file.
