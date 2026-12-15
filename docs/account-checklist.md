@@ -15,13 +15,13 @@ project before Gate C (`BUILD_BRIEF.md:68`).
 ### Railway test project
 
 - Create the test project; turn on GitHub autodeploy from `main` with "Wait for CI".
-- Add PostgreSQL 16. `ASKHAVA_DATABASE_URL` and `ASKHAVA_MIGRATION_DATABASE_URL` are
+- Add PostgreSQL 16. `LAFTLY_DATABASE_URL` and `LAFTLY_MIGRATION_DATABASE_URL` are
   test-project variables (sealed).
 - For each Railway project (test now, live at Gate C): add a throwaway PostgreSQL 16 service
-  for the monthly test restore (T648); its admin URL is `ASKHAVA_RESTORE_ADMIN_URL`, a sealed
+  for the monthly test restore (T648); its admin URL is `LAFTLY_RESTORE_ADMIN_URL`, a sealed
   variable on `worker` only.
-- For each Railway project: run the bootstrap with `ASKHAVA_BACKUP_PASSWORD` set, which gives
-  the `askhava_backup` role its login (T109); `ASKHAVA_BACKUP_DATABASE_URL` is a sealed
+- For each Railway project: run the bootstrap with `LAFTLY_BACKUP_PASSWORD` set, which gives
+  the `laftly_backup` role its login (T109); `LAFTLY_BACKUP_DATABASE_URL` is a sealed
   variable on `worker` only.
 
 ### GitHub
@@ -59,20 +59,20 @@ channel:
 
 ### Stripe (test mode)
 
-- Test-mode restricted key: `ASKHAVA_STRIPE_SECRET_KEY` and `ASKHAVA_STRIPE_PUBLISHABLE_KEY`
+- Test-mode restricted key: `LAFTLY_STRIPE_SECRET_KEY` and `LAFTLY_STRIPE_PUBLISHABLE_KEY`
   are test-project variables.
-- Webhook endpoint `/webhooks/stripe`; signing secret `ASKHAVA_STRIPE_WEBHOOK_SECRET`. Enabled
+- Webhook endpoint `/webhooks/stripe`; signing secret `LAFTLY_STRIPE_WEBHOOK_SECRET`. Enabled
   events: `payment_intent.succeeded`, `charge.updated`, `charge.refund.updated`,
   `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.funds_withdrawn` and
   `charge.dispute.closed` (T381, D-2771).
 
 ### Resend, Sentry, storage, AI provider (test)
 
-- Resend: API key `ASKHAVA_RESEND_API_KEY` and its webhook signing secret, test-project
+- Resend: API key `LAFTLY_RESEND_API_KEY` and its webhook signing secret, test-project
   variables.
-- Sentry: `ASKHAVA_SENTRY_DSN`, test-project variable; PII off.
+- Sentry: `LAFTLY_SENTRY_DSN`, test-project variable; PII off.
 - Storage: a write-only key for one bucket, a network secret locked to the host.
-- AI provider: `ASKHAVA_AI_API_KEY`, test-project variable; fake data only (AI-008).
+- AI provider: `LAFTLY_AI_API_KEY`, test-project variable; fake data only (AI-008).
 
 ## Part 2: business accounts
 
@@ -200,9 +200,9 @@ runbook's inventory (`docs/runbook.md`) holds the rotation steps.
 | `ID_SECRET` | sealed host variable | paper | exposure |
 | the photo-link key | under `VAULT_KEY` | paper | with `VAULT_KEY` |
 | the export key | private half off the host | paper | exposure; yearly |
-| `ASKHAVA_RESTORE_ADMIN_URL` | sealed on `worker` only | paper | exposure |
-| `ASKHAVA_BACKUP_PASSWORD` | bootstrap run only | paper | exposure |
-| `ASKHAVA_BACKUP_DATABASE_URL` | sealed on `worker` only | paper | exposure |
+| `LAFTLY_RESTORE_ADMIN_URL` | sealed on `worker` only | paper | exposure |
+| `LAFTLY_BACKUP_PASSWORD` | bootstrap run only | paper | exposure |
+| `LAFTLY_BACKUP_DATABASE_URL` | sealed on `worker` only | paper | exposure |
 | vendor keys: Twilio, Stripe, Resend, SendGrid, AI provider, Sentry, storage | sealed host variable or vendor console | paper | exposure; staff change |
 
 ## Providers that receive personal data
