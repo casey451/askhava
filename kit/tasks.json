@@ -71018,8 +71018,8 @@
   {
    "id": "T1015",
    "slug": "server-route-names",
-   "title": "server (harness): ten HTTP modules renamed to `_routes.rs`",
-   "goal": "Plan change D-7332. Moves only, no logic change. In `app/server/src`, `git mv` these to `<name>_routes.rs`: `action_links`, `address_changes`, `business_portal`, `business_signup`, `checkin`, `homeowner_portal`, `owner_portal`, `phone_approval`; and `cant_take_route`, `job_page_route` to `cant_take_routes`, `job_page_routes`. Update `pub mod` lines and every use of the old module paths (about 32 files under `app/server/`, one import line each; this file count is planned and is not a budget gap). Then `rg` each old path across the repository outside history (`docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/decisions.md`, `docs/for-casey-review.md`) and fix every hit: `tests/mutation/mutants.toml`, `tests/coverage_floor.json`, crate `CLAUDE.md` and `NOTES.md`, `docs/architecture/`, `AGENTS.md`, `tests/README.md`, workflows. `kit/tasks.json` is not owned (5 MB, past any context budget): every task that names these files is DONE before T239, so its entries are history and stay; list any hit in a task that is not DONE in the report for a plan change. Add to `app/server/CLAUDE.md` `## Purpose`: '`portals` and other crates build pages and rules; each `server/src/*_routes.rs` serves one of them over HTTP.' Regenerate prompts, rewrite `kit/plan.lock`, append the decision entry. `bash scripts/smoke.sh` green before and after; the public item list of `cargo doc -p <server package>` differs only by the ten module names.",
+   "title": "server (harness): five HTTP modules renamed to `_routes.rs`, part 1",
+   "goal": "Plan change D-7332. Moves only, no logic change. In `app/server/src`, `git mv` these to `<name>_routes.rs`: `action_links`, `business_signup`, `checkin`; and `cant_take_route`, `job_page_route` to `cant_take_routes`, `job_page_routes` (T1017 renames the other five). Update `pub mod` lines and every use of the old module paths (about 32 files under `app/server/`, one import line each; this file count is planned and is not a budget gap). Then `rg` each old path across the repository outside history (`docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/decisions.md`, `docs/for-casey-review.md`) and fix every hit: `tests/mutation/mutants.toml`, `tests/coverage_floor.json`, crate `CLAUDE.md` and `NOTES.md`, `docs/architecture/`, `tests/README.md`, workflows (`AGENTS.md` is T1016's). `kit/tasks.json` is not owned (5 MB, past any context budget): the five old paths are listed under `deletes` (`planned_gone`, D-2922), so DONE tasks that own them do not hold later claims; list any hit in a task that is not DONE in the report for a plan change. Regenerate prompts, rewrite `kit/plan.lock`, append the decision entry. `bash scripts/smoke.sh` green before and after; the public item list of `cargo doc -p <server package>` differs only by these five module names.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -71038,8 +71038,12 @@
     "app/server/",
     "tests/mutation/mutants.toml",
     "tests/coverage_floor.json",
-    "AGENTS.md",
-    "tests/README.md"
+    "tests/README.md",
+    "app/server/src/action_links.rs",
+    "app/server/src/business_signup.rs",
+    "app/server/src/checkin.rs",
+    "app/server/src/cant_take_route.rs",
+    "app/server/src/job_page_route.rs"
    ],
    "reads": [
     "docs/code-docs.md"
@@ -71054,7 +71058,7 @@
    "budget": {
     "files": 14,
     "lines": 300,
-    "context_pct": 9
+    "context_pct": 32
    },
    "checks": [
     "Ci",
@@ -71063,7 +71067,74 @@
    ],
    "branch": "claude/task/T1015-server-route-names",
    "prompt": "kit/prompts/T1015.md",
-   "acceptance": "`git diff -M --stat` shows ten renames with no content change beyond module paths; smoke, the named mutants and the coverage floors pass."
+   "acceptance": "`git diff -M --stat` shows five renames with no content change beyond module paths; smoke, the named mutants and the coverage floors pass.",
+   "deletes": [
+    "app/server/src/action_links.rs",
+    "app/server/src/business_signup.rs",
+    "app/server/src/checkin.rs",
+    "app/server/src/cant_take_route.rs",
+    "app/server/src/job_page_route.rs"
+   ]
+  },
+  {
+   "id": "T1017",
+   "slug": "server-route-names-2",
+   "title": "server (harness): five HTTP modules renamed to `_routes.rs`, part 2",
+   "goal": "Plan change D-7332. Moves only, no logic change. In `app/server/src`, `git mv` these to `<name>_routes.rs`: `address_changes`, `business_portal`, `homeowner_portal`, `owner_portal`, `phone_approval` (T1015 renamed the other five). Update `pub mod` lines and every use of the old module paths (about 32 files under `app/server/`, one import line each; this file count is planned and is not a budget gap). Then `rg` each old path across the repository outside history (`docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/decisions.md`, `docs/for-casey-review.md`) and fix every hit: `tests/mutation/mutants.toml`, `tests/coverage_floor.json`, crate `CLAUDE.md` and `NOTES.md`, `docs/architecture/`, `tests/README.md`, workflows (`AGENTS.md` is T1016's). `kit/tasks.json` is not owned (5 MB, past any context budget): the five old paths are listed under `deletes` (`planned_gone`, D-2922), so DONE tasks that own them do not hold later claims; list any hit in a task that is not DONE in the report for a plan change. Add to `app/server/CLAUDE.md` `## Purpose`: '`portals` and other crates build pages and rules; each `server/src/*_routes.rs` serves one of them over HTTP.' Regenerate prompts, rewrite `kit/plan.lock`, append the decision entry. `bash scripts/smoke.sh` green before and after; the public item list of `cargo doc -p <server package>` differs only by these five module names.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": null,
+   "deps": [
+    "T1015"
+   ],
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "app/server/",
+    "tests/mutation/mutants.toml",
+    "tests/coverage_floor.json",
+    "tests/README.md",
+    "app/server/src/business_portal.rs",
+    "app/server/src/homeowner_portal.rs",
+    "app/server/src/owner_portal.rs",
+    "app/server/src/address_changes.rs",
+    "app/server/src/phone_approval.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-7332",
+    "D-3856"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 14,
+    "lines": 300,
+    "context_pct": 31
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1017-server-route-names-2",
+   "prompt": "kit/prompts/T1017.md",
+   "acceptance": "`git diff -M --stat` shows five renames with no content change beyond module paths; smoke, the named mutants and the coverage floors pass.",
+   "deletes": [
+    "app/server/src/business_portal.rs",
+    "app/server/src/homeowner_portal.rs",
+    "app/server/src/owner_portal.rs",
+    "app/server/src/address_changes.rs",
+    "app/server/src/phone_approval.rs"
+   ]
   },
   {
    "id": "T1016",
@@ -71075,7 +71146,7 @@
    "stage": "6",
    "module": null,
    "deps": [
-    "T1015",
+    "T1017",
     "T514"
    ],
    "model": "claude-sonnet-5-5",
