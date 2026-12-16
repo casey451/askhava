@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T05:48:09Z by runner aa4c74e0fe6d (actions).
+Updated 2026-12-16T06:05:19Z by runner 58123b6de25d (actions).
 
-**Idle since 04:50Z; 889 of 998 done; week 90% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 05:58Z; 890 of 998 done; week 90% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 889 of 998 build tasks (owner gates not counted)
+- **Tasks done:** 890 of 998 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 04:50Z (no task in progress)
+- **Lane:** idle since 05:58Z (no task in progress)
 - **Week:** 90% used, 14.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:47Z, 0 min before this update
+- **Last run:** 05:48Z, 17 min before this update
 - **Keeper:** last ran 05:48Z, next wake 11:28Z
 
 ## Needs attention
@@ -16,12 +16,12 @@ Updated 2026-12-16T05:48:09Z by runner aa4c74e0fe6d (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+98 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+100 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1008 | old-name rename tool (harness): a deterministic tool that sw | MERGE_PENDING | 1 | 80 min | 04:50Z |  |
+| T1008 | old-name rename tool (harness): a deterministic tool that sw | done | 1 | 80 min | 04:50Z |  |
 | T1005 | runner (harness): the pre-session smoke cap rises from 35 to | done | 1 | 39 min | 01:25Z |  |
 | T1007 | validate_tasks (harness): T1006 joins the before-accounts li | done | 1 | 42 min | 22:38Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 5 | 49 min | 20:43Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
@@ -36,7 +36,7 @@ Updated 2026-12-16T05:48:09Z by runner aa4c74e0fe6d (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 731 · unstarted 5
-**Tasks merged (throughput only):** 889 of 998
+**Tasks merged (throughput only):** 890 of 992
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -75,7 +75,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 5: 510 of 510 done
 - stage 6: 18 of 127 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 4 of 10 done
+- stage checkpoint: 5 of 10 done
 - stage kit: 14 of 15 done
 
 ## Running
