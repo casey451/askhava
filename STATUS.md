@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-16T11:20:24Z by runner 80077c681908 (actions).
+Updated 2026-12-16T11:20:59Z by runner a19f31872869 (actions).
 
 **Building: T1018 in progress since 11:02Z; 893 of 999 done; week 93% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -9,14 +9,14 @@ Updated 2026-12-16T11:20:24Z by runner 80077c681908 (actions).
 - **Lane:** lane 2: T1018 claimed 11:02Z, lease until 14:11Z
 - **Week:** 93% used, 9.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 11:20Z, 0 min before this update
-- **Keeper:** last ran 10:27Z, next wake 13:28Z
+- **Keeper:** last ran 11:20Z, next wake 14:14Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+102 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+101 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
