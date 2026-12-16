@@ -1,0 +1,113 @@
+{
+ "base": "87ada25a394145cd425be731686aceaa0ad8e6cb",
+ "removed": [
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "4a1594f11bb27ac3de4d1e29246ef45bac77ded24a935aaf300c45c682c19bcb",
+   "targets": [
+    "docs/risk-register.md:53",
+    "docs/archive/risk-register-closed-2026-12-16.md:9"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "5bd35b89be140e22b08abacf9e8a43d48a70920114c17a36d3df88eec49a8340",
+   "targets": [
+    "docs/risk-register.md:54",
+    "docs/archive/risk-register-closed-2026-12-16.md:10"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "dc88699131d8407aa6f50613772674d02cbb5bfd4e275d09a86fbd9ed547e0c2",
+   "targets": [
+    "docs/risk-register.md:55",
+    "docs/archive/risk-register-closed-2026-12-16.md:11"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "bac53581ab02bfeb20c59bcf9bacd8fdd2afdec8ef0e017b7974eaa4859d5a1d",
+   "targets": [
+    "docs/risk-register.md:56",
+    "docs/archive/risk-register-closed-2026-12-16.md:12"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "58909a431bf7d2e369b29b14e175467858599a6d6ce8eb58142eaa76088ddae2",
+   "targets": [
+    "docs/risk-register.md:57",
+    "docs/archive/risk-register-closed-2026-12-16.md:13"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "c24eb2009f04d99fb4eec5c429b3356278703fabfed6f27fa1701ce2c4852a31",
+   "targets": [
+    "docs/risk-register.md:58",
+    "docs/archive/risk-register-closed-2026-12-16.md:14"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "921bdae46f1ec41b1ec3b6162980fb9c28f7213e6f290b74034429406b166e77",
+   "targets": [
+    "docs/risk-register.md:59",
+    "docs/archive/risk-register-closed-2026-12-16.md:15"
+   ]
+  },
+  {
+   "path": "docs/compliance/README.md",
+   "sha256": "b368e8a69d18f60c0937fd4ed1ceb59f69ca1d9a4b6dc970a72f496c30698bb5",
+   "targets": [
+    "docs/compliance/README.md:7",
+    "docs/archive/risk-register-closed-2026-12-16.md:21"
+   ]
+  },
+  {
+   "path": "docs/compliance/audit-and-review.md",
+   "sha256": "aec8877066386a9e60b636fc9a8486706deb34bc842d384cad73da45246e5416",
+   "targets": [
+    "docs/compliance/audit-and-review.md:7",
+    "docs/archive/risk-register-closed-2026-12-16.md:25"
+   ]
+  },
+  {
+   "path": "docs/compliance/reconciliation.md",
+   "sha256": "31f4a042a18e39e040173d55c4c2a55f0ad69558e1864c531057bb7a0455c9f9",
+   "targets": [
+    "docs/compliance/reconciliation.md:52",
+    "docs/archive/risk-register-closed-2026-12-16.md:29"
+   ]
+  },
+  {
+   "path": "docs/compliance/reconciliation.md",
+   "sha256": "095e5e3e806283b15840216ea9abd6df2a2dd414a3087221a24d8c5d86c4fcd5",
+   "targets": [
+    "docs/compliance/reconciliation.md:65",
+    "docs/archive/risk-register-closed-2026-12-16.md:33"
+   ]
+  },
+  {
+   "path": "docs/compliance/reconciliation.md",
+   "sha256": "dfb75d0fd0487f4865e0200ac62b4cfa6f34a248b9daad8238c4d95bcf2d2017",
+   "targets": [
+    "docs/compliance/reconciliation.md:66",
+    "docs/archive/risk-register-closed-2026-12-16.md:37"
+   ]
+  },
+  {
+   "path": "docs/compliance/reconciliation.md",
+   "sha256": "a6125fbcd8497a32be3f892bfa55d5841646705dd24b531e73cf516c329b499c",
+   "targets": [
+    "docs/compliance/reconciliation.md:108",
+    "docs/archive/risk-register-closed-2026-12-16.md:41"
+   ]
+  }
+ ],
+ "moves": {},
+ "left": [
+  "R-06 and R-20 stay open (criteria unmet); R-15 stays open while T133, T134 and T950 are queued; rows R-24 to R-43 not in this change"
+ ]
+}
