@@ -2,6 +2,10 @@
 
 For Claude Code. Apply alongside the security and bug review. Written by a read-only review of `main` at commit `77b0d43eea12` (2026-12-15 16:41 UTC, 9:41 am MST; 887 of 987 build tasks done, stage 6). The code keeps moving, so re-check each item's facts on current `main` before you change anything.
 
+**Two companion lists, added December 16, 2026.** Read both before you start:
+- `docs/reviews/doc-trim-fix-list-2026-12-16.md`: file-by-file cuts to wordy docs, about 72,000 words removable, with the order to apply them in.
+- `docs/reviews/old-brand-switch-plan.md`: plan change D-7316 renames the internal `askhava` and "Ask Hava" names to Laftly before T127 as build tasks (T1008 and T1009 prepare it; the sweep, T1010, comes in a later plan change). Do not rename anything by hand. The plan lists the few outside names Casey changes by hand. Counts by file are in `docs/reviews/old-brand-inventory.md`. Item 22 below is replaced by this plan.
+
 ## What this is
 
 Casey's goal: a person, or a small model such as Qwen, opens this repository and can tell at once what is where, what it does and how to change it safely. Notes are short and plain. This list covers structure, naming, maps, docs and comments only. It has no bug or security findings (the other review covers those) and changes no behavior.
@@ -180,8 +184,8 @@ Casey's goal: a person, or a small model such as Qwen, opens this repository and
 ### 22. Short pronoun and name notes in place of rewrites
 - **Where:** 1,279 uses of "her" for the homeowner in Rust comments; `askhava`, `ASKHAVA_` and "Ask Hava" across about 500 files.
 - **Problem:** a reader who does not know the conventions can misread both ("her" for the homeowner; Ask Hava as a different product).
-- **Fix:** none in the code. The glossary in item 1 and the line already in `docs/decisions-current.md` ("The brand is Laftly; older entries say Ask Hava") cover it. Rewriting would churn hundreds of files for no gain.
-- **Route:** covered by item 1.
+- **Fix:** for "her", none in the code; the glossary in item 1 covers it. For the old name, this item is replaced: D-7316 renames `askhava`, `ASKHAVA_` and "Ask Hava" to Laftly before T127 (`docs/reviews/old-brand-switch-plan.md`).
+- **Route:** "her" is covered by item 1; the old name by D-7316 (build tasks; not part of this list).
 
 ---
 
