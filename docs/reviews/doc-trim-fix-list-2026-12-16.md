@@ -275,9 +275,7 @@ Constraints: lines cited outside kit/prompts: 5, 6, 8, 17, 19, 26, 40, 47. When:
 ### `docs/spec/consent.md`
 Size 4,559 words (about 7,980 tokens). Readers: as businesses.md. Status: locked (plan.lock line 26); read by T578, T237, T238, T239, T740, T821, T946, T950. Already planned: nothing.
 1. **Source collapse (lines 5 to 40; 38 owner quotes, 19 of them the consent-by-texting quote of `docs/decisions.md` line 566):** as businesses.md item 1, including withdrawn line 10. Saves about 1,050 words.
-2. **CON-032 (line 36), the rule summary:** keep the citation block (FCC 24-24 … effective November 25, 2026) and everything from "Laftly deliberately exceeds the rule"; replace "The rule: stop, quit, end, … says so and gives other ways to opt out." with "The rule is summarized in `docs/brains/sms-compliance.md` section 3." Why: section 3 of that brain (lines 37 to 50) states the same rule with its sources. First add there the two points it lacks: the DA 26-12 deferral of "revoke all" to January 31, 2027 and "a text that cannot take a reply says so and gives other ways to opt out". (The brain's line 57, section 4, still says WORD-008 starts every text "Ask Hava:"; the current prefix is "Laftly:".) Saves about 110 words.
-3. **CON-005 (line 9):** replace "while homeowner texting is live (… Gate C launch date reached), the web chat collects no SMS consent and runs no request; it shows the Laftly number with the SMS disclosures and asks her to text it to continue, and no request opens until she texts in (CON-025); whenever texting is not live (before Gate C, paused or suspended, or web-and-email mode, TXT-021) the web chat runs her request without texts as before, and a consent record it writes never permits a text" with "the web chat's two modes are CON-025's, \"live\" meaning T725's `businesses::api::homeowner_texting_number` answers a number (the switch on, a number configured, texting not paused or suspended, WEB-007, and the Gate C launch date reached)". Why: CON-025 (line 29) states both modes in full and points back to CON-005 only for "live". Keep "so a number is texted only after its own first inbound text". Saves about 65 words.
-Constraints: lines cited outside kit/prompts: 9, 11, 14, 17, 20, 22, 25, 26, 29, 35, 36, 38, 39 (items 2 and 3 change the text of cited lines 9 and 36: re-read each citer first). CON-005, CON-025 and CON-032 tasks are all DONE. When: item 1 with the shared plan change; items 2 and 3 after T1010.
+Constraints: lines cited outside kit/prompts: 9, 11, 14, 17, 20, 22, 25, 26, 29, 35, 36, 38, 39. When: with the shared plan change before T1010.
 
 ### `docs/spec/website.md`
 Size 2,800 words (about 4,990 tokens). Readers: as businesses.md. Status: locked (plan.lock line 41); no open task reads it. Already planned: nothing.
@@ -293,7 +291,7 @@ Constraints: lines cited outside kit/prompts: 13, 25, 30. When: shared plan chan
 ### `docs/spec/fees.md`
 Size 3,583 words (about 6,650 tokens). Readers: as businesses.md. Status: locked (plan.lock line 27); read by T132, T983, T984, T988, T989, T242, T235, T380, T381, T680, T683, T687 and others. Already planned: nothing.
 1. **Source collapse (lines 5 to 57; 36 owner quotes, plus the Nov 3 voice-call quote on withdrawn line 44):** as businesses.md item 1. Removes 9 "Ask Hava" quote mentions. Saves about 810 words.
-2. **FEE-036 (line 40):** keep its "$0 fee decision" definition (it is the owner the other four point to: quotes-pick.md item 3, privacy.md item 2, security.md item 2). No cut here.
+2. **FEE-036 (line 40):** keeps its $0 fee decision definition; no cut. The same definition stays in PICK-021, PICK-022, PRIV-005 and SEC-006 too, because prompts paste each requirement alone.
 Constraints: lines cited outside kit/prompts: 5, 23, 31, 32, 33, 34, 36, 40, 41, 44, 53, 55, 56. When: shared plan change before T1010.
 
 ### `docs/spec/licensing.md`
@@ -314,8 +312,7 @@ Constraints: lines cited outside kit/prompts: 6, 11, 17, 18, 24, 28, 36. WORD-00
 ### `docs/spec/security.md`
 Size 4,404 words (about 7,600 tokens). Readers: as businesses.md. Status: locked (plan.lock line 39); read by 28 open tasks (T129, T132, T133, T135, T138, T983, T984, T986, T988, T989, T991, T299 and others). Already planned: nothing.
 1. **Source collapse (lines 5 to 59; 22 owner quotes):** as businesses.md item 1. Removes 2 "Ask Hava" quote mentions; `ASKHAVA_CLIENT_IP_HEADER` (line 44) and `ASKHAVA_MIGRATION_DATABASE_URL` (line 56) stay for the D-7316 sweep. Saves about 580 words.
-2. **SEC-006 (line 10):** replace the $0-decision definition with "(a recorded $0 fee decision, FEE-036, D-477)", as quotes-pick.md item 3. Saves about 15 words.
-Constraints: lines cited outside kit/prompts: 8, 30, 36, 42, 51, 55, 56, 59. SEC-037 (line 41) stays the owner of the business-notice sign-in link exception (privacy.md item 2). When: item 1 with the shared plan change; item 2 after T1010.
+Constraints: lines cited outside kit/prompts: 8, 30, 36, 42, 51, 55, 56, 59. When: with the shared plan change before T1010.
 
 ### `docs/spec/calls.md`
 Size 1,806 words (about 3,230 tokens). Readers: as businesses.md. Status: locked (plan.lock line 25); read by T635, T131. Already planned: nothing.
@@ -345,8 +342,7 @@ Constraints: lines cited outside kit/prompts: 7, 22, 25, 27, 30, 33. AI-018 (lin
 ### `docs/spec/privacy.md`
 Size 1,853 words (about 3,430 tokens). Readers: as businesses.md. Status: locked (plan.lock line 35); read by T133, T134, T986 (QUEUED, lists PRIV-028), T392, T713, T740, T742, T761, T900, T939, T944, T945 and others. Already planned: nothing.
 1. **Source collapse (6 owner quotes):** as businesses.md item 1. Saves about 120 words.
-2. **PRIV-028 (line 32) and PRIV-005 (line 9):** in PRIV-028 cut "whose token starts no session and only offers a button that emails the same person a single-use 15-minute link" and "it is valid 7 days and not revocable singly, only by rotating `ID_SECRET`, D-5231" to "(SEC-037's exception)", keeping the path `/b/sign-in?p=…&j=…&e=…&t=…`, D-1761, D-1825 (5), `Referrer-Policy: no-referrer` and the route-template logging; in PRIV-005 replace the $0-decision definition with "(a recorded $0 fee decision, FEE-036, D-477)". Why: SEC-037 (security.md line 41) owns the link exception word for word; FEE-036 owns the definition. Saves about 50 words.
-Constraints: lines cited outside kit/prompts: 8, 9, 11, 14, 24, 28, 33 (item 2 changes cited line 9's text). When: item 1 with the shared plan change; item 2 after T986 merges and after T1010.
+Constraints: lines cited outside kit/prompts: 8, 9, 11, 14, 24, 28, 33. When: with the shared plan change before T1010.
 
 ### `docs/spec/index.md`
 Size 496 words (about 840 tokens). Readers: anyone opening docs/spec (AGENTS.md line 17 and docs/ai-operating-manual.md line 39 point here); not read by trace_spec (SKIP_FILES). Status: locked (plan.lock line 28); no open task reads it. Already planned: nothing.
