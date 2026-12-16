@@ -169816,7 +169816,13 @@
     7368,
     7369
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-16T11:11:27Z",
+     "attempt": 2,
+     "note": "worker returned; done: T1018 committed; next: suites then reviewer; tests: worker ran 224 pass; turns: 1"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: tests/test_failure_drills.py. test_gate_answer_is_not_lost_when_a_worker_is_running (lines 543-551) has gate T127 depend on running T001 and expects \"accounts done\" to clear it to DONE; D-7359 forbids that. The test needs line 551 changed to expect WAITING_FOR_OWNER with the answer acked and held (held_answer == \"accounts done\"). Confirmed by a second reviewer: no change in owned paths satisfies both. Smallest fix: add tests/test_failure_drills.py to T1018's owned files, or a follow-up harness task, with a decisions.md entry citing D-7359.; the last pre-hand-in gate before it: runner smoke red on 0bb4f06bcce0 (bash scripts/smoke.sh, D-3530):\n........................................................................ [ 96%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n......................                                                   [100%]\n=================================== FAILURES ===================================\n____________ test_gate_answer_is_not_lost_when_a_worker_is_running _____________\n\ntmp_path = PosixPath('/tmp/pytest-of-runner/pytest-6/test_gate_answer_is_not_lost_w0')\n\n    def test_gate_answer_is_not_lost_when_a_worker_is_running(tmp_path: Path) -> None:\n        graph = [make_task(\"T001\"), gate_task()]\n        env, cfg = FakeEnv(), config(graph, tmp_path, \"s2\")\n        env.store = st.with_task(env.store, \"T127\", status=st.WAITING_FOR_OWNER, type=\"gate\", deps=[\"T001\"])\n        env.store = st.claim(env.store, \"T001\", \"s1\", NOW)\n        env.inbox = [(\"7-1\", \"T127\", \"accounts done\")]\n        assert cycle.run_cycle(cfg, env, NOW) == \"lease_live\"\n>       assert st.status(env.store, \"T127\") == st.DONE and env.acked == [\"7-1\"]\nE       AssertionError: assert ('WAITING_FOR_OWNER' == 'DONE'\nE         \nE         - DONE\nE         + WAITING_FOR_OWNER)\n\ntests/test_failure_drills.py:551: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_failure_drills.py::test_gate_answer_is_not_lost_when_a_worker_is_running - AssertionError: assert ('WAITING_FOR_OWNER' == 'DONE'\n  \n  - DONE\n  + WAITING_FOR_OWNER)\n1 failed, 6986 passed, 19 skipped in 281.18s (0:04:41)\nre-queued after plan fix D-7370: D-7370 (#2160, 76a7041): T1018 owns tests/test_failure_drills.py; change only the gate-answer drill's final assertion (answer acked and held, T127 stays WAITING_FOR_OWNER)",
    "history": [
@@ -181173,7 +181179,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T11:05:47Z",
+ "updated_at": "2026-12-16T11:11:27Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -181271,7 +181277,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "a19f31872869169a1241a3df4a3d6c202456164a",
+ "runner_sha": "2a5c8d33438889ee52012cea41e68503deecf42f",
  "starter": "actions",
  "smoke_runs": [
   {
