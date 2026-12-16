@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T04:53:43Z by runner e523b0d79c4d (actions).
+Updated 2026-12-16T05:47:19Z by runner aa4c74e0fe6d (actions).
 
-**Idle since 04:50Z; 889 of 992 done; week 90% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 04:50Z; 889 of 998 done; week 90% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 889 of 992 build tasks (owner gates not counted)
+- **Tasks done:** 889 of 998 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 04:50Z (no task in progress)
 - **Week:** 90% used, 14.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:53Z, 0 min before this update
+- **Last run:** 04:54Z, 52 min before this update
 - **Keeper:** last ran 04:53Z, next wake 05:13Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-16T04:53:43Z by runner e523b0d79c4d (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+103 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+98 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -35,31 +35,31 @@ Updated 2026-12-16T04:53:43Z by runner e523b0d79c4d (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 490 of 736 (66.6%) · partial 241 · unstarted 5
-**Tasks merged (throughput only):** 889 of 992
+**Requirements verified:** 0 of 736 (0.0%) · partial 731 · unstarted 5
+**Tasks merged (throughput only):** 889 of 998
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 32 | 3 | 0 | 35 |
-| ai | 15 | 13 | 1 | 29 |
-| businesses | 39 | 18 | 1 | 58 |
-| calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
-| fees | 23 | 29 | 0 | 52 |
-| intake | 23 | 21 | 0 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
-| licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 32 | 13 | 0 | 45 |
-| ops-recovery | 31 | 22 | 1 | 54 |
-| privacy | 10 | 21 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 32 | 24 | 0 | 56 |
-| recurring | 10 | 1 | 0 | 11 |
-| security | 27 | 26 | 2 | 55 |
-| terms | 35 | 0 | 0 | 35 |
-| website | 30 | 0 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| accessibility | 0 | 35 | 0 | 35 |
+| ai | 0 | 28 | 1 | 29 |
+| businesses | 0 | 57 | 1 | 58 |
+| calls | 0 | 25 | 0 | 25 |
+| consent | 0 | 35 | 0 | 35 |
+| fees | 0 | 52 | 0 | 52 |
+| intake | 0 | 44 | 0 | 44 |
+| job-cards | 0 | 24 | 0 | 24 |
+| licensing | 0 | 48 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 0 | 45 | 0 | 45 |
+| ops-recovery | 0 | 53 | 1 | 54 |
+| privacy | 0 | 31 | 0 | 31 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 0 | 56 | 0 | 56 |
+| recurring | 0 | 11 | 0 | 11 |
+| security | 0 | 53 | 2 | 55 |
+| terms | 0 | 35 | 0 | 35 |
+| website | 0 | 30 | 0 | 30 |
+| wording | 0 | 32 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -73,9 +73,9 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 510 of 510 done
-- stage 6: 18 of 124 done
+- stage 6: 18 of 127 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 4 of 7 done
+- stage checkpoint: 4 of 10 done
 - stage kit: 14 of 15 done
 
 ## Running

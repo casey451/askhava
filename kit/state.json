@@ -29109,7 +29109,10 @@
     "T1005",
     "T1007",
     "T1008",
-    "T1009"
+    "T1009",
+    "T1012",
+    "T1013",
+    "T1014"
    ],
    "status": "WAITING_FOR_OWNER",
    "attempts": 0,
@@ -29318,7 +29321,8 @@
    "deps": [
     "T140",
     "T159",
-    "T514"
+    "T514",
+    "T1016"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -160994,7 +160998,8 @@
    "id": "T625",
    "deps": [
     "T239",
-    "T636"
+    "T636",
+    "T1016"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -169127,6 +169132,74 @@
    "slug": "rename-sweep-waiver",
    "type": "harness",
    "stage": "checkpoint"
+  },
+  {
+   "id": "T1012",
+   "deps": [
+    "T1005"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "compaction-history-cites",
+   "type": "harness",
+   "stage": "checkpoint"
+  },
+  {
+   "id": "T1013",
+   "deps": [
+    "T1012"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "start-path-trim",
+   "type": "docs",
+   "stage": "checkpoint"
+  },
+  {
+   "id": "T1014",
+   "deps": [
+    "T1012"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "registers-current",
+   "type": "docs",
+   "stage": "checkpoint"
+  },
+  {
+   "id": "T1015",
+   "deps": [
+    "T239",
+    "T761"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "server-route-names",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1017",
+   "deps": [
+    "T1015"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "server-route-names-2",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1016",
+   "deps": [
+    "T1017",
+    "T514"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "generated-maps-settings",
+   "type": "harness",
+   "stage": "6"
   }
  ],
  "owner_waits": [],
@@ -180366,7 +180439,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T04:53:43Z",
+ "updated_at": "2026-12-16T05:47:19Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -180464,7 +180537,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e523b0d79c4d7cf0d492e3492240c06c88200c2e",
+ "runner_sha": "aa4c74e0fe6d6706cbccec5adf6e5cea8d5d0118",
  "starter": "actions",
  "smoke_runs": [
   {
