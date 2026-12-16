@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T03:47:06Z by runner e523b0d79c4d (actions).
+Updated 2026-12-16T03:47:30Z by runner 4e10bc822eba (actions).
 
 **Building: T1008 in progress since 03:30Z; 889 of 992 done; week 90% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 889 of 992 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1008 claimed 03:30Z, lease until 06:46Z
+- **Lane:** lane 1: T1008 claimed 03:30Z, lease until 06:47Z
 - **Week:** 90% used, 14.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:46Z, 0 min before this update
+- **Last run:** 03:47Z, 0 min before this update
 - **Keeper:** last ran 03:46Z, next wake 06:45Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-16T03:47:06Z by runner e523b0d79c4d (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 14 problem(s) on tasks still to run (+103 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+103 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -79,7 +79,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1008 (lease until 2026-12-16T06:46:17Z)
+- T1008 (lease until 2026-12-16T06:47:30Z)
 
 ## Last usage reading
 - {"task": "T1005", "at": "2026-12-16T01:25:32Z", "cache_creation_input_tokens": 71836, "cache_read_input_tokens": 991328, "output_tokens": 12046, "input_tokens": 58}
