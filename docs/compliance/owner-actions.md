@@ -17,7 +17,7 @@
 
 ## P0 — counsel
 
-11. Determine which privacy, breach-notice, messaging and financial-safeguards laws apply in each state Ask Hava will serve; the WISP's section 4a is an AI reading, not a legal finding (OPS-ISMS-01, ISMS-02).
+11. Determine which privacy, breach-notice, messaging and financial-safeguards laws apply in each state Laftly will serve; the WISP's section 4a is an AI reading, not a legal finding (OPS-ISMS-01, ISMS-02).
 12. Review the incident plan's notice steps, deadlines and templates before anyone relies on them (OPS-ISMS-04).
 13. Review texting consent and any outbound message to people who are not yet customers (TECH-11).
 14. Set response deadlines and identity checks for data-access and deletion requests (TECH-19).
