@@ -29107,7 +29107,9 @@
     "T993",
     "T538",
     "T1005",
-    "T1007"
+    "T1007",
+    "T1008",
+    "T1009"
    ],
    "status": "WAITING_FOR_OWNER",
    "attempts": 0,
@@ -168856,6 +168858,29 @@
     "kit/plan.lock",
     "scripts/validate_tasks.py"
    ]
+  },
+  {
+   "id": "T1008",
+   "deps": [
+    "T1005"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "old-brand-rename-tool",
+   "type": "harness",
+   "stage": "checkpoint"
+  },
+  {
+   "id": "T1009",
+   "deps": [
+    "T1005",
+    "T1007"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "rename-sweep-waiver",
+   "type": "harness",
+   "stage": "checkpoint"
   }
  ],
  "owner_waits": [],
@@ -180067,7 +180092,7 @@
    }
   }
  },
- "updated_at": "2026-12-15T23:41:52Z",
+ "updated_at": "2026-12-16T00:22:55Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
