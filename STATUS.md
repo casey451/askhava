@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-16T08:54:11Z by runner eb949874309c (actions).
+Updated 2026-12-16T08:55:28Z by runner 064aec6ed95d (actions).
 
 **Building: T1013 in progress since 08:48Z; 892 of 998 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-16T08:54:11Z by runner eb949874309c (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T1013 claimed 08:48Z, lease until 11:54Z
 - **Week:** 92% used, 10.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:48Z, 5 min before this update
+- **Last run:** 08:55Z, 0 min before this update
 - **Keeper:** last ran 08:48Z, next wake 09:08Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-16T08:54:11Z by runner eb949874309c (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 112 problem(s) on tasks still to run (+988 on DONE tasks); first: T704: stale, differs from the template output
+- Strict plan check red: 7 problem(s) on tasks still to run (+99 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -31,7 +31,6 @@ Updated 2026-12-16T08:54:11Z by runner eb949874309c (actions).
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 5 | 49 min | 20:43Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
 | T1001 | validate_tasks (harness): T1000 joins the before-accounts li | done | 1 | 43 min | 13:13Z |  |
 | T632 | privacy and messaging: a send-time reader of her conversatio | done | 1 | 64 min | 11:19Z |  |
-| T537 | messaging: the owner-reply email notice (D-6594) | done | 1 | 76 min | 08:55Z |  |
 
 ### Plan and harness merges on main
 - none
