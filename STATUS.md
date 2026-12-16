@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T08:33:12Z by runner 9efe1807f7db (actions).
+Updated 2026-12-16T08:34:52Z by runner e9e0790558bd (actions).
 
 **Building: T1014 in progress since 07:59Z; 891 of 998 done; week 91% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 891 of 998 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T1014 claimed 07:59Z, lease until 11:04Z
+- **Lane:** lane 2: T1014 claimed 07:59Z, lease until 11:34Z
 - **Week:** 91% used, 11.6M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:04Z, 28 min before this update
+- **Last run:** 08:33Z, 1 min before this update
 - **Keeper:** last ran 07:51Z, next wake 08:11Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-16T08:33:12Z by runner 9efe1807f7db (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+99 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+100 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -82,7 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T1014 (lease until 2026-12-16T11:04:20Z)
+- lane 2: T1014 (lease until 2026-12-16T11:34:52Z)
 
 ## Last usage reading
 - {"task": "T1009", "at": "2026-12-16T08:32:52Z", "cache_read_input_tokens": 1395137, "output_tokens": 22296, "input_tokens": 87, "cache_creation_input_tokens": 108853}
