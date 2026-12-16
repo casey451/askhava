@@ -24,7 +24,7 @@
 
 | System | Environment | Data classes | Access | Notes |
 |---|---|---|---|---|
-| Build sessions and CI | Build, CI | D13; fake data only | Agents, Actions | No vendor keys in Phase 1 (`docs/architecture.md:370`–`371`) |
+| Build sessions and CI | Build, CI | D13; fake data only | Agents, Actions | No vendor keys in Phase 1 (`docs/architecture/09-environments.md` section 9, the Build and CI rows) |
 | Railway test project (`web`, `worker`, `migrate`, PostgreSQL 16) | Test | Fake data only | Casey sets up; Claude deploys `main` | T135 |
 | Railway live project (same services) | Live | D1 to D12 | Casey only; Claude never holds a hosting key (OPS-022) | Live keys entered by Casey at Gate C |
 | Object storage bucket | Test and live | D2, D7 stream, D11 | App key write-only, prefix-scoped; photo prefix own key (PRIV-029) | One bucket per project (SEC-003) |
