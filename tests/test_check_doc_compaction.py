@@ -1,4 +1,4 @@
-"""Tests for scripts/check_doc_compaction.py (T499; D-3856, D-3892, D-5676, D-6751, D-6770, D-6772, D-7190):
+"""Tests for scripts/check_doc_compaction.py (T499; D-3856, D-3892, D-5676, D-6751, D-6770, D-6772, D-7190, D-7374):
 each builds a throwaway git repository with fake content; every failure case fails, every kept-fact case passes."""
 
 from __future__ import annotations
@@ -117,6 +117,9 @@ CASES = [  # (files at the base, files now, the map, exit code, text the output 
           *[(f"{area}/x.md", 0, "") for area in ("docs/handoff", "docs/audit", "docs/audits", "docs/reviews",
                                                  "docs/archive", "docs/pilot")],
           ("docs/for-casey-review.md", 0, ""), ("docs/PREBUILD.md", 0, ""),
+          ("kit/prompts/T001.md", 0, ""),  # D-7374: generated prompts are not scanned
+          ("kit/promptsx/T001.md", 1, "kit/promptsx/T001.md:1 cites `docs/a.md:1`"),
+          ("kit/prompts.md", 1, "kit/prompts.md:1 cites `docs/a.md:1`"),
           ("docs/spec/x.md", 1, "docs/spec/x.md:1 cites `docs/a.md:1`"),
           ("app/x/NOTES.md", 1, "app/x/NOTES.md:1 cites `docs/a.md:1`"),
           ("kit/tasks.json", 1, "kit/tasks.json:1 cites `docs/a.md:1`"),
