@@ -169395,8 +169395,8 @@
    "deps": [
     "T1012"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "registers-current",
    "type": "docs",
    "stage": "checkpoint",
@@ -169409,10 +169409,6 @@
     7357,
     7358
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-16T07:38:24Z",
@@ -169433,6 +169429,32 @@
      "at": "2026-12-16T07:48:35Z",
      "attempt": 1,
      "note": "T1014 review: map sha for IC-98 wrong, compaction fails; other checks pass"
+    }
+   ],
+   "last_failure": "Reviewer of head 91987572ff762866524a2792e87f3ac70131d821 ended FINDINGS. Finding 1 (blocking): in docs/reviews/doc-maps/T1014.json the new docs/integration-closure.md entry for the IC-98 line has the wrong sha256 (35b1daaff919...); it must be 368e24d695f0d1c3a68412757832df2a058f71e3f3b83d29f4b8fb22b95c215f, target docs/archive/integration-closure-closed.md:97 unchanged. check_doc_compaction.py --ci fails with \"entry 35b1daaff919 names a line that was not removed\" and \"removed 1x, targeted 0x: IC-98\". Reviewer verified the one-line sha change makes compaction print ok. Reviewer 1 findings (IC-98 closed, R-38 note) are fixed in content; check_code_docs and pii_scan clean.",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-sonnet-5-5",
+     "model_evidence_count": 113,
+     "head_sha": "91987572ff762866524a2792e87f3ac70131d821",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-16T07:31:50Z",
+     "ended_at": "2026-12-16T07:49:18Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 3605360,
+       "turns": 64
+      },
+      "reviewer": {
+       "tokens": 2010381,
+       "turns": 50
+      }
+     }
     }
    ],
    "wip": {
@@ -169516,12 +169538,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T1012",
-   "at": "2026-12-16T07:06:12Z",
-   "cache_creation_input_tokens": 75830,
-   "input_tokens": 53,
-   "output_tokens": 13296,
-   "cache_read_input_tokens": 774195
+   "task": "T1014",
+   "at": "2026-12-16T07:49:18Z",
+   "input_tokens": 218,
+   "cache_read_input_tokens": 5356910,
+   "output_tokens": 57919,
+   "cache_creation_input_tokens": 200694
   },
   "source": "session_reading 2026-12-16T07:16:21Z (week)",
   "by_task": {
@@ -180717,17 +180739,27 @@
    },
    "T1014": {
     "estimated_bytes": 150924,
-    "estimated_tokens": 177070
+    "estimated_tokens": 177070,
+    "usage_counting": "message_id",
+    "input_tokens": 218,
+    "cache_read_input_tokens": 5356910,
+    "output_tokens": 57919,
+    "cache_creation_input_tokens": 200694,
+    "worker_tokens": 3605360,
+    "worker_turns": 64,
+    "reviewer_tokens": 2010381,
+    "reviewer_turns": 50,
+    "last_model": "claude-sonnet-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-16T04:50:45Z",
-    "tokens": 776751
+    "tokens": 1571273
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 49958288
+    "tokens": 50752810
    }
   },
   "session_reading": {
@@ -180738,7 +180770,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T07:50:29Z",
+ "updated_at": "2026-12-16T07:50:41Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -180836,7 +180868,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "5e3c659bd6845164de81567deaabb322d1728bfa",
+ "runner_sha": "91987572ff762866524a2792e87f3ac70131d821",
  "starter": "actions",
  "smoke_runs": [
   {

@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-16T07:50:29Z by runner 5e3c659bd684 (actions).
+Updated 2026-12-16T07:50:41Z by runner 91987572ff76 (actions).
 
 **Building: T1009 in progress since 07:31Z; 891 of 998 done; week 91% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 891 of 998 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1009 claimed 07:31Z, lease until 10:40Z; lane 2: T1014 claimed 07:31Z, lease until 10:48Z
+- **Lane:** lane 1: T1009 claimed 07:31Z, lease until 10:40Z
 - **Week:** 91% used, 11.6M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 07:50Z, 0 min before this update
 - **Keeper:** last ran 07:50Z, next wake 10:43Z
@@ -16,11 +16,12 @@ Updated 2026-12-16T07:50:29Z by runner 5e3c659bd684 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+99 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+100 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1014 | Governed registers brought current: integration closure, ris | QUEUED | 1 | 17 min | 07:49Z | Reviewer of head 91987572ff762866524a2792e87f3ac70131d821 ended FINDINGS. Finding 1 (blocking): in docs/reviews/doc-maps |
 | T1012 | check_doc_compaction (harness): citations in history files n | done | 1 | 31 min | 07:06Z |  |
 | T1008 | old-name rename tool (harness): a deterministic tool that sw | done | 1 | 80 min | 04:50Z |  |
 | T1005 | runner (harness): the pre-session smoke cap rises from 35 to | done | 1 | 39 min | 01:25Z |  |
@@ -80,7 +81,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T1009 (lease until 2026-12-16T10:40:40Z)
-- lane 2: T1014 (lease until 2026-12-16T10:48:35Z)
 
 ## Last usage reading
-- {"task": "T1012", "at": "2026-12-16T07:06:12Z", "cache_creation_input_tokens": 75830, "input_tokens": 53, "output_tokens": 13296, "cache_read_input_tokens": 774195}
+- {"task": "T1014", "at": "2026-12-16T07:49:18Z", "input_tokens": 218, "cache_read_input_tokens": 5356910, "output_tokens": 57919, "cache_creation_input_tokens": 200694}
