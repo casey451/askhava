@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-16T12:38:54Z by runner 87ae14c45759 (actions).
+Updated 2026-12-16T12:39:11Z by runner 87ae14c45759 (actions).
 
-**Building: T1018 in progress since 11:35Z; 894 of 999 done; week 93% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 12:38Z; 894 of 999 done; week 93% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 894 of 999 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T1018 claimed 11:35Z, lease until 15:10Z
+- **Lane:** idle since 12:38Z (no task in progress)
 - **Week:** 93% used, 8.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 12:10Z, 28 min before this update
 - **Keeper:** last ran 11:48Z, next wake 14:49Z
@@ -21,7 +21,8 @@ Updated 2026-12-16T12:38:54Z by runner 87ae14c45759 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1018 | runner (harness): an owner answer cannot clear a gate whose  | QUEUED | 2 | 23 min | 11:26Z | runner smoke red on 2a5c8d334388 (bash scripts/smoke.sh, D-3530): / .................................................... |
+| T1018 | runner (harness): an owner answer cannot clear a gate whose  | MERGE_PENDING | 3 | 63 min | 12:38Z | runner smoke red on 2a5c8d334388 (bash scripts/smoke.sh, D-3530): / .................................................... |
+| T1018 | runner (harness): an owner answer cannot clear a gate whose  | QUEUED | 2 | 23 min | 11:26Z |  |
 | T1013 | Start-path documents trimmed: constitution, sources, brief,  | done | 3 | 54 min | 11:19Z | Reviewer 2 on head e815793ed10bd0f82cbe4fc05beef25b774dc189: FINDINGS. Both reviewer-1 findings fixed (brief lines 214/2 |
 | T1013 | Start-path documents trimmed: constitution, sources, brief,  | QUEUED | 2 | 33 min | 10:13Z |  |
 | T1018 | runner (harness): an owner answer cannot clear a gate whose  | BLOCKED | 1 | 18 min | 10:12Z |  |
@@ -86,7 +87,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T1018 (lease until 2026-12-16T15:10:08Z)
 
 ## Last usage reading
-- {"task": "T1018", "at": "2026-12-16T11:26:05Z", "cache_creation_input_tokens": 91196, "input_tokens": 70, "cache_read_input_tokens": 1407359, "output_tokens": 24443}
+- {"task": "T1018", "at": "2026-12-16T12:38:52Z", "input_tokens": 71, "output_tokens": 22424, "cache_read_input_tokens": 1467228, "cache_creation_input_tokens": 81763}
