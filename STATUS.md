@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T06:35:12Z by runner c87719117c31 (actions).
+Updated 2026-12-16T06:36:09Z by runner 58123b6de25d (actions).
 
-**Building: T1012 in progress since 06:34Z; 890 of 998 done; week 90% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T1012 in progress since 06:34Z; 890 of 998 done; week 91% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 890 of 998 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 2: T1012 claimed 06:34Z, lease until 09:34Z
-- **Week:** 90% used, 14.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:27Z, 7 min before this update
+- **Week:** 91% used, 14.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 06:35Z, 0 min before this update
 - **Keeper:** last ran 05:48Z, next wake 11:28Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-16T06:35:12Z by runner c87719117c31 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+98 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+100 on DONE tasks); first: T507: stored context_pct 40% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -35,7 +35,7 @@ Updated 2026-12-16T06:35:12Z by runner c87719117c31 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 731 · unstarted 5
-**Tasks merged (throughput only):** 890 of 998
+**Tasks merged (throughput only):** 890 of 992
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
