@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-16T09:54:28Z by runner b81cf87e3484 (actions).
+Updated 2026-12-16T09:54:54Z by runner b81cf87e3484 (actions).
 
 **Building: T1013 in progress since 09:39Z; 893 of 999 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -82,7 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1013 (lease until 2026-12-16T12:54:28Z)
+- T1013 (lease until 2026-12-16T12:54:54Z)
 - lane 2: T1018 (lease until 2026-12-16T12:53:34Z)
 
 ## Last usage reading
