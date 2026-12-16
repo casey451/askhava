@@ -14,12 +14,12 @@ The principles every task in this build must follow. Written in kit step K1 (`BU
 4. **Then the twin and its review tests**, stale on brand, trades and fees until build Stage 1. (`docs/sources.md:31`)
 5. **Then everything else** (prototype, business and design docs, reviews, legal record, history, build plan). (`docs/sources.md:32`)
 6. **When BUILD_BRIEF.md and the changes file conflict:** the changes file wins on *what*, BUILD_BRIEF.md wins on *how*; Claude decides, logs both lines and the choice, and does not stop. (`BUILD_BRIEF.md:7`, `BUILD_BRIEF.md:539`)
-   - Note: `docs/sources.md:29` says "stop and ask Casey" for this case. BUILD_BRIEF.md §16 is Casey's later standing instruction and overrides older text on questions (`BUILD_BRIEF.md:533`), and BUILD_BRIEF.md outranks `docs/sources.md` under rule zero. Follow §16: decide and log.
+   - Note: `docs/sources.md:29` once said "stop and ask Casey" here; it now says decide, log and keep going (D-479), as BUILD_BRIEF.md §16 does (`BUILD_BRIEF.md:533`), and under rule zero the brief's §16 wins anyway.
 7. **Open questions** are decided by the order of authority (changes file, then v9.3, then other sources). Where all are silent, pick the option that is legally safest, then simplest to change later, then smallest in scope, and never one that breaks §2 of the brief. (`BUILD_BRIEF.md:537`)
 
 ## 2. Superseded rules (never build the old value)
 
-The full table is `docs/sources.md:38`–`docs/sources.md:53`. The ones most likely to leak back in:
+The full table is `docs/sources.md:38`–`docs/sources.md:53`; rows set by a later decision are under its "Superseded by decision". The ones most likely to leak back in:
 
 | Old value | Authoritative value | Source |
 |---|---|---|
@@ -34,15 +34,6 @@ The full table is `docs/sources.md:38`–`docs/sources.md:53`. The ones most lik
 | "Every quote shown, never ranked"; "Insurance on file: Yes/No"; "skip tenant requests"; "cancel" closes a job | Section 7 wording and rules of the changes file | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:15` |
 | No homeowner details to any AI | Zero-retention AI allowed **after** a plain-code scrub | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:18` |
 | Profit goal per month | $20k–$50k **per year** | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:57` |
-| Build in test mode alongside the hand-run test (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:70`) | The 4 to 6 week hand-run test (`docs/pilot/hand-run-test.md`) comes before Casey replies `approved to build` at Gate P; no new requirements until the re-plan pass after it | D-455, `docs/decisions.md:619` |
-| Six launch-open pilot trades (D-418) | Every enabled category is launch-open; a category takes requests at 2 or more active businesses | D-459, `docs/decisions.md:623` |
-| Price lock 12 months for early joiners (D-197), then 6 months (D-465) | **No early-joiner price lock**: every business pays the published fee by job size in effect at the pick (FEE-040 withdrawn) | D-1494, `docs/decisions.md:1102` |
-| v9.3 host Render by default (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:66`) | Railway Pro if its Backups tab shows point-in-time recovery, otherwise Render | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:72` |
-| v9.3 backup person (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:429`, `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:464`, `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:704`) | None for now; safe mode after 24 hours without Casey | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:73` |
-| v9.3: describe the model to Twilio support before registering (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:253`, `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:696`) | Superseded: Casey sends the written eligibility question first, and registers only after Twilio's answer and once the full site is live (TERMS-014, D-305, D-477) | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:160`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:173` |
-| "Insurance on file: Yes/No" (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:48`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:64`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:144`) | "Insurance (business-reported): Yes/No" | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:190`; `BUILD_BRIEF.md:452` |
-| Gate A owner approval (`sources/02_build_plan/Kit_Plan_Before_Coding.md:39`) and owner approvals of K2b and K3 | Gate A removed; K2b and K3 decided by Claude and logged | `BUILD_BRIEF.md:533`, `BUILD_BRIEF.md:538` |
-| Required checks `ci`, `twin`, `security`, `a11y` | `Ci`, `Twin`, `Ally` (security runs inside `Ci`) — a *how* item, so the brief wins | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:296`; `BUILD_BRIEF.md:259` |
 
 ## 3. Casey's guardrails (the rules that can't bend)
 
@@ -96,29 +87,29 @@ The full table is `docs/sources.md:38`–`docs/sources.md:53`. The ones most lik
 - **Blocking is narrow:** a `BLOCKED` task holds only its dependents. (`BUILD_BRIEF.md:234`)
 - **Usage limits:** wait for the reset; never pay per use. (`BUILD_BRIEF.md:509`; `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:71`)
 
-## 6. Legal gate and licensing
+## 6. Legal gate and licensing (detail: docs/spec/licensing.md, fees.md, terms.md, wording.md)
 
 **The legal gate.** Every item in changes-file §7 is built in; items marked **gate** must also be cleared before any business signs, any live charge or any real homeowner request. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:155`) Every item in changes-file §3, §7 and §7.1 is required. (`BUILD_BRIEF.md:431`)
 
 Gate items and other pre-launch requirements:
-- **Business consent:** sign-up checkbox with written E-SIGN consent to job-card emails (and texts only while business texting is on, TXT-035); no consent to automated calls is asked for, because Laftly never calls businesses (D-344, D-477); version and timestamp stored. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:181`)
+- **Business consent:** sign-up checkbox with written E-SIGN consent to job-card emails (texts only while business texting is on, TXT-035); no automated-call consent is asked for, as Laftly never calls businesses (D-344, D-477); version and timestamp stored. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:181`)
 - **Business setup:** LLC via a commercial registered agent with a Maricopa County address; Lake Havasu City business license (home-occupation if run from home; never publish the home address); USPTO search for "Laftly" in Classes 35 and 42 (D-3347) before brand spending. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:226`–`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:229`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:254`)
 - **Recruiting:** mostly self-serve from hand-written, disclosed Facebook group posts; a few visits; never texts or calls (BIZ-048, D-456, `docs/decisions.md:620`). D-181's in-person launch-week sign-ups are superseded.
-- **Insurance:** later, after the business is fully working (Casey, D-426, `docs/decisions.md:575`); the changes file's "before Gate C" line (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:247`) is superseded by that decision.
-- **Sales tax:** fees are tax-included; an 8.6% set-aside until an ADOR private taxpayer ruling is filed, requested after the LLC exists; no TPT license taken only "in case" (D-444, `docs/decisions.md:598`). This supersedes the changes file's TPT-license line (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:248`).
+- **Insurance:** later, after the business is fully working (Casey, D-426, `docs/decisions.md:575`), superseding the changes file's "before Gate C" line (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:247`).
+- **Sales tax:** fees are tax-included; an 8.6% set-aside until an ADOR private taxpayer ruling is filed, requested after the LLC exists; no TPT license taken only "in case" (D-444, `docs/decisions.md:598`), superseding the changes file's TPT-license line (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:248`).
 - **Before launch:** read the ROC website terms; file a commercial-purpose statement if required. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:250`)
 
 **Not a contractor.** Laftly never prices, bids, negotiates, schedules, supervises or guarantees work; refusals are worded as eligibility rules. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:237`)
 
 **License rules (per category).**
-- Each category stores its license rule: none (city license list plus identity chain), ROC class, or other state agency. Adding a category is a settings change. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:35`–`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:39`)
+- Each category stores its license rule: none (city license list plus identity chain), ROC class, or other state agency; adding a category is a settings change. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:35`–`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:39`)
 - ROC classes are checked from the ROC's daily lists plus a live lookup at each pick. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:38`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:65`)
 - ROC and city lists are for verification only, never recruiting. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:250`)
-- License class comes from the state record at sign-up, never typed by the business, except a pest-management license, which the business attests with its number (LIC-047, D-417, D-477). (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:115`)
+- License class comes from the state record at sign-up, never typed by the business, except a pest-management license the business attests with its number (LIC-047, D-417, D-477). (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:115`)
 - Eligibility is re-checked at the pick and again at Confirm. (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:222`)
 - A misread license page never changes a verified status; lookups never guess. (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:130`, `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:194`)
-- A category that isn't confirmed stays switched off; the AI never guesses. (`sources/02_build_plan/Build_Plan.md:34`)
-- Owner approval never activates a business on its own; the identity code is still required, and unlicensed businesses also need a city-license-list name match. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:115`)
+- A category not confirmed stays switched off; the AI never guesses. (`sources/02_build_plan/Build_Plan.md:34`)
+- Owner approval never activates a business alone: the identity code is still required, and an unlicensed business also needs a city-license-list name match. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:115`)
 
 **Routing that is fixed by law** (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:203`–`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:208`):
 - pest control and pre-emergent or advertised weed control only to AZ Dept of Agriculture licensees; pest control is **never advertised** (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:239`);
@@ -130,7 +121,7 @@ Gate items and other pre-launch requirements:
 
 **Handyman** (A.R.S. 32-1121): quotes under $1,000 total, no permit, no job splitting (the handyman's own promise; the platform runs no cross-job check, D-2407); gas, hardwired smoke alarms and fire sprinklers never handyman work; permit-type jobs never sent to handymen; every card shows "Not a licensed contractor. Only for jobs under $1,000 total with no permit."; the cap applies only to construction-type work. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:40`–`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:45`) Handymen certify each quote as the full-job price (LIC-025). (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:208`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:241`)
 
-**Fees.** A fixed, published **introduction fee by job size**, never a percentage, never called a commission; charged at confirmation, not adjusted to the final bill; fallback is a flat-fee-per-job-type switch. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:238`; `BUILD_BRIEF.md:455`)
+**Fees.** A fixed, published **introduction fee by job size**: never a percentage, never called a commission, charged at confirmation, not adjusted to the final bill; fallback is a flat-fee-per-job-type switch. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:238`; `BUILD_BRIEF.md:455`)
 
 **Terms.** Homeowners must be 18 or older; no arbitration clause and no class waiver; acceptance at the pick only ("By picking, you agree to the Terms"), logged with time, terms version and request ID; texting in is the opt-in to texts, and no reply OK is asked for (Casey's decision D-419 and D-420 replace the source's "Reply OK" step). (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:213`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:244`) Business terms state refund triggers exactly as coded (a test checks they match), non-discrimination, and the card authorization. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:212`; `BUILD_BRIEF.md:465`)
 
@@ -148,30 +139,30 @@ Gate items and other pre-launch requirements:
 - Terms include the independent-business statement and a warranty disclaimer, and limit liability to $100 for homeowners (TERMS-004, D-375, D-477). (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:247`)
 - A receipt is emailed for every charge, and the charge description names the request number. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:252`)
 
-## 7. Privacy
+## 7. Privacy (detail: docs/spec/privacy.md, ai.md)
 
 1. **Fake data only** in the build: no real names, phones, addresses or photos in code, tests or logs; a scanner fails the build on real-looking personal data or keys. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:263`; `sources/02_build_plan/Build_Plan.md:36`; environments `BUILD_BRIEF.md:516`–`BUILD_BRIEF.md:518`)
 2. **AI and homeowner details:** allowed only to the Claude API (Haiku 5.5): under the zero-retention agreement once signed, and before that only on scrubbed text under the provider's recorded API terms, with the owner's switch and the privacy policy updated (AI-008, D-412, confirmed D-418). A plain-code scrubber runs before **every** AI call (names after "this is / my name is", street-number patterns, 7+ digit runs, emails); the final text gate still runs on every card. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:58`)
 3. **Until the zero-retention agreement is signed:** photos go on job cards only after metadata stripping and Ask Hava's own on-server check, and are never sent to any AI (D-432, `docs/decisions.md:586`, which supersedes `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:58` and `BUILD_BRIEF.md:340` on photos), and, unless the D-412 switch is on, the app uses plain-code scrubbing, keyword rules and the question bank only (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:298`; D-412).
-4. The build's Claude plan and the app's zero-retention Console organization stay separate accounts. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:307`)
+4. The build's Claude plan and the app's zero-retention Console organization are separate accounts. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:307`)
 5. The `ai` module never sees unscrubbed text. (`BUILD_BRIEF.md:133`)
 6. The weekly AI summary takes counts only, never free text. (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:294`)
 7. **Contact vault:** no homeowner contact detail leaves the vault except on a confirmed, paid pick. (`BUILD_BRIEF.md:151`) Details are released only after Stripe confirms payment (or a $0 fee decision is recorded: a free first win, a repeat customer under FEE-013 or a fee-free job type under FEE-045, D-477), and the homeowner's phone number is never given to the business. (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:218`–`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:225`)
 8. **Privacy policy** must include the no-sharing statement, the CalOPPA plus CTIA contents, and the AI zero-retention disclosure; it never says numbers or opt-ins are shared, sold or transferred. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:180`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:214`–`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:221`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:176`)
 9. **Photos:** location data stripped; optional; "avoid photos of people"; not sent to the AI unless needed. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:222`)
 10. Never collect SSNs, driver's licenses or tax ID images. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:223`; `BUILD_BRIEF.md:361`)
-11. Retention defaults and logging rules are in §10 below (`BUILD_BRIEF.md:350`–`BUILD_BRIEF.md:359`, `BUILD_BRIEF.md:373`).
+11. Retention and logging rules: §10 (`BUILD_BRIEF.md:350`–`BUILD_BRIEF.md:359`, `BUILD_BRIEF.md:373`).
 
-## 8. Texting
+## 8. Texting (detail: docs/spec/consent.md, messaging.md, quiet-hours.md)
 
 **Consent**
 - The full consent text is the first message to any new number, on every path; the only exceptions are the safety text (D-008), the business sign-up reply (D-132) and the bare-HELP reply (D-131). (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:113`; `BUILD_BRIEF.md:445`)
-- Superseded: the first text carries no fee line (CON-003, D-419, D-477); the fee line is in the first-quote text and on the quote page. The old rule was: the first text also says the business you pick pays a small fee. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:81`) Since fix round 12 the wording is "a set fee of $25 to $199, by quote size", never "small fee" (CON-003, D-371, `docs/decisions.md:501`).
+- Superseded: the first text carries no fee line (CON-003, D-419, D-477); the fee line is in the first-quote text and on the quote page. The old rule: the first text also says the business you pick pays a small fee. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:81`) Since fix round 12 the wording is "a set fee of $25 to $199, by quote size", never "small fee" (CON-003, D-371, `docs/decisions.md:501`).
 - Emergencies: the safety text goes **before** the consent text. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:86`) A plain keyword list runs before the AI at intake, on every message. (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:290`)
-- Only people who contacted us or signed up are texted; never tenants or on-site contacts. (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:258`)
+- Only people who contacted us or signed up get texts; never tenants or on-site contacts. (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:258`)
 - Business consent by sign-up checkbox (E-SIGN) with version and timestamp. (`BUILD_BRIEF.md:448`)
-- Homeowner texts are purely about their request: no promotions, no cross-selling. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:181`; `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:262`)
-- Consent, opt-in wording version, STOP/HELP/START events and message logs kept 5 years after the last message to a number. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:183`; `BUILD_BRIEF.md:447`)
+- Homeowner texts are only about their request: no promotions, no cross-selling. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:181`; `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:262`)
+- Consent, opt-in wording version, STOP/HELP/START events and message logs: kept 5 years after the last message to a number. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:183`; `BUILD_BRIEF.md:447`)
 
 **Opt-out**
 - A text that is only *stop, stopall, quit, end, revoke, opt out, optout, cancel* or *unsubscribe* (any case, D-477), or Spanish *parar, alto, cancelar, baja*, opts out of all texts; honored at once; the reply says "To use Laftly again, text START." (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:158`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:114`; `BUILD_BRIEF.md:443`)
@@ -182,37 +173,37 @@ Gate items and other pre-launch requirements:
 
 **Quiet hours**
 - No non-urgent texts outside 8 a.m.–8 p.m. in the **stricter** of Arizona time and the recipient's area-code zone (urgent safety texts excepted). (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:184`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:121`; `BUILD_BRIEF.md:446`) The v9.3 9 p.m. start is superseded.
-- Other night exceptions from v9.3 still apply where the changes file is silent: STOP and HELP replies, pick codes, and direct replies within 15 minutes of the person's own text. (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:264`) Retries follow the same rules. (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:200`)
-- Texts held overnight are dropped if the job closed, except the text that announces the close itself, sent at the next allowed window (QH-007, D-461). (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:212`)
+- Other v9.3 night exceptions still apply where the changes file is silent: STOP and HELP replies, pick codes, and direct replies within 15 minutes of the person's own text. (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:264`) Retries follow the same rules. (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:200`)
+- Texts held overnight are dropped if the job closed, except the text announcing the close, sent at the next allowed window (QH-007, D-461). (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:212`)
 
 **Registration and content**
 - Register the Twilio campaign only when the full site is live; never use "leads," "lead generation," "referral network," "marketplace of providers" or "connect you with"; sample messages are real Laftly texts. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:173`–`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:175`)
 - Never a second number to get around a suspension; fallback is the status banner, web chat and email (web-and-email mode behind a switch). (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:267`; `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:75`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:177`)
 - Links inside texts stay on laftly.com; never a public link shortener. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:29`; `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:263`)
-- Homeowner job descriptions are screened for carrier-restricted content before going on a card. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:185`)
-- No voice call is ever placed to a business (BIZ-046): identity codes go by text to a record phone that gets texts, by email to the record address or by letter; the source line's identity voice call is superseded (D-344, D-366). (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:182`)
+- Homeowner job descriptions are screened for carrier-restricted content before a card. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:185`)
+- No voice call is ever placed to a business (BIZ-046): identity codes go by text to a record phone that gets texts, by email to the record address or by letter; the source's identity voice call is superseded (D-344, D-366). (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:182`)
 - Every text kind has a Spanish template. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:88`; `BUILD_BRIEF.md:416`)
 - Plain words, no meaning carried only by emoji, full links. (`BUILD_BRIEF.md:415`)
 
-## 9. Security (OWASP ASVS Level 2)
+## 9. Security (OWASP ASVS Level 2; detail: BUILD_BRIEF.md §8, docs/spec/security.md)
 
 Full list in `BUILD_BRIEF.md:293`–`BUILD_BRIEF.md:382`. The non-negotiables:
 - Deny rules cover live key patterns, Railway deploys, force pushes and pushes to `main`, reading `.env*`, `curl` to live vendor hosts with credentials, and deleting `claude/kit-state`. (`BUILD_BRIEF.md:300`–`BUILD_BRIEF.md:306`)
 - gitleaks and the PII scanner run on every PR; any hit fails the build. (`BUILD_BRIEF.md:298`)
-- Test and live are separate Railway projects with separate keys, data, webhooks and numbers; live auto-deploy off. (`BUILD_BRIEF.md:299`) The app refuses to start if a live key appears in a test environment, or the reverse. (`BUILD_BRIEF.md:521`)
+- Test and live are separate Railway projects (own keys, data, webhooks, numbers); live auto-deploy off. (`BUILD_BRIEF.md:299`) The app refuses to start on a live key in a test environment, or the reverse. (`BUILD_BRIEF.md:521`)
 - Homeowner quote page: unguessable 128-bit token, no contact details, pick only with a Twilio Verify code (6 digits, 10 minutes, 5 tries then cooldown); tokens die 30 days after close. (`BUILD_BRIEF.md:309`–`BUILD_BRIEF.md:314`)
-- Business portal: single-use 15-minute email link plus a code on a new device, by SMS or, for a person with no phone that gets texts, by email (SEC-004). Owner portal: argon2id plus passkey or TOTP, no email-only recovery. (`BUILD_BRIEF.md:315`–`BUILD_BRIEF.md:317`)
+- Business portal: single-use 15-minute email link plus a code on a new device, by SMS or, for a person with no phone that gets texts, by email (SEC-004). Owner portal: argon2id plus passkey or TOTP; no email-only recovery. (`BUILD_BRIEF.md:315`–`BUILD_BRIEF.md:317`)
 - Cookies `Secure`, `HttpOnly`, `SameSite=Lax`; CSRF on every form. (`BUILD_BRIEF.md:318`)
 - Every input parsed by serde into a typed struct; Askama autoescape always on; strict headers (CSP without inline script, HSTS, `frame-ancestors 'none'`, etc.); no trackers; self-hosted fonts; rate limits. (`BUILD_BRIEF.md:321`–`BUILD_BRIEF.md:331`)
 - Webhooks: signature-verified (Stripe 5-minute tolerance), idempotent by event ID, unverified calls get 403 and are logged. (`BUILD_BRIEF.md:332`–`BUILD_BRIEF.md:335`)
 - AI: scrubbed text in, schema-validated fields out, no tools, nothing it says is executed, can't add claims; prompt-injection tests must not change routing, fees or disclosures. (`BUILD_BRIEF.md:343`–`BUILD_BRIEF.md:345`; `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:192`, `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:296`) The quote card shows the business's own wording beside any AI summary. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:200`)
 - Vault: AES-GCM field-level encryption, key separate from DB credentials; encrypted backups; vault access audit-logged. (`BUILD_BRIEF.md:348`–`BUILD_BRIEF.md:349`)
 - Card data never touches our servers (PCI SAQ A). (`BUILD_BRIEF.md:363`)
-- Supply chain: committed `Cargo.lock` and `package-lock.json`, cargo-audit, cargo-deny and npm audit on every PR, Dependabot, base image pinned by digest. (`BUILD_BRIEF.md:365`–`BUILD_BRIEF.md:369`) New libraries need a `docs/decisions.md` entry with purpose, license and a cargo-audit (or npm audit) result, and must pass cargo-deny. (`BUILD_BRIEF.md:122`)
-- Sentry `send_default_pii=False` plus scrubber; logs carry request IDs, never phone numbers; incident runbook includes Arizona's 45-day breach notice (A.R.S. 18-552); safe mode after 24 hours without acknowledgement of a High alert; what it pauses is narrowed to charges and releases by D-133, following the changes file's "pauses risky actions" (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:73`). (`BUILD_BRIEF.md:372`–`BUILD_BRIEF.md:375`)
+- Supply chain: committed `Cargo.lock` and `package-lock.json`; cargo-audit, cargo-deny and npm audit on every PR; Dependabot; base image pinned by digest. (`BUILD_BRIEF.md:365`–`BUILD_BRIEF.md:369`) A new library needs a `docs/decisions.md` entry (purpose, license, cargo-audit or npm audit result) and must pass cargo-deny. (`BUILD_BRIEF.md:122`)
+- Sentry `send_default_pii=False` plus scrubber; logs carry request IDs, never phone numbers; incident runbook has Arizona's 45-day breach notice (A.R.S. 18-552); safe mode after 24 hours without acknowledgement of a High alert, pausing only charges and releases (D-133, narrowing the changes file's "pauses risky actions", `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:73`). (`BUILD_BRIEF.md:372`–`BUILD_BRIEF.md:375`)
 - Architecture invariants: idempotency key on every outside action; audit row on every state change; money moves only through `payments` and the ledger reconciles to Stripe. (`BUILD_BRIEF.md:148`–`BUILD_BRIEF.md:152`)
 
-## 10. Retention (decided defaults)
+## 10. Retention (decided defaults; owner: BUILD_BRIEF.md §8, PRIV-007)
 
 | Data | Kept for | Source |
 |---|---|---|
@@ -223,18 +214,18 @@ Full list in `BUILD_BRIEF.md:293`–`BUILD_BRIEF.md:382`. The non-negotiables:
 | Photos | Deleted 30 days after the job closes | `BUILD_BRIEF.md:358` |
 | Audit log | 7 years | `BUILD_BRIEF.md:359` |
 
-## 11. Accessibility (WCAG 2.2 Level AA)
+## 11. Accessibility (WCAG 2.2 Level AA; detail: BUILD_BRIEF.md §9, docs/spec/accessibility.md)
 
 Full list in `BUILD_BRIEF.md:384`–`BUILD_BRIEF.md:427`; target also in `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:151`. The non-negotiables:
 - Semantic HTML first, ARIA only where needed; one `h1`, landmarks, skip link; `lang` on every page and inline passage. (`BUILD_BRIEF.md:387`–`BUILD_BRIEF.md:388`)
 - Full keyboard use, visible unobscured focus (2.4.11), no traps; targets at least 24×24 px (2.5.8); no dragging. (`BUILD_BRIEF.md:389`–`BUILD_BRIEF.md:390`)
 - Contrast 4.5:1 text, 3:1 large text and UI; reflow at 320px and 400% zoom; wide tables scroll in a labeled focusable region; text spacing overridable; reduced motion honored. (`BUILD_BRIEF.md:391`–`BUILD_BRIEF.md:393`; revision note `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:148`)
 - Forms: visible labels, instructions first, errors in text with a linked summary, no re-asking (3.3.7), no memory or puzzle tests and paste/autofill work (3.3.8). (`BUILD_BRIEF.md:394`–`BUILD_BRIEF.md:399`)
-- Time limits only where security needs them, each warns and offers a one-step extend, input kept; quote windows shown as plain text, not countdowns. (`BUILD_BRIEF.md:401`–`BUILD_BRIEF.md:405`)
+- Time limits only where security needs them, each warning with a one-step extend and input kept; quote windows shown as plain text, not countdowns. (`BUILD_BRIEF.md:401`–`BUILD_BRIEF.md:405`)
 - Review step with "Go back" before the homeowner's pick and the business's confirm-to-pay (3.3.4). (`BUILD_BRIEF.md:406`)
 - Deaf and hard-of-hearing contact choice at the pick (masked call works with 711 relay, or email); no phone number ever shared. (`BUILD_BRIEF.md:407`–`BUILD_BRIEF.md:410`)
 - Consistent help (3.2.6); `aria-live` polite for new quotes; `role="status"`/`role="alert"` used appropriately. (`BUILD_BRIEF.md:400`, `BUILD_BRIEF.md:411`–`BUILD_BRIEF.md:412`)
-- Emails: real text, plain-text version, meaningful link text. Accessibility statement with a contact usually answered within 2 days (A11Y-020). (`BUILD_BRIEF.md:419`–`BUILD_BRIEF.md:421`)
+- Emails: real text, a plain-text version, meaningful link text. Accessibility statement with a contact usually answered within 2 days (A11Y-020). (`BUILD_BRIEF.md:419`–`BUILD_BRIEF.md:421`)
 - axe-core on every page and state at 320, 768 and 1280px; any violation fails `Ally`; keyboard-only Playwright journeys; Stripe's frame and VoiceOver checked by hand at Gate B. (`BUILD_BRIEF.md:424`–`BUILD_BRIEF.md:427`)
 
 ## 12. Quality rules (no AI-made mess)
