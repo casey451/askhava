@@ -3,8 +3,8 @@
 
 The brand is Laftly (app/core/data/brand.json). Customer-visible text already takes it from the brand
 file and tests/docs/test_brand_literals.py guards that. This script finds everything else: prose
-that still says the old name, the internal `askhava` identifiers that D-3347 kept for the build, and
-files that keep the old name on purpose. docs/reviews/old-brand-switch-plan.md says how each kind is
+that still says the old name, the internal `askhava` identifiers that D-7316 renames before T127,
+the external names that stay Casey's steps, and files that keep the old name on purpose. docs/reviews/old-brand-switch-plan.md says how each kind is
 switched before launch.
 
 Usage (standard library only, run from anywhere):
@@ -12,6 +12,7 @@ Usage (standard library only, run from anywhere):
     python3 tests/docs/old_brand_inventory.py --stdout             # print it instead
     python3 tests/docs/old_brand_inventory.py --write-baseline F   # save the counts to F (JSON)
     python3 tests/docs/old_brand_inventory.py --check F            # report growth against F, exit 1 if any
+    python3 tests/docs/old_brand_inventory.py --zero               # exit 1 if a rename form is left outside KEPT
 
 It reads only files tracked by git. It prints counts and file names, never the matched lines.
 """
@@ -29,28 +30,42 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REPORT = Path("docs/reviews/old-brand-inventory.md")
 
+# The external names that stay Casey's steps (switch plan step 5): the GitHub repository
+# casey451/askhava, its URLs and the repo named alone, the routine "Ask Hava build runner", the cloud
+# environment ask-hava-build, and Casey's other, older askhava project. scripts/old_brand_rename.py
+# never rewrites a span this matches.
+EXTERNAL = re.compile(
+    r"casey451/askhava\b|\bAsk Hava build runner\b|\bask-hava-build\b|`askhava`|\*\*askhava\*\*"
+    r"|\bold askhava\b")
+# "Hava" on its own is never rewritten, only reported (WEB-025, brand.json forbidden_alone).
+HAVA_ALONE = re.compile(r"(?<![Aa]sk )(?<!ask-)\b(?:Hava|HAVA)\b")
+
 # Each form: (name, pattern, tag). The order matters: a span is counted by the first form that matches it.
+# `rename` forms are what scripts/old_brand_rename.py rewrites and --zero holds at zero outside KEPT;
+# `needs care` forms are left for a person (D-7316).
 FORMS: list[tuple[str, re.Pattern[str], str]] = [
+    ("external name", EXTERNAL, "needs care"),
     ("domain askhava.com", re.compile(r"askhava\.com", re.I), "rename"),
     ("fake domain askhava.test/.example", re.compile(r"\baskhava\.(?:test|example)\b", re.I), "rename"),
     ("prose Ask Hava", re.compile(r"\b[Aa]sk [Hh]ava\b|\bASK HAVA\b|\bAskHava\b"), "rename"),
-    ("name ask-hava-*", re.compile(r"\bask-hava\b", re.I), "needs care"),
-    ("name ask_hava_*", re.compile(r"ask_hava", re.I), "needs care"),
-    ("prose Hava alone", re.compile(r"(?<![Aa]sk )(?<!ask-)\b(?:Hava|HAVA)\b"), "rename"),
-    ("env var ASKHAVA_*", re.compile(r"\bASKHAVA_[A-Z0-9_]*"), "needs care"),
-    ("header X-Askhava-*", re.compile(r"\bX-Askhava-[A-Za-z-]+", re.I), "needs care"),
-    ("crate askhava-<name>", re.compile(r"\baskhava-[a-z][a-z-]*"), "needs care"),
-    ("identifier askhava_<name>", re.compile(r"\baskhava_[a-z0-9_]*"), "needs care"),
-    ("setting askhava.<name>", re.compile(r"\baskhava\.(?!com\b)[a-z_]+"), "needs care"),
-    ("other askhava", re.compile(r"\baskhava\b", re.I), "needs care"),
+    ("name ask-hava-*", re.compile(r"\bask-hava\b", re.I), "rename"),
+    ("name ask_hava_*", re.compile(r"ask_hava", re.I), "rename"),
+    ("prose Hava alone", HAVA_ALONE, "needs care"),
+    ("env var ASKHAVA_*", re.compile(r"\bASKHAVA_[A-Z0-9_]*"), "rename"),
+    ("header X-Askhava-*", re.compile(r"\bX-Askhava-[A-Za-z-]+", re.I), "rename"),
+    ("crate askhava-<name>", re.compile(r"\baskhava-[a-z][a-z-]*"), "rename"),
+    ("identifier askhava_<name>", re.compile(r"\baskhava_[a-z0-9_]*"), "rename"),
+    ("setting askhava.<name>", re.compile(r"\baskhava\.(?!com\b)[a-z_]+"), "rename"),
+    ("other askhava", re.compile(r"\baskhava\b", re.I), "rename"),
     # Last: the name inside a longer word, such as x_askhava_message_key or libaskhava_core.
-    ("embedded askhava", re.compile(r"ask[ _-]?hava(?!su)", re.I), "needs care"),
+    ("embedded askhava", re.compile(r"ask[ _-]?hava(?!su)", re.I), "rename"),
 ]
 
 # Where a file sits decides whether its old name is renamed, waits, or stays as written.
 AREAS: list[tuple[str, re.Pattern[str]]] = [
     ("keeps it on purpose", re.compile(
-        r"^(app/core/data/brand\.json|app/ai/data/word_022_phrases\.json|scripts/trace_spec\.py"
+        r"^(app/core/data/brand\.json|app/ai/data/word_022_phrases\.json|scripts/(trace_spec|old_brand_rename)\.py"
+        r"|tests/test_old_brand_rename\.py"
         r"|tests/docs/(test_brand_literals|test_old_brand|old_brand_inventory)\.py"
         r"|docs/reviews/old-brand-[a-z-]+\.md)$")),
     ("history (stays as written)", re.compile(
@@ -58,13 +73,18 @@ AREAS: list[tuple[str, re.Pattern[str]]] = [
         r"|archive/|PREBUILD\.md|pilot/|rehearsal\.md)")),
     ("generated prompts (regenerate)", re.compile(r"^kit/prompts/")),
     ("sources (protected, stays)", re.compile(r"^sources/")),
-    ("applied migrations (stay)", re.compile(r"^migrations/")),
+    ("migrations (renamed in place)", re.compile(r"^migrations/")),
     ("app code", re.compile(r"^app/")),
     ("tests", re.compile(r"^tests/")),
     ("build kit and scripts", re.compile(r"^(kit/|scripts/|runner/|stand_ins/|twin/|wargames/|\.github/|perf/)")),
     ("docs", re.compile(r"^(docs/|[^/]+\.md$)")),
     ("other config", re.compile(r".")),
 ]
+
+# Areas whose old name stays as written: no rename touches them and --zero does not count them.
+# Generated prompts are regenerated by scripts/gen_prompts.py, never edited, and paste history.
+KEPT = frozenset({"keeps it on purpose", "history (stays as written)", "generated prompts (regenerate)",
+                  "sources (protected, stays)"})
 
 BINARY = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".woff", ".woff2", ".ttf", ".zip", ".gz"}
 
@@ -158,14 +178,13 @@ def render(per_file: dict[str, Counter[str]], sha: str) -> str:
     prose = {"prose Ask Hava", "prose Hava alone", "domain askhava.com"}
     lines += [
         "",
-        "## Prose and domain by file, outside history, generated prompts, sources and old migrations",
+        "## Prose and domain by file, outside history, generated prompts and sources",
         "",
         "Doc files are listed one by one; code and tests are grouped by folder. Identifiers are not listed "
         "here (see the counts above): they change in one pass at the switch.",
         "",
     ]
-    skip = {"history (stays as written)", "generated prompts (regenerate)", "sources (protected, stays)",
-            "applied migrations (stay)"}
+    skip = KEPT - {"keeps it on purpose"}
     docs_rows: list[tuple[int, str]] = []
     folders: Counter[str] = Counter()
     folder_files: Counter[str] = Counter()
@@ -184,8 +203,9 @@ def render(per_file: dict[str, Counter[str]], sha: str) -> str:
     lines += [f"| `{p}` | {n} |" for n, p in sorted(docs_rows, key=lambda r: (-r[0], r[1]))]
     lines += ["", "| Code or test folder | Files | Matches |", "|---|---|---|"]
     lines += [f"| `{f}` | {folder_files[f]} | {n} |" for f, n in sorted(folders.items(), key=lambda r: (-r[1], r[0]))]
-    lines += ["", f"Tags: `rename` is plain wording; `needs care` changes a name something else depends on "
-              f"(see the switch plan). Forms counted: {len(tag)}.", ""]
+    lines += ["", f"Tags: `rename` is what `scripts/old_brand_rename.py` rewrites and `--zero` holds at zero "
+              f"outside the kept areas; `needs care` is left for a person: the external names (Casey's "
+              f"steps) and \"Hava\" alone (see the switch plan, D-7316). Forms counted: {len(tag)}.", ""]
     return "\n".join(lines)
 
 
@@ -199,12 +219,20 @@ def growth(base: dict[str, dict[str, int]], now: dict[str, dict[str, int]]) -> l
     return out
 
 
+def left_outside_kept(per_file: dict[str, Counter[str]]) -> list[str]:
+    """Each area outside KEPT and rename-tagged form still above zero, as `area: form count` (D-7316)."""
+    tag = {name: t for name, _p, t in FORMS}
+    return [f"{area}: {form} {n}" for area, forms in totals(per_file).items() if area not in KEPT
+            for form, n in forms.items() if n and tag[form] == "rename"]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--stdout", action="store_true", help="print the report instead of writing it")
     group.add_argument("--write-baseline", metavar="FILE", help="save area and form counts as JSON")
     group.add_argument("--check", metavar="FILE", help="report growth against a saved baseline; exit 1 on growth")
+    group.add_argument("--zero", action="store_true", help="exit 1 if a rename form is left outside the kept areas")
     ap.add_argument("--root", default=str(ROOT), help="repository root (default: this checkout)")
     args = ap.parse_args(argv)
     root = Path(args.root)
@@ -218,6 +246,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"grew: {line}")
         print("old brand: no growth" if not grew else f"old brand: {len(grew)} counts grew")
         return 1 if grew else 0
+    if args.zero:
+        left = left_outside_kept(per_file)
+        for line in left:
+            print(f"left: {line}")
+        print("old brand: zero outside the kept areas" if not left else f"old brand: {len(left)} counts not zero")
+        return 1 if left else 0
     text = render(per_file, head_sha(root))
     if args.stdout:
         sys.stdout.write(text)

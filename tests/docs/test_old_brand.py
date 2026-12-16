@@ -59,7 +59,8 @@ def test_clean_file_has_no_old_brand(path: str) -> None:
     ("line", "form"),
     [
         ("Welcome to Ask Hava today.", "prose Ask Hava"),
-        ("ask-hava-build", "name ask-hava-*"),
+        ("ask-hava-build", "external name"),
+        ("ask-hava-demo", "name ask-hava-*"),
         ("AskHava", "prose Ask Hava"),
         ("Hava says hello", "prose Hava alone"),
         ("visit askhava.com/help", "domain askhava.com"),
@@ -68,7 +69,12 @@ def test_clean_file_has_no_old_brand(path: str) -> None:
         ("cargo test -p askhava-server", "crate askhava-<name>"),
         ("SET askhava.actor = 'x'", "setting askhava.<name>"),
         ("X-Askhava-Signature: x", "header X-Askhava-*"),
-        ("repo casey451/askhava", "other askhava"),
+        ("repo casey451/askhava", "external name"),
+        ("repo example/askhava", "other askhava"),
+        ("the \"Ask Hava build runner\" routine", "external name"),
+        ("the repository `askhava`", "external name"),
+        ("add **askhava** here", "external name"),
+        ("the old askhava project", "external name"),
         ("fn ask_hava_greets()", "name ask_hava_*"),
         ("const P: &str = \"ASKHAVA_\";", "env var ASKHAVA_*"),
         ("let p = \"askhava_\";", "identifier askhava_<name>"),
@@ -97,7 +103,10 @@ def test_areas_sort_files_by_what_happens_to_them() -> None:
     assert inv.area_of("docs/handoff/2026-12-15.md") == "history (stays as written)"
     assert inv.area_of("kit/prompts/T001.md") == "generated prompts (regenerate)"
     assert inv.area_of("sources/x.md") == "sources (protected, stays)"
-    assert inv.area_of("migrations/0001_x.sql") == "applied migrations (stay)"
+    assert inv.area_of("migrations/0001_x.sql") == "migrations (renamed in place)"
+    assert inv.area_of("scripts/old_brand_rename.py") == "keeps it on purpose"
+    assert inv.area_of("tests/test_old_brand_rename.py") == "keeps it on purpose"
+    assert "migrations (renamed in place)" not in inv.KEPT, "no database of record before T127 (D-7316)"
     assert inv.area_of("app/core/data/brand.json") == "keeps it on purpose"
     assert inv.area_of("app/core/src/lib.rs") == "app code"
     assert inv.area_of("tests/e2e/x.ts") == "tests"
@@ -105,8 +114,16 @@ def test_areas_sort_files_by_what_happens_to_them() -> None:
     assert inv.area_of("docs/spec/fees.md") == "docs"
 
 
+def test_every_form_but_external_names_and_hava_alone_is_renamed() -> None:
+    care = {name for name, _p, tag in inv.FORMS if tag == "needs care"}
+    assert care == {"external name", "prose Hava alone"}
+    assert {tag for _n, _p, tag in inv.FORMS} == {"rename", "needs care"}
+
+
 def _planted_repo(tmp_path: Path) -> Path:
     (tmp_path / "docs").mkdir()
+    (tmp_path / "migrations").mkdir()
+    (tmp_path / "migrations" / "0001_x.sql").write_text("-- Laftly\n", encoding="utf-8")
     (tmp_path / "docs" / "guide.md").write_text("Ask Hava and askhava.com\n", encoding="utf-8")
     (tmp_path / "docs" / "decisions.md").write_text("Ask Hava\n", encoding="utf-8")
     (tmp_path / "README.md").write_text("Laftly in Lake Havasu City\n", encoding="utf-8")
@@ -134,3 +151,15 @@ def test_check_reports_growth_and_only_growth(tmp_path: Path) -> None:
     assert inv.main(["--root", str(root), "--check", str(base)]) == 1
     (root / "docs" / "guide.md").write_text("Laftly\n", encoding="utf-8")
     assert inv.main(["--root", str(root), "--check", str(base)]) == 0
+
+
+def test_zero_fails_on_a_rename_form_outside_the_kept_areas(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root = _planted_repo(tmp_path)
+    assert inv.main(["--root", str(root), "--zero"]) == 1, "docs/guide.md still says the old name"
+    (root / "docs" / "guide.md").write_text("Laftly, see casey451/askhava; Hava stays\n", encoding="utf-8")
+    assert inv.main(["--root", str(root), "--zero"]) == 0, "history, external names and Hava alone are not counted"
+    (root / "migrations" / "0001_x.sql").write_text("CREATE ROLE askhava_app;\n", encoding="utf-8")
+    assert inv.main(["--root", str(root), "--zero"]) == 1, "migrations are renamed in place"
+    out = capsys.readouterr().out
+    assert "left: migrations (renamed in place): identifier askhava_<name> 1" in out
+
