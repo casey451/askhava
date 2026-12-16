@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T09:00:30Z by runner 064aec6ed95d (actions).
+Updated 2026-12-16T09:06:03Z by runner a5f4befdf95d (actions).
 
-**Building: T1013 in progress since 08:48Z; 892 of 998 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T1013 in progress since 08:48Z; 893 of 998 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 892 of 998 build tasks (owner gates not counted)
+- **Tasks done:** 893 of 998 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T1013 claimed 08:48Z, lease until 11:54Z
 - **Week:** 92% used, 10.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:00Z, 0 min before this update
+- **Last run:** 09:00Z, 5 min before this update
 - **Keeper:** last ran 09:00Z, next wake 11:56Z
 
 ## Needs attention
@@ -16,12 +16,12 @@ Updated 2026-12-16T09:00:30Z by runner 064aec6ed95d (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+99 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+101 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1014 | Governed registers brought current: integration closure, ris | MERGE_PENDING | 2 | 47 min | 08:47Z | Reviewer of head 91987572ff762866524a2792e87f3ac70131d821 ended FINDINGS. Finding 1 (blocking): in docs/reviews/doc-maps |
+| T1014 | Governed registers brought current: integration closure, ris | done | 2 | 47 min | 08:47Z | Reviewer of head 91987572ff762866524a2792e87f3ac70131d821 ended FINDINGS. Finding 1 (blocking): in docs/reviews/doc-maps |
 | T1009 | validate_tasks (harness): one listed rename sweep task may p | done | 1 | 61 min | 08:32Z |  |
 | T1014 | Governed registers brought current: integration closure, ris | QUEUED | 1 | 17 min | 07:49Z |  |
 | T1012 | check_doc_compaction (harness): citations in history files n | done | 1 | 31 min | 07:06Z |  |
@@ -38,7 +38,7 @@ Updated 2026-12-16T09:00:30Z by runner 064aec6ed95d (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 731 · unstarted 5
-**Tasks merged (throughput only):** 892 of 998
+**Tasks merged (throughput only):** 893 of 998
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -77,7 +77,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 5: 510 of 510 done
 - stage 6: 18 of 127 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 7 of 10 done
+- stage checkpoint: 8 of 10 done
 - stage kit: 14 of 15 done
 
 ## Running
