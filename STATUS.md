@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-16T01:45:30Z by runner a26b98f308f7 (actions).
+Updated 2026-12-16T02:12:07Z by runner 542c77859edc (actions).
 
 **Idle since 01:25Z; 888 of 992 done; week 89% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-16T01:45:30Z by runner a26b98f308f7 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 01:25Z (no task in progress)
 - **Week:** 89% used, 18.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:45Z, 0 min before this update
+- **Last run:** 01:46Z, 25 min before this update
 - **Keeper:** last ran 01:45Z, next wake 07:25Z
 
 ## Needs attention
@@ -30,7 +30,6 @@ Updated 2026-12-16T01:45:30Z by runner a26b98f308f7 (actions).
 | T685 | businesses, quotes and picks: the monthly missed-cards email | done | 3 | 72 min | 06:20Z | Ally: failure / Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing) /  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 4 | 54 min | 04:15Z |  |
 | T685 | businesses, quotes and picks: the monthly missed-cards email | check_failed | 2 | 2 h 14 min | 02:39Z |  |
-| T394 | ai (harness): the AI writing calls' instructions, schemas, g | done | 4 | 94 min | 02:02Z | Reviewer 2 on head cfa76cfad0ad5e1e48ec0e94ff077298bf53bdc2: app/ai/src/writing.rs:274 (text_from_reply) and :359-360 (c |
 
 ### Plan and harness merges on main
 - none
