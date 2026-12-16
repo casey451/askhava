@@ -169491,7 +169491,27 @@
     "continued_sha": "91987572ff762866524a2792e87f3ac70131d821",
     "continued_from": "claude/wip/T1014-a1"
    },
-   "wip_used": true
+   "wip_used": true,
+   "reviewed_sha": "9c53cdd2c2c1b0249c5e6d2de4fd717f9b16e19a",
+   "review_lease": {
+    "task": "T1014",
+    "session": "actions-49747468597",
+    "expires": "2026-12-16T11:34:52Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T1014-registers-current",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "e9e0790558bda7af7ab257a261f32f5d96a35763",
+     "to": "9c53cdd2c2c1b0249c5e6d2de4fd717f9b16e19a",
+     "main": "064aec6ed95df5ade3e3ce9c01cb6387df21e0ac",
+     "how": "hand-in",
+     "at": "2026-12-16T08:47:04Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T1015",
@@ -180808,7 +180828,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T08:44:26Z",
+ "updated_at": "2026-12-16T08:47:04Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -180906,8 +180926,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "5e3c659bd6845164de81567deaabb322d1728bfa",
- "starter": "manual",
+ "runner_sha": "e9e0790558bda7af7ab257a261f32f5d96a35763",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "0b0134bd410db3fc6fec0f2cf0d4b305571367e2",
