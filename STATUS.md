@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-16T00:57:03Z by runner 03e3b4de98af (actions).
+Updated 2026-12-16T01:05:55Z by runner aa1607d832fd (actions).
 
 **Building: T1005 in progress since 00:45Z; 888 of 992 done; week 89% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-16T00:57:03Z by runner 03e3b4de98af (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 2: T1005 claimed 00:45Z, lease until 03:57Z
 - **Week:** 89% used, 18.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:55Z, 1 min before this update
+- **Last run:** 01:05Z, 0 min before this update
 - **Keeper:** last ran 00:54Z, next wake 03:52Z
 
 ## Needs attention
@@ -31,7 +31,6 @@ Updated 2026-12-16T00:57:03Z by runner 03e3b4de98af (actions).
 | T685 | businesses, quotes and picks: the monthly missed-cards email | check_failed | 2 | 2 h 14 min | 02:39Z |  |
 | T394 | ai (harness): the AI writing calls' instructions, schemas, g | done | 4 | 94 min | 02:02Z | Reviewer 2 on head cfa76cfad0ad5e1e48ec0e94ff077298bf53bdc2: app/ai/src/writing.rs:274 (text_from_reply) and :359-360 (c |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 3 | 83 min | 01:43Z |  |
-| T985 | AI readiness: reject future commercial-terms evidence (O05) | done | 1 | 76 min | 01:04Z |  |
 
 ### Plan and harness merges on main
 - none
