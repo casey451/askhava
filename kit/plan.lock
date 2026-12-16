@@ -56,7 +56,7 @@
   "scripts/check_copy.py": "f2242252c6a180e361c2968c971ef3b0c2bb7788994dffffdc234894a0bfea98",
   "scripts/check_crates.py": "6191806bd18621eb13b6ead908507c4150859ce587426670dd26d1c55a8666bc",
   "scripts/check_decision_digest.py": "fe03f047d739ff4bfc39f952acce51d090276940180af7bd8af2aece0f681ca3",
-  "scripts/check_doc_compaction.py": "dff816e74cad5c7fa7ce1faad4527fdbc54ec7f604db0dbedb875f5bb46ab473",
+  "scripts/check_doc_compaction.py": "3a3fe6af2bc2fa1d3a3e9f192b30e52efb24e35cebddee374316c22535b489f8",
   "scripts/check_duplicates.py": "8563cc14b301d84fa986857fb51820b12ff3e23d650ee4e69b28796c5f37756f",
   "scripts/check_include_paths.py": "243b422ec726b9e6be70f2143db027d6ddb4c8de98715f80a5c56a6da33c5b06",
   "scripts/check_legal_docs.py": "f04e25a5d0937800da7e0b2471eba148e156e89360a8b8dbaafbcfaad25ad3b4",

@@ -110,6 +110,17 @@ CASES = [  # (files at the base, files now, the map, exit code, text the output 
         "docs/decisions.md": "`docs/a.md:5`\n", "docs/handoff/drafts/x.md": "`docs/a.md:5`\n"},
        {"removed": [entry("docs/a.md", gone, "docs/b.md:2")]}, code, says)
       for gone, code, says in [("# Fake guide", 1, "docs/c.md:1 cites `docs/a.md:1`"), (PLAIN, 0, "")]],
+    *[({}, {"docs/a.md": drop(A, "# Fake guide"), "docs/b.md": "# Fake notes\n# Fake guide\n", "docs/c.md": None,
+        where: "`docs/a.md:1`\n"},
+       {"removed": [entry("docs/a.md", "# Fake guide", "docs/b.md:2")]}, code, says)  # D-7344: history cites
+      for where, code, says in [
+          *[(f"{area}/x.md", 0, "") for area in ("docs/handoff", "docs/audit", "docs/audits", "docs/reviews",
+                                                 "docs/archive", "docs/pilot")],
+          ("docs/for-casey-review.md", 0, ""), ("docs/PREBUILD.md", 0, ""),
+          ("docs/spec/x.md", 1, "docs/spec/x.md:1 cites `docs/a.md:1`"),
+          ("app/x/NOTES.md", 1, "app/x/NOTES.md:1 cites `docs/a.md:1`"),
+          ("kit/tasks.json", 1, "kit/tasks.json:1 cites `docs/a.md:1`"),
+          ("docs/reviewsx/x.md", 1, "docs/reviewsx/x.md:1 cites `docs/a.md:1`")]],
     *[({"docs/d.md": "`docs/a.md:5`\n"},  # review F2: the crate-guide split
        {"docs/a.md": drop(A, *MOVED), "docs/d.md": f"`{cite}`\n",
         "docs/b.md": f"# Fake notes\n{MOVED[0]}\n{MOVED[1]}\n{kept}\n"},
