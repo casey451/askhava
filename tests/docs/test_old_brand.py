@@ -107,17 +107,17 @@ def test_areas_sort_files_by_what_happens_to_them() -> None:
     assert inv.area_of("scripts/old_brand_rename.py") == "keeps it on purpose"
     assert inv.area_of("tests/test_old_brand_rename.py") == "keeps it on purpose"
     assert "migrations (renamed in place)" not in inv.KEPT, "no database of record before T127 (D-7316)"
+    assert inv.area_of("app/core/data/brand.json") == "keeps it on purpose"
+    assert inv.area_of("app/core/src/lib.rs") == "app code"
+    assert inv.area_of("tests/e2e/x.ts") == "tests"
+    assert inv.area_of("README.md") == "docs"
+    assert inv.area_of("docs/spec/fees.md") == "docs"
 
 
 def test_every_form_but_external_names_and_hava_alone_is_renamed() -> None:
     care = {name for name, _p, tag in inv.FORMS if tag == "needs care"}
     assert care == {"external name", "prose Hava alone"}
     assert {tag for _n, _p, tag in inv.FORMS} == {"rename", "needs care"}
-    assert inv.area_of("app/core/data/brand.json") == "keeps it on purpose"
-    assert inv.area_of("app/core/src/lib.rs") == "app code"
-    assert inv.area_of("tests/e2e/x.ts") == "tests"
-    assert inv.area_of("README.md") == "docs"
-    assert inv.area_of("docs/spec/fees.md") == "docs"
 
 
 def _planted_repo(tmp_path: Path) -> Path:

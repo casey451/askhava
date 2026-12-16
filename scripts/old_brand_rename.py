@@ -137,8 +137,8 @@ def rewrite_text(text: str, area: str) -> tuple[str, Counter[str], list[int]]:
 
 
 def tracked_files(root: Path, paths: list[str]) -> list[str]:
-    """Files git tracks under root, limited to paths when given."""
-    cmd = ["git", "ls-files", "-z", "--", *paths]
+    """Files git tracks under root, limited to paths when given; a path matching no file raises."""
+    cmd = ["git", "ls-files", "-z", *(["--error-unmatch"] if paths else []), "--", *paths]
     out = subprocess.run(cmd, cwd=root, capture_output=True, check=True).stdout
     return sorted(p for p in out.decode("utf-8").split("\0") if p)
 

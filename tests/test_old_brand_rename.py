@@ -214,6 +214,12 @@ def test_paths_limit_the_run(tmp_path: Path) -> None:
     assert ren.main(["--root", str(root), "--check", "--paths", "docs"]) == 1
 
 
+def test_a_path_matching_no_file_exits_2(tmp_path: Path) -> None:
+    root = planted_repo(tmp_path)
+    assert ren.main(["--root", str(root), "--check", "--paths", "no/such"]) == 2
+    assert ren.main(["--root", str(root), "--check", "--paths", "migrations", "no/such"]) == 2
+
+
 def test_paths_cannot_reach_a_kept_area(tmp_path: Path) -> None:
     root = planted_repo(tmp_path)
     before = snapshot(root)
