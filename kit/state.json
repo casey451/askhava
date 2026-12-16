@@ -169783,8 +169783,8 @@
     "T889",
     "T170"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "BLOCKED",
+   "attempts": 1,
    "slug": "gate-waits-for-deps",
    "type": "harness",
    "stage": "checkpoint",
@@ -169797,10 +169797,6 @@
     7368,
     7369
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-16T09:58:16Z",
@@ -169821,6 +169817,46 @@
      "at": "2026-12-16T10:11:00Z",
      "attempt": 1,
      "note": "smoke_red on test_failure_drills; done: reviewed; next: fix round; tests: smoke 1 failed; turns: 2"
+    }
+   ],
+   "reason": "plan gap reported: PLAN GAP: outside ownership: tests/test_failure_drills.py. test_gate_answer_is_not_lost_when_a_worker_is_running (lines 543-551) has gate T127 depend on running T001 and expects \"accounts done\" to clear it to DONE; D-7359 forbids that. The test needs line 551 changed to expect WAITING_FOR_OWNER with the answer acked and held (held_answer == \"accounts done\"). Confirmed by a second reviewer: no change in owned paths satisfies both. Smallest fix: add tests/test_failure_drills.py to T1018's owned files, or a follow-up harness task, with a decisions.md entry citing D-7359.; the last pre-hand-in gat; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1018 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "last_failure": "PLAN GAP: outside ownership: tests/test_failure_drills.py. test_gate_answer_is_not_lost_when_a_worker_is_running (lines 543-551) has gate T127 depend on running T001 and expects \"accounts done\" to clear it to DONE; D-7359 forbids that. The test needs line 551 changed to expect WAITING_FOR_OWNER with the answer acked and held (held_answer == \"accounts done\"). Confirmed by a second reviewer: no change in owned paths satisfies both. Smallest fix: add tests/test_failure_drills.py to T1018's owned files, or a follow-up harness task, with a decisions.md entry citing D-7359.; the last pre-hand-in gate before it: runner smoke red on 0bb4f06bcce0 (bash scripts/smoke.sh, D-3530):\n........................................................................ [ 96%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n......................                                                   [100%]\n=================================== FAILURES ===================================\n____________ test_gate_answer_is_not_lost_when_a_worker_is_running _____________\n\ntmp_path = PosixPath('/tmp/pytest-of-runner/pytest-6/test_gate_answer_is_not_lost_w0')\n\n    def test_gate_answer_is_not_lost_when_a_worker_is_running(tmp_path: Path) -> None:\n        graph = [make_task(\"T001\"), gate_task()]\n        env, cfg = FakeEnv(), config(graph, tmp_path, \"s2\")\n        env.store = st.with_task(env.store, \"T127\", status=st.WAITING_FOR_OWNER, type=\"gate\", deps=[\"T001\"])\n        env.store = st.claim(env.store, \"T001\", \"s1\", NOW)\n        env.inbox = [(\"7-1\", \"T127\", \"accounts done\")]\n        assert cycle.run_cycle(cfg, env, NOW) == \"lease_live\"\n>       assert st.status(env.store, \"T127\") == st.DONE and env.acked == [\"7-1\"]\nE       AssertionError: assert ('WAITING_FOR_OWNER' == 'DONE'\nE         \nE         - DONE\nE         + WAITING_FOR_OWNER)\n\ntests/test_failure_drills.py:551: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_failure_drills.py::test_gate_answer_is_not_lost_when_a_worker_is_running - AssertionError: assert ('WAITING_FOR_OWNER' == 'DONE'\n  \n  - DONE\n  + WAITING_FOR_OWNER)\n1 failed, 6986 passed, 19 skipped in 281.18s (0:04:41)",
+   "plan_gap": {
+    "at": "2026-12-16T10:12:07Z",
+    "problems": [
+     "outside ownership: tests/test_failure_drills.py. test_gate_answer_is_not_lost_when_a_worker_is_running (lines 543-551) has gate T127 depend on running T001 and expects \"accounts done\" to clear it to DONE; D-7359 forbids that. The test needs line 551 changed to expect WAITING_FOR_OWNER with the answer acked and held (held_answer == \"accounts done\"). Confirmed by a second reviewer: no change in owned paths satisfies both. Smallest fix: add tests/test_failure_drills.py to T1018's owned files, or a follow-up harness task, with a decisions.md entry citing D-7359.; the last pre-hand-in gate before it: runner smoke red on 0bb4f06bcce0 (bash scripts/smoke.sh, D-3530):"
+    ],
+    "paths": [
+     "tests/test_failure_drills.py. test_gate_answer_is_not_lost_when_a_worker_is_running (lines 543-551) has gate T127 depend on running T001 and expects \"accounts done\" to clear it to DONE; D-7359 forbids that. The test needs line 551 changed to expect WAITING_FOR_OWNER with the answer acked and held (held_answer == \"accounts done\"). Confirmed by a second reviewer: no change in owned paths satisfies both. Smallest fix: add tests/test_failure_drills.py to T1018's owned files",
+     "or a follow-up harness task",
+     "with a decisions.md entry citing D-7359.; the last pre-hand-in gate before it: runner smoke red on 0bb4f06bcce0 (bash scripts/smoke.sh",
+     "D-3530):"
+    ]
+   },
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 35,
+     "head_sha": "0bb4f06bcce01042550c864d583cf8fb19d3ccf3",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-16T09:53:34Z",
+     "ended_at": "2026-12-16T10:12:07Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 767894,
+       "turns": 21
+      },
+      "reviewer": {
+       "tokens": 506695,
+       "turns": 17
+      }
+     },
+     "wip_skipped": "0bb4f06bcce0 changes a protected or locked path: runner/cycle.py, runner/outbox.py"
     }
    ]
   }
@@ -169862,12 +169898,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T1013",
-   "at": "2026-12-16T09:26:45Z",
-   "cache_creation_input_tokens": 252056,
-   "input_tokens": 218,
-   "cache_read_input_tokens": 9629459,
-   "output_tokens": 76853
+   "task": "T1018",
+   "at": "2026-12-16T10:12:07Z",
+   "cache_creation_input_tokens": 100283,
+   "cache_read_input_tokens": 1151570,
+   "output_tokens": 22662,
+   "input_tokens": 74
   },
   "source": "session_reading 2026-12-16T09:41:09Z (week)",
   "by_task": {
@@ -181101,17 +181137,27 @@
    },
    "T1018": {
     "estimated_bytes": 283864,
-    "estimated_tokens": 822239
+    "estimated_tokens": 822239,
+    "usage_counting": "message_id",
+    "cache_creation_input_tokens": 100283,
+    "cache_read_input_tokens": 1151570,
+    "output_tokens": 22662,
+    "input_tokens": 74,
+    "worker_tokens": 767894,
+    "worker_turns": 21,
+    "reviewer_tokens": 506695,
+    "reviewer_turns": 17,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-16T04:50:45Z",
-    "tokens": 3202773
+    "start": "2026-12-16T10:12:07Z",
+    "tokens": 238176
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 52384310
+    "tokens": 52622486
    }
   },
   "session_reading": {
@@ -181122,7 +181168,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T10:11:00Z",
+ "updated_at": "2026-12-16T10:12:08Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
