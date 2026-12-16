@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-16T10:14:35Z by runner e815793ed10b (actions).
+Updated 2026-12-16T10:14:45Z by runner a19f31872869 (actions).
 
 **Idle since 10:13Z; 893 of 999 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-16T10:14:35Z by runner e815793ed10b (actions).
 - **Lane:** idle since 10:13Z (no task in progress)
 - **Week:** 92% used, 9.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 10:14Z, 0 min before this update
-- **Keeper:** last ran 09:41Z, next wake 12:43Z
+- **Keeper:** last ran 10:14Z, next wake 13:16Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
@@ -18,7 +18,7 @@ Updated 2026-12-16T10:14:35Z by runner e815793ed10b (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1018 (since 2026-12-16T10:12:07Z, no attempt used; a plan change fixes it): outside ownership: tests/test_failure_drills.py. test_gate_answer_is_not_lost_when_a_worker_is_running (lines 543-551) has gate T127 depend on running T001 and expects "accounts done" to clear it to DONE; D-7359 forbids that. The test needs line 551 changed to expect WAITING_FOR_OWNER with the answer acked and held (held_answer == "accounts done"). Confirmed by a second reviewer: no change in owned paths satisfies both. Smallest fix: add tests/test_failure_drills.py to T1018's owned files, or a follow-up harness task, with a decisions.md entry citing D-7359.; the last pre-hand-in gate before it: runner smoke red on 0bb4f06bcce0 (bash scripts/smoke.sh, D-3530):
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+102 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+101 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
