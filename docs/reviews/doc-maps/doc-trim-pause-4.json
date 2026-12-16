@@ -1,0 +1,996 @@
+{
+ "base": "42d8ae1bbb3d4d66e2ded96aa4e0da85f5bad8f6",
+ "removed": [
+  {
+   "path": "docs/architecture/12-keeping-this-file-true.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/12-keeping-this-file-true.md:3",
+    "docs/architecture.md:296",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/harness-checks.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/harness-checks.md:3",
+    "docs/architecture.md:296",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/11-pinned-versions.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/11-pinned-versions.md:3",
+    "docs/architecture.md:292",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/12-keeping-this-file-true.md",
+   "sha256": "c2361c08f00927751332b609729ec3f44516acfea5090de626cbcbab3c729d65",
+   "targets": [
+    "docs/architecture/12-keeping-this-file-true.md:8",
+    "scripts/validate_tasks.py:141-151"
+   ]
+  },
+  {
+   "path": "docs/architecture/12-keeping-this-file-true.md",
+   "sha256": "947eaa7a2c3df58e73d0b7959d931e35e16206f3607aa5e821769e8dc0aa5034",
+   "targets": [
+    "app/catalog/NOTES.md:48-50",
+    "app/catalog/NOTES.md:53"
+   ]
+  },
+  {
+   "path": "docs/architecture/12-keeping-this-file-true.md",
+   "sha256": "d80b20ad3d6f4b0b887bcf9d675977ef0af765f327edf2fd2c96e74d0a51af3c",
+   "targets": [
+    "docs/architecture/12-keeping-this-file-true.md:21",
+    "docs/code-docs.md:3",
+    "docs/code-docs.md:8",
+    "docs/code-docs.md:15-18",
+    "docs/code-docs.md:20",
+    "docs/code-docs.md:28",
+    "docs/code-docs.md:40",
+    "docs/code-docs.md:63"
+   ]
+  },
+  {
+   "path": "docs/architecture/12-keeping-this-file-true.md",
+   "sha256": "7b09662997a0541396071e4b138f3413f1fc2862987a1c85c4fc0219fa5b3659",
+   "targets": [
+    "docs/architecture/12-keeping-this-file-true.md:22",
+    "scripts/split_arch_notes.py:14-18",
+    "scripts/split_arch_notes.py:25-33",
+    "docs/code-docs.md:59"
+   ]
+  },
+  {
+   "path": "docs/architecture/12-keeping-this-file-true.md",
+   "sha256": "ebcc7d283302124b5266030254b3380f4b7337892d54a686174b69a123e08b67",
+   "targets": [
+    "app/jobs/NOTES.md:41",
+    "app/jobs/NOTES.md:43-45",
+    "app/jobs/NOTES.md:48",
+    "app/jobs/NOTES.md:148",
+    "app/jobs/NOTES.md:149"
+   ]
+  },
+  {
+   "path": "docs/architecture/12-keeping-this-file-true.md",
+   "sha256": "0ee5d87a8c3b85ebe5b67813f5dbbbed491fb9b8a98bb74e24b224dc43b2ca57",
+   "targets": [
+    "app/core/NOTES.md:12",
+    "app/core/NOTES.md:14",
+    "app/core/NOTES.md:30",
+    "app/core/NOTES.md:48",
+    "app/core/NOTES.md:68",
+    "docs/architecture/02-core.md:10"
+   ]
+  },
+  {
+   "path": "docs/architecture/12-keeping-this-file-true.md",
+   "sha256": "b9c94b8a9bdb1aaafef10b44bc7faba8e621b1fd9faf05c6ccf6c44b6611c415",
+   "targets": [
+    "app/intake/NOTES.md:267-271",
+    "app/intake/NOTES.md:347",
+    "app/intake/NOTES.md:538",
+    "app/intake/NOTES.md:539"
+   ]
+  },
+  {
+   "path": "docs/architecture/11-pinned-versions.md",
+   "sha256": "5b122262c7aeaab33b84ddcd46bc52e929df170fcc45caa40a5d8d72b0f92854",
+   "targets": [
+    "docs/architecture/11-pinned-versions.md:73",
+    "deny.toml:11-12",
+    ".cargo/audit.toml:2",
+    ".cargo/audit.toml:8",
+    "scripts/npm_audit.py:54-55",
+    "tests/test_age_lock_guard.py:5"
+   ]
+  },
+  {
+   "path": "docs/architecture/11-pinned-versions.md",
+   "sha256": "141283c79e6b9a4a929cdd2cc2ad3d28a16558cedf5b79dce8c9b1da112b6782",
+   "targets": [
+    "docs/architecture/11-pinned-versions.md:71",
+    "docs/architecture/harness-checks.md:14"
+   ]
+  },
+  {
+   "path": "docs/architecture/harness-checks.md",
+   "sha256": "aba089980c43829d1f4281520d1c672edbc4a0fc405393323fa5c42127ec9074",
+   "targets": [
+    "docs/architecture/harness-checks.md:14"
+   ]
+  },
+  {
+   "path": "docs/architecture/harness-checks.md",
+   "sha256": "c11ecd355bba1f3908ac45611951f74d30c2c356f283dbfc397ddb4c2846e074",
+   "targets": [
+    "docs/architecture/harness-checks.md:9",
+    "scripts/ci_proven.py:2",
+    "scripts/ci_proven.py:3",
+    "scripts/ci_proven.py:6",
+    "scripts/ci_proven.py:7",
+    "scripts/ci_proven.py:18",
+    "scripts/ci_proven.py:20",
+    "scripts/ci_proven.py:21",
+    "scripts/ci_proven.py:24",
+    "scripts/ci_proven.py:42",
+    "scripts/ci_proven.py:43",
+    "scripts/ci_proven.py:45",
+    "scripts/ci_proven.py:46",
+    "scripts/ci_proven.py:47",
+    "scripts/ci_proven.py:48",
+    "scripts/ci_proven.py:49",
+    "scripts/ci_proven.py:51",
+    "scripts/ci_proven.py:52",
+    "scripts/ci_proven.py:53"
+   ]
+  },
+  {
+   "path": "docs/architecture/harness-checks.md",
+   "sha256": "9789141231967a20109b7bbb0ca2b6d4a982c199a8375edf09ef5f7f3acacba8",
+   "targets": [
+    "docs/architecture/harness-checks.md:10",
+    "scripts/ci_proven.py:2",
+    "scripts/ci_proven.py:6",
+    "scripts/ci_proven.py:10",
+    "scripts/ci_proven.py:11",
+    "scripts/ci_proven.py:12",
+    "scripts/ci_proven.py:13",
+    "scripts/ci_proven.py:15",
+    "scripts/ci_proven.py:16",
+    "scripts/ci_proven.py:18",
+    "scripts/ci_proven.py:20",
+    "scripts/ci_proven.py:52"
+   ]
+  },
+  {
+   "path": "docs/architecture/harness-checks.md",
+   "sha256": "488deedf1d3b13798d94dd391ff792b10106a6d0922f5526546232d5516fab38",
+   "targets": [
+    "docs/architecture/harness-checks.md:12",
+    "scripts/gen_prompts.py:21-28",
+    "scripts/gen_prompts.py:37-40",
+    "scripts/gen_prompts.py:47-49",
+    "scripts/gen_prompts.py:82",
+    "scripts/gen_prompts.py:93-94"
+   ]
+  },
+  {
+   "path": "docs/architecture/harness-checks.md",
+   "sha256": "6255b21ed2b047afbb21221d5e656cdfaafc30903c28d331498959c0989241a5",
+   "targets": [
+    "docs/architecture/harness-checks.md:15",
+    "twin/gate.py:1-6",
+    "twin/gate.py:18-21",
+    "twin/gate.py:24-28",
+    "twin/gate.py:54"
+   ]
+  },
+  {
+   "path": "docs/architecture/harness-checks.md",
+   "sha256": "1d21be337e95ac06578888e0cb43d4189af0789c75fcfbc216a9541015afd722",
+   "targets": [
+    "docs/architecture/harness-checks.md:16",
+    "scripts/stage_exit.py:17-26",
+    "scripts/stage_exit.py:33-34"
+   ]
+  },
+  {
+   "path": "docs/architecture/harness-checks.md",
+   "sha256": "f3b8aff37d763ce402fa7c648cac81e216a8e571fc8f4252c47cefd584d272cc",
+   "targets": [
+    "docs/architecture/harness-checks.md:17",
+    ".github/workflows/advisory-watch.yml:1-4",
+    ".github/workflows/advisory-watch.yml:8-10",
+    ".github/workflows/advisory-watch.yml:17",
+    ".github/workflows/advisory-watch.yml:170",
+    "scripts/advisory_watch.py:3-5",
+    "scripts/advisory_watch.py:11",
+    "scripts/advisory_watch.py:17",
+    "scripts/advisory_watch.py:21",
+    "scripts/advisory_watch.py:27-28"
+   ]
+  },
+  {
+   "path": "docs/architecture/harness-checks.md",
+   "sha256": "8ee62ef2df35de7fb50b0a0e3fdf0bff6a280ab619ca375c87df0cb8e9102c09",
+   "targets": [
+    "docs/architecture/harness-checks.md:13",
+    "scripts/plan_health.py:14",
+    "scripts/plan_health.py:31",
+    "scripts/plan_health.py:41",
+    "scripts/plan_symbols.py:230-232",
+    "scripts/plan_symbols.py:335",
+    "scripts/plan_pages.py:5",
+    "scripts/plan_pages.py:9-13",
+    "scripts/plan_pages.py:78"
+   ]
+  },
+  {
+   "path": "docs/architecture/harness-checks.md",
+   "sha256": "6ffa8ec7607fde992c654d1940dd79c313b60dd56e88f5e4e970fb8b820db9f9",
+   "targets": [
+    "docs/architecture/harness-checks.md:7",
+    "scripts/prehandin_ally.py:3-5",
+    "scripts/prehandin_ally.py:14-17",
+    "scripts/prehandin_ally.py:19-20",
+    "scripts/prehandin_ally.py:23",
+    "scripts/prehandin.sh:12",
+    "scripts/prehandin.sh:26",
+    "scripts/coverage_floor.py:14-15"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "dc8058e7c1c95dce0f9d4bb8b7413519dbeb14a7f31f7f9611b56f999bd8abae",
+   "targets": [
+    "docs/architecture/02-picks.md:9"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "23596770499ba9536008eff2848d8069eccb94ee9b49d835344685df23f1429d",
+   "targets": [
+    "docs/architecture/02-portals.md:26"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "8641653956ad02368185bf1a9187b334d8e3db2d2626abd3201c1e98276a0e29",
+   "targets": [
+    "docs/architecture/02-portals.md:27"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "831d792086f152aae457b3a5cef9df9a43c7376d4bad9c1fc42af0363707413a",
+   "targets": [
+    "app/licensing/NOTES.md:172"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "4898a2d3bd7fb3850b897a5e218b6ac3df9e48b93016913257dc5a71b1b719fc",
+   "targets": [
+    "docs/architecture/harness-runner.md:181"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "177d6950005af238f4265d4e5c1f506ebde51efd1417d966d7801a086eb07813",
+   "targets": [
+    "docs/architecture/harness-checks.md:20"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "306c8c122aba07080c38a78ce7761cac70ea84ea9c5432e360ef41762b6b0ae9",
+   "targets": [
+    "docs/architecture/02-ai.md:9"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "1c8e016907557c91c0a3142a08cfce7b654ea48323f7fe481db23e73cd68c7d2",
+   "targets": [
+    "docs/architecture/02-ai.md:10"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "a71d25ad6f0316a14bf48118ed68c405a08d78c867715d6ab209edd9f2be963f",
+   "targets": [
+    "docs/architecture/02-businesses.md:17"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "df7a309885e5cff4c05f221ec72a2887c59bc7ddcd90d603356e7dfc3c00d10e",
+   "targets": [
+    "docs/architecture.md:65"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "7cf14d7eb7a21400685f7e0b986608517d249dee6793fc9f560668cb8f182b44",
+   "targets": [
+    "docs/architecture.md:66"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "f84be3fe50d77a5f79524c7cea34125d869f1bac7bc1b91783307d0febb92f0e",
+   "targets": [
+    "app/server/NOTES.md:449"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "27a49b9da94618a6e420ec2e67324f54d3c106673e4c339d91ca1e8f01d618fe",
+   "targets": [
+    "app/server/NOTES.md:104"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "d5e5178e73780b916787582504b5383954b43a44a07dc92605d9c5f5a64f05b6",
+   "targets": [
+    "docs/architecture.md:67"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "18c1cb6c6db83ddc6ab92299f3397519e769e4f569a67b81666a8842da19b68c",
+   "targets": [
+    "app/server/NOTES.md:9"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "f6d15108c9919afb989c83e74943abc568548f8bc1585babfebb4587f57dd0a1",
+   "targets": [
+    "app/server/NOTES.md:449",
+    "app/server/NOTES.md:7",
+    "app/server/NOTES.md:449",
+    "app/server/NOTES.md:450"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "9740f6b4492c9e35a9c14cf089c60c5ef96d8f7a5e64e7317ff399f8c3f40f79",
+   "targets": [
+    "app/server/NOTES.md:9",
+    "app/server/NOTES.md:449",
+    "app/server/NOTES.md:450"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "3da2e92d3cdd47c9e72d34b4cac76b4f80997f337bd3152770908d2875344868",
+   "targets": [
+    "app/server/NOTES.md:9",
+    "app/server/NOTES.md:122",
+    "app/server/NOTES.md:155"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "f8626cdcb81b2d27a904687f2e6b707f4d5e25684666a3a2b9ad4492ce89ab99",
+   "targets": [
+    "app/server/NOTES.md:29",
+    "app/server/NOTES.md:449",
+    "app/server/NOTES.md:450"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "f034d321bd870c547b636d61e95cdc8a69b537eb35f1db83606fd8e4e80cfacf",
+   "targets": [
+    "app/server/NOTES.md:29",
+    "app/server/NOTES.md:450"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "f18d3d81d27e528652275963497b94b227b7b3df74fd17d14c7ca22ea55311a1",
+   "targets": [
+    "app/server/NOTES.md:78",
+    "app/server/NOTES.md:449",
+    "app/server/NOTES.md:450"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "02bbe5301fa9f7b3462ea73e7dc54e24f217616f5d9ae5434191c3ac30aa42c5",
+   "targets": [
+    "app/server/NOTES.md:450"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "dff61c813e3d499146156ece3a90c7ff4fa17a32858d11860dfb231f22e79c6c",
+   "targets": [
+    "docs/architecture.md:69",
+    "app/server/NOTES.md:449",
+    "app/server/NOTES.md:450"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "850d945d5615e5073a911e721045b10b0e6eb6d3bc139cbaedc4215f8d5718f0",
+   "targets": [
+    "app/server/NOTES.md:71"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "33f277f7bad5e32e15e43c8837773d7bd13f54a3b86d1262f214e5a6d2769c5c",
+   "targets": [
+    "app/server/NOTES.md:71",
+    "app/server/NOTES.md:449",
+    "app/server/NOTES.md:449",
+    "app/server/NOTES.md:450"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "88cae0ee641f1f837ef57848e254d1d491c30f9b9ae310ef5cb27540ee97f286",
+   "targets": [
+    "app/server/NOTES.md:71"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "ea3df318cb5304d3126fc9def1925e62691a44d6b8e5b2adacf687faa1cedb2c",
+   "targets": [
+    "app/server/NOTES.md:10",
+    "app/server/NOTES.md:71"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "4b0799d91cdb9240e23856013c755c1df5cdf38c614c4d1feac017ecbc59c004",
+   "targets": [
+    "app/server/NOTES.md:449"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "ae88639ebf053bacc1ae94fc86adde7262fe9cc92376c002c27c021fb4a7ef41",
+   "targets": [
+    "app/server/NOTES.md:449"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "4973dc8352cdb4734f7165aa3ba2fb5488a595a6ae6173e3edc99ce66432fb52",
+   "targets": [
+    "app/server/NOTES.md:251"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "490b1c60e4e0868db9774222f7c4762d2a258f7a96939e287e6221f84535359b",
+   "targets": [
+    "app/server/NOTES.md:449"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "fbbcd5efa93d217c0842379bd3adf06d98ecec88f68d8d0944c2dfcecbacf5e7",
+   "targets": [
+    "app/server/NOTES.md:449",
+    "app/server/NOTES.md:71"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "6fff858741590f61d0816987dcdabd91135cc5fdd7d65019fd25c6fb314c52c9",
+   "targets": [
+    "app/server/NOTES.md:72"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "5183518375949eb9487e17aaff35364ccbe6b1a4bebbdfabc2dd3e963b3a9978",
+   "targets": [
+    "app/core/NOTES.md:124",
+    "app/server/NOTES.md:23"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "2910169e7f292d1efcd91ce2d12a0556b5e1d7cc456091c135ce5a80cd84a2f4",
+   "targets": [
+    "app/core/NOTES.md:14",
+    "app/server/NOTES.md:7",
+    "app/core/CLAUDE.md:4"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "92f92f033c7f27dd0b1ec98471eba866c115772dc41ccb3306e5cc5f95e59612",
+   "targets": [
+    "app/server/NOTES.md:9",
+    "app/core/NOTES.md:14"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "3e8a46792c7bff7f9d077bbffbb123760c323ea04e45ca565646a2c848450c1c",
+   "targets": [
+    "app/core/NOTES.md:15"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "8c492ed9fae5d5708a8fa90d984d0f14bd02907d4234815649f2196c33a29bd9",
+   "targets": [
+    "app/core/NOTES.md:30"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "d4cc3713463602264dc07fcc0fa2f82dc73a501a7d1b02604412f7de165dc999",
+   "targets": [
+    "app/core/NOTES.md:30"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "031b8b8c2575b31ec3d634b3d211c23333b461eb1696e0a86d49b67f755775a1",
+   "targets": [
+    "app/core/NOTES.md:30",
+    "app/core/NOTES.md:124"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "5214c7850b3368318217d9e9bbe9205ca4c697b9a39252c5cbf0ef0ed3a34a18",
+   "targets": [
+    "app/core/NOTES.md:64",
+    "app/server/NOTES.md:10"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "e33af11319dacccb60ac2b8122efd51d106fc957da0a1908155236a5f94b7a27",
+   "targets": [
+    "app/core/NOTES.md:124"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "d6f85739cda892b944064a26e8a0cc27c8c87703b213a079f3fa331f29a9eb40",
+   "targets": [
+    "tests/README.md:11"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "024a49313fbc8fccdb8195ce103021fc8660cfca269a9b865216c81303121b9c",
+   "targets": [
+    "tests/README.md:9",
+    "tests/README.md:11"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "f167309df2f65bca0abab03d371669214b4e30751c5b646f4b0c49060e04d7ac",
+   "targets": [
+    "tests/README.md:9"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "07672fbd29eb5f5625d81d9e8d0afd4d467631ffe9f5d3c1cc18ae532872dff5",
+   "targets": [
+    "tests/README.md:10"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "323904efdb338bd50dcc94c0b60aaac7bb6310aafe7f797739063730770e4cfe",
+   "targets": [
+    "tests/README.md:10"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "a466bcf1b664e11047189379932efedbffe265d896585dde88bcd38e10393487",
+   "targets": [
+    "tests/README.md:12",
+    "tests/README.md:16"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "380696bd486798b6c293da60fe7a41ff88edd2a0a2ddd19a22b4f355fe7593ae",
+   "targets": [
+    "tests/README.md:15"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "9ce280e116b291834ce87d8e977400bce76cd592274e9e91c3d6eb45d70f43fa",
+   "targets": [
+    "tests/README.md:15"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "cd4d53ebcf885b4b452779c4ff686df36385c87763d44c0842e805ec7cfc06e9",
+   "targets": [
+    "tests/README.md:15"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "69db862dd2ec947a1917410c30fdbe74084cb8f05f799e301653c874af86114e",
+   "targets": [
+    "tests/README.md:15"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "8e300bb386379331a1af70f7982a975e1b6cc34aa07de8eb3ff894859d3f7f13",
+   "targets": [
+    "tests/README.md:15"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "b7bd9354379bd32a996702fec353ca978090305e3020eb081fbcb7c45a311883",
+   "targets": [
+    "tests/README.md:10"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "e604d68d8e0e0b20018426f6e5753c5443b0a80e5ce346a4413bb2faa40b2543",
+   "targets": [
+    "tests/README.md:15"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "c18e03a5c5b1402b281b5d8f3d241d3c4c1e500e9d42b89bde735de1ccca1776",
+   "targets": [
+    "tests/README.md:15"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "dd08f135d4bbd9b040b5e12fb4c0a6b3e11616fab7dc85adfb8b520bbe25b6d0",
+   "targets": [
+    "tests/README.md:15"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "b531bc70f1a50d2bd0a639983c873cda44b34873c61e379a6a12fa0286e97bf3",
+   "targets": [
+    "tests/README.md:15"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "2dfc4a52f40fba609b7ba6928940a41af77abdc884a61f261f1eb07ab56bcebb",
+   "targets": [
+    "tests/README.md:15"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "34dfcfec91dde8085ec5b547d7660084b34154cbee3f6c9f0c0faf1ed368e280",
+   "targets": [
+    "tests/README.md:16"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "bd6362514825db2900f59bdeb76ee1eeab300980d7ccb324ebd6a31568679785",
+   "targets": [
+    "tests/README.md:10"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "ea90cb4392f279705e12b117216e3112bc29c0562734032546968beff2397dcb",
+   "targets": [
+    "tests/README.md:16"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "e7af372b7b0ab7fddc0c0830c399fa6df2ec931b5351af88322e3d70685695fa",
+   "targets": [
+    "tests/README.md:16"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "66a26627dc32ff842de6ddadeffa6c2e5dc9b78ddc457e7c07cfdd18ee22f324",
+   "targets": [
+    "tests/README.md:16"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "0d08b8af2f8fdcd5ffff1ffdbc828cbf080da862e1071dcc36c4b120b382b503",
+   "targets": [
+    "tests/README.md:16"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "a4a75bf16c0def7db321189a6fb6ac52117911f66d82a605046373d99e0dd381",
+   "targets": [
+    "tests/README.md:15",
+    "tests/README.md:16"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "ca546936a7c742a65085aab14866728fba31b981e390bebd541d75c23666c353",
+   "targets": [
+    "tests/README.md:16"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "b9a0a62e4d591b16e004e34d4ed14b1d5b67d18c443b89b904f7916c648b750b",
+   "targets": [
+    "tests/README.md:15"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "72c488adef80c0e38e8db4124da5b7cad02cd814be89ac704a4e8bd9bb0d7910",
+   "targets": [
+    "tests/README.md:22"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "1a57f79a2e9379f8c281a7caaf3e6d38cf6baf2497d0089105cbe0504e715909",
+   "targets": [
+    "docs/architecture.md:126"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "4def6d64695defed6e6b13cb5d8398422fada8ac12cb483c06647e276371c821",
+   "targets": [
+    "tests/README.md:19",
+    "docs/architecture.md:126"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "9bb0e3d1348f2ca6e30934f86eee4d5a63c1a563807c33e137c44441bbbd3d0a",
+   "targets": [
+    "tests/README.md:19"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "37defafc804f312817312d92f2435c6c8b7642807e8af0b909f9bb58574bb928",
+   "targets": [
+    "tests/README.md:19"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "323c647065b083d2b77cc5bd59e260ce95d1b88b9cf14dc19de039ca2d3bbaff",
+   "targets": [
+    "tests/README.md:19"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "b73cfb8c36abdfcf057370d3b3fa0641f4739a63079d4c4a9ba38cd4d1c1e9d5",
+   "targets": [
+    "tests/README.md:19"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "753d35bffbaa1279b0257b8b9049185fbd40098dd632df155a85d22253542046",
+   "targets": [
+    "tests/README.md:19"
+   ]
+  },
+  {
+   "path": "tests/README.md",
+   "sha256": "b9625c0b10212b9b55f85d8082009bc9b1ed5412932e64a28ad8767acf89bd31",
+   "targets": [
+    "tests/README.md:9"
+   ]
+  },
+  {
+   "path": "tests/README.md",
+   "sha256": "57093e28d8611e631f559ee37f9f9121d5e502890ba63cca31765264a179ad4d",
+   "targets": [
+    "tests/README.md:10"
+   ]
+  },
+  {
+   "path": "tests/README.md",
+   "sha256": "6af816b95e62d1be3ee66472d320dcf789ac177d9897f61dfc388a894942dd1a",
+   "targets": [
+    "tests/README.md:11"
+   ]
+  },
+  {
+   "path": "tests/README.md",
+   "sha256": "820b106d4884cb099dad13c4dcc259273e0bf257f07e63dcdf3f3ad12e6f4810",
+   "targets": [
+    "tests/README.md:12"
+   ]
+  },
+  {
+   "path": "tests/README.md",
+   "sha256": "d8da04d72085948209e9f201e00288e42dca3e8100efc2f967a9f5d9c74ec046",
+   "targets": [
+    "tests/README.md:15"
+   ]
+  },
+  {
+   "path": "tests/README.md",
+   "sha256": "6649a950f3679f22c1198f8302cc3bf079e9c951c638ae797f45ad2aaffd5412",
+   "targets": [
+    "tests/README.md:16"
+   ]
+  },
+  {
+   "path": "tests/README.md",
+   "sha256": "a9f1b814554a2cc4efa2e6562d09df347ce67dcc9b82057a02ff235946690f9e",
+   "targets": [
+    "tests/README.md:19"
+   ]
+  },
+  {
+   "path": "tests/README.md",
+   "sha256": "e7c3843a97c1c20339b11ccb7a88eb0d22691a339a06cb8d61f72bfc8e2a59ac",
+   "targets": [
+    "tests/README.md:22"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture.md:133"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "b8aad77f8dfd0e65ce2770c25b8e84c8766a54ae682e59bc34e261175acb17f2",
+   "targets": [
+    "app/ai/NOTES.md:61",
+    "app/ai/NOTES.md:68"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "1760b76da1cd8b2e98851b8c675261251c2037c9d0645a2855b912c65c5c172a",
+   "targets": [
+    "app/intake/NOTES.md:359",
+    "app/intake/NOTES.md:540"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "55caeaeb6352131021650c450dee91ae5c108d2743ce4274161c21710d4f8dd4",
+   "targets": [
+    "app/intake/NOTES.md:430",
+    "app/intake/NOTES.md:541"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "214ea2318ae0d531c1cfa642db7026d48e8a744cbdc546091e2e0fd6f766370e",
+   "targets": [
+    "app/intake/NOTES.md:542",
+    "app/intake/NOTES.md:370"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "172e993a09a4cf395bb18114a4af471e798ef2f92e04f877a1cbf4a220665709",
+   "targets": [
+    "app/intake/NOTES.md:543",
+    "app/intake/NOTES.md:410",
+    "app/intake/NOTES.md:411"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "d492c07fcebcfc5bca9a634fb3c3180b3536e1d65e323795774318357cde044e",
+   "targets": [
+    "app/intake/NOTES.md:544",
+    "app/intake/NOTES.md:423"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "ff56fb09a9b62bb035aa28cdd0dda30c0ddd8d1c9a9b560d5fc01e58ed5bdbba",
+   "targets": [
+    "app/intake/NOTES.md:545",
+    "app/intake/NOTES.md:526"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "26a0896b09967d46efc61ed07ff4d4b52751cbb443e6bb26d35304ae9f63ab1c",
+   "targets": [
+    "app/intake/NOTES.md:546",
+    "app/intake/NOTES.md:432",
+    "app/intake/NOTES.md:433"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "2b82873e7e038443d63c2b37bca2331ffce9c227f9d9e755e2d4c0c7f41bcd16",
+   "targets": [
+    "app/intake/NOTES.md:438",
+    "app/intake/NOTES.md:439",
+    "app/intake/NOTES.md:547"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "29a133b81681ab28496ae0482f6892a4db88b2d064c966251dd80afed532a74d",
+   "targets": [
+    "app/intake/NOTES.md:445",
+    "app/intake/NOTES.md:548"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "1881f712c4c66d6c88ba75c4fd4ab3a7713d934bdd423e7fd8276aaf3ce7b98d",
+   "targets": [
+    "app/intake/NOTES.md:360",
+    "app/intake/NOTES.md:549"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "28619d9061b845c6327f3bba358d194e624cec6fe459705ec33389114dfb2b2c",
+   "targets": [
+    "app/intake/NOTES.md:436",
+    "app/intake/NOTES.md:550"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "c9ef44637943251084aee0405852ce307bbca0990027ab4a285e6d2440bd9e00",
+   "targets": [
+    "docs/architecture/02-site.md:9"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "f21440fee8127dd7ea06b52aeff0043fb28902a977e9a355a7a5985b3830c3b2",
+   "targets": [
+    "docs/architecture/02-server.md:23"
+   ]
+  },
+  {
+   "path": "docs/architecture.md",
+   "sha256": "3c53f6887aaae7cdf402476d982e86524a07ff2ff5c33b9abe32690390722b5f",
+   "targets": [
+    "docs/architecture/02-picks.md:10"
+   ]
+  }
+ ]
+}
