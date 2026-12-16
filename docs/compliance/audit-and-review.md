@@ -4,7 +4,7 @@
 
 ## 1. AI review is not an independent ISMS audit
 
-A fresh Opus session reviewing code (each task's reviewer, T125, T140) is engineering review. It is valuable and stays in the plan, but it is **not** an independent internal audit of the ISMS: the reviewer runs on the same account and runner as the builder (R-13, `docs/risk-register.md:23`), it cannot interview people or inspect consoles, and it cannot accept risk. An AI session may prepare an audit pack (evidence pointers, sample lists) but the auditor is a person who did not do the work.
+A fresh Opus session reviewing code (each task's reviewer, T125, T140) is engineering review. It is valuable and stays in the plan, but it is **not** an independent internal audit of the ISMS: the reviewer runs on the same account and runner as the builder (R-13, `docs/risk-register.md`), it cannot interview people or inspect consoles, and it cannot accept risk. An AI session may prepare an audit pack (evidence pointers, sample lists) but the auditor is a person who did not do the work.
 
 ## 2. Internal audit program
 
