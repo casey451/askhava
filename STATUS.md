@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T11:20:59Z by runner a19f31872869 (actions).
+Updated 2026-12-16T11:26:06Z by runner 2a5c8d334388 (actions).
 
-**Building: T1018 in progress since 11:02Z; 893 of 999 done; week 93% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 11:26Z; 893 of 999 done; week 93% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 893 of 999 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T1018 claimed 11:02Z, lease until 14:11Z
+- **Lane:** idle since 11:26Z (no task in progress)
 - **Week:** 93% used, 9.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:20Z, 0 min before this update
+- **Last run:** 11:24Z, 1 min before this update
 - **Keeper:** last ran 11:20Z, next wake 14:14Z
 
 ## Needs attention
@@ -21,9 +21,10 @@ Updated 2026-12-16T11:20:59Z by runner a19f31872869 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1018 | runner (harness): an owner answer cannot clear a gate whose  | QUEUED | 2 | 23 min | 11:26Z | runner smoke red on 2a5c8d334388 (bash scripts/smoke.sh, D-3530): / .................................................... |
 | T1013 | Start-path documents trimmed: constitution, sources, brief,  | MERGE_PENDING | 3 | 54 min | 11:19Z | Reviewer 2 on head e815793ed10bd0f82cbe4fc05beef25b774dc189: FINDINGS. Both reviewer-1 findings fixed (brief lines 214/2 |
 | T1013 | Start-path documents trimmed: constitution, sources, brief,  | QUEUED | 2 | 33 min | 10:13Z |  |
-| T1018 | runner (harness): an owner answer cannot clear a gate whose  | BLOCKED | 1 | 18 min | 10:12Z | PLAN GAP: outside ownership: tests/test_failure_drills.py. test_gate_answer_is_not_lost_when_a_worker_is_running (lines  |
+| T1018 | runner (harness): an owner answer cannot clear a gate whose  | BLOCKED | 1 | 18 min | 10:12Z |  |
 | T1013 | Start-path documents trimmed: constitution, sources, brief,  | QUEUED | 1 | 38 min | 09:26Z |  |
 | T1014 | Governed registers brought current: integration closure, ris | done | 2 | 47 min | 08:47Z | Reviewer of head 91987572ff762866524a2792e87f3ac70131d821 ended FINDINGS. Finding 1 (blocking): in docs/reviews/doc-maps |
 | T1009 | validate_tasks (harness): one listed rename sweep task may p | done | 1 | 61 min | 08:32Z |  |
@@ -85,7 +86,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T1018 (lease until 2026-12-16T14:11:57Z)
 
 ## Last usage reading
-- {"task": "T1013", "at": "2026-12-16T11:19:35Z", "cache_creation_input_tokens": 214816, "output_tokens": 66000, "input_tokens": 192, "cache_read_input_tokens": 8564150}
+- {"task": "T1018", "at": "2026-12-16T11:26:05Z", "cache_creation_input_tokens": 91196, "input_tokens": 70, "cache_read_input_tokens": 1407359, "output_tokens": 24443}

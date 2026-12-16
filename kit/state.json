@@ -169844,8 +169844,8 @@
     "T889",
     "T170"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "gate-waits-for-deps",
    "type": "harness",
    "stage": "checkpoint",
@@ -169866,7 +169866,7 @@
     }
    ],
    "reason": null,
-   "last_failure": "PLAN GAP: outside ownership: tests/test_failure_drills.py. test_gate_answer_is_not_lost_when_a_worker_is_running (lines 543-551) has gate T127 depend on running T001 and expects \"accounts done\" to clear it to DONE; D-7359 forbids that. The test needs line 551 changed to expect WAITING_FOR_OWNER with the answer acked and held (held_answer == \"accounts done\"). Confirmed by a second reviewer: no change in owned paths satisfies both. Smallest fix: add tests/test_failure_drills.py to T1018's owned files, or a follow-up harness task, with a decisions.md entry citing D-7359.; the last pre-hand-in gate before it: runner smoke red on 0bb4f06bcce0 (bash scripts/smoke.sh, D-3530):\n........................................................................ [ 96%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n......................                                                   [100%]\n=================================== FAILURES ===================================\n____________ test_gate_answer_is_not_lost_when_a_worker_is_running _____________\n\ntmp_path = PosixPath('/tmp/pytest-of-runner/pytest-6/test_gate_answer_is_not_lost_w0')\n\n    def test_gate_answer_is_not_lost_when_a_worker_is_running(tmp_path: Path) -> None:\n        graph = [make_task(\"T001\"), gate_task()]\n        env, cfg = FakeEnv(), config(graph, tmp_path, \"s2\")\n        env.store = st.with_task(env.store, \"T127\", status=st.WAITING_FOR_OWNER, type=\"gate\", deps=[\"T001\"])\n        env.store = st.claim(env.store, \"T001\", \"s1\", NOW)\n        env.inbox = [(\"7-1\", \"T127\", \"accounts done\")]\n        assert cycle.run_cycle(cfg, env, NOW) == \"lease_live\"\n>       assert st.status(env.store, \"T127\") == st.DONE and env.acked == [\"7-1\"]\nE       AssertionError: assert ('WAITING_FOR_OWNER' == 'DONE'\nE         \nE         - DONE\nE         + WAITING_FOR_OWNER)\n\ntests/test_failure_drills.py:551: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_failure_drills.py::test_gate_answer_is_not_lost_when_a_worker_is_running - AssertionError: assert ('WAITING_FOR_OWNER' == 'DONE'\n  \n  - DONE\n  + WAITING_FOR_OWNER)\n1 failed, 6986 passed, 19 skipped in 281.18s (0:04:41)\nre-queued after plan fix D-7370: D-7370 (#2160, 76a7041): T1018 owns tests/test_failure_drills.py; change only the gate-answer drill's final assertion (answer acked and held, T127 stays WAITING_FOR_OWNER)",
+   "last_failure": "runner smoke red on 2a5c8d334388 (bash scripts/smoke.sh, D-3530):\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n......................                                                   [100%]\n=================================== FAILURES ===================================\n________ test_another_tasks_train_tip_and_a_malformed_name_are_ignored _________\n\ntmp_path = PosixPath('/tmp/pytest-of-runner/pytest-16/test_another_tasks_train_tip_a0')\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f730fc9b9e0>\n\n    def test_another_tasks_train_tip_and_a_malformed_name_are_ignored(tmp_path: Path,\n                                                                      monkeypatch: pytest.MonkeyPatch) -> None:\n        repo = make(tmp_path)\n        xs = [train(tmp_path, repo, ref) for ref in (name(repo, \"T641\"), name(repo, \"T64\"), name(repo) + \"0\",\n                                                     f\"claude/train/T640-{repo.main[:12].upper()}\", \"claude/train/T640-x\")]\n        api = by_sha({repo.c: [run(repo.c)], **{x: [run(x, id=12)] for x in xs}}, {11: [job(\"Checks\", \"failure\")],\n                                                                                  12: [job(\"Checks\")]})\n>       assert decide(tmp_path, monkeypatch, api, env=train_env(tmp_path)) == \"unproven: Checks on C is completed/failure\"\nE       AssertionError: assert 'proven=49c97...43540fa04de3f' == 'unproven: Ch...leted/failure'\nE         \nE         - unproven: Checks on C is completed/failure\nE         + proven=49c970e114297e8c715dcb7bdbe43540fa04de3f\n\n/home/runner/work/_temp/askhava-smoke/tests/test_ci_proven.py:397: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_ci_proven.py::test_another_tasks_train_tip_and_a_malformed_name_are_ignored - AssertionError: assert 'proven=49c97...43540fa04de3f' == 'unproven: Ch...leted/failure'\n  \n  - unproven: Checks on C is completed/failure\n  + proven=49c970e114297e8c715dcb7bdbe43540fa04de3f\n1 failed, 6986 passed, 19 skipped in 280.44s (0:04:40)",
    "history": [
     {
      "attempt": 1,
@@ -169891,6 +169891,29 @@
       }
      },
      "wip_skipped": "0bb4f06bcce0 changes a protected or locked path: runner/cycle.py, runner/outbox.py"
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 30,
+     "head_sha": "2a5c8d33438889ee52012cea41e68503deecf42f",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-16T11:02:12Z",
+     "ended_at": "2026-12-16T11:26:05Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 823059,
+       "turns": 19
+      },
+      "reviewer": {
+       "tokens": 700009,
+       "turns": 17
+      }
+     }
     }
    ],
    "requeues": [
@@ -169907,11 +169930,7 @@
      "plan_then": "95ec519e1035bcabce95c623d2efdbf76de5deb21f656878dcabb5340356e5e4",
      "plan_now": "ba99e6d875f89a0168f7dbc3d9fb156e39e9471d974401524326c7bb0bfbdcdf"
     }
-   ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": ""
-   }
+   ]
   }
  ],
  "owner_waits": [],
@@ -169951,12 +169970,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T1013",
-   "at": "2026-12-16T11:19:35Z",
-   "cache_creation_input_tokens": 214816,
-   "output_tokens": 66000,
-   "input_tokens": 192,
-   "cache_read_input_tokens": 8564150
+   "task": "T1018",
+   "at": "2026-12-16T11:26:05Z",
+   "cache_creation_input_tokens": 91196,
+   "input_tokens": 70,
+   "cache_read_input_tokens": 1407359,
+   "output_tokens": 24443
   },
   "source": "session_reading 2026-12-16T10:27:06Z (week)",
   "by_task": {
@@ -181192,25 +181211,25 @@
     "estimated_bytes": 386336,
     "estimated_tokens": 1119059,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 100283,
-    "cache_read_input_tokens": 1151570,
-    "output_tokens": 22662,
-    "input_tokens": 74,
-    "worker_tokens": 767894,
-    "worker_turns": 21,
-    "reviewer_tokens": 506695,
-    "reviewer_turns": 17,
+    "cache_creation_input_tokens": 191479,
+    "cache_read_input_tokens": 2558929,
+    "output_tokens": 47105,
+    "input_tokens": 144,
+    "worker_tokens": 1590953,
+    "worker_turns": 40,
+    "reviewer_tokens": 1206704,
+    "reviewer_turns": 34,
     "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-16T10:12:07Z",
-    "tokens": 2632031
+    "tokens": 2888475
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 55016341
+    "tokens": 55272785
    }
   },
   "session_reading": {
@@ -181221,7 +181240,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T11:20:59Z",
+ "updated_at": "2026-12-16T11:26:06Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -181319,7 +181338,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "a19f31872869169a1241a3df4a3d6c202456164a",
+ "runner_sha": "2a5c8d33438889ee52012cea41e68503deecf42f",
  "starter": "actions",
  "smoke_runs": [
   {
