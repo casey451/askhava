@@ -169496,7 +169496,13 @@
     7363,
     7364
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-16T10:28:02Z",
+     "attempt": 3,
+     "note": "reading; done: prompt, group-1 list, constitution; next: edit brief/governance/threat/TEMPLATE; tests: not run; turns: 10"
+    }
+   ],
    "last_failure": "Reviewer 2 on head e815793ed10bd0f82cbe4fc05beef25b774dc189: FINDINGS. Both reviewer-1 findings fixed (brief lines 214/227 restored; left entries for constitution items 3,5,6,7 added). Remaining: (1) docs/reviews/doc-maps/T1013.json left entry for constitution item 6 gives a false reason: the cited tokens are mostly in root CLAUDE.md lines 32,35,41-46; the real blocker is each line's list number and number order, plus BUILD_BRIEF.md:487 for item 3. Suggested text: \"each line's list number and its order with the cited line (e.g. \"1\" then 485) are in no target, and item 3's BUILD_BRIEF.md:487 is in none either, so the check blocks the cut\". In docs/decisions.md D-7360 replace \"those lines' own citations, IDs and numbers are in no owner line\" with \"each line keeps a citation, ID, list number or number order that no owner line holds in that order\". (2) Same map, left entry for item 5: drop BUILD_BRIEF.md:539 from the missing list (docs/sources.md:29 and docs/governance.md:68 hold it). Checks all exit 0 (compaction, plan lock, trace_spec, code_docs, pii_scan). Note: constitution lines after 42 shifted up 9; only history files cite them (skipped by design).",
    "history": [
     {
@@ -181161,7 +181167,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T10:27:27Z",
+ "updated_at": "2026-12-16T10:28:02Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
