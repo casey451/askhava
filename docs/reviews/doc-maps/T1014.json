@@ -1,0 +1,1001 @@
+{
+ "base": "5e3c659bd6845164de81567deaabb322d1728bfa",
+ "removed": [
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "7d96dfcfed396fe913a4600d3ba7a1c48cb9fa2d4e675945b69c5e6e0acd5a36",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:104"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "69da1d7b5a6665b7ee8efc280c7c885d5181015bf06d8c8ed398d9dc794952d6",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:100"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "a64cb00e7917cc73207e0b3027b111b4a5cdb6a285d781db17c4b4028d3f743f",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:7"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "3bfb0fda0f6c90080fa52062a71c9aaef382ea3186b9b6d718b192dbcdb52bc1",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:8"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "d7073c1fcf332fef4227fea4cb918088d80b965cfaf9612a0d56ba099adc12d5",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:9"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "d903698cfac652a711daad5d09fb6822407fa43b20499d54175feb6d00876f4b",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:10"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "e1d6f7989813c7483e4e391a349ae9f92ab87a59de1a0807debd184b919273a0",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:11"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "ed9c238ad51ba4c075bee9e00a91c30a01054dfdbdbf170cf59b58970aef6a9c",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:12"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "51c90d53b9b211d4ba9e12249f8528e4061f17b4a3ff8fb3edc9a539d7005ec1",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:13"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "0eaff7f4dc182997223eb2ac54d2aefc3bb3f2c283b2ff97e4b3864f7d3ac6df",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:14"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "36b1612f71f80aba6799361896cf02e13c531f09f590fe09f07f4ed8667f2974",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:15"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "230f3206b60595558eedeebb8b8fbaf1ce98189a3ada7e3a36d8747761414d54",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:16"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "d8a4bc6f5161f1ad01335235b51eba3889b9b02f840a5cf967924597c064883a",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:17"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "f41dd99b438439a409b252978aaa3ff5ceff06faa2eedf0880b75470facd918c",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:18"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "c00974764541ac968c58b3edf9676a3437daac33a4ecafd501eea299f740e034",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:19"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "5bb4e229879b69ed8557da557c074ade23a6efd1cce6421aeee7b84aa2de666a",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:20"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "7bae1aea7b6c0b13767b17baf9722691870d4058c5661305ce7277182536d56f",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:21"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "e5e9e55504f5ffa6050b53f89931bbde35225b1b97ba8381ac769b40895b673e",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:22"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "8d2042e9130e14074ed39f2f34567527f22975d7e35a731e8e0c0dc19c19b849",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:23"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "853974e5ef52aec69341736bac22e99d5c73617e429fe84ea63904e740f179c3",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:24"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "0a4fa15d911b106601c8bbbc869847858bdb2c59b34c483a30cb99e05bf0f56c",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:25"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "048c3fcc5f4e6540d80de733054db5729ad0ab918ff9450978c013f607454c78",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:26"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "5b36d80c790ac2bade566aa1f55480ba0b23f314c2cce44e675a901bad8683cc",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:27"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "55ce4beda855885d3021a403e7a5e2ee25ad62dad85642a9c65bc3a1e61a9140",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:28"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "92d04c08bf1bd479d07372e6d5fb6ef85a9a418d3685ea1db13aaa848cd05858",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:29"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "afe7089bc599725c22cc1db899ab25db45e3ede02485b825545cc68a495eaedc",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:30"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "6268a18bf71fa46a7766b57273387a0c38066c919aefcb0c1ef5fbe8c4421753",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:31"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "3bdc2b9b5c47bca40211744d2502489ff9b0f8b306b9aa5be33a5e8f543a4f06",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:32"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "c7807b0dfb4002ac12d9f4c0c792f0b4f26b99f578f43f48cb6719aa237665e2",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:33"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "0f96cc45508b1adf5cd7f86a1f073039e19aa00c6ff61ab5906bc725b6268e92",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:34"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "1aeeede26d3b9e29bd64850853f7c504ec17ee4c3b2468a088eebc70fbd321a1",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:35"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "7458fcc6a6fe033760eb83e509f50230973352347b5fd2668b243660202942f2",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:36"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "e92156797a2b0b0ad30d7bf60bac0a9073b8526c49c42b13066b2f9399e668de",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:37"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "34b57ac0776fe3935784afe0e4c10032b92a9b6db04c0e209d23d6c12024e2af",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:38"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "573aa5b782575f7cd243c05de6bbe772ff75c676d7d0bf978a728ac234616979",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:39"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "42d150f7e1fa8550ed9882aa3f276add63bac9ab823ecc1f4b1173a6675f6167",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:40"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "f867ea728af02a9b260be27b4d71d7080ef05d223945003335bec38b480697d2",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:41"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "e24fd1716697a5cfd3be264414f25098d58c1e698d41e07d1f5f682a6a64b93f",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:42"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "89e3cf61a7d5585d4af6d1a6fa7d20bbb5c3ee657f939c45c307c11f644e03a1",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:43"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "10cbaa6523c5d9e1f9481d50d0c3db621a7d968d870f84fec181347540a9d7a7",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:44"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "49b81bb4fc125d3d2e6d9cb07b9cea721d0be145ec75a1f8905c83b2d593411d",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:45"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "fff577a90b84c86315547d19790c90fcb4f3100581edc48c0df42deebd670e02",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:46"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "a391d3f7270f2365b3140458f5273647e7bf6d678b3456e1e25c5aba2ecb558c",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:47"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "88e82f866c8f6451966f965418595b3158e007d58351afc0024f059d233b3981",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:48"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "27d2b44119f28d2526490c9eb661997cc5d3abb35a40a4ed25d443d62c14541f",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:49"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "17a45cd7d18ce0978bef8a61c8b49ba04ef1e523d206436a586dead6e367df3d",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:50"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "f828db71ed390bad5f4c2b85796930036f5a80b04621e6a6a5775df90eab2727",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:51"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "5cb207e95c59802293aa98ac994926c776b0d08c7168c278af6736bc52cd9eb2",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:52"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "f52f8d9ebf22c0a14e7d7704d633067d5bf34e0cac78ba154417fa55a9b20e53",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:53"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "8cf2b467abf3d6d0d5b78d6eb9ba125ce7435dc8c044c8871f4e0aff99a8103e",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:54"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "99d71ffb0d472030a7a8bcf76481f0bb26382d3e61ae86b0d69bf8dc8cb1968d",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:55"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "22943c07f2d2fe96259aad9998a774ca99aa06f96be30f6ba76c02e45ea53d5c",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:56"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "3d234390ff1003d98dda7c654efe3619f8fb20dfa350fced81a38e5219483681",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:57"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "8e416e816eb7e3a33421131831885b2836741932194d4a61ed2742c917488be4",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:58"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "48ba53a7643eb4e1fd9ec704e838ee76e25429288dc1af77fd0635aff5ed53de",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:59"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "b8c138a3fe71889a2f33438d52eb15b91b7f43cd1e847413774cbc0abf2aef3c",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:60"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "bf5811a6ad37869a00ff400b9a93b6f1446fce48ba3df532ae37227a2a418a32",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:61"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "2ae2a71646f9abd42fda4c3d5e468ca832753616133fe8ff5bb1f9199a75e705",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:62"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "c13c8002026f6f126c4c7050eb1c9f8de8f000af1c0a76dd4991bdb32dbf0dd6",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:63"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "930e3165393fb3d2f9a2aa4d0d4f4d7ea7ce44575d62dce1a78ff6670ca0a885",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:64"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "9c7035f66ccc6ac4c66cfa11105f89b27ce2ff60dfc720e8220a71de6d50c9ef",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:65"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "f3ac7bfe0b9ba2f33958e250a9ea3de40dc8b3647ca225c9f6b542d0de11c507",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:66"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "4fcdbbf91e3ed173a6e46f2a9b065f5c9d4986c56b86ad9ab5ac538022eeab10",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:67"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "ed0925433dcc102e6a7a03caddfcf2dd31e7a87edff6d1f30bbf6ee9b5caec92",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:68"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "3230d2dadd7a260d18f43dc597dd8378927e55b2b611cbb732aaece7388579db",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:69"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "f0ac32d01f9b80b6d784c0173495870dbf9e4f3a7ec5da9ef6ea1dbf0ab673c6",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:70"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "544f34027a291c0bbdaeadaa7e61a73656165655bcd74abe2fe38a552668ede6",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:71"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "2cb7ee96dd0de8475f606faba4663e2fa68a60bc48b53d0c9b2918bb59aaf3d3",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:72"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "300c3721c2053efcf09ac597ce3769613f6fde1d9a32b496ec9f6adb8f6d96ba",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:73"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "5ad4cf8c12c9964f76c5d6b8bbb0b39c2179f1e140bbd41c1fa442af6cb5e4ba",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:74"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "505c386a7dd28167e3e74ceb7e0e5a43b1557e7c4d322364539101a8ba0c6e32",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:75"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "91bcf0d4b4266c6130988c457b7bb80284688290aa4e1f9ab59aff3c65ef322f",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:76"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "d85fcb45be5ad2b95c231f38461e7623d585a103b59acd64558b8f880aa5c664",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:77"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "4e8dd1fde7999abc63f19371a87c216ac7c839d0be6a68e207eb7d462c984a57",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:78"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "aa8cb61787438dfcaf40c05dca1760f1d4cd91350e35acb31eb2022d774c417d",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:79"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "c58b22a38acbc0af84396a86617da7db59f0607a0f7c4279762ba350a82803b2",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:80"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "0001078bf9ab9f5d5a4df89349c57dca500816d4decf0593ceb6108183529d05",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:81"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "4126113795f59d5736c8e91ff9db9bdb449b76d6d59ecd26ef53a78426d9394c",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:82"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "efbe60ff73909ed35e341c9490a07f535450e6631197427aa4e0cfb98cccbe18",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:83"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "bc095f3abe31941bd7c9966fbb772493f6468d7a314e311a8162d2221189b831",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:84"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "890070dc8b189684df458e138cb9a5548610bc4d4f3e183e18184bf431100732",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:85"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "22afdf8af27ba1129175c494844ca0932908237d4091c558a017e97367bc5951",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:86"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "19d559a52c89a993e26960ef7925215af2449055d1059a1f290b54bd86fe345e",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:87"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "6f9a16151777f5e9d57f89682bc1db3a05e652f840a665667c67924020c4db8c",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:88"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "9d26760b1cbcf57eba4ba772d568057c15a31b9edae7e67434689fddd1f83587",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:89"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "62f152f5d45f3f6a74ff2f8dc1620961092392f23fc05c69641fe26b1a028b6d",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:90"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "d4abb0210599e015cf0c5129406c7a75145f37b5ea0023ad6bcc48dd54d791a5",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:91"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "bbc62e4ea60f95bfba7a18a66a52f2f3f7b71bbba393bc0edfbc8b733d8fc596",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:92"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "7012c4f79e58ee609cdb137c3d6b1ee2c19a93a54061326a5a91ee5c1c7e5852",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:93"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "09fc4d9c83be742408f01d1142942af06ead5e9425865b1d7dae69c9b65248af",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:94"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "9b94ca3451b0ad3e85c878ae6017f43c0adfe56563339f5ffcda3c23f9a915db",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:95"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "1d6d9ba53fe03845203467735bf56d16d083521602d9a68efc19088bb1731ba8",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:96"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "bb3b2145e56a216d80c3f15145a938a0f576f59e26a35bb31f38fca28bbc3b1f",
+   "targets": [
+    "docs/risk-register.md:13"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "c736304b3f3b8e7f912f6c0b84a40fcc7d9efc87a8b65dc4086cdb82f76a35c5",
+   "targets": [
+    "docs/risk-register.md:15"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "95d85ab1f0a9ec500b5a1da54644a2bf6e64a23f75d49efa1cd3480e47504b15",
+   "targets": [
+    "docs/risk-register.md:17"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "95fc6ce597c1f994aefa6b4dc959d1bb31d468276db890962965cf9402e02dde",
+   "targets": [
+    "docs/risk-register.md:25"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "2a22d9aeffa9d8c6d2313b6437f4e34457c31a2ddff13d5b597427aa9e4e6540",
+   "targets": [
+    "docs/risk-register.md:28"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "a2507be27603114c71baf2ff3f44d06152ac39c27c131d96c20e4695f1181946",
+   "targets": [
+    "docs/risk-register.md:29"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "de8c463db9c57a5f24b4176d1898e62ec0bcd0a3ce6a19c25ca0e54487e66646",
+   "targets": [
+    "docs/risk-register.md:30"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "7d266aa336a9ace50fc88379e93b41a97cedc92cb247ecb0fe1df0b10c317eba",
+   "targets": [
+    "docs/risk-register.md:31"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "346747d1a8df9b5c168d8b4183eff164b13ce83a35f13bdf5e8f840a6b59f3ba",
+   "targets": [
+    "docs/risk-register.md:32"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "2f7010032fd5ac4b10037e6a39f241a7070603cb4e15c4e4f7860558156517a7",
+   "targets": [
+    "docs/risk-register.md:33"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "db262ffb720197fdc0450f3ba7ceee7d2d6f2474c9446d91451ff6a15ddcd7af",
+   "targets": [
+    "docs/risk-register.md:34"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "28b8d661d6e2805d92f1db114c7996a318174c3545bcfd181cd0525c3ba01259",
+   "targets": [
+    "docs/risk-register.md:35"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "cd5f1458c5b4efc541ae4ab34544656b24ba5678c55452e43842699aa18a6648",
+   "targets": [
+    "docs/risk-register.md:38"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "6e795a889f212419e810bad641790e881324fedffddea9d8e5a78687a3df64d4",
+   "targets": [
+    "docs/risk-register.md:39"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "11f7b6e3fb057016dd03bb95b5dc2e3115d6998266c1785702f893cbd572681a",
+   "targets": [
+    "docs/risk-register.md:40"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "5758dff77776873f9a257c9247ccf6e2868539ec9554c0baecdfc4becf87e34a",
+   "targets": [
+    "docs/risk-register.md:56"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "930659d397d20fedb9dcdc4518b77f19de953afbe1816d0989333c490f0472c2",
+   "targets": [
+    "docs/risk-register.md:57"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "4506b95ec2dad6c30ff55ea5ed47d11d6659fbc54935801fed0a48167fd9f721",
+   "targets": [
+    "docs/risk-register.md:58"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "af114138a172d4976128f63f95a27099d61d9799b7a6b773f3d81fef5475244d",
+   "targets": [
+    "docs/risk-register.md:59"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "3894eb082abc4252e92f26bd9bef2a10ff5d5c8a08b24f89cd3234e463e54bfa",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:36"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "e2619b2453390b59abf106bfe81689d72d39488d380340cc6f9d137366ede84d",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:37"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "abb4724c092d255ba731bceac5aeb33093e219d112fe751035de2956b51a88cd",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:38"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "1d9ad9981812ce545b0fb82d6876a6120ddffd5c7190e6ecdd787b0a820c9840",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:39"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "b5f6e9db105aadf03005317af99114d451a2f7b02f297bf53c9d790aad75b33e",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:40"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "74e6d4041fcff00c06ff0e996decc4fcd136af87e0b5188848d3a0fe8402e9e3",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:42"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "054257f96889945ece7addf1c3f6513cac2f9458c79e268dce177942d7a0b80b",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:44"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "148d55fe2c5ff8dd17cc2fca527940712370547906bd7d8c7e192f17baef361d",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:45"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "e7aee809dbb86a185043f013abc8ed4ea13e0861ebfe9ea4366a479d710fd27f",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:46"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "cbbb95fdc9d4d368276947df4298124d4895cc84dd96d1e559e0948b4b47cf67",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:47"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "c62493a7559c376188633ed2eed8b8580c657cb82804cc027ad10f11dd711cf0",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:48"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "3aa9293d3e56f028f724188533e89579b72797c34e2d90d5ef993564483f6101",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:49"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "12ff31ad904b88ea111238f8799e4f208b0b66c1c589fcc33512786fd00f885a",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:26"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "55daf11ab2b1123eb23b491056562618356093f0c825ad0668cf6646ec6cf2b5",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:27"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "a09bea41e7012dc9a7b20f2b62c59939e625428a8f659d6a58d7ad8e31b103d3",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:28"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "05e5e79cd7f4c6cec90444bd006ac003d8c90b72ce07f39d1ff0612069fdfb7d",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:29"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "56d87bc3482f65eaaaad35f6d950ad617b28811a271cf1e264ceeff6b28c7ce0",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:30"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "61ccdbda6b3d5930c63dad5d275a753e06b4bb2e8127933529a88b6b9f49b8f2",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:7"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "4da1ec6f47782090102dc16bda978efb5655fbf2ddce0f84ecf1faf79a930f2d",
+   "targets": [
+    "docs/risk-register.md:48"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "2ce280676f9f1fc4a274445e3c71558bcce9c73f0c05d28442fdd48b5feea10a",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:9"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "127edf77eff259734de3c76a7b5e5104f45ee057fe3cf0d4a236d30dd1ef6149",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:10"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "2cab93966bd51757981268e303ee341012820486c73c1a398ac7b4aa3cf07971",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:11"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "efd5b405aacb347c9a604d6469d23c79107bdcac494ba3688a286d04e74a8597",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:12"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "45f1538d03f249bc0909eacf339616c5535bd7f62365d53656d9876bc01158bc",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:13"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "0045ee5fd339930a77a47e29ddff9837c742359e6f22eee3223c53a2f99769f3",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:14"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "6f6132f5f0720af278bea074f19b5f9558324685d427987bc1cc822e7037df7e",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:15"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "af0ff6a2ead32a11973e30ca611ee69bc6a71bdb09fea9d26f2cf25ec7b7385e",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:16"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "66f5c7a01fbe8461169911fab514263f3dedef4ba5c818d4e97d9334eaefc215",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:17"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "370b5329a4e7081b4bf00b6d040466edcf7355649df8225b260e37a320efbf68",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:18"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "98546043cedc0c92aa5c821456b0b9c8e11fc50615bb2ed149c7aeb517c7ddc0",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:19"
+   ]
+  },
+  {
+   "path": "docs/build-readiness.md",
+   "sha256": "8fdeda2a116cdaf6534d07767b1ae558ae7774199901c7886ecf3ed5d65faf20",
+   "targets": [
+    "docs/archive/build-readiness-2026-10-29.md:20"
+   ]
+  }
+ ],
+ "moves": {},
+ "left": []
+}
