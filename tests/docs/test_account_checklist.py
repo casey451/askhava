@@ -89,9 +89,9 @@ def test_stripe_dispute_events_both_parts() -> None:
 
 def test_restore_and_backup_per_project() -> None:
     """D-4293: the restore service and the backup login per Railway project, in the inventory."""
-    names = ["`ASKHAVA_RESTORE_ADMIN_URL`", "`ASKHAVA_BACKUP_PASSWORD`", "`ASKHAVA_BACKUP_DATABASE_URL`"]
+    names = ["`LAFTLY_RESTORE_ADMIN_URL`", "`LAFTLY_BACKUP_PASSWORD`", "`LAFTLY_BACKUP_DATABASE_URL`"]
     phrases = names + ["For each Railway project", "throwaway PostgreSQL 16 service",
-                       "monthly test restore", "`askhava_backup` role its login", "on `worker` only"]
+                       "monthly test restore", "`laftly_backup` role its login", "on `worker` only"]
     assert missing("Railway test project", phrases) == []
     assert missing("Key inventory", names) == []
 

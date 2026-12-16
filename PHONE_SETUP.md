@@ -1,4 +1,4 @@
-# Ask Hava: phone setup before the build (about 15–20 minutes)
+# Laftly: phone setup before the build (about 15–20 minutes)
 
 You can do all of this from your phone. Use your phone's web browser (Safari or Chrome), not the GitHub app, for steps 1–7, because GitHub's settings pages only exist on the website.
 
