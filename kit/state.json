@@ -169246,7 +169246,15 @@
      "attempt": 1,
      "note": "fix round done 9efe1807f7; done: test fixed; next: suites then new reviewer; tests: pytest 97 pass; turns: 3"
     }
-   ]
+   ],
+   "reviewed_sha": "9efe1807f7db672003a2d4b49ba9d3c376112dac",
+   "review_lease": {
+    "task": "T1009",
+    "session": "actions-49741673002",
+    "expires": "2026-12-16T10:40:40Z"
+   },
+   "branch": "claude/task/T1009-rename-sweep-waiver",
+   "head_check_since": null
   },
   {
    "id": "T1012",
@@ -180760,7 +180768,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T08:04:20Z",
+ "updated_at": "2026-12-16T08:32:54Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -180858,7 +180866,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e9e0790558bda7af7ab257a261f32f5d96a35763",
+ "runner_sha": "9efe1807f7db672003a2d4b49ba9d3c376112dac",
  "starter": "actions",
  "smoke_runs": [
   {
