@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T10:15:00Z by runner a5f4befdf95d (actions).
+Updated 2026-12-16T10:25:50Z by runner a19f31872869 (actions).
 
-**Idle since 10:13Z; 893 of 999 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T1013 in progress since 10:25Z; 893 of 999 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 893 of 999 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 10:13Z (no task in progress)
-- **Week:** 92% used, 9.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:14Z, 0 min before this update
+- **Lane:** lane 1: T1013 claimed 10:25Z, lease until 13:25Z
+- **Week:** 92% used, 10.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 10:15Z, 10 min before this update
 - **Keeper:** last ran 10:14Z, next wake 10:34Z
 
 ## Needs attention
@@ -43,7 +43,7 @@ Updated 2026-12-16T10:15:00Z by runner a5f4befdf95d (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 731 · unstarted 5
-**Tasks merged (throughput only):** 893 of 998
+**Tasks merged (throughput only):** 893 of 999
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ Updated 2026-12-16T10:15:00Z by runner a5f4befdf95d (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-16T09:41:09Z (week)): week: 184.3M used, 9.7M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-30T18:04:20Z.
+- Pacing (session_reading 2026-12-16T10:14:26Z (week)): week: 184.0M used, 10.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-30T18:36:14Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -86,7 +86,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T1013 (lease until 2026-12-16T13:25:27Z)
 
 ## Last usage reading
 - {"task": "T1013", "at": "2026-12-16T10:13:50Z", "cache_read_input_tokens": 8862012, "input_tokens": 261, "output_tokens": 83360, "cache_creation_input_tokens": 286610}
