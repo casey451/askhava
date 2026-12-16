@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-16T07:06:14Z by runner 6b1506e28729 (actions).
+Updated 2026-12-16T07:06:29Z by runner 6b1506e28729 (actions).
 
-**Building: T1012 in progress since 06:34Z; 890 of 998 done; week 91% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 07:06Z; 890 of 998 done; week 91% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 890 of 998 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T1012 claimed 06:34Z, lease until 09:38Z
+- **Lane:** idle since 07:06Z (no task in progress)
 - **Week:** 91% used, 14.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 06:48Z, 17 min before this update
 - **Keeper:** last ran 06:48Z, next wake 09:41Z
@@ -21,6 +21,7 @@ Updated 2026-12-16T07:06:14Z by runner 6b1506e28729 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1012 | check_doc_compaction (harness): citations in history files n | MERGE_PENDING | 1 | 31 min | 07:06Z |  |
 | T1008 | old-name rename tool (harness): a deterministic tool that sw | done | 1 | 80 min | 04:50Z |  |
 | T1005 | runner (harness): the pre-session smoke cap rises from 35 to | done | 1 | 39 min | 01:25Z |  |
 | T1007 | validate_tasks (harness): T1006 joins the before-accounts li | done | 1 | 42 min | 22:38Z |  |
@@ -79,7 +80,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T1012 (lease until 2026-12-16T09:38:51Z)
 
 ## Last usage reading
-- {"task": "T1008", "at": "2026-12-16T04:50:45Z", "input_tokens": 130, "cache_read_input_tokens": 3542872, "cache_creation_input_tokens": 199350, "output_tokens": 56386}
+- {"task": "T1012", "at": "2026-12-16T07:06:12Z", "cache_creation_input_tokens": 75830, "input_tokens": 53, "output_tokens": 13296, "cache_read_input_tokens": 774195}
