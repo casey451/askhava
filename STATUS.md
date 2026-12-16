@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-16T07:51:09Z by runner 91987572ff76 (actions).
+Updated 2026-12-16T07:51:32Z by runner 5e3c659bd684 (actions).
 
 **Building: T1009 in progress since 07:31Z; 891 of 998 done; week 91% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -8,15 +8,15 @@ Updated 2026-12-16T07:51:09Z by runner 91987572ff76 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T1009 claimed 07:31Z, lease until 10:40Z
 - **Week:** 91% used, 11.6M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:50Z, 0 min before this update
-- **Keeper:** last ran 07:50Z, next wake 10:43Z
+- **Last run:** 07:51Z, 0 min before this update
+- **Keeper:** last ran 07:51Z, next wake 08:11Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 8 problem(s) on tasks still to run (+100 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+99 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
