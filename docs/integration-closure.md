@@ -19,6 +19,5 @@ Each row's Decision or finding column names the decision or audit that added it.
 | IC-31 | Stale module guides ("not here yet" lines) repaired as work closes | audit improvement 5 | every task | next sessions | docs | T100, T126, T142 | - | tracked | - |
 | IC-35 | Lock this register in `kit/plan.lock` (step 1: `LOCKED_FILES` in `scripts/check_plan_lock.py` on `main`; step 2: rewrite the lock) | D-1760 (2), D-1788 | plan changes | Governance check | governance | none | - | tracked | - |
 | IC-36 | After T267 merges: drop `tests/a11y/fixtures.ts` from `shared_paths` and `ALLOWED_SHARED` in one plan change (`tests/a11y/page_states.ts` is already shared, D-1788) | D-1788 | T267 | kit/tasks.json, scripts/validate_tasks.py | governance | none | - | tracked | - |
-| IC-98 | Opt-out listings re-keyed to the active `VAULT_INDEX_KEY` version before an older one is retired (PRIV-024, CON-035): `record` lists a number only under the versions configured when it opted out, so without a re-keying run a leaked index key version can never be retired | D-4748, D-4418, D-079 | messaging suppression list, privacy vault phones | key rotation (operator), messaging `send_checked` | privacy | T743 | - | open | - |
 
 Closed rows: docs/archive/integration-closure-closed.md

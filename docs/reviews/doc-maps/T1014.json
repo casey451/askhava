@@ -5,14 +5,14 @@
    "path": "docs/integration-closure.md",
    "sha256": "7d96dfcfed396fe913a4600d3ba7a1c48cb9fa2d4e675945b69c5e6e0acd5a36",
    "targets": [
-    "docs/archive/integration-closure-closed.md:104"
+    "docs/archive/integration-closure-closed.md:105"
    ]
   },
   {
    "path": "docs/integration-closure.md",
    "sha256": "69da1d7b5a6665b7ee8efc280c7c885d5181015bf06d8c8ed398d9dc794952d6",
    "targets": [
-    "docs/archive/integration-closure-closed.md:100"
+    "docs/archive/integration-closure-closed.md:101"
    ]
   },
   {
@@ -993,6 +993,13 @@
    "sha256": "8fdeda2a116cdaf6534d07767b1ae558ae7774199901c7886ecf3ed5d65faf20",
    "targets": [
     "docs/archive/build-readiness-2026-10-29.md:20"
+   ]
+  },
+  {
+   "path": "docs/integration-closure.md",
+   "sha256": "35b1daaff91934f8a1181e5ad94ec71346eaa3cc5234ce947717685c2f47c44a",
+   "targets": [
+    "docs/archive/integration-closure-closed.md:97"
    ]
   }
  ],
