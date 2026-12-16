@@ -169223,7 +169223,14 @@
    "attempts": 0,
    "slug": "compaction-history-cites",
    "type": "harness",
-   "stage": "checkpoint"
+   "stage": "checkpoint",
+   "plan_gap": {
+    "at": "2026-12-16T06:05:13Z",
+    "problems": [
+     "T1012: prompt kit/prompts/T1012.md is missing; run scripts/gen_prompts.py",
+     "T1012: branch claude/task/T1012-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
+    ]
+   }
   },
   {
    "id": "T1013",
@@ -180520,7 +180527,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T06:05:19Z",
+ "updated_at": "2026-12-16T06:12:39Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
