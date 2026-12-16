@@ -1,6 +1,6 @@
 # BUILD_BRIEF.md — Laftly: instructions for Claude Code
 
-**Owner:** Casey Solomon · **Written:** October 27, 2026 · **Read this first, every session.**
+**Owner:** Casey Solomon · **Written:** October 27, 2026 · **Sessions read first the sections root CLAUDE.md names; the rest by section when needed.**
 
 This file tells Claude Code how to build Laftly (formerly Ask Hava; renamed by Casey on Nov 12, 2026, D-3347) from start to finish. It sits at the repository root. Everything it refers to is in `sources/`, which is read-only.
 
@@ -8,30 +8,30 @@ This file tells Claude Code how to build Laftly (formerly Ask Hava; renamed by C
 
 ---
 
-## 0. Casey's setup before the first session (about 15 minutes, no vendor accounts)
+## 0. Casey's setup before the first session (about 15 minutes, no vendor accounts; done by October 29, 2026, D-494)
 
-Do these in this order. Protecting `main` first would stop you from adding the files. **Everything here can be done on a phone.** `PHONE_SETUP.md` gives the exact taps for each step.
+Done in this order (protecting `main` first would block adding the files); all of it works on a phone, with the taps in `PHONE_SETUP.md`.
 
-1. **GitHub:** create a private repository named `askhava` and tick "Add a README" so `main` exists.
-2. **Claude GitHub App:** install it on that repository (github.com/apps/claude).
-3. **Put the files in the repo:**
+1. **GitHub:** private repository `askhava`, made with "Add a README" so `main` exists.
+2. **Claude GitHub App:** installed on it (github.com/apps/claude).
+3. **Files in the repo:**
    - `BUILD_BRIEF.md` at the root;
    - the whole stress-test package under `sources/`.
 
    Either drag them in on github.com, or tell Claude the repo name and it will attach the repo and push them.
 4. **Repository settings:**
-   - **Rules → Rulesets → New branch ruleset** for `main`:
+   - **Branch ruleset** for `main`:
      - require a pull request (0 approvals);
      - require status checks, **typing these three names in yourself, exactly**: `Ci`, `Twin`, `Ally`;
      - leave "require branches to be up to date" off (the tree-hash check in §7 covers it);
      - block force pushes;
      - restrict deletions.
-   - **General:** allow auto-merge; allow squash merging only; automatically delete head branches (optional: if it's off, the runner lists merged branches in STATUS.md for occasional cleanup).
-   - **Actions → General:** leave workflow permissions at "Read repository contents" (each workflow asks for what it needs), and tick "Allow GitHub Actions to create and approve pull requests."
-5. **Cloud environment** at claude.ai/code: name it `ask-hava-build`, set network access to Trusted (the default), and leave variables and secrets empty for now.
-6. **Create the scheduled task** at claude.ai/code/routines, using the exact settings and prompt in Appendix A. Then tap **Run now** once. If the scheduled-task page won't work on your phone, use Appendix C instead: start each cycle by hand from the Claude app until you're at a computer.
+   - **General:** auto-merge on; squash merging only; head branches deleted automatically (optional: if off, the runner lists merged branches in STATUS.md for cleanup).
+   - **Actions → General:** workflow permissions at "Read repository contents" (each workflow asks for what it needs); "Allow GitHub Actions to create and approve pull requests." ticked.
+5. **Cloud environment** at claude.ai/code: `ask-hava-build`, network access Trusted (the default), variables and secrets empty for now.
+6. **Scheduled task** at claude.ai/code/routines with the exact settings and prompt in Appendix A, then **Run now** once. If the scheduled-task page does not work on a phone, start cycles by hand per `CC_START.md` ("Running cycles by hand").
 7. **Your answers to Claude** always go in GitHub issues that the repo's `notify` workflow opens. They're labeled `owner` and @-mention you, so GitHub notifies you. Reply in the issue from your own GitHub account; the GitHub phone app works. Don't answer build questions in chat, because the build never sees chat.
-8. **Backup runner (optional; do it later at a computer, since it needs the command line):** run `claude setup-token` and paste the token into the repo as the GitHub Actions secret `CLAUDE_CODE_OAUTH_TOKEN`. Never paste it into chat. It runs only if the runner turns it on (§7).
+8. **Backup runner (optional; later at a computer, since it needs the command line):** `claude setup-token`, with the token saved as the GitHub Actions secret `CLAUDE_CODE_OAUTH_TOKEN`. Never paste it into chat. It runs only if the runner turns it on (§7).
 
 That's all until the account checkpoint (§6).
 
@@ -604,14 +604,6 @@ Never break section 2. Never claim a test passed unless you ran it here.
 | **K9** | Rehearsal with the three practice tasks; usage measured |
 | ~~Gate A~~ | Removed (§16). The one-page kit summary goes into `docs/for-casey-review.md` instead, and the build continues |
 
-## Appendix C — running cycles by hand (phone, before the scheduled task exists)
+## Appendix C — running cycles by hand
 
-If you can't create the scheduled task yet, the build can still run, one cycle at a time:
-
-1. In the Claude app, open **Code** and start a new session.
-2. Pick the repository `askhava` and the environment `ask-hava-build`.
-3. Pick the model **Sonnet 5.5**.
-4. Paste the Appendix A prompt exactly and send it.
-5. When the session says it stopped, start another session the same way.
-
-Each session does exactly one cycle, so starting one by hand is always safe. If a cycle is already running, the new one sees the lease and stops. The scheduled task simply automates step 5.
+Moved to `CC_START.md` ("Running cycles by hand").

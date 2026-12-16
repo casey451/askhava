@@ -1,0 +1,510 @@
+{
+ "base": "a19f31872869169a1241a3df4a3d6c202456164a",
+ "removed": [
+  {
+   "path": "docs/constitution.md",
+   "sha256": "b7cd5fc4290d3ef0de751e2611a548839e78ffb8c91ce3d9c0101309bc65a41a",
+   "targets": [
+    "docs/constitution.md:17"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "02b1f6b9109ce4c95ec935a2227cd32f49bcf78b2b442c495440b56cc4d4c0a9",
+   "targets": [
+    "docs/constitution.md:22"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "c2e6a59b21dae938f86f413dbb3e076ef18e86f305cfd5e14b2bb469a97ad8e2",
+   "targets": [
+    "docs/sources.md:63"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "1029eb541eaf7e0375ac59f3f1822d983e3abca072044e3a73d8e6fc450c1254",
+   "targets": [
+    "docs/sources.md:64"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "144a69d3344a4d1cad0aabbb8c44fcbc363c490661d9b8eb06520e0c8629d779",
+   "targets": [
+    "docs/sources.md:65"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "6379de5fec68904c6f2c89a9cf485b1397f01e94f14deb803bba7511eadb881d",
+   "targets": [
+    "docs/sources.md:66"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "ddf0b419e91f16bd517f6a987a9f120c07b7bf037dffdf89976627fe754821f4",
+   "targets": [
+    "docs/sources.md:67"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "ea97e874d095da533a8dc5d932c6f44c54d75f753a38a8fe5ff2b62f2a13b8bb",
+   "targets": [
+    "docs/sources.md:68"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "4071cc16e5df3f93ea78e473c0463678490eb8ca6287db9038ccc12944c79f39",
+   "targets": [
+    "docs/sources.md:69"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "691693f853922be1448839c17e0d0367f0a52f4b17abf04b7956bec33ac5e2cc",
+   "targets": [
+    "docs/sources.md:70"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "33297c90be59edfd5ad02c64266fad9e361a6485ad1e8a4b3027efc67d46bf37",
+   "targets": [
+    "docs/sources.md:71"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "388876361e9c62e4d0fe147adf2ea4b02bc79ffe159505db8e6ca69e229ea70b",
+   "targets": [
+    "docs/constitution.md:16"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "7a97fdf090181dd1a010d00e3b9a72aa18def13948f929f6a52adb8060851f71",
+   "targets": [
+    "docs/constitution.md:95"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "327f52427b41d9f2db1a2752b3be3806d5390a168221df6b97feeb1d892e6441",
+   "targets": [
+    "docs/constitution.md:98"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "13f7449b2dd6ce910d39cc93f0c740107ce69354c6ee8ffcc4ab16a1bd8e8df7",
+   "targets": [
+    "docs/constitution.md:99"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "9cbe3d92fa54e97a95d54ab4cfb52d12d0bb8650336f0f14de29077992ea64fd",
+   "targets": [
+    "docs/constitution.md:105"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "e36c1ca67159295c2d8395099bfd9135f98043910e2c59fdd3fee860b6ae4477",
+   "targets": [
+    "docs/constitution.md:108"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "b7087c357c43c5be15efe7f145ce61dca7cef69d8edd2d2a83d6d8155ba23194",
+   "targets": [
+    "docs/constitution.md:111"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "cf92ebde4ba5eab294c6127e44288518f0c25840394bcebcc20d653bb42bf02d",
+   "targets": [
+    "docs/constitution.md:112"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "36705003b09b274f8cb28b1efbce7e2de77cdac07961cf93f9da37be1910492c",
+   "targets": [
+    "docs/constitution.md:124"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "9909c7c965639efec531703666441c951fa24560a83a3659b5d01894637bee3c",
+   "targets": [
+    "docs/constitution.md:11"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "e27db65b4a79404e231216f4422e3340c63e6713c20446551879f4572ceffc90",
+   "targets": [
+    "docs/constitution.md:147"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "a0c32775c4158e5b0578e8f236610664e8a26c9a5d36fdecf7e03bcdfc3e6a68",
+   "targets": [
+    "docs/constitution.md:154"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "6b5ee2bc6854616b88c79fb2f9c144d0f5530587febc73e3627756bbb842d402",
+   "targets": [
+    "docs/constitution.md:50"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "ed31a7c9334fbca85400223f201dae4d2c9f70df6805770584e9d91c3c0a0a55",
+   "targets": [
+    "docs/constitution.md:160"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "bc9d3fe1ce2701d51db8b49a1976466f444fa0daa90c7f32e4e616fe259d4f78",
+   "targets": [
+    "docs/constitution.md:162"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "b4f60b230a890695e214df0fc81c8b72f945b3e7273d78b24508c0f1bef76c75",
+   "targets": [
+    "docs/constitution.md:164"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "2192bcdbf3032e2dc43e07f06394fe4610983e181c0357a17d1598ae6b06fdc2",
+   "targets": [
+    "docs/constitution.md:165"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "afd2be8c8a1d6c8ea76aa26cc6e58afdc00b99ac9bde7efa86a899458f1d4db3",
+   "targets": [
+    "docs/constitution.md:176"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "a118498964eb1eeb1ee2ee1ad5cef4fd001c450051c3e0ed8613fe86268fab26",
+   "targets": [
+    "docs/constitution.md:177"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "4d4f9beaad54567cc5fb38c4bb2c76ef6b02c34c09be56716b7aa531d531a979",
+   "targets": [
+    "docs/constitution.md:183"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "7b0681e736acdc42aba97a8731ab437e72ce56abb576e7a52da18c9b64facdfd",
+   "targets": [
+    "docs/constitution.md:184"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "ecd72afd34e42c09da0f6b1f3e68a367c8b5767bd631ae5b936d1600a3ffca64",
+   "targets": [
+    "docs/constitution.md:188"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "227eb3e0fa84e0ffb5cdfc2d414a498cab404bfc8a1e161d528d471e57e0a132",
+   "targets": [
+    "docs/constitution.md:193"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "be0405946666788b8e5ad4f258fcc2d54d169cb51f9c0991e566a6427ba41143",
+   "targets": [
+    "docs/constitution.md:195"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "1f1754c402c9281a9322b8eab595e0171320f024ac1fc6289fa340852ae4ff4c",
+   "targets": [
+    "docs/constitution.md:202"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "2b21d41c38c26d2e8cbf1c1ae9430ff195371c4a6a6810e9524c7c17d261eda9",
+   "targets": [
+    "docs/constitution.md:203"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "86147274385f0f607deef7e6f632d4216b8dba20bd67bfa909486c73b45f55ff",
+   "targets": [
+    "docs/constitution.md:153"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "37e1b98ada315a662d1df648ea176bd59c088c4eadc42fc6cb0c81c2adaf2410",
+   "targets": [
+    "docs/constitution.md:217"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "75239754a3a089e5b84176c0b8f6a7795340b93ede6362ac08880a06254d525b",
+   "targets": [
+    "docs/constitution.md:224"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "ea491f1ece533ed8439fe9a10e1f6b41b6c52a3a8acfe9bde37d0bfddf3a3559",
+   "targets": [
+    "docs/constitution.md:228"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "BUILD_BRIEF.md:1"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "BUILD_BRIEF.md:1"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "236e38d9752acd6147f96af06fef23f58ae419302af03bc9de98b2b7fadd82ba",
+   "targets": [
+    "BUILD_BRIEF.md:3"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "8097161aec31fe3fd55fc21d4dfe3bd474b013303ae7476ee418f75ee3277317",
+   "targets": [
+    "BUILD_BRIEF.md:11"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "c4aa5761e8dd8ced4cf78f43c89d4f47f4a9635d456f54f4b96668805bbe368a",
+   "targets": [
+    "BUILD_BRIEF.md:13"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "5db53260f9dabca348ec9e721d1add66f62286a643ce43a1ccefdec101b7bd5d",
+   "targets": [
+    "BUILD_BRIEF.md:15"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "dabb94eddfcd5cfffd1b6ae78913f8a5bb4ad251097112cd39cfb7833cf9f6ae",
+   "targets": [
+    "BUILD_BRIEF.md:16"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "f6d40ad1f2714ff1ce813ad3ed6a3bde6d2ecf8dc62d108c613e095874718e57",
+   "targets": [
+    "BUILD_BRIEF.md:17"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "58c5e424b91c24fd6a184835a1848ec121a5c19ee69dffe7d0302fab533948f3",
+   "targets": [
+    "BUILD_BRIEF.md:13"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "ba8116cf2ba810789267c69adb7231fe74c17c0d3d61debbbae88474513ac044",
+   "targets": [
+    "BUILD_BRIEF.md:29"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "91d2a5034210942ec30399de9a2bccb4f3681d020e58bb40f0125af5e826df9f",
+   "targets": [
+    "BUILD_BRIEF.md:30"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "fc75ba41e0c313897868514b1f061c962c097c6aa1a87c71d04ffb820abbc851",
+   "targets": [
+    "BUILD_BRIEF.md:31"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "858ab50bc7ccf8dc555bc95778f829f175289f19810d7d07bad67ac65e5314c4",
+   "targets": [
+    "BUILD_BRIEF.md:32"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "9fa52a15fdc4befd663620658d44bbe5a3333d2965babe36fe13ae08931c337c",
+   "targets": [
+    "BUILD_BRIEF.md:34"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "92e3c9bff442b2cfd7ade1105268cdc3fc618a6ec1035dddad4d0819166a1a1c",
+   "targets": [
+    "BUILD_BRIEF.md:11"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "956a787293af7bbcc21d1a6f22c11d1439ddef20b9183b37a904fc7741f81a46",
+   "targets": [
+    "BUILD_BRIEF.md:259"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "43984473e624ff9f5caf25bc68698e0862454eadea76af2c24420a3f4eb4dbe5",
+   "targets": [
+    "BUILD_BRIEF.md:15"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "cf4ea57bf341902d771724d6e226249d121dcb8af543268dba603ab15c1ab14a",
+   "targets": [
+    "CC_START.md:7"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "8fd318dc4e90e00f68fb44fdd00efaa5982446ebb9250489af19ca8e7ea43bb5",
+   "targets": [
+    "CC_START.md:54"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "84d8605887f631d9eb02253ffedcfa47e44e367af512f6aa8db3df5373141da0",
+   "targets": [
+    "BUILD_BRIEF.md:22"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "dcbf5b6ae0058cafbb967218e044d38c2b215858a7d1ac3b80dd2e7b1ac1c696",
+   "targets": [
+    "BUILD_BRIEF.md:31"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "14ecd1ffc15cd5ec133c4a5156b32c57deef968037e42a242c20fad5c3f538bc",
+   "targets": [
+    "CC_START.md:58"
+   ]
+  },
+  {
+   "path": "docs/governance.md",
+   "sha256": "3c881c1ee747d025b45da0760ee8866d9e5d0e040d9124d1487f5ba6435c97e5",
+   "targets": [
+    "docs/governance.md:14"
+   ]
+  },
+  {
+   "path": "docs/governance.md",
+   "sha256": "5ddd809045cf0438e58b92a744327eda5345a4102b3c5b66a02162d569e8ca19",
+   "targets": [
+    "docs/governance.md:28"
+   ]
+  },
+  {
+   "path": "docs/governance.md",
+   "sha256": "2e6aadaf97e6bd565aed58b4234791e9dab471401ab3290c9ed973c5759e90b9",
+   "targets": [
+    "docs/governance.md:32"
+   ]
+  },
+  {
+   "path": "docs/governance.md",
+   "sha256": "e5fd17a5ce223985d8b10e03531651fc31763ed5e8e54d86b10b256b40e600d3",
+   "targets": [
+    "docs/governance.md:50"
+   ]
+  },
+  {
+   "path": "docs/threat-model.md",
+   "sha256": "af8be82a9738ce8068573b139b0d77e84b0221efbf9d56d5cff088ca9ad7078c",
+   "targets": [
+    "docs/threat-model.md:3"
+   ]
+  },
+  {
+   "path": "docs/threat-model.md",
+   "sha256": "c0c59f64f171140028ad6e4eabcda96f2c6984c4010b8fa4fae56db161f9bbed",
+   "targets": [
+    "docs/threat-model.md:190"
+   ]
+  },
+  {
+   "path": "kit/prompts/TEMPLATE.md",
+   "sha256": "f35793e4593428ab11bb728002e211f1dd5f1f86a9a74bfa5aea8d533c429e92",
+   "targets": [
+    "kit/prompts/TEMPLATE.md:98",
+    "docs/decisions.md:2006"
+   ]
+  }
+ ],
+ "left": [
+  "docs/constitution.md item 1 (§6 to §11): shortened in place, each heading now names its owners (docs/spec files, BUILD_BRIEF.md §8 and §9, PRIV-007); the lines are not cut to bare pointers, because each keeps backticked source citations (`path:N`), IDs or quoted wording that no owner range holds, so the check blocks the cut. The §6 gate items (lines 103 to 109) stay as the list says.",
+  "docs/constitution.md item 2: rows 37 to 45 moved to docs/sources.md \"Superseded by decision\"; rows 26 to 36 stay, because each row's changes-file citation (for example `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:60`) is in no docs/sources.md row, so the check blocks the cut.",
+  "docs/constitution.md item 3 (§5): kept; each row and bullet carries its own `BUILD_BRIEF.md:N` citations (and, on the war-games row, D-1339, D-1473, T242, T243 and T234) that neither BUILD_BRIEF.md §16 nor root CLAUDE.md holds in one range, so the check blocks the cut.",
+  "docs/constitution.md item 4 (§3): kept; each item's `BUILD_BRIEF.md:N` and changes-file citations and its \"§2 rule N\" numbers are in no line of BUILD_BRIEF.md §2 or root CLAUDE.md, and root CLAUDE.md is a locked file this task does not own, so lines 52 and 53 cannot move into its rule 2.",
+  "docs/constitution.md item 5 (§1): items 1 to 7 kept; each line's list number and its order with the cited line (for example \"3\" then `docs/sources.md:30`) are in no target, and items 1, 2 and 6 also cite `BUILD_BRIEF.md:7` or `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:7`, which docs/sources.md lines 22 to 32 lack, so the check blocks the cut. The stale note on line 17 is corrected in place (docs/sources.md line 29 now says decide, log and keep going, D-479) rather than deleted, since its quote and citations have no other home.",
+  "docs/constitution.md item 6 (§12): kept; each line's list number and its order with the cited line (for example \"1\" then 485) are in no target, and item 3's `BUILD_BRIEF.md:487` and item 13's `BUILD_BRIEF.md:249`, `BUILD_BRIEF.md:254`, WORD-027, WORD-028 and D-452 are in none either, so the check blocks the cut.",
+  "docs/constitution.md item 7 (§4): items 1, 2, 4 and 6 kept; each line's list number and its `BUILD_BRIEF.md:N` citation in that form (57 and 585, 261 and 263, 247, 272) are in no line of root CLAUDE.md or BUILD_BRIEF.md lines 245 to 264, so the check blocks the cut.",
+  "docs/constitution.md item 8 and the old-brand words in docs/threat-model.md, docs/governance.md line 1, BUILD_BRIEF.md and CC_START.md: left to T1010's sweep (D-7316).",
+  "BUILD_BRIEF.md item 4 (§7 lines 214, 227, 247, 286 to 291): kept; runner/__main__.py, runner/cycle.py and runner/github_env.py cite \"BUILD_BRIEF.md lines 205 to 292\", which pins all of §7; a harness change re-citing them as \"BUILD_BRIEF.md §7\" would free these lines (runner/ is protected).",
+  "docs/governance.md item 4 (line 30, the T267 reader note): kept; `docs/governance.md:30` is cited in kit/tasks.json, so its text cannot change. Item 1 needs no text change.",
+  "kit/prompts/TEMPLATE.md item 3 (line 82): kept; `kit/prompts/TEMPLATE.md:82` is cited in kit/tasks.json, so its text cannot change. The T291 clause and the \"(`docs/constitution.md` banned words)\" pointer stay, so the constitution's banned-words line (§6 Copy and claims) and §13 stay whole.",
+  "kit/prompts/TEMPLATE.md item 1 (line 41, the T437 NOTES.md interim sentence): kept; `kit/prompts/TEMPLATE.md:41` is cited in pasted decisions (for example kit/prompts/T120.md, T820.md and T826.md), so its text cannot change."
+ ]
+}
