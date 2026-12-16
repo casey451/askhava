@@ -5,7 +5,7 @@
    "path": "docs/risk-register.md",
    "sha256": "4a1594f11bb27ac3de4d1e29246ef45bac77ded24a935aaf300c45c682c19bcb",
    "targets": [
-    "docs/risk-register.md:53",
+    "docs/risk-register.md:54",
     "docs/archive/risk-register-closed-2026-12-16.md:9"
    ]
   },
@@ -13,7 +13,7 @@
    "path": "docs/risk-register.md",
    "sha256": "5bd35b89be140e22b08abacf9e8a43d48a70920114c17a36d3df88eec49a8340",
    "targets": [
-    "docs/risk-register.md:54",
+    "docs/risk-register.md:12",
     "docs/archive/risk-register-closed-2026-12-16.md:10"
    ]
   },
