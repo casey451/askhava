@@ -4,22 +4,22 @@
 > **Who reads it:** T012 (`core`, migrations, `core.task`), every task writing a `migrations/0NNN_*.sql`, the `privacy`, `payments`, `ops` and `recovery` tasks, the account-checkpoint and Gate C work, every reviewer touching SQL.
 > **How to use it:** read it before writing SQL or a migration; cite the principle (for example "P4") in the PR body; run the section 4 checklist before hand-in. **Verify with host** marks a claim to check in the host dashboard or docs at the account checkpoint, never an assumption to build on.
 > **Last verified:** 2026-10-29 (sources fetched that day).
-> **Never overrides** `docs/spec/` or `docs/architecture.md`: they win; report a disagreement in your PR and `docs/for-casey-review.md`.
+> **Never above the spec** ([README](README.md)).
 
-Marks: **[inferred]** = reasoned practice no fetched source states in these words. "Arch" = `docs/architecture.md`.
+
 Marks: **[inferred]** = reasoned practice no fetched source states in these words. "Arch" = `docs/architecture.md`. Section 5 holds each source's URL.
 ## 1. Who this draws on
 
-- **PostgreSQL documentation** (PostgreSQL Global Development Group) — privileges, default privileges, date/time, sequences, autovacuum, release notes: https://www.postgresql.org/docs/18/ddl-priv.html and others in section 5.
-- **PostgreSQL wiki "Don't Do This"** (community-maintained list of PostgreSQL mistakes)
-- **Brandur Leach** (Heroku and Stripe engineer; wrote the River queue) — queue failure under long transactions
-- **Simeon Griggs, PlanetScale (2026)** — MVCC horizon and queue health
-- **Nikolay Samokhvalov** (founder of PostgresAI, co-host of Postgres.FM) — `lock_timeout` and retries for DDL
-- **Andrew Kane, strong_migrations** (widely used catalogue of unsafe Postgres migrations)
-- **Christophe Pettus** (PostgreSQL consultant, PGX) — always log lock waits and temp files
-- **Brett Wooldridge, HikariCP "About Pool Sizing"** — small pools beat big ones
-- **Andrew Kane, blind_index** — what a keyed-hash index leaks
-- **Railway and Render docs** — backups, PITR, connection limits
+Every source, with who the author is and what it backs, is listed once in section 5.
+
+
+
+
+
+
+
+
+
 
 ## 2. Principles
 
@@ -108,7 +108,7 @@ A live restore follows the same steps inside the live project only, then the OPS
 
 ## 5. Sources
 
-- PostgreSQL privileges: https://www.postgresql.org/docs/18/ddl-priv.html
+- PostgreSQL documentation (PostgreSQL Global Development Group: privileges, default privileges, date/time, sequences, autovacuum, release notes), privileges: https://www.postgresql.org/docs/18/ddl-priv.html
 - ALTER DEFAULT PRIVILEGES: https://www.postgresql.org/docs/17/sql-alterdefaultprivileges.html
 - PostgreSQL 15 release notes (public schema): https://www.postgresql.org/docs/18/release-15.html
 - Date/time types: https://www.postgresql.org/docs/19/datatype-datetime.html (same text as 16 [inferred])
@@ -118,15 +118,15 @@ A live restore follows the same steps inside the live project only, then the OPS
 - idle_in_transaction_session_timeout (doc text): https://postgresqlco.nf/doc/en/param/idle_in_transaction_session_timeout/
 - Timeouts overview, transaction_timeout in PG 17: https://bytebase.com/blog/postgres-timeout
 - CREATE INDEX CONCURRENTLY limits: https://www.bytebase.com/blog/postgres-create-index-concurrently/
-- PostgreSQL wiki, Don't Do This: https://wiki.postgresql.org/wiki/Don't_Do_This
-- Brandur Leach, Postgres Job Queues & Failure By MVCC: https://www.brandur.org/postgres-queues
-- PlanetScale, Keeping a Postgres queue healthy: https://www.planetscale.com/blog/keeping-a-postgres-queue-healthy
-- Samokhvalov, lock_timeout and retries: https://postgres.ai/blog/20210923-zero-downtime-postgres-schema-migrations-lock-timeout-and-retries
-- strong_migrations README: https://raw.githubusercontent.com/ankane/strong_migrations/master/README.md
-- Pettus, log lock waits and temp files: https://thebuild.com/blog/always-do-this-3-log-lock-waits-and-temp-files/
-- HikariCP, About Pool Sizing: https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing
+- PostgreSQL wiki, Don't Do This (community-maintained list of PostgreSQL mistakes): https://wiki.postgresql.org/wiki/Don't_Do_This
+- Brandur Leach (Heroku and Stripe engineer; wrote the River queue), queue failure under long transactions, Postgres Job Queues & Failure By MVCC: https://www.brandur.org/postgres-queues
+- Simeon Griggs, PlanetScale (2026), MVCC horizon and queue health, Keeping a Postgres queue healthy: https://www.planetscale.com/blog/keeping-a-postgres-queue-healthy
+- Nikolay Samokhvalov (founder of PostgresAI, co-host of Postgres.FM), `lock_timeout` and retries: https://postgres.ai/blog/20210923-zero-downtime-postgres-schema-migrations-lock-timeout-and-retries
+- Andrew Kane, strong_migrations (widely used catalogue of unsafe Postgres migrations), README: https://raw.githubusercontent.com/ankane/strong_migrations/master/README.md
+- Christophe Pettus (PostgreSQL consultant, PGX), log lock waits and temp files: https://thebuild.com/blog/always-do-this-3-log-lock-waits-and-temp-files/
+- Brett Wooldridge, HikariCP, About Pool Sizing (small pools beat big ones): https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing
 - sqlx PoolOptions: https://docs.rs/sqlx-core/0.8.6/sqlx_core/pool/struct.PoolOptions.html ; sqlx-cli: https://docs.rs/crate/sqlx-cli ; sqlx Migration source: https://pages.pvv.ntnu.no/Projects/mysqladm-rs/main/docs/src/sqlx_core/migrate/migration.rs.html
-- blind_index README: https://github.com/ankane/blind_index
-- Railway PITR: https://docs.railway.com/volumes/point-in-time-recovery ; backups: https://docs.railway.com/guides/postgres-backups-restores ; encryption answer: https://station.railway.com/questions/are-databases-encrypted-at-rest-0e719d6c
+- Andrew Kane, blind_index README (what a keyed-hash index leaks): https://github.com/ankane/blind_index
+- Railway and Render docs (backups, PITR, connection limits): Railway PITR: https://docs.railway.com/volumes/point-in-time-recovery ; backups: https://docs.railway.com/guides/postgres-backups-restores ; encryption answer: https://station.railway.com/questions/are-databases-encrypted-at-rest-0e719d6c
 - Render backups and PITR: https://render.com/docs/postgresql-backups ; connection limits: https://render.com/tutorials/postgres-on-render/connection-limits-and-pooling ; encryption thread: https://community.render.com/t/encryption-at-rest/3609
 - Continuous archiving explained (malisper): https://malisper.me/postgres-backups-with-continuous-archiving
