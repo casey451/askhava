@@ -71201,7 +71201,7 @@
    "id": "T1018",
    "slug": "gate-waits-for-deps",
    "title": "runner (harness): an owner answer cannot clear a gate whose deps are unfinished (D-7316, D-7359)",
-   "goal": "Plan change D-7359 (Fable's ruling, December 16, 2026; D-7316 plan change 2a). Today an owner answer clears a WAITING_FOR_OWNER gate without looking at the gate's deps: `_record_inbox` (`runner/cycle.py`, the loop over inbox items) calls `outbox.apply_owner_answer` (`runner/outbox.py`), which marks the gate DONE on its exact phrase. D-7316 made T127 (the account checkpoint) wait on the rename work, but Casey's \"accounts done\" would still clear T127 before that work merged. Change this so an answer to a WAITING_FOR_OWNER gate whose graph deps (`deps` in `kit/tasks.json`) are not all DONE or SKIPPED is recorded (as today, in the gate's `answers` and `owner_answers`) but does not clear the gate; the runner writes one outbox note for that gate naming the open deps (not one per cycle); and once every dep is DONE or SKIPPED, a held answer that carries the gate's phrase clears the gate on a later cycle without Casey answering again. A gate whose deps are all done behaves exactly as today, including conditional answers and GATE-P. Change no other rule. Add `tests/test_runner_gate_deps.py` with fixture graphs: answer with open deps holds the gate and writes one note; deps finishing later clears it from the held answer; answer with all deps done clears at once; a non-phrase answer never clears; a SKIPPED dep counts as done. Existing tests (`tests/test_runner_logic.py` and the other runner tests) must pass unchanged. Use fake data only. Run `python3 -m pytest tests/test_runner_gate_deps.py tests/test_runner_logic.py -q`, `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
+   "goal": "Plan change D-7359 (Fable's ruling, December 16, 2026; D-7316 plan change 2a). Today an owner answer clears a WAITING_FOR_OWNER gate without looking at the gate's deps: `_record_inbox` (`runner/cycle.py`, the loop over inbox items) calls `outbox.apply_owner_answer` (`runner/outbox.py`), which marks the gate DONE on its exact phrase. D-7316 made T127 (the account checkpoint) wait on the rename work, but Casey's \"accounts done\" would still clear T127 before that work merged. Change this so an answer to a WAITING_FOR_OWNER gate whose graph deps (`deps` in `kit/tasks.json`) are not all DONE or SKIPPED is recorded (as today, in the gate's `answers` and `owner_answers`) but does not clear the gate; the runner writes one outbox note for that gate naming the open deps (not one per cycle); and once every dep is DONE or SKIPPED, a held answer that carries the gate's phrase clears the gate on a later cycle without Casey answering again. A gate whose deps are all done behaves exactly as today, including conditional answers and GATE-P. Change no other rule. Add `tests/test_runner_gate_deps.py` with fixture graphs: answer with open deps holds the gate and writes one note; deps finishing later clears it from the held answer; answer with all deps done clears at once; a non-phrase answer never clears; a SKIPPED dep counts as done. Existing tests (`tests/test_runner_logic.py` and the other runner tests) must pass unchanged. Use fake data only. Run `python3 -m pytest tests/test_runner_gate_deps.py tests/test_runner_logic.py -q`, `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`. Plan fix D-7370: `tests/test_failure_drills.py` `test_gate_answer_is_not_lost_when_a_worker_is_running` has gate T127 depend on a running task and expects \"accounts done\" to clear it, which D-7359 forbids; change only its final assertion so the answer is still not lost: T127 stays WAITING_FOR_OWNER, the inbox item is acked (`env.acked == [\"7-1\"]`) and the answer is held for the gate (recorded in its answers and, under your design, the held answer). Keep the test's name, setup and the `lease_live` assertion; change no other test in that file.",
    "type": "harness",
    "phase": 0,
    "stage": "checkpoint",
@@ -71221,24 +71221,24 @@
    "owns": [
     "runner/cycle.py",
     "runner/outbox.py",
-    "tests/test_runner_gate_deps.py"
+    "tests/test_runner_gate_deps.py",
+    "tests/test_failure_drills.py"
    ],
    "reads": [
-    "docs/code-docs.md",
-    "docs/reviews/old-brand-switch-plan.md",
-    "tests/test_runner_logic.py"
+    "docs/code-docs.md"
    ],
    "requirements": [],
    "tests": [],
    "decisions": [
     "D-7316",
-    "D-7359"
+    "D-7359",
+    "D-7370"
    ],
    "cites": [],
    "budget": {
-    "files": 3,
+    "files": 4,
     "lines": 300,
-    "context_pct": 36
+    "context_pct": 49
    },
    "checks": [
     "Ci",
