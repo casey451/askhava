@@ -4,7 +4,7 @@
 
 ## 1. Organization
 
-Ask Hava LLC, a quote-request introduction service for homeowners and local businesses, operated by one person (the owner, Casey). No employees or contractors today. Software is written by AI build agents (Claude) under the owner's direction (`BUILD_BRIEF.md`, `docs/governance.md`).
+Laftly LLC, a quote-request introduction service for homeowners and local businesses, operated by one person (the owner, Casey). No employees or contractors today. Software is written by AI build agents (Claude) under the owner's direction (`BUILD_BRIEF.md`, `docs/governance.md`).
 
 ## 2. In scope
 
@@ -17,15 +17,15 @@ Ask Hava LLC, a quote-request introduction service for homeowners and local busi
 | Source and change control | The GitHub repository, branch rulesets, Actions workflows, the runner and its state branch | `docs/governance.md` sections 1, 2, 5 |
 | Providers | Hosting, database, object storage, messaging, voice, email, letters, payments, error monitoring, AI, source hosting and build agents | `asset-data-vendor-inventory.md` |
 | Recovery | Nightly encrypted export, off-database stream, restore and replay | OPS-013 to OPS-016 |
-| Website | askhava.com pages served by the app | Domain registrar and DNS to be recorded by the owner |
+| Website | laftly.com pages served by the app | Domain registrar and DNS to be recorded by the owner |
 | Owner endpoints | The owner's laptop, phone, password manager and hardware keys | Baseline in `owner-actions.md` |
 
 ## 3. Out of scope (proposed exclusions, owner to confirm)
 
 | Exclusion | Reason |
 |---|---|
-| Providers' own data centres and internal controls | Inherited; managed through supplier assessment (Annex A 5.19 to 5.23), not audited by Ask Hava |
-| Businesses' own systems after a paid release | Outside Ask Hava's control; the business terms govern their use of released details |
+| Providers' own data centres and internal controls | Inherited; managed through supplier assessment (Annex A 5.19 to 5.23), not audited by Laftly |
+| Businesses' own systems after a paid release | Outside Laftly's control; the business terms govern their use of released details |
 | The hand-run test (forms, spreadsheet, mail) once its data is deleted | Pre-launch and time-limited (`docs/legal/information-security-program.md:48`–`49`); in scope until its 90-day deletion is done |
 | Physical premises | No office; the owner works from home with company devices covered as endpoints |
 

@@ -13,7 +13,7 @@
 | D5 Business and team records | Business name, members, notice addresses | Business records | On leaving, ledger and audit kept 7 years (BIZ-051); the rest of the profile: **owner** | Per-person sign-in (SEC-004); change log (SEC-024) |
 | D6 Consent and opt-out | Consent text version, keyword events | Consent log | 5 years after last message (CON-022) | Phone encrypted |
 | D7 Money and audit | Ledger, charges, refunds, audit log | Ledger, audit log, off-database stream | 7 years (PRIV-010) | Append-only (FEE-028, OPS-010); hash chain (PRIV-029) |
-| D8 Card data | Card numbers | Stripe only | Stripe's | Never on Ask Hava servers (FEE-014); PCI scope **owner** (TECH-10) |
+| D8 Card data | Card numbers | Stripe only | Stripe's | Never on Laftly servers (FEE-014); PCI scope **owner** (TECH-10) |
 | D9 Operational logs | Request IDs, routes, status codes | Host log store; request log | 30 days (PRIV-029; host retention) | No contact details (PRIV-016) |
 | D10 Error events | Stack traces | Sentry | **owner** (set in Sentry) | No default PII plus scrubber (PRIV-017) |
 | D11 Backups | Nightly encrypted export | Object storage | 30 days, object lock (OPS-013, PRIV-029) | Encrypted to an offline recipient key (PRIV-024) |
@@ -28,7 +28,7 @@
 | Railway test project (`web`, `worker`, `migrate`, PostgreSQL 16) | Test | Fake data only | Casey sets up; Claude deploys `main` | T135 |
 | Railway live project (same services) | Live | D1 to D12 | Casey only; Claude never holds a hosting key (OPS-022) | Live keys entered by Casey at Gate C |
 | Object storage bucket | Test and live | D2, D7 stream, D11 | App key write-only, prefix-scoped; photo prefix own key (PRIV-029) | One bucket per project (SEC-003) |
-| askhava.com | Live | Public pages | Casey | Domain registrar and DNS provider: **owner** to record |
+| laftly.com | Live | Public pages | Casey | Domain registrar and DNS provider: **owner** to record |
 | Owner endpoints | — | Console access to all of the above | Casey | Baseline: `owner-actions.md` |
 
 ## 3. Providers
@@ -47,7 +47,7 @@
 | GitHub | Source, CI, runner state, rulesets | D13 | **No** | Yes (s.9 CI) | **owner** | **owner** |
 | Anthropic (build agents) | Writes and reviews code | D13; fake data only | **No** | — | **owner** | **owner** |
 | Google (hand-run test) | Forms, sheet, mail | Hand-run test data | In s.4b and a sentence, not the table | — | **owner** | **owner** |
-| Domain registrar and DNS | askhava.com | — | **No** | — | **owner** | **owner** |
+| Domain registrar and DNS | laftly.com | — | **No** | — | **owner** | **owner** |
 
 ## 4. Reconciliation notes (for the WISP's next revision; not edited here)
 
