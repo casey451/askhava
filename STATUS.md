@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T10:41:34Z by runner 80077c681908 (actions).
+Updated 2026-12-16T11:05:38Z by runner a19f31872869 (actions).
 
 **Building: T1013 in progress since 10:25Z; 893 of 999 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 893 of 999 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1013 claimed 10:25Z, lease until 13:41Z
-- **Week:** 92% used, 10.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:38Z, 3 min before this update
+- **Lane:** lane 1: T1013 claimed 10:25Z, lease until 13:41Z; lane 2: T1018 claimed 11:02Z, lease until 14:02Z
+- **Week:** 92% used, 9.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
+- **Last run:** 11:02Z, 3 min before this update
 - **Keeper:** last ran 10:27Z, next wake 13:28Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-16T10:41:34Z by runner 80077c681908 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+102 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+101 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -69,7 +69,7 @@ Updated 2026-12-16T10:41:34Z by runner 80077c681908 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-16T10:14:26Z (week)): week: 184.0M used, 10.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-30T18:36:14Z.
+- Pacing (session_reading 2026-12-16T10:27:06Z (week)): week: 184.3M used, 9.7M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-30T19:28:24Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -85,6 +85,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T1013 (lease until 2026-12-16T13:41:34Z)
+- lane 2: T1018 (lease until 2026-12-16T14:02:12Z)
 
 ## Last usage reading
 - {"task": "T1013", "at": "2026-12-16T10:13:50Z", "cache_read_input_tokens": 8862012, "input_tokens": 261, "output_tokens": 83360, "cache_creation_input_tokens": 286610}
