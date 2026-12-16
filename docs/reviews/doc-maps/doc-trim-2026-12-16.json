@@ -1,0 +1,171 @@
+{
+  "base": "aa1607d832fd5bac16ad932f5bb91db3430772e9",
+  "removed": [
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "276e265d6633762f2826d3fb1978de24076076403d8a0e7495de0d90753fd85b",
+      "targets": [
+        "docs/architecture/harness-runner.md:11-14",
+        "docs/architecture/harness-runner.md:18-21",
+        "docs/architecture/harness-runner.md:25-28",
+        "docs/architecture/harness-runner.md:32-33",
+        "docs/architecture/harness-runner.md:37-39",
+        "docs/architecture/harness-runner.md:43-45"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "9d9e792888f46fc0f279e418f603cff84828abee92da24befabda63fcbf31899",
+      "targets": [
+        "docs/architecture/harness-runner.md:49",
+        "docs/architecture/harness-runner.md:51-54"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "51b7161ac42c3f60a6f0cc9e47c653933d4f2de3feca083bcada43b50a928cc2",
+      "targets": [
+        "docs/architecture/harness-runner.md:56",
+        "docs/architecture/harness-runner.md:58-60"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "11f39363d8057f55d3291f9f7fc95fb2c8a45c9094c4fd4fe4378839132fd181",
+      "targets": [
+        "docs/architecture/harness-runner.md:62",
+        "docs/architecture/harness-runner.md:64-81"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "3bc7ac0b6b40e6ff6106ea56ac17de374a256179f6634a4030acec7e897661eb",
+      "targets": [
+        "docs/architecture/harness-runner.md:83",
+        "docs/architecture/harness-runner.md:85-86"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "ba6a04bc4e237e5408ca2b8fb45074a2f546e6843469ace372ad8244c11d26bb",
+      "targets": [
+        "docs/architecture/harness-runner.md:88",
+        "docs/architecture/harness-runner.md:90-92"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "8bb96924c019e22e41edd52cbe8d10d8866d04874b5df66ed5c4c810cd075ab0",
+      "targets": [
+        "docs/architecture/harness-runner.md:94",
+        "docs/architecture/harness-runner.md:96-100"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "99c40826b3fca3e78683e6534dae57e78772d0202dfa0b5ccb262774e7d13c83",
+      "targets": [
+        "docs/architecture/harness-runner.md:102",
+        "docs/architecture/harness-runner.md:104-108"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "ae28348b38166571b10a3e8ca7b7f734576f5c7e58004c1ad56ccab98c371807",
+      "targets": [
+        "docs/architecture/harness-runner.md:110",
+        "docs/architecture/harness-runner.md:112-117"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "8ec890abbfba9bf5c68a87336dbaba6c9fb61cdd33f5cc37834aba9c31bd2764",
+      "targets": [
+        "docs/architecture/harness-runner.md:119",
+        "docs/architecture/harness-runner.md:121-122"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "b51ea535c92aacbd6737e548279012199d15123f82f45467db95c0aa0db94643",
+      "targets": [
+        "docs/architecture/harness-runner.md:124",
+        "docs/architecture/harness-runner.md:126-127"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "e5229e2fbbc6dc850d04a1e341c0f4909f87bd01fabf254472a34e0567a36afb",
+      "targets": [
+        "docs/architecture/harness-runner.md:129",
+        "docs/architecture/harness-runner.md:131-132"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "4dcbad81596567617bd7ab20ae9a9807c195feb9d66de47c2d3b46c33c11e2bb",
+      "targets": [
+        "docs/architecture/harness-runner.md:134",
+        "docs/architecture/harness-runner.md:136-137"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "c6e0d2b656471fc078e01daf6289edec131ea5110cd0b194a7ac85d3c0fd54f2",
+      "targets": [
+        "docs/architecture/harness-runner.md:139",
+        "docs/architecture/harness-runner.md:141-143"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "df3531c95533dd4fad359342f57b74d6e0b99e865f8360c30a89b81f6fbe6c58",
+      "targets": [
+        "docs/architecture/harness-runner.md:145",
+        "docs/architecture/harness-runner.md:147-148"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "6da0afa50454631fc590895bbd6c32171a09fbfea3ac78a772dbd61d5bf8a1f6",
+      "targets": [
+        "docs/architecture/harness-runner.md:150",
+        "docs/architecture/harness-runner.md:152-156"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "f5603b4c23bbd557285b675f2a494bf4b9deeb39829dbd9486985d06c54b44c8",
+      "targets": [
+        "docs/architecture/harness-runner.md:158",
+        "docs/architecture/harness-runner.md:160-163"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "7c98e3f54c8e4ee8c9769883542275ad320a6fa42b28082d7affc3826cbc3a8a",
+      "targets": [
+        "docs/architecture/harness-runner.md:165",
+        "docs/architecture/harness-runner.md:167-169"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "5f02e9729af15c7de8389b798a0d11db0cf373c8eca8f728b3ea620432cf3821",
+      "targets": [
+        "docs/architecture/harness-runner.md:171",
+        "docs/architecture/harness-runner.md:173-174"
+      ]
+    },
+    {
+      "path": "docs/architecture/harness-runner.md",
+      "sha256": "b2ca3a2c966e69b02a7ed57390843950658b9c2e016f1456c07a62d25910f5e1",
+      "targets": [
+        "docs/architecture/harness-runner.md:176",
+        "docs/architecture/harness-runner.md:178-180"
+      ]
+    }
+  ],
+  "moves": {},
+  "left": []
+}
