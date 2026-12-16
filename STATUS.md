@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T12:53:45Z by runner 6903a3a05080 (actions).
+Updated 2026-12-16T12:59:18Z by runner 87ada25a3941 (manual).
 
-**Idle since 12:38Z; 894 of 999 done; week 93% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 12:54Z; 895 of 999 done; week 93% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 894 of 999 build tasks (owner gates not counted)
+- **Tasks done:** 895 of 999 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 12:38Z (no task in progress)
+- **Lane:** idle since 12:54Z (no task in progress)
 - **Week:** 93% used, 8.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:53Z, 0 min before this update
+- **Last run:** 12:53Z, 5 min before this update
 - **Keeper:** last ran 12:41Z, next wake 13:01Z
 
 ## Needs attention
@@ -21,7 +21,7 @@ Updated 2026-12-16T12:53:45Z by runner 6903a3a05080 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1018 | runner (harness): an owner answer cannot clear a gate whose  | MERGE_PENDING | 3 | 63 min | 12:38Z | runner smoke red on 2a5c8d334388 (bash scripts/smoke.sh, D-3530): / .................................................... |
+| T1018 | runner (harness): an owner answer cannot clear a gate whose  | done | 3 | 63 min | 12:38Z | runner smoke red on 2a5c8d334388 (bash scripts/smoke.sh, D-3530): / .................................................... |
 | T1018 | runner (harness): an owner answer cannot clear a gate whose  | QUEUED | 2 | 23 min | 11:26Z |  |
 | T1013 | Start-path documents trimmed: constitution, sources, brief,  | done | 3 | 54 min | 11:19Z | Reviewer 2 on head e815793ed10bd0f82cbe4fc05beef25b774dc189: FINDINGS. Both reviewer-1 findings fixed (brief lines 214/2 |
 | T1013 | Start-path documents trimmed: constitution, sources, brief,  | QUEUED | 2 | 33 min | 10:13Z |  |
@@ -43,7 +43,7 @@ Updated 2026-12-16T12:53:45Z by runner 6903a3a05080 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 731 · unstarted 5
-**Tasks merged (throughput only):** 894 of 999
+**Tasks merged (throughput only):** 895 of 999
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -82,7 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 5: 510 of 510 done
 - stage 6: 18 of 127 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 9 of 11 done
+- stage checkpoint: 10 of 11 done
 - stage kit: 14 of 15 done
 
 ## Running
