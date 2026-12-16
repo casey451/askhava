@@ -170915,12 +170915,12 @@
     "T889",
     "T170"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "gate-waits-for-deps",
    "type": "harness",
    "stage": "checkpoint",
-   "attempt_started_at": "2026-12-16T11:02:12Z",
+   "attempt_started_at": "2026-12-16T11:35:43Z",
    "lane": "2",
    "decision_ids": [
     7365,
@@ -170929,13 +170929,7 @@
     7368,
     7369
    ],
-   "progress": [
-    {
-     "at": "2026-12-16T11:11:27Z",
-     "attempt": 2,
-     "note": "worker returned; done: T1018 committed; next: suites then reviewer; tests: worker ran 224 pass; turns: 1"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "runner smoke red on 2a5c8d334388 (bash scripts/smoke.sh, D-3530):\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n......................                                                   [100%]\n=================================== FAILURES ===================================\n________ test_another_tasks_train_tip_and_a_malformed_name_are_ignored _________\n\ntmp_path = PosixPath('/tmp/pytest-of-runner/pytest-16/test_another_tasks_train_tip_a0')\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f730fc9b9e0>\n\n    def test_another_tasks_train_tip_and_a_malformed_name_are_ignored(tmp_path: Path,\n                                                                      monkeypatch: pytest.MonkeyPatch) -> None:\n        repo = make(tmp_path)\n        xs = [train(tmp_path, repo, ref) for ref in (name(repo, \"T641\"), name(repo, \"T64\"), name(repo) + \"0\",\n                                                     f\"claude/train/T640-{repo.main[:12].upper()}\", \"claude/train/T640-x\")]\n        api = by_sha({repo.c: [run(repo.c)], **{x: [run(x, id=12)] for x in xs}}, {11: [job(\"Checks\", \"failure\")],\n                                                                                  12: [job(\"Checks\")]})\n>       assert decide(tmp_path, monkeypatch, api, env=train_env(tmp_path)) == \"unproven: Checks on C is completed/failure\"\nE       AssertionError: assert 'proven=49c97...43540fa04de3f' == 'unproven: Ch...leted/failure'\nE         \nE         - unproven: Checks on C is completed/failure\nE         + proven=49c970e114297e8c715dcb7bdbe43540fa04de3f\n\n/home/runner/work/_temp/askhava-smoke/tests/test_ci_proven.py:397: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_ci_proven.py::test_another_tasks_train_tip_and_a_malformed_name_are_ignored - AssertionError: assert 'proven=49c97...43540fa04de3f' == 'unproven: Ch...leted/failure'\n  \n  - unproven: Checks on C is completed/failure\n  + proven=49c970e114297e8c715dcb7bdbe43540fa04de3f\n1 failed, 6986 passed, 19 skipped in 280.44s (0:04:40)",
    "history": [
@@ -171048,7 +171042,7 @@
    "cache_read_input_tokens": 1407359,
    "output_tokens": 24443
   },
-  "source": "session_reading 2026-12-16T10:27:06Z (week)",
+  "source": "session_reading 2026-12-16T11:30:12Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -182279,8 +182273,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T1018": {
-    "estimated_bytes": 386336,
-    "estimated_tokens": 1119059,
+    "estimated_bytes": 387320,
+    "estimated_tokens": 1124892,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 191479,
     "cache_read_input_tokens": 2558929,
@@ -182311,7 +182305,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T11:33:43Z",
+ "updated_at": "2026-12-16T11:35:56Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -182412,14 +182406,6 @@
  "runner_sha": "76a7041d3a73e78503a7b6b37b927130c23e97b6",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "1c97d2fd3989d46a00c4de662d87a8568c4c49e0",
-   "ok": true,
-   "at": "2026-12-15T12:30:31Z",
-   "why": "start routine (ancestry reuse of f607ad4e12d9, 2026-12-15T12:30:10Z)",
-   "reused": "2026-12-15T12:30:10Z",
-   "base": "f607ad4e12d938d0a3c0bb1b34c5b0db44f0a85f"
-  },
   {
    "sha": "77b0d43eea1256b303d4b4464951a23312206607",
    "ok": false,
@@ -182567,24 +182553,32 @@
    "at": "2026-12-16T11:02:12Z",
    "why": "start routine (background)",
    "seconds": 1553
+  },
+  {
+   "sha": "6903a3a0508052f1d77dcaae0c3ac4ddac63bb01",
+   "ok": true,
+   "at": "2026-12-16T11:35:43Z",
+   "why": "start routine (ancestry reuse of 76a7041d3a73, 2026-12-16T11:02:12Z)",
+   "reused": "2026-12-16T11:02:12Z",
+   "base": "76a7041d3a73e78503a7b6b37b927130c23e97b6"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T1018 estimated 1.1M tokens (calibrated); week has 9.7M left (no five-hour budget, D-3056) after 285k still running in another lane (session_reading 2026-12-16T10:27:06Z (week)); claimed",
-  "at": "2026-12-16T11:02:12Z",
+  "last": "T1018 estimated 1.1M tokens (calibrated); week has 8.0M left (no five-hour budget, D-3056) (session_reading 2026-12-16T11:30:12Z (week)); claimed",
+  "at": "2026-12-16T11:35:43Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 184284897,
+    "used": 186000000,
     "budget": 194000000,
-    "left": 9715103,
+    "left": 8000000,
     "resets_at": "2026-12-17T17:00:00Z"
    }
   },
-  "remaining_estimate": 397742262,
-  "projected_finish": "2026-12-30T19:28:24Z"
+  "remaining_estimate": 398440064,
+  "projected_finish": "2026-12-30T20:38:10Z"
  },
  "main_red_history": [
   {
