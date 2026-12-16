@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-16T08:32:54Z by runner 9efe1807f7db (actions).
+Updated 2026-12-16T08:33:12Z by runner 9efe1807f7db (actions).
 
-**Building: T1009 in progress since 07:31Z; 891 of 998 done; week 91% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T1014 in progress since 07:59Z; 891 of 998 done; week 91% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 891 of 998 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1009 claimed 07:31Z, lease until 10:40Z; lane 2: T1014 claimed 07:59Z, lease until 11:04Z
+- **Lane:** lane 2: T1014 claimed 07:59Z, lease until 11:04Z
 - **Week:** 91% used, 11.6M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 08:04Z, 28 min before this update
 - **Keeper:** last ran 07:51Z, next wake 08:11Z
@@ -21,6 +21,7 @@ Updated 2026-12-16T08:32:54Z by runner 9efe1807f7db (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1009 | validate_tasks (harness): one listed rename sweep task may p | MERGE_PENDING | 1 | 61 min | 08:32Z |  |
 | T1014 | Governed registers brought current: integration closure, ris | QUEUED | 1 | 17 min | 07:49Z | Reviewer of head 91987572ff762866524a2792e87f3ac70131d821 ended FINDINGS. Finding 1 (blocking): in docs/reviews/doc-maps |
 | T1012 | check_doc_compaction (harness): citations in history files n | done | 1 | 31 min | 07:06Z |  |
 | T1008 | old-name rename tool (harness): a deterministic tool that sw | done | 1 | 80 min | 04:50Z |  |
@@ -80,8 +81,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1009 (lease until 2026-12-16T10:40:40Z)
+- nothing
 - lane 2: T1014 (lease until 2026-12-16T11:04:20Z)
 
 ## Last usage reading
-- {"task": "T1014", "at": "2026-12-16T07:49:18Z", "input_tokens": 218, "cache_read_input_tokens": 5356910, "output_tokens": 57919, "cache_creation_input_tokens": 200694}
+- {"task": "T1009", "at": "2026-12-16T08:32:52Z", "cache_read_input_tokens": 1395137, "output_tokens": 22296, "input_tokens": 87, "cache_creation_input_tokens": 108853}
