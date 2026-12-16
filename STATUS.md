@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T09:26:11Z by runner b3589cb7e9c6 (actions).
+Updated 2026-12-16T09:26:48Z by runner b3589cb7e9c6 (actions).
 
-**Building: T1013 in progress since 08:48Z; 893 of 998 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 09:26Z; 893 of 998 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 893 of 998 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1013 claimed 08:48Z, lease until 12:26Z
+- **Lane:** idle since 09:26Z (no task in progress)
 - **Week:** 92% used, 10.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:25Z, 1 min before this update
+- **Last run:** 09:26Z, 0 min before this update
 - **Keeper:** last ran 09:11Z, next wake 11:56Z
 
 ## Needs attention
@@ -21,6 +21,7 @@ Updated 2026-12-16T09:26:11Z by runner b3589cb7e9c6 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1013 | Start-path documents trimmed: constitution, sources, brief,  | QUEUED | 1 | 38 min | 09:26Z | Reviewer 2 on head b3589cb7e9c69fdbc62ebabb900b35b4235f6e97: FINDINGS. F1: check_doc_compaction.py --map docs/reviews/do |
 | T1014 | Governed registers brought current: integration closure, ris | done | 2 | 47 min | 08:47Z | Reviewer of head 91987572ff762866524a2792e87f3ac70131d821 ended FINDINGS. Finding 1 (blocking): in docs/reviews/doc-maps |
 | T1009 | validate_tasks (harness): one listed rename sweep task may p | done | 1 | 61 min | 08:32Z |  |
 | T1014 | Governed registers brought current: integration closure, ris | QUEUED | 1 | 17 min | 07:49Z |  |
@@ -81,7 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1013 (lease until 2026-12-16T12:26:11Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T1014", "at": "2026-12-16T08:47:01Z", "cache_creation_input_tokens": 30924, "input_tokens": 31, "cache_read_input_tokens": 320789, "output_tokens": 5646}
+- {"task": "T1013", "at": "2026-12-16T09:26:45Z", "cache_creation_input_tokens": 252056, "input_tokens": 218, "cache_read_input_tokens": 9629459, "output_tokens": 76853}
