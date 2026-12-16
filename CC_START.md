@@ -1,5 +1,7 @@
 # CC_START.md — paste this into Claude Code to start planning Laftly
 
+**Fallback only:** use this when `gh run list --workflow backup-runner.yml` shows no queued or sleeping keeper run. The runner restarts itself through the keeper (`docs/ai-operating-manual.md` section 8).
+
 **How to use it (phone):**
 1. Open the Claude app and go to **Code**.
 2. Start a new session on the repository **`askhava`**, in environment **`ask-hava-build`**, with model **Sonnet 5.5**.
