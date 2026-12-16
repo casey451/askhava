@@ -486,15 +486,6 @@
   },
   {
    "path": "kit/prompts/TEMPLATE.md",
-   "sha256": "f1f0dc97182c4d5c2c6eb56e4cbe13983df70cd0fb6d9839cd74d25518411599",
-   "targets": [
-    "kit/prompts/TEMPLATE.md:41",
-    "docs/decisions.md:1990",
-    "docs/decisions.md:2075"
-   ]
-  },
-  {
-   "path": "kit/prompts/TEMPLATE.md",
    "sha256": "f35793e4593428ab11bb728002e211f1dd5f1f86a9a74bfa5aea8d533c429e92",
    "targets": [
     "kit/prompts/TEMPLATE.md:98",
@@ -513,6 +504,7 @@
   "docs/constitution.md item 8 and the old-brand words in docs/threat-model.md, docs/governance.md line 1, BUILD_BRIEF.md and CC_START.md: left to T1010's sweep (D-7316).",
   "BUILD_BRIEF.md item 4 (§7 lines 214, 227, 247, 286 to 291): kept; runner/__main__.py, runner/cycle.py and runner/github_env.py cite \"BUILD_BRIEF.md lines 205 to 292\", which pins all of §7; a harness change re-citing them as \"BUILD_BRIEF.md §7\" would free these lines (runner/ is protected).",
   "docs/governance.md item 4 (line 30, the T267 reader note): kept; `docs/governance.md:30` is cited in kit/tasks.json, so its text cannot change. Item 1 needs no text change.",
-  "kit/prompts/TEMPLATE.md item 3 (line 82): kept; `kit/prompts/TEMPLATE.md:82` is cited in kit/tasks.json, so its text cannot change. The T291 clause and the \"(`docs/constitution.md` banned words)\" pointer stay, so the constitution's banned-words line (§6 Copy and claims) and §13 stay whole."
+  "kit/prompts/TEMPLATE.md item 3 (line 82): kept; `kit/prompts/TEMPLATE.md:82` is cited in kit/tasks.json, so its text cannot change. The T291 clause and the \"(`docs/constitution.md` banned words)\" pointer stay, so the constitution's banned-words line (§6 Copy and claims) and §13 stay whole.",
+  "kit/prompts/TEMPLATE.md item 1 (line 41, the T437 NOTES.md interim sentence): kept; `kit/prompts/TEMPLATE.md:41` is cited in pasted decisions (for example kit/prompts/T120.md, T820.md and T826.md), so its text cannot change."
  ]
 }
