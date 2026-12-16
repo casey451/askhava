@@ -1,7 +1,16 @@
 {
- "lease": null,
+ "lease": {
+  "task": "T1013",
+  "session": "actions-49763923396",
+  "expires": "2026-12-16T12:39:52Z"
+ },
  "leases": {
-  "1": null,
+  "1": {
+   "task": "T1013",
+   "session": "actions-49763923396",
+   "expires": "2026-12-16T12:39:52Z",
+   "lane": "1"
+  },
   "2": null,
   "3": null,
   "4": null,
@@ -10,7 +19,7 @@
   "7": null,
   "fix": null
  },
- "seq": 19093,
+ "seq": 19094,
  "runner_sha": "a5f4befdf95d52195e66192af3620a2df746b1c5",
  "starter": "actions"
 }
