@@ -36,8 +36,13 @@ window before the account checkpoint T127 completes, when no other build task ca
    `LAFTLY_*` and `laftly_backup` so Casey enters each name once, and two tasks that T127
    waits on: T1008 writes `scripts/old_brand_rename.py`, a deterministic tool holding the
    name scheme, and T1009 lets one listed sweep task pass the task size and ownership limits.
-2. **Plan change 2,** once T1008, T1009 and T299 are done and no lease is live: T1010 and
-   T1011, with T1011 a dep of T127. It also marks the D-1932 and D-3347 clauses superseded in
+   T127's deps order the graph only: the runner clears the waiting checkpoint on Casey's
+   "accounts done" without checking deps, so Casey holds that answer until told the sweep
+   merged.
+2. **Plan change 2,** once T1008 and T1009 are done, every task that is not a T127
+   descendant (today T299, T1005, T1006, T1000, T511) is done or blocked, and no lease is
+   live: T1010 and T1011, with T1011 a dep of T127, and a harness task that keeps an owner
+   answer from clearing a gate with unfinished deps. It also marks the D-1932 and D-3347 clauses superseded in
    `kit/superseded_decisions.json`, so prompts stop saying the old names stay only when they
    are gone.
 3. **T1010, the sweep.** Runs the tool with `--apply` over code, tests, migrations, scripts,
