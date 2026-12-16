@@ -169516,6 +169516,11 @@
      "at": "2026-12-16T09:54:28Z",
      "attempt": 2,
      "note": "worker done; done: T1013 worker committed b81cf87e34; next: suites then reviewer; tests: prehandin green; turns: 5"
+    },
+    {
+     "at": "2026-12-16T09:58:05Z",
+     "attempt": 2,
+     "note": "diff review; done: checks rerun all green, BRIEF diff read; next: governance/constitution diffs; tests: 5/5 checks pass; turns: 8"
     }
    ],
    "last_failure": "Reviewer 2 on head b3589cb7e9c69fdbc62ebabb900b35b4235f6e97: FINDINGS. F1: check_doc_compaction.py --map docs/reviews/doc-maps/T1013.json fails with 3 problems after the fix commit (docs/constitution.md:11 and :49): old-list numbers the map needs ('2','261','263'; '5','32'; '6','272') were removed with the \"old item\" wording. F2: docs/constitution.md:11 still says \"old item 6\". Settle the pull between removing stale \"old item\" wording and keeping the map tokens (change the map, or keep the numbers in a non-stale form). Governance E-1 citation and D-7360/left fixes are fine.",
@@ -181090,7 +181095,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T09:54:54Z",
+ "updated_at": "2026-12-16T09:58:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
