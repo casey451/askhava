@@ -37073,7 +37073,8 @@
     "T1009",
     "T1012",
     "T1013",
-    "T1014"
+    "T1014",
+    "T1018"
    ],
    "model": null,
    "effort": null,
@@ -71195,6 +71196,58 @@
    "branch": "claude/task/T1016-generated-maps-settings",
    "prompt": "kit/prompts/T1016.md",
    "acceptance": "Both `--check` modes pass on main and fail on a planted stale file; `tests/docs/test_brand_literals.py` passes."
+  },
+  {
+   "id": "T1018",
+   "slug": "gate-waits-for-deps",
+   "title": "runner (harness): an owner answer cannot clear a gate whose deps are unfinished (D-7316, D-7359)",
+   "goal": "Plan change D-7359 (Fable's ruling, December 16, 2026; D-7316 plan change 2a). Today an owner answer clears a WAITING_FOR_OWNER gate without looking at the gate's deps: `_record_inbox` (`runner/cycle.py`, the loop over inbox items) calls `outbox.apply_owner_answer` (`runner/outbox.py`), which marks the gate DONE on its exact phrase. D-7316 made T127 (the account checkpoint) wait on the rename work, but Casey's \"accounts done\" would still clear T127 before that work merged. Change this so an answer to a WAITING_FOR_OWNER gate whose graph deps (`deps` in `kit/tasks.json`) are not all DONE or SKIPPED is recorded (as today, in the gate's `answers` and `owner_answers`) but does not clear the gate; the runner writes one outbox note for that gate naming the open deps (not one per cycle); and once every dep is DONE or SKIPPED, a held answer that carries the gate's phrase clears the gate on a later cycle without Casey answering again. A gate whose deps are all done behaves exactly as today, including conditional answers and GATE-P. Change no other rule. Add `tests/test_runner_gate_deps.py` with fixture graphs: answer with open deps holds the gate and writes one note; deps finishing later clears it from the held answer; answer with all deps done clears at once; a non-phrase answer never clears; a SKIPPED dep counts as done. Existing tests (`tests/test_runner_logic.py` and the other runner tests) must pass unchanged. Use fake data only. Run `python3 -m pytest tests/test_runner_gate_deps.py tests/test_runner_logic.py -q`, `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
+   "type": "harness",
+   "phase": 0,
+   "stage": "checkpoint",
+   "module": null,
+   "deps": [
+    "T1009",
+    "T889",
+    "T170"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    "runner/cycle.py",
+    "runner/outbox.py",
+    "tests/test_runner_gate_deps.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/reviews/old-brand-switch-plan.md",
+    "tests/test_runner_logic.py"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-7316",
+    "D-7359"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 300,
+    "context_pct": 36
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1018-gate-waits-for-deps",
+   "prompt": "kit/prompts/T1018.md",
+   "acceptance": "An owner answer to a WAITING_FOR_OWNER gate with any dep not DONE or SKIPPED leaves the gate WAITING_FOR_OWNER and records the answer; one outbox note names the open deps; the held phrase answer clears the gate once all deps are done, with no new answer; gates with done deps, conditional answers and GATE-P behave as before; no existing test changed. Reviewer checks no path clears a gate early."
   }
  ]
 }
