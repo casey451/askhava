@@ -1,0 +1,100 @@
+{
+ "base": "87ada25a394145cd425be731686aceaa0ad8e6cb",
+ "removed": [
+  {
+   "path": "CLAUDE.md",
+   "sha256": "8757c343b96a836ef5741a3c64ac32193e20d7713e894a9a24720beee9f5cad4",
+   "targets": [
+    "CLAUDE.md:7-11"
+   ]
+  },
+  {
+   "path": "CLAUDE.md",
+   "sha256": "ecadd0418711d24b83c92076901be3b105bd7e4b2b705149c558f3dd95e1dccf",
+   "targets": [
+    "CLAUDE.md:7-11"
+   ]
+  },
+  {
+   "path": "CLAUDE.md",
+   "sha256": "892fb1b8b13fbfda2bbaaacc635adcef946b9cf497b62e692eb3823fefadcef8",
+   "targets": [
+    "CLAUDE.md:9",
+    "CLAUDE.md:7"
+   ]
+  },
+  {
+   "path": "CLAUDE.md",
+   "sha256": "b03a977ff3c075b26241f1fc3e3080e740e7ca94ca494a8a110e69d3000f3608",
+   "targets": [
+    "CLAUDE.md:7-11"
+   ]
+  },
+  {
+   "path": "CLAUDE.md",
+   "sha256": "453d2da1d99d902ddac50d595f08a948f740d243dcf41080708a02c13fc7f86e",
+   "targets": [
+    "CLAUDE.md:11",
+    "CLAUDE.md:9"
+   ]
+  },
+  {
+   "path": "CLAUDE.md",
+   "sha256": "c2659c0c3223ead408bcd2737800e20f134af99ef869450864b864c856a50155",
+   "targets": [
+    "CLAUDE.md:21"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "5c4e9e705aab2b3d4864a08b5291312b8b32f414d502a3800aed027bdf65c570",
+   "targets": [
+    "docs/ai-operating-manual.md:25",
+    "docs/ai-operating-manual.md:26",
+    "CLAUDE.md:7-11"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "d9d37f8b06f8238dbdb1e92eb995d06c82e0fb3cd9da266e56b0492592381b84",
+   "targets": [
+    "docs/ai-operating-manual.md:25",
+    "docs/ai-operating-manual.md:26",
+    "CLAUDE.md:7-11"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "9ccdb2052f4b6145825e6580c3dad12ba73df41eca803e225c63b274a6dbf36b",
+   "targets": [
+    "docs/decisions.md:3834",
+    "kit/prompts/TEMPLATE.md:14",
+    "docs/decisions.md:3834",
+    "kit/prompts/TEMPLATE.md:23",
+    "docs/ai-operating-manual.md:32",
+    "kit/prompts/TEMPLATE.md:11-16",
+    "kit/prompts/TEMPLATE.md:23-29"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "f4b6ff5fcbdcafee182820cfc591aaf8ab89156042396d9428adf127dea1a037",
+   "targets": [
+    "docs/decisions.md:3834",
+    "docs/ai-operating-manual.md:102"
+   ]
+  },
+  {
+   "path": "kit/prompts/TEMPLATE.md",
+   "sha256": "ebaa4dc260f0538cb0e071254bf951304ac7f2b631970b9d239dfc5f404e6c31",
+   "targets": [
+    "kit/prompts/TEMPLATE.md:82",
+    "docs/decisions.md:3834"
+   ]
+  }
+ ],
+ "moves": {},
+ "left": [
+  "Doc-trim PR A (D-7371): manual sections 4, 5 and 7 step 4, and governance line 30, are left (D-7371 names why)."
+ ]
+}
