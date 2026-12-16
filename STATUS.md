@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T11:30:37Z by runner 76a7041d3a73 (actions).
+Updated 2026-12-16T11:33:43Z by runner 76a7041d3a73 (actions).
 
-**Idle since 11:26Z; 893 of 999 done; week 93% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 11:29Z; 894 of 999 done; week 93% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 893 of 999 build tasks (owner gates not counted)
+- **Tasks done:** 894 of 999 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 11:26Z (no task in progress)
+- **Lane:** idle since 11:29Z (no task in progress)
 - **Week:** 93% used, 9.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:30Z, 0 min before this update
+- **Last run:** 11:30Z, 2 min before this update
 - **Keeper:** last ran 11:30Z, next wake 11:50Z
 
 ## Needs attention
@@ -22,7 +22,7 @@ Updated 2026-12-16T11:30:37Z by runner 76a7041d3a73 (actions).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T1018 | runner (harness): an owner answer cannot clear a gate whose  | QUEUED | 2 | 23 min | 11:26Z | runner smoke red on 2a5c8d334388 (bash scripts/smoke.sh, D-3530): / .................................................... |
-| T1013 | Start-path documents trimmed: constitution, sources, brief,  | MERGE_PENDING | 3 | 54 min | 11:19Z | Reviewer 2 on head e815793ed10bd0f82cbe4fc05beef25b774dc189: FINDINGS. Both reviewer-1 findings fixed (brief lines 214/2 |
+| T1013 | Start-path documents trimmed: constitution, sources, brief,  | done | 3 | 54 min | 11:19Z | Reviewer 2 on head e815793ed10bd0f82cbe4fc05beef25b774dc189: FINDINGS. Both reviewer-1 findings fixed (brief lines 214/2 |
 | T1013 | Start-path documents trimmed: constitution, sources, brief,  | QUEUED | 2 | 33 min | 10:13Z |  |
 | T1018 | runner (harness): an owner answer cannot clear a gate whose  | BLOCKED | 1 | 18 min | 10:12Z |  |
 | T1013 | Start-path documents trimmed: constitution, sources, brief,  | QUEUED | 1 | 38 min | 09:26Z |  |
@@ -42,7 +42,7 @@ Updated 2026-12-16T11:30:37Z by runner 76a7041d3a73 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 731 · unstarted 5
-**Tasks merged (throughput only):** 893 of 999
+**Tasks merged (throughput only):** 894 of 999
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -81,7 +81,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 5: 510 of 510 done
 - stage 6: 18 of 127 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 8 of 11 done
+- stage checkpoint: 9 of 11 done
 - stage kit: 14 of 15 done
 
 ## Running
