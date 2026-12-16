@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-16T09:39:56Z by runner a5f4befdf95d (actions).
+Updated 2026-12-16T09:40:21Z by runner a5f4befdf95d (actions).
 
-**Idle since 09:26Z; 893 of 999 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T1013 in progress since 09:39Z; 893 of 999 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 893 of 999 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 09:26Z (no task in progress)
+- **Lane:** lane 1: T1013 claimed 09:39Z, lease until 12:39Z
 - **Week:** 92% used, 10.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 09:27Z, 12 min before this update
 - **Keeper:** last ran 09:27Z, next wake 09:47Z
@@ -15,6 +15,7 @@ Updated 2026-12-16T09:39:56Z by runner a5f4befdf95d (actions).
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T1018 (since 2026-12-16T09:39:52Z, no attempt used; a plan change fixes it): T1018: prompt kit/prompts/T1018.md is missing; run scripts/gen_prompts.py; T1018: branch claude/task/T1018-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
 - Strict plan check red: 7 problem(s) on tasks still to run (+101 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
 
@@ -67,7 +68,7 @@ Updated 2026-12-16T09:39:56Z by runner a5f4befdf95d (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-16T08:47:35Z (week)): week: 184.0M used, 10.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-30T15:54:01Z.
+- Pacing (session_reading 2026-12-16T09:27:10Z (week)): week: 184.0M used, 10.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-30T17:47:55Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -82,7 +83,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T1013 (lease until 2026-12-16T12:39:52Z)
 
 ## Last usage reading
 - {"task": "T1013", "at": "2026-12-16T09:26:45Z", "cache_creation_input_tokens": 252056, "input_tokens": 218, "cache_read_input_tokens": 9629459, "output_tokens": 76853}
