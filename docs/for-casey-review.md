@@ -3940,3 +3940,8 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - The build renames every internal `askhava` name to `laftly` in one sweep before the account checkpoint finishes. `docs/account-checklist.md` now names the variables `LAFTLY_*` and the role `laftly_backup`, so you enter each name once.
 - Please don't reply "accounts done" until you're told the rename has merged. The code still reads the old `ASKHAVA_*` names until then, so the test deploy won't start, which is expected.
 - Hold the database URLs and the bootstrap step in the Railway section until the rename merges; any test database made before it is dropped and made again.
+
+## Tidying the codebase layout (D-7332, December 16)
+
+- You asked to fix how the code is organized. Fable chose the details: new rules so new files and notes stay short and easy to find, a few out-of-date pointers fixed, and five new tasks. Three small document tasks run before the account checkpoint (they cost no build time, since that step waits for you anyway); two code-layout tasks run after the last war game and before the hand-over guide.
+- Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.

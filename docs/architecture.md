@@ -98,21 +98,21 @@ app/
   <module>/          one crate per module in section 3, package name `askhava-<module>` (lib `askhava_<module>`), so
                      no first-party crate shadows Rust's built-in `core` or another standard name (D-484)
     Cargo.toml       depends only on the lower crates section 4 allows (the compiler refuses anything else)
-    src/lib.rs       hand-written: `pub mod api;` plus private `mod models; mod rules; mod service; mod handlers;
-                     mod routes;` and `#[cfg(test)] mod tests;` (no automod, D-481)
+    src/lib.rs       hand-written: `pub mod api;`, a private `mod` line for each other file below,
+                     and `#[cfg(test)] mod tests;` (no automod, D-481)
     src/api.rs       the module's public functions and types; `pub mod rules` inside it re-exports the pure
                      decision functions (no I/O, no tables), which is how the rules_bridge and the property tests
                      of other crates reach them without a feature; everything else in the crate is private
-    src/models.rs    row types and SQLx queries, all in the module's own Postgres schema
-    src/rules.rs     pure decision logic (no I/O), the main target of unit and property tests
+    src/models.rs    row types and SQLx queries in the module's own Postgres schema, where the crate has tables
+    src/rules.rs     pure decision logic (no I/O), where the crate has some; the main target of unit and property tests
     src/status.rs    the crate's status enums and every `match` on them, with clippy
                      `wildcard_enum_match_arm` and `match_wildcard_for_single_variants` denied on this module only (SEC-031, D-488); nothing outside it compares a
                      status with `==` or glob-imports one (`scripts/check_rust_rules.py`; D-590 lists the shapes it catches)
     src/service.rs   orchestration: transactions, calls to lower crates' api, audit rows; errors are a
                      `thiserror` enum per crate (no anyhow), mapped once in `server` to responses, never carrying a
                      `Redacted` value in `Display`
-    src/handlers.rs  task handlers registered in server/src/lib.rs (timers and events)
-    src/routes.rs    HTTP routes, only in crates that own a web surface (portals, site, webhooks)
+    src/handlers.rs  worker task handlers registered in server/src/lib.rs (timers and events)
+    src/<feature>.rs one file per feature (most of `src/`); HTTP routes live in `server`, and `src/routes.rs` exists only in `payments` and `site`; T1016 adds a generated `MAP.md` that lists every file
     src/tests/       the crate's unit and property tests, one file per task, each declared by one `mod` line in
                      src/tests/mod.rs (a shared path); they see the crate's private items under `#[cfg(test)]`
                      and need no feature (D-481)
