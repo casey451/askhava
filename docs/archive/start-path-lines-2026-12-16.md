@@ -1,0 +1,19 @@
+# Start-path lines replaced on December 16, 2026 (archived)
+
+The text of four locked start-path lines before the doc-trim pause's PR 2 (D-7375) corrected or shortened them, kept verbatim; history, not kept current.
+
+## `kit/prompts/TEMPLATE.md` line 41 (the dead T437 interim sentence dropped)
+
+Shared paths any task may edit: `docs/architecture.md`, `docs/decisions.md`, `docs/for-casey-review.md`; `app/server/src/main.rs`, `app/server/src/lib.rs` (composition routes/handlers: add registrations alphabetically inside their crate's block, not at end; `docs/code-docs.md` section 9); each crate's `src/lib.rs` (one `mod` line per new file), `src/api.rs` (one `pub use` per public item defined in your own module; `docs/code-docs.md` section 9), `src/tests/mod.rs` (one `mod` line per new test file), `Cargo.toml` (allowed path dependencies), `CLAUDE.md` (short guide; `docs/code-docs.md` section 2), `NOTES.md` (append one entry per line; union merge, D-3474). `NOTES.md` becomes shared when `grep -q NOTES.md runner/verify.py` succeeds (T437); until then append at most 2 entry lines of yours, each at most 400 bytes, at the end of the crate's `CLAUDE.md`, after the `## Detail` paragraph, in the same form. If the guide would then exceed 8,192 bytes, shorten your new lines and put the remainder in your module's `//!` comment. Other shared paths: workspace `Cargo.toml`, `Cargo.lock`; `.sqlx/` (from `cargo sqlx prepare --workspace`); `package.json`, `package-lock.json`; each crate's `sqlx.toml` (query-macro type overrides, D-488), `src/status.rs` (own variants and arms), `askama.toml`; `app/messaging/templates/en.json`, `es.json` (only own keys, both languages, D-491); `app/server/src/bin/worker.rs` (register own handler); `app/core/src/settings.rs` (own typed `ASKHAVA_*` keys, D-493); `tests/a11y/page_states.ts` (new GET pages append a `PAGE_STATES` entry with fake data; never remove/weaken others' entries or checks, D-1772, D-1788); `tests/a11y/fixtures.ts` (only one reasoned `NOT_PAGES` line for a GET route serving no page; nothing else, D-1788, D-4822); `kit/prompts/` (regenerate via `python3 scripts/gen_prompts.py` when changing pasted text); `kit/plan.lock` (rewrite via `python3 scripts/check_plan_lock.py --write` only if the task owns and changes a locked file, with a `docs/decisions.md` entry; `docs/governance.md`). Append new `docs/decisions.md` entries at the END after `main`'s last entry regardless of number; numeric order isn't required (D-1029).
+
+## `docs/governance.md` line 30 (T267 restated as done)
+
+| A task branch changes only what its task owns; protected paths only in a harness task | `Governance` and `Ci` (`scripts/check_pr_change.py`, rule 1, `--no-renames`); the runner (`runner/verify.py`) once it runs live (D-486); before hand-in, main's `scripts/prehandin.sh --quick` on the handed-in head at `--after`, which runs `check_pr_change.py` and the other quick `Ci` checks and holds or fails a red hand-in (D-1300); **Reader** (D-1788): a shared-path edit to `tests/a11y/fixtures.ts` (D-1772) can reach the Ally check functions in the same file, so until T267 moves the page states to `tests/a11y/page_states.ts` and the next plan change drops `fixtures.ts` from the shared paths, the reviewer checks that such an edit touches only `PAGE_STATES` |
+
+## `BUILD_BRIEF.md` line 214 (D-486's flag is on)
+
+2. **Safety net:** the scheduled task's **hourly schedule** (and its GitHub trigger on `pull_request.closed`, merged into `main`, where it exists). If a runner finds a live lease or nothing eligible, it exits in under a minute. Until D-486 flips the flag, this is the only runner, as before.
+
+## `BUILD_BRIEF.md` line 227 (who carries Casey's identity)
+
+- **Why not post issues directly:** Claude's pushes and comments carry **Casey's own GitHub identity**. GitHub doesn't notify people about their own actions, and the runner couldn't tell its own comments from Casey's answers.

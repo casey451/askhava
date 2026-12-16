@@ -1,0 +1,1290 @@
+{
+ "base": "42d8ae1bbb3d4d66e2ded96aa4e0da85f5bad8f6",
+ "removed": [
+  {
+   "path": "docs/constitution.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:2",
+    "docs/archive/constitution-2026-12-16.md:4",
+    "docs/archive/constitution-2026-12-16.md:6",
+    "docs/archive/constitution-2026-12-16.md:8"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "c844d04dca021c1e77756ebf92a7adaac53baac3d9c657cf628d24d6c14a7f35",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:49"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "8a15e989c7770003a2c1ac0eac76aa763c6b907e9052560d1a8cd16655144481",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:50"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "d76b67ec17f561cda7fb7943a3f400e3d07e00541caca2a6f03f39629789af3e",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:48"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "342b19a5b79541e86d6209150179d31a9249c57f7f809f09d031e6b92e31302a",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:23"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "0fea0d2195a2ed0c6b099c069a56a8d14d658218cba5325844105903004e2991",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:212"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "569ed6fdda4766c07035f711fd65283d93c620ac3c65b3144890102d6bc5fad5",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:223"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "4d84c81036c3c40b488c646e53bb76e1690224760f7d667b4af5935617b208eb",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:194"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "fc17afd11f921087e909032c4654635349a960b71823a46eeaaab9e00cf9e70e",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:72"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "6edd91503386fbb02abd072bd2d3766c928edc2c9aa90e2041bd666b7a0fae4e",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:74"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "d97c8580d80b8048192520fa2ce44e4e4ca19d5253d33ccb1d51c7db1efe7314",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:134"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "9bd739196f18a448a918fc4d0aa3592531559c789177e3e6a601aae48496f534",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:130"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "5a425cf3cc5ad12da32c65c22e968369860fe62b9c8318526629a87b58b1e3d6",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:128"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "144df69e18584b9669dee724c6e365352c646b457958bd7d4a039784a3257e61",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:11"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "24af332a05eb3c9d63e372a264c6d4bf8533699a7b1ef397b1231c3f91d7a299",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:108"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "792d4fa2917c8069a086f0601c8612c03f9ae108236534d4bc29827a8ff28e6b",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:120"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "ebe3497c5e0149ff46ee26ee859a965ceb408b6fca8b403b529fa90d355d27da",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:132"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "6be169f590422f1b1cf17027c54dbeabd43cd46c76381268aa33f945ff575923",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:98"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "7acac9693f0743ef424a58cca978c505d0b2c9164f68cc5c16446216d66a4327",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:136"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "5c3159864b3bd53705892afc53b939760d6850f2c904b8540bb800314678f89b",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:135"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "6a8e12768aed031acf5a2feafa87f13bf208855b7bafdca18ae0c0e116a03d1e",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:141"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "c8d246a45ab81714004a60ca70118e28d42c80fcf3562dcc1461f08ec62e527c",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:93"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "70f8659968d98465e278bf200a4f842fe3328c8bb8cd0e61de9446c191916350",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:91"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "cc2bc91f5d2ad73710b796bcc2b468dc682ebf45197b2e878ad06917f123ce0d",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:88"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "bba0ab736437ceb8b1c4f1d30c092c4d0702005f7956c36b74543860e78d95c5",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:90"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "2593ef92fedf4e39d77e69e163870a51ad971d4b0d1465dc301563fb62bf28fc",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:87"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "66a77a2affda53d283bcfb1ac05fc37b45d927870b011a4e642578c86cbf0f0f",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:89"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "7db9595d5d4ebf1faef889eef8b3567842ef172210e657924df07e4a4f57b8e7",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:94"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "6d4f578bf9cdf45758f29a52a40bfd7d137bec37b2d02372543c689b33c028a1",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:92"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "cf18f061a2e36f19ef798b3e6ef4d1798c65548ca6f9ae7b0d7b58bf5116b8f7",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:177"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "0a48f7dd65e9d42233608919b628def5c432f4dea9dc98eaa33f8c6845e0a3f6",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:117"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "b2f4738897228981f286ffa5bc301c049b48716e8977121441e1c7befb44a104",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:175"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "81c270bcf6fe647b4f1492a6e22f7086c39b43c65ab9c8aa167800ed5216e4a7",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:116"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "8c085a10f1195d117511f775ae00fa08c9b879472ad144d22ecd4471aa87d4d9",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:146"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "aa55d16612f45a0da7da9f5f0250bb8c9ec0cdf6c0534c28830e242608b7ebd7",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:174"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "9069a4c0140a2e2238a68a731ae7400c3b556dd21688bb4216b633050e265c11",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:205"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "eef71baffdf9966f18bde401ff6360de9cdb9c8b87c58cf6ad7b4150a641543f",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:210"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "f319b986ec0e02e9ae43f1d124c383829514313cb4e82a71393f1463fece1607",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:169"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "7f2d4daaaf95075089bf2150d2fd38c9115df1979dca032681290b521024e562",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:201"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "b4255e99e98d5a2d18b603ace7577bdf1114364c2c8a3fb30da0abe6656edf47",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:139"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "4d473e2962d8a920ff6dabc88bc76ed4599f5296c73608681e7efbafe6f7c9ea",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:207"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "af21fb344b8c72e931026039eb2f129f0ecb3f02e0f269c26616dcbd0233f8fb",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:171"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "e0430966371fdf86a71285439396e06f77d39b662795b1489cc067aeab967053",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:233"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "a7fb9336f2daba4e0d14494a173f15758a67487ab873c4038e6f4c6643074bfa",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:228"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "696045cc176f0cfca2f546ee473600b193677ee8e44b57f99ee7c47f17fa4ec1",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:202"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "b535f2406f583c8cafe62816f2fa66a11e8d3c473cbb057c734668806b5eb3d8",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:232"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "cdb67cd69ab35f655619e8a5385a8d73c1afefce6f4db35241795e9d684499fd",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:197"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "ea7cb428b8456d8d1460c18ae44d94dd17740ac6ad7f325bfe04a35ba20e080c",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:111"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "88907174f907296fd3f641b731b8cea75ffcd05bac818666634ab6059c970365",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:115"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "5cc8372e53b51ba9e8df09312774d9ea0e2aec9c5636d1677aacc3fce62d921c",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:234"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "532c760c6a073609a5791e9e3b4956a97c3fc95e5ed58a2acf3ea005d7e7b06d",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:167"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "d89e7af9a165bfa5af89289b4d81ace9735159dce955232445c67ed2248945c0",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:203"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "2aabc888d64696afd303a26d91e53341d8463fb41acedfb472a95b5d33a545ed",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:191"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "dfbd8f876c0f5ab2eb0502056da24c6ae9fa444c32db3030f57ef54092efb55a",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:229"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "c6617efa019e6d310434246e6454fe15411c2813f316fda4e1fdab3b87855603",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:227"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "72380d85071cf8444d8272366814c7e11fce5c566997d66fdd050e9a7b2021f8",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:189"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "95c008f1388162f1bc9c0cf2d5c6fc96371e4d79d7f152aaf2bcbf772a5a4b7e",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:200"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "165f7b0ebd60f1b16b333d0e8778fdb5e7cd205bf62bd7fdaebe8d33bdf212b3",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:170"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "805001b23f1aa06b9c5e6810f3a32a44c94947a3c0be2558296ab1903901ab91",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:178"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "b90c7681a997851c2d43e6342a157341eebb77f3fdb2307a4b2f53204a50d4a3",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:143"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "4b1e6751a1e236f205577cc43ec9b3c7e6940f5efb3dde8b7eadd68b4cbbb8cd",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:138"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "4ce338edeed7812345b2bd1fc9fb6eeee36ecc50d12c17c91d63b974d988e762",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:114"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "fe80bd13845f944470e1eef50d3f3ed4ec015d7f77f46acb0a09a03a71c19fd0",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:142"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "6c35ef1bf18b1272507ff8bdb996714d887319f40b9ccdfcc16899935432d845",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:188"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "1a4328caa0f6425119c2a88b4c14829365fef5087a575a5fb96514533b89ef7b",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:137"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "072250ef00647f030751f308bf4c8da6b737dd4b1b8cc924564308d86d058ec5",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:187"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "5cb6fb563f08f776b777447630e194726248512771bb247fc3b49509ba2d59fb",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:181"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "cc591caa0df353e435e858dda38b0a428ebb11ba337771abf034b6dc15cec86b",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:190"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "4dc54fc72cb831dc9ef78e55e81cf608c2fd825eb5de4f0d34aa25818633ee4c",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:176"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "2c091cb6454d75c43ab3c9af6a16bc7357dae5d6719452315d7059a4831de1b4",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:168"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "ab6452e73688b24e4b863dfbc5eeadf4da5b66ffb369cac9a14e712b1d54ce6c",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:182"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "54ebd285a8cb434a7d5d220af8b1ad57d74bb81c979ffb83cd2ac4986f458ec6",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:118"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "4e5ddbccefaa98d2d10791d48e3f39ab7af13109ddbf25c68f798c31340118df",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:192"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "22c84e6bf4a48cbbc750d60b00ba07a05d9146274566f4b30eab73e94d4f6e76",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:113"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "db04eb37336bd39ec3101ecac7d48f48f726673e34f8a3dbd8e2572bd88da980",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:112"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "234061430d4bc7e306264fe9e57508cd38eaf4b27f6bfffa8f9fd157650fd2f1",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:186"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "98b5db80e2b2f4eeb64e1098e4811ae3a01fef5d97523e3595335f0cb0058459",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:231"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "d45091d853a8a23b5497ff1a4aa532ebd11fad91ced436c1f2b989b727dc652f",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:226"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "64757bf44890139d583e1e6145b2f9f69d24338df6e890cb14ef65d4c7834903",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:209"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "1dee08aa13a9691f95a6561a6830993520af046ade00830583db14ed96079864",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:144"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "bb98932feb0c313c3f85defb23d5a8696314e7893ab185a7f4653b8726319086",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:166"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "395f65207bbf7f99aded099b1eca793e0a2c873ce3246c0d3a3089ef36f8e504",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:208"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "c0e79ac58867de68ed59d4b4735c4e16b9c8e7401ffe10aaee89ce4a5a7419a9",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:145"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "b8b9badd9fee1836713e96c720f89370277df900dd763b9b8a0b2b58bfc60932",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:199"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "79e2a4ee84439512d9c647c718d027a9901c49f397cf0ca6687388335b93c6ac",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:183"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "697dbaaee2362ceea4e9090036e648ec0e2ac8ecde5c599ac58ea372f039e8ee",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:165"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "b947f2528b83961222c2662e6e078f71d4a20ec71e3e5cbcac2fd9932984dae1",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:140"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "a56cf849d6324aec17d42b4e3b3bb6aed80c91321ddc8871520aa283c81071d0",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:230"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "d1e558736e4426f09ddaa7f54774b95d5e26c22832b82fe693587e5022b4917f",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:206"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "8d9dc42233c40696bc12dc70aaa195a133daa68757d55a965ac237602b619f10",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:204"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "afa2b187f65aff4844d88e2afcf2459917981542daa330f75e5076882dec9648",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:122"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "2939e1f9d87fa7d4b966cb1b9109231f7938783cc29c1a9d7b0d16e7cd1f53e3",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:235"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "ba1c954e9396dd8cb80a19d3692a9da53024aac2fc7ff32756eb2b25a6625618",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:126"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "d12e08a417a6116d3d49872221c2584857f18e0688be4ea6d5ec4ece26eaad84",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:198"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "cd575c7f53b4b556115edaf3dec3e3fd930da531db712e6fe5837b4051fb0412",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:125"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "5cdeec27f85b701dd470f8d5be8f7056e0f055dc47f79ddb6987b0b5742a3121",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:124"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "8774a381c02f031f47a8f55d946e759e818cea8a05669a01380124914676eb76",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:121"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "3521a3b4562607d138329b0b9757c872ab9477faa17f4e9f50a5448609646d0e",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:123"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "241015b875a2c120cefc33450ce75477721e0c40df755222d5ed3cb6f67527a4",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:150"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "e15441c5926d02e2470897bd36464aca1180e7e0af84fe0485d5d79d8c8ee3c8",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:46"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "24c8cd8b15b978fa821cebb25ea23af5cb340934c9ab67d2c13cadf299a36ca1",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:17"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "c878b04a57cdcf321237cee23977b1df9e713780f9f50051938b29e375f26e21",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:239"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "2284bb9a306cad70bb17d5abcc617b9c54fcec931890029ca02478547a40cff9",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:61"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "d22c0f2bb8dc3ab73faf5df49744f01105109e81c25f39c2738e07a7a1eccc8b",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:159"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "d28d54e897958c96b5c46cd8a8aa45a5e142a048df73fa082ef508d9ab34e69f",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:248"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "64a76effa5052b3facda3b0f47bcb5b0635f0a5d7722b631731a448fff790900",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:249"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "d7735040ff5baa9d529843476fc6c37c4907545d6098238f852cd647bf18329f",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:160"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "e033e5175344b60bda78605418359714c1b618ade5952a33cf46f9c220b5bd0f",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:250"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "1f20679bdd21df09e0be1ca59886740782cd5694e747686e5359de382a676014",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:251"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "b57e25af11b010216ec0fffc7fc618646b3cc250193a8e291dccf3ca944a6fb6",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:151"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "aebbd38035e51ace7c93bc1e183a4804fd3bfdac88407e8f0bf22a1726a4316b",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:47"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "355e57a2a165b0be86ad3d77721b95a7323b0fe5ec2aa99f073e4127bbe184e0",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:18"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "d815c4077a2b000024adf28dae7d51af4b4d82e3fe9f67c5685374506a6bdbe6",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:240"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "60abba11eee5877296a7ad430e9e31e4fd1be873e1538f825953d6475a4fea3e",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:62"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "2db1f73a5a48be6bff4defa2e7a180d34ef30cd1ccd601a411b16ad10c36867d",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:51"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "9d5566c60b3fde43ff33c129ce90eca3c28f280f62bb1e07a71caf2025c748e3",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:19"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "ea2847e94e0786951adf85270aeff650d06dd17e133d501881e86a41d61338e8",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:152"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "53ab62e1e5db1a86f0fe319d347abba1d18edf8e26b0f0075ced0db3591f0f28",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:63"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "d33ef7a42246396dd3d17f70e221c0c0c7c4661decf229115dd7f92f641fca69",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:241"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "66a3cbf81bb0fcd1ecff435b0388b481dafc5add65e16b1f99be0b5c36c408b3",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:52"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "79ba4f0d9579488d147d60b7a1ba9a72bc65cd468da1f997250af2afaa538c35",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:20"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "b902cd9006b04e98d4e63f2e3157f462625605a47b5c3aad2b6f5acaa69e1ecd",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:242"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "1c6d2f3a825184d1a56717f7f5fc1d8c92ed8fb4795761c753dec9bb9fa50c16",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:153"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "128a0cae94a7b7713aa8528c8ac930df815512343fc9eb17b4fbe7fa689d70ce",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:64"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "4d5d0a437cd8f7eab9ea617f597a15c186c436f5731f881dc95ad2c70e0b31c8",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:53"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "e738daf8a9249ca5c8db55914122da9a7222d928899345dc0a81cf6a524e6c0f",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:21"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "ddcaca652915d35eec03a6a990988b2ea573ee55ca2b7c002b6a6c1b18fe5a1c",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:65"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "7aae46ee58e50ebdcc1745cd2e61683545de6df2aa51993e8246a341d4db8068",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:154"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "5bdd4a8b187bc80943829b6918f8451de6d58fc650c3fbccb4ad1d9363c40d35",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:243"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "948a00e39c299305cb67f7b04c75a56eed9192e52cd26f99b4585ec2bd5eb9a6",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:54"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "cff5ea32c77deb811cb988d8c5dd719f78764f9d4f61ff8d8ee5911d28c4e061",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:22"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "81eab8cf399be174dfdbaf702954299fbaabe5164d620a8a25ddc0e3480bc19f",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:66"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "abe6c1811fc224997f395a2795e703d4f9a837089eebc97b0e0ee6707f031d99",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:244"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "39d023d1671a34e19a45afa08051fffa86db7a0052d03ee8d837e7e9cae8bd23",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:155"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "7d541b0d9b7eefb36620ab0061ec498a79f9b159fa117b5c314640cdf1410bd4",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:156"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "a12264ae31c00fa66a171dda6e5c59cf90052260824779f3f733be0cbc88dbc1",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:24"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "b30c6412ff007de23e22636f9039de4b6ffb40f46144d6dd066afb3e691026fd",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:55"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "e5d2162b42d73ba5f2d55fa938052d975c491370407147f637a90a2d04f49e44",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:245"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "e928375bc0d6fe486aff055ef6a0aa712e5587876ce5ffc72981a82fa64eeb82",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:67"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "5065ae6b6bec71c6f7b70eed66a60b1f4f8b91e44553ca225d4bace6599c0239",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:56"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "fe0aad999f9ae24c4919a550d0f396c6731f604a90f4608cd043305b5e720fd1",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:157"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "e8280368f929dd87bef8872c14bbb1867cb94d48ca3f1c132471489d42e14b73",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:246"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "42efd131b2ade2bb9d7f98eff0493a1a7573bfbcf46d93811cbabe2a24032245",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:68"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "6fe7d9ac98e6d3f4c8e55e1ac4d1ba8efe18f8330d1a4e3ecb4b72c01f123f40",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:57"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "e3c48938f8de8ef6e972c5633d86f0e8b1a868928c8604812ee778ef4a130b25",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:158"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "57124e84f08f118b2dd96acbf42ea4e6543ad2fbaf7e529968aaeba8d41d28e9",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:247"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "5b6dd4ad88c4b373ba4b78e9d02bd8fb66cefcc22092c7023dd30abde1793512",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:196"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "3a694884e3915db3daedc23427f87ed3991d0642f4ec8bc6b9eb6e80469f31c8",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:225"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "21209d774e37116331a67d71ed1c124a5219d11fcd5a6a690f70852f2a7f268b",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:28"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "86f65c86a5ff91a327f428b59a9cd5b528d0993a3a191f873c6f268782224092",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:40"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "84fa59139625229dd3e8328ff84ab06bab7ab781edd9e7f1bec4b1e85f4a2aa9",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:76"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "806e2e5ad4b5ed89d117162692d8f4aebed24fe540e50c05afaebd29abf8e292",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:78"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "91cdd0686fe3c6b972d12b51358f381267dea8cf6a24551f79873efc884217eb",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:79"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "5d033b8a4993db59069465f8cb7d7c81dec7d653c0d5ea99a8ee020e599c33ca",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:80"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "b55295d46993a4ee813d17acc2a833c6228667ccd7b64fe7a6e336513cc1bae5",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:81"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "c19423398be6f9bf620d04acedc8c537e7b1054aae6dab821b4768ed0bcbcac4",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:84"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "6da4a4199b63ace127168d8a3aacfedf581a9fe46d2bc238cf2153fafe279b73",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:85"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "8ae29b409dd4317c286d56eae735e5e19814acda5fa26854dd38cf8c08b96ad7",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:221"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "3ab79cc9bf2d5f8eb254178d965553f6276f692a21aa014067b61a32aebdad32",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:34"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "52bad64208f41f07229d74d586b4ab254bfdd68ac1ade87f28b7ce22a881824b",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:218"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "fea76e4813de633edf1555b40c007484bd4982ba0ee043e0f189c6dbf6972659",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:214"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "fdb56c12d083f1b9fc108a9cc134243d4d047ad2892c39ef8a41dbb4cc57b670",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:35"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "c2f58ef63c6f9b7c44720f819f7ec7385c47221c6f3bb015be16ab1eafa689ca",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:33"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "3125c057b63ed913f40e16587c713770b93140b9856344e4e1de07b80bce3e13",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:36"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "799cc0fae00794948fb8d77f28357b1f2ba13c76245b9d3c7d7d55b1a3c4a114",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:216"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "091bb3772c8ce7e3c790f98546443d5e62a4517260e552abff8437749923fd21",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:217"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "c615278aa402283ee01b6a938afdd247a3d6fa272b5d7a3911579b96ed264911",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:219"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "59442ae61ac9ecfe6a31ce9b6dba133d901d0c749b0b319a92afd94c4c076618",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:41"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "48c74550426191f3ae699a00b2d0056bb5034f85aa2152db2675f5d667762c52",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:30"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "ba98aecb0cc1ce63451744055298c026b984ba2978dde99780eb72ce9e20b778",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:32"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "a09915826fa0f5253d2ae42b4330a1457eae4c9d75345c2eddac5e47d7157daf",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:220"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "ae729ae59d8c3580767e313d415fc358ec64954711db97226b19a8472c5a51c7",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:39"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "c1d29c2e2bf7c6a386d179e45acba23c382f416de555413c04908bc8b0ac3f26",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:42"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "dd81c889794f8c9768796d97dc57cb501d1b39d60c55cc5ab8a663d8192042f2",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:38"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "a2b348fd36dc7fde12ce79f8d60b35d6bea5da7d9599be89623640442dae651e",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:37"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "6c2e6faf86cd23f3fb00824625eddbf26f1aa265890912bcdd91b9c281b729a6",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:83"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "32ffdfde3895c797a709ff2a079bcb8377454fd25b6217d51b2c65cae27d8a13",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:82"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "23cca02b74f386463efa24796c7a9011b0d2c93f0c38b4d15d5d276205b59b43",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:31",
+    "docs/archive/constitution-2026-12-16.md:215"
+   ]
+  },
+  {
+   "path": "docs/constitution.md",
+   "sha256": "4da1ec6f47782090102dc16bda978efb5655fbf2ddce0f84ecf1faf79a930f2d",
+   "targets": [
+    "docs/archive/constitution-2026-12-16.md:77"
+   ]
+  },
+  {
+   "path": "kit/prompts/TEMPLATE.md",
+   "sha256": "f1f0dc97182c4d5c2c6eb56e4cbe13983df70cd0fb6d9839cd74d25518411599",
+   "targets": [
+    "docs/archive/start-path-lines-2026-12-16.md:7"
+   ]
+  },
+  {
+   "path": "docs/governance.md",
+   "sha256": "0f229e94ec7cf5c1c385ef958f9e087e4f755fe9a39c2130bb73aa76e775eaa1",
+   "targets": [
+    "docs/archive/start-path-lines-2026-12-16.md:11"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "5d08af01fbe3bfa175eaed956d32ae6e045cdf7f30177c11e4c612df5f6d28a5",
+   "targets": [
+    "docs/archive/start-path-lines-2026-12-16.md:19"
+   ]
+  },
+  {
+   "path": "BUILD_BRIEF.md",
+   "sha256": "d7dd973ba37ea0aeacf88ca91949d7e9f7db4ba14acabd00983ba3e7a11e7104",
+   "targets": [
+    "docs/archive/start-path-lines-2026-12-16.md:15"
+   ]
+  }
+ ]
+}
