@@ -23,9 +23,11 @@ modal words (never, not, n't, cannot, no, none, nor, nothing, nobody, neither, w
 before, after), and its bare numbers, amounts, times ("8 a.m." is 8am) and number words (one to twenty, first to
 tenth...) in order, by the same rule; or a tokenless line shares 60% of its content words with one range. A move's old
 path is gone now, its bytes those of the new path. Each backticked `path:N`, `path:N-M`, following `:N` or bare
-`name.md:N` (each named path so named) in the tree but docs/decisions.md and docs/handoff/drafts/ (D-6751, D-6770)
-citing a named path shows the same text at the base and now (a moved path's from its old path; a line missing at both is
-equal), unless that path and span were cited nowhere at the base and the line now is a listed one its entry keeps whole.
+`name.md:N` (each named path so named) in the tree but the history files (docs/decisions.md, docs/handoff/,
+docs/audit/, docs/audits/, docs/reviews/, docs/archive/, docs/for-casey-review.md, docs/PREBUILD.md, docs/pilot/;
+D-6751, D-6770, D-7344) citing a named path shows the same text at the base and now (a moved path's from its
+old path; a line missing at both is equal), unless that path and span were cited nowhere at the base and the line
+now is a listed one its entry keeps whole.
 `--ci` checks the maps base..HEAD adds or changes (`--no-renames`) from `git merge-base origin/main HEAD`, or HEAD^1 on
 main; the map's base is its ancestor; missing history is deepened (D-5676), then fails.
 
@@ -36,7 +38,7 @@ in another sentence of the span); 4. a claude/train/* range carries two tasks' c
 only for app/*/CLAUDE.md and app/*/NOTES.md, and a changed citing line there must be named; 6. a change with no map is
 never checked; 7. "four" is not "4", and reordered numbers fail; 8. a bare-name citation matches every named path of
 that name; 9. "one", "first", "no" and "only" are tokens; 10. the check is lexical within the 20-line span; 11. "now"
-is the committed HEAD; 12. `left` is not checked; 13. docs/decisions.md and docs/handoff/drafts/ are not scanned.
+is the committed HEAD; 12. `left` is not checked; 13. the history files above are not scanned.
 """
 
 from __future__ import annotations
@@ -54,7 +56,9 @@ from pathlib import Path
 
 MAPS_DIR = "docs/reviews/doc-maps/"
 NO_NAMED_DIRS = (MAPS_DIR, "docs/handoff/drafts/")  # D-7190 (e), D-6770: never where a kept fact lives
-CITE_EXCLUDES = (":(exclude)docs/decisions.md", ":(exclude)docs/handoff/drafts")  # D-6751, D-6770
+HISTORY = ("docs/decisions.md", "docs/handoff", "docs/audit", "docs/audits", "docs/reviews", "docs/archive",
+           "docs/for-casey-review.md", "docs/PREBUILD.md", "docs/pilot")  # D-6751, D-6770, D-7344: never kept current
+CITE_EXCLUDES = tuple(f":(exclude){path}" for path in HISTORY)
 MAP_KEYS, ENTRY_KEYS = {"base", "removed", "moves", "left"}, {"path", "sha256", "targets"}
 MAX_FACT_LINES, WORD_SHARE = 20, 0.6
 FULL_SHA, LINE_SHA = re.compile(r"[0-9a-f]{40}"), re.compile(r"[0-9a-f]{64}")
@@ -329,7 +333,7 @@ def cited_problem(repo: Repo, ctx: dict, moves: dict[str, str], path: str, span:
 
 def citations(repo: Repo, commit: str) -> Iterator[tuple[str, str, str, tuple[int, int], str]]:
     """(citing file, line number, cited path, (start, end), text) of each backticked `path:N(-M)` at `commit`
-    outside docs/decisions.md and docs/handoff/drafts/, a `:N` after one citing the same line's last path."""
+    outside the history files, a `:N` after one citing the same line's last path."""
     out = repo.git("grep", "-I", "-n", "-z", "-E", r"`[^`[:space:]]+:[0-9]+(-[0-9]+)?`", commit, "--", ".",
                    *CITE_EXCLUDES, codes=(0, 1))
     for record in filter(None, out.decode("utf-8", errors="replace").split("\n")):
