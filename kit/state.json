@@ -169243,7 +169243,16 @@
      "attempt": 1,
      "note": "worker done; done: T1012 committed 6b1506e287; next: suites then review; tests: test_check_doc_compaction 100 pass; turns: 3"
     }
-   ]
+   ],
+   "reviewed_sha": "6b1506e28729b6616f4a851135bba5420b42c7c8",
+   "review_lease": {
+    "task": "T1012",
+    "session": "actions-49724867233",
+    "expires": "2026-12-16T09:38:51Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T1012-compaction-history-cites",
+   "head_check_since": null
   },
   {
    "id": "T1013",
@@ -180544,7 +180553,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T06:48:24Z",
+ "updated_at": "2026-12-16T07:06:14Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -180642,7 +180651,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "f6db0d814f50399f31fe2f207a073c9818762984",
+ "runner_sha": "6b1506e28729b6616f4a851135bba5420b42c7c8",
  "starter": "actions",
  "smoke_runs": [
   {
