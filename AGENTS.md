@@ -1,6 +1,6 @@
 # AGENTS.md: map of this repository
 
-Laftly is a home-services quote service for Lake Havasu City: a homeowner asks for quotes by text or web chat, eligible local businesses answer, and the business the homeowner picks pays an introduction fee when it confirms. The code is Rust (Axum, Askama, SQLx, PostgreSQL 16). Internal names still say `askhava`, the old name; that is on purpose.
+Laftly is a home-services quote service for Lake Havasu City: a homeowner asks for quotes by text or web chat, eligible local businesses answer, and the business the homeowner picks pays an introduction fee when it confirms. The code is Rust (Axum, Askama, SQLx, PostgreSQL 16). Internal names still say `askhava`, the old name; D-7316 renames them to `laftly` before T127.
 
 Rules for every session are in `CLAUDE.md`. This file only says where things are. If the two disagree, `CLAUDE.md` wins.
 
@@ -17,7 +17,7 @@ Rules for every session are in `CLAUDE.md`. This file only says where things are
 | `docs/spec/` | The requirements, one ID per line (`FEE-001` and so on). This is what to build. `docs/spec/index.md` explains the prefixes. |
 | `docs/catalog/` | Data the app loads: categories, job types, license map, markets, question bank. |
 | `docs/architecture.md`, `docs/architecture/` | Module boundaries, tables, layers, job states, routes. The folder holds the per-module parts. |
-| `docs/decisions-current.md` | Decisions in force through D-4081, one line each. Read this first. For later decisions (the log is at D-7305) and full entries, grep `docs/decisions.md` (6.7 MB) by `D-####`; never read it whole. |
+| `docs/decisions-current.md` | Decisions in force through D-4081, one line each. Read this first. For later decisions and full entries, grep `docs/decisions.md` (6.7 MB) by `D-####` (grep the highest D-number to see where the log ends); never read it whole. |
 | `docs/test-design.md` | What each test layer proves, by `TD-` ID. Grep it. |
 | `docs/voice.md`, `docs/copy/` | How customer words must sound, and the page and mail copy. |
 | `docs/design/`, `docs/brains/`, `docs/legal/`, `docs/compliance/` | The look of the pages, expertise notes, legal pages, compliance mapping. |
@@ -56,7 +56,7 @@ Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts
 
 ## Glossary
 
-- **Laftly**: the brand (D-3347). **Ask Hava**, **askhava** and **Havasu Home Quotes** are older names. Identifiers keep `askhava` (crates, `ASKHAVA_*` settings, schema and role names).
+- **Laftly**: the brand (D-3347). **Ask Hava**, **askhava** and **Havasu Home Quotes** are older names. Identifiers still say `askhava` (crates, `ASKHAVA_*` settings, schema and role names) until the D-7316 rename before T127.
 - **Homeowner**: the person asking for quotes; code and docs call her "she". **Business**: a contractor that receives job cards. **Owner**: Casey, who runs the service.
 - **Job card**: a job sent to eligible businesses. **Quote**: a business's answer. **Pick**: the homeowner's choice of a quote. **Confirm**: the picked business's press that accepts the pick and pays the fee.
 - **Introduction fee**: what a business pays at Confirm, by job size ($25, $75, $199). Never call it a commission (WORD-004).
