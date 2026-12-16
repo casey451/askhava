@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-16T10:13:50Z by runner 0bb4f06bcce0 (actions).
+Updated 2026-12-16T10:14:05Z by runner e815793ed10b (actions).
 
-**Building: T1013 in progress since 09:39Z; 893 of 999 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 10:13Z; 893 of 999 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 893 of 999 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1013 claimed 09:39Z, lease until 13:13Z
+- **Lane:** idle since 10:13Z (no task in progress)
 - **Week:** 92% used, 9.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 10:13Z, 0 min before this update
 - **Keeper:** last ran 09:41Z, next wake 12:43Z
@@ -18,13 +18,14 @@ Updated 2026-12-16T10:13:50Z by runner 0bb4f06bcce0 (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1018 (since 2026-12-16T10:12:07Z, no attempt used; a plan change fixes it): outside ownership: tests/test_failure_drills.py. test_gate_answer_is_not_lost_when_a_worker_is_running (lines 543-551) has gate T127 depend on running T001 and expects "accounts done" to clear it to DONE; D-7359 forbids that. The test needs line 551 changed to expect WAITING_FOR_OWNER with the answer acked and held (held_answer == "accounts done"). Confirmed by a second reviewer: no change in owned paths satisfies both. Smallest fix: add tests/test_failure_drills.py to T1018's owned files, or a follow-up harness task, with a decisions.md entry citing D-7359.; the last pre-hand-in gate before it: runner smoke red on 0bb4f06bcce0 (bash scripts/smoke.sh, D-3530):
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+101 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+102 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1013 | Start-path documents trimmed: constitution, sources, brief,  | QUEUED | 2 | 33 min | 10:13Z | Reviewer 2 on head e815793ed10bd0f82cbe4fc05beef25b774dc189: FINDINGS. Both reviewer-1 findings fixed (brief lines 214/2 |
 | T1018 | runner (harness): an owner answer cannot clear a gate whose  | BLOCKED | 1 | 18 min | 10:12Z | PLAN GAP: outside ownership: tests/test_failure_drills.py. test_gate_answer_is_not_lost_when_a_worker_is_running (lines  |
-| T1013 | Start-path documents trimmed: constitution, sources, brief,  | QUEUED | 1 | 38 min | 09:26Z | Reviewer 2 on head b3589cb7e9c69fdbc62ebabb900b35b4235f6e97: FINDINGS. F1: check_doc_compaction.py --map docs/reviews/do |
+| T1013 | Start-path documents trimmed: constitution, sources, brief,  | QUEUED | 1 | 38 min | 09:26Z |  |
 | T1014 | Governed registers brought current: integration closure, ris | done | 2 | 47 min | 08:47Z | Reviewer of head 91987572ff762866524a2792e87f3ac70131d821 ended FINDINGS. Finding 1 (blocking): in docs/reviews/doc-maps |
 | T1009 | validate_tasks (harness): one listed rename sweep task may p | done | 1 | 61 min | 08:32Z |  |
 | T1014 | Governed registers brought current: integration closure, ris | QUEUED | 1 | 17 min | 07:49Z |  |
@@ -85,7 +86,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1013 (lease until 2026-12-16T13:13:13Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T1018", "at": "2026-12-16T10:12:07Z", "cache_creation_input_tokens": 100283, "cache_read_input_tokens": 1151570, "output_tokens": 22662, "input_tokens": 74}
+- {"task": "T1013", "at": "2026-12-16T10:13:50Z", "cache_read_input_tokens": 8862012, "input_tokens": 261, "output_tokens": 83360, "cache_creation_input_tokens": 286610}
