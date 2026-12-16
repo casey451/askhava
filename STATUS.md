@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-16T11:19:40Z by runner 80077c681908 (actions).
+Updated 2026-12-16T11:20:00Z by runner 80077c681908 (actions).
 
-**Building: T1013 in progress since 10:25Z; 893 of 999 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Building: T1018 in progress since 11:02Z; 893 of 999 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 893 of 999 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1013 claimed 10:25Z, lease until 13:41Z; lane 2: T1018 claimed 11:02Z, lease until 14:11Z
+- **Lane:** lane 2: T1018 claimed 11:02Z, lease until 14:11Z
 - **Week:** 92% used, 9.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 11:12Z, 7 min before this update
 - **Keeper:** last ran 10:27Z, next wake 13:28Z
@@ -21,7 +21,8 @@ Updated 2026-12-16T11:19:40Z by runner 80077c681908 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1013 | Start-path documents trimmed: constitution, sources, brief,  | QUEUED | 2 | 33 min | 10:13Z | Reviewer 2 on head e815793ed10bd0f82cbe4fc05beef25b774dc189: FINDINGS. Both reviewer-1 findings fixed (brief lines 214/2 |
+| T1013 | Start-path documents trimmed: constitution, sources, brief,  | MERGE_PENDING | 3 | 54 min | 11:19Z | Reviewer 2 on head e815793ed10bd0f82cbe4fc05beef25b774dc189: FINDINGS. Both reviewer-1 findings fixed (brief lines 214/2 |
+| T1013 | Start-path documents trimmed: constitution, sources, brief,  | QUEUED | 2 | 33 min | 10:13Z |  |
 | T1018 | runner (harness): an owner answer cannot clear a gate whose  | BLOCKED | 1 | 18 min | 10:12Z | PLAN GAP: outside ownership: tests/test_failure_drills.py. test_gate_answer_is_not_lost_when_a_worker_is_running (lines  |
 | T1013 | Start-path documents trimmed: constitution, sources, brief,  | QUEUED | 1 | 38 min | 09:26Z |  |
 | T1014 | Governed registers brought current: integration closure, ris | done | 2 | 47 min | 08:47Z | Reviewer of head 91987572ff762866524a2792e87f3ac70131d821 ended FINDINGS. Finding 1 (blocking): in docs/reviews/doc-maps |
@@ -83,8 +84,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1013 (lease until 2026-12-16T13:41:34Z)
+- nothing
 - lane 2: T1018 (lease until 2026-12-16T14:11:57Z)
 
 ## Last usage reading
-- {"task": "T1013", "at": "2026-12-16T10:13:50Z", "cache_read_input_tokens": 8862012, "input_tokens": 261, "output_tokens": 83360, "cache_creation_input_tokens": 286610}
+- {"task": "T1013", "at": "2026-12-16T11:19:35Z", "cache_creation_input_tokens": 214816, "output_tokens": 66000, "input_tokens": 192, "cache_read_input_tokens": 8564150}

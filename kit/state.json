@@ -169483,7 +169483,7 @@
    "deps": [
     "T1012"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 2,
    "slug": "start-path-trim",
    "type": "docs",
@@ -169572,12 +169572,31 @@
       }
      },
      "wip_skipped": "e815793ed10b changes a protected or locked path: BUILD_BRIEF.md, docs/constitution.md, docs/governance.md"
+    },
+    {
+     "attempt": 3,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 122,
+     "head_sha": "80077c6819084eb5eb50cd4c63e662d3d275530c",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-16T10:25:27Z",
+     "ended_at": "2026-12-16T11:19:35Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 6604455,
+       "turns": 65
+      },
+      "reviewer": {
+       "tokens": 2240703,
+       "turns": 36
+      }
+     }
     }
    ],
-   "wip_claim": {
-    "attempt": 3,
-    "remote_sha": ""
-   },
    "reviewed_sha": "d4a235c9a60cfe267f7fdd646f6c13de21ed10f8",
    "review_lease": {
     "task": "T1013",
@@ -169585,7 +169604,11 @@
     "expires": "2026-12-16T13:41:34Z"
    },
    "branch": "claude/task/T1013-start-path-trim",
-   "head_check_since": null,
+   "auto_merge": {
+    "enabled": true,
+    "why": "auto-merge on #2161 (gh pr merge)",
+    "head": "d4a235c9a60cfe267f7fdd646f6c13de21ed10f8"
+   },
    "update_merges": [
     {
      "from": "80077c6819084eb5eb50cd4c63e662d3d275530c",
@@ -169929,11 +169952,11 @@
  "usage": {
   "last_reading": {
    "task": "T1013",
-   "at": "2026-12-16T10:13:50Z",
-   "cache_read_input_tokens": 8862012,
-   "input_tokens": 261,
-   "output_tokens": 83360,
-   "cache_creation_input_tokens": 286610
+   "at": "2026-12-16T11:19:35Z",
+   "cache_creation_input_tokens": 214816,
+   "output_tokens": 66000,
+   "input_tokens": 192,
+   "cache_read_input_tokens": 8564150
   },
   "source": "session_reading 2026-12-16T10:27:06Z (week)",
   "by_task": {
@@ -181155,14 +181178,14 @@
     "estimated_bytes": 242829,
     "estimated_tokens": 284897,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 538666,
-    "input_tokens": 479,
-    "cache_read_input_tokens": 18491471,
-    "output_tokens": 160213,
-    "worker_tokens": 15774433,
-    "worker_turns": 171,
-    "reviewer_tokens": 3416396,
-    "reviewer_turns": 80,
+    "cache_creation_input_tokens": 753482,
+    "input_tokens": 671,
+    "cache_read_input_tokens": 27055621,
+    "output_tokens": 226213,
+    "worker_tokens": 22378888,
+    "worker_turns": 236,
+    "reviewer_tokens": 5657099,
+    "reviewer_turns": 116,
     "last_model": "claude-opus-5-5"
    },
    "T1018": {
@@ -181183,11 +181206,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-16T10:12:07Z",
-    "tokens": 1494608
+    "tokens": 2632031
    },
    "week": {
     "start": "2026-12-10T23:02:54Z",
-    "tokens": 53878918
+    "tokens": 55016341
    }
   },
   "session_reading": {
@@ -181198,7 +181221,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T11:19:40Z",
+ "updated_at": "2026-12-16T11:20:00Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
