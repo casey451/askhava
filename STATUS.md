@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-16T08:47:04Z by runner e9e0790558bd (actions).
+Updated 2026-12-16T08:47:19Z by runner e9e0790558bd (actions).
 
-**Building: T1014 in progress since 07:59Z; 891 of 998 done; week 91% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 08:47Z; 891 of 998 done; week 91% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 891 of 998 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T1014 claimed 07:59Z, lease until 11:34Z
+- **Lane:** idle since 08:47Z (no task in progress)
 - **Week:** 91% used, 11.6M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
 - **Last run:** 08:44Z, 2 min before this update
 - **Keeper:** last ran 08:36Z, next wake 11:37Z
@@ -21,8 +21,9 @@ Updated 2026-12-16T08:47:04Z by runner e9e0790558bd (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1014 | Governed registers brought current: integration closure, ris | MERGE_PENDING | 2 | 47 min | 08:47Z | Reviewer of head 91987572ff762866524a2792e87f3ac70131d821 ended FINDINGS. Finding 1 (blocking): in docs/reviews/doc-maps |
 | T1009 | validate_tasks (harness): one listed rename sweep task may p | MERGE_PENDING | 1 | 61 min | 08:32Z |  |
-| T1014 | Governed registers brought current: integration closure, ris | QUEUED | 1 | 17 min | 07:49Z | Reviewer of head 91987572ff762866524a2792e87f3ac70131d821 ended FINDINGS. Finding 1 (blocking): in docs/reviews/doc-maps |
+| T1014 | Governed registers brought current: integration closure, ris | QUEUED | 1 | 17 min | 07:49Z |  |
 | T1012 | check_doc_compaction (harness): citations in history files n | done | 1 | 31 min | 07:06Z |  |
 | T1008 | old-name rename tool (harness): a deterministic tool that sw | done | 1 | 80 min | 04:50Z |  |
 | T1005 | runner (harness): the pre-session smoke cap rises from 35 to | done | 1 | 39 min | 01:25Z |  |
@@ -82,7 +83,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T1014 (lease until 2026-12-16T11:34:52Z)
 
 ## Last usage reading
-- {"task": "T1009", "at": "2026-12-16T08:32:52Z", "cache_read_input_tokens": 1395137, "output_tokens": 22296, "input_tokens": 87, "cache_creation_input_tokens": 108853}
+- {"task": "T1014", "at": "2026-12-16T08:47:01Z", "cache_creation_input_tokens": 30924, "input_tokens": 31, "cache_read_input_tokens": 320789, "output_tokens": 5646}
