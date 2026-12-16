@@ -13,7 +13,7 @@ Laftly LLC, a quote-request introduction service for homeowners and local busine
 | People | The owner; any future staff or contractor before they receive access | Build agents are treated as a supplier-run development process (Annex A 8.30), not as staff |
 | Information | Homeowner contact details, photos and messages; business and team records; consent and opt-out records; ledger, payment and audit records; job text with contact details removed | Data classes in `asset-data-vendor-inventory.md` |
 | Application | The Rust workspace (`app/`), migrations, web and worker services, the `migrate` service | `docs/architecture.md` sections 1, 7, 9 |
-| Environments | Build and CI (fake data only), Railway test project (fake data only), Railway live project (real data, after Gate C) | `docs/architecture.md:366`–`377` |
+| Environments | Build and CI (fake data only), Railway test project (fake data only), Railway live project (real data, after Gate C) | `docs/architecture/09-environments.md` section 9, environments table |
 | Source and change control | The GitHub repository, branch rulesets, Actions workflows, the runner and its state branch | `docs/governance.md` sections 1, 2, 5 |
 | Providers | Hosting, database, object storage, messaging, voice, email, letters, payments, error monitoring, AI, source hosting and build agents | `asset-data-vendor-inventory.md` |
 | Recovery | Nightly encrypted export, off-database stream, restore and replay | OPS-013 to OPS-016 |

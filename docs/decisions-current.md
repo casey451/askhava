@@ -1,6 +1,6 @@
 # Decisions in force
 
-Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D-4447), shaped by `docs/reviews/decision-digest-plan.md` and checked by `python3 scripts/check_decision_digest.py`. One line per rule in force; the log keeps the full entry (`grep -n '^- \*\*D-####\*\* ' docs/decisions.md`). "The brand" is Laftly (D-3347); older entries say Ask Hava.
+Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D-4447), shaped by `docs/reviews/decision-digest-plan.md` and checked by `python3 scripts/check_decision_digest.py`. One line per rule in force; the log keeps the full entry (`grep -n '^- \*\*D-####\*\* ' docs/decisions.md`). "The brand" is Laftly (D-3347); older entries say Ask Hava. Decisions after D-4081 are not here yet: grep `docs/decisions.md` from D-4082.
 
 ## Product and scope
 
@@ -62,14 +62,14 @@ Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D
 - D-1382 (wording) Fixed wording is never paraphrased: the opt-out email body is CON-009's text; the failed-text email says "A text to you didn't go through" and where to see it.
 - D-1573, D-1576 (wording) Loss texts use the spec's words, one template each; under 3 quotes only the first sentence; `job_no_longer_active` names the job; `pick_live_reply` is "Confirm here: <link>" and names first name and address, never the phone.
 - D-1604 (wording) Page-pick code step lines say what happened first, then what to do (exact lines in the log).
-- D-1932, D-1933 (wording) The brand is data: `app/core/data/brand.json` (protected path) through `core::api::brand()` and `scripts/brand.py`; customer-visible text uses it or its tokens; `askhava_*` identifiers stay until the D-7316 sweep renames them to `laftly_*` before T127 completes; legal records stay plain text, re-issued on a rename.
+- D-1932, D-1933 (wording) The brand is data: `app/core/data/brand.json` (protected) via `core::api::brand()` and `scripts/brand.py`; customer-visible text uses it or its tokens; `askhava_*` identifiers stay until the D-7316 sweep (before T127); legal records stay plain text, re-issued on a rename.
 - D-1940, D-1941 (wording) Brand checks fill phrase templates from the brand file (the spec side from `SPEC_TOKENS`); `tests/docs/test_brand_literals.py` counts brand lines per `app/` file against a baseline that only shrinks.
 - D-1710 (wording) A sign-up count of one says "the first <trade> business"; two or more use the spec's words exactly.
 - D-1817 (wording) No homeowner template says "Reply YES" (CON-004 guard); a yes/no question says "Text back YES or NO".
 - D-1959 (wording) Quote-form fee lines: "If picked, this quote's fee is $<fee> (<how> $<basis>)", ", capped at" for the recurring cap, one line per tier, "No introduction fee for this job." when fee-free; hourly with no hours shows no fee.
 - D-2389, D-2393 (wording) Brand name forms: a text opening or email subject is `<short_name>:`; a name inside a sentence `display_name`; email footers, the recruiting footer and call greetings `legal_name`; links `domain`; each in the message's language.
 - D-2833, D-2843 (wording) No brand literal anywhere (no baseline file; one coming back fails); text templates hold `{brand_legal}`, `{domain}`, `{brand_short}:`, `{brand}`; the fake test brand (Testbrand, `tb.example`) fits every text's segments; `AUTHORIZATION_TEXT`'s SHA-256 is pinned per version.
-- D-3347 (wording) The brand is Laftly (Laftly LLC, laftly.com, mail from jobs@notify.laftly.com, statement prefix LAFTLY), also in Spanish; internal `askhava` names stay until the D-7316 sweep renames them to `laftly`; `brand.json` switches only in T428, after T420 to T427 make tests read the brand file; Confirm needs the current authorization text (T430).
+- D-3347 (wording) The brand is Laftly (Laftly LLC, laftly.com, mail from jobs@notify.laftly.com, statement prefix LAFTLY), also in Spanish; internal `askhava` names stay until the D-7316 sweep; `brand.json` switches only in T428, after T420 to T427 make tests read it; Confirm needs current authorization text (T430).
 - D-3402 (wording) WORD-022 contractor-claim patterns name both Laftly and Ask Hava (spec trace, catalog check, AI phrase list mirror); the message is brand-neutral; only the spec trace excuses the brand inside a `.com`, `.net` or `.org` domain.
 
 ## Homeowner intake
