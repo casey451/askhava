@@ -1,6 +1,6 @@
 # Architecture section 7: adapters and stand-ins
 
-Moved here verbatim from `docs/architecture.md` (D-6022), whose index lists every part. Until T885 makes `docs/architecture/` a shared path, a task adds new notes to the index, at the end of the section this part came from, and the next plan change moves them here.
+Moved here from `docs/architecture.md` (D-6022), whose index lists every part and says where new notes go.
 
 ## 7. Adapters and stand-ins
 
@@ -22,5 +22,5 @@ Each stand-in has contract tests written from the vendor's published API documen
 
 **What the architecture test needs from `adapters`** (`tests/integration/tests/architecture.rs`, T175). The payments adapter sits at `askhava_adapters::api::payments`; any path from `askhava_adapters` with a `payments` segment, a segment containing `stripe`, an alias (`as`) or a glob (`*`) counts as the payments adapter, and only `adapters`, `payments` and `server` may write one (FEE-032, D-595). Every `fn` in an adapter `trait` takes a parameter named or typed with `idempotency` unless its name starts with `fetch_`, `get_`, `list_`, `read_`, `check_` or `lookup_`, the read-only prefixes; `verify_` is not one, as the verify adapter sends codes (SEC-018, D-596).
 
-**Build notes** (D-3620). What each task built here, once a "What T### built" paragraph in this section, is one entry per line in the `NOTES.md` of the crate it is about (`docs/build-notes.md` when it names no crate), each line tagged with its task: `grep -n '(task 250)' app/*/NOTES.md docs/build-notes.md` prints every line of T250's note in order, and `grep -rn 'T250' app/*/NOTES.md docs/build-notes.md` every mention. A new build note goes at the end of its crate's `NOTES.md`, never here (section 12; `python3 scripts/split_arch_notes.py --check`).
+**Build notes** (D-3620): `grep -n '(task NNN)' app/*/NOTES.md docs/build-notes.md`; a new one goes at the end of its crate's `NOTES.md` (section 12).
 
