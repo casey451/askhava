@@ -80,7 +80,8 @@
    "path": "docs/ai-operating-manual.md",
    "sha256": "f4b6ff5fcbdcafee182820cfc591aaf8ab89156042396d9428adf127dea1a037",
    "targets": [
-    "docs/decisions.md:3834",
+    "BUILD_BRIEF.md:209",
+    "docs/governance.md:53",
     "docs/ai-operating-manual.md:102"
    ]
   },
@@ -95,6 +96,7 @@
  ],
  "moves": {},
  "left": [
-  "Doc-trim PR A (D-7371): manual sections 4, 5 and 7 step 4, and governance line 30, are left (D-7371 names why)."
+  "Doc-trim PR A (D-7371): manual sections 4, 5, 7 step 4 and the section 8 requeue bullet, and governance line 30, are left (D-7371 names why).",
+  "The 'until T441' and 'until T407' comments in tests/integration/tests/pick_bound_business.rs and tests/integration/tests/withdrawn_optout_safety.rs (line 500) are routed to the new harness task T1019."
  ]
 }
