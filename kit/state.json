@@ -169434,7 +169434,14 @@
      "attempt": 1,
      "note": "T1014 review: map sha for IC-98 wrong, compaction fails; other checks pass"
     }
-   ]
+   ],
+   "wip": {
+    "ref": "claude/wip/T1014-a1",
+    "sha": "91987572ff762866524a2792e87f3ac70131d821",
+    "attempt": 1,
+    "kind": "review",
+    "at": "2026-12-16T07:50:09Z"
+   }
   },
   {
    "id": "T1015",
@@ -180731,7 +180738,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T07:50:09Z",
+ "updated_at": "2026-12-16T07:50:21Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -180829,7 +180836,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "5e3c659bd6845164de81567deaabb322d1728bfa",
+ "runner_sha": "91987572ff762866524a2792e87f3ac70131d821",
  "starter": "actions",
  "smoke_runs": [
   {
