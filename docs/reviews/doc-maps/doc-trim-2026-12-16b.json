@@ -1,0 +1,5441 @@
+{
+ "base": "542c77859edcd800016708dbd2faaf799321e16f",
+ "removed": [
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "3149919b48699d0df312284dc06af576cc9f0331df85066de5af147ac360ea52",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:9"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "815d93b17848b195f22260852818f11a5598f3ec6776722ad9e72929153113b5",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:10"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "89dbb17d9597697382bab4adfcf2a7b58f661c0fbcbcc2ea35bed9ca0e661211",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:11"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "81d210a3db2ec4a4371497107362ac21339fd442e2afc40cffdf30218692eba6",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:12"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "e25b081458bb41d595250ccf94593039b9c12bd33f9adb0fa2a4a33f5fd1dbaa",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:13"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "495a5b3b910b0e285c1d529e596172e8ea926012a537b9f2f100008693f61be4",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:14"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "d2caf5c0e91219bc9cb84aeb8f0e4422588e1db19cf0cdd7f99eefd2e2078737",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:30"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "f4fd387d92ce7098ea87f606b05faf0ce8be5b6ac3c92435912879f7db628c39",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:35"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "f896a3ccea79bc43929bb6502abfc06021f7cdd090f3e00bce44666c5300b874",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:36"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "782ced9f9d1a0274291dc472a50f2070125c8d9617c9c057bf37c4e17ca003d7",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:37"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "4b3fd36f243c76a55cb7674d1ab315498dc14f8202bfb77dc00857a3049fc2a7",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:38"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "2ad45e0dcb1bc88fcf60a081b7378eb52cd7992bc1da8b1b4181be204c27423d",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:39"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "c4be343f6d92f6423012ce79b459e4760618b8f42365986af49f5f2a4a70accc",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:40"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "19beb3bb71f83f243348439eb6666e29a14ae9a7588b401ace9b5660ac7d73cf",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:43"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "9532e2f9c21a48d68e5c9ad9b567e41d1528f434b2673cec1236d78fd7f43912",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:45"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "a33e2650f1bb9f2be8aa97a1bdf058a2e11624188f844232a1812d848fbd2fe7",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:47"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "41a6ae4553a54054ff2b79b7bde521ad357ebb677484646747d62d5ab97aa0b4",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:48"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "1c2641e29f5f7ead52b3100fec76e50f41a81627a339d5e1a3f860d82df387d4",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:50"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "6d743622b5f89a13c80a06c1311a17f7926c60621d9a2d7919cd5691defcef7f",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:54"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "cb4b2bab9ef766635208183b3f1268fdbee4d0f19f1323eb37c61def087c53ee",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:56"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "9cf5855b97fb3f96c85ef8a0c32266c6bf2342bcb8e6805f959f28d2e01939e0",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:61"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "d9e36726b5278ffa5cf7ccd0d507367793b4c3bb05f222d377e5aacf1917968c",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:63"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "ae6c9fd17d23d0e15dc1e98a26963cc3a3fd4b7cc18cfc2e87ca79cdfa0cf889",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:64"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "1fc7813126eb04cbe5656b335338c35efd1bef334480ffce0cfd6860a0f79129",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:65"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "4fa6309cdde69d68736bae1fc8b02eb9038455a5c19c9d274e6fdd167c6c2200",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:66"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "f6e1f8c19aa066584d6cb6aab6d84cf29874e482cc4bdb608ae87baa3fb23758",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:70"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "a8fdd0bd9bade5d4d7052fbe24bd03b423142dca91b243cc37bab5f0a2b00948",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:73"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "0c399a88ab7c8f5f7b1dda70a3ba4332e187f0cb54c3ac2b11fc34e394ce12df",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:74"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "72702ae73cb9552f8af6b39f9f3ba29d71b1065e0cd06605ed0f90c573bb1a88",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:76"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "ba66b5fa1653d9954a41f1de3d1782485c6de8b5d07e04c60dd72b84f3975f69",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:78"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "52f18b4a7f0f2bf53e2c8d86eb40810b02031af203647ff9dc15bf2053a4aef2",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:79"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "d3782a5009bf6f0f2cad972f66cb7057240812bdac14889a3443258dbd13a527",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:87"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "717a3bfaa70f28acc144ab1f54bba5a528827b2dec441a3a04fa91965879d909",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:88"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "89fb7e68d9a87c7ae6902f6574cf7827d899e8f835a473b40150d1dc1bff6fe3",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:89"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "acbbebf72356d9e81a75e2f3038c82e577cb0661d4f4bfd5526c8e0074971f81",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:90"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "dbfd0bc14055d6c2a40105559430dcad6eef4516e9d88eb7e1d72dc423507d96",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:91"
+   ]
+  },
+  {
+   "path": "docs/twin-warnings.md",
+   "sha256": "3a4403d897f1a99e3a418ac3a29ab007576f53b2582561a4c448a04ca136b34a",
+   "targets": [
+    "docs/archive/twin-warnings-k5-evidence.md:92"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/archive/design-spec-history.md:2"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/archive/design-spec-history.md:4"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/archive/design-spec-history.md:6"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/archive/design-spec-history.md:8"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "1423227edfb5847319181ed2dd7c8cb522105da5bc9def35093a6cfc9007d0c3",
+   "targets": [
+    "docs/archive/design-spec-history.md:9"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "76868984e049539d68a3fbc0a5fec929ae1c1d94139508bd9fc86fedb9a142db",
+   "targets": [
+    "docs/archive/design-spec-history.md:13"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "98d6312215d6008074fd232f90028e0ac2dedfd82f3b64d906682d2261a01ed4",
+   "targets": [
+    "docs/archive/design-spec-history.md:17"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "95d29303f10f522df37c8ad039370c731ba3f27a2d3a160dbe4d8e670643fac4",
+   "targets": [
+    "docs/archive/design-spec-history.md:21"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "cdd5d5be65672938e1393747ce9dbd154970cd7b1f3afb91b3d916ce300011b7",
+   "targets": [
+    "docs/archive/design-spec-history.md:23"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "4199ba454d6d3ae83657120c2bb6bd674eefc0dd7d3cd4cc844171dc6725135b",
+   "targets": [
+    "docs/archive/design-spec-history.md:24"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "f0bc96533c5068be523e0d98ace87b57b3d614d730e3becddd20f697edb16e40",
+   "targets": [
+    "docs/archive/design-spec-history.md:25"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "8f9a74484c889aaaffee753c85badf18d6f6ea10db05607bedb7e15d76c11c2f",
+   "targets": [
+    "docs/archive/design-spec-history.md:26"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "71d0196bb3280db14df3ea6f9efe9be444add4a38d337a99624ffee03239a107",
+   "targets": [
+    "docs/archive/design-spec-history.md:27"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "1e08fa0860a4bf9aab8914b26bc4da2f1979560bbf0998833052d2b9a0e35169",
+   "targets": [
+    "docs/archive/design-spec-history.md:28"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "7faae67705ea508d9d5ddeb3c76248995fc1be4bd07592974e3275177262d113",
+   "targets": [
+    "docs/archive/design-spec-history.md:29"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "4a6f0d967b392be951c0eff3ff6292a45e088d76fb7d5cd8fc6c7e2871123e17",
+   "targets": [
+    "docs/archive/design-spec-history.md:30"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "e1a034f119a9d3a9f6fd9626d0dfe23d47e5a2eb4dd82e1e77f4ffec3baa9bce",
+   "targets": [
+    "docs/archive/design-spec-history.md:31"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "daad08b7339e2d3a650ee247ff792b0a7554f25bc067762dd1a87f5f8bbb7266",
+   "targets": [
+    "docs/archive/design-spec-history.md:32"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "a692cb2a6cfe6ae905989a51d45a64692951ad451b2cde540f6c59e754676faf",
+   "targets": [
+    "docs/archive/design-spec-history.md:34"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "3d047df4b098a0aca8a0e23b75c45433ae3e34201d31bd22c786c96b467a0190",
+   "targets": [
+    "docs/archive/design-spec-history.md:36"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "c3c5af60869f5c4f4275cde72eb2ceb468fdaf0bf88bb4a9b01e4a84b4874737",
+   "targets": [
+    "docs/archive/design-spec-history.md:38"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "5535830a650a2ffaa5d3c68ec411448089bee46f3ca8306eaae95ac6ede8181e",
+   "targets": [
+    "docs/archive/design-spec-history.md:40"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "3f1047568e18327e93e8840d7e89d3d001cb8a71e7e97cd56ad89ac93c7831cc",
+   "targets": [
+    "docs/archive/design-spec-history.md:41"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "7a06c29eab663e6785c8ce12fafeff0ffcaf335bbfb9903fe11af6e4ff10d330",
+   "targets": [
+    "docs/archive/design-spec-history.md:42"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "866c5a9033f26a20ef321a37ea167ca5597baa3aab0050a1101ea6558e821237",
+   "targets": [
+    "docs/archive/design-spec-history.md:43"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "205939fe82920b127c1e058f36ab6dfc9d87255e914bf96338deddefab63df4f",
+   "targets": [
+    "docs/archive/design-spec-history.md:44"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "36c78fe911947d6d2030f27b1abd9cc7d48ba726481980076e9b7ade6e2f3e79",
+   "targets": [
+    "docs/archive/design-spec-history.md:45"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "29545a7298774643f1ab09710a194066bfb54ff8911106fb3d8baeeb73436079",
+   "targets": [
+    "docs/archive/design-spec-history.md:46"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "c5434b21aa70e06f7989143fe25c67475c8952a603d730105b32f636ae2e06ff",
+   "targets": [
+    "docs/archive/design-spec-history.md:47"
+   ]
+  },
+  {
+   "path": "docs/design/DESIGN_SPEC.md",
+   "sha256": "ff748894d7bbd293c2c30f6a2b8a90899fcd5d396cdcdcd753f950b53629b7d0",
+   "targets": [
+    "docs/archive/design-spec-history.md:48"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:2"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:4"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:12"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:25"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:32"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:52"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:62"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:70"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:77"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:87"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:92"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:98"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:101"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:104"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:109"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:112"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:2"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:4"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:12"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:42"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:57"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:64"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:70"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:77"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:84"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:91"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:97"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:102"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:2"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:4"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:10"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:15"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:20"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:25"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:30"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:35"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:41"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:46"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:52"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:57"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:62"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:67"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:72"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:77"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:82"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:87"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:92"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:97"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:102"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:108"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:111"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:2"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:4"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:14"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:23"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:35"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:46"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:56"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:64"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:69"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:73"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:76"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:79"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:2"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:4"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:14"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:25"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:31"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:45"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:50"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:58"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:67"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:75"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:81"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:89"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:98"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:107"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:117"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:126"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:135"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:143"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:150"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:158"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:165"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:172"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:178"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:184"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:191"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:197"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:207"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:210"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:213"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:2"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:4"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:14"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:24"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:31"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:36"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:42"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:48"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:55"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:62"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:69"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:75"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:80"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:83"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:86"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:89"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:92"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "af8560054542b9838581617c5e5306824ba09df89108a99235f6eabd1ed499e0",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:3"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a85899623726ed0bea71c633e0df3b8bf7f75c0567beb186944d694e78f2abef",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:5"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8b0e2c2cc0d5f2f5af26726818009b22ee814d4ecd651349a539951dc1b7100d",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:6"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "735b95fcc3854737e4777da7b4427ee8167840910a2ec88034d6ef1eb7fe6ecd",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:7"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "af6dfd163f50f5ee185db73d3637ab1719bf1fee62a0aa8d8343e505ed990748",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:8"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e4f1f78aa788d457e277eb605f31553a212795b374bf5e86ffc94403138154b4",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:9"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "94d8df21d739b45c3e4875d55ff955542fedbc43372af3a002ab27515ca8bc7e",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:10"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f8a9ab21a995698481bd0d4ae7a6298ba8a09160030603aba7d6207c47277cfc",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:11"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2627997d902c1db8612400a53866a21f15f95b9bc59e3020b6183e662c500197",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:13"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3b58cd1f19342cdb80550c30e88356e92015a9e8e05d00db446e8117cdae2939",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:14"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8b2bf917cff3f607e86a7e594b11a7d97c32eb15ebe28cd198103a98f8bfb523",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:15"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f2306eccb36d13e92dfe4b17a0218d64c3665077058cb6e614adcabc31d74e0a",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:16"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f0a1be82506133803a1789d22cd164c892b834f6516b6a380a5f8b7ceb968c48",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:17"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "64380e6fbe605366b31bc7d1e97d8b66bb04634c1d5bc15ed534f8c94064f768",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:18"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e09bc523bea8ed364a4af81318751065f0e3ccbd8bd67966c6450ab5aacf5c1e",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:19"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "9dbef489757666a94515af70964ad709f446195a82ddfd93b331357e295d22c5",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:20"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8603da9fed0279a3bc2aeeb78d293dc1e7f23b89116269288c974dca81f13fc4",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:21"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2483fbcb8d8f7d37333b4d722e3a9ce7f5df7e3683080d9065a7e57a7efd31a8",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:22"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3733f66bc3801c90c74b0f061c983dc51368f994541b8631d76a1bacad0b40f8",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:23"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "512efba5a49b21c2d83934fb47541c7903a85743a7fcebc1dde00cd71386df52",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:24"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "cc057141e1ea99091b92197cefd2452a1ce40dceb6750ffc79b31ebaabbf86c2",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:26"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0ad763ed8c00a7accbcd664325afbf96132da0cfc061dd644f5b43a2b76553ee",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:27"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fe2a6557bf8aea778daa552bc968c65c5c563c10f6c3737648c206c3e4aa3238",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:28"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e26c40c5b95c65fe4e4feb5c3e46bce95c62d19d5ddaa1387dc40bf6a6d1b753",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:29"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4986d72b28b533e7b6bfa0265b4122330e0635f4bde63e4827d9f8f40afc0e6c",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:30"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3558b6a1bff8fbcd2fd116a4470d2ebd4720a3197d69a444c71117f02cc5703f",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:31"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "21b38bc6dba1576853c93f26e7756da174adda85639f7317c09d982b992ea151",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:33"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d92dd91d7e9d251ed47a968b42e66de49f626c182edfd6ebff804520752428bd",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:34"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "eb88fb7bbf0dec4fb33c2855714b78096f7eaf19eca3194782e0f30141c944b9",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:35"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ab1b8b5250853e1b49c6486c916e567906baced1b8c11d842655b94955c4c5c9",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:36"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0b8edf3bea243edb15ffeed0f71c7ec07776c5d13e8c963a4eb8d4a02722ba0b",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:37"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fa11f58210161a9f91c9f1c8b2ebbf02fdb42a3d06cd950621d8852b4b710ee6",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:38"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "bee1a57f0442da3fe150de52d8c8bcd3ca4f2eebb7e20b6671cf9f4b2a158ea8",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:39"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "6697892b4d692736bec862506b48f34f3487cbfa4b69ba82e3e21f8175228b76",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:40"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e0278710be784eecdcf1578a2c61f58dc0362fcef5f128fcdeeff9b2dafa6cd8",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:41"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "63b0d5604a088bb9cf5760e3e593b5bbb15a16b4cbc6d71e90110551955c34ce",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:42"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d26b256a4207772f63cb800e8572de1061536456e9d66c6e211a8ad374af02ec",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:43"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2a77bd40d65a7343e9f246a4f1d57dce2b950d6bf8f7fc38ed5c718d03c5ec11",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:44"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "efe1e121783e0e8b505a36fac66eef1c61a3ea292ebc2fbb98172c07733e47d5",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:45"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4f399d7b21fa375eaaeade113daf1545f68681185fdb7b998779b0d2a063b6a6",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:46"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "26cab2fb48ec0f5f1d8468ef74ede10870117d17bca7b3fcfbf9d19512dea0cc",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:47"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ceb0a4ea9617efa5c741e24a1a00a6b30ecf8731cb8e913a4f583f4667f7d1cc",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:48"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b853bdb416eae5be452dcce9ba27dfdd2d4ab34c430d9ddadb892fe7b6b4af24",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:49"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "57db97bee9160c9593e391a7aad99b00080dfbf0c25cfceffa564d129ea20508",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:50"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "dd1a7248bd0c5a96d944cee6a3d6d08b3bc629c9e1d21f108c9bbd258ccb0f81",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:51"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7c152263dc324835bcf78404c6d6267588c5abd6b751cdfd6e64b98d301eba22",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:53"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "aa7acea064315d688cef1a4d5f932e16e46cf77eac7ebafad18dbeb767a7ed77",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:54"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "832c6b4d8a3b78d6e3ad8b0a512c699448795d51bcb233d8566e999aa38df309",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:55"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ec74bc0cdb4abac387f14d12ebd57ef5ac4dd089539acb9cc06bc66debc686f5",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:56"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f30240cb9db9e615d15621d918856668744ed831c2dc7d02f8fe8e649b4f2866",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:57"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "740265332ead8002550eb3593be3996011b5c6ad430b41faf41cf818bf4161a4",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:58"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5641a390b01481eb3e45a6e183b25de42266ba3a0ec9c5471766c9fa0402065c",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:59"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3139920f8918602426ac618f1157cb28760d32573067a8b906dafef0c950a99d",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:60"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c8d1057617acf4499619ceb299cb744ddfca3c1cdbdea37ed83149ac007f0639",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:61"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ea167c35e8190273bbd22634cd929579132f2c3cec137040b511a6abc739032f",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:63"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "be4d2a5a76626b9df48207e2b1f0bab68f8d6e1d429d5c31ff20a3950555b8b2",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:64"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3d6aafd77b7070290653647d80fcf9f8d830eee702d8118a7b834a65cc7c97cf",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:65"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a382faa23885e799e675d134d6c538224f8b251ac17c0c77bf6ae56b9dedc4c9",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:66"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ee3daa2563d8453a89952ccd89f64ffa527c1ffe927bd2deee186b4cf7c022fc",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:67"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "dde53adfd020305019e46ed0e04ed2d645a328c98914eb4684aa0faaa67012b6",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:68"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b9520d28c6c8562baa6f67c0e7e6c7063e28b6a52074ea9103d9b82503ae17e8",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:69"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0b0a1a1c4f1016be71a53423a9f5b1f3ccd128ac492979ec759bcdd4ab1dfa83",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:71"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f62744cf3512320e6f9ac51233258d35e094b5a37c3a5ba147528e590bd6d124",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:72"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "681d4c17d6968bf7016b20cda5411b2b16ef10ef18b592e5409d9d911c7e32c7",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:73"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5aa0fc994acd84de8756adc9b9590830f0cf708c25666154ae9fc9982b2c0512",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:74"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2f5c65b7f76774aa630cf954904528e68631b82a408cc1f78f709efcad8ae4ff",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:75"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e24580d7f41fc02811a519d561719a35db62e88e159873cf6295a194d350359d",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:76"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e16bc09fe672b448b89aa8a1b88239aea1c6cbd1d21199a8d9a39728a01c3baa",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:78"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4d5c73fed0a5b6c4848f2e18bb44e83112b32566dda4c0f6d8caa93a4b51d7d7",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:79"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "230584c647befa090267b096c28d718f8f320958d79c568d23b7e221bbeea167",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:80"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "777a67b16a285dbbba8213e97c395f432bf168dfaa2c6033f13ca08429154e6a",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:81"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a8adb4f429eab1b9334ad1d3a0eefdb8f03a8021732f610eb5d11fba0b0c2ab4",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:82"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4bfb36367041ae700958f4801957cc92e13a6d298b8b74d7fae51ae517c5f133",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:83"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3f414ed369bd2dba4b1c85354ec20c934371962df33036480ae36c0fc7fbce43",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:84"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3b2d6fdb6f705fcb16f6e385cec9f597b6480d07892edcb753d324cd7c32a273",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:85"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "69c1624a281b89f79bf8c279b87bb244c137742812ac16e1230c2f582dc747d6",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:86"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "9c9258f59e89c781c6ac46d68996f8c81d8d26118668a07cff4211862f43b978",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:88"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5a9cb40c94b4741be8fa4d58bd08b7de9f1f5ab0d78c17dfa6d8b75e593b17e5",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:89"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "33392cdce153ade771fd4efc26f14dd7fda2894752435a40ef43816027a63355",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:90"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3259fede278c361f8eb0d2d9bd247d5aff30a248a9392ce5f4db02627cdd6fc8",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:91"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "bce4372a0b0c73dde82aa40cb67574f561f4eb1950baf9783fe1db8be3abde0b",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:93"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f98a1db701174530b2114f36b5c8900b0f7f5986a919f5ea465000ee521d4e16",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:94"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7128937fb23c3f39c88357bf9e8b156130c2cdee9e59e66f30cd909ab82d9ce3",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:95"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "82d35372a02408272a524d5cd5d483329a03863a501e46d9e869191496658c73",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:96"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f40899c76c1fb75b7c4413c37ecfa8f3471ee76f253af5b69006848e2e490da6",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:97"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "63ad49c69e10ddbf4f2e1ba07857a9ee7c816b6cfd66d8759925ac53808e2aac",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:99"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "1ecf4450e7ef278084a73692bf70a152a1cfe679710c754f2f7dd81ce160ff99",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:100"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b2c28b9bbc211a663c15e7842c2f3d972531d12fa43989d3dff92e20037f908c",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:102"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "049d969b2fe94da45ade6b5de5df50ef52e1837a760973dc72d1962239a16c49",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:103"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a71fecd06b48a185eefef307722f4daae96fa7f8546c744e909606ab3ec2de50",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:105"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c13ce63923c5c3355eb3861c774dd6176528743bc1de52eb4c86b27800d29668",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:106"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "6917cdafa7e3adfcb894ec537194e0ce69b1f271d510c825a4e971a786e6041d",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:107"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "36fe949a1b70acfd62d17c9c1a5ff09808d6d3e37f9b18719ea1eb4817ae2e44",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:108"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "81d3a6306e4e98e35b44bbdccc9cd9804dd748f376e4d47c92eb451341471a1d",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:110"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "187dc113648f1232caa6e0acab07690b65e06019f925253ab2f7d62d804c11a1",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:111"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "88af7855c7e2f6a49668e83171ab1cbd405beec16698bbc12cf96259e21dfe22",
+   "targets": [
+    "docs/reviews/doc-trim/group-1.md:113"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fcdf051c627b9d5301d76acc53837f5ee256708bf706c43d875a84db14ef8a9e",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:3"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7898eda5e7dfdd9b8b0bd619b0721f98c6e50a4b30e43211829723616f3c10a7",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:5"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c34cc7f2b708bcffd1e6955408ee55a67304ad1a4d0a51fbe53061cf484d65a1",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:6"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7c87fb25e35d1e0482956393d1fdac1bd1bd030f5dbbec332026fb27d8a24063",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:7"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "41817ef3bf2b9865625f9f182448d57ab4071c8406d48263ace1f56387bb3c5c",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:8"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "11def29e8de1ab5b45097c4b6353289682e858cea2c571da68e4a7194cb0991c",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:9"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "bcff0aa5a117b6947c32b292fe422d596ad87c4fd494a33fe96a76ea0c4b98ef",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:10"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "595a654d6e63df18478832f925458179f4707b518bf2328a3c3b2b2e5d9095a2",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:11"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "215efe6e4a5efd0f6527361d70ef66086588f7a587ba355bf416c0d9b0e3b933",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:13"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "376efaf69eb0842aef92df2f54315df0aa73b9b83483d6ed51f02b5b1bba89bf",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:14"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5d1659919dc56b1480ee6707646ea47fbde421ed807b80c9f24cb5cf3a3334a9",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:15"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5581f47761d545d2b1218ffa78c2f6246dec1cda5fbd44db693dd5032f5e12c2",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:16"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0fe814707d2de0593ab2de54d49677cf1c171d8bd5b36887f2fc890d9ba4eb23",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:17"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ee18eae5cc98627b51d3fc72c81c22062bc258a841ad73747aa3156225c14da1",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:18"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "66c1256a73a42f7d1ad63b1f498dd9055da719f9649d03f9ac0c044ae3bbaaba",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:19"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "092fe4ba5d3d3866c264f290da605903ed0aa85e22d08a7979fd2c764bcda454",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:20"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c17292f43f6bf57dae4233f8a3823a8fce480b97d2903199a20170134cfe01f4",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:21"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d747205600478bb0118170abaa9596c2bbb93e16a8746b29bf8963b0b5626928",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:22"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "78869bc8780b3153c02aaa4710b3ba09aeecbb68e11a966ea2ed63882e965ce8",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:23"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "845c2134d0c6d45141442a5e42a5191fd1887576a6a4066a58d180284f0be09c",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:24"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "9b51740b13b51fb58981612c5fa3d44183fb0a129d6357017e5e382c85af700c",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:25"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d65ef97a2ed8efb5321096a9f566d7ab85857d5ed6ecc787938ea4055bec6f90",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:26"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b2069c1140d316af04cfa61e7a8d4ccfebb87427700abacd7e2d8520102be892",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:27"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0468093ae6a7f88ad25e81ceae4e59e1ded388e714dfb08ce3f856a524c33956",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:28"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "80d72c9b1e545fbf8eee9603c84a5a2489fdbcfea96b2149d1cd91f35729bc0e",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:29"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fa979e6ae123001880bf6cda2e641ae4685aaaa6d391a4926cb18eeafb04563b",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:30"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "1e4575d68e10f17dcaeb7a21d4675b3a9ff4edf1ebdcd6313bd3aaae8fda7aef",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:31"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "225d053bb2b1417675068bd719ca378b809810a2fe5cf3dbbfbf75c2f9c12761",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:32"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b57c60f70bb4908e0c6ed48c59b0fdb6f7a433c9f6b9177d711f74e6623c6f3d",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:33"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0adfb453608f2d8a4b74c452f11aa4407f8f59349fdc7e1ca0af9e825e25d9ab",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:34"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4b0d673cb05d704418bb1f2250bf437fad35f68e64a80e26335c9f1519596fb1",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:35"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d484608c51548df4c8cce0af2b5f031472fbc91667594110cd0fa23c3e270476",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:36"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c5ace9e4211dfdec3f314404de887c0c1683bd625dd5d75fb4383ada1cc9aab3",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:37"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3a2e9d6a1b7efff326bd97ad6832b5620af051fe8588df9dec0a016bc8839aa2",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:38"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f455c1b05ad041213e0a592131490e3e3600db4c1f17373907d6a83881c15408",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:39"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7354ecd93e0f95f1b5c23c0feccce245fd577b3b32254a3d220f47fe4d47cb13",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:40"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "6b2e4680f9618f7aef412eb27e975de5ef09c3291bc168f16c4080794b383764",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:41"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0ed95363a353504014fa278aeb6ba8a5ba5fd4df259fee04a869e1a05b175f9a",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:43"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ee11f20faeb024fc47fa48c65f0fbc02c88d45569683537859c72671187345be",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:44"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "eff096d0f79f4883ffbd0ee9233465b4d2d6f22fa741e3440cb8d14643d8ed4e",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:45"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7ea148af499c98ee2356b30ae9a62577e7ff98c8887680099464d70f8b955cdf",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:46"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "49ac7429e6bf597cf8e9ceb0ab29d31ef42efe2e4d19f5d6a2de03cb73e1d836",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:47"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d49592332dc8c90d2ea1b3199421a0c3fef22bd61ffd2054ab16e36878851e08",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:48"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fd0a6929c5b1c0839a5898299327b577116c85292a1f2788cdd8902ecc3a458c",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:49"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d0c6f205fe63564667c59b2487d29b79fea04168c5edd63fb34e689e6e002ceb",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:50"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fff1db913a79bfe2cb944ed102506807c26c7b728b66f7e0f2c5d52e52c11557",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:51"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "afc5cbd1c7bb392dd068d6f2ba0fe214b249c0ded1e465120c0fcff30a76a57f",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:52"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5240d422a607dc0125d801599c166d505f1d5c536ad6696a67543c02775edfc1",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:53"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "1df613f83906a7fb98d0824fd4830ee394654b7e0ae97eeb848433cbee0fc802",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:54"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4b9291d277d633dd8accdaa3fc9493b26389909a8e55052ed6de60b4a1b845f0",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:55"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "cc5dbd6face43e11a0a900223f6f6814133226a36a1c3c5a3ffc8842efb7e38e",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:56"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "44a88ad1798b40bf3f3d6489cd15130431c66317558bf6bb29ab211d95e1262f",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:58"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "935b5691a1f1c117a8c51fc892c0052a82c188822a43a3fee060ccb33e995560",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:59"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fba5be0414c43af5258a412c88c42199d018d1663995c1aa4f20614b4b251b44",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:60"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "238c8eeac17367c5fe952637f2f64bac5da95fcd1df0e3d8ec1671cb1933bcc6",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:61"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "247edf89dcc8a9b67f4fdb2d453ae543f4e67d96af12adc6640ccea8e2ecd3c0",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:62"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4ff27f09fb909a37a210926d5b8455fbc4bea3e96c69211f9aa77b4d602fdaa3",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:63"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c5d225a1c15d161ffe0c03cdf992bd15c5a381f9e40609ec46623350d1df2f29",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:65"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f8fc192e7a5ef710de4f325ee08c0b41bd4d1f5051967981814f617225444a81",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:66"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7180dc12e0fa1f35109f6af8f3623bb1c60d89d80314e99b1ba2debfe0c39576",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:67"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4a6f3d4eebeb42cc541ba8d7bf7658c14f16f557fdd131620d0858e41ff88262",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:68"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "eb339171ff6377148f1ef7bf34920a0a7a0f774e22c87e0a4e3bd7dd7f2df7c4",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:69"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "df1dd5ac962de4b0fb01df18f13e13f259747befecf297e7fb13a9b2380bd17f",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:71"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5fc233a76590058889f59cce773e0b2ad5be8a2d700726f0136c2f88df510f33",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:72"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2a6fefe9901dc0fc78dd9e2002b58fbc32ac5b640b61cac1cb53bc94328f8d22",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:73"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0458e5d62cf828a32296fe20eceb859a5ea33e1bfbff982a0a9dfc9841ed1e95",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:74"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "40e27e3ef398f6422c93a746b855cc05955d8f11eab3421aebe7f7ba2d8eb35c",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:75"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b16bf48a36654ca1b1cd9591c9f2fc8f9748bf248e076bf05434eaeaca34cc7d",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:76"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "96f0d5c03f237cb5cc708fcf758fa925f0079586961a7b1003620f257d303f6f",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:78"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c6c9c1c4921874fe0043ab4bac19330e7d4d6754b2fffbc6e9b524839a6d7eed",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:79"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "070ba4cdc8e4afac48efa2aa8870fc3fa02661c9e71fa37f99e2c4f6019fea8c",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:80"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e594ec78446121e2a112b3ccaf23b123b30616b677b5dcc79a904cf0c3db4196",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:81"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f1711bde9714840345195a32c86423fd3e9e86d9cdf0a2d887b0f49e0ca02890",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:82"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "dc311bdba2393a83b881cc54db73d359b243013bc2d28acf8aa89c174defac79",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:83"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4b937f84da3852d2681c55e30e91f1156436dcb3823d2d9326729826a22c4121",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:85"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "364622dff8eebb5d3552b09843cd5c8524500f62b17493d1c205dcaf54923465",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:86"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "6611a88b896633fa7dcd5fb0db627389d983cb63f23d0919cc98377d17672293",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:87"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5b0d19dfc6edb29f90aec9d593da08a0de1910d02cc89e488f653d20692f9835",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:88"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "41703fd69e17895e5da1a1afc230a98955cf0a9a75c78dc21157bbbd6e6758c3",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:89"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "cdb18dba54ebb0d9d67950dc2a019b511d1370f2437de065847299d22da694f8",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:90"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8f9da175301d7f255a513e39fe62b0360a0636e5627a38c00c5ab4b9d8ef4e96",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:92"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e370fd2f1b17e7b2067f8a178fbf6b301302e3f3e7edbb9db8c93d922d0800d5",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:93"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0b97a188feadc22f9fc2471f40d842faec370dc04c2fd50a67416b11cdc56dcc",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:94"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "85ef75e96c315aaa24355fa7e116c2313327f493ba2db5b5037f04ec3663b8f6",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:95"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2e9c76d0ca61e24d3102b2a3dade1027e99d91a418ed167a8fa04b263c3464fe",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:96"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a4c6404e46a2fefb5b88a6525708e02a64856d87ae3228910fe9ba41076d3b93",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:98"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "370c948e1ebc9c065337277dec29138115b9b6b320dd2cd4732254728f0fce7f",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:99"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "90767d0d62a636dd37a1bd77064a62c5d02305f78ef83254c0895196264a9e5e",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:100"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "746ca0d7004899d22d1933195e6515b4a10c4873d22929f36ec9e543d596816e",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:101"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "692e89d2ae0f295839d8661f4feba07ddccb0795aad5a4b5da298dc67890354d",
+   "targets": [
+    "docs/reviews/doc-trim/group-2.md:103"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "28b0963c38428d070ddbca45eede73da7d692f27128f715c60058abab9b6e66d",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:3"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b2853957c78d308474ce6f08630f17cc8efa8fdaed4c4c24c561776c10c323e5",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:5"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "63cc75fbab7ad775188f7619ce5c488a5ff8264cd90d9b29d84003a8bf25ff7f",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:6"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "6483ea7c6a38d6db63a0bc18adf8b8584ecf346933367343080c8f5c955ea2e7",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:7"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "115fec15cddf71fa6b29f13263e97752a04a67f4eac60e61dbf14c26a3eb8b1f",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:8"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "750674572beb2a30d7f719090909bb3d3f5fc788645518e295cc85c86bf703ac",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:9"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "84d1fe7339f3ff34efa2b2300a0e9b919ac1b8e56a427233a784f4793ddc5f68",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:11"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "60d467093680bcc84b34afb24d07cc1f67291b136e6b8412225e1a0366acd3b2",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:12"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "05e4a009909ec83ffbb6692e80db6a868d93cd912d635b73866a21e50bd4231d",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:13"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8e792fedd36a2a0b193a5a5fba5e6893babc42326fcdf791b55c8234e0039e2d",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:14"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "71708c8bc4ad4f803ac464b8c73180e4a92b6e5576d5d30cf1199ca0ec82cbbb",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:16"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2ff4a481d9db0d6640a1e90094ce922e8b09e1e163a1526e3efcb99102c6b331",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:17"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "85e2abea48ba6231b0475b3de17d28dd45c746ef0691499a50e2aeb7137ee489",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:18"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2cb8c8603ef8d4322e5827c05f3dfe066993a612ca22bf089a81a3b47ecb36de",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:19"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b0e426e5f1576ce8b630e803d863eddb408dccec5462b7313902ad515b37e335",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:21"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b303fa136334c4eb0277a01da870419f583b4ba755df16f9bf4f759f4ff7e4dd",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:22"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "10294c1fc9a1e9a94e93be9cf82a3b75ca63369bfcd074304e263099ba21c752",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:23"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3a47208b803865b7f68575b9f85ea14d6c6c1bab06782d927fb87cfe623cd234",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:24"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "54b3c50befe29ca755e1d9f6b67dcf8c21618dd3e88b9074300a70385614d0e6",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:26"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "dc92573ab2a9a8c862b97b3900432302e69fb12fb80e1d1f296518c55379f5d2",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:27"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "763155b81fabde8dc7352a0797d6cf1dbfe42ff1cc2e9cc0f2dfcc17b03f0fd9",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:28"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "26fe1537fe09423850a57c30aff001a2eb09cb317d3613d333d1357764fb1e22",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:29"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a47521eba4ea3e5e5aa3890806393a9aadf9d97e1b93876264bb488b76187fc0",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:31"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "bcd3b2ef0c8b6ce07a3bb301ba05383995d618a1172ac6b95ea62b811b33bae6",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:32"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "80b0e441bcf68f824e02a2fd7b3609990bbd94ca4f39cd3c65c4e1dd8d2f8085",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:33"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "71ac9a090a09c8740051d2b776f87ca8d6a9fef43110f026c9353f6d506bd5db",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:34"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "9c66da759c1b424f973d922e87b15dc5d286e4bc6eadc5f6c1a784b72fd69050",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:36"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a1ab85d85949a0c96911b8d8a550a81dbd9b9bac650dc0af24ac5637bf2175dd",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:37"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "72801ff44fc59277a66ebc7e00045b34e8f2a187249721635ec4a84b77a85fd9",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:38"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c6f082302e5661b7713d2a74043c3b2e8f26ac65afe877860ebb5d22f3261c36",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:39"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7d8339bf6e050ffafb2bfc7cb64da419296930c05616f7183d7b2500c745d4b8",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:40"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3b3eb14262f37909e8198d0a495bdd75e43794e81a09a0c91ea7cf487c5f0a81",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:42"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2e3438c46b1bc4ab7d0693fd318e557998001bc7b5809c5a4e9a5336abea55e5",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:43"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7c63b6358a8a28994800cb31e7120fc13bf93a7050098def51423d4c33411824",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:44"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2acf9356fb94df292669481ec61c0159d129f6fcebd815b70b7ef6d436e750c1",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:45"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fec6068464981fb002c76e3818983aae1e25f7722cdccaa0935ffc84f7a8c353",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:47"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d4dc49019a72bc1ab6430a5025a9a7eebaa3de8e9d759d59ba6ce24c3924bb35",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:48"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b6fbbc36c17337fc5dd954fd2b4b02e5143f994e20840c89e3f854c146042abd",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:49"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a4438fc9c15b44bf79bad1b7ef5c8dbb4cceb9d3493be1e81239d5acc75fc313",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:50"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "16451f48c7b24bd549e98bcbbc1d9618ff78f71d51bafa684b69e3d0bc6896d0",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:51"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0b5f93e1d538ba7c0aa0c1e01b95e6dd398f1d3c6f5830972db4b3cadcd14f64",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:53"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "24a129cdd7e8257b00be290a64d4c7ee8722fd27c276c9a619fbbfb42e4a7aac",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:54"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7ee088a5cfb8d67632f30d26f4555a4985dac1369c8b70d4733005cef3d0f5b8",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:55"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a39eb828610b6bc14c7eea51ec0f396350da4dedbe770cb13cbc14487c2a6e49",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:56"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "45784b4b01f439410167ba0c9407cc334d3ed2bd46a76468089a4f86c9832d7e",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:58"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ae25e805aace558a7ee6dbe4e383d9af1ef27c00d5ba7c26f811222e6a50263c",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:59"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0501383afaca343b0194d82dfeaeaad3e35c1b08f7ea90461bceba013bf150b7",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:60"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ef330afd360a46e32d6b1dfd941e658c11c6109e5f2eb5c11343d68fca87fd05",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:61"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "891107e00b0072a2098dd08747d0ddca0ec08641aba0592072e0e8f8b2190b2b",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:63"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ca0d37f7889f29b0d73dec1b99f0a623e5aefe635aa5f5437866edb24afbfd36",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:64"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5c22518803f53b95500d29c60bd30a74ecfac89315b2fa4eb391686bff325014",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:65"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c1470c8f0be0b43dc23e89a90b38d3c3deb3e56beb1edb3449e42f9390e6d961",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:66"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "36328dfeb500a8f277e51ba69a9946f8ae4b2d7af75e5c330b9140e4d556fb73",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:68"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7b91ff58d05aa18009d9ec8f0d2ce4365e4caac4797d04101f51c6028ad7e65a",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:69"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d69d2b2d05a5fb3403366a01330ddc58bda8a0bc5523e0dc461ef321cbe8cd81",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:70"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "919641bc96bc1db3d302d6881a09eaefdc33ae9f2ed7c9a3866c5c1d8a4a92fc",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:71"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c01dad8974952637adf47996b2ef4439d307d21eaa863cfe74b05dc938289207",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:73"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "78714f912354819087661151bb26b073d927ab97b334c0c9370fdf38b18ae992",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:74"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "64e4a7d199660b855fafc5001a555e20e67be0e345e4337235b13ff45a0301af",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:75"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f6ea0d777c3acbab8069096e3f7afa9d6d28bda53d08be0e2b05645b2d94a5d0",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:76"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "72882c7f124cd2f40261870f62c2015fda146f4299d7e3cbccdba2ac0be5a94c",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:78"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8bd0b509a32f8d0a2ddeef5bdbbf5e44db54156ea017f03ceb1546019a55d9db",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:79"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fda65afed41f25e5370fa7ba548d2713d2b5d4d58232ef0287df39b8a4266e5b",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:80"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "21984e37f981f270b4a6a3bee61814ea0d25a21cc9ae39141739465c7fb8cb01",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:81"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "1cd17858c5adbd0cc0328c792ee64a6e6a498004f7f127074f92df79bf105554",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:83"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3893c8fc05a4e265ae6620ed11927e1d970ffd23c477ec37b37758876b1c07f9",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:84"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c39dfcd4552ad0eeab8a8a1237dc6be02d461922bf32de8bb76795f659354c56",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:85"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "77f1f9a9327c64be6f6c9867800e71ade890ced1982e4d575a997aa59e0cfa63",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:86"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b704276be8641e3038ce8208e36e0c9d2e392cb1341e6fc2ad7f5fbbad67333e",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:88"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "964eb3208171132fb4fba0881373bed8f6f5dec0d49efaff6346a997de8ab9d4",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:89"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "29a11e557fa3e7d096986400d954fc557aef0816bcfe3034a2398ee030c499fb",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:90"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c15c1b683503fb46cb8e83a5342bf8deacf17674d5998e0d213fdaf40c859256",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:91"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ecdca890a394fde17238f5dd3a33750aced027d49987a0ba80844c23f26b3d21",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:93"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fa9e4e7e84ec9e995496d2e803d6dfad3cc2ca6272e87732be80c6b3d8702739",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:94"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a841e5e00255a1dde4b4f72a0dd4af29037004c40e5f9f9be5f62602b9dbd217",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:95"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "6a2ac4bdde0388721fcac8768553efe7a47c550b2e65dd208e74909650fd9126",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:96"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e9c605c668e57fc2141dabb0b40581ecffdeeed664ba798e1ac7c1abeb936df4",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:98"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f01c80b0a4b840527b2653b02400690f31fd26d0f8f6959bd9de6941a8280974",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:99"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fa8088af917b3410acd34712d3673844cab681c020fcacc4af2265fc4948bca3",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:100"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "98af548bf9a714953770587d7aa86938bcc06ebc8c6f4060865f5821c3069549",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:101"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5f8bb3b8250b7addb1640526e8ca4cbb75c33a27a749c46335f807c85a7c9a06",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:103"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "45e668cd73fb6a6789cdc6a9e992531c2043d758c68d1c3984f5ddc86d23073d",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:104"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b591571b9e2f43c3012bebe28dbe6024a317439d0c1264c51b229fe1e17a53f0",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:105"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8b0325f0dd48c051d855a0d970a1e082cb487a55d86a400d50549c563ab60007",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:106"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "db718246cde1f2d568df81a331785fb4ddc49e24c0622fb293b3a4cd4eac531d",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:107"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "04cb9b5a8905d6fd25b4ea50a180d645e18f547f64046ff545089bc7cfec7ac0",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:109"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "150da9ccb830d01fe8b47e6014c3b70ca69d788b659e90eee4aa4679216fbc76",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:110"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "37c47dd952d3cb13e5db0a35836ce799d3a43dfcbb14ca2607071dae90c55063",
+   "targets": [
+    "docs/reviews/doc-trim/group-3.md:112"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c947ffff74edf37d1c9ea3198180ebd61af433616de119518f8c660dd91c02bd",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:3"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "64890641b208c97f110014c5ee7e6495a9650acb8d046f6dc63d9231d5130d47",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:5"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "eaac718930c0d7de332f173dd163270080ef96c2b275a63f1f592e3c02990995",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:6"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3d05d8572f37a42e92dad4bc9b08cd3e30e1105d7b0952d5918a5a3e03918fbb",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:7"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "700852bdab1db4e4af818d40ffdec5f6d12ff3dfc4278e3e652f67f9a8992ef8",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:8"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0caf1684a323bbbf3d3568eb80442bd77ef48997bb37b326f1c5bec0fb35f6e7",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:9"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8a0463108de410ca74fdbeaef180629e2e83c090649d994529863fb03f7955ef",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:10"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f384667ad6f051d780c771ba465cb4da8a9826ad280337945e588d3e15340d44",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:11"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "6b34c87a93ee09a5408d7ee0a6bca3fb8a99d8e7f72c99644bd645dc9e6fbdfc",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:12"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8a5ad7168962c216a50be74e228f639fba00d0cf4029f570f7774a74a53eb6ec",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:13"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "cca4a741d2906312bb054a4f910b70fc2046885c323cdccc037ba80aa365e307",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:15"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c3d93171b9682301f0733ba84e7e7e31ffb88140715ddf4eeab53de675715308",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:16"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f0403ed721ea4b7ed0e0c46072ad89ac6894f5a3e26fb060f7e5c96e1df1cbc5",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:17"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a1723c930c628644928f6f593642ae745eb2edabc82bbaeb32b885c092507b43",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:18"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0afab2b091b272ca98b61c37e82b8bb279e0c7bab76c7d408eef04d4609190da",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:19"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "98ca4ca56ea19a9589a42f017ca9a2a6c1d68fa7562f934602c856352375d3ce",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:20"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "1d3696e1f4977dbc9f2a19647106927d1d8f29933dafe2470d76958e1fe93751",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:21"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b7d0e1e1d23b037d2d5d129eea345e36945492506fa7680b518767b28e151710",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:22"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b9376e519b14294cc32fe4c224305e5358b8d84af326129d0b68c6559066af0c",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:24"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ed2bdc6dc3a57d61ef980e7348e1d7f11f5f15fca69ae1926a5c28c367edc33b",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:25"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "82db6810e9f80894ab7e22da69eb1be7fd5691cc055e635e0d57322b6b31d0cb",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:26"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8b0793311f815fe8a0da9a739e6dfbfea19ec67d207d6848bdff47f21457c2d5",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:27"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e8f5426769e387ed6455016e0ba0bc4b5742121d1aed941a22510a2f73b905ba",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:28"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "276b90a01035bb3bd63936c8afd2c8d06adaa751a00e8ed1f37ccc033a059c2c",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:29"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4af376804ac6651a7f4dec99017dbd9163c4bc81a9d5b0e487bbdc9c6b9dd2bb",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:30"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "22f4290f4e339a0d19df3877f2c36a75fee8cbd375dac7e62cd9b8eb8f2567f2",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:31"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "def966635947fe595199c4750d289f902c5510ee9b98106b87f003c18a9a2634",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:32"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4e313de7950b66369fe643fe15856e5e591b3d781b5fdacd4bba53d9a2f1b900",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:33"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4ed71ed9f8359188e42f883382c465dc793afdf676e37bc8c4bcc9a34d8c5a65",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:34"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "70fb8fde5716bdd7fa1cded8039944dda34212da5fe46dc9668b06dc6d40337f",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:36"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4541b2afe17a090da54c59781b041c9a6679f878a7c88c878603d82222d7f79c",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:37"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "36522b9443cb0ba6cbf76dd4909a72621cb494d7e89f68363a7c765f92c20bd0",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:38"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "dc014a2bb10272ba2c504259db05b538182fe209b131b46c6cf88c783a1c9a05",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:39"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4d898f395ee949707698439c89a9e237ecdfae6ebf2e0cbeb54c4014cb4b4a1a",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:40"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "cef9876af6c1ea1e10b883fb09669f01640eac1453df9db1c785be0baed51335",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:41"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ea07aa773ad4067e6004a24b12f205fcd8db631303dd2b0da399c31a467aed3a",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:42"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7bfa490aed35b4890792a14f215130edb55c6d6970826b82857e74b8623b832e",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:43"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "961ec05db9e69afaecd2597668dc355d9472ae2125ef32181a526e67a4276610",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:44"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "9767957638b20017a046d325d10c67e63e44021f383e8a01ccda61cb94576114",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:45"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "504b13f465cfda143949d8edab8fb9c8bbf630555c73c9399b49175379bc280d",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:47"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "85d7628acf110b3f6d269ece66ca3e2a2f03e99e2b9a050462261eb99a8263b8",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:48"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "68f071523a482596e553cc57c81c2c0ba54a7f47dfd7302b29411add49150c3b",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:49"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "11f91ed94110cd05bccb90280eb63385aca0d9a7d58e5a6621163c55f9c45cad",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:50"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a887572c8daf812acc2f13c61486790ee835902482afbdbf4bb6310eb0783b50",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:51"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0e116676cc666f1ef7572d74a0fd62777ea534185fdde41dac0d49f4b44df96b",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:52"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e063517f8bb8b3189cf65ec59377a1cafefdc50fd787694f5ec1fb53850078d9",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:53"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "04e9405893ddb22bc9f2314a74d580f33d6b6201d6ddf15befe538411224b91b",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:54"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b45760df553d1599517718a29a8a041979497b997969d9b915dddd71f9fff00b",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:55"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "1fdb4e9fcae4248a72f4814244b6e45658129ada70f8f83e2cf9406096d02208",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:57"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f20634e2c6483ec9a1b25bec9d16f544a1f47cb897088c599fe367fe8347dc4d",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:58"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "21cd877181560689d60eed708108e6ca4b0b3fa979d54223c1937e12bfdc11fe",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:59"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "99bde60d2995765bc192ee8555f50540ed9135bfa527334d5f65e1505d8f1b4e",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:60"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "156bc1bc68ae63e6fdf21618a988ed536c69087a1434db9fa1cdd7df9d4670a7",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:61"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "90b11cc8a7e1ddb36dbacc1b57c26639bdf5e47fbfbef93c0dffc6231c432e9a",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:62"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "42fab5fa4298ccf507bbb491b47f5836ea22226a6b1c641d26750375d1992c56",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:63"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f26c3c3b9d80cf1106c86ef91e1fe4e0c1290091c84376676e776a0bb530ccba",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:65"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "762e042df3cc6faab168c5e0da2a14fada472807c0797eaef3a6a7f4b55d9c26",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:66"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "73c306aef415fe1ec0387dd362b9c697f5e80158a4baf1b4326eea0b33957c73",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:67"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b5b8e184407f8014aacab53db0b2929b331a0feaa85c00585bffa80ee27b8f2c",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:68"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0de133044b8ba9c0a8b31cbe9139e24cf2877d8a94c1182542a9b3997da21c90",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:70"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a410e559d1a6c830f8e5b1a5b6ddeeac411b170620c186d0ea34ae9c0f844e87",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:71"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "abd8bc0e8b91456292e425dcb40063a05e29f6f52e07f0257b949bc91d7b3a43",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:72"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5ed88cc7cc1ccf5de9f61cdd63663bccd1b9951e7fb842272097345c50b22166",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:74"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a63719b4b3ddc335cb8bed1f0666ca9c172c7a62fc7f1db257044f672e8735a8",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:75"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e004265df34593d1f8c6da379a30a591fe0e47d2df499be0ddc97d5560aa55f6",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:77"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "730f130df6aefdec90a862b3bfb258d87a0138932f6672d28bb7509ff911e937",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:78"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "60b8dc9ceb65c208b07e2a6e016112016574c71b976d02a5e9d71642eb9bb622",
+   "targets": [
+    "docs/reviews/doc-trim/group-4.md:80"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d7f23215b300c6c2ca5ca3340ce305ca49695f51328f1cdaf1dcbb4142de5e77",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:3"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4b7901e751c91bdb888a6513871cdfe0968e1aa39fd312d67c5a8b4d5fde6a8b",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:5"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "9f4838f3bfc3acf6068d70e2aacee7aa7ab68ca4492c423e0b8f0847792840be",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:6"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "74064abb2908dfd1529ef29f57e226ff3384c9300af7efc278a20f69dff3206e",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:7"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "06062dbd131f900634a21e88c376ae14986c2aa0cdfacd54a5b1afa610bf3b15",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:8"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "54a68dfa07528c82cb47f53660393e11b415b9009051a57e6d3187ed540e1e4b",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:9"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3e59fdae4911a8d29106d71aba55cc9e390078343aefd49e6462244f19eda051",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:10"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "881466ebc1f7080e1654e1b48eccbe3012159daadf3142b01ae201d0ec088226",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:11"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8870c032910a0f99d06ca76ef645cf3496982d4ce81fd47f0d2e88cbef50e10b",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:12"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "573139dc9ad4adf092b1941bff71c44969eb620b98d0da64ea139ef8123f80ed",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:13"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "97533e8d4d455fc665dd64be69fce78f08cc10138e25c6785f04c3d00699d22c",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:15"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a43948d4ede6842f7f1efec8081421e0cd7d06e0c3191c1f2d0a3835befb3f62",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:16"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d2518bc454b74ccdb3f38445b867febd420f26f4ee82faa83fd3c07b1c9222a9",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:17"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c6dd1d6c262b39052d915192b5915134c571d53f6f004d0cd4e99b446e3e25f6",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:18"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8bbf33544d7c934872a8990ebbff83309fa7ed341f7339d57bb04c2c8bd89b0c",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:19"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a4225ef07699dde3dc0ac55b1735e93c53551c6b417b9b09658f580a954d386b",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:20"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4dac08570060423b718014bd870e19435583775a9902d37a820dd73d0a01d23c",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:21"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "dacfae2727f2ed23aa16cb07a54272dc6e29e8ea466ecf538d24c5b0ddf31843",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:22"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a8398b2fb4e1345405f7ee0241f22432266a4da974d091964d4877bf5ca8e989",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:23"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8d2173236c25a45ec1a4dccca0714689d095cc6e7c2a810a05de01d2b457847f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:24"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "362b0fa0a6fbdac02be66fc0df9f9f313473b2da4ca4f41de95c257625be36b8",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:26"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e526cb37bc484e1236fd4a138b88a78133a364d98cb8e8ee829879bd2b014f19",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:27"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "87fdae92c120f55a77adef7c9c6ab56f81a21116413ba48117c0ceeee4cb0d18",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:28"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "acaff9e51133a744e1e784e6652702ffc4f5438f7df9b26736120010ba561b7b",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:29"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7e36c475247df29951a7ca00007d4499f891c0dbca3aca876a8fbb178e8c6029",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:30"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "1c840f23ced3c0c3ead8fef885a49ca5509b6630195b8078ddbd7e7dd7f90525",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:32"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "662d215f2f08d5140c652e7ac9b6670273071f457aee3e57e8e0d64f85fecc45",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:33"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "cea793890b05ccb632d2f4c98d7f1d377e09e1ca977b646c583d792d40d2e0cd",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:34"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "9d515abc2a06fe4695600a983b62826ce13a8b9ab8a2666820901ae443172891",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:35"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "60a5bc16439cbff34c38ee4a67c74693ebad70e14b12fc049620481410350c17",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:36"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f7c29e93d9e22a54c8a2edb20df37afd897a7779eb39d3b4e9166625e5d848d5",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:37"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "bf9de827ec14ac9b453294cd9bf0c9470aee6cea97cc0206c1ed16a7c9075cd8",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:38"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "866dc605225271703e273bb4f92e4c1ffbb8e9db2f4df9fec957f9c7c091c696",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:39"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5a596d8f81cf8033ade27852603904d7a295ede2b51d0d44169c1e4de636f49b",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:40"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ecc663ee71f622dc48c027400170225baa824602d3225c31f98588d8e8fee5d3",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:41"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5f57b6ff342b42bbdbc9df019a54726113cea21f40ef53617e27ca479f88e6ce",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:42"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "017acd88035bb88b3dc934283274d5d6006b2c09508a566939c10719de2a8303",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:43"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4d8e96db7d8b6245498b5f2323e81ede3714bd5d2f1d5f257280b9d0026cfbec",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:44"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "823f7adf6f70c0ad9bcb06ea06917f65290bcca4affdf571dbdd7ef3bbf932a2",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:46"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2d33afd68a58a0240b20794fc69c0146f0f5fb8380be712ac3c4cafb894735be",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:47"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "283044323dc8df58e902ddfdd0e5d7275b224d0262a25ec804fea7a60d97e22f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:48"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "26e0db17821054d695bf72da7f9c716bf5a8c9c50213e4f3f6082df54564ab4f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:49"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f41a02cd825b327e8d198fa57553969c19ac5a0f4b49d1e481ebaf51da8d5114",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:51"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "dd027325d10184e5e2a8cbcd3225a4738f7d29e84a11eebaf8b6faac3294de1d",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:52"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2a8f0e3e95792dabe2ee4839d93afe8ee0a2ea9d922f2ca416af95f0033dfd23",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:53"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "675b87d50dfac0b7b79cc62406154f4746a1702772cd1f1d992304ae675d4331",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:54"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f86b772c7719bd4135e6a52d8e746bcaf192bf047ca0e6f08e114f1c96e4244b",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:55"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "621600c90264ef568b280d9bff7399d7097e2b3c8248983d0246db62338a8c7b",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:56"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f03a9c4ca7b9e56040f2a20a9e7af47bc0f83bc862ff20b9bfa91073c74848bc",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:57"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c5b7db358c27914c63dc970eaced62219d059e3d6d8dbf5d4ed35a02675a8da6",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:59"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0a8eddb770928ff3571902ec83e1d7cc873291e02f8d5caeedd047a7b7b478bc",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:60"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "20a65518e5125dea5e4c4e284c200a726da915991748c330857a0a1a48b4d2a2",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:61"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ec34db23f6923df3000f6b93526f45ec6c6f4491b6c89c1a52873df75040b5cd",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:62"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "edd6597b9756011c786567913d38d87185dc9a792d5f5fe741a3d53c86f2e17a",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:63"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3f7c30892853de28e882e2eefe65c029055c9efb1c9b1e3ba2299cd8f8f0a7ec",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:64"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d5631ea6d473ed651f53a3c23b827a35d48c73ef1e234bc40dc77fa77614612e",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:65"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "57315d4f851491b1ab71d7d96f80c89f73cec75aa5ceddddc6b45da9781d6978",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:66"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "85d30fd7df627c2f7e2bc357ca108b8a413857e007cc42ec2da349a64fd59af8",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:68"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "6529a1dd026bcbb04af3943578261e8e5c2a7909ac66cf007807485126e7b20f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:69"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c6cde56629806b2d4b9ee785bc0c1a9102c7009d016cf1b338a2081589cf259b",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:70"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a36c9f527eba5ebce553ca1de382ce961cbb8d7b110b92d76a7840d939a36590",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:71"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "23de793e0ee869dabbc0ad540d416a6cd5b6124cc6dabea9a9715fa6e26fc913",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:72"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "45ff775ff362db57049aeac2228dd64049b3126080d5d0132e4c905349a84505",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:73"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "50cbb23458fe2bb13b5d0a2e49d4d0dd8ecb4e2073962943a458e834ead1ef7f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:74"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0918754bc782f83fab8fa07deb0ce49bcb205090141e08fa76218e09b19f0654",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:76"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "083bb90412ca4e7c231c40120179587f777f316232ddf8ce7477b06326ff5bd9",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:77"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2b98b6a1a5b3fce5216a0e71e98bb721b7d3e950372b1dd5673cae192ab2d830",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:78"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ededc4f2d5a94d8ce61f556f89b093dabc2d49cc0203e4b2d0ea212e39aa77dd",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:79"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "caaec5515587ef5d6c6569003847d5d9d015a1333f3166eb0ac7815700211ab2",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:80"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "807fee123239fffc6bed34e59765c821bc93ffc02167d0c460e825e1dda6e282",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:82"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4a2c0c86f7cd65cb3052993d45381fc45f8920dcc1fb65caf28c2adaab6213af",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:83"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "edc89cd2b5b2f37b2fd11ad8c7675726643fc953183ee016c42fa3ade1d32afc",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:84"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "738e2e4c486beb808e6d6ccecb0161358957c2afc4d208d0eb7eb6c8fb23664f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:85"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c72d6637c57c685dc6687fb0c13e945add8f3ccaea6dc0aaffe5679c8c426426",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:86"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fae42803912732a04bccab4dd96596d8c1da3cec4d81748f6ae5848462f6bc34",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:87"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d25e25abd4682542aacfe158330457a46c506264e4ca6aae82e847aaf6f93979",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:88"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "140b4c92607f369a806635f060de12d099b005eec0ad2a02ec1ebcbb3d1ea0d8",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:90"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "93679649e2b0d6e3da76a15ab7eacc95c44dabdeb451257013cc171222091291",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:91"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5c6620b591e43a141172213ece45ed9cdf502c81c55ac88a33add7f368d9a007",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:92"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "002c81cc8df0cd416f226940a831270bd11835102a16d1455aaf78b39632cd1f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:93"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "849e638a0f3969103d3991924da405f1a961a3868aece30ae382a4b66000c7b8",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:94"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b612e8b5156dcf77cabf9079466eb3cd368e01def1ac84d0bf758839f271f748",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:95"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c60a8a0d8546c3d10c5416bfbd91b768efd1c2c9cb8c78eabf5c792dc0e9fc3d",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:96"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "1c8171284b04890f998d537de76a3bea4da1c56ec2f8489294c04d37032f76a8",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:97"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2800614e7bcb3c78e834175e47eabeeb5f484892841b9c889d501a7f65c8d412",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:99"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a71ac28fc1d339975ebedb696200c6a713e9cc39a084793d4fcee9364246edc5",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:100"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3f7d0092d68803195896f929c5a8a07589605fa49d7bbed4b2f515a2d6aea697",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:101"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c77be68cee555df57e7f8da6343edcf6df9293ca0f7d9990eaca5a160984de6b",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:102"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "cc87b725f16143cb78f22804abdc722182ce083ee1462be3c16796eacf3eadb5",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:103"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e8674820602eb94dadb3b3760423ff314d04b3f715716dfbdeb13f168c4c1bc7",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:104"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "00e1229d0d6f927ceeeacc33a56dfd25294ba6e6b1df9fd2fbf2c2e4464fb24d",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:105"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "00e1229d0d6f927ceeeacc33a56dfd25294ba6e6b1df9fd2fbf2c2e4464fb24d",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:124"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "00e1229d0d6f927ceeeacc33a56dfd25294ba6e6b1df9fd2fbf2c2e4464fb24d",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:133"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2fa0a5568265e66d1d245e29e65a3cc49b00b63a546472d32f2e2bf2b34e23c3",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:106"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "82081e635322b81bb1ea772eaa9a4b5a2ecb705fbeb8754338e37a55444abbae",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:108"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4afffda9e3413f4db18d9ecaa5f3f58c404d7a3375490f32a3803a699bc1bc34",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:109"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "713d1cc352a5071995311ed93a26b849be7a7e2c8ac62fb060759059512d6e6b",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:110"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "29f03753011cb9a9cb45bc29a1db945ac2b7ef6b90a108dfe814bf5254e3caca",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:111"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "64673779fc3e96e88925afca1058ec11e295bdd614b1e875cc7df11d19cb8193",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:112"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "86a848298b166eed02bbb2e5e0b527bd69e2d5dfc9308c5c42dc0465047d2f35",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:113"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f9a1fc0e4e517661f9a61f4b308a42fa24409a061e504ad05ee4f538407d6a34",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:114"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "1607ead692f428062b6acfb7b268c089ce2e43af6ab4620baeb7cf3ca4d75966",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:115"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4bcf534f7d9e851253cb0cd1aabe3cfda9026d07970b8cd028bb7f05b24a392e",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:116"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "739f43dd23402409064185cb14a28801cee04eb70959c968b2ad042c080255ed",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:118"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8d56d633b3d05480da73717550b3640def5a6f236d3b4e7671f52db3c2888414",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:119"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "846138fcd3957ba10100805c089ecc8f58150ade112cddd7f2045b5b6e9e68ba",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:120"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f2c888dc5b0264a0c08a240824c5c6735681282fd4f0defc2d902e006833d92c",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:121"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "00ae144d9399489563452cefd7139d1939d85f160fbe67b73b35a7ff55b1d005",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:122"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "6e74774cc0dbd1c4e8ce3e5f5a7319fbdade1a2732ec57663597be1173c0c1c5",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:123"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8a567a41254b220e1fa9e1f2d0876352c54957e8207a183a28111dbcbce62f27",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:125"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e5e6d5e342f1cb98c9eec8b861024a2777056cab7204dd6c74d826b4406177ab",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:127"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d74d00090188849f07a7ec74fd9006a7f320c93bcd41b30f1548889afd4ef875",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:128"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "55fbb76ba5e3a6802cba50e437a8c2018f81db7a7eac8fe4bf31410bb9dff975",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:129"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e9f62a94acca37b0787c664e03ec6568939133bac263c01a4672718b67ae4e89",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:130"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "28d18ed7fb91b2f8e724ba272eca7e49645d32f93adc582f0b5b061f78adf302",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:131"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "6e00d7d9f413d33d23ead616122cce3b9485f5edfa3be3be5850491c9d2a4820",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:132"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5c22e5914c4000c54e6672c7d5ed39055ac909a730b84c0b98e5ffba10f41143",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:134"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ada5bc0c34306296bc065ada10d3603abad2b6a74876a2ef74057705b6b63f01",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:136"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "cc8de603f9c077cfe5965c3c51ee5ab380e2c7f6822c3a2bdc504c788c96378e",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:137"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b9191b1f3469a3f2b2b453251eae2a1833a3c5629a1ca359706d86558e962d55",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:138"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5388b1a05e357587825c0f9c7331d4583f96f68303818741ff2478661de1bf4f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:139"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "efaaee5f1d7c98cbdadfdfb5c30bffe56640f6189af161347599bb55f3cc67b6",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:140"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b31d820307fc9b01258724e8e210933b509bbc6a5e1cff06e7df3af55ea6bd9c",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:141"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7e1775af45eae31253751bc4a29ac2622984e9d045a0997632af9c148282a7d2",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:142"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7278c3f116a021fdd2bf45b2842bc626a69ac314f2b48d8fe8cdf1d97696ed1f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:144"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c846808d6392e2a47168f6944d66284b3e22670483a96ed2eab5b071c751285f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:145"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fd8ce1a8c39130ad00b259490e783745b1dc903a9b366e7fedab88b2c19c91be",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:146"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "1fda3fdbda4ebc6469753391f3e95ea75b33f4fab016fc9ef611c36b617bff91",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:147"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e5df0691f9d9b17d9fbb0e2e1c3b4023dc974685fcc68710cd5e8e319162844e",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:148"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ad576ec07e37c219a7c3dd4b6ac744565ca49892f2455025af216691a983646f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:149"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "73ff782b56d9df47d678225d42493b5f196195967b30c266cb2a9b74d41ede18",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:151"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e9c1b5ecc561331c1ebbaad6348a85191937efc931fd9d7e6a63142b4c715745",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:152"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8f915c990f5cb6826032386355fef46bdf70024660bdd2eedfddb4f4233e31af",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:153"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e95e6824fe4e4a9faa1e2ecec022f3f4c65af5dae05cf6cfb73b5acd3e3af63a",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:154"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5326cd82afcbda09b3c193d76335f9e2282de99b8454c7389dc40e3f530ae9cb",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:155"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ab24ced5ee7cff3eb2b747fe0e7ba382982f06b9a2c8efd934679e14ab073baa",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:156"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "155a83d9d376ad735003d740a3fe1c9929091f8124497f2da6c64aaf40fee3cb",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:157"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b35597aa8412cd1e971417c67bed531a980c4a7dd971c3ae3db1b87f4d230d2d",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:159"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "6dbb449192213f2ea19c38ad7b925aa003508fbea9a9065c28831904cca1cf56",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:160"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0865100593958e5f5ee579aee2298bdc07b2eee8ae88c40677811bba1ae7c978",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:161"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ef71d37938ebf9bf9ca071370a247a2ab46f28526f4a83931ce310ca8a9fe4ba",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:162"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "aa2c7ed79509c8d014fb1969c2c79de942d509aa4c5c0b3755a5b7e8fcc9c2d8",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:163"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "6f44d25e8133a82ea7d905d345f7f9a1646d35137fac70e383cad3d9db41d02f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:164"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "508dbcce535dcdf8257d719fce318c1888dcd7ed76d52a39e6c2b298b7ea1c32",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:166"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "98b0627581ce6c9e7ba1e88bcd1f7ddea9542c411b1df68ce731e2beb73fcf97",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:167"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fcc484271dc7a0efc72729171dd9505515b15a1ccaa3f3b60abe693a15f75e77",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:168"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8cde31e2585140151dbb8a2184075d6908bb5fd5d239f41db31fab0a97a80d07",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:169"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "8269af61aae80ca0b2c00a2c1435b66da9f0f9c6277a3ad02da37e911a4b4a3f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:170"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "299899cd1321729df1df9bca1797797182df05e88835dca8515b172bea480085",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:171"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "1e6c2d4b4ce9882a3acc8db6fb49fbed732a103fa04bd158be655b20196bd610",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:173"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "dc7a7bb2da9d3d499543a4e849561f520ca6d11a69275fa814c3e94703685d2e",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:174"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "44f714889631eed9c97bf48380fd5419c4a98f20c313f2cd8b39950d1baf1ca0",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:175"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ebe0dc5cf6e4e1cc4ea67d3575e204b43fa325ce55ef7432c794107fac968e7f",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:176"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f274630546e3b16f009803dc88c71e411953d56696cf12ba8d571742cbf2c1bc",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:177"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "58ed461e023d85b5cab573aa9b22b0098cf26ce3b4c24ce741c333c8f753c4a7",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:179"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d56586f4f2da55fa272c5ea8b7575019f9f4d095c6b5f1171413f544d63a9b00",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:180"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c5f4a25cde38a3a80d00c6d978ced931c031c1850fa573a9726c43e9f58b266e",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:181"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f34ea3e51c76aad1dd1e083b968d5e85c29c35f231274c441299c5bffde58797",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:182"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "27d8230453308f918af5ddabbd0f05d1fe32d6f85eca933fbca21a71dda4ae9a",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:183"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "a1244b91416b09dbf049cfaa187c388e1a0b0c7bb10fcaedd31527de9bf6da24",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:185"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "70dc68252e76ac51d878c25426e09dd0cbffa6e415f23a843e1eceedf5314768",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:186"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3b346d5b47d956137f973e1dc01bd1c5860e0fbe3632b6df2a1f88498ef586a5",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:187"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2112a8bdbf8ca673e1c188ecbfd8c0dc218a9b7b06089342f77ea8b2c15da821",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:188"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b11fb0e15800d8b743949552208e749d8d7b3b6a84c75552c45cebeba8a0d6f8",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:189"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ef78403afaeb4da3c13873f6df29467413623a6c5bdcc6198932a056b0508d8b",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:190"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "377d59d64ddac3179b5c781e676f3180f969867a96e70dafcbe32f1030972ff9",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:192"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d63dccb32fcc8671b1513ff7b8e3179a3ea4b11ec28b359d1668d8fa247fb785",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:193"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d278351d23aa5586fc8fd95a293384fc54a772a0da4838e07b5412fbebbcfcf7",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:194"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "15e5d293a81f907ecc770106fc09b68a6e70e94ea4bb8bf4b6f8f2037f1ee378",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:195"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "51b33bd5f5a43960b8b9b745ab2c393339a789bb89bd948e96f65c5347450963",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:196"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "eb5cdf787e257d1edc6c5d56e6524f064a697c68547e30dc76c2e29c2e6764b1",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:198"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "9219bca142462ac28067f3d31662ac076dba2220e3183ea4e1b85e6ec2db2d47",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:199"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "9c32204e486ba9fe5df8cb3f75a2496eb59a8c036894229d842c74b71d281eb3",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:200"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "46d246cbd6f7b279acb3362ba8a338c231825e3d9543075a5d2ed8c2188f4a67",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:201"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "84672ba308baeca7968dffaf7118c50ecaf39d5ce1b29cd15901905dc8afa009",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:202"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "9b1a7cfd6d0697e7db668ed214318d530e8668ce52c4310820b499622840e767",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:203"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f8ab8bba9028a3eaca4d172e9b2d7d4684804f28548b317d7132616789282137",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:204"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "bbc7e77978b1b59bd3aafde584ca98d06fbd82903fdb1f104392502d73d23c04",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:205"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e34a3a493c26191482f2d349f22b7f8d2bdcc5ef7c58ad078ba86fff7f996e5a",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:206"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e74ec395461ea361201892f9d872a5ccdf8c0bededa015cb38ba739546ec70d4",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:208"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b132177bbc193f86dbece856087661adef53c63cd832c074772bd2bbd3af0294",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:209"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "73c7f35892bb44bdc1f4e8a01340dc9531beee64232baaa3ec5ae668be97ad8e",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:211"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "1be29dec717d2c74d55fd80c50e7dc3275eb49d4d9db6363e39b1fe36147b90b",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:212"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fe3dd85bdb587a9a49c9650388cba27cac94e516bc3841f3b4eaab38bf0569ce",
+   "targets": [
+    "docs/reviews/doc-trim/group-5.md:214"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e959e27cfc140d27c83fb96a76cf187c7f60385521357d89267591a978381a5f",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:3"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2bb0bedfcbcca5c60831922d821b84d0440b6cfb21ee891c8b4361c2ea83cf0f",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:5"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "137f9bc51ab3c5312f373a335557b03c4a900466a6e400cf9be8bc55cbcffcf6",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:6"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3653fc8c1d1d289383f99a92f82e630b8f081704d09fbfa8ce40998b6069810d",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:7"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "60ea80e3851bf2ef4e90ee26a65fa256fba90b0895feb8d1c1fae499426519cd",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:8"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b13bf89de3d066b1b9f1a307d43fcbe3c4dda999f9c04c467da439f33430fe6b",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:9"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f9c1504edf84614509aa7d09aa01eab6faffab79530299e2250d6a53eace799e",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:10"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c5b1b5bcb445f6a78bd66da5406f3a56eaca591a3fd61b4cff94b5bdf3c88402",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:11"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "eee1ea9a04d103ce5f5c04b535df52ae3213e0bb989f04839b053ea8df7780d4",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:12"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ea7a09a596464b959c4a575cac0cd2d9c6e2626fccd199f6628e5a306924b904",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:13"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5b9a5ccc428fb1e5244d01c788b6fa4fad944fab18e2f845368509f21392ccdb",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:15"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "74c1e41e915258f9474d9cde6ae2256613263b80210e7408a5510c0d68149eb7",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:16"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "86b3a956a10d4d264711eaa73bf8550ed9ddda2b993b2fe973180c93e0cb8805",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:17"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5e1da07ebf103e8fc33c25eb179480e717f88a548703ff4288ab73660b502b87",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:18"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e4650126e1f7bb1efca57e9997be99355af294d6fbdecb722a8e1f09b8fe9d21",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:19"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f004bd4724380e0c78c120ae608d40265aac7d4c72104e03c6fb46f2cc9bff6e",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:20"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "85cbb3f9dc9501a83bb9928da6428a1be82c846c383785feb21f4ec647fbe74d",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:21"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "934fafdff08280463feba41d9dc2c04a08c5e8f0b190c5de730eb75a743e5e10",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:22"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "948541a1fa92f4105b4651c54684ad431676c3ec37d8ba123c1a3db2993ded76",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:23"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "36e843e6a63deefa8bdbb940638871ac0348d01d9a1477503be3dcee6a2b052d",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:25"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c2f70b382feb031d95388785817070b881f44a1b309d4ce3d84389d8e220ba85",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:26"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "78eb580bb20f277e7d34f9e22da0646e4523a4eca7d0a0f41c90809e0059f335",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:27"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d927a5c15d716a17f1089583aa4e413ceec3859da0ecec3f06eaf310743df73d",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:28"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "13d28cc07a1f52c888d717103406b7690603f8f1635f177bdbe1e6c369d8496f",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:29"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3f3f380b2b36e3c40ea72b0a3a358e1706dd8b0ad5a864b9e5e71b7c918f4d35",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:30"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "9bbc5b443af44fd3e3850ad9dac1c2a67dd292818f812641f4c580304a7a1025",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:32"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "14b51cef9fa298431dd2ad35992995739b62bc62732965b218ad84b03535a098",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:33"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b99c0708b61ded89cb7f39dd0bfc35b73903a16d26183e9d3a3c43addce2f55c",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:34"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "16c5637da6f8611c0b412e5ac26f2882444e4847d001e0a9d348ab17ab0d18a9",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:35"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2812d0de2839e4d8a3e8cb8e30f9506909b91c5688d2d39ac739c323b8a3ad58",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:37"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3525e89d0a0541cb7d13a118baf16930b4043e7ec8764ef14c338442699bf8a3",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:38"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "92a5ea03dabd70e65d298aab6408ee4c8369d8a14e0332aa888ef42901ec8592",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:39"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2e6094c622bf8fcefd34d716e70aa28bc10a66a4e2197b6eba47be190a45b52d",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:40"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c7f9a63fdbc0a00b97f9fd09ae5a7ee0d02a37eaa74c683430cb233cee9999bc",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:41"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "cf81a3ded0554521e614c0213c5117cac081e4c7ab25d1abb265b63a439db01e",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:43"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f915d9ab22e1764f9ed4ec547fc9ffd7948b2275c51d183e9acde14d526ea86e",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:44"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "7345a68baf79af5b5d25cd67a7a5abd3d5025af133ee382e6c03442a5f3a0a84",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:45"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c0e0e7efb185d208604f7e2a015a3d53e093273f538a97a6882c7ab5cc771e4b",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:46"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c6c2765054e7902d36cf126a38ca88f7cb6eb16e38f9d480f139ea84691351c9",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:47"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "51c6fe26ad7cd4cf0b7ae84bac8071ebc721d635e458fa78922b02d05d3cd504",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:49"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "ab9d555c37b3eadefe0535b1e0000a56847b8ca7e4adf1d920a9a749ae25741c",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:50"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "340e368ecaf4d657dab9de5dbcc5c7c2d816ae6d22ccead66d3eb7b247a431de",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:51"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d06fb46322a2cf9a0b02bb9b633728819bdc26b8f9b2d7b81a89ad0af2bd3e06",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:52"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3b1a70d981066683b557d663ff8cc829cf43318e77f430512de6e2666b602c23",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:53"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "fc27116167813c25c7f85e76856e46e0e3a0c6ab3806eee0c48f18631bac4176",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:54"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "dc82db0c785bace85998c993f5861b1df99b6b1a89182a16a76e853b442aece9",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:56"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4b50bca8965d4974c4ca94ee2f0eb427c38ab0d328bcf64e6a63fcec72802425",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:57"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b29e89524a2fd12f4558854579f8bdb6f97411417066b3a12a9f10e5bb81345b",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:58"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c80bc4844a2ba4e11c6073d5bd5c8993489eeee3aa8cfb61d2614304aae9e707",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:59"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "d667a9142ad2d823fbd18dab76c83bd62df4bd06ee9d3562ff0fb9cd1d2ff4c3",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:60"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "808e96e674f97a9903d2706f6634cd1d5e6e18a3b53dbde0a0cdf38999ff0714",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:61"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f14361e15496b77e4a36d5fdd7d9772c8ca4d938d31b949a4defe4fb89b82e9f",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:63"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "2279361a0d4b8d5f214a56a6f33bde42312e88dba96b99980b55843301566785",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:64"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5c17265009593c6adc617570826f42fe69bb7ef15b988fddcedadcdbb0da9337",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:65"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "81177fb704aa19ca275553b77ddd349ab1c421e9169d787fb1e124d549fc52a8",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:66"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "e256a2daff6789f101b24e304632ed51b63b4ab123c569e538b0f21ea8bbbaeb",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:67"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "87fb5f7f36d3c4052ec2fc4c25fd966edada6479cb2873060442f6a178ebe3be",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:68"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b09d9ff49e908371c92a2f537c32273a5c994ef457734ae88115ec117d6b58af",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:70"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "475a2e08ba6b7209e398471271fc6427045933fe242b3d0f764cbccdb3f2ef98",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:71"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "0db2f6a80e8d3f9727db2a0c63ace2d9ae4ff5221dcfeaee3b5723600581d6cf",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:72"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "282af066ecd980201ca04741332983db8003a9577a6b600fe39bb3c7b7d659da",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:73"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "63a0fb7d7a9298c867091fe20aa16f42f4fbc9fa88a8c386bccee29e3693eec1",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:74"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "6410a72cd265d1d260504469d562111a097af3b14080dc35465f765a583471d8",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:76"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "4fb4742bbc7574b2623353b5ddce8ad86eee7ac047d64e327e9f8a9661c86d46",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:77"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "9dbd756c88eb0d9d70ca09de5fd36560a198b1834dbc64cc9d82e1c47ce0609a",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:78"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "87da54ea58250b8664fdf29bf4982322e4c1b7672447df1349ef1ea6c8651660",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:79"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "5316d4c82e51978cc1a703458139070f4e56dd63896ebd2628ca470c23372563",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:81"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "06b39fa119b05c921ea1ca9ac6ef2ac75ac12add4c9a784f94fc7dc292b86792",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:82"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "3488c8a4d88ea0a116e4e2539f63d5651cdd295fb7d162cf7949bdb6795e6fb5",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:84"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b33637944badde346d9ebe9267f80219b0f4170ab56a8d2b667f4531aca0c7c0",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:85"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "b790cd1dbb4c33aaccee050a0ba756212ae61a0782019aae5257a7b241939a86",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:87"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "1ac4f06f410368731c175b88ec501874ca265366e4bf342daac72a00d2fd05be",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:88"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "f5c98dc40455bf2d2576f9672e24e6aefc331c458f64ae058e4e8ba1b7632533",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:90"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "c8016c65a450fea5cccd1f20a71d915ebf2d1673fe6f2fe1ee4fe56f95cd3161",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:91"
+   ]
+  },
+  {
+   "path": "docs/reviews/doc-trim-fix-list-2026-12-16.md",
+   "sha256": "bf14312e285dab61a21c5ad245dda1a917071f33113a8e3700acc91e8f15b4f1",
+   "targets": [
+    "docs/reviews/doc-trim/group-6.md:93"
+   ]
+  }
+ ],
+ "moves": {},
+ "left": [
+  "docs/design/DESIGN_SPEC.md: line 70's V5 and Plaster-and-brass aside (trim item 3) and line 113 (trim item 2) are cited lines and stay as they were; line 97 (the dropped pool image, trim item 3) stays because no line above the cited line 154 may be removed."
+ ]
+}
