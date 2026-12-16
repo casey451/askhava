@@ -1,12 +1,12 @@
 # Old brand inventory
 
-Snapshot of the checkout at `0038a9174`, written by `python3 tests/docs/old_brand_inventory.py`. It goes stale with every merge: run it again rather than trusting these numbers. What to do with each kind is in `docs/reviews/old-brand-switch-plan.md`. Customer-visible text already says Laftly (`app/core/data/brand.json`, guarded by `tests/docs/test_brand_literals.py`); this lists what is left.
+Snapshot of the checkout at `856fcd582`, written by `python3 tests/docs/old_brand_inventory.py`. It goes stale with every merge: run it again rather than trusting these numbers. What to do with each kind is in `docs/reviews/old-brand-switch-plan.md`. Customer-visible text already says Laftly (`app/core/data/brand.json`, guarded by `tests/docs/test_brand_literals.py`); this lists what is left.
 
 ## Counts by form
 
 | Form | Tag | Files | Matches |
 |---|---|---|---|
-| domain askhava.com | needs care | 321 | 971 |
+| domain askhava.com | rename | 321 | 972 |
 | fake domain askhava.test/.example | rename | 184 | 330 |
 | prose Ask Hava | rename | 610 | 3228 |
 | name ask-hava-* | needs care | 14 | 69 |
@@ -17,7 +17,7 @@ Snapshot of the checkout at `0038a9174`, written by `python3 tests/docs/old_bran
 | crate askhava-<name> | needs care | 1586 | 5169 |
 | identifier askhava_<name> | needs care | 2537 | 17459 |
 | setting askhava.<name> | needs care | 28 | 36 |
-| other askhava | needs care | 553 | 841 |
+| other askhava | needs care | 553 | 840 |
 | embedded askhava | needs care | 12 | 35 |
 
 ## Counts by area
@@ -30,7 +30,7 @@ Snapshot of the checkout at `0038a9174`, written by `python3 tests/docs/old_bran
 | docs | 107 | prose Ask Hava 275, env var ASKHAVA_* 75, other askhava 40, domain askhava.com 36, identifier askhava_<name> 33, crate askhava-<name> 17, prose Hava alone 8, name ask-hava-* 6, name ask_hava_* 3, fake domain askhava.test/.example 1, header X-Askhava-* 1 |
 | generated prompts (regenerate) | 991 | crate askhava-<name> 2424, identifier askhava_<name> 1738, env var ASKHAVA_* 1309, prose Ask Hava 860, domain askhava.com 368, other askhava 70, prose Hava alone 40, header X-Askhava-* 2, name ask_hava_* 2, name ask-hava-* 1 |
 | history (stays as written) | 663 | identifier askhava_<name> 5836, crate askhava-<name> 1287, env var ASKHAVA_* 1147, prose Ask Hava 1029, other askhava 338, domain askhava.com 134, fake domain askhava.test/.example 129, prose Hava alone 65, name ask_hava_* 40, setting askhava.<name> 10, header X-Askhava-* 8, name ask-hava-* 3, embedded askhava 1 |
-| keeps it on purpose | 8 | other askhava 74, prose Ask Hava 63, prose Hava alone 33, identifier askhava_<name> 26, domain askhava.com 21, env var ASKHAVA_* 18, name ask_hava_* 13, embedded askhava 12, fake domain askhava.test/.example 12, name ask-hava-* 11, setting askhava.<name> 7, crate askhava-<name> 6, header X-Askhava-* 4 |
+| keeps it on purpose | 8 | other askhava 73, prose Ask Hava 63, prose Hava alone 33, identifier askhava_<name> 26, domain askhava.com 22, env var ASKHAVA_* 18, name ask_hava_* 13, embedded askhava 12, fake domain askhava.test/.example 12, name ask-hava-* 11, setting askhava.<name> 7, crate askhava-<name> 6, header X-Askhava-* 4 |
 | other config | 25 | crate askhava-<name> 206, identifier askhava_<name> 15, other askhava 4, prose Ask Hava 3, domain askhava.com 2, setting askhava.<name> 2 |
 | sources (protected, stays) | 59 | prose Ask Hava 645, domain askhava.com 291, prose Hava alone 62, name ask_hava_* 10, embedded askhava 4, name ask-hava-* 1, other askhava 1 |
 | tests | 502 | identifier askhava_<name> 5748, env var ASKHAVA_* 590, crate askhava-<name> 224, other askhava 201, prose Ask Hava 109, fake domain askhava.test/.example 77, domain askhava.com 58, name ask_hava_* 38, embedded askhava 16, setting askhava.<name> 11, prose Hava alone 6 |
@@ -54,8 +54,8 @@ Doc files are listed one by one; code and tests are grouped by folder. Identifie
 | `tests/docs/old_brand_inventory.py (keeps it on purpose)` | 10 |
 | `docs/spec/businesses.md` | 9 |
 | `docs/spec/fees.md` | 9 |
+| `docs/reviews/old-brand-switch-plan.md (keeps it on purpose)` | 8 |
 | `docs/spec/quotes-pick.md` | 8 |
-| `docs/reviews/old-brand-switch-plan.md (keeps it on purpose)` | 7 |
 | `docs/catalog/trade_kb/trades/hvac.yaml` | 6 |
 | `docs/catalog/trade_kb/foundation/az_license_master.md` | 5 |
 | `docs/catalog/trade_kb/trades/electrical.yaml` | 5 |

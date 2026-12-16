@@ -37051,7 +37051,9 @@
     "T993",
     "T538",
     "T1005",
-    "T1007"
+    "T1007",
+    "T1008",
+    "T1009"
    ],
    "model": null,
    "effort": null,
@@ -37067,7 +37069,8 @@
     "D-4392",
     "D-5278",
     "D-6021",
-    "D-6038"
+    "D-6038",
+    "D-7316"
    ],
    "cites": [
     "BUILD_BRIEF.md:174"
@@ -70733,6 +70736,105 @@
    "branch": "claude/task/T1007-before-accounts-t1006",
    "prompt": "kit/prompts/T1007.md",
    "acceptance": "`BEFORE_ACCOUNTS` holds the 21 IDs it held plus T1006, and nothing else in `scripts/validate_tasks.py` changed; no existing test assertion is removed or narrowed; `tests/test_validate_tasks.py` passes; `validate_tasks.py` reports 0 errors on main. Reviewer checks no rule in `check_gate_order` was loosened."
+  },
+  {
+   "id": "T1008",
+   "slug": "old-brand-rename-tool",
+   "title": "old-name rename tool (harness): a deterministic tool that switches Ask Hava to Laftly, for the sweep before T127 (D-7316)",
+   "goal": "Plan change D-7316 (Casey, December 15, 2026: take \"Ask Hava\" out of all the code before go-live; Fable's ruling). Write `scripts/old_brand_rename.py`, a deterministic stdlib tool that the sweep task T1010 will run once over the whole tree. It holds the D-7316 scheme as one ordered table (longest and most specific forms first): `askhava_<x>` to `laftly_<x>` (crate libraries, Rust paths, the roles `askhava_app`, `askhava_migrator`, `askhava_backup`, `askhava_ci`), `ASKHAVA_` to `LAFTLY_`, `askhava-<x>` to `laftly-<x>` (crates, `askhava-server`), `/srv/askhava` and the unix user `askhava` to `laftly`, `askhava.<setting>` to `laftly.<setting>`, `X-Askhava-` to `X-Laftly-`, `__Host-askhava-` to `__Host-laftly-`, `askhava.test`, `askhava.example` and `askhava.com` to `laftly.test`, `laftly.example` and `laftly.com`, `ask_hava`/`ask-hava` to `laftly`, the prose \"Ask Hava\" (all casings, \"Ask Hava LLC\" and \"Ask Hava for Business\" included) to \"Laftly\", and last a catch-all for any remaining `askhava` by case (`askhava` to `laftly`, `ASKHAVA` to `LAFTLY`, `Askhava` and `AskHava` to `Laftly`), which covers the inventory's \"other askhava\" and \"embedded askhava\" forms. \"Hava\" alone is reported, never rewritten (WEB-025 at `docs/spec/website.md:29`, `brand.json` `forbidden_alone`). It never touches \"Havasu\", \"Havasupai\" or \"Lake Havasu City\". It skips, and lists in its output, the areas that stay as written in `tests/docs/old_brand_inventory.py` (history, `sources/`, the files that keep the old name on purpose) and, for the prose forms in docs only, any line that records the rename itself (a line that already says Laftly next to the old name, or says \"formerly\" or \"renamed\"). Identifier forms are rewritten on every line, since code lines can hold both names (for example `app/core/src/settings.rs:698`) and skipping one breaks compilation. It also leaves alone the external names that stay Casey's steps (the repository `casey451/askhava` and its URLs, the routine \"Ask Hava build runner\", the environment `ask-hava-build`). Modes: default dry run printing counts by form and by area; `--apply` rewrites files in place (UTF-8, line endings kept, binary files skipped); `--check` exits 1 if an apply would change anything; `--paths P...` limits the run; `--spec-ids` prints the requirement IDs whose `docs/spec/` lines an apply changes (for the sweep's decision entry). Renaming a path (a crate directory or a file whose name holds the old name) is reported, not done. In `tests/docs/old_brand_inventory.py`, add an \"external name\" form tagged needs care for those external names, ahead of the other forms, rename the area \"applied migrations (stay)\" to \"migrations (renamed in place)\" and take it out of the report's `skip` set (`tests/docs/old_brand_inventory.py:168`; D-7316: no database of record exists before T127), retag every form to rename except \"external name\" and \"prose Hava alone\" (needs care, outside the zero), and add a `--zero` mode that exits 1 when any rename-tagged form is non-zero outside the kept areas. The one existing assertion that changes is the migrations area at `tests/docs/test_old_brand.py:100`; regenerate `docs/reviews/old-brand-inventory.md`. Write `tests/test_old_brand_rename.py` on a planted tree in `tmp_path`: each form and casing, the Havasu lookalikes untouched, history and on-purpose files untouched, rename-history lines kept, `--apply` then `--check` clean (idempotent), CRLF kept, and `--spec-ids`. Keep `tests/docs/test_old_brand.py` passing (add cases for the new form and `--zero`). Rewrite `kit/plan.lock` (`python3 scripts/check_plan_lock.py --write`) for the new locked script and append a `docs/decisions.md` entry. Do not apply the tool to the tree: T1010 does. Report the dry-run counts on main next to the inventory's counts. Run the new tests, `python3 -m pytest tests/docs -q`, then `scripts/prehandin.sh --quick`.",
+   "type": "harness",
+   "phase": 0,
+   "stage": "checkpoint",
+   "module": null,
+   "deps": [
+    "T1005"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "scripts/old_brand_rename.py",
+    "tests/test_old_brand_rename.py",
+    "tests/docs/old_brand_inventory.py",
+    "tests/docs/test_old_brand.py",
+    "docs/reviews/old-brand-inventory.md"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/reviews/old-brand-switch-plan.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-1932",
+    "D-3347",
+    "D-7316"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 5,
+    "lines": 700,
+    "context_pct": 7
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1008-old-brand-rename-tool",
+   "prompt": "kit/prompts/T1008.md",
+   "acceptance": "`scripts/old_brand_rename.py --check` and its dry run work on main without changing a file; its dry-run counts match the inventory's rename-tagged counts (every form but the external names and \"Hava\" alone) outside the kept areas, with any difference explained in the report; tests cover every form, casing, the Havasu lookalikes, kept areas and lines, idempotence and CRLF; `old_brand_inventory.py --zero` exists and fails on main; no existing test assertion is removed or narrowed. Reviewer checks the tool cannot touch `sources/`, history or the external names."
+  },
+  {
+   "id": "T1009",
+   "slug": "rename-sweep-waiver",
+   "title": "validate_tasks (harness): one listed rename sweep task may pass the size and ownership limits (D-7316)",
+   "goal": "Plan change D-7316 (Fable's ruling, December 15, 2026). The old-name sweep T1010 must change about 2,400 files across every crate in one merge (the crates and their `use` paths flip together or main does not compile), but `check_size` caps a non-build task at 14 files and 800 lines and `check_ownership` orders every owner of a path inside another task's owned folder (`scripts/validate_tasks.py` `check_size`, `check_ownership`). Add `RENAME_SWEEP = frozenset({\"T1010\"})` next to `BEFORE_ACCOUNTS`, with a comment naming D-7316. A task in it skips the file, line, owned-path and context limits in `check_size` and is left out of `check_ownership`, and nothing else is waived. Add a check, `check_rename_sweep`, that every entry, when present in the graph, is a harness task at stage `checkpoint` with an Opus reviewer and is an ancestor of the account checkpoint task (an entry not yet in the graph is allowed, since T1010 arrives in the second plan change). Change no other rule, helper or list. In `tests/test_validate_tasks.py`, add tests on a fixture graph: a listed sweep task passes size and ownership; the same task unlisted fails as before; a listed task that is not harness, not at stage checkpoint, without an Opus reviewer or not an ancestor of the account checkpoint fails `check_rename_sweep`. The fake-graph tests patch `RENAME_SWEEP` the way the autouse fixture patches `BEFORE_ACCOUNTS` (`tests/test_validate_tasks.py:32-35`), and `test_real_task_graph_passes` keeps the real constant (D-7170). Rewrite `kit/plan.lock` for the changed locked script and append a `docs/decisions.md` entry. Run `python3 -m pytest tests/test_validate_tasks.py -q`, `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
+   "type": "harness",
+   "phase": 0,
+   "stage": "checkpoint",
+   "module": null,
+   "deps": [
+    "T1005",
+    "T1007"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "scripts/validate_tasks.py",
+    "tests/test_validate_tasks.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/reviews/old-brand-switch-plan.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-7165",
+    "D-7316"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 250,
+    "context_pct": 15
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1009-rename-sweep-waiver",
+   "prompt": "kit/prompts/T1009.md",
+   "acceptance": "`RENAME_SWEEP` holds only T1010; `check_size` and `check_ownership` waive only its entries; `check_rename_sweep` enforces harness, checkpoint stage, Opus reviewer and account-checkpoint ancestry; no existing rule loosened and no assertion removed or narrowed; `validate_tasks.py` reports 0 errors on main. Reviewer checks no other task can use the waiver."
   }
  ]
 }

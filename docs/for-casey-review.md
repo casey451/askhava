@@ -3934,3 +3934,9 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - On the first of each month (Arizona date) a business that got at least 3 job requests last month and saw at least half close before it quoted gets one email to the owner, with the BIZ-044 sentence. It waits like the open-cards email when the day's email limit is above 90%.
 - Gap (D-7247): the owner's on/off switch is stored and only the owner can change it, but no portal page shows the switch yet; no task is named to build it.
 - Gap (D-7262): there is no page with the inbox steps for an existing business, so the "1-minute fix" link opens the business help page (/b/help), and the "second address" link opens /b/addresses.
+
+## Ask Hava comes out of the code before your accounts are done (D-7316, December 15)
+
+- The build renames every internal `askhava` name to `laftly` in one sweep before the account checkpoint finishes. `docs/account-checklist.md` now names the variables `LAFTLY_*` and the role `laftly_backup`, so you enter each name once.
+- Please don't reply "accounts done" until you're told the rename has merged. The code still reads the old `ASKHAVA_*` names until then, so the test deploy won't start, which is expected.
+- Hold the database URLs and the bootstrap step in the Railway section until the rename merges; any test database made before it is dropped and made again.
