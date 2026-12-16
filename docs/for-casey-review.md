@@ -3946,3 +3946,4 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - You asked to fix how the code is organized. Fable chose the details: new rules so new files and notes stay short and easy to find, a few out-of-date pointers fixed, and six new tasks. Three small document tasks run before the account checkpoint (they cost no build time, since that step waits for you anyway); three code-layout tasks run after the last war game and before the hand-over guide.
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
+- Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
