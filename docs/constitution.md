@@ -21,7 +21,7 @@ Owner: `BUILD_BRIEF.md` §2, rules 1 to 7. Short copy, with the leaked-key and h
 
 ## 4. Honesty rules
 
-Never report anything as done, tested or passing without a tool run here (root `CLAUDE.md` rule 4); only the runner marks done (root `CLAUDE.md` "Working rules"); the runner checks which model ran, and a flaky test is never deleted (`BUILD_BRIEF.md` §7). Also:
+Never report anything as done, tested or passing without a tool run here (root `CLAUDE.md` rule 4); only the runner marks done, on the merged head and an equal tree (root `CLAUDE.md` "Working rules"; `BUILD_BRIEF.md` §7 step 8); the runner checks which model ran, and a flaky test is never deleted (`BUILD_BRIEF.md` §7). Also:
 - A session saying it finished proves nothing. (`sources/02_build_plan/Build_Plan.md:255`)
 - Grok's simulation results are simulated, not real-world; never present them as real-world results. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:104`)
 - Legal answers are research-based judgments, not legal advice; say so wherever they appear. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:233`)
@@ -29,7 +29,7 @@ Never report anything as done, tested or passing without a tool run here (root `
 
 ## 5. Approval gates and stop points
 
-Owner: `BUILD_BRIEF.md` §16 (the standing instruction, what Claude decides, where decisions go, the stop points 0 to 6 including Gate P and the war-games go, "Finished"), with §6 (account checkpoint, Phase 2 texts to Casey's phone, Stage 0.5, Gate B, Gate C and the first live charge) and §7 (blocking is narrow); short copy: root `CLAUDE.md` "When Claude stops and asks Casey". Gate P also needs `docs/build-readiness.md` READY (`docs/governance.md` section 10). Two more:
+Owner: `BUILD_BRIEF.md` §16 (the standing instruction, what Claude decides, where decisions go, the stop points 0 to 6 including Gate P and the war-games go, "Finished"), with §6 (account checkpoint, Phase 2 texts to Casey's phone, Stage 0.5, Gate B, Gate C and the first live charge) and §7 (blocking is narrow); short copy: root `CLAUDE.md` "When Claude stops and asks Casey". Gate P also needs `docs/build-readiness.md` READY (`docs/governance.md` section 10). Usage limits (wait for the reset, never pay per use): `BUILD_BRIEF.md` §13. The exact `war games go` reply and adding P0 items by a plan change before T234: T243's goal in `kit/tasks.json`. Two more:
 - **Live deploys:** the live service has auto-deploy off and Casey presses Deploy at Gate C. (OPS-022, SEC-003)
 - **First real AI key use** is from the Railway test project in Phase 2, never earlier; stand-in AI during the build. (`BUILD_BRIEF.md` §6 Phase 2 step 5; `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:262`)
 
@@ -89,7 +89,7 @@ Gate items and other pre-launch requirements:
 - The `ai` module never sees unscrubbed text; the weekly AI summary takes counts only. (AI-004, AI-014)
 - **Contact vault:** no homeowner contact detail leaves it except on a confirmed, paid pick or a recorded $0 fee decision, and the homeowner's phone is never given to the business. (PRIV-005, PICK-022, PICK-023)
 - **Privacy policy:** the no-sharing statement, the CalOPPA and CTIA contents and the AI disclosure; never says numbers or opt-ins are shared, sold or transferred. (TERMS-008, TERMS-009, TERMS-010, AI-018)
-- **Photos:** optional, location data stripped, none showing a person, not sent to the AI unless needed. (PRIV-013, PRIV-014, CARD-014, AI-016)
+- **Photos:** optional, location data stripped, none on a card until the homeowner confirms it shows no person (CARD-014, INT-044), not sent to the AI unless needed. (PRIV-013, PRIV-014, CARD-014, AI-016)
 - Never collect SSNs, driver's licenses or tax ID images. (PRIV-012)
 - Retention and logging: §10 and §9.
 
@@ -107,7 +107,7 @@ Gate items and other pre-launch requirements:
 **Opt-out**
 - A text that is only an opt-out word (English, incl. "cancel", or Spanish) opts out of all texts at once, with one confirmation that says how to text START. (CON-008, CON-009)
 - A message that merely contains "stop" is not an opt-out; a STOP returner who texts again is a new request. (CON-011, CON-015)
-- Jobs close only with "CLOSE ####", the quote-page button or a longer cancel-intent message; "cancel" alone never closes a job. (JOB-019, CON-012)
+- Jobs close only with "CLOSE ####", the quote-page button or a longer cancel-intent message; "cancel" alone never closes a job. (JOB-019, JOB-020, CON-012)
 
 **Quiet hours**
 - No non-urgent texts outside 8 a.m.–8 p.m. in the **stricter** of Arizona time and the recipient's area-code zone; the v9.3 9 p.m. start is superseded. (QH-001)
@@ -147,7 +147,7 @@ Homeowner contact details purged 180 days after the job closes, unless a dispute
 
 ## 12. Quality rules (no AI-made mess)
 
-Owner: `BUILD_BRIEF.md` §12 (task scope, code limits, strict checks, no mystery code, one source of truth, revert, the CLAUDE.md limit), §11 (coverage), §4 (the stack) and §7 step 4 (fresh-eyes review and AI smell); short copy: root `CLAUDE.md` "Quality". Also:
+Owner: `BUILD_BRIEF.md` §12 (task scope, code limits, strict checks, no mystery code, one source of truth, revert, the CLAUDE.md limit), §11 (coverage), §4 (the stack) and §7 step 4 (fresh-eyes review and AI smell); short copy: root `CLAUDE.md` "Quality". A red `main` makes fix-main the only task: root `CLAUDE.md` "Working rules" and `docs/governance.md` section 5. Also:
 - Mutation tests on `payments`, `catalog` and `licensing`: breaking the 4-month rule or the license filter must turn tests red. (`BUILD_BRIEF.md:472`)
 - No module reaches into another's tables. (`BUILD_BRIEF.md:126`)
 - Every job status moves only along defined arrows; any other move is refused and logged; every waiting state has a timeout. (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:155`; `BUILD_BRIEF.md:136`)

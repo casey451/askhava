@@ -21,7 +21,7 @@ The `Ci` workflow runs the first command on every push and pull request. Note th
 
 ## Order of authority
 
-When two inputs disagree, the higher number wins.
+When two inputs disagree, the one higher in this list (the lower number) wins.
 
 1. **Decision layer.**
    - `BUILD_BRIEF.md` decides **how** the build is done.
