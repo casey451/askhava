@@ -1047,7 +1047,7 @@ def test_rename_sweep_keeps_the_other_size_rules(tmp_path: Path, monkeypatch: py
         {"type": "cleanup"},
         {"stage": "1"},
         {"reviewer_model": SONNET},
-        {"deps": ["T002"], "phase": 2, "stage": "6"},
+        {"after_checkpoint": True},  # stays a checkpoint-stage Opus harness task; only T002 stops waiting on it
     ],
     ids=["not-harness", "not-checkpoint-stage", "no-opus-reviewer", "after-checkpoint"],
 )
@@ -1055,8 +1055,10 @@ def test_rename_sweep_entry_must_be_an_opus_harness_checkpoint_task(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, over: dict[str, Any]
 ) -> None:
     monkeypatch.setattr(vt, "RENAME_SWEEP", frozenset({"T010"}))
-    tasks = sweep_tasks(**over)
-    if "deps" in over:
+    fields = dict(over)
+    after_checkpoint = fields.pop("after_checkpoint", False)
+    tasks = sweep_tasks(**fields)
+    if after_checkpoint:
         task(tasks, "T002")["deps"] = ["T001"]
     graph, problems = vt.build_graph(tasks)
     assert problems == []
