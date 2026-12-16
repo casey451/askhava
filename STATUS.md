@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T07:16:44Z by runner f6db0d814f50 (actions).
+Updated 2026-12-16T07:29:04Z by runner 5e3c659bd684 (actions).
 
-**Idle since 07:06Z; 890 of 998 done; week 91% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 07:22Z; 891 of 998 done; week 91% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 890 of 998 build tasks (owner gates not counted)
+- **Tasks done:** 891 of 998 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 07:06Z (no task in progress)
+- **Lane:** idle since 07:22Z (no task in progress)
 - **Week:** 91% used, 14.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:16Z, 0 min before this update
+- **Last run:** 07:16Z, 12 min before this update
 - **Keeper:** last ran 07:16Z, next wake 07:36Z
 
 ## Needs attention
@@ -21,7 +21,7 @@ Updated 2026-12-16T07:16:44Z by runner f6db0d814f50 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1012 | check_doc_compaction (harness): citations in history files n | MERGE_PENDING | 1 | 31 min | 07:06Z |  |
+| T1012 | check_doc_compaction (harness): citations in history files n | done | 1 | 31 min | 07:06Z |  |
 | T1008 | old-name rename tool (harness): a deterministic tool that sw | done | 1 | 80 min | 04:50Z |  |
 | T1005 | runner (harness): the pre-session smoke cap rises from 35 to | done | 1 | 39 min | 01:25Z |  |
 | T1007 | validate_tasks (harness): T1006 joins the before-accounts li | done | 1 | 42 min | 22:38Z |  |
@@ -36,7 +36,7 @@ Updated 2026-12-16T07:16:44Z by runner f6db0d814f50 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 731 · unstarted 5
-**Tasks merged (throughput only):** 890 of 998
+**Tasks merged (throughput only):** 891 of 998
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -75,7 +75,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 5: 510 of 510 done
 - stage 6: 18 of 127 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 5 of 10 done
+- stage checkpoint: 6 of 10 done
 - stage kit: 14 of 15 done
 
 ## Running
