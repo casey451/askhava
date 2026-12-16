@@ -1,4 +1,4 @@
-"""D-5682: the pre-session smoke's cap is 2,100 s (the step's 40 minutes), and a `main` commit whose first-parent
+"""D-5682, D-7306: the pre-session smoke's cap is 3,000 s (the step's 55 minutes), and a `main` commit whose first-parent
 changes since a real full green are only plan and docs paths (`st.PLAN_HALF_PATHS`) runs `smoke.sh --plan-half`:
 every check but the Rust and TypeScript half, then the two Rust tests that read kit/tasks.json. A plan-half run is
 never a base, its reuse ages from its base's real green (D-5793, D-5876) and a result whose base no longer stands
@@ -84,12 +84,12 @@ def _step(env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, state: dict
 # ---- the cap
 
 
-def test_the_pre_smoke_cap_is_35_minutes_and_the_step_never_cuts_it_first() -> None:
+def test_the_pre_smoke_cap_is_50_minutes_and_the_step_never_cuts_it_first() -> None:
     steps = _flow()["jobs"]["backup"]["steps"]
     order = [step.get("name") or step.get("uses") for step in steps]
     pre = steps[order.index("Run the start-routine smoke before the session (D-2028)")]
     read = steps[order.index("Read the recorded smoke runs for the pre-session smoke (D-2560)")]
-    assert ge.PRE_SMOKE_TIMEOUT == 2100 and pre["timeout-minutes"] == 40
+    assert ge.PRE_SMOKE_TIMEOUT == 3000 and pre["timeout-minutes"] == 55
     assert pre["timeout-minutes"] >= ge.PRE_SMOKE_TIMEOUT / 60 + 5
     assert "kit/nightly.json?ref=claude/kit-state" in read["run"]
     assert 'echo "RUNNER_PRE_SMOKE_NIGHTLY=$RUNNER_TEMP/pre_smoke_nightly.json" >> "$GITHUB_ENV"' in read["run"]
