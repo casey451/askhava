@@ -997,7 +997,7 @@
   },
   {
    "path": "docs/integration-closure.md",
-   "sha256": "35b1daaff91934f8a1181e5ad94ec71346eaa3cc5234ce947717685c2f47c44a",
+   "sha256": "368e24d695f0d1c3a68412757832df2a058f71e3f3b83d29f4b8fb22b95c215f",
    "targets": [
     "docs/archive/integration-closure-closed.md:97"
    ]
