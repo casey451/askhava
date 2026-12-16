@@ -548,7 +548,9 @@ def test_gate_answer_is_not_lost_when_a_worker_is_running(tmp_path: Path) -> Non
     env.store = st.claim(env.store, "T001", "s1", NOW)
     env.inbox = [("7-1", "T127", "accounts done")]
     assert cycle.run_cycle(cfg, env, NOW) == "lease_live"
-    assert st.status(env.store, "T127") == st.DONE and env.acked == ["7-1"]
+    gate = st.entry(env.store, "T127")  # T001 still runs: the answer is held, not lost (D-7359, D-7370)
+    assert gate["status"] == st.WAITING_FOR_OWNER and env.acked == ["7-1"]
+    assert gate["answers"] == ["accounts done"] and gate["held_answer"] == "accounts done"
 
 
 # ---- account checkpoint and Gate P
