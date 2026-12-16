@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T10:12:08Z by runner 0bb4f06bcce0 (actions).
+Updated 2026-12-16T10:13:13Z by runner e815793ed10b (actions).
 
 **Building: T1013 in progress since 09:39Z; 893 of 999 done; week 92% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 893 of 999 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1013 claimed 09:39Z, lease until 13:10Z
+- **Lane:** lane 1: T1013 claimed 09:39Z, lease until 13:13Z
 - **Week:** 92% used, 9.7M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:11Z, 1 min before this update
+- **Last run:** 10:12Z, 0 min before this update
 - **Keeper:** last ran 09:41Z, next wake 12:43Z
 
 ## Needs attention
@@ -18,7 +18,7 @@ Updated 2026-12-16T10:12:08Z by runner 0bb4f06bcce0 (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1018 (since 2026-12-16T10:12:07Z, no attempt used; a plan change fixes it): outside ownership: tests/test_failure_drills.py. test_gate_answer_is_not_lost_when_a_worker_is_running (lines 543-551) has gate T127 depend on running T001 and expects "accounts done" to clear it to DONE; D-7359 forbids that. The test needs line 551 changed to expect WAITING_FOR_OWNER with the answer acked and held (held_answer == "accounts done"). Confirmed by a second reviewer: no change in owned paths satisfies both. Smallest fix: add tests/test_failure_drills.py to T1018's owned files, or a follow-up harness task, with a decisions.md entry citing D-7359.; the last pre-hand-in gate before it: runner smoke red on 0bb4f06bcce0 (bash scripts/smoke.sh, D-3530):
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+101 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+102 on DONE tasks); first: T511: stored context_pct 63% but it measures 70%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -85,7 +85,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1013 (lease until 2026-12-16T13:10:37Z)
+- T1013 (lease until 2026-12-16T13:13:13Z)
 
 ## Last usage reading
 - {"task": "T1018", "at": "2026-12-16T10:12:07Z", "cache_creation_input_tokens": 100283, "cache_read_input_tokens": 1151570, "output_tokens": 22662, "input_tokens": 74}
