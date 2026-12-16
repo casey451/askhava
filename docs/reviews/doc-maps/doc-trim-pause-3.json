@@ -1,0 +1,192 @@
+{
+ "base": "42d8ae1bbb3d4d66e2ded96aa4e0da85f5bad8f6",
+ "removed": [
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "4f9992b022a583256f7d787e0f7d72ead6b0aa820f43d5cee9e7c53a4b1b6794",
+   "targets": [
+    "docs/archive/risk-register-closed-2026-12-16.md:49",
+    "docs/risk-register.md:49"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "1f0469b23b13dbef5642a82370c2f4318608d49cc83544222734b4c9835f48ab",
+   "targets": [
+    "docs/archive/risk-register-closed-2026-12-16.md:50",
+    "docs/risk-register.md:50"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "043c9c478ff354775745d2902ebdc6be0e339101b3915ff851b3ad4b5c15935c",
+   "targets": [
+    "docs/archive/risk-register-closed-2026-12-16.md:51",
+    "docs/risk-register.md:51"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "778c58061780741c375c8c4af21e4978f6dcf5fa602bc257f356bd8f19bc7d39",
+   "targets": [
+    "docs/archive/risk-register-closed-2026-12-16.md:52",
+    "docs/risk-register.md:52"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "f27b84b45f30422b54bee758c4fabe85b8d7e245046045e979082299a708fa97",
+   "targets": [
+    "docs/archive/risk-register-closed-2026-12-16.md:53",
+    "docs/risk-register.md:53"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "744271afa6a259c26da61f45bc9640132fbacb1dc30d09cb9e48123554c61b95",
+   "targets": [
+    "docs/archive/risk-register-closed-2026-12-16.md:54",
+    "docs/risk-register.md:54"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "68aca2f0fd5ecbbbd336539812fe052ee2c83d11a5edac2f290f27f459736243",
+   "targets": [
+    "docs/archive/risk-register-closed-2026-12-16.md:55",
+    "docs/risk-register.md:55"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "90f1750bf26bfbf428ed727d1e254652362cffe155b8d5a9cdf3f477cf5d2e93",
+   "targets": [
+    "docs/archive/risk-register-closed-2026-12-16.md:56",
+    "docs/risk-register.md:56"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "b40db6846acf0e22f433a90bd62d4883b1a0a3724c8c2d26744b53a55cc35455",
+   "targets": [
+    "docs/archive/risk-register-closed-2026-12-16.md:57",
+    "docs/risk-register.md:57"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "f348b76755339d59571e91724b30f0746eb506282e5a361ea2bc6aaf7acf8be8",
+   "targets": [
+    "docs/archive/risk-register-closed-2026-12-16.md:58",
+    "docs/risk-register.md:58"
+   ]
+  },
+  {
+   "path": "docs/risk-register.md",
+   "sha256": "28cf4dc957846fe0585da38c8d785df6bbcc6fcd9381a71814cc6422c2e26030",
+   "targets": [
+    "docs/archive/risk-register-closed-2026-12-16.md:59",
+    "docs/risk-register.md:59"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "181c5e5e93b7672308a0cfa3ffb16d23a77c138f5dbb86f795b62918d50b38d5",
+   "targets": [
+    "docs/ai-operating-manual.md:61"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "1c2165c9342b0e5b6d0e6dccce476433477203dfbaa4584a7cbd57b8b9748e36",
+   "targets": [
+    "docs/ai-operating-manual.md:62"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "ff1de373b495783078580e7a287bfcbd870b0800042f5ede5671b458b4d3b939",
+   "targets": [
+    "docs/ai-operating-manual.md:63"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "704f53810699e14d64bd2d132b2b76bce7c68c6dcd69f7ebd35c21a1b31d91af",
+   "targets": [
+    "docs/ai-operating-manual.md:65"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "805c17b920f1e22407a66e7a880860e317baecdfa2010e3b180c10c40dee8b84",
+   "targets": [
+    "docs/ai-operating-manual.md:70"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "cfad42b92083e599d6bb4a1621062b09f6509d53ba45f583e3cc1e9ca994f079",
+   "targets": [
+    "docs/ai-operating-manual.md:71"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "68ff5ef163a2c3ae0956330a85adce9768238ab207eed30e0a083d11ee75f750",
+   "targets": [
+    "docs/ai-operating-manual.md:72"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "a42bb1822fe32c5815afd7474cfab565635576bf456fe944f0163c94d385211c",
+   "targets": [
+    "docs/ai-operating-manual.md:73"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "5a7d89648be71bed7c833a2bae08c7160091db2b7f78d658a8d7ee0d71ff06f9",
+   "targets": [
+    "docs/ai-operating-manual.md:74"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "01a04fa30a47f44c117b724075848f0a5364a98475232464675c3ab9e5e20b48",
+   "targets": [
+    "docs/ai-operating-manual.md:75"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "8280c51918b42dd43990be4acd5f3f98cc1f34cde1e67edf59cf02afcfabfbb8",
+   "targets": [
+    "docs/ai-operating-manual.md:76"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "b7a6b61d68f49ba75eb436828dd540cec761b9bcbec74f45ba2c3f3a3f63d246",
+   "targets": [
+    "docs/ai-operating-manual.md:77"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "84781d5042f46db711d48a7572a0453c13ec51989db38dd68a02c29a84e06ec9",
+   "targets": [
+    "docs/ai-operating-manual.md:88"
+   ]
+  },
+  {
+   "path": "docs/ai-operating-manual.md",
+   "sha256": "68b4063023b3e2d71a845542f0fcd7ccba0307c2bc1cd18364ed2c9cc66cb7f1",
+   "targets": [
+    "BUILD_BRIEF.md:271",
+    "docs/ai-operating-manual.md:101"
+   ]
+  }
+ ]
+}
