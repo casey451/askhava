@@ -169414,6 +169414,11 @@
      "at": "2026-12-16T08:02:44Z",
      "attempt": 2,
      "note": "fix round done; done: sha fix committed; next: suites then review; tests: checks green; turns: 3"
+    },
+    {
+     "at": "2026-12-16T08:04:20Z",
+     "attempt": 2,
+     "note": "delta verified: IC-98 doc-map sha fixed, checks green"
     }
    ],
    "last_failure": "Reviewer of head 91987572ff762866524a2792e87f3ac70131d821 ended FINDINGS. Finding 1 (blocking): in docs/reviews/doc-maps/T1014.json the new docs/integration-closure.md entry for the IC-98 line has the wrong sha256 (35b1daaff919...); it must be 368e24d695f0d1c3a68412757832df2a058f71e3f3b83d29f4b8fb22b95c215f, target docs/archive/integration-closure-closed.md:97 unchanged. check_doc_compaction.py --ci fails with \"entry 35b1daaff919 names a line that was not removed\" and \"removed 1x, targeted 0x: IC-98\". Reviewer verified the one-line sha change makes compaction print ok. Reviewer 1 findings (IC-98 closed, R-38 note) are fixed in content; check_code_docs and pii_scan clean.",
@@ -180755,7 +180760,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T08:03:12Z",
+ "updated_at": "2026-12-16T08:04:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
