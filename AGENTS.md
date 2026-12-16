@@ -22,7 +22,7 @@ Rules for every session are in `CLAUDE.md`. This file only says where things are
 | `docs/voice.md`, `docs/copy/` | How customer words must sound, and the page and mail copy. |
 | `docs/design/`, `docs/brains/`, `docs/legal/`, `docs/compliance/` | The look of the pages, expertise notes, legal pages, compliance mapping. |
 | `docs/runbook.md`, `docs/owner-guide.md` | Running the live service: what goes wrong and what Casey checks. |
-| `docs/audit/` | Build reviews from before and during the build: the pre-build audit and sweep, the process review, the Rust trials, and the performance baseline and review. History, not kept current. |
+| `docs/audit/` | Build reviews from before and during the build: the pre-build audit and sweep, the process review, the Rust trials, and the performance baseline and review. The reviews are history; `perf-baseline*.json` are live (`perf/bench.py`, `tests/perf/`). |
 | `docs/audits/` | Phase 1 audits and the stage-5 twin chaos run; T171's cold-start drill goes here too. History, not kept current. |
 | `tests/` | Every test outside the crates. `tests/README.md` says which test goes where and how to run it. |
 | `stand_ins/` | One Python server that fakes every vendor (Twilio, Stripe, Resend, Lob, Anthropic) at the vendor's URL shapes, for local runs and tests. |

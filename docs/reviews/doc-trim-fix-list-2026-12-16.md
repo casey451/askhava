@@ -7,7 +7,7 @@ Companion to `docs/reviews/codebase-clarity-fixes-2026-12-15.md` (structure) and
 No queued or running task reads or owns these, so they were fixed in this list's PR:
 
 - `docs/architecture/harness-runner.md`: regrouped from 28 lines (one of 29,723 characters) into about 180 short bullets under headings, with no fact removed (map `docs/reviews/doc-maps/doc-trim-2026-12-16.json`, checked by `scripts/check_doc_compaction.py`). Its word count did not fall, because nearly every word is an ID, name or rule; the gain is that one fact can be found and read alone. Two stale values are marked with today's: lanes 5 (D-6956) and `crate_cap` 3 (D-4440).
-- `docs/twin-warnings.md` items 1 to 3 and `docs/design/DESIGN_SPEC.md` items 1 to 3 (later the same day): shortened in place, with the evidence and history moved verbatim to `docs/archive/twin-warnings-k5-evidence.md` and `docs/archive/design-spec-history.md` (map `docs/reviews/doc-maps/doc-trim-2026-12-16b.json`). DESIGN_SPEC lines 70 and 113 are cited and stay as they were, and line 97 stays because no line above line 154 may be removed.
+- `docs/twin-warnings.md` items 1 to 3 and `docs/design/DESIGN_SPEC.md` items 1 to 3 (later the same day): shortened in place, with the evidence and history moved verbatim to `docs/reviews/doc-trim/archive/twin-warnings-k5-evidence.md` and `docs/reviews/doc-trim/archive/design-spec-history.md` (map `docs/reviews/doc-maps/doc-trim-2026-12-16b.json`). DESIGN_SPEC lines 70 and 113 are cited and stay as they were, and line 97 stays because no line above line 154 may be removed.
 - `AGENTS.md`: the decision count no longer goes stale, and its two "internal names stay on purpose" lines now say D-7316 renames them before T127.
 
 ## How to apply the rest
