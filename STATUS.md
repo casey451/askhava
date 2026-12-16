@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-16T01:25:33Z by runner 03e3b4de98af (actions).
+Updated 2026-12-16T01:26:24Z by runner 03e3b4de98af (actions).
 
-**Building: T1005 in progress since 00:45Z; 888 of 992 done; week 89% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
+**Idle since 01:25Z; 888 of 992 done; week 89% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 888 of 992 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T1005 claimed 00:45Z, lease until 03:57Z
+- **Lane:** idle since 01:25Z (no task in progress)
 - **Week:** 89% used, 18.0M tokens left; resets Thu 2026-12-17 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:19Z, 5 min before this update
+- **Last run:** 01:19Z, 6 min before this update
 - **Keeper:** last ran 01:19Z, next wake 04:00Z
 
 ## Needs attention
@@ -21,6 +21,7 @@ Updated 2026-12-16T01:25:33Z by runner 03e3b4de98af (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1005 | runner (harness): the pre-session smoke cap rises from 35 to | MERGE_PENDING | 1 | 39 min | 01:25Z |  |
 | T1007 | validate_tasks (harness): T1006 joins the before-accounts li | done | 1 | 42 min | 22:38Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 5 | 49 min | 20:43Z | Reviewer (head 2062749942cc5dc7b32e1dcbf391bf84e4d2e13e) FINDINGS: / 1. app/intake/src/order_dispatch.rs:219-244 ai_answ |
 | T1001 | validate_tasks (harness): T1000 joins the before-accounts li | done | 1 | 43 min | 13:13Z |  |
@@ -82,7 +83,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T1005 (lease until 2026-12-16T03:57:03Z)
 
 ## Last usage reading
-- {"task": "T1007", "at": "2026-12-15T22:38:29Z", "output_tokens": 5829, "cache_read_input_tokens": 419941, "input_tokens": 35, "cache_creation_input_tokens": 50369}
+- {"task": "T1005", "at": "2026-12-16T01:25:32Z", "cache_creation_input_tokens": 71836, "cache_read_input_tokens": 991328, "output_tokens": 12046, "input_tokens": 58}
