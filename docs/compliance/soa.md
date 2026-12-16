@@ -107,7 +107,7 @@ No premises; providers' facilities are inherited through 5.19 to 5.23. Owner end
 | 8.19 | Software on operational systems | Yes | Deploy only from `main` | — | OPS-022; T135 | C | `docs/spec/ops-recovery.md:26` | Not yet | Designed |
 | 8.20 | Network security | Yes, inherited + app | HTTPS, HSTS | — | SEC-012; T362 | T | `headers.rs` | Not yet | Designed, CI-tested (headers) |
 | 8.21 | Network services | Yes | Webhook signatures | — | SEC-049 | T | `webhook_forgery.rs`, `replay.rs` | Not yet | Designed, CI-tested |
-| 8.22 | Network segregation | Yes | Test and live separated | — | SEC-003 | C | `docs/architecture.md:377` | Not yet | Designed |
+| 8.22 | Network segregation | Yes | Test and live separated | — | SEC-003 | C | `docs/architecture/09-environments.md` section 9, environments table | Not yet | Designed |
 | 8.23 | Web filtering | No (proposed) | No staff browsing estate | — | — | C | — | — | Proposed exclusion |
 | 8.24 | Cryptography | Yes | Vault, photos, export, links | — | PRIV-002, PRIV-023, PRIV-024; T354 | T + C | `vault.rs`; TD-PRIV-09 | Not yet | Designed, CI-tested (app) |
 | 8.25 | Secure development life cycle | Yes | — | — | `BUILD_BRIEF.md` s.12 | T | `docs/governance.md` | Build env only | Designed, CI-tested |
@@ -116,7 +116,7 @@ No premises; providers' facilities are inherited through 5.19 to 5.23. Owner end
 | 8.28 | Secure coding | Yes | — | — | clippy, `check_rust_rules.py` | T | `ci.yml` | Build env only | Designed, CI-tested |
 | 8.29 | Security testing | Yes | — | — | `tests/security/`; T138; TECH-15 | T + C | `tests/security/tests/` | Build env only | Designed, CI-tested |
 | 8.30 | Outsourced development | Yes | AI agents write the code | R-13, R-20 | `docs/governance.md` | C | reviewer_model per task | Build env only | Designed |
-| 8.31 | Separate dev, test, prod | Yes | — | — | SEC-003; architecture s.9 | C | `docs/architecture.md:366`–`377` | Not yet | Designed |
+| 8.31 | Separate dev, test, prod | Yes | — | — | SEC-003; architecture s.9 | C | `docs/architecture/09-environments.md` section 9, environments table | Not yet | Designed |
 | 8.32 | Change management | Yes | — | R-07 | `Governance`, `kit/plan.lock` | C | `docs/governance.md` s.1–3 | Build env only | Designed, CI-tested |
 | 8.33 | Test information | Yes | Fake data only | — | `BUILD_BRIEF.md:66`; PII scan | T | `ci.yml:113` | Build env only | Designed, CI-tested |
 | 8.34 | Protection during audit testing | Yes | Pentest and ZAP on test project only | — | T138; TECH-15 | C | — | Not yet | Designed |
