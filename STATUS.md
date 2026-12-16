@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-16T07:40:36Z by runner 5e3c659bd684 (actions).
+Updated 2026-12-16T07:40:48Z by runner 9efe1807f7db (actions).
 
 **Building: T1009 in progress since 07:31Z; 891 of 998 done; week 91% used, resets Thu 2026-12-17 17:00Z (10:00 am Phoenix).**
 
@@ -79,7 +79,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1009 (lease until 2026-12-16T10:40:14Z)
+- T1009 (lease until 2026-12-16T10:40:40Z)
 - lane 2: T1014 (lease until 2026-12-16T10:38:54Z)
 
 ## Last usage reading
