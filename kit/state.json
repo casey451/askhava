@@ -169395,12 +169395,12 @@
    "deps": [
     "T1012"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "registers-current",
    "type": "docs",
    "stage": "checkpoint",
-   "attempt_started_at": "2026-12-16T07:31:50Z",
+   "attempt_started_at": "2026-12-16T07:59:54Z",
    "lane": "2",
    "decision_ids": [
     7354,
@@ -169409,28 +169409,7 @@
     7357,
     7358
    ],
-   "progress": [
-    {
-     "at": "2026-12-16T07:38:24Z",
-     "attempt": 1,
-     "note": "worker returned; done: 3 commits; next: suites then review; tests: prehandin green; turns: 3"
-    },
-    {
-     "at": "2026-12-16T07:42:07Z",
-     "attempt": 1,
-     "note": "T1014 review: integration closures verified; checking risk closures R-23, R-38"
-    },
-    {
-     "at": "2026-12-16T07:46:28Z",
-     "attempt": 1,
-     "note": "fix round done; done: IC-98 closed, R-38 note; next: NEW reviewer; tests: prehandin green; turns: 5"
-    },
-    {
-     "at": "2026-12-16T07:48:35Z",
-     "attempt": 1,
-     "note": "T1014 review: map sha for IC-98 wrong, compaction fails; other checks pass"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer of head 91987572ff762866524a2792e87f3ac70131d821 ended FINDINGS. Finding 1 (blocking): in docs/reviews/doc-maps/T1014.json the new docs/integration-closure.md entry for the IC-98 line has the wrong sha256 (35b1daaff919...); it must be 368e24d695f0d1c3a68412757832df2a058f71e3f3b83d29f4b8fb22b95c215f, target docs/archive/integration-closure-closed.md:97 unchanged. check_doc_compaction.py --ci fails with \"entry 35b1daaff919 names a line that was not removed\" and \"removed 1x, targeted 0x: IC-98\". Reviewer verified the one-line sha change makes compaction print ok. Reviewer 1 findings (IC-98 closed, R-38 note) are fixed in content; check_code_docs and pii_scan clean.",
    "history": [
     {
@@ -169545,7 +169524,7 @@
    "output_tokens": 57919,
    "cache_creation_input_tokens": 200694
   },
-  "source": "session_reading 2026-12-16T07:16:21Z (week)",
+  "source": "session_reading 2026-12-16T07:51:00Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -180770,7 +180749,7 @@
    }
   }
  },
- "updated_at": "2026-12-16T07:51:32Z",
+ "updated_at": "2026-12-16T08:00:08Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -180871,14 +180850,6 @@
  "runner_sha": "5e3c659bd6845164de81567deaabb322d1728bfa",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "07a174630b731f79a132e6aa7aa480cc0282364d",
-   "ok": true,
-   "at": "2026-12-15T03:21:35Z",
-   "why": "start routine (ancestry reuse of cc3fd2126512, 2026-12-14T21:23:49Z)",
-   "reused": "2026-12-14T21:23:49Z",
-   "base": "cc3fd212651202475b0380f9c3ac2742ae46c190"
-  },
   {
    "sha": "0b0134bd410db3fc6fec0f2cf0d4b305571367e2",
    "ok": false,
@@ -181025,12 +180996,20 @@
    "why": "start routine (ancestry reuse of c87719117c31, 2026-12-16T06:34:22Z)",
    "reused": "2026-12-16T06:34:22Z",
    "base": "c87719117c31ea85d4aa801d4a6ef3760afe2cc1"
+  },
+  {
+   "sha": "5e3c659bd6845164de81567deaabb322d1728bfa",
+   "ok": true,
+   "at": "2026-12-16T07:59:54Z",
+   "why": "start routine (ancestry reuse of c87719117c31, 2026-12-16T06:34:22Z)",
+   "reused": "2026-12-16T06:34:22Z",
+   "base": "c87719117c31ea85d4aa801d4a6ef3760afe2cc1"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T1014 estimated 177k tokens (calibrated); week has 11.6M left (no five-hour budget, D-3056) after 374k still running in another lane (session_reading 2026-12-16T07:16:21Z (week)); claimed",
-  "at": "2026-12-16T07:31:50Z",
+  "last": "T1014 estimated 177k tokens (calibrated); week has 11.6M left (no five-hour budget, D-3056) after 374k still running in another lane (session_reading 2026-12-16T07:51:00Z (week)); claimed",
+  "at": "2026-12-16T07:59:54Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
@@ -181042,7 +181021,7 @@
    }
   },
   "remaining_estimate": 397147776,
-  "projected_finish": "2026-12-30T15:27:08Z"
+  "projected_finish": "2026-12-30T15:55:13Z"
  },
  "main_red_history": [
   {
