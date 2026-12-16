@@ -27,12 +27,14 @@ def load_script() -> ModuleType:
 
 vt = load_script()
 REAL_BEFORE_ACCOUNTS = vt.BEFORE_ACCOUNTS
+REAL_RENAME_SWEEP = vt.RENAME_SWEEP
 
 
 @pytest.fixture(autouse=True)
 def no_before_accounts(monkeypatch: pytest.MonkeyPatch) -> None:
     """The fake graphs hold none of the real BEFORE_ACCOUNTS IDs (D-7165)."""
     monkeypatch.setattr(vt, "BEFORE_ACCOUNTS", frozenset())
+    monkeypatch.setattr(vt, "RENAME_SWEEP", frozenset())  # nor the real sweep ID (D-7316)
 
 OPUS = "claude-opus-5-5"
 SONNET = "claude-sonnet-5-5"
@@ -201,6 +203,8 @@ def errors_for(tmp_path: Path, tasks: list[dict[str, Any]], **header: Any) -> li
     with pytest.MonkeyPatch.context() as mp:
         if vt.BEFORE_ACCOUNTS is REAL_BEFORE_ACCOUNTS:
             mp.setattr(vt, "BEFORE_ACCOUNTS", frozenset())
+        if vt.RENAME_SWEEP is REAL_RENAME_SWEEP:
+            mp.setattr(vt, "RENAME_SWEEP", frozenset())
         return list(vt.run(write_repo(tmp_path, tasks, **header)).errors)
 
 
@@ -221,6 +225,8 @@ def test_valid_graph_passes(tmp_path: Path) -> None:
 
 def test_real_task_graph_passes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(vt, "BEFORE_ACCOUNTS", REAL_BEFORE_ACCOUNTS)  # real list on the real graph (D-7170)
+    monkeypatch.setattr(vt, "RENAME_SWEEP", REAL_RENAME_SWEEP)
+    assert vt.RENAME_SWEEP == frozenset({"T1010"})
     assert vt.BEFORE_ACCOUNTS
     report = vt.run(REPO_ROOT)
     assert report.errors == []
@@ -989,3 +995,70 @@ def test_t511_whole_document_cleanup_has_its_own_named_limit() -> None:
     assert vt.CONTEXT_LIMIT_WHOLE_DOC == {"T511"}
     assert vt.context_limit(make_task("T511", "test-design-preambles", type="cleanup")) == vt.MAX_HISTORY_CONTEXT_PCT == 75
     assert vt.context_limit(make_task("T126", "stage-cleanup", type="cleanup")) == vt.MAX_CLEANUP_CONTEXT_PCT == 65
+
+
+def sweep_tasks(**over: Any) -> list[dict[str, Any]]:
+    """The fixture graph plus T010, a big harness sweep ahead of the checkpoint that shares T001's file (D-7316)."""
+    tasks = valid_tasks()
+    owns = ["app/fake/rules.py"] + [f"app/fake/s{i}.py" for i in range(30)]
+    fields: dict[str, Any] = dict(
+        type="harness", phase=0, stage="checkpoint", model=OPUS, reviewer_model=OPUS,
+        review_areas=["harness"], owns=owns, cites=["src.md:3"],
+        budget={"files": len(owns), "lines": 5000, "context_pct": 90},
+    )
+    fields.update(over)
+    tasks.append(make_task("T010", "fake-sweep", **fields))
+    task(tasks, "T002")["deps"] = ["T001", "T010"]
+    return tasks
+
+
+SWEEP_LIMITS = ("owned paths 31 over", "budget files 31 over", "budget lines 5000 over", "budget context_pct 90 over")
+
+
+def test_listed_rename_sweep_passes_size_and_ownership(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(vt, "RENAME_SWEEP", frozenset({"T010"}))
+    assert errors_for(tmp_path, sweep_tasks()) == []
+
+
+def test_unlisted_rename_sweep_fails_size_and_ownership(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(vt, "RENAME_SWEEP", frozenset({"T999"}))  # an entry not in the graph passes
+    errors = errors_for(tmp_path, sweep_tasks())
+    for fragment in SWEEP_LIMITS:
+        assert_error(errors, f"T010 (fake-sweep): {fragment}")
+    assert not [e for e in errors if "RENAME_SWEEP" in e], errors
+    graph, problems = vt.build_graph(sweep_tasks())  # run() stops at the size errors, so check order directly
+    assert problems == []
+    assert_error(vt.check_ownership(graph), "T001 and T010 can run in either order")
+
+
+def test_rename_sweep_keeps_the_other_size_rules(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(vt, "RENAME_SWEEP", frozenset({"T010"}))
+    tasks = sweep_tasks(tests=[f"TD-X-{i:02d}" for i in range(vt.MAX_TESTS + 1)])
+    task(tasks, "T010")["budget"]["files"] = 3
+    errors = vt.check_size(task(tasks, "T010"))
+    assert_error(errors, f"tests {vt.MAX_TESTS + 1} over the limit")
+    assert_error(errors, "budget files 3 does not match the 31 owned files")
+    assert not [e for e in errors if any(f in e for f in SWEEP_LIMITS)], errors
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"type": "cleanup"},
+        {"stage": "1"},
+        {"reviewer_model": SONNET},
+        {"deps": ["T002"], "phase": 2, "stage": "6"},
+    ],
+    ids=["not-harness", "not-checkpoint-stage", "no-opus-reviewer", "after-checkpoint"],
+)
+def test_rename_sweep_entry_must_be_an_opus_harness_checkpoint_task(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, over: dict[str, Any]
+) -> None:
+    monkeypatch.setattr(vt, "RENAME_SWEEP", frozenset({"T010"}))
+    tasks = sweep_tasks(**over)
+    if "deps" in over:
+        task(tasks, "T002")["deps"] = ["T001"]
+    graph, problems = vt.build_graph(tasks)
+    assert problems == []
+    assert_error(vt.check_rename_sweep(graph), "T010: RENAME_SWEEP entry must be a harness task")
+    assert vt.check_rename_sweep(vt.build_graph(sweep_tasks())[0]) == []
