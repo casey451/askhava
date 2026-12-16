@@ -60,7 +60,7 @@ A **worker** follows its prompt's start routine (it skips the start smoke when i
 3. **Do not add a crate, a feature flag, a `#[allow]`, a wildcard match on a status enum, or an `unsafe` block** without the decision entry each of them needs. The compiler, clippy and the architecture test will refuse most of these; the rest a reviewer sends back.
 4. **Do not claim a check passed** (root `CLAUDE.md` rule 4): paste the command and its real output; "Should pass" is a failure.
 5. **No real names, phones, addresses, photos or keys anywhere** (root `CLAUDE.md` rules 2 and 3), not even in logs, fixtures, screenshots, pull-request text or this chat; fixtures come from `tests/fixtures`.
-6. **Do not touch `claude/kit-state` unless you are the runner**, push to `main`, force-push or rebase a pushed branch (root `CLAUDE.md` working rules).
+6. **Do not touch `claude/kit-state` unless you are the runner; never push to `main`, force-push or rebase a pushed branch** (root `CLAUDE.md` working rules).
 7. **Do not start a second task, a research round, a simulation or a rehearsal** that your prompt did not ask for. Report what you think is needed; the plan decides.
 8. **Do not stop to ask Casey** except at the stops in `BUILD_BRIEF.md` section 16 (root `CLAUDE.md` lists them): decide by the order of authority, log it, keep going; a conflict you cannot place as "what" or "how" in one sentence follows `docs/governance.md` section 4.
 9. **Do not narrate.** Your report is: files changed, commands run with real output, decisions logged, anything open, a two-line note for `PROGRESS.md`.
