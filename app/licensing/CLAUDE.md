@@ -1,7 +1,7 @@
 # askhava-licensing: who may receive a card on its licenses
 
 ## Purpose
-The layer-3 crate that decides, from a business's licenses alone, whether it may receive a job's card (`docs/architecture.md` section 3). T034 built the agency-licensed categories (pest by attestation, alarm, inspection, septic), the city-list match for no-license categories and the boundary job types (dryer vents, holiday lights, appliances, pools).
+The layer-3 crate that decides, from a business's licenses alone, whether it may receive a job's card (`docs/architecture.md` section 3).
 
 ## Never break
 - Pest work opens only through `Holder::pest`, never through `agencies`, an ROC class or the city list (D-417): `src/tests/agency_rules.rs::pest_jobs_go_only_to_attested_pest_licensees`.
@@ -28,4 +28,4 @@ The layer-3 crate that decides, from a business's licenses alone, whether it may
 - Licensing never calls `businesses`: the handyman standing, ROC number and names come in `HolderInputs` (`kit/layers.json`).
 
 ## Detail
-Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/licensing/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/licensing/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+`app/licensing/NOTES.md`: one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep it by ID, file or word (`grep -n 'FEE-039' app/licensing/NOTES.md`), never read it whole; append yours, one line each (`docs/code-docs.md` section 2).

@@ -1,0 +1,2347 @@
+{
+ "base": "e02efac628fa01595d0e87d6bb0091a5daac8cbb",
+ "removed": [
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "9bd6ee81c1222aaa4e542b2e7a6abf280f37f97f18f93113f882182336402c07",
+   "targets": [
+    "app/businesses/CLAUDE.md:37",
+    "app/businesses/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "1281e80b993ee44ff4c3501e0ab1ce6dc8461e9710464a7ab3a2cf1cd23cd8e8",
+   "targets": [
+    "app/businesses/NOTES.md:129",
+    "app/core/NOTES.md:60"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "35358e8961e120259af2622e7166208e5bb8a6998dd1910949a1e8c2754365c2",
+   "targets": [
+    "app/businesses/NOTES.md:24",
+    "app/businesses/NOTES.md:124",
+    "app/businesses/NOTES.md:29",
+    "app/businesses/NOTES.md:104"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "94317de0cff3165e0f411ad9713dff47438d7f61d10a31a183a4a4c996e4b4d3",
+   "targets": [
+    "app/businesses/NOTES.md:118"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "82ed644eb03789c5687527c14511ef383c664d409a57a42e5ee06dce0bf4e846",
+   "targets": [
+    "app/businesses/NOTES.md:57",
+    "app/businesses/NOTES.md:124",
+    "app/businesses/NOTES.md:103",
+    "app/privacy/NOTES.md:103"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "911b33e2248099fca5f3514aa3fb8c745cbbf5a859383105d34e914de9b9fc16",
+   "targets": [
+    "app/businesses/NOTES.md:277",
+    "app/businesses/NOTES.md:29"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "b90bff08882035e39572d3b2ef920f8b7505d81adc412f20bb6a7f52b4130e6b",
+   "targets": [
+    "app/businesses/NOTES.md:240",
+    "app/businesses/NOTES.md:233",
+    "app/businesses/NOTES.md:24",
+    "app/businesses/NOTES.md:130"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "746e64b4e040b8119bfb1c60c2cfe0dd839eb0d96decff40810737ae109dce59",
+   "targets": [
+    "app/businesses/NOTES.md:170",
+    "app/businesses/NOTES.md:185",
+    "app/businesses/NOTES.md:175",
+    "app/businesses/NOTES.md:179"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "088676bac49c13dd1ce25981c712eee5c0adca25a813d07559de86584bc86acd",
+   "targets": [
+    "app/businesses/NOTES.md:4",
+    "app/businesses/NOTES.md:16"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "b533da03f0de081b70a6b229b7c4f80e4265cd0c8f9c8fab52a8c3ce5be81c9f",
+   "targets": [
+    "app/businesses/NOTES.md:282"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "48dde3d0abbf076dd62d63303e4d63689bf357a34d1456ae11dce0c401f1894d",
+   "targets": [
+    "app/businesses/NOTES.md:232"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "6862c18b7d3b6bffe6c3f236166b1ecb7e7932f012304c1624907f78359916ee",
+   "targets": [
+    "app/businesses/NOTES.md:70",
+    "app/businesses/NOTES.md:61",
+    "app/businesses/NOTES.md:114"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "66a8b2c91fbca087cd334ebb323125c00989ba9656bb048f1decd4e10194b534",
+   "targets": [
+    "app/businesses/NOTES.md:69",
+    "app/businesses/NOTES.md:169",
+    "app/businesses/NOTES.md:62"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "c8f8f5202864152455a3690b8b60e73c41328c5a1dbecada9e21fa0db6606bd9",
+   "targets": [
+    "app/businesses/NOTES.md:72",
+    "app/businesses/NOTES.md:250"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "108eefc7e3b6e06b37c09eb4786e73b18d4c0adfb41eeeaed66dacb746caa3a8",
+   "targets": [
+    "app/businesses/NOTES.md:74",
+    "app/businesses/NOTES.md:169",
+    "app/businesses/NOTES.md:114"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "2a782155d544261dd6d9cfaffaca91d185a1431bb864e7449cbd31789c2f0ad2",
+   "targets": [
+    "app/businesses/NOTES.md:65",
+    "app/businesses/NOTES.md:248"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "bc5840e4c8281a92457436e2f23d60ed5d711110cc69b5dd50e6feae08d5b5d3",
+   "targets": [
+    "app/businesses/NOTES.md:67",
+    "app/businesses/NOTES.md:61",
+    "app/businesses/NOTES.md:62"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "30a9e2718ef0383f9ee5b55cdbe04dbc137b5bc53792615b1a6a05b86380a6fc",
+   "targets": [
+    "app/businesses/NOTES.md:283"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "78b07343c462929c182c2c5d7d7df387e6c7e83b7d711b5de080957bea6478c2",
+   "targets": [
+    "app/businesses/NOTES.md:37",
+    "app/businesses/NOTES.md:44"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "dc536b31dedd03c496bebd37eecbbca99fbdedacc07ba7fb57d395181f75ca7d",
+   "targets": [
+    "app/businesses/NOTES.md:41",
+    "app/businesses/NOTES.md:44"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "449f7ada0ef875ec3a62a3a43e1a523f9f30665242a26c35acd075ecd5762fa9",
+   "targets": [
+    "app/businesses/NOTES.md:34",
+    "app/businesses/NOTES.md:107"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "ca6988ec7dcfeafe5e25ef89dd0e40e73a36bb9780fccd4fb5ce55ba66514942",
+   "targets": [
+    "app/businesses/NOTES.md:35",
+    "app/businesses/NOTES.md:44"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "7e958fc5466850d948b8208eea4a76e366819d3037352e2a14d0213fb603fd87",
+   "targets": [
+    "app/businesses/NOTES.md:42",
+    "app/businesses/NOTES.md:44"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "bc2ed93290f33f198cf760dc313c0275f80c4e43401c8327f633d8182caaad9a",
+   "targets": [
+    "app/businesses/NOTES.md:40",
+    "app/businesses/NOTES.md:44"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "fa2e30a3f7b29408c8342f1a223e94d64ccd0166fe12010a0ec2fa71c3b22940",
+   "targets": [
+    "app/businesses/NOTES.md:32",
+    "app/businesses/NOTES.md:30"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "a340269e92fc5a2cf9fc7e9f1ef08c6dcdd1e1863da3dc67979ab86b6718bcae",
+   "targets": [
+    "app/businesses/NOTES.md:46",
+    "app/businesses/NOTES.md:44"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "676aec7f961959d90ca133e077b880ad80adcea2375790a5524deb3107bf028e",
+   "targets": [
+    "app/businesses/NOTES.md:36",
+    "app/businesses/NOTES.md:354"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "6bcd4411725a8f13c8b5cb196c717258d8813eb7cce5ec9c046047fc0f45e6f4",
+   "targets": [
+    "app/businesses/NOTES.md:39",
+    "app/businesses/NOTES.md:202"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "58413ac210330e89f612beebd9f4c08edaf3f4c6867c548650e9290643c7e0ee",
+   "targets": [
+    "app/businesses/NOTES.md:45",
+    "app/businesses/NOTES.md:354"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "2f5ea96774156c9a3b2f93dff30693248e33a459335ff3fdb3df57fd94c19b0f",
+   "targets": [
+    "app/businesses/NOTES.md:43",
+    "app/businesses/NOTES.md:44"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "357e5c4bead71c1077cd54e2fb2179503a9bede9a2f75dfa62e86e66fd0a11c6",
+   "targets": [
+    "app/quotes/CLAUDE.md:4",
+    "app/businesses/NOTES.md:74",
+    "app/businesses/NOTES.md:217",
+    "app/businesses/NOTES.md:30",
+    "app/businesses/CLAUDE.md:31"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "1ce0e8c850efcc362eef2bf4394723e0e84cd967ae6a6520c8189af4346913d3",
+   "targets": [
+    "app/businesses/NOTES.md:230"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "711209b99532809125ec721b65f5f155dad555285a08dc761dd6a52620e840e9",
+   "targets": [
+    "app/businesses/NOTES.md:284",
+    "app/businesses/NOTES.md:46"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "9ccf4a58a2a913bc207808b3a5af7c3a540c6f04e93caeaecfc3a5e98f71a120",
+   "targets": [
+    "app/businesses/NOTES.md:284",
+    "app/businesses/NOTES.md:72"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "7c0684d66fc4b6ddcec63b614538e4d07a9b0709abe1a349e8ff4657c378812d",
+   "targets": [
+    "app/businesses/NOTES.md:264"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "08ab4491da1aa8b3e7841b34a90f740ed6b2e1f42210f6986e8bebf3183ca07f",
+   "targets": [
+    "app/businesses/NOTES.md:66",
+    "app/businesses/NOTES.md:160",
+    "app/businesses/NOTES.md:251",
+    "app/businesses/NOTES.md:67",
+    "app/businesses/NOTES.md:249"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "750efddd2a132a2f193ec5f30f8bfedac8932031b29d82bcdb450e926ed84e73",
+   "targets": [
+    "app/businesses/NOTES.md:246"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "3166c7bc50e4bb05565cc62800db4855d8ddddb6eb5b3efffbd602648f9c876f",
+   "targets": [
+    "app/businesses/NOTES.md:164"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "cd0f5b70daec827f676b838c364be4ba060db8548a25e9eabe3b26a1fdd9c1b3",
+   "targets": [
+    "app/businesses/NOTES.md:275"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "a4f7693188d9c878b2a11322086c34bfcc1c5b6a452e7a374a6f661251a65900",
+   "targets": [
+    "app/businesses/NOTES.md:231"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "4b9b62880fdb6087f5d537abaae08a9a56593313ca645e6151f2ea4c10cde70e",
+   "targets": [
+    "app/businesses/NOTES.md:292"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "475d39f849e14b8267fb3c8bf84f0b011deb14fb1c351a5d5e53564bc5444ba7",
+   "targets": [
+    "app/businesses/NOTES.md:207"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "58cee5fb2c394e54feb6596555c123107bfb4cd44feb305d18c72881cda78fbe",
+   "targets": [
+    "app/businesses/NOTES.md:208"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "bc10bddb9dbb759ea0adb88bca87249c4477a0de37549ad0f179c846e11d296c",
+   "targets": [
+    "app/businesses/NOTES.md:276"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "1f4d84118f78ec52bc3d0725c31c44bdb1bc341818fd4584eba7129aecb7e136",
+   "targets": [
+    "app/businesses/NOTES.md:289"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "f270f5a24fd9815847a54921b817921529b4f6fed37ed1b50fc624ec82f770da",
+   "targets": [
+    "app/businesses/NOTES.md:211"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "47b06978a860759fc76f6fc5a0d54ce2d5f01851f8e68c774ba5c67899e666f8",
+   "targets": [
+    "app/businesses/NOTES.md:291"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "f9660b6e1cbb2b69409797fad2ddc0fc29bcaa63f9f563ff2600a25f0f99d61f",
+   "targets": [
+    "app/businesses/NOTES.md:259"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "bb2237522e2077b8c4f6dfe352f1ce7eb4aa70ea56b48c42f3c1003b6dafb38b",
+   "targets": [
+    "app/businesses/NOTES.md:290"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "1b3f7116ae976fc3ec9f8f7391bea68c99e43b11dec878489a97e159ced0225f",
+   "targets": [
+    "app/businesses/NOTES.md:171"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "390d48878a3162e5e542b4d4b1464dd91de35bb20ec2c9182e85bf5d2a6c86c7",
+   "targets": [
+    "app/businesses/NOTES.md:209"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "e51ad1e99fddab62a1022726055007b8206bffe10270f08888c7aab1e90dbc4b",
+   "targets": [
+    "app/businesses/NOTES.md:293"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "14ee003b37d27fcaa6cb1e2e5d8a3e879251bf6b676c7baca19d4af7e745f500",
+   "targets": [
+    "app/businesses/NOTES.md:294"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "f77238b5db7edfdb3faae4c2fc9c2ee4cac2860c051d4ca9e077e76eec949b91",
+   "targets": [
+    "app/businesses/NOTES.md:210"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "82c29ccd7f575c2b25a59b0e9fb9360ac85c76dd85f8736852b64e7e0391a5b4",
+   "targets": [
+    "app/businesses/NOTES.md:173"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "de51577ae09a7442cc9ff6561f473cd3e1948f94cfda8ddc617fdabe863a3769",
+   "targets": [
+    "app/businesses/NOTES.md:201"
+   ]
+  },
+  {
+   "path": "app/businesses/NOTES.md",
+   "sha256": "f8d7fcbce56b76c8d62a3d40deed4894f5246a37531d6254a3c1d1052e5a3298",
+   "targets": [
+    "app/businesses/NOTES.md:172"
+   ]
+  },
+  {
+   "path": "app/businesses/CLAUDE.md",
+   "sha256": "94acc7c06b6b08b36f4aaf24dddc7e0c18bc62f3f74e66c33a2328098045fe8e",
+   "targets": [
+    "app/businesses/CLAUDE.md:27",
+    "app/businesses/NOTES.md:124",
+    "app/businesses/NOTES.md:160"
+   ]
+  },
+  {
+   "path": "app/businesses/CLAUDE.md",
+   "sha256": "b02ae5282ba91ca2a67b3aeaf2edf6ea82851eaa609da6f87b7ef9485207b829",
+   "targets": [
+    "app/businesses/CLAUDE.md:37"
+   ]
+  },
+  {
+   "path": "app/businesses/CLAUDE.md",
+   "sha256": "ae3d99541b24275c7cd04e193e3c0457314b039dfb16e27c252015f66cdc4435",
+   "targets": [
+    "app/businesses/CLAUDE.md:4",
+    "app/businesses/NOTES.md:166"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "84dbe9a7598b1a6fbe6b2c0db7b037b3470bab07bea9aa524a6d7233c80476a1",
+   "targets": [
+    "app/quotes/CLAUDE.md:28",
+    "app/quotes/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "0417bac5434de6b114c25dbf73ca7d98c62716ef2d9d362021f9d6259321e621",
+   "targets": [
+    "app/quotes/NOTES.md:98",
+    "app/core/NOTES.md:60"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "ddff0e0188d408d754022645f123816c0e803a0833ae12bff0e0bd114ea0ff86",
+   "targets": [
+    "app/quotes/NOTES.md:254",
+    "app/quotes/NOTES.md:275",
+    "app/quotes/NOTES.md:143"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "4de187a0f22f288e64b8029c01c4082a644ee0b91b9afccc0667017ff4da5a3f",
+   "targets": [
+    "app/quotes/NOTES.md:196",
+    "app/quotes/NOTES.md:188",
+    "app/quotes/CLAUDE.md:22",
+    "app/quotes/NOTES.md:72"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "5150f91085f9a13698cefa5ab691662b322d895a473cbc6ae94e6c15edea6c8c",
+   "targets": [
+    "app/quotes/NOTES.md:274",
+    "app/quotes/NOTES.md:133",
+    "app/quotes/NOTES.md:137",
+    "app/quotes/NOTES.md:134"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "a931aa9c34ab915a08bee641c9d95a9ef5b345e619abba2d098f8570d96768fb",
+   "targets": [
+    "app/quotes/NOTES.md:276",
+    "app/quotes/NOTES.md:91",
+    "app/quotes/NOTES.md:168",
+    "app/quotes/NOTES.md:66"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "5322d1ce594447d8b217527a53b8ed1fd70838da99d9f05cfccf67f7664b4de3",
+   "targets": [
+    "app/quotes/NOTES.md:174"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "192e45ab011307ceecb9cbef0847538cdd72475a3af87b709bb04d3e0ff82c13",
+   "targets": [
+    "app/quotes/NOTES.md:200"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "6fa2a7caa05a44a4fa00bb6cce7284fd8fd816dc94403f45638f9bd7f31745eb",
+   "targets": [
+    "app/quotes/NOTES.md:175"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "45bcb6118013cb25f2ee68f874fda91e7d64b91cf927b55fa40dd9ad446863a0",
+   "targets": [
+    "app/quotes/NOTES.md:178"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "7c0684d66fc4b6ddcec63b614538e4d07a9b0709abe1a349e8ff4657c378812d",
+   "targets": [
+    "app/quotes/NOTES.md:201"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "7c7d161777f33a3e888d3ba0280a62abc472b56b93dec6d332e0c26153f12feb",
+   "targets": [
+    "app/quotes/NOTES.md:25",
+    "app/quotes/NOTES.md:24"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "8a15cac19646e0c479216fb2bf04ef18817e78282224c9c5d89f49ccabf0763d",
+   "targets": [
+    "app/quotes/NOTES.md:22",
+    "app/quotes/NOTES.md:24"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "c36b0156e4a1dc679897d966edac539c97d709116382983b2cf4db69e37a49b4",
+   "targets": [
+    "app/quotes/NOTES.md:23",
+    "app/quotes/NOTES.md:201"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "f690fcb434e15a674033088804a42781acd7907af9a64384b8a195161d0da53e",
+   "targets": [
+    "app/quotes/NOTES.md:27",
+    "app/quotes/NOTES.md:24"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "1c6b0e2b2bb974ab79a4ac3f8f046c20d12e917d3a4459593afb805de66077a1",
+   "targets": [
+    "app/quotes/NOTES.md:26",
+    "app/quotes/NOTES.md:24"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "61e13a9b2ae33093eb8ca66d35092ae79f754e49354c301d5e3ab64545d6013f",
+   "targets": [
+    "app/quotes/NOTES.md:212",
+    "app/quotes/NOTES.md:24"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "2a08c9abec18ffd9dfa6aabab9febd355b0b280ed3815d5b2caaa5c57fb14148",
+   "targets": [
+    "app/quotes/NOTES.md:28",
+    "app/quotes/NOTES.md:24"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "172ce1be112070a7ed7ff688ee3314712ae2a42ffecee40b0c061f16e5ff5395",
+   "targets": [
+    "app/quotes/NOTES.md:162"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "7fff3df50a6da616032de45a5397d580434ea88c587d9f2d400730a87a27a0d0",
+   "targets": [
+    "app/quotes/NOTES.md:142"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "0855c9e0483a1144822b2965d676dfef1069889ae621e33aa3fa8e3c94695aad",
+   "targets": [
+    "app/quotes/NOTES.md:20",
+    "app/quotes/NOTES.md:56"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "cd0f5b70daec827f676b838c364be4ba060db8548a25e9eabe3b26a1fdd9c1b3",
+   "targets": [
+    "app/quotes/NOTES.md:203"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "768f45e9eb7f6a6ffb983d5a400ae49b6872e5d3131cdd33e4f6fd9794b8aeda",
+   "targets": [
+    "app/quotes/NOTES.md:21",
+    "app/quotes/CLAUDE.md:14"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "8b14ff5bee3152a9ba1caf7dd8523eccfab4a35bdacbd3c0617c88c04de1e47c",
+   "targets": [
+    "app/quotes/NOTES.md:177"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "a4f7693188d9c878b2a11322086c34bfcc1c5b6a452e7a374a6f661251a65900",
+   "targets": [
+    "app/quotes/NOTES.md:176"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "682209cf680087b215431fcbf16d7e85c5ffbf288fa0c3bfff967f6379a71e6f",
+   "targets": [
+    "app/quotes/NOTES.md:228"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "c166d6e87abb545627ae415f3fceceb41ca7bbc8b8247654e0d275bed2fa5766",
+   "targets": [
+    "app/quotes/NOTES.md:155"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "1677b2559b87b5f99a4e2941ef5d8765065ce8f3a5666ae6480145ce06d88f21",
+   "targets": [
+    "app/quotes/NOTES.md:161"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "37b1ffae54ef0a77745ae25ecb8511f726a142db72325541543c82402c328866",
+   "targets": [
+    "app/quotes/NOTES.md:173"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "1f4d84118f78ec52bc3d0725c31c44bdb1bc341818fd4584eba7129aecb7e136",
+   "targets": [
+    "app/quotes/NOTES.md:217"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "4e860da2231f2215c3ce082403b53974bf0fe19d0a75c6a1a8a23c691cdf5acc",
+   "targets": [
+    "app/quotes/NOTES.md:166"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "129d0a2bf9af5d9067f757974125d90a5115456b8f36b9ecbbfb000458733d91",
+   "targets": [
+    "app/quotes/NOTES.md:164"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "1b3f7116ae976fc3ec9f8f7391bea68c99e43b11dec878489a97e159ced0225f",
+   "targets": [
+    "app/quotes/NOTES.md:150"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "28999397d18c3aeb3131ca9702dd5dd0a35cc1ba5b9c755c0dd4f90532e7f06e",
+   "targets": [
+    "app/quotes/NOTES.md:79"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "6407b3156d07d47ba7809f37d7f5ae709a515ac8b4decd5a2e313fbeebc83c0f",
+   "targets": [
+    "app/quotes/NOTES.md:163"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "d6a93a962b6df13143cfa479750a950bfb9942e6145f0a2c80b1af176eae2839",
+   "targets": [
+    "app/quotes/NOTES.md:242"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "2069a1b832a17adba3e58541ce1da58126836a58a91aaf4e5261188113198503",
+   "targets": [
+    "app/quotes/NOTES.md:165"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "3bff49edec9f6560fbc2cfcb5079c7d2568c9b21d73762001ec2ec43380218b2",
+   "targets": [
+    "app/quotes/NOTES.md:211",
+    "app/quotes/NOTES.md:277",
+    "app/quotes/NOTES.md:222",
+    "app/quotes/NOTES.md:50"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "68dc0c64a85123dec269e07df568a68181e58e66c4de8c0c5cdb125dee630402",
+   "targets": [
+    "app/quotes/NOTES.md:216",
+    "app/quotes/NOTES.md:79"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "14ee003b37d27fcaa6cb1e2e5d8a3e879251bf6b676c7baca19d4af7e745f500",
+   "targets": [
+    "app/quotes/NOTES.md:231"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "8562ccf49259d843f2303d5da853b0192613afc10ea18623e4e6684f1cf5bea2",
+   "targets": [
+    "app/quotes/NOTES.md:202"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "df0a850561422adbe3bb2c9d1ba1e55f8b9f5556ea99eb392104dd052e6a65df",
+   "targets": [
+    "app/quotes/NOTES.md:230"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "fbe664ede72f1f619597d3748816a62518563d65a1773e10b7a1aff1d276739e",
+   "targets": [
+    "app/quotes/NOTES.md:229"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "82c29ccd7f575c2b25a59b0e9fb9360ac85c76dd85f8736852b64e7e0391a5b4",
+   "targets": [
+    "app/quotes/NOTES.md:156"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "3c456c183c0de28793779e2297be95e8548a07ac9c1d38417e5f002253a4d848",
+   "targets": [
+    "app/quotes/NOTES.md:87"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "66d87e41e9a0acd5d4ce170b0aa9b40487f40838a0598b9bfdb004ed65be8da4",
+   "targets": [
+    "app/quotes/NOTES.md:59",
+    "app/quotes/NOTES.md:157",
+    "app/quotes/NOTES.md:151"
+   ]
+  },
+  {
+   "path": "app/quotes/NOTES.md",
+   "sha256": "99697ee9e5aea0042aac23f7f1ff2d1a2a9f6217674fbdec37baabcd40c5961b",
+   "targets": [
+    "app/quotes/NOTES.md:167"
+   ]
+  },
+  {
+   "path": "app/quotes/CLAUDE.md",
+   "sha256": "7512baeb02277b10534113392223b3cf8137a52b9ff8b7ba53f93b92688e94d0",
+   "targets": [
+    "app/quotes/CLAUDE.md:24"
+   ]
+  },
+  {
+   "path": "app/quotes/CLAUDE.md",
+   "sha256": "fe135b7a879bf59674003fe27a52e3e8e4f306efb1f319e2c430aa92ffb6bdcf",
+   "targets": [
+    "app/quotes/CLAUDE.md:28"
+   ]
+  },
+  {
+   "path": "app/quotes/CLAUDE.md",
+   "sha256": "ba36e19af802b791df0e2942edd736b3d6c46a2f4452957b07a6408fadd3529c",
+   "targets": [
+    "app/quotes/CLAUDE.md:4",
+    "app/quotes/NOTES.md:131",
+    "app/quotes/NOTES.md:130"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "d8c0b3c00e02d7accc396aa4d8faae1b3a9cb1a01f81d1690b9cb82654123a4b",
+   "targets": [
+    "app/messaging/CLAUDE.md:48",
+    "app/messaging/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "bc3d14f46eb9e95bc61afed8d06b4db7a1974aa0244efea68777e7dc95dc63e0",
+   "targets": [
+    "app/messaging/NOTES.md:147",
+    "app/core/NOTES.md:60",
+    "app/recovery/NOTES.md:21",
+    "app/portals/NOTES.md:176"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "dce825e8767ec83483bd83dfa41fb72b07be73d4fec6797fd8e4a677b13c6308",
+   "targets": [
+    "app/messaging/NOTES.md:291",
+    "app/messaging/CLAUDE.md:7"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "3711bfcce912a383cceefb7b6db32a004261579a1656bdc3e5f099b790418219",
+   "targets": [
+    "app/messaging/NOTES.md:300",
+    "app/messaging/CLAUDE.md:26"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "47de7fc1e9b256f34d148adae0e2154b33f97a82483483f2bfdbe5ef82584d2b",
+   "targets": [
+    "app/messaging/NOTES.md:301",
+    "app/messaging/CLAUDE.md:27"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "2914660232d28cb0070c27a016e36c51b2703df9599ab316c8ad5bb57a97cec0",
+   "targets": [
+    "app/messaging/CLAUDE.md:12",
+    "app/messaging/CLAUDE.md:12"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "3b84d10323165def0b78be41ab7fb4b4ceb1c6dbb2b8533f5705159287a0b562",
+   "targets": [
+    "app/messaging/NOTES.md:294",
+    "app/messaging/CLAUDE.md:14"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "2612eadda52e77545b03697dd40d9ecf7197b64be0e988183703c1128a6680f6",
+   "targets": [
+    "app/messaging/NOTES.md:216"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "74d0e07784215fe5e996ab78355eb95d138a3565fd634c9218754198b7cb358a",
+   "targets": [
+    "app/messaging/NOTES.md:31"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "b4a67eaed8dd898d6800ea45d52a96780b03a7b6269a1c8d2fbc97f40f772bba",
+   "targets": [
+    "app/messaging/CLAUDE.md:48"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "87014cc4e056451fe8c3fd24929e25fd9a1d8cf0e52cd0c393f950348796f4be",
+   "targets": [
+    "app/messaging/CLAUDE.md:48"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "474ac594018e98cf7b0817cfe65eddf1d1a3624963422e2e633ca6243f57e8bd",
+   "targets": [
+    "app/messaging/NOTES.md:106",
+    "app/messaging/NOTES.md:2",
+    "app/messaging/NOTES.md:189",
+    "app/messaging/NOTES.md:163",
+    "app/messaging/NOTES.md:177"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "7b226d9baa66b7128ac9a5db664d730f245fd71e7e0677d83249c9659c30d643",
+   "targets": [
+    "app/messaging/NOTES.md:171",
+    "app/messaging/NOTES.md:34",
+    "app/messaging/NOTES.md:3",
+    "app/messaging/NOTES.md:136",
+    "app/messaging/NOTES.md:84",
+    "app/messaging/NOTES.md:35"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "48dde3d0abbf076dd62d63303e4d63689bf357a34d1456ae11dce0c401f1894d",
+   "targets": [
+    "app/messaging/NOTES.md:187"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "5322d1ce594447d8b217527a53b8ed1fd70838da99d9f05cfccf67f7664b4de3",
+   "targets": [
+    "app/messaging/NOTES.md:179"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "35689a39242d7b2f51fd6f18950d2920cf5a6a32950c2cff9cfeec4051d6fdf8",
+   "targets": [
+    "app/messaging/NOTES.md:157"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "182a163018de89bb44bb466c173745d1bc957f8af41442c5bc3397a38c2567af",
+   "targets": [
+    "app/messaging/NOTES.md:229"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "88e4245e9fc1b226f692d6d2fc2a31b3cd38ae9aebb53a276d4275f9031f5193",
+   "targets": [
+    "app/messaging/NOTES.md:162"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "750efddd2a132a2f193ec5f30f8bfedac8932031b29d82bcdb450e926ed84e73",
+   "targets": [
+    "app/messaging/NOTES.md:188"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "6d6e3eb05c5cd8982def9ffc610c11f95495aa2f35d686ba971160732dce5f57",
+   "targets": [
+    "app/messaging/NOTES.md:161"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "cd0f5b70daec827f676b838c364be4ba060db8548a25e9eabe3b26a1fdd9c1b3",
+   "targets": [
+    "app/messaging/NOTES.md:199"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "63efaa26e37e198dc9636ae7b0c1e51b0f4df18efde1e2f61a9569671ff30228",
+   "targets": [
+    "app/messaging/NOTES.md:219"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "342dfd69c7c621c017e6a2c59bf0770dca3e2e2db4b11421240f34a28622a912",
+   "targets": [
+    "app/messaging/NOTES.md:155"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "5a0c7fe4ecc754515e399326c707ff7a05f9da1de8cbaaf988530b1f99259269",
+   "targets": [
+    "app/messaging/NOTES.md:212"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "e3e14e6857e9eef8df4aa597b9c39259b0f96bdd10a8aacb1772b4dca8b97f26",
+   "targets": [
+    "app/messaging/NOTES.md:159"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "5ff61a7f56135500c934190884511bdca9b95ee23177fcd8f11e65954f76d8af",
+   "targets": [
+    "app/messaging/NOTES.md:216"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "4329e5c3201e05e183aa6bf19eefad369564e228caa367c87da5b047e8b85cf5",
+   "targets": [
+    "app/messaging/NOTES.md:160"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "d7f672f5e6a2d52c3f93b128d78e0a1b3928ad0c9efe14ae54936c0f67240a97",
+   "targets": [
+    "app/messaging/NOTES.md:158"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "c166d6e87abb545627ae415f3fceceb41ca7bbc8b8247654e0d275bed2fa5766",
+   "targets": [
+    "app/messaging/NOTES.md:148"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "1677b2559b87b5f99a4e2941ef5d8765065ce8f3a5666ae6480145ce06d88f21",
+   "targets": [
+    "app/messaging/NOTES.md:156"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "8f958a5a43972688e984568a33e91cf1b45a90c6a96fc240c60901f1ffc9c74d",
+   "targets": [
+    "app/messaging/NOTES.md:149"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "bb2237522e2077b8c4f6dfe352f1ce7eb4aa70ea56b48c42f3c1003b6dafb38b",
+   "targets": [
+    "app/messaging/NOTES.md:217"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "e51ad1e99fddab62a1022726055007b8206bffe10270f08888c7aab1e90dbc4b",
+   "targets": [
+    "app/messaging/NOTES.md:218"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "8562ccf49259d843f2303d5da853b0192613afc10ea18623e4e6684f1cf5bea2",
+   "targets": [
+    "app/messaging/NOTES.md:197"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "9b56761fab0ec2d2f3e84e53477d1e0c004eb9547382261c683ceba31689c518",
+   "targets": [
+    "app/privacy/NOTES.md:149",
+    "app/messaging/NOTES.md:265",
+    "app/messaging/NOTES.md:264"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "7aac350bbb12a71803a521e128b5bb7cec703cb47320fc67ab4865cf521b0b1d",
+   "targets": [
+    "app/messaging/NOTES.md:269",
+    "app/messaging/NOTES.md:312"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "45cf597c980d87c772415fea30870875e8d65eefc96bbba67e818dee96f32a17",
+   "targets": [
+    "app/messaging/NOTES.md:180"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "fd180fd0eaf9e396b64c2bde5192b29121e35478881a96d2e4d914fe9acb03d5",
+   "targets": [
+    "app/messaging/NOTES.md:23",
+    "app/messaging/NOTES.md:332"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "e5d76bf77797cbec3787764d13703a928a339867803153b5dc1e146f6e7afd79",
+   "targets": [
+    "app/messaging/NOTES.md:24",
+    "app/messaging/NOTES.md:22"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "4d2405dc7bea96d27ebb0da2a520bc80ddb3318e0dde446aa2104646fb5380fc",
+   "targets": [
+    "app/messaging/NOTES.md:27"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "19452ff628660f4c0efbc4a0190f37136e6770a5ffba39530610b8bfb4d6eb08",
+   "targets": [
+    "app/messaging/NOTES.md:26",
+    "app/messaging/NOTES.md:177"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "1c2d974e0ff6ff01e7e0d756d425f239eabca7faaba01196a225a0733bdf1a74",
+   "targets": [
+    "app/messaging/NOTES.md:25",
+    "app/messaging/NOTES.md:27"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "3d88220a678ae7b3d43891b8c0cc032eac62a5825df0689420cde096576236d9",
+   "targets": [
+    "app/messaging/NOTES.md:198"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "bd1caacee5e0991a2f50a2f5401f18cba0c26642f199268188ca17785300d2d7",
+   "targets": [
+    "app/messaging/NOTES.md:57",
+    "app/messaging/NOTES.md:58"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "cff41c5f6dad9ccf979bd6f2ab1befe025e5501f5d915750431bf226ea3d14f1",
+   "targets": [
+    "app/messaging/NOTES.md:59",
+    "app/messaging/NOTES.md:54",
+    "app/messaging/NOTES.md:255"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "1c40df51625c39df04716f475fdd0d494caffeccfa77c2c8e00497c41b5c4ed5",
+   "targets": [
+    "app/messaging/NOTES.md:62",
+    "app/messaging/NOTES.md:58",
+    "app/messaging/NOTES.md:119"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "8b70c1aa4ca5de7f4575faaefd21894d9813cc297660b0e460d27993c1bc275f",
+   "targets": [
+    "app/messaging/NOTES.md:63",
+    "app/messaging/NOTES.md:58",
+    "app/messaging/NOTES.md:119"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "e7b7261177e9c3cea04e766adb78664a8e2998592f67651ad8c6c0c9d830d781",
+   "targets": [
+    "app/messaging/NOTES.md:66",
+    "app/messaging/NOTES.md:58",
+    "app/messaging/NOTES.md:56"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "6143913d8bfa12b235dbc2c7835c297cbbabff0c93a4c15d7df39364e63789c2",
+   "targets": [
+    "app/messaging/NOTES.md:60",
+    "app/messaging/NOTES.md:56",
+    "app/messaging/NOTES.md:54"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "955f97f13f6b88a50a167e6b1b37763f2fe0ad767fe32c6432f9064a2c50eb24",
+   "targets": [
+    "app/messaging/NOTES.md:61",
+    "app/messaging/NOTES.md:58",
+    "app/messaging/NOTES.md:57"
+   ]
+  },
+  {
+   "path": "app/messaging/NOTES.md",
+   "sha256": "44bb69218591e0964b9ea558c01c4062a6dbc26ce3b79a74989ccc8f60c863d9",
+   "targets": [
+    "app/messaging/NOTES.md:196"
+   ]
+  },
+  {
+   "path": "app/messaging/CLAUDE.md",
+   "sha256": "604f5b095be1ffa436e4e158f6e729f6fd9c6e0b73554d33f91163396c10ac5d",
+   "targets": [
+    "app/messaging/CLAUDE.md:48"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "f17acf158f62921627f8c85fb902b08af9ce23d040a8f78c4178401d6ff0ea87",
+   "targets": [
+    "app/calls/CLAUDE.md:30",
+    "app/calls/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "090b35d69084278c53a1128f57de2a45deb00170190317f67b4cec1833ee941e",
+   "targets": [
+    "app/picks/NOTES.md:121"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "08141d4c4c5de5392caaf81ad17526bbedce49a8ecca2e636e526e5b78d55e08",
+   "targets": [
+    "app/calls/NOTES.md:23"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "b164b6ff12fe8160471701b44c9862f220b74bdcb74ed0282bbc8498065dab24",
+   "targets": [
+    "app/calls/NOTES.md:90",
+    "app/calls/NOTES.md:93",
+    "app/calls/NOTES.md:2",
+    "app/calls/NOTES.md:26",
+    "app/calls/NOTES.md:35"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "a5b628816445a7f396bd829b04cc20a779f0cd6c6f9bf8750bde323cf1424d0b",
+   "targets": [
+    "app/calls/NOTES.md:165",
+    "app/calls/NOTES.md:164",
+    "app/calls/NOTES.md:98",
+    "app/calls/CLAUDE.md:22"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "094c49bf9360e28d55f38d12c7ef9fe08bf09053950f68530d81c28da14db0c7",
+   "targets": [
+    "app/calls/NOTES.md:160",
+    "app/calls/NOTES.md:159"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "536715bbd49a6ab0a077f54b47c5067bf7bd8e24fc9f23cfcb111b18eebe27bd",
+   "targets": [
+    "app/calls/NOTES.md:163",
+    "app/calls/NOTES.md:162",
+    "app/calls/NOTES.md:58"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "48dde3d0abbf076dd62d63303e4d63689bf357a34d1456ae11dce0c401f1894d",
+   "targets": [
+    "app/calls/NOTES.md:105"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "32be1a05bc3c09c8f8de7bec561b31475d27dacdd7096c5f154c8385097427a5",
+   "targets": [
+    "app/calls/NOTES.md:104"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "8e17e2a566ab1135c83e5fd7feea9dc18f7741919215ee646460cf7a4a937e15",
+   "targets": [
+    "app/calls/NOTES.md:107"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "88e4245e9fc1b226f692d6d2fc2a31b3cd38ae9aebb53a276d4275f9031f5193",
+   "targets": [
+    "app/calls/NOTES.md:97"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "1550719d5a92a9a13d86b0d41b936b70465d565ebf331dc309ceb477c904999b",
+   "targets": [
+    "app/calls/NOTES.md:102"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "5208362ec4f0bb877fc17053d4d027c807cbd828fdf60f4ed9e866d10a4e9b66",
+   "targets": [
+    "app/calls/NOTES.md:103"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "9e93fa78ebfda999319bb8ce7421f6110971e1c40f454b69f8c36dfc74e73c7b",
+   "targets": [
+    "app/calls/NOTES.md:122",
+    "app/calls/NOTES.md:121",
+    "app/calls/NOTES.md:148"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "e7724e86142bd19e5e1520fa4ec9b48567078a8daa64ddf706818007ee3df23b",
+   "targets": [
+    "app/calls/NOTES.md:130"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "4329e5c3201e05e183aa6bf19eefad369564e228caa367c87da5b047e8b85cf5",
+   "targets": [
+    "app/calls/NOTES.md:89"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "e09a225eb26939251c33dee151102e501924857e626889bbc971e58217a14fed",
+   "targets": [
+    "app/calls/NOTES.md:106"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "34d1b92758d7b1aeff809068824bce8acb866ee4368d6f855594b708fe4b89b8",
+   "targets": [
+    "app/calls/NOTES.md:131"
+   ]
+  },
+  {
+   "path": "app/calls/NOTES.md",
+   "sha256": "729e4525c5ccbe35c14bd580870da833f92068a066a921db269147881f7eb49e",
+   "targets": [
+    "app/calls/NOTES.md:3",
+    "app/calls/NOTES.md:161"
+   ]
+  },
+  {
+   "path": "app/calls/CLAUDE.md",
+   "sha256": "34b1cd932988eb72fc0f7b1cdac6d9fd2c468182c5cabb6843e1d713d340de66",
+   "targets": [
+    "app/calls/CLAUDE.md:30"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "d33f9b4a0e64989f76b0cfa9c176e8b49ef57bdfeca3f95190fe6e404355c693",
+   "targets": [
+    "app/privacy/CLAUDE.md:40",
+    "app/privacy/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "1b84d97d2b9ab2110fe28d07358d73f1a54ce77d4ae445abf1b711c2e0671c6c",
+   "targets": [
+    "app/privacy/CLAUDE.md:28",
+    "app/core/NOTES.md:60",
+    "app/recovery/NOTES.md:21"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "ed309dc87e920def11448fa6f57558dd61cdee4e3f45112ef28263259c0c5b4a",
+   "targets": [
+    "app/privacy/NOTES.md:73"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "99000f42966cf10f1ecf2e3ea6591ddaf04c3d448d743737896b5876ec60d49d",
+   "targets": [
+    "app/privacy/NOTES.md:114"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "6d8fde02b8aa07bfa3ba3c45abc73c08b9bd12b0aa7ca439465ee3e1a01d4b9a",
+   "targets": [
+    "app/privacy/NOTES.md:96"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "71d0fd0af8568abfa0c8adc66b81ced720e9a9fe73f1ad7917748592428918e1",
+   "targets": [
+    "app/privacy/NOTES.md:135"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "37b1ffae54ef0a77745ae25ecb8511f726a142db72325541543c82402c328866",
+   "targets": [
+    "app/privacy/NOTES.md:115"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "f079c8e3f35d8a12d33d79121e8703cf947cb3231ae3d985aa3ce782cbd98736",
+   "targets": [
+    "app/privacy/NOTES.md:137"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "28c9b69168470d40a2697eaf4e0bc740372c8be414cbdecd1cbc077e6f678987",
+   "targets": [
+    "app/privacy/NOTES.md:127"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "a359b56b1bee1bd276b47846294b96c6ac721f4efa058ff8890af94623d90003",
+   "targets": [
+    "app/privacy/NOTES.md:171",
+    "app/ops/CLAUDE.md:19"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "addd58f0b789b1c0b8a06087572695eaa423384c5dbcde136ecf0424569ab1bc",
+   "targets": [
+    "app/privacy/NOTES.md:136"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "8eb2ddbde8083fca39d65af7bba3ad8028e8525ec0649784566e52a0dc79602b",
+   "targets": [
+    "app/privacy/NOTES.md:126"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "b243c54adfac4f1c6325f9269a8f152bd0c8c8f9beb27d814bd4def6628d77ed",
+   "targets": [
+    "app/privacy/NOTES.md:105"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "448f9df2cfd375ea966a70f63f8d5bd4a061d1926edd63ba1b69d926056719ab",
+   "targets": [
+    "app/privacy/NOTES.md:73",
+    "app/privacy/CLAUDE.md:24"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "98408839cd070e8ed468a0b4a13de486b657a05579cc463f8c5c9e16fbd51b8a",
+   "targets": [
+    "app/privacy/NOTES.md:149"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "caa1c5071f3d76cd59dedc556fa1f1582af24cc7d99cb8fe07710ae0a073b965",
+   "targets": [
+    "app/privacy/NOTES.md:73"
+   ]
+  },
+  {
+   "path": "app/privacy/NOTES.md",
+   "sha256": "f8d7fcbce56b76c8d62a3d40deed4894f5246a37531d6254a3c1d1052e5a3298",
+   "targets": [
+    "app/privacy/NOTES.md:95"
+   ]
+  },
+  {
+   "path": "app/privacy/CLAUDE.md",
+   "sha256": "32db8e68f2f330ccd16c398cc613ec4fee1d179c441fe53679032614bb313b2b",
+   "targets": [
+    "app/privacy/CLAUDE.md:40"
+   ]
+  },
+  {
+   "path": "app/privacy/CLAUDE.md",
+   "sha256": "fff2406290d3dbb2a26dcb805d75fa2ea938700149fb448ee91d4188dbaf2dd1",
+   "targets": [
+    "app/privacy/CLAUDE.md:4"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "03673153f676b74fd4d24224f1159bfa6eb07603977e1ea0540098e3867e3f80",
+   "targets": [
+    "app/jobs/CLAUDE.md:30",
+    "app/jobs/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "d08442217ba8c0f2a26de32d553a03f2191ea6dade9262791ebd92edf45490cd",
+   "targets": [
+    "app/jobs/NOTES.md:62",
+    "app/ops/NOTES.md:27",
+    "app/core/NOTES.md:60"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "fa771867b6366730c74ae236d7ec9a963057826f846e0f5b8968c879c3843c4a",
+   "targets": [
+    "app/jobs/NOTES.md:60",
+    "app/ops/NOTES.md:28"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "d1ceba791aae77d36e918d3c1149383477084aef62571c8cc38255858702ea4d",
+   "targets": [
+    "app/jobs/NOTES.md:6",
+    "app/jobs/NOTES.md:106",
+    "app/jobs/NOTES.md:2",
+    "app/jobs/NOTES.md:7"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "8ff56677db5cb140502fc7e381457d7ff70a6990ebb7505da7fa2255e2fbe553",
+   "targets": [
+    "app/jobs/NOTES.md:114",
+    "app/jobs/NOTES.md:3",
+    "app/jobs/NOTES.md:74"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "ee3731f5082114298c5b31030b20e6dbdf6ed854e09a56895710cad0883e58f4",
+   "targets": [
+    "app/jobs/NOTES.md:83"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "ab4c756de375a4de287787881d2cd68f14fa84da03514a54cc7c81db4dd59887",
+   "targets": [
+    "app/jobs/NOTES.md:79"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "e3e14e6857e9eef8df4aa597b9c39259b0f96bdd10a8aacb1772b4dca8b97f26",
+   "targets": [
+    "app/jobs/NOTES.md:93"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "4329e5c3201e05e183aa6bf19eefad369564e228caa367c87da5b047e8b85cf5",
+   "targets": [
+    "app/jobs/NOTES.md:94"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "a42dfee0d40b5d98cab8b9d7354fb4687611b2dcb312036104d7869eebd88b19",
+   "targets": [
+    "app/jobs/NOTES.md:130"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "c166d6e87abb545627ae415f3fceceb41ca7bbc8b8247654e0d275bed2fa5766",
+   "targets": [
+    "app/jobs/NOTES.md:85"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "458ecb362e4636310246bbf0439b49d892e2d4c3f9af093cae889dd67b906764",
+   "targets": [
+    "app/jobs/NOTES.md:129"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "51aa47d911c55c9cb4889f70010a14a5f04037670ad0f86758e3cd8bb5bb299d",
+   "targets": [
+    "app/jobs/NOTES.md:122"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "8f958a5a43972688e984568a33e91cf1b45a90c6a96fc240c60901f1ffc9c74d",
+   "targets": [
+    "app/jobs/NOTES.md:86"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "e48789235d0a671a9456f109fa545ec269f20129c4df3b422459aed29b862ee8",
+   "targets": [
+    "app/jobs/NOTES.md:87"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "2be025e92290f6f1fb10a2a1d57e3a15bec46db6a8950c66f001a364c6093cce",
+   "targets": [
+    "app/jobs/NOTES.md:84"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "6407b3156d07d47ba7809f37d7f5ae709a515ac8b4decd5a2e313fbeebc83c0f",
+   "targets": [
+    "app/jobs/NOTES.md:88"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "848ac29a0a7a93af9f083fa7e4161e709a900c615af28533c2bfddfee878b6c5",
+   "targets": [
+    "app/jobs/NOTES.md:128"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "68ff0d254c1a875c2d4646840d430e6bbe59d9ff2bf8643faa53056e3b814200",
+   "targets": [
+    "app/jobs/NOTES.md:123"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "fbe664ede72f1f619597d3748816a62518563d65a1773e10b7a1aff1d276739e",
+   "targets": [
+    "app/jobs/NOTES.md:131"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "f77238b5db7edfdb3faae4c2fc9c2ee4cac2860c051d4ca9e077e76eec949b91",
+   "targets": [
+    "app/jobs/NOTES.md:98"
+   ]
+  },
+  {
+   "path": "app/jobs/NOTES.md",
+   "sha256": "7b60ac37a56623dcb265f975a91335f5cd7ee44ab386a6518fc4dbb086afda86",
+   "targets": [
+    "app/jobs/NOTES.md:121"
+   ]
+  },
+  {
+   "path": "app/jobs/CLAUDE.md",
+   "sha256": "b34b667ef5162f6f00d9b7cbfd1fe72b38e98dd20f5f2316092072c32c1fcf89",
+   "targets": [
+    "app/jobs/CLAUDE.md:30"
+   ]
+  },
+  {
+   "path": "app/jobs/CLAUDE.md",
+   "sha256": "26914f90298ab20a2128a7b8a6ff675c90fed84a823684ca8af22168469497f6",
+   "targets": [
+    "app/jobs/CLAUDE.md:4"
+   ]
+  },
+  {
+   "path": "app/licensing/NOTES.md",
+   "sha256": "33f9aace4c59a687a298140722955d73d75e37e7a3c243b2450cc6af17328a57",
+   "targets": [
+    "app/licensing/CLAUDE.md:31",
+    "app/licensing/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/licensing/NOTES.md",
+   "sha256": "fb93861a581921dd1534dcf77f823dd17e90fe93cb351b411faf7fd3e5de0f39",
+   "targets": [
+    "app/licensing/NOTES.md:10",
+    "app/licensing/NOTES.md:11",
+    "app/licensing/NOTES.md:5",
+    "app/licensing/NOTES.md:68",
+    "app/licensing/NOTES.md:41",
+    "app/licensing/NOTES.md:110"
+   ]
+  },
+  {
+   "path": "app/licensing/NOTES.md",
+   "sha256": "65583a1cdfd1094406178d43c6fd13fb48ae19e651f0a140a51b41636099e1fa",
+   "targets": [
+    "app/licensing/NOTES.md:140",
+    "app/licensing/NOTES.md:169"
+   ]
+  },
+  {
+   "path": "app/licensing/NOTES.md",
+   "sha256": "182f03f7608a7ffa81d5ce0dfa0f75edff328bf421ba1e11caa5940138947194",
+   "targets": [
+    "app/licensing/NOTES.md:124"
+   ]
+  },
+  {
+   "path": "app/licensing/NOTES.md",
+   "sha256": "fef946ef0a3b3c46f64513811104eeff92b7b65ddfd3523dd2dc2136433d1abf",
+   "targets": [
+    "app/licensing/NOTES.md:141"
+   ]
+  },
+  {
+   "path": "app/licensing/NOTES.md",
+   "sha256": "3166c7bc50e4bb05565cc62800db4855d8ddddb6eb5b3efffbd602648f9c876f",
+   "targets": [
+    "app/licensing/NOTES.md:120"
+   ]
+  },
+  {
+   "path": "app/licensing/NOTES.md",
+   "sha256": "aa0bd71eccc84c69be4524fd5a2e7f3bd6e97ee4dbd4130d27467c7a6c24a8a9",
+   "targets": [
+    "app/licensing/NOTES.md:130",
+    "app/licensing/NOTES.md:135"
+   ]
+  },
+  {
+   "path": "app/licensing/NOTES.md",
+   "sha256": "375f9cfe94b04d08c88cf10464f6409c1ccbe54ff2b29262ca3bbbaec0bd544d",
+   "targets": [
+    "app/licensing/NOTES.md:41"
+   ]
+  },
+  {
+   "path": "app/licensing/NOTES.md",
+   "sha256": "56849cb1d3a2abe253d1335320a067101806b19b4dc9ad7b330486e675cd5cfb",
+   "targets": [
+    "app/licensing/NOTES.md:101"
+   ]
+  },
+  {
+   "path": "app/licensing/NOTES.md",
+   "sha256": "bb2237522e2077b8c4f6dfe352f1ce7eb4aa70ea56b48c42f3c1003b6dafb38b",
+   "targets": [
+    "app/licensing/NOTES.md:142"
+   ]
+  },
+  {
+   "path": "app/licensing/NOTES.md",
+   "sha256": "2be025e92290f6f1fb10a2a1d57e3a15bec46db6a8950c66f001a364c6093cce",
+   "targets": [
+    "app/licensing/NOTES.md:121"
+   ]
+  },
+  {
+   "path": "app/licensing/NOTES.md",
+   "sha256": "1b3f7116ae976fc3ec9f8f7391bea68c99e43b11dec878489a97e159ced0225f",
+   "targets": [
+    "app/licensing/NOTES.md:122"
+   ]
+  },
+  {
+   "path": "app/licensing/NOTES.md",
+   "sha256": "390d48878a3162e5e542b4d4b1464dd91de35bb20ec2c9182e85bf5d2a6c86c7",
+   "targets": [
+    "app/licensing/NOTES.md:123"
+   ]
+  },
+  {
+   "path": "app/licensing/CLAUDE.md",
+   "sha256": "4202521f50002187c98854a38175549c83a3ec261ec5e9647ed55f56215e57bd",
+   "targets": [
+    "app/licensing/CLAUDE.md:31"
+   ]
+  },
+  {
+   "path": "app/licensing/CLAUDE.md",
+   "sha256": "dc5039c6296051d60ba0b82fa3594b43afb10dfbd9403e2f66f6566fafc53704",
+   "targets": [
+    "app/licensing/CLAUDE.md:4",
+    "app/licensing/NOTES.md:87"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "27a69ddca8a8150377a16414dd515917d81dd492e5a9c5903c95303cbe8192c3",
+   "targets": [
+    "app/core/CLAUDE.md:34",
+    "app/core/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "7ec4b72720efdf85f2fecece343552c2b5a8c98565525a15438e002dbcd14a6e",
+   "targets": [
+    "CLAUDE.md:41",
+    "app/core/NOTES.md:57",
+    "app/messaging/NOTES.md:115"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "16923643b2ebb6142f9fff799d5f415efda3bc435e0593718bf179f54b00ac4b",
+   "targets": [
+    "app/core/NOTES.md:74"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "16b3d993cd698f38d7cbc7da1474970975479f2d3e9b9a2d44d27f8df7249665",
+   "targets": [
+    "app/core/NOTES.md:125",
+    "app/core/NOTES.md:2"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "ab4c756de375a4de287787881d2cd68f14fa84da03514a54cc7c81db4dd59887",
+   "targets": [
+    "app/core/NOTES.md:82"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "cd0f5b70daec827f676b838c364be4ba060db8548a25e9eabe3b26a1fdd9c1b3",
+   "targets": [
+    "app/core/NOTES.md:99"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "c75a29523f600666db381b2476a5359c1aec99a7595b70af9c19daacb1660824",
+   "targets": [
+    "app/core/NOTES.md:91"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "47b06978a860759fc76f6fc5a0d54ce2d5f01851f8e68c774ba5c67899e666f8",
+   "targets": [
+    "app/core/NOTES.md:101"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "b4a57a876a40fdcc0c8c0e1447a7d91ef04264c24557cc6ee6b6ad522adfe09b",
+   "targets": [
+    "app/core/NOTES.md:89"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "f77238b5db7edfdb3faae4c2fc9c2ee4cac2860c051d4ca9e077e76eec949b91",
+   "targets": [
+    "app/core/NOTES.md:84"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "18b047235d6e0cdc9df5c332430a8d748c0c8530f0efdc65191887b621b091af",
+   "targets": [
+    "app/core/NOTES.md:100"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "82c29ccd7f575c2b25a59b0e9fb9360ac85c76dd85f8736852b64e7e0391a5b4",
+   "targets": [
+    "app/core/NOTES.md:83"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "10a3cc8b3539f2cf7bcafb41ae4acbb7b6f11174f48543e1ae6cc564bafc0d0e",
+   "targets": [
+    "app/core/NOTES.md:81"
+   ]
+  },
+  {
+   "path": "app/core/NOTES.md",
+   "sha256": "90ecad5bfbabf03666e8153af0a4a1b697c733823d4ed643cbf9eb7e092cfcec",
+   "targets": [
+    "app/core/NOTES.md:90"
+   ]
+  },
+  {
+   "path": "app/core/CLAUDE.md",
+   "sha256": "5cbfcb53142a3db0d5ae9e5d37105ea4b7afdf7cb0fecf4f0b72548edaf4e941",
+   "targets": [
+    "docs/archive/doc-trim-pause-9-core-guide-line-28.md:5"
+   ]
+  },
+  {
+   "path": "app/core/CLAUDE.md",
+   "sha256": "12a61dd5c28d0713370abd29b59c3c6a817598200ec45e14d31363f313bbea9d",
+   "targets": [
+    "app/core/CLAUDE.md:34"
+   ]
+  },
+  {
+   "path": "app/core/CLAUDE.md",
+   "sha256": "1645b483799881512cbbaea20be0cac974860248d2cc0114dc50c6bd14919623",
+   "targets": [
+    "app/core/CLAUDE.md:4",
+    "app/core/NOTES.md:127",
+    "app/core/NOTES.md:40",
+    "app/core/NOTES.md:126"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "4c6e1afba28a8338fda3cc73516ce5cb8ce500a3ed41130c60ec8ddafcf1014f",
+   "targets": [
+    "app/ops/CLAUDE.md:22",
+    "app/ops/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "2ccf38d23d7f8d1c7cb940f70c4110dd739482dee96cb6dd60592e5d3622f6f6",
+   "targets": [
+    "app/ops/NOTES.md:27",
+    "app/recovery/NOTES.md:21"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "b533da03f0de081b70a6b229b7c4f80e4265cd0c8f9c8fab52a8c3ce5be81c9f",
+   "targets": [
+    "app/ops/NOTES.md:50"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "5208362ec4f0bb877fc17053d4d027c807cbd828fdf60f4ed9e866d10a4e9b66",
+   "targets": [
+    "app/ops/NOTES.md:42"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "ee3731f5082114298c5b31030b20e6dbdf6ed854e09a56895710cad0883e58f4",
+   "targets": [
+    "app/ops/NOTES.md:41"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "c46ebe0f66d7d1ad9dd906177e920e86324bbe67e10160b565abed7d2a0fe045",
+   "targets": [
+    "app/ops/NOTES.md:49"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "1f4d84118f78ec52bc3d0725c31c44bdb1bc341818fd4584eba7129aecb7e136",
+   "targets": [
+    "app/ops/NOTES.md:51"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "51aa47d911c55c9cb4889f70010a14a5f04037670ad0f86758e3cd8bb5bb299d",
+   "targets": [
+    "app/ops/NOTES.md:47"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "c75a29523f600666db381b2476a5359c1aec99a7595b70af9c19daacb1660824",
+   "targets": [
+    "app/ops/NOTES.md:46"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "c22908767c27b78224c8d321d0aec667944e6320d9eb7ec21b654784c6af87f0",
+   "targets": [
+    "app/ops/NOTES.md:57",
+    "app/ops/NOTES.md:73"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "c9a1046c8c550d6c3ed365b64e3c96732b0850043636e23f6342201a3922003c",
+   "targets": [
+    "app/ops/NOTES.md:2",
+    "app/ops/NOTES.md:24"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "9ba16de827c27ba3c488e29e8b26639e08f2980d4ba574201529b20413d0c98e",
+   "targets": [
+    "app/ops/NOTES.md:48"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "45cf597c980d87c772415fea30870875e8d65eefc96bbba67e818dee96f32a17",
+   "targets": [
+    "app/ops/NOTES.md:44"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "c944562db5aef693720ada8585df1d92b79e376f0931bd214f824da253d5e04a",
+   "targets": [
+    "app/ops/NOTES.md:43"
+   ]
+  },
+  {
+   "path": "app/ops/NOTES.md",
+   "sha256": "ed6b5a52ac483e2c96754981588bacfec59c83d586d95581d1d49da597587c59",
+   "targets": [
+    "app/ops/NOTES.md:45"
+   ]
+  },
+  {
+   "path": "app/ops/CLAUDE.md",
+   "sha256": "a1829b4a246be68e881689d78387d4f7bc6d8c649397c8e6b968022fa71b2779",
+   "targets": [
+    "app/ops/CLAUDE.md:16"
+   ]
+  },
+  {
+   "path": "app/ops/CLAUDE.md",
+   "sha256": "7ebc0d6ada0c0e78a969fa9133adcbd5d126ad16a1c3aec24e71bc6a56da7976",
+   "targets": [
+    "app/ops/CLAUDE.md:22"
+   ]
+  },
+  {
+   "path": "app/adapters/NOTES.md",
+   "sha256": "053493e9f5ba9445a68fe75442ab0c6196bdb136666cbe63c9b7123502e72513",
+   "targets": [
+    "app/adapters/CLAUDE.md:24",
+    "app/adapters/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/adapters/NOTES.md",
+   "sha256": "edac763661922885dc84ebf0d8b836c59ca3fdf32c226694ee27013121bfe335",
+   "targets": [
+    "app/adapters/NOTES.md:2"
+   ]
+  },
+  {
+   "path": "app/adapters/NOTES.md",
+   "sha256": "b533da03f0de081b70a6b229b7c4f80e4265cd0c8f9c8fab52a8c3ce5be81c9f",
+   "targets": [
+    "app/adapters/NOTES.md:78"
+   ]
+  },
+  {
+   "path": "app/adapters/NOTES.md",
+   "sha256": "48dde3d0abbf076dd62d63303e4d63689bf357a34d1456ae11dce0c401f1894d",
+   "targets": [
+    "app/adapters/NOTES.md:75"
+   ]
+  },
+  {
+   "path": "app/adapters/NOTES.md",
+   "sha256": "192e45ab011307ceecb9cbef0847538cdd72475a3af87b709bb04d3e0ff82c13",
+   "targets": [
+    "app/adapters/NOTES.md:76"
+   ]
+  },
+  {
+   "path": "app/adapters/NOTES.md",
+   "sha256": "11e520e34f42880ae031d5cc556e58cb00bc5aee6b307ceebc7088ddaea404cd",
+   "targets": [
+    "app/adapters/NOTES.md:70"
+   ]
+  },
+  {
+   "path": "app/adapters/NOTES.md",
+   "sha256": "1dd26dbed908da9e5ae3adccde04105a7fcbcad338a0e425fee229808308adc9",
+   "targets": [
+    "app/adapters/NOTES.md:79"
+   ]
+  },
+  {
+   "path": "app/adapters/NOTES.md",
+   "sha256": "913da8ec141ec7609b4c5f93de6211bac734ae4b5211709eb3d660cf3269de30",
+   "targets": [
+    "app/adapters/NOTES.md:77"
+   ]
+  },
+  {
+   "path": "app/adapters/NOTES.md",
+   "sha256": "32b14eb51d4edf36fc5f4a73869cd6507705990437ba1650b78f78cc025e66b8",
+   "targets": [
+    "app/adapters/NOTES.md:81"
+   ]
+  },
+  {
+   "path": "app/adapters/NOTES.md",
+   "sha256": "4860dfe0b8ae66b545ee09466978a9cfaf41f9082b19abbb991555ea7301f93c",
+   "targets": [
+    "app/adapters/NOTES.md:82"
+   ]
+  },
+  {
+   "path": "app/adapters/NOTES.md",
+   "sha256": "17c571f41d805b590ff6c72850d92ccf8d9bab3b23cad097d33b098d38587545",
+   "targets": [
+    "app/adapters/NOTES.md:80"
+   ]
+  },
+  {
+   "path": "app/adapters/NOTES.md",
+   "sha256": "f08f4c21584cfcf689ede85fcf065981f4b959b0c1ec8499d8c634ef4a4b88f5",
+   "targets": [
+    "app/adapters/NOTES.md:69"
+   ]
+  },
+  {
+   "path": "app/adapters/CLAUDE.md",
+   "sha256": "3f0ccc65fef61e11666f9af48e2b48f3b2ddaaea9eb93d523e1ede5f99e215cc",
+   "targets": [
+    "app/adapters/CLAUDE.md:24"
+   ]
+  },
+  {
+   "path": "app/adapters/CLAUDE.md",
+   "sha256": "c78aadc688cc400dc646252d959c0951a65ab5594799af6c440ac069a20d51ca",
+   "targets": [
+    "app/adapters/CLAUDE.md:4"
+   ]
+  },
+  {
+   "path": "app/catalog/NOTES.md",
+   "sha256": "adc2f36de1d191b75c0ac309f94ce0d9357df6f66707902c1781a2c175cb36a2",
+   "targets": [
+    "app/catalog/CLAUDE.md:15",
+    "app/catalog/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/catalog/NOTES.md",
+   "sha256": "c925b2c69fa1a400a2252ee8a365afcc8e1ec590baeae3a30921b9c6577eb5c3",
+   "targets": [
+    "app/catalog/NOTES.md:23",
+    "app/recovery/NOTES.md:21"
+   ]
+  },
+  {
+   "path": "app/catalog/NOTES.md",
+   "sha256": "d479b9af6fc3153191d51ae6ab32179e7835ec936da60c0586e0cc496f8ee292",
+   "targets": [
+    "app/catalog/NOTES.md:30",
+    "app/catalog/NOTES.md:21"
+   ]
+  },
+  {
+   "path": "app/catalog/NOTES.md",
+   "sha256": "fc91ad66faa28e82782c70aab4980dcb8659fec468e5966e299ce843b67df970",
+   "targets": [
+    "app/catalog/NOTES.md:2",
+    "app/catalog/NOTES.md:17"
+   ]
+  },
+  {
+   "path": "app/catalog/NOTES.md",
+   "sha256": "172ce1be112070a7ed7ff688ee3314712ae2a42ffecee40b0c061f16e5ff5395",
+   "targets": [
+    "app/catalog/NOTES.md:33"
+   ]
+  },
+  {
+   "path": "app/catalog/NOTES.md",
+   "sha256": "a42dfee0d40b5d98cab8b9d7354fb4687611b2dcb312036104d7869eebd88b19",
+   "targets": [
+    "app/catalog/NOTES.md:44"
+   ]
+  },
+  {
+   "path": "app/catalog/NOTES.md",
+   "sha256": "1f4d84118f78ec52bc3d0725c31c44bdb1bc341818fd4584eba7129aecb7e136",
+   "targets": [
+    "app/catalog/NOTES.md:43"
+   ]
+  },
+  {
+   "path": "app/catalog/CLAUDE.md",
+   "sha256": "9eda1621df20fa389419b41de9738261aec5bd303b8d2b39fa84f02e8d6cbf9a",
+   "targets": [
+    "app/catalog/CLAUDE.md:15"
+   ]
+  },
+  {
+   "path": "app/catalog/CLAUDE.md",
+   "sha256": "3c743bbff32de1ac1eb68f6cc939dc103c8b7422d789f3a6f5a5d728c9fb41ab",
+   "targets": [
+    "app/catalog/CLAUDE.md:4",
+    "app/catalog/NOTES.md:54",
+    "app/catalog/NOTES.md:55"
+   ]
+  },
+  {
+   "path": "app/site/NOTES.md",
+   "sha256": "08e04beb7aa622788e65cd89fe5733acb1154abe876c084cb3fe63ebfbf18ade",
+   "targets": [
+    "app/site/CLAUDE.md:18",
+    "app/site/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/site/NOTES.md",
+   "sha256": "7cfeefecdc8c448916439350c81d78645d94c6a551de57c9f01c1e74a6c8fc83",
+   "targets": [
+    "app/site/NOTES.md:35"
+   ]
+  },
+  {
+   "path": "app/site/NOTES.md",
+   "sha256": "776eef107c939b2d953e5f4c0a40ebb541b49e70ac5995666b149b032c343237",
+   "targets": [
+    "app/site/NOTES.md:22",
+    "app/site/NOTES.md:55",
+    "app/site/NOTES.md:22"
+   ]
+  },
+  {
+   "path": "app/site/NOTES.md",
+   "sha256": "90ecad5bfbabf03666e8153af0a4a1b697c733823d4ed643cbf9eb7e092cfcec",
+   "targets": [
+    "app/site/NOTES.md:12"
+   ]
+  },
+  {
+   "path": "app/site/CLAUDE.md",
+   "sha256": "53fb4991d75fbd0ab70c8a9ce7b16b0eede5499ff32e3621eb8b7fa8fbbf617c",
+   "targets": [
+    "app/site/CLAUDE.md:18"
+   ]
+  },
+  {
+   "path": "app/ai/NOTES.md",
+   "sha256": "b3370cd1cd00d96f30ec72f4c441d04d59082a87d6f5f46fb0dd90cb956b94c8",
+   "targets": [
+    "app/ai/CLAUDE.md:27",
+    "app/ai/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/ai/NOTES.md",
+   "sha256": "99000f42966cf10f1ecf2e3ea6591ddaf04c3d448d743737896b5876ec60d49d",
+   "targets": [
+    "app/ai/NOTES.md:57"
+   ]
+  },
+  {
+   "path": "app/ai/NOTES.md",
+   "sha256": "20c7517fcd0ee4f18e940ca8f285f2aed3f0b67e38258f44c888aa7f63f5c9b0",
+   "targets": [
+    "app/ai/NOTES.md:3"
+   ]
+  },
+  {
+   "path": "app/ai/NOTES.md",
+   "sha256": "172ce1be112070a7ed7ff688ee3314712ae2a42ffecee40b0c061f16e5ff5395",
+   "targets": [
+    "app/ai/NOTES.md:51"
+   ]
+  },
+  {
+   "path": "app/ai/CLAUDE.md",
+   "sha256": "8c34ed0e3dc5f45f2b7b584192624e4976dab058726371a71c79467b4caa0bdd",
+   "targets": [
+    "app/ai/CLAUDE.md:27"
+   ]
+  },
+  {
+   "path": "app/recovery/NOTES.md",
+   "sha256": "061a989d3e7c617df5f845a52532f3b3b3104ea45bd39f9e7b90f2c29e3ec5f8",
+   "targets": [
+    "app/recovery/CLAUDE.md:18",
+    "app/recovery/NOTES.md:1"
+   ]
+  },
+  {
+   "path": "app/recovery/CLAUDE.md",
+   "sha256": "09ac40b5394bf88ef9ba3464f653fae89b1de1e336d85fb4a5fae09d0438e779",
+   "targets": [
+    "app/recovery/CLAUDE.md:18"
+   ]
+  }
+ ]
+}

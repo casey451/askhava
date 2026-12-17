@@ -1,7 +1,7 @@
 # askhava-businesses: business accounts and the records matching reads
 
 ## Purpose
-The layer-4 crate that holds each business account (`docs/architecture.md` section 3). T041 built the account status and its moves, the towns, the job-type checklist within the license, the overflow switch, the Spanish tick, the business-reported insurance answer and the after-hours tick with the night count (D-112).
+The layer-4 crate that holds each business account (`docs/architecture.md` section 3; T041, D-112).
 
 ## Never break
 - Every identity code goes to a record contact the caller read from `licensing`, never a typed one, and never by voice: `RecordContacts` has no typed field and `send_code` uses only `CodeChannel::Sms` and `Email` (`tests/integration/tests/identity_chain.rs::td_biz_01_code_and_match_activate_without_approval`). More: `(never 1)` in NOTES.md.
@@ -24,7 +24,7 @@ The layer-4 crate that holds each business account (`docs/architecture.md` secti
 - A business STOP never pauses the account: `td_con_08_business_stop_stops_texts_only`. A changed notice address gets nothing until verified and the old address is told: `tests/security/tests/notice_addresses.rs`. More: `(never 15)` in NOTES.md.
 - Known gap (D-1846): a sign-up with no `mailbox_check` row is not held; the sign-up route must call `start_signup_check` first.
 - Backups and the release: `tests/security/tests/backup_address.rs` (TD-BIZ-19, TD-SEC-17); More: `(never 17)` in NOTES.md.
-- Known gaps (D-1715, D-3186): the card sender checks `may_get_cards` (T251's `quotes::card_pool`), business text sends do not yet check `may_text`, and without a Resend key the composition registers the welcome and STOP handlers with no mailer, and no phone digits are readable, so those tasks retry and no activated business gets cards until its welcome went (T490). Guarded by `tests/integration/tests/business_consent_wiring.rs`. More: `(never 18)` in NOTES.md.
+- Known gaps (D-1715, D-3186): the card sender checks `may_get_cards` (T251's `quotes::card_pool`), and without a Resend key the composition registers the welcome and STOP handlers with no mailer, and no phone digits are readable, so those tasks retry and no activated business gets cards until its welcome went (T490). Guarded by `tests/integration/tests/business_consent_wiring.rs`. More: `(never 18)` in NOTES.md.
 - `signup_mailbox` answers the mailbox `sign_up` stored and refuses an unknown sign-up: `tests/integration/tests/signup_mail_paths.rs` (T468).
 - `signup_progress` writes nothing, takes no lock or code try, and its `SignupProgress` carries only step, `code_done` and `email_verified` (PRIV-016): `tests/integration/tests/signup_progress.rs` (T485).
 - `join_facts` joins a business on its sign-up submit time and its sign-up trades only, never activation or a later checklist tick (FEE-010, D-152, D-3779): `tests/integration/tests/join_dates.rs`.
@@ -34,4 +34,4 @@ The layer-4 crate that holds each business account (`docs/architecture.md` secti
 - INT-047, BIZ-053, D-7203: only an active `businesses.source_code` row is ever recorded or echoed as a `g` source; anything else is `web`, and codes are generated, never typed: `tests/integration/tests/webchat_w07_source_code.rs`.
 
 ## Detail
-Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/businesses/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/businesses/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+`app/businesses/NOTES.md`: one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep it by ID, file or word (`grep -n 'FEE-039' app/businesses/NOTES.md`), never read it whole; append yours, one line each (`docs/code-docs.md` section 2).

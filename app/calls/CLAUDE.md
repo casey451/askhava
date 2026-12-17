@@ -27,4 +27,4 @@ The layer-5 crate for masked calls between a homeowner and the business she conn
 - A queued line close closes only a line assigned by its `queued_at` plus five seconds, never a later replacement, and a present but bad `queued_at` closes nothing and sends no notice (C08, D-6379): `tests/integration/tests/line_close_generation.rs`.
 
 ## Detail
-Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/calls/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/calls/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+`app/calls/NOTES.md`: one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep it by ID, file or word (`grep -n 'FEE-039' app/calls/NOTES.md`), never read it whole; append yours, one line each (`docs/code-docs.md` section 2).
