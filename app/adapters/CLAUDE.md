@@ -1,7 +1,7 @@
 # askhava-adapters: one trait per vendor
 
 ## Purpose
-The layer-1 crate that talks to outside vendors. Each vendor has one trait and one HTTP client whose base URL comes from settings, so the stand-in server (`stand_ins/server.py`), the vendor's sandbox and the live API differ only by configuration (`docs/architecture.md` section 7, D-453, D-703). T016 built Twilio texting, voice and Verify;
+The layer-1 crate that talks to outside vendors. Each vendor has one trait and one HTTP client whose base URL comes from settings, so the stand-in server (`stand_ins/server.py`), the vendor's sandbox and the live API differ only by configuration (`docs/architecture.md` section 7, D-453, D-703). T016 built Twilio texting, voice and Verify.
 
 ## Never break
 - AI endpoint settings fence API mode to test/live and the exact Claude host; live without its key is explicitly off, not a startup error (`tests/ai_endpoint.rs`, TD-AI-23).
@@ -21,4 +21,4 @@ The layer-1 crate that talks to outside vendors. Each vendor has one trait and o
 - Only the `ai` crate names `AiAdapter`, `ClaudeAi` or `StandInAi`; server composition selects the endpoint in T299; every other crate goes through `ai`, which scrubs input and validates output (AI-009). The layer rules cannot express this yet, so it is a review rule here.
 
 ## Detail
-Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/adapters/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/adapters/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+`app/adapters/NOTES.md`: one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep it by ID, file or word (`grep -n 'FEE-039' app/adapters/NOTES.md`), never read it whole; append yours, one line each (`docs/code-docs.md` section 2).

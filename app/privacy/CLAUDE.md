@@ -1,7 +1,7 @@
 # askhava-privacy: the contact vault
 
 ## Purpose
-The layer-2 crate that holds every homeowner contact detail (name, phone, email, street address, on-site contact), each sealed on its own under `VAULT_KEY`, and the only code that opens one (PRIV-001, PRIV-002). Every other record refers to a contact by its ID. Plaintext leaves only through `api`, each read audit-logged with its reader and purpose (PRIV-003, PRIV-004);
+The layer-2 crate that holds every homeowner contact detail (name, phone, email, street address, on-site contact), each sealed on its own under `VAULT_KEY`, and the only code that opens one (PRIV-001, PRIV-002). Every other record refers to a contact by its ID. Plaintext leaves only through `api`, each read audit-logged with its reader and purpose (PRIV-003, PRIV-004).
 
 ## Never break
 - A sealed value copied to another row or column never opens: `tests/integration/tests/vault.rs::a_sealed_value_opens_only_in_its_own_place`.
@@ -34,7 +34,7 @@ The layer-2 crate that holds every homeowner contact detail (name, phone, email,
 - An update address lives only in `privacy.update_email`: `tests/integration/tests/update_email_choice.rs`. More: `(never 28)` in NOTES.md.
 - Her conversation address lives only in `privacy.conversation_email`, opened only by its three readers: `tests/integration/tests/conversation_email.rs`, `conversation_email_send.rs`. More: `(never 29)` in NOTES.md.
 - The `(Picks, Release)` grant never covers `OnsiteContact`: `tests/integration/tests/vault_phone_grant_review.rs`. More: `(never 30)` in NOTES.md.
-
 - INT-044, PRIV-014: carrier media preparation does not attach; intake commits before carrier deletion: `picture_text_fetch_boundary.rs` (T993).
+
 ## Detail
-Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/privacy/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/privacy/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+`app/privacy/NOTES.md`: one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep it by ID, file or word (`grep -n 'FEE-039' app/privacy/NOTES.md`), never read it whole; append yours, one line each (`docs/code-docs.md` section 2).

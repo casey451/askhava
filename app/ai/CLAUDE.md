@@ -24,4 +24,4 @@ The layer-3 crate every AI call goes through (`docs/architecture.md` section 3).
 - `schemas/intake_writing.json`'s `$defs`, `writing_schema` and each writing request's `output_config` stay equal, and a checked writing text with no alphanumeric character is never `Written` (D-7287): `tests/writing.rs` (TD-AI-29).
 
 ## Detail
-Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/ai/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/ai/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+`app/ai/NOTES.md`: one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep it by ID, file or word (`grep -n 'FEE-039' app/ai/NOTES.md`), never read it whole; append yours, one line each (`docs/code-docs.md` section 2).

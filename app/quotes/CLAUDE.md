@@ -1,7 +1,7 @@
 # askhava-quotes: who receives each job card, the cards and the quotes
 
 ## Purpose
-The layer-5 crate that decides who receives each job card, and later holds the cards and the quotes (`docs/architecture.md` section 3). T044 built the matching: a card goes to every active, verified business serving the job's Arizona offer towns whose licenses cover every candidate job type and which ticked one, with no cap (D-1013 to D-1015).
+The layer-5 crate that decides who receives each job card, and later holds the cards and the quotes (`docs/architecture.md` section 3).
 
 ## Never break
 - PRIV-008, PRIV-006, CARD-007, D-3189: the store takes only a `ScrubbedText`, never logs or sends its words or card text to an AI call, stores a card only under its own text's digest and returns one only while the digest still matches; Guarded by `tests/integration/tests/job_text_store.rs`. More: `(never 1)` in NOTES.md.
@@ -21,8 +21,8 @@ The layer-5 crate that decides who receives each job card, and later holds the c
 - No edit or withdrawal after a pick's move, even one committed while the change waits on the lock; an edit keeps its first time: `tests/integration/tests/quote_notes.rs`. A per-visit price stores its schedule and "Other" a monthly price: `tests/integration/tests/quote_formats.rs`. More: `(never 15)` in NOTES.md.
 - A withdrawn quote keeps its number and is never pickable or shown with its words; LIST numbers are shown numbers (T564; equal to page places until a reorder); an edit shows "Updated <time>" on page and card; all withdrawn is no LIST text: `tests/integration/tests/quote_shown_changes.rs`. Updates held to 2:59:59, sent at 3:00:00: `src/tests/prop_quote_texts.rs`, `quote_texts.rs::td_txt_06_first_quote_then_updates_at_most_every_three_hours`. More: `(never 16)` in NOTES.md.
 - BIZ-025, D-331, D-3790: `quote_numbers` counts one business's own cards, quotes and cards ended without a quote (24 hours over, no quote) in the given month only, and the typical quotes per job is the median in tenths: `tests/integration/tests/business_numbers.rs`.
-- PICK-008, D-2632: `quotes.quote.shown_number` is given once, under the job's row lock, when a quote is first confirmed, and never moves or clears (migration 0202's trigger keeps it); `shown_numbers` and `list_rows` (the LIST lines' numbers) read it; `page_quotes` keeps arrival order until T441: `tests/integration/tests/pick_bound_business.rs`.
+- PICK-008, D-2632: `quotes.quote.shown_number` is given once, under the job's row lock, when a quote is first confirmed, and never moves or clears (migration 0202's trigger keeps it); `shown_numbers` and `list_rows` (the LIST lines' numbers) read it; `page_quotes` keeps arrival order (the page numbers by `shown_numbers` since T441): `tests/integration/tests/pick_bound_business.rs`.
 - M02, D-6227: `submit_quote` takes the job row lock before its status and edit reads, AI-read quotes too; a pick, Confirm or close won at the lock refuses the waiting quote: `tests/integration/tests/quote_edit_lock_race.rs`.
 
 ## Detail
-Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/quotes/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/quotes/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+`app/quotes/NOTES.md`: one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep it by ID, file or word (`grep -n 'FEE-039' app/quotes/NOTES.md`), never read it whole; append yours, one line each (`docs/code-docs.md` section 2).
