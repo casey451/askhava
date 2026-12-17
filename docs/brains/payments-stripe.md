@@ -4,7 +4,7 @@
 - **Who reads it:** any session building or reviewing the `payments` crate (charges, saved cards, refunds, disputes, ledger, nightly reconcile), the Confirm page in `portals`, the release path (PICK-022, SEC-030), and any task whose prompt touches FEE-*, PICK-021, PICK-022, PICK-048 or PICK-056.
 - **How to use it:** read your task's section, run the section 15 checklist before the PR, and cite the source tag (`[P#]`, section 16) of each rule you rely on.
 - **Last verified:** 2026-10-29.
-- **It never overrides `docs/spec/` or `docs/architecture.md`.** On a disagreement build the spec and report it in your task report (and `docs/decisions.md` if your task owns that file). `[inferred]` = reasoning only, not backed by a primary source.
+- **Never above the spec** ([README](README.md)). `[inferred]` = reasoning only, not backed by a primary source.
 
 ## 1. The flow the plan uses (and one wording trap)
 
@@ -13,10 +13,10 @@ The plan does **not** save a card at sign-up. Sign-up creates a Stripe Customer 
 Flow for one pick with a fee due:
 
 1. Business opens the Confirm review step (PICK-021). Server re-checks the pick and job state (FEE-017) and computes the fee (FEE-001 to FEE-005).
-2. Server creates the PaymentIntent: `amount` (server-computed cents), `currency=usd`, `customer`, card only, `description` "Ask Hava introduction service, job <n>" (FEE-031), `statement_descriptor_suffix` (section 4), `metadata` {pick ID, job number, tier, terms and authorization versions, environment}, and `setup_future_usage` only if the save box is ticked (section 2). It sends an idempotency key (section 5).
+2. Server creates the PaymentIntent: `amount` (server-computed cents), `currency=usd`, `customer`, card only, `description` "Ask Hava introduction service, job <n>" (FEE-031), `statement_descriptor_suffix` (section 4), `metadata` {pick ID, job number, tier, terms and authorization versions, environment}, and `setup_future_usage` only if the save box is ticked (section 2), with an idempotency key (section 5).
 3. The page mounts the Payment Element with the client secret and calls `stripe.confirmPayment` (or `confirmCardPayment` for a saved card) on the press. If the bank asks for 3D Secure, Stripe.js shows it in the page; the PaymentIntent moves to `requires_action` and then `succeeded` or `requires_payment_method` [P1][P3].
-4. The server never trusts the browser's result. It releases details only from a signed `payment_intent.succeeded` event or a PaymentIntent fetched with `status=succeeded` (PICK-022, SEC-030, SEC-039). Stripe says the same: "Don't attempt to handle order fulfillment on the client side ... use webhooks to monitor the `payment_intent.succeeded` event" [P3].
-5. A decline returns the PaymentIntent to `requires_payment_method`; the page shows it and the business can try again or use another card for the FEE-020 window. Stripe: "Reuse the same PaymentIntent to continue tracking the customer's purchase." [P3]
+4. The server never trusts the browser's result: it releases details only from a signed `payment_intent.succeeded` event or a PaymentIntent fetched with `status=succeeded` (PICK-022, SEC-030, SEC-039); Stripe agrees: "Don't attempt to handle order fulfillment on the client side ... use webhooks to monitor the `payment_intent.succeeded` event" [P3].
+5. A decline returns the PaymentIntent to `requires_payment_method`; the page shows it and the business can retry or use another card in the FEE-020 window. Stripe: "Reuse the same PaymentIntent to continue tracking the customer's purchase." [P3]
 
 Stripe Connect is **not** needed: Laftly charges its own fee to its own customer (the business) and pays no one out; Connect is for platforms routing money to sellers [P14]. Collecting job payments for businesses would be "payment facilitation and aggregation", a restricted category [P12]; FEE-009 and TERMS-026 already rule that out.
 
@@ -33,7 +33,7 @@ Stripe Connect is **not** needed: Laftly charges its own fee to its own customer
 - SCA is an EEA, Switzerland and UK rule [P4]. Laftly's businesses hold US cards, so SCA does not apply as law [inferred from P4].
 - Stripe still triggers 3DS when "requested by an issuer with a soft decline code", by Radar rules, or on request, so a US issuer can still demand authentication; off-session payments can't do 3DS [P3].
 - Off-session charges that need authentication fail with `authentication_required`; the fix is to bring the customer back on-session [P5]. PICK-048 already falls back to the normal Confirm step and window.
-- Merchant-initiated transactions (off-session with a mandate, card authenticated when saved) fall outside SCA [P4]. That is why a card used for PICK-048 should be saved with `off_session` (proposal 2, section 14).
+- Merchant-initiated transactions (off-session with a mandate, card authenticated when saved) fall outside SCA [P4], so a card used for PICK-048 should be saved with `off_session` (proposal 2, section 14).
 - 3DS success makes a liability shift on fraud disputes likely but never guaranteed; respond to every inquiry on a 3DS charge or the liability shift can be lost [P3].
 
 ## 4. Statement descriptor and description
@@ -52,7 +52,7 @@ From Stripe's API reference [P7]:
 - A retry with different parameters is an error. All POSTs accept keys; GET and DELETE don't need them.
 
 For Laftly: FEE-016's per-attempt keys (`pick-1042-try1`, `try2`) fit these rules (no personal data). Two traps:
-- **After 24 hours a key no longer protects.** OPS-016's replay recreates "Stripe charge keys from derived IDs"; a replay more than 24 hours after the original can create a second charge. FEE-017 (check state before every attempt) and FEE-037 (reconcile refunds a second kept charge) are the guards; keep them.
+- **After 24 hours a key no longer protects.** OPS-016's replay recreates "Stripe charge keys from derived IDs"; a replay over 24 hours after the original can create a second charge; keep the guards, FEE-017 (check state before every attempt) and FEE-037 (reconcile refunds a second kept charge).
 - **One PaymentIntent can succeed only once** [P3]. Creating a new PaymentIntent per press lets two tabs each succeed [inferred]. Proposal 1 (section 14) makes the pick, not the press, own the PaymentIntent.
 
 ## 6. Webhooks
@@ -63,7 +63,7 @@ For Laftly: FEE-016's per-attempt keys (`pick-1042-try1`, `try2`) fit these rule
 
 **Handling** [P8][P9]:
 - Return 2xx quickly, then process from a queue; a 3xx counts as a failure.
-- The same event can arrive more than once, and sometimes two separate Event objects are made for one change: dedupe by event ID (SEC-017) and also by `data.object.id` plus `type`.
+- The same event can arrive more than once, sometimes as two Event objects for one change: dedupe by event ID (SEC-017) and by `data.object.id` plus `type`.
 - Order is not guaranteed; act on the object's current state.
 - Live-mode retries last up to three days; the List Events API returns only the last 30 days (FEE-029's nightly reconcile is inside that).
 - Snapshot payloads can be stale: "fetch the latest resource from the API before taking any critical action" [P9]. Stripe now recommends thin events for new integrations [P9].
@@ -142,7 +142,7 @@ For Laftly: FEE-016's per-attempt keys (`pick-1042-try1`, `try2`) fit these rule
 - **PCI SAQ A.** Stripe's PCI FAQ: "To reduce this to SAQ A, migrate to Stripe Elements, Checkout, or a mobile SDK." [P22]. Payment pages need TLS 1.2 or later; you attest annually from the Dashboard's compliance page [P23]. The January 2025 SAQ A revision removed requirements 6.4.3, 11.6.1 and 12.3.1 and added an eligibility condition that the merchant confirms its site "is not susceptible to attacks from scripts that could affect the merchant's e-commerce system(s)"; PCI SSC FAQ 1588 lists ways to meet it [P24, secondary; PCI SSC text not fetched]. For Laftly: the Confirm page loads no third-party script except Stripe.js, with the CSP Stripe lists (`script-src https://js.stripe.com https://*.js.stripe.com`, `frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com`, `connect-src https://api.stripe.com`) [P23].
 - **Restricted and prohibited (Stripe list, updated 2026-09-22)** [P12]: no category for lead generation, referrals or home services. Closest prohibited items: "Sales of online traffic or engagement", "Sharing cardholder information with another business for payment of cross-sell of products or services", "Telemarketing", "Door-to-door sales". Restricted: "Payment facilitation and aggregation". Laftly sells a service to the business that pays, shares no cardholder data, and collects no job money, so none fits on its face [inferred]. The plan already waits for Stripe's written OK before the first charge (`docs/for-casey-review.md:440`, D-302) with the WORD-015 description; keep it.
 - **Receipts.** Turn on automatic receipts for successful payments and refunds in Dashboard settings; receipts must show the legal business name, a customer support address, a support email and a privacy policy URL; `receipt_url` links expire after 30 days [P21]. FEE-031 sends Stripe's receipt and Laftly's own.
-- **Tax.** Stripe Tax is optional and not in the plan; fees are tax-included (FEE-008). For Arizona TPT, check the plan's D-444 and FEE-046; do not turn on any Stripe tax feature without a spec change [inferred].
+- **Tax.** Stripe Tax is optional and not in the plan; fees are tax-included (FEE-008). For Arizona TPT see D-444 and FEE-046; do not turn on any Stripe tax feature without a spec change [inferred].
 
 ## 14. What the plan does right, and proposed requirements
 

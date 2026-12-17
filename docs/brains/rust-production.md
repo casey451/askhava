@@ -2,15 +2,15 @@
 
 > **Purpose:** the working rules an AI session needs to write production Rust in this repo without guessing; every rule carries its source.
 > **Who reads it:** every task touching `app/` or `tests/` Rust (T009 onward) and its reviewer; above all the worker loop, `core`, `privacy`, `payments`, `portals` and `server` tasks.
-> **How to use it:** read it before writing code; cite each principle your change relies on (for example "R7") in the PR body; run the section 5 checklist before hand-in.
+> **How to use it:** read it before writing code; cite each principle your change relies on (for example "R7") in the PR body; run the section 4 checklist before hand-in.
 > **Last verified:** 2026-10-29 (sources fetched that day; crate versions are the ones pinned in `docs/architecture.md` section 11).
-> **Never overrides** `docs/spec/` or `docs/architecture.md`: on a disagreement they win; report it in your PR and `docs/for-casey-review.md`, never edit code to match this file against them.
+> **Never above the spec** ([README](README.md)).
 
 Marks: **[inferred]** means a reasoned practice no fetched source states in these words. "Arch" is `docs/architecture.md`.
 
 ## 1. Who this draws on
 
-Every source, with who the author is and what it backs, is listed once in section 6.
+Every source, with who the author is and what it backs, is listed once in section 5.
 
 ## 2. Principles that bind this codebase
 
@@ -253,26 +253,7 @@ fn proofs_cannot_be_forged() { trybuild::TestCases::new().compile_fail("ui/*.rs"
 ```
 Each case needs a matching `.stderr`; `TRYBUILD=overwrite` rewrites them, so read the diff (trybuild README). The README warns against compile-fail tests that only pass wrong types; SEC-030 is the exception it does not cover, because the claim under test *is* "this does not compile". `.stderr` text changes with the compiler, so it is tied to `rust-toolchain.toml`.
 
-## 4. Anti-patterns to refuse
-
-- `unwrap()`/`expect()` in handlers, services or the claim loop; startup-only `expect` with a message is acceptable (clippy `unwrap_used` rationale). A panic in a handler is a 500 with no audit row.
-- A status as `String`/`&str`, or `==` on a status enum outside `status.rs` (SEC-031).
-- SQL built with `format!`, string concatenation or `query()` with a non-literal (SEC-029).
-- A vendor call inside a database transaction, or a transaction held across `.await` on the network (R11, R12).
-- `std::thread::sleep`, `std::fs`, argon2 or image decode on the async runtime (R10).
-- `std::env::set_var` anywhere, `std::env::var` outside the binaries' `main` (R16).
-- `#[allow(...)]` without `reason`, or crate-wide `#![allow]` (R18).
-- `anyhow`, `Box<dyn Error>` in an `api`, or a `String` error (R3).
-- Logging an error at every level it passes through; `{:?}` on a struct holding contact data (R5, R6).
-- `#[derive(Debug)]` on a struct with a plain `String` phone or name field (R6).
-- `#[instrument]` without `skip_all` on a function taking contact data, tokens or bodies (R15).
-- A GET that changes state; an action link used up on open (SEC-026).
-- A new crate without a decisions entry and an allow-list change (`tokio-util`, `http`, `anyhow`, `once_cell` all count) (CLAUDE.md quality rule).
-- `pub` fields on a proof, `Clone` on `ReleaseMint`, a `pub(crate)` constructor reachable through a re-export (R7).
-- Weakening a test, or regenerating `.stderr`/`.sqlx` without reading the diff (CLAUDE.md rule 6).
-- `_ =>` arms on your own enums in error mapping (3.2).
-
-## 5. Review checklist (fresh-eyes reviewer)
+## 4. Review checklist (fresh-eyes reviewer)
 
 1. Every new input type parses once at the edge; inner functions take the parsed type (R1).
 2. Structs with invariants have private fields and a checked constructor (R2).
@@ -294,12 +275,14 @@ Each case needs a matching `.stderr`; `TRYBUILD=overwrite` rewrites them, so rea
 18. No `set_var`; settings tests use `Settings::from_iter` (R16).
 19. Pure rules have property tests; `proptest-regressions/` committed (R17).
 20. No `#[allow]` without reason; clippy `-D warnings` and `cargo fmt --check` clean (R18).
-21. Functions under 50 lines; files open with `//!`; public items have `///` with requirement IDs (`docs/code-docs.md`).
+21. Root `CLAUDE.md` quality and docs rules (lines 41 to 44) hold, and a new crate also changes the allow-list.
 22. GET handlers change nothing; POSTs carry CSRF and are idempotent (SEC-026, SEC-042).
-23. No new crate without decision entry and allow-list change.
-24. Crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md` updated in the same PR when behavior changed.
+23. No `unwrap()`/`expect()` outside startup, where `expect` carries a message (clippy `unwrap_used`); a handler panic is a 500 with no audit row.
+24. No status as `String`/`&str`, and no `==` on a status enum outside `status.rs` (SEC-031).
+25. No `_ =>` arms on your own enums in error mapping (3.2).
+26. No weakened test; `.stderr`/`.sqlx` regenerated only with the diff read (CLAUDE.md rule 6).
 
-## 6. Sources
+## 5. Sources
 
 - **Rust API Guidelines** (Rust library team), the canonical checklist for newtypes, errors, Debug, private fields: https://rust-lang.github.io/api-guidelines/checklist.html
 - **Alexis King, "Parse, don't validate" (2019)**, the type-driven input rule the newtypes follow: https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/
