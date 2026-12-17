@@ -2,7 +2,7 @@
 
 - **Purpose:** how Laftly's one image becomes a running `web` and `worker` on Railway, how it is configured, watched, backed up, restored and cut over at Gate C, and where the plan meets or misses what Railway, Cloudflare and the operations literature say.
 - **Who reads it:** any session on the `ops` or `recovery` crates, the binaries' startup and shutdown, the Dockerfile (T019), `/healthz` and the health page (T106), the nightly export (T109), the runbook (T117), the DNS records file (T116), the account checklist (T122), the Railway test project (T135), the Railway restore drill (T139), the handover pack (T141) and Gate C (T145); requirements OPS-001 to OPS-047, SEC-001 to SEC-003, SEC-012, SEC-021, SEC-035, SEC-036, SEC-040, SEC-044, SEC-045, SEC-049, PRIV-016 to PRIV-018, PRIV-024, PRIV-029.
-- **How to use it:** read the section for your task, run the checklist (section 15) before hand-in, and cite the principle tag (`O1` to `O26`) and the source tag (`[H#]`, section 15) when you rely on a rule.
+- **How to use it:** read the section for your task, run the checklist (section 15) before hand-in, and cite the principle tag (`O1` to `O26`) and the source tag (`[H#]`, section 16) when you rely on a rule.
 - **Last verified:** 2026-10-29 (every `[H#]` page fetched that day).
 - **Never above the spec** ([README](README.md)). `[inferred]` = reasoning no fetched source states; **verify with host** = a host claim to check in the dashboard before relying on it. Database internals (roles, pools, timeouts, PITR detail) are in `postgres-operations.md` (cited as PG-P#); binary shutdown and request IDs are in `rust-production.md` (cited as R#). This file does not repeat them.
 
@@ -129,7 +129,7 @@ The off-database stream (OPS-010, OPS-011, T017) goes to the same storage under 
 | Secret exposed | OPS-021: pause texting and charging, keep logs (export the Railway log lines now; 30-day retention [H14]) | Rotate in the vendor, re-enter sealed variable, redeploy, never roll back past it; incident plan section 3 |
 | Data lost or corrupt | Pause charging; restore to a new service (PITR or export) | OPS-014 switch, OPS-015 to OPS-019 replay |
 
-## 14. Requirement map and proposed requirements
+## 14. Requirement map and proposed requirements (a task may not add a proposal)
 
 **Right already:** separate projects and live autodeploy off (SEC-003, OPS-022); Claude holds no hosting key (OPS-022, threat E5); a signed release and independent review before live (OPS-043); startup validation of every setting and vendor account (SEC-002, SEC-036); image pinned by digest, Actions by SHA (SEC-021, SEC-045); test-control compiled out (SEC-035); export to separate storage with a monthly drill that ends in a switch (OPS-013, OPS-014); off-database stream for replay (OPS-010, OPS-011); symptom pushes with automatic reset and a slow safe-mode brake (OPS-001, OPS-023, OPS-029); request IDs and no phone numbers in logs, Sentry PII off (PRIV-016, PRIV-017); escrow of every key (PRIV-024).
 

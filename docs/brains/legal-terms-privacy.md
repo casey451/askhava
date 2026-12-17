@@ -10,7 +10,7 @@
 
 ## 1. The stance in one paragraph
 
-Laftly sells one thing: an introduction service, paid for by the business the homeowner picks (WORD-023). Every document in `docs/legal/` must say that one thing the same way, never promise more than the code does, and keep a record proving who agreed to what. Three bodies of law do most of the work: the FTC Act and Arizona's Consumer Fraud Act (claims true and not misleading), the Arizona Registrar of Contractors statutes (who may say they do construction work) and the electronic-signature acts (when a tap is a signature and what record proves it). Narrower: breach notice, CAN-SPAM, COPPA, texting, accessibility, vendor terms and sales tax.
+Laftly sells one thing: an introduction service, paid for by the business the homeowner picks (WORD-023). Every document in `docs/legal/` must say that one thing the same way, never promise more than the code does, and keep a record proving who agreed to what. Three bodies of law do most of the work: the FTC Act and Arizona's Consumer Fraud Act (claims must be true and not misleading), the Arizona Registrar of Contractors statutes (who may say they do construction work) and the electronic-signature acts (when a tap is a signature and what record proves it). Narrower: breach notice, CAN-SPAM, COPPA, texting, accessibility, vendor terms and sales tax.
 
 ## 2. Truthful claims: FTC Act, Arizona Consumer Fraud Act, dark patterns, reviews
 
