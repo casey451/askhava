@@ -1,29 +1,22 @@
-# Hermes evidence and Claude diagnosis handoff
+# Laftly / askhava diagnosis handoff
 
 Snapshot: 2026-12-17 UTC  
 Repository: https://github.com/casey451/askhava
 
 ## Start here
 
-Read the repository's AGENTS.md, CLAUDE.md, and BUILD_BRIEF.md before diagnosing. The complete GitHub issue inventory is in [issues-index.md](issues-index.md): 170 issues, 169 open and 1 closed at snapshot time. Pull requests are excluded. The issue pages remain the canonical source for reports, comments, logs, commits, and workflow links; the index preserves every issue link, title, state, and label.
+Read the repository's `AGENTS.md`, `CLAUDE.md`, and `BUILD_BRIEF.md` before diagnosing.
 
-## What is included
-
-- [issues-index.md](issues-index.md): paginated snapshot of every GitHub issue.
-- [hermes-evidence/README.md](hermes-evidence/README.md): provenance and validation limits for the bundled Hermes artifacts.
-- Bundled reports and receipts from a bounded older Laftly source review and synthetic Rust capability trials.
+- [Hermes issue queue](hermes-issue-queue/README.md) is the complete Hermes-led local review ledger: 2,950 candidate findings from a pinned review, including 483 security-category entries. Hermes orchestrated the review; ChatGPT and/or DeepSeek adjudicated each item. Claude should work through every row in batches and update the progress ledger. Start from the [Claude Code prompt](hermes-issue-queue/CLAUDE-START.md).
+- [GitHub issue inventory](issues-index.md) lists 170 repository issues (169 open, 1 closed). Those are separate from Hermes's candidate ledger and are not all Hermes findings.
+- [Hermes evidence packet](hermes-evidence/README.md) contains the earlier bounded Laftly source review, its correction of two Hermes false positives, and synthetic Rust capability receipts.
 
 ## Diagnosis instructions
 
-1. Read each relevant issue body and discussion. Cluster reports by root cause and link every group to source items.
-2. Treat issue reports and Hermes outputs as leads. Verify against the current repository default branch, current dependencies, CI, and exact cited paths before calling anything a current defect.
-3. Record commit SHA, environment, commands, expected and actual results, and reproduction status. For security findings, establish attacker prerequisites, reachability, trust boundary, and impact.
-4. Classify each lead as reproduced, fixed/stale, duplicate, unsupported, or blocked. Keep test suggestions separate from findings.
-5. Propose minimal fixes and regression coverage. Do not change code or close issues during diagnosis.
-6. Add a findings report with an evidence ledger linking each claim to issue/comment/commit/workflow evidence, and state the reviewed scope and gaps.
+Treat every candidate as unverified until checked against current `main`. Follow the batch process in the Hermes queue, preserve each `L-####` ID, group duplicates by root cause, and record exact commit, source evidence, reproduction status, severity, and proposed fix. Keep the historical evidence and current-main conclusions separate. Do not change application code or close issues during diagnosis.
 
 ## Evidence limits
 
-The Laftly source review in this bundle is from an archived preview with an unknown repository revision, and the Hermes checkpoint names a separate local checkout pinned to commit `1c375262fbd7b208f04434b76581433ed9f0aeb2` as of 2026-12-04. These are historical snapshots; do not treat them as proof about current main. The synthetic capability results demonstrate behavior on planted test cases, not detection quality on production code. No report here asserts a confirmed current vulnerability.
+The full Hermes candidate ledger is pinned to commit `c689622aa5174f7c5047997243ecd85ce1d98c15` from 2026-12-04. The previous bounded source review used an archived preview with an unknown revision. These are historical snapshots; neither establishes that a candidate is a current defect. The synthetic capability results test planted examples, not production Laftly detection quality.
 
-The underlying workspace contained unrelated artifacts. Only scoped Laftly and Rust-review evidence files were selected; no unrelated mail, caches, credentials, or raw private correspondence are included.
+The bundle contains scoped Laftly review material only. It excludes unrelated local artifacts, credentials, mail, and raw reviewer correspondence. The raw local HTTP/browser penetration-test evidence was not copied; the included pentest reports state the scope and results.

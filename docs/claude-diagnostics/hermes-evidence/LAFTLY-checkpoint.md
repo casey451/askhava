@@ -5,13 +5,13 @@
 VERIFIED CHECKOUT (2026-12-04, supersedes the archive): public repo
 `https://github.com/casey451/askhava`, branch `main`, commit
 `1c375262fbd7b208f04434b76581433ed9f0aeb2` (2026-12-04 16:42 UTC, PR #1799).
-Local read-only clone: `/home/casey/Work/laftly-checkout` (single branch, file
+Local read-only clone: `[private local path]` (single branch, file
 permissions read-only; do not chmod, fetch, pull or build inside it). 5,228
 tracked files, 1,187 of them `.rs`; top-level dirs include app, kit, tests,
 migrations, runner, twin, scripts, .github. The inventory below describes the
 old preview archive and must be re-measured from this checkout.
 
-Superseded: preview archive `/home/casey/Downloads/LAFTLY-LOCAL-PREVIEW-PART-1.zip`
+Superseded: preview archive `[private local path]`
 (no Git metadata, unknown revision).
 
 ## Verified inventory
