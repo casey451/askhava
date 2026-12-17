@@ -3947,4 +3947,4 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
-- A new npm advisory on `semver` (no fixed version yet) turned the nightly check red and would have failed every task's checks. It sits only in the developer lint tools, never in the live app, so it is excused until January 17, 2027 and re-checked then (D-7379). Nothing needs you.
+- A new npm advisory on `semver` turned the nightly check red and would have failed every task's checks. A fixed version already existed, so the developer lint tools now lock semver 7.8.6 (D-7379). Nothing in the live app changes; nothing needs you.
