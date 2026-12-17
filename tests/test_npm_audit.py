@@ -1,4 +1,5 @@
-"""scripts/npm_audit.py excuses only GHSA-fc5q-39xc-vjpf on picomatch and fails closed (D-4223, SEC-021).
+"""scripts/npm_audit.py excuses only GHSA-fc5q-39xc-vjpf on picomatch and GHSA-rfgr-cjwv-66j6 on semver,
+and fails closed (D-4223, D-7379, SEC-021).
 
 Every report here is planted JSON in `npm audit --json` shape (auditReportVersion 2); no test runs npm
 or reaches the network. The first fixture is the real nine-package shape of November 17, 2026.
@@ -24,6 +25,7 @@ sys.modules["npm_audit"] = audit
 _SPEC.loader.exec_module(audit)
 
 EXCUSED = "GHSA-fc5q-39xc-vjpf"
+SEMVER = "GHSA-rfgr-cjwv-66j6"
 OTHER = "GHSA-2222-3333-4444"
 TODAY = date(2026, 11, 17)  # every judgement is pinned, so the review date never ages these tests
 
@@ -150,10 +152,30 @@ def test_an_exception_with_a_malformed_id_or_decision_fails() -> None:
         assert audit.report(report(real_chain()), (broken,), TODAY) == 1
 
 
-def test_the_exception_list_is_exactly_the_one_d4223_names() -> None:
+def test_the_exception_list_is_exactly_the_ones_d4223_and_d7379_name() -> None:
     assert [(e["ghsa"], e["package"], e["decision"], e["review_by"]) for e in audit.EXCEPTIONS] == [
-        (EXCUSED, "picomatch", "D-4223", "2026-12-17")]
+        (EXCUSED, "picomatch", "D-4223", "2026-12-17"), (SEMVER, "semver", "D-7379", "2027-01-17")]
     assert sorted(audit.EXCEPTIONS[0]["dependents"]) == sorted(real_chain()), "exactly today's nine packages"
+    assert audit.EXCEPTIONS[1]["dependents"] == ("semver",), "npm reports semver alone (D-7379)"
+
+
+def semver_alone() -> dict[str, Any]:
+    """The one package npm reported on main's package-lock.json on December 17, 2026 (D-7379)."""
+    return {"semver": vuln("semver", [advisory("semver", SEMVER, "moderate")])}
+
+
+def test_the_real_december_17_semver_report_passes_and_notes_picomatch(capsys: pytest.CaptureFixture[str]) -> None:
+    assert audit.report(report(semver_alone()), today=TODAY) == 0
+    out = capsys.readouterr().out
+    assert f"excused {SEMVER} on semver (D-7379)" in out and out.rstrip().endswith("npm audit: ok")
+
+
+def test_the_semver_exception_does_not_reach_a_new_dependent_or_another_package() -> None:
+    tse = "@typescript-eslint/typescript-estree"
+    widened = {**semver_alone(), tse: vuln(tse, ["semver"])}
+    assert audit.report(report(widened), today=TODAY) == 1
+    assert audit.report(report({"picomatch": vuln("picomatch", [advisory("picomatch", SEMVER)])}),
+                        today=TODAY) == 1
 
 
 def test_main_reads_a_saved_report_and_fails_on_a_missing_file(tmp_path: Path) -> None:

@@ -1,4 +1,4 @@
-"""Run `npm audit` and fail on any advisory except the few this plan names (D-4223, SEC-021).
+"""Run `npm audit` and fail on any advisory except the few this plan names (D-4223, D-7379, SEC-021).
 
 `Ci` ("TypeScript checks and npm audit") and `scripts/prehandin.sh` call this in place of
 `npm audit --audit-level=low`. It runs `npm audit --json` from the repository root and fails on every
@@ -60,6 +60,15 @@ EXCEPTIONS: tuple[dict[str, Any], ...] = (
         "dependents": ("picomatch", "fdir", "tinyglobby", "typescript-eslint", "@typescript-eslint/eslint-plugin",
                        "@typescript-eslint/parser", "@typescript-eslint/type-utils",
                        "@typescript-eslint/typescript-estree", "@typescript-eslint/utils"),
+    },
+    {
+        "ghsa": "GHSA-rfgr-cjwv-66j6",
+        "package": "semver",
+        "decision": "D-7379",
+        "reason": "ReDoS in semver range parsing (7.0.0-7.8.5, 7.8.5 locked), no patched version; dev-only lint "
+        "chain (@typescript-eslint/typescript-estree), never in the production image, ranges are ours",
+        "review_by": "2027-01-17",
+        "dependents": ("semver",),
     },
 )
 
