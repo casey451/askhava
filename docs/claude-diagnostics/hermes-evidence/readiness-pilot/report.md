@@ -2,7 +2,7 @@ RUST CAPABILITY TRIAL - READINESS PILOT REVIEW REPORT
 ======================================================
 Pinned Commit: 5d7e91f935849861bedd36ee77c8190829b09d25
 Reviewed At: 2026-12-04 (MST)
-Review Tool: python -B /home/casey/Work/hermes-review/rust/review_coverage.py
+Review Tool: python -B [private local path]
 
 COVERAGE SUMMARY
 ----------------
@@ -76,7 +76,7 @@ RECOMMENDED VERIFICATION STEPS
 
 VERIFICATION COMMANDS
 ---------------------
-cd /home/casey/Work/hermes-review/rust/capability-trial/readiness-pilot/source
+cd [private local path]
 cargo build --all
 cargo test --all
 sha256sum crates/quotes/src/lib.rs crates/audit/src/lib.rs README.md

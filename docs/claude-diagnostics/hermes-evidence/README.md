@@ -1,6 +1,6 @@
 # Hermes evidence bundle
 
-The files here were selected from /home/casey/Work/hermes-review. Source paths and SHA-256 digests are listed in `SHA256SUMS.txt`.
+The files here were selected from [private local path] Source paths and SHA-256 digests are listed in `SHA256SUMS.txt`.
 
 ## Laftly source observations
 

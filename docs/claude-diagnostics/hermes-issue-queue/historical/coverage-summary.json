@@ -1,0 +1,10 @@
+{
+  "source_commit": "c689622aa5174f7c5047997243ecd85ce1d98c15",
+  "tracked_paths": 5233,
+  "reviewed": 664,
+  "partial": 0,
+  "pending": 221,
+  "excluded": 4348,
+  "unavailable": 0,
+  "note": "Scoped review ledger counts at the Hermes pin; excluded does not mean reviewed."
+}

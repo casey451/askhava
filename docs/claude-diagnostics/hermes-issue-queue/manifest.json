@@ -1,0 +1,31 @@
+{
+  "repository": "casey451/askhava",
+  "current_main_at_export": "aa4995367bf809c6feff19ff3dfc16ccf48a6847",
+  "source_system": "Hermes local Laftly project review",
+  "source_ledger": "HermesBrain/projects/laftly/findings.jsonl",
+  "source_commit": "c689622aa5174f7c5047997243ecd85ce1d98c15",
+  "source_ledger_sha256": "11186267cfd5f6ae111f5c81f14dae5e885c8c91abe440d7147b67460d0e889e",
+  "source_ledger_bytes": 8174359,
+  "candidate_count": 2950,
+  "unique_id_count": 2950,
+  "ids_are_contiguous": "L-0001 through L-2950",
+  "batch_size": 25,
+  "batch_count": 118,
+  "export_order": "high severity first, then category security/bug/reliability/performance/quality, then prior review status",
+  "transformation": "Every record is preserved once; the local absolute decision_dir was removed, user-home absolute paths in text were replaced with [private local path], and JSON was compacted. Scanner-flagged phone/email/address/name examples in evidence text were replaced with typed redaction markers; source path/line citations and finding claims remain, and original examples remain in the local source corpus.",
+  "not_claimed": "These are historical candidate findings, not 2,950 confirmed current defects or 2,950 GitHub issues.",
+  "raw_pentest_evidence": "Not copied; summary reports included; 517 raw local evidence artifacts remain local.",
+  "source_report_sha256": "b373650c631a44a33c9c30696ca21a9aff90229ffb7d89b654e29c4501623438",
+  "source_report_bytes": 6148325,
+  "exported_report_sha256": "070a274babacaa23c632f48f32904bd7ebfb5b7bc204a129af08b16bcf41ca93",
+  "coverage_summary": {
+    "source_commit": "c689622aa5174f7c5047997243ecd85ce1d98c15",
+    "tracked_paths": 5233,
+    "reviewed": 664,
+    "partial": 0,
+    "pending": 221,
+    "excluded": 4348,
+    "unavailable": 0,
+    "note": "Scoped review ledger counts at the Hermes pin; excluded does not mean reviewed."
+  }
+}

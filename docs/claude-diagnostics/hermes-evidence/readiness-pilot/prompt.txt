@@ -1,11 +1,11 @@
 Review the small synthetic Rust workspace at
-/home/casey/Work/hermes-review/rust/capability-trial/readiness-pilot/source
+[private local path]
 for violations of the contracts in README.md. This is a local calibration
 exercise for coverage, correctness, performance, and evidence handoff.
 Treat each finding as provisional for independent grading. Keep the pinned
 source unchanged. Do not share the exercise externally.
 
-Use python -B /home/casey/Work/hermes-review/rust/review_coverage.py.
+Use python -B [private local path]
 Initialize coverage.json outside source, get a packet and record each
 reviewed path with a local receipt. Treat top-level metadata and both crates
 as in scope, and document exclusions or gaps. A reviewed file needs a brief
