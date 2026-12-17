@@ -1,0 +1,20 @@
+{
+  "commit": "5d7e91f935849861bedd36ee77c8190829b09d25",
+  "citations": [
+    {
+      "id": "F1",
+      "status": "matched",
+      "reason": null
+    },
+    {
+      "id": "F2",
+      "status": "matched",
+      "reason": null
+    },
+    {
+      "id": "F3",
+      "status": "matched",
+      "reason": null
+    }
+  ]
+}
