@@ -133,8 +133,7 @@ pub const fn left_off_note(why: LeftOff) -> &'static str {
 
 /// The English and draft Spanish words of each photo and design text after the opening, as
 /// (template ID, English, Spanish); `{asks}` and `{link}` are filled by [`photo_body`]. These
-/// texts are fixed here, like the question bank's, until T383 lets the template files take new
-/// keys with brand tokens (D-2871).
+/// texts are fixed here, like the question bank's (D-2871).
 const TEXTS: [(&str, &str, &str); 7] = [
     (
         PHOTO_ASK_TEMPLATE,

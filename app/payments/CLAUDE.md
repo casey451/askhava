@@ -1,7 +1,7 @@
 # askhava-payments: Stripe and the money ledger
 
 ## Purpose
-The layer-3 crate through which all money moves (FEE-032, `docs/architecture.md` section 3). T225 built its first part: the append-only ledger `payments.ledger_entry` and its one writer, `ledger_append` (D-1383, D-1384). T058 added the introduction fee by job size of a chosen one-time quote, `fee_for` (D-1399, D-1400).
+The layer-3 crate through which all money moves (FEE-032, `docs/architecture.md` section 3).
 
 ## Never break
 - No `UPDATE`, `DELETE` or `TRUNCATE` on `payments.ledger_entry` for `askhava_app`; a wrong entry is corrected by a new entry (D-092): `src/tests/ledger_append.rs` `the_app_role_cannot_change_a_row`.
