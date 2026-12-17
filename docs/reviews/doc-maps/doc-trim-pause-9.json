@@ -13,7 +13,7 @@
    "path": "app/businesses/NOTES.md",
    "sha256": "1281e80b993ee44ff4c3501e0ab1ce6dc8461e9710464a7ab3a2cf1cd23cd8e8",
    "targets": [
-    "app/businesses/NOTES.md:129",
+    "app/businesses/NOTES.md:368",
     "app/core/NOTES.md:60"
    ]
   },
@@ -39,9 +39,7 @@
    "sha256": "82ed644eb03789c5687527c14511ef383c664d409a57a42e5ee06dce0bf4e846",
    "targets": [
     "app/businesses/NOTES.md:57",
-    "app/businesses/NOTES.md:124",
-    "app/businesses/NOTES.md:103",
-    "app/privacy/NOTES.md:103"
+    "app/businesses/NOTES.md:124"
    ]
   },
   {
@@ -492,17 +490,17 @@
    "path": "app/quotes/NOTES.md",
    "sha256": "ddff0e0188d408d754022645f123816c0e803a0833ae12bff0e0bd114ea0ff86",
    "targets": [
-    "app/quotes/NOTES.md:254",
-    "app/quotes/NOTES.md:275",
-    "app/quotes/NOTES.md:143"
+    "app/quotes/NOTES.md:255",
+    "app/quotes/NOTES.md:276",
+    "app/quotes/NOTES.md:144"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "4de187a0f22f288e64b8029c01c4082a644ee0b91b9afccc0667017ff4da5a3f",
    "targets": [
-    "app/quotes/NOTES.md:196",
-    "app/quotes/NOTES.md:188",
+    "app/quotes/NOTES.md:197",
+    "app/quotes/NOTES.md:189",
     "app/quotes/CLAUDE.md:22",
     "app/quotes/NOTES.md:72"
    ]
@@ -511,19 +509,19 @@
    "path": "app/quotes/NOTES.md",
    "sha256": "5150f91085f9a13698cefa5ab691662b322d895a473cbc6ae94e6c15edea6c8c",
    "targets": [
-    "app/quotes/NOTES.md:274",
-    "app/quotes/NOTES.md:133",
-    "app/quotes/NOTES.md:137",
-    "app/quotes/NOTES.md:134"
+    "app/quotes/NOTES.md:275",
+    "app/quotes/NOTES.md:134",
+    "app/quotes/NOTES.md:138",
+    "app/quotes/NOTES.md:135"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "a931aa9c34ab915a08bee641c9d95a9ef5b345e619abba2d098f8570d96768fb",
    "targets": [
-    "app/quotes/NOTES.md:276",
+    "app/quotes/NOTES.md:277",
     "app/quotes/NOTES.md:91",
-    "app/quotes/NOTES.md:168",
+    "app/quotes/NOTES.md:169",
     "app/quotes/NOTES.md:66"
    ]
   },
@@ -531,35 +529,35 @@
    "path": "app/quotes/NOTES.md",
    "sha256": "5322d1ce594447d8b217527a53b8ed1fd70838da99d9f05cfccf67f7664b4de3",
    "targets": [
-    "app/quotes/NOTES.md:174"
+    "app/quotes/NOTES.md:175"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "192e45ab011307ceecb9cbef0847538cdd72475a3af87b709bb04d3e0ff82c13",
    "targets": [
-    "app/quotes/NOTES.md:200"
+    "app/quotes/NOTES.md:201"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "6fa2a7caa05a44a4fa00bb6cce7284fd8fd816dc94403f45638f9bd7f31745eb",
    "targets": [
-    "app/quotes/NOTES.md:175"
+    "app/quotes/NOTES.md:176"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "45bcb6118013cb25f2ee68f874fda91e7d64b91cf927b55fa40dd9ad446863a0",
    "targets": [
-    "app/quotes/NOTES.md:178"
+    "app/quotes/NOTES.md:179"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "7c0684d66fc4b6ddcec63b614538e4d07a9b0709abe1a349e8ff4657c378812d",
    "targets": [
-    "app/quotes/NOTES.md:201"
+    "app/quotes/NOTES.md:202"
    ]
   },
   {
@@ -583,7 +581,7 @@
    "sha256": "c36b0156e4a1dc679897d966edac539c97d709116382983b2cf4db69e37a49b4",
    "targets": [
     "app/quotes/NOTES.md:23",
-    "app/quotes/NOTES.md:201"
+    "app/quotes/NOTES.md:202"
    ]
   },
   {
@@ -606,7 +604,7 @@
    "path": "app/quotes/NOTES.md",
    "sha256": "61e13a9b2ae33093eb8ca66d35092ae79f754e49354c301d5e3ab64545d6013f",
    "targets": [
-    "app/quotes/NOTES.md:212",
+    "app/quotes/NOTES.md:213",
     "app/quotes/NOTES.md:24"
    ]
   },
@@ -622,14 +620,14 @@
    "path": "app/quotes/NOTES.md",
    "sha256": "172ce1be112070a7ed7ff688ee3314712ae2a42ffecee40b0c061f16e5ff5395",
    "targets": [
-    "app/quotes/NOTES.md:162"
+    "app/quotes/NOTES.md:163"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "7fff3df50a6da616032de45a5397d580434ea88c587d9f2d400730a87a27a0d0",
    "targets": [
-    "app/quotes/NOTES.md:142"
+    "app/quotes/NOTES.md:143"
    ]
   },
   {
@@ -644,7 +642,7 @@
    "path": "app/quotes/NOTES.md",
    "sha256": "cd0f5b70daec827f676b838c364be4ba060db8548a25e9eabe3b26a1fdd9c1b3",
    "targets": [
-    "app/quotes/NOTES.md:203"
+    "app/quotes/NOTES.md:204"
    ]
   },
   {
@@ -659,70 +657,70 @@
    "path": "app/quotes/NOTES.md",
    "sha256": "8b14ff5bee3152a9ba1caf7dd8523eccfab4a35bdacbd3c0617c88c04de1e47c",
    "targets": [
-    "app/quotes/NOTES.md:177"
+    "app/quotes/NOTES.md:178"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "a4f7693188d9c878b2a11322086c34bfcc1c5b6a452e7a374a6f661251a65900",
    "targets": [
-    "app/quotes/NOTES.md:176"
+    "app/quotes/NOTES.md:177"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "682209cf680087b215431fcbf16d7e85c5ffbf288fa0c3bfff967f6379a71e6f",
    "targets": [
-    "app/quotes/NOTES.md:228"
+    "app/quotes/NOTES.md:229"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "c166d6e87abb545627ae415f3fceceb41ca7bbc8b8247654e0d275bed2fa5766",
    "targets": [
-    "app/quotes/NOTES.md:155"
+    "app/quotes/NOTES.md:156"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "1677b2559b87b5f99a4e2941ef5d8765065ce8f3a5666ae6480145ce06d88f21",
    "targets": [
-    "app/quotes/NOTES.md:161"
+    "app/quotes/NOTES.md:162"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "37b1ffae54ef0a77745ae25ecb8511f726a142db72325541543c82402c328866",
    "targets": [
-    "app/quotes/NOTES.md:173"
+    "app/quotes/NOTES.md:174"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "1f4d84118f78ec52bc3d0725c31c44bdb1bc341818fd4584eba7129aecb7e136",
    "targets": [
-    "app/quotes/NOTES.md:217"
+    "app/quotes/NOTES.md:218"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "4e860da2231f2215c3ce082403b53974bf0fe19d0a75c6a1a8a23c691cdf5acc",
    "targets": [
-    "app/quotes/NOTES.md:166"
+    "app/quotes/NOTES.md:167"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "129d0a2bf9af5d9067f757974125d90a5115456b8f36b9ecbbfb000458733d91",
    "targets": [
-    "app/quotes/NOTES.md:164"
+    "app/quotes/NOTES.md:165"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "1b3f7116ae976fc3ec9f8f7391bea68c99e43b11dec878489a97e159ced0225f",
    "targets": [
-    "app/quotes/NOTES.md:150"
+    "app/quotes/NOTES.md:151"
    ]
   },
   {
@@ -736,30 +734,30 @@
    "path": "app/quotes/NOTES.md",
    "sha256": "6407b3156d07d47ba7809f37d7f5ae709a515ac8b4decd5a2e313fbeebc83c0f",
    "targets": [
-    "app/quotes/NOTES.md:163"
+    "app/quotes/NOTES.md:164"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "d6a93a962b6df13143cfa479750a950bfb9942e6145f0a2c80b1af176eae2839",
    "targets": [
-    "app/quotes/NOTES.md:242"
+    "app/quotes/NOTES.md:243"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "2069a1b832a17adba3e58541ce1da58126836a58a91aaf4e5261188113198503",
    "targets": [
-    "app/quotes/NOTES.md:165"
+    "app/quotes/NOTES.md:166"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "3bff49edec9f6560fbc2cfcb5079c7d2568c9b21d73762001ec2ec43380218b2",
    "targets": [
-    "app/quotes/NOTES.md:211",
-    "app/quotes/NOTES.md:277",
-    "app/quotes/NOTES.md:222",
+    "app/quotes/NOTES.md:212",
+    "app/quotes/NOTES.md:278",
+    "app/quotes/NOTES.md:223",
     "app/quotes/NOTES.md:50"
    ]
   },
@@ -767,7 +765,7 @@
    "path": "app/quotes/NOTES.md",
    "sha256": "68dc0c64a85123dec269e07df568a68181e58e66c4de8c0c5cdb125dee630402",
    "targets": [
-    "app/quotes/NOTES.md:216",
+    "app/quotes/NOTES.md:217",
     "app/quotes/NOTES.md:79"
    ]
   },
@@ -775,35 +773,35 @@
    "path": "app/quotes/NOTES.md",
    "sha256": "14ee003b37d27fcaa6cb1e2e5d8a3e879251bf6b676c7baca19d4af7e745f500",
    "targets": [
-    "app/quotes/NOTES.md:231"
+    "app/quotes/NOTES.md:232"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "8562ccf49259d843f2303d5da853b0192613afc10ea18623e4e6684f1cf5bea2",
    "targets": [
-    "app/quotes/NOTES.md:202"
+    "app/quotes/NOTES.md:203"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "df0a850561422adbe3bb2c9d1ba1e55f8b9f5556ea99eb392104dd052e6a65df",
    "targets": [
-    "app/quotes/NOTES.md:230"
+    "app/quotes/NOTES.md:231"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "fbe664ede72f1f619597d3748816a62518563d65a1773e10b7a1aff1d276739e",
    "targets": [
-    "app/quotes/NOTES.md:229"
+    "app/quotes/NOTES.md:230"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "82c29ccd7f575c2b25a59b0e9fb9360ac85c76dd85f8736852b64e7e0391a5b4",
    "targets": [
-    "app/quotes/NOTES.md:156"
+    "app/quotes/NOTES.md:157"
    ]
   },
   {
@@ -818,15 +816,15 @@
    "sha256": "66d87e41e9a0acd5d4ce170b0aa9b40487f40838a0598b9bfdb004ed65be8da4",
    "targets": [
     "app/quotes/NOTES.md:59",
-    "app/quotes/NOTES.md:157",
-    "app/quotes/NOTES.md:151"
+    "app/quotes/NOTES.md:158",
+    "app/quotes/NOTES.md:152"
    ]
   },
   {
    "path": "app/quotes/NOTES.md",
    "sha256": "99697ee9e5aea0042aac23f7f1ff2d1a2a9f6217674fbdec37baabcd40c5961b",
    "targets": [
-    "app/quotes/NOTES.md:167"
+    "app/quotes/NOTES.md:168"
    ]
   },
   {
@@ -848,8 +846,8 @@
    "sha256": "ba36e19af802b791df0e2942edd736b3d6c46a2f4452957b07a6408fadd3529c",
    "targets": [
     "app/quotes/CLAUDE.md:4",
-    "app/quotes/NOTES.md:131",
-    "app/quotes/NOTES.md:130"
+    "app/quotes/NOTES.md:132",
+    "app/quotes/NOTES.md:131"
    ]
   },
   {
@@ -874,7 +872,7 @@
    "path": "app/messaging/NOTES.md",
    "sha256": "dce825e8767ec83483bd83dfa41fb72b07be73d4fec6797fd8e4a677b13c6308",
    "targets": [
-    "app/messaging/NOTES.md:291",
+    "app/messaging/NOTES.md:292",
     "app/messaging/CLAUDE.md:7"
    ]
   },
@@ -882,7 +880,7 @@
    "path": "app/messaging/NOTES.md",
    "sha256": "3711bfcce912a383cceefb7b6db32a004261579a1656bdc3e5f099b790418219",
    "targets": [
-    "app/messaging/NOTES.md:300",
+    "app/messaging/NOTES.md:301",
     "app/messaging/CLAUDE.md:26"
    ]
   },
@@ -890,7 +888,7 @@
    "path": "app/messaging/NOTES.md",
    "sha256": "47de7fc1e9b256f34d148adae0e2154b33f97a82483483f2bfdbe5ef82584d2b",
    "targets": [
-    "app/messaging/NOTES.md:301",
+    "app/messaging/NOTES.md:302",
     "app/messaging/CLAUDE.md:27"
    ]
   },
@@ -906,7 +904,7 @@
    "path": "app/messaging/NOTES.md",
    "sha256": "3b84d10323165def0b78be41ab7fb4b4ceb1c6dbb2b8533f5705159287a0b562",
    "targets": [
-    "app/messaging/NOTES.md:294",
+    "app/messaging/NOTES.md:295",
     "app/messaging/CLAUDE.md:14"
    ]
   },
@@ -1122,7 +1120,7 @@
    "sha256": "7aac350bbb12a71803a521e128b5bb7cec703cb47320fc67ab4865cf521b0b1d",
    "targets": [
     "app/messaging/NOTES.md:269",
-    "app/messaging/NOTES.md:312"
+    "app/messaging/NOTES.md:313"
    ]
   },
   {
@@ -1137,7 +1135,7 @@
    "sha256": "fd180fd0eaf9e396b64c2bde5192b29121e35478881a96d2e4d914fe9acb03d5",
    "targets": [
     "app/messaging/NOTES.md:23",
-    "app/messaging/NOTES.md:332"
+    "app/messaging/NOTES.md:333"
    ]
   },
   {
@@ -1227,8 +1225,8 @@
    "sha256": "6143913d8bfa12b235dbc2c7835c297cbbabff0c93a4c15d7df39364e63789c2",
    "targets": [
     "app/messaging/NOTES.md:60",
-    "app/messaging/NOTES.md:56",
-    "app/messaging/NOTES.md:54"
+    "app/messaging/NOTES.md:61",
+    "app/messaging/NOTES.md:56"
    ]
   },
   {
@@ -1236,7 +1234,7 @@
    "sha256": "955f97f13f6b88a50a167e6b1b37763f2fe0ad767fe32c6432f9064a2c50eb24",
    "targets": [
     "app/messaging/NOTES.md:61",
-    "app/messaging/NOTES.md:58",
+    "app/messaging/NOTES.md:207",
     "app/messaging/NOTES.md:57"
    ]
   },
@@ -1291,8 +1289,8 @@
    "path": "app/calls/NOTES.md",
    "sha256": "a5b628816445a7f396bd829b04cc20a779f0cd6c6f9bf8750bde323cf1424d0b",
    "targets": [
+    "app/calls/NOTES.md:166",
     "app/calls/NOTES.md:165",
-    "app/calls/NOTES.md:164",
     "app/calls/NOTES.md:98",
     "app/calls/CLAUDE.md:22"
    ]
@@ -1301,16 +1299,16 @@
    "path": "app/calls/NOTES.md",
    "sha256": "094c49bf9360e28d55f38d12c7ef9fe08bf09053950f68530d81c28da14db0c7",
    "targets": [
-    "app/calls/NOTES.md:160",
-    "app/calls/NOTES.md:159"
+    "app/calls/NOTES.md:161",
+    "app/calls/NOTES.md:160"
    ]
   },
   {
    "path": "app/calls/NOTES.md",
    "sha256": "536715bbd49a6ab0a077f54b47c5067bf7bd8e24fc9f23cfcb111b18eebe27bd",
    "targets": [
+    "app/calls/NOTES.md:164",
     "app/calls/NOTES.md:163",
-    "app/calls/NOTES.md:162",
     "app/calls/NOTES.md:58"
    ]
   },
@@ -1362,7 +1360,7 @@
    "targets": [
     "app/calls/NOTES.md:122",
     "app/calls/NOTES.md:121",
-    "app/calls/NOTES.md:148"
+    "app/calls/NOTES.md:149"
    ]
   },
   {
@@ -1398,7 +1396,7 @@
    "sha256": "729e4525c5ccbe35c14bd580870da833f92068a066a921db269147881f7eb49e",
    "targets": [
     "app/calls/NOTES.md:3",
-    "app/calls/NOTES.md:161"
+    "app/calls/NOTES.md:162"
    ]
   },
   {
@@ -1420,7 +1418,7 @@
    "path": "app/privacy/NOTES.md",
    "sha256": "1b84d97d2b9ab2110fe28d07358d73f1a54ce77d4ae445abf1b711c2e0671c6c",
    "targets": [
-    "app/privacy/CLAUDE.md:28",
+    "app/privacy/NOTES.md:150",
     "app/core/NOTES.md:60",
     "app/recovery/NOTES.md:21"
    ]
@@ -1478,7 +1476,7 @@
    "path": "app/privacy/NOTES.md",
    "sha256": "a359b56b1bee1bd276b47846294b96c6ac721f4efa058ff8890af94623d90003",
    "targets": [
-    "app/privacy/NOTES.md:171",
+    "app/privacy/NOTES.md:172",
     "app/ops/CLAUDE.md:19"
    ]
   },
@@ -1565,18 +1563,10 @@
   },
   {
    "path": "app/jobs/NOTES.md",
-   "sha256": "fa771867b6366730c74ae236d7ec9a963057826f846e0f5b8968c879c3843c4a",
-   "targets": [
-    "app/jobs/NOTES.md:60",
-    "app/ops/NOTES.md:28"
-   ]
-  },
-  {
-   "path": "app/jobs/NOTES.md",
    "sha256": "d1ceba791aae77d36e918d3c1149383477084aef62571c8cc38255858702ea4d",
    "targets": [
     "app/jobs/NOTES.md:6",
-    "app/jobs/NOTES.md:106",
+    "app/jobs/NOTES.md:107",
     "app/jobs/NOTES.md:2",
     "app/jobs/NOTES.md:7"
    ]
@@ -1585,128 +1575,128 @@
    "path": "app/jobs/NOTES.md",
    "sha256": "8ff56677db5cb140502fc7e381457d7ff70a6990ebb7505da7fa2255e2fbe553",
    "targets": [
-    "app/jobs/NOTES.md:114",
+    "app/jobs/NOTES.md:115",
     "app/jobs/NOTES.md:3",
-    "app/jobs/NOTES.md:74"
+    "app/jobs/NOTES.md:75"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "ee3731f5082114298c5b31030b20e6dbdf6ed854e09a56895710cad0883e58f4",
    "targets": [
-    "app/jobs/NOTES.md:83"
+    "app/jobs/NOTES.md:84"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "ab4c756de375a4de287787881d2cd68f14fa84da03514a54cc7c81db4dd59887",
    "targets": [
-    "app/jobs/NOTES.md:79"
+    "app/jobs/NOTES.md:80"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "e3e14e6857e9eef8df4aa597b9c39259b0f96bdd10a8aacb1772b4dca8b97f26",
    "targets": [
-    "app/jobs/NOTES.md:93"
+    "app/jobs/NOTES.md:94"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "4329e5c3201e05e183aa6bf19eefad369564e228caa367c87da5b047e8b85cf5",
    "targets": [
-    "app/jobs/NOTES.md:94"
+    "app/jobs/NOTES.md:95"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "a42dfee0d40b5d98cab8b9d7354fb4687611b2dcb312036104d7869eebd88b19",
    "targets": [
-    "app/jobs/NOTES.md:130"
+    "app/jobs/NOTES.md:131"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "c166d6e87abb545627ae415f3fceceb41ca7bbc8b8247654e0d275bed2fa5766",
    "targets": [
-    "app/jobs/NOTES.md:85"
+    "app/jobs/NOTES.md:86"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "458ecb362e4636310246bbf0439b49d892e2d4c3f9af093cae889dd67b906764",
    "targets": [
-    "app/jobs/NOTES.md:129"
+    "app/jobs/NOTES.md:130"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "51aa47d911c55c9cb4889f70010a14a5f04037670ad0f86758e3cd8bb5bb299d",
    "targets": [
-    "app/jobs/NOTES.md:122"
+    "app/jobs/NOTES.md:123"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "8f958a5a43972688e984568a33e91cf1b45a90c6a96fc240c60901f1ffc9c74d",
    "targets": [
-    "app/jobs/NOTES.md:86"
+    "app/jobs/NOTES.md:87"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "e48789235d0a671a9456f109fa545ec269f20129c4df3b422459aed29b862ee8",
    "targets": [
-    "app/jobs/NOTES.md:87"
+    "app/jobs/NOTES.md:88"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "2be025e92290f6f1fb10a2a1d57e3a15bec46db6a8950c66f001a364c6093cce",
    "targets": [
-    "app/jobs/NOTES.md:84"
+    "app/jobs/NOTES.md:85"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "6407b3156d07d47ba7809f37d7f5ae709a515ac8b4decd5a2e313fbeebc83c0f",
    "targets": [
-    "app/jobs/NOTES.md:88"
+    "app/jobs/NOTES.md:89"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "848ac29a0a7a93af9f083fa7e4161e709a900c615af28533c2bfddfee878b6c5",
    "targets": [
-    "app/jobs/NOTES.md:128"
+    "app/jobs/NOTES.md:129"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "68ff0d254c1a875c2d4646840d430e6bbe59d9ff2bf8643faa53056e3b814200",
    "targets": [
-    "app/jobs/NOTES.md:123"
+    "app/jobs/NOTES.md:124"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "fbe664ede72f1f619597d3748816a62518563d65a1773e10b7a1aff1d276739e",
    "targets": [
-    "app/jobs/NOTES.md:131"
+    "app/jobs/NOTES.md:132"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "f77238b5db7edfdb3faae4c2fc9c2ee4cac2860c051d4ca9e077e76eec949b91",
    "targets": [
-    "app/jobs/NOTES.md:98"
+    "app/jobs/NOTES.md:99"
    ]
   },
   {
    "path": "app/jobs/NOTES.md",
    "sha256": "7b60ac37a56623dcb265f975a91335f5cd7ee44ab386a6518fc4dbb086afda86",
    "targets": [
-    "app/jobs/NOTES.md:121"
+    "app/jobs/NOTES.md:122"
    ]
   },
   {
