@@ -1,6 +1,6 @@
 # Architecture: the runner
 
-Moved here from `docs/architecture.md` (D-6022), whose index lists every part, and regrouped into short bullets on December 16, 2026 with no fact removed (map `docs/reviews/doc-maps/doc-trim-2026-12-16.json`). Values marked "now" are from `kit/runner.json` on that date. Until T885 makes `docs/architecture/` a shared path, a task adds new notes to the index, at the end of the section this part came from, and the next plan change moves them here.
+Moved here from `docs/architecture.md` (D-6022), whose index lists every part and says where new notes go, and regrouped into short bullets on December 16, 2026 with no fact removed (map `docs/reviews/doc-maps/doc-trim-2026-12-16.json`). Values marked "now" are from `kit/runner.json` on that date.
 
 Section 7's "The runner's logic" paragraph, then section 12's bullets about the runner's cycle, in their original order.
 
