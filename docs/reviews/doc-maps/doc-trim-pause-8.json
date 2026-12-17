@@ -215,13 +215,6 @@
   },
   {
    "path": "docs/brains/legal-terms-privacy.md",
-   "sha256": "839436947f185d90f2d0a7d647fe2de2f99404a0609f8bd4ef58ef2424eb5faa",
-   "targets": [
-    "docs/brains/legal-terms-privacy.md:13"
-   ]
-  },
-  {
-   "path": "docs/brains/legal-terms-privacy.md",
    "sha256": "c625b2cb1b9eeb582b1ee21b16dde819e767da89e5cb0420884064e06646992a",
    "targets": [
     "docs/brains/legal-terms-privacy.md:20"
