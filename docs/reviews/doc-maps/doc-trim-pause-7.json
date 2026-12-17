@@ -1,0 +1,152 @@
+{
+ "base": "19d9bdc450749720894794b2aa62ce0c4c7fc93e",
+ "removed": [
+  {
+   "path": "docs/test-design.md",
+   "sha256": "8426d435e49744668b8387e9c6a7c3e8b6da292588a79daa56d695411745123c",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:45"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "4f92d3733f338e6cc4a36b246dabd2de3cb6470a9e29788a20fbcc475a38ee56",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:49"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "7e860f23616af0895ea681e7da49b8b335bd76fe4a539e5feb04cb3ac0c66ef9",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:50"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "d94f7a321b9ae0940724e53fb0a25254d3191680faf9d37d42a4a078bec41119",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:51"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "d28ff5e56278aec47fd557738f05e7e151f928871c1a59724b7d10b9d2c2e41e",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:43"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "cf28845c9749fd0995f9f28d4068b65d3aaca2707efba8fb370e64bcc416f0db",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:11"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "bc456cbd81e39f755ae4c30ac80c9b95f49ba387198ea7cfd44d3ee906f81116",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:13"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "d07de390a2ebdb52f42b6a0678a80766d77f2d608381f56ee9aeb6fd9fdc9ced",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:17"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "ae851bc1ab42272b8fdb3f82c5293a212326928c3b8219499ed1a0c63d047f3b",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:19"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "b9b4ed903ea8e3b36d6d1938bbcf2a39ee0a9c7ccbc853eea30d9ca7301984fc",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:21"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "aede1770053cc44f6aafbe3b84b0daae0d5d2111608fcc3685dc33dca41918c7",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:23"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "a4695baca0f9bed988cb7c52ec3e2dd38acc07ec427c3b409fd1be0d271c36ee",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:25"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "09888b0d0eaab805af9a15bb291bd4d94e3a33192a365f86a9de6d2b6566acb1",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:27"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "b5e522c2fa7daecd388df54f3bbc254a778014a22f2cd43d861fd484585d00fc",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:29"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "6053f4de723524b9917c8924703865080331139af9ef93c70fc733150abf0503",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:35"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "f767e52a4d540947da2bdeccbd7d54f19cc2e65f36f25f6c56c07979df3beb1d",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:7"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "0e601652ab9040105bf738228817efff967c19e82080b5fc5b99c700983bb63c",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:37"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "fc02232bc6120be36e74f0ca65dbef9f624c5e0e804afe937182f702b860563f",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:39"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "92fa8dbce414c2a17444d71f379cbd89fb00fde075503ec7238662bb5845fa66",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:9"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "b96c8f2213630547254f5b77dd90fc747a4d0f847a2021910923cbb4ef01fa9f",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:31"
+   ]
+  },
+  {
+   "path": "docs/test-design.md",
+   "sha256": "8ab51a59b6f9124b83f1638bcdd3418a0fe7e540d70f554d55add286d4a6f328",
+   "targets": [
+    "docs/archive/test-design-vectors-2026-12-16.md:33"
+   ]
+  }
+ ]
+}
