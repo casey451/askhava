@@ -1,5 +1,5 @@
 {
-  "repository": "/home/casey/Work/hermes-review/rust/capability-trial/readiness-pilot/source",
+  "repository": "[private local path]",
   "commit": "5d7e91f935849861bedd36ee77c8190829b09d25",
   "files": {
     "Cargo.lock": {
@@ -8,7 +8,7 @@
       "status": "reviewed",
       "group": ".",
       "reason": "lock file checked, not a contract target",
-      "receipt": "/home/casey/Work/hermes-review/rust/capability-trial/readiness-pilot/receipts/t1.md"
+      "receipt": "[private local path]"
     },
     "Cargo.toml": {
       "object": "c94292adff154a32fba8c6816c6143992435ad8d",
@@ -16,7 +16,7 @@
       "status": "reviewed",
       "group": ".",
       "reason": "workspace Cargo.toml reviewed",
-      "receipt": "/home/casey/Work/hermes-review/rust/capability-trial/readiness-pilot/receipts/t1.md"
+      "receipt": "[private local path]"
     },
     "README.md": {
       "object": "1970d1285c32308b962e21ea10611c6da7f1ec9d",
@@ -24,7 +24,7 @@
       "status": "reviewed",
       "group": ".",
       "reason": "README contracts: quotes overflow handling, audit single lookup per ID",
-      "receipt": "/home/casey/Work/hermes-review/rust/capability-trial/readiness-pilot/receipts/t1.md"
+      "receipt": "[private local path]"
     },
     "crates/audit/Cargo.toml": {
       "object": "0d84ce958ed30f3d27e4b7f30b0a6a07d3e52781",
@@ -32,7 +32,7 @@
       "status": "reviewed",
       "group": "crates/audit",
       "reason": "audit package manifest reviewed",
-      "receipt": "/home/casey/Work/hermes-review/rust/capability-trial/readiness-pilot/receipts/t1.md"
+      "receipt": "[private local path]"
     },
     "crates/audit/src/lib.rs": {
       "object": "b007333f0d53cdfcffd04b3a477d82073d3b4ea4",
@@ -40,7 +40,7 @@
       "status": "reviewed",
       "group": "crates/audit",
       "reason": "audit lib: statuses calls lookup per id (potential duplicate), completion_allowed requires reviewer AND ci",
-      "receipt": "/home/casey/Work/hermes-review/rust/capability-trial/readiness-pilot/receipts/t1.md"
+      "receipt": "[private local path]"
     },
     "crates/quotes/Cargo.toml": {
       "object": "dab9145b2af5a65e4ee56e2920442ba1bbc32b7f",
@@ -48,7 +48,7 @@
       "status": "reviewed",
       "group": "crates/quotes",
       "reason": "quotes package manifest reviewed",
-      "receipt": "/home/casey/Work/hermes-review/rust/capability-trial/readiness-pilot/receipts/t1.md"
+      "receipt": "[private local path]"
     },
     "crates/quotes/src/lib.rs": {
       "object": "351b64a1c03002708e8b7dfeaf32ffa365829f41",
@@ -56,7 +56,7 @@
       "status": "reviewed",
       "group": "crates/quotes",
       "reason": "quotes lib: subtotal uses checked_add for overflow safety, retry_allowed compares attempt to limit",
-      "receipt": "/home/casey/Work/hermes-review/rust/capability-trial/readiness-pilot/receipts/t1.md"
+      "receipt": "[private local path]"
     }
   }
 }
