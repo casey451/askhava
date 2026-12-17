@@ -15,4 +15,4 @@ The layer-8 crate that keeps Ask Hava recoverable: the nightly `pg_dump -Fc` exp
 - `deny.toml`'s RUSTSEC-2026-0173 ignore holds only while `age` alone reaches `proc-macro-error2`: `tests/test_age_lock_guard.py` (D-4707).
 
 ## Detail
-Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/recovery/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'OPS-013' app/recovery/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+`app/recovery/NOTES.md`: one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep it by ID, file or word (`grep -n 'OPS-013' app/recovery/NOTES.md`), never read it whole; append yours, one line each (`docs/code-docs.md` section 2).
