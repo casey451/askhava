@@ -2033,10 +2033,35 @@ def _record_inbox(state: State, cfg: Config, items: list[tuple[str, str, str]], 
         if outbox_id == outbox.GATE_P:
             state = outbox.apply_gate_p_answer(state, text)
         elif outbox_id in gates and st.status(state, outbox_id) == st.WAITING_FOR_OWNER:
-            state = outbox.apply_owner_answer(state, gates[outbox_id], text, now)
+            state = _answer_gate(state, cfg, gates[outbox_id], text, now)
         state = dict(state, inbox_processed=[*state.get("inbox_processed", []), file_id])
         note = {"file": file_id, "outbox_id": raw_id, "note": text[:200]}
         state["owner_answers"] = [*state.get("owner_answers", []), note]
+    return _release_held_gates(state, gates, now)
+
+
+def _open_deps(state: State, gate: dict[str, Any]) -> tuple[str, ...]:
+    """The gate's graph deps that are not DONE or SKIPPED, in graph order (D-7359)."""
+    return tuple(d for d in gate.get("deps") or [] if st.status(state, d) not in st.SATISFIED)
+
+
+def _answer_gate(state: State, cfg: Config, gate: dict[str, Any], text: str, now: datetime) -> State:
+    """Record an owner answer to a waiting gate; a phrase answer while deps are open is held, not applied,
+    and the first such hold writes one outbox note naming the open deps (D-7359, D-7316)."""
+    open_deps = _open_deps(state, gate)
+    out = outbox.apply_owner_answer(state, gate, text, now, open_deps)
+    if not st.entry(out, gate["id"]).get("held_answer") or st.entry(out, gate["id"]).get("deps_noted"):
+        return out
+    title, body = outbox.deps_note(gate, open_deps)
+    outbox.write_outbox(cfg.outbox_dir, f"{gate['id']}-waits-for-deps", title, "info", body)
+    return st.with_task(out, gate["id"], deps_noted=True)
+
+
+def _release_held_gates(state: State, gates: dict[str, dict[str, Any]], now: datetime) -> State:
+    """Clear each waiting gate whose held phrase answer can now apply: all its deps are DONE or SKIPPED (D-7359)."""
+    for gid, gate in gates.items():
+        if st.status(state, gid) == st.WAITING_FOR_OWNER and not _open_deps(state, gate):
+            state = outbox.release_held(state, gate, now)
     return state
 
 

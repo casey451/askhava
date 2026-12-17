@@ -1,7 +1,7 @@
 # askhava-core: the shared kernel
 
 ## Purpose
-The layer-0 crate every module may call: settings, the database pool and guarded updates, the clock, derived IDs, webhook dedupe, the `core.task` queue and rate limits (`docs/architecture.md` section 5, D-090). It is not a business module and owns no business data. T011 added settings, the clock and logging; T012 the pool, migrations and `Guarded<T>`; T013 the queue and rate limits; T728 the one compiled-in copy of the homeowner Terms (`homeowner_terms`);
+The layer-0 crate every module may call: settings, the database pool and guarded updates, the clock, derived IDs, webhook dedupe, the `core.task` queue and rate limits (`docs/architecture.md` section 5, D-090). It is not a business module and owns no business data. It also holds the one compiled-in copy of the homeowner Terms (`homeowner_terms`, T728).
 
 ## Never break
 - `core` depends on no other first-party crate: it is layer 0 in `kit/layers.json`; T175's architecture test guards the layers (TD-SEC-10).
@@ -25,10 +25,10 @@ The layer-0 crate every module may call: settings, the database pool and guarded
 - No `IdSecret`, `LinkSalt` or `LinkToken` value reaches `Debug`: `tests/ids.rs::weak_secrets_are_refused_and_nothing_secret_is_printed`.
 - One event delivered 100 times has one effect: `tests/integration/tests/webhook_dedupe.rs::one_event_delivered_100_times_changes_nothing_after_the_first`.
 - Every grant is a plain top-level statement that fails alone on a missing role; never inside a `DO` block or behind a `pg_roles` lookup (D-701).
-- A new table in any schema gets SELECT, INSERT only for the app role; a table that needs UPDATE or DELETE gets an explicit `GRANT ... Guarded by `tests/integration/tests/schema_grants.rs`. More: `(never 21)` in NOTES.md.
+- A new table in any schema gets SELECT, INSERT only for the app role; a table that needs UPDATE or DELETE gets an explicit `GRANT ... TO askhava_app` in the migration that creates it (D-1520): `tests/integration/tests/schema_grants.rs`. More: `(never 21)` in NOTES.md.
 - Customer-visible code never writes the brand: it reads `brand()` or a template token; `tests/docs/test_brand_literals.py` fails on any literal under `app/`; since T295 there is no baseline, and a `tests/brand_literal_baseline.json` file fails the guard (D-1933, D-2833).
 - The brand file is a protected path: a rename is a harness change with its decision, and the legal drafts in `docs/legal/` must be re-issued under the new name (`scripts/check_legal_docs.py` fails until they are, TERMS-016). T428 (D-3347, D-3425 to D-3428) switched it to Laftly (Laftly LLC, `laftly.com`, `jobs@notify.laftly.com`, prefix LAFTLY), with `forbidden_alone` still `["Hava"]`; More: `(never 23)` in NOTES.md.
 - An inbound `x-request-id` with no letter or 7+ digits logs as `invalid`; a canonical UUID and `req-42` log as themselves: `tests/integration/tests/vault_phone_grant_review.rs::v10_*` (T924, D-6385).
 
 ## Detail
-Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/core/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/core/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+`app/core/NOTES.md`: one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep it by ID, file or word (`grep -n 'FEE-039' app/core/NOTES.md`), never read it whole; append yours, one line each (`docs/code-docs.md` section 2).

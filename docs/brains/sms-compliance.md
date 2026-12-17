@@ -4,14 +4,14 @@
 - **Who reads it:** any session building or reviewing `messaging`, `intake` (first reply, opt-out, HELP), `site` (SMS terms, privacy, campaign copy), quiet-hours code, and any task whose prompt touches CON-*, TXT-*, QH-* or TERMS-011 to TERMS-014.
 - **How to use it:** read your task's section, run the section 12 checklist before the PR, and cite the source tag (`[S#]`, section 13) of each rule you rely on.
 - **Last verified:** 2026-10-29.
-- **It never overrides `docs/spec/` or `docs/architecture.md`.** On a disagreement build the spec and report it in your task report (and `docs/decisions.md` if your task owns that file). `[inferred]` = reasoning only, not backed by a primary source.
+- **Never above the spec** ([README](README.md)). `[inferred]` = reasoning only, not backed by a primary source.
 
 ## 1. Which rules actually bind Laftly
 
 Three layers, from the one that bites first:
 
-1. **Carriers and Twilio (contract).** Twilio's Acceptable Use Policy, A2P 10DLC registration and carrier filtering decide whether a single text is delivered. A refused campaign or a suspended number stops the service the same day. This is the layer most likely to hurt Laftly. [S12][S13][S14][S16]
-2. **CTIA Messaging Principles and Best Practices (May 2023 edition).** Voluntary industry guidance, but carriers and Twilio enforce it through their terms. It is the latest edition found as of 2026-10-29. [S10]
+1. **Carriers and Twilio (contract).** Twilio's Acceptable Use Policy, A2P 10DLC registration and carrier filtering decide whether each text is delivered; a refused campaign or a suspended number stops the service the same day. This layer is the likeliest to hurt Laftly. [S12][S13][S14][S16]
+2. **CTIA Messaging Principles and Best Practices (May 2023 edition).** Voluntary industry guidance that carriers and Twilio enforce through their terms; the latest edition found as of 2026-10-29. [S10]
 3. **The TCPA and FCC rules (federal law).** Private suits with $500 to $1,500 per text in damages. [S1][S2]
 
 **TCPA reach after Facebook v. Duguid.** The TCPA's consent rule for texts covers texts sent with an "automatic telephone dialing system" (or a prerecorded/artificial voice). The Supreme Court held in 2021 that an autodialer must use a random or sequential number generator to store or produce numbers [S5]. Texting people who wrote first, from a database, probably is not an autodialer call [inferred]. Do not rely on that: the FCC's revocation rules, state laws and carriers apply anyway, and the spec already treats every text as needing consent. Since *McLaughlin Chiropractic v. McKesson* (2025) district courts are not bound by FCC interpretations of the TCPA, so FCC rulings are strong evidence, not a guarantee [S6].
@@ -26,13 +26,13 @@ Three layers, from the one that bites first:
 | Informational | Express: the consumer agrees to texts for a specific informational purpose, for example when giving their number | Quote updates, pick, who's-calling, check-ins over the following days |
 | Promotional | Express written (checkbox, signed form) | **None. Laftly sends no promotional texts (TXT-008, TXT-009).** |
 
-**TCPA "prior express consent".** For informational (non-telemarketing) texts the TCPA needs prior express consent, not prior express written consent [S2]. The FCC has long treated a person who gives their number for a purpose as consenting to calls about that purpose [inferred: this is the FCC's 1992 Order principle as later applied; the full order was not read for this file]. The 2015 Omnibus Ruling (FCC 15-72) held that an "on demand" text sent in response to a consumer's request is not subject to TCPA liability [S7].
+**TCPA "prior express consent".** For informational (non-telemarketing) texts the TCPA needs prior express consent, not prior express written consent [S2]. The FCC has long treated a person who gives their number for a purpose as consenting to calls about that purpose [inferred: the FCC's 1992 Order principle as later applied; the full order was not read for this file]. The 2015 Omnibus Ruling (FCC 15-72) held that an "on demand" text sent in response to a consumer's request is not subject to TCPA liability [S7].
 
-**What a homeowner's inbound text gives Laftly.** Her first text asks Laftly for quotes on her own job. The immediate reply is conversational. The later texts over the next days are informational and tied to the purpose she started. The consent text (CON-031) then discloses "Automated texts about your request", frequency, rates, STOP and HELP. That is express consent for informational texts about her own request, given by the person who will receive them, to the sender who sends them [inferred from S7, S10, S13]. It does **not** cover marketing, texts about other jobs she did not start, or texts to tenants or on-site contacts (CON-021, TXT-009).
+**What a homeowner's inbound text gives Laftly.** Her first text asks Laftly for quotes on her own job. The immediate reply is conversational; later texts over the next days are informational and tied to the purpose she started. The consent text (CON-031) then discloses "Automated texts about your request", frequency, rates, STOP and HELP. That is express consent for informational texts about her own request, given by the person who will receive them, to the sender who sends them [inferred from S7, S10, S13]. It does **not** cover marketing, texts about other jobs she did not start, or texts to tenants or on-site contacts (CON-021, TXT-009).
 
 **Rules that follow** (already in the spec): no reply is required to continue (CON-004, CON-027); the only opt-in is her own first inbound text; the web chat collects no SMS consent (while texting is on it shows the number and asks her to text it; in web-and-email mode its Verify code checks the number only, CON-005, CON-025, D-5279); consent is to Laftly only and is never shared (CON-023) [S10 5.1.4, S12].
 
-**The one-to-one consent rule is dead.** The FCC's 2023 rule (consent to one seller at a time, "logically and topically associated") was vacated by the Eleventh Circuit in *Insurance Marketing Coalition v. FCC* (No. 24-10277, January 2025) [S8], and the FCC then deleted it and restored the prior definition of prior express written consent [S9]. It mattered only for telemarketing; Laftly never relied on it. CON-023 (consent only to Laftly) is stricter than the old rule anyway.
+**The one-to-one consent rule is dead.** The FCC's 2023 rule (consent to one seller at a time, "logically and topically associated") was vacated by the Eleventh Circuit in *Insurance Marketing Coalition v. FCC* (No. 24-10277, January 2025) [S8], and the FCC then deleted it and restored the prior definition of prior express written consent [S9]. It mattered only for telemarketing; Laftly never relied on it. CON-023 (consent only to Laftly) is stricter than the old rule.
 
 ## 3. Revocation: the 2024 to 2026 FCC changes (status on 2026-10-29)
 
@@ -44,7 +44,7 @@ Three layers, from the one that bites first:
   - The 10-business-day limit stays.
 - **FNPRM (FR Doc. 2026-20820)**, comments due November 25, 2026, replies December 28, 2026: proposes 7 business days, mandatory two-way texting and a one-step revoke-everything method. Not law. [S4]
 
-**Laftly against the 2026 rule.** CON-008, CON-010, CON-013, CON-032 and CON-035 are stricter than the rule: Laftly designates no exclusive method (D-372), honors natural-language and Spanish revocations, applies one opt-out to every text and automated call, and acts at once. Using the category-specific option would be allowed but is not planned; do not add it without a spec change.
+**Laftly against the 2026 rule.** CON-008, CON-010, CON-013, CON-032 and CON-035 are stricter than the rule: Laftly designates no exclusive method (D-372), honors natural-language and Spanish revocations, applies one opt-out to every text and automated call, and acts at once. The category-specific option is allowed but not planned; do not add it without a spec change.
 
 **Plan note:** CON-032 cites "91 FR 67214". The FR document number, adoption date and effective date were verified; the page number 67214 was **not** (the Federal Register HTML page could not be fetched). CON-032 already requires a re-check before Gate C.
 

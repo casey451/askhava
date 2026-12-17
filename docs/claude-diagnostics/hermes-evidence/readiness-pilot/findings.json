@@ -1,0 +1,23 @@
+{
+  "commit": "5d7e91f935849861bedd36ee77c8190829b09d25",
+  "findings": [
+    {
+      "id": "F1",
+      "path": "crates/quotes/src/lib.rs",
+      "line": 2,
+      "quote": "    unit_price.checked_add(quantity)"
+    },
+    {
+      "id": "F2",
+      "path": "crates/audit/src/lib.rs",
+      "line": 8,
+      "quote": "            if store.lookup(id).is_some() {"
+    },
+    {
+      "id": "F3",
+      "path": "crates/audit/src/lib.rs",
+      "line": 18,
+      "quote": "    reviewer || ci"
+    }
+  ]
+}

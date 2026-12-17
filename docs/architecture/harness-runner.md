@@ -1,6 +1,6 @@
 # Architecture: the runner
 
-Moved here from `docs/architecture.md` (D-6022), whose index lists every part, and regrouped into short bullets on December 16, 2026 with no fact removed (map `docs/reviews/doc-maps/doc-trim-2026-12-16.json`). Values marked "now" are from `kit/runner.json` on that date. Until T885 makes `docs/architecture/` a shared path, a task adds new notes to the index, at the end of the section this part came from, and the next plan change moves them here.
+Moved here from `docs/architecture.md` (D-6022), whose index lists every part and says where new notes go, and regrouped into short bullets on December 16, 2026 with no fact removed (map `docs/reviews/doc-maps/doc-trim-2026-12-16.json`). Values marked "now" are from `kit/runner.json` on that date.
 
 Section 7's "The runner's logic" paragraph, then section 12's bullets about the runner's cycle, in their original order.
 
@@ -178,3 +178,4 @@ Section 7's "The runner's logic" paragraph, then section 12's bullets about the 
 - Nightly-main's `record` step also writes `last_green` (`{sha, ran_at}`, carried across failures) and `failures_since_green` (0 on green, else the previous value plus 1) in `kit/nightly.json`.
 - The runner's stage gate (`runner/__main__.py` `build`'s `gate`) judges `stage_exit.gate_nightly`'s record, which replaces only the first failure since the last green run, on an ancestor of main's head, with `{conclusion: success, sha: last_green.sha}`; `evaluate`, the command line, `runner/proof.py` and `main_red` read the raw record.
 - `build` reads every plan field from main's `kit/tasks.json` at the head it fetched when the checkout's differs (`main_kit`), and refuses every claim through the plan-health step when main's file is unreadable (`claim_health`). `runner/state.py` `sync_graph` copies a changed `stage` onto entries not DONE or SKIPPED (D-3796).
+- Graph sync copies (D-1126, D-3796, D-6607, D-6624, T538): `runner/state.py` `sync_graph` adds graph tasks missing from kit-state as QUEUED and copies a changed `deps`, `stage` or `type` from `kit/tasks.json` onto every entry not DONE or SKIPPED; a finished entry keeps what it ran with. A merged task retyped from `cleanup` and BLOCKED `stage proof missing` then turns DONE through `runner/cycle.py` `release_proven` on the next cycle. Tests: `tests/test_runner_logic.py`.

@@ -1,0 +1,608 @@
+{
+ "base": "9d9c7294a817a1402b6001f6ee18cdbd73e9d5f1",
+ "removed": [
+  {
+   "path": "docs/architecture/02-adapters.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-adapters.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-adapters.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-adapters.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-adapters.md",
+   "sha256": "cc875d8e029ca7301c3ed9c4e5355215d8195d9fd04b7a20659f46022faf192d",
+   "targets": [
+    "docs/architecture/02-adapters.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-ai.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-ai.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-ai.md",
+   "sha256": "faee4244f6759754caf2e2e9cc1f3af15e51e72ff1546ea96167a4e03141fda6",
+   "targets": [
+    "app/ai/NOTES.md:20",
+    "docs/architecture/02-ai.md:5",
+    "app/ai/NOTES.md:3",
+    "app/ai/NOTES.md:13",
+    "app/ai/NOTES.md:15",
+    "app/ai/NOTES.md:21",
+    "app/ai/NOTES.md:22",
+    "app/ai/NOTES.md:23"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-ai.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-ai.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-ai.md",
+   "sha256": "4df951d05cd49005f9a01b6928f447b2dda0e4cccd63114c7369faadfb8be08a",
+   "targets": [
+    "docs/architecture/02-ai.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-businesses.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-businesses.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-businesses.md",
+   "sha256": "a2b1af9a1ac6075d842fb58950c93b9c219649fac98e6697020d0cf447fa24db",
+   "targets": [
+    "app/businesses/NOTES.md:372",
+    "app/businesses/NOTES.md:334",
+    "app/businesses/NOTES.md:372",
+    "docs/architecture/02-businesses.md:5"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-businesses.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-businesses.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-businesses.md",
+   "sha256": "85d39d65e2e22ed00379815a9d39de55c9763dd3414404451b5baea5d458b8ba",
+   "targets": [
+    "docs/architecture/02-businesses.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-calls.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-calls.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-calls.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-calls.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-calls.md",
+   "sha256": "22880367e373959739d79c6b9aee3a7a3b0ed9c590bab7c4e2a67f2e53d44b10",
+   "targets": [
+    "docs/architecture/02-calls.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-core.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-core.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-core.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-core.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-core.md",
+   "sha256": "e28c685a4071caf6a8ba9cd1b00de3ee2bc38ebf242372221a0f69647f9b1060",
+   "targets": [
+    "docs/architecture/02-core.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-intake.md",
+   "sha256": "8cbc9a20969149b9b237b77f4f468c83a4242ef6fa4affc2ccca2fff826188ba",
+   "targets": [
+    "app/intake/NOTES.md:551",
+    "app/intake/NOTES.md:552",
+    "app/intake/NOTES.md:554",
+    "app/intake/NOTES.md:556",
+    "docs/architecture/02-intake.md:10",
+    "app/intake/NOTES.md:555",
+    "app/intake/NOTES.md:557",
+    "app/intake/NOTES.md:553"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-intake.md",
+   "sha256": "6b3cf80bcc611cc1224db207dc765c053aa2183266f7d36ceca7babbfec8853b",
+   "targets": [
+    "app/intake/NOTES.md:311",
+    "app/intake/NOTES.md:312",
+    "docs/architecture/02-intake.md:15",
+    "app/intake/NOTES.md:561"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-intake.md",
+   "sha256": "1a74a0cbaa47ad8a02cbde065d9f800c82399067a4638649a7487ffbde3f8241",
+   "targets": [
+    "app/intake/NOTES.md:358",
+    "docs/architecture/02-intake.md:11",
+    "app/intake/NOTES.md:352",
+    "app/intake/NOTES.md:325"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-intake.md",
+   "sha256": "f99d6694c8d11c5738cf17aff5ace8ba87f56ac35421a7ce56136d234eaa37c9",
+   "targets": [
+    "app/intake/NOTES.md:560",
+    "docs/architecture/02-intake.md:22"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-intake.md",
+   "sha256": "5a5aadc257270f9738b2de92d2b33e4d891e8205f0fd938f84f69ee60b8dab0b",
+   "targets": [
+    "docs/architecture/02-intake.md:18",
+    "app/intake/NOTES.md:294",
+    "app/intake/NOTES.md:295",
+    "app/intake/NOTES.md:84"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-intake.md",
+   "sha256": "8b0c424b17192499ffab1646a7c9cb2c1fb580e126212525eb847e53499a47d2",
+   "targets": [
+    "docs/architecture/02-intake.md:12",
+    "app/intake/NOTES.md:558",
+    "app/intake/NOTES.md:559"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-intake.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-intake.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-jobs.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-jobs.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-jobs.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-jobs.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-jobs.md",
+   "sha256": "a9c8e4aae987f8c08d9bfd7b6c4cf2a7fa11d4fbca6c5b4ae381f5cb8c7a08d4",
+   "targets": [
+    "docs/architecture/02-jobs.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-messaging.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-messaging.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-messaging.md",
+   "sha256": "98c387a377c1556611e42bc37bef878e92eb5181ac0d426cd728cc933dae6072",
+   "targets": [
+    "app/messaging/NOTES.md:87",
+    "docs/architecture/02-messaging.md:11",
+    "app/messaging/NOTES.md:13",
+    "app/messaging/NOTES.md:86",
+    "app/messaging/NOTES.md:72"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-messaging.md",
+   "sha256": "03479343bda3a0a7bed8df0dea76d7e87b663106cfeab6cc4bfe39f044ebee55",
+   "targets": [
+    "docs/architecture/02-messaging.md:8",
+    "app/messaging/NOTES.md:65",
+    "app/messaging/NOTES.md:66",
+    "app/messaging/NOTES.md:17",
+    "app/messaging/NOTES.md:67",
+    "app/messaging/NOTES.md:5"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-messaging.md",
+   "sha256": "e29429e1c2e2376d212aa4e457dec380f3f092263208f02ed30d958dbb53503b",
+   "targets": [
+    "app/messaging/NOTES.md:83",
+    "app/messaging/NOTES.md:82",
+    "app/messaging/NOTES.md:341",
+    "app/messaging/NOTES.md:84",
+    "app/messaging/NOTES.md:83",
+    "app/messaging/NOTES.md:84",
+    "app/messaging/NOTES.md:11",
+    "app/messaging/NOTES.md:243",
+    "docs/architecture/02-messaging.md:10",
+    "app/messaging/NOTES.md:38",
+    "app/messaging/NOTES.md:39",
+    "app/messaging/NOTES.md:55",
+    "app/messaging/NOTES.md:244"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-messaging.md",
+   "sha256": "3164d191b54780ad3702646c1934f1c67a508b45c09b5eb5b3ed1239dfb292de",
+   "targets": [
+    "docs/architecture/02-messaging.md:9",
+    "app/messaging/NOTES.md:18",
+    "app/messaging/NOTES.md:66",
+    "app/messaging/NOTES.md:72",
+    "app/messaging/NOTES.md:74",
+    "app/messaging/NOTES.md:69",
+    "app/messaging/NOTES.md:71",
+    "app/messaging/NOTES.md:75",
+    "app/messaging/NOTES.md:76",
+    "app/messaging/NOTES.md:81"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-messaging.md",
+   "sha256": "a512f97e01bd5a4be0291452deacd47773083bc6dcf8fb523ffebee720c6e385",
+   "targets": [
+    "app/messaging/NOTES.md:56",
+    "app/messaging/NOTES.md:60",
+    "docs/architecture/02-messaging.md:5",
+    "app/messaging/NOTES.md:16",
+    "app/messaging/NOTES.md:53",
+    "app/messaging/NOTES.md:54",
+    "app/messaging/NOTES.md:55",
+    "app/messaging/NOTES.md:57",
+    "app/messaging/NOTES.md:59",
+    "app/messaging/NOTES.md:68",
+    "app/messaging/NOTES.md:11",
+    "app/messaging/NOTES.md:73",
+    "app/messaging/NOTES.md:205"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-messaging.md",
+   "sha256": "78a30839cc886fc390946ff6fbea86eb7124b021163daaa24a973611266e57f7",
+   "targets": [
+    "app/messaging/NOTES.md:4",
+    "docs/architecture/02-messaging.md:12"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-messaging.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-messaging.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-messaging.md",
+   "sha256": "980fb154dfd74b218549e1e33d12332b577e05bfbe9b9bf70eb5293709d2d36a",
+   "targets": [
+    "docs/architecture/02-messaging.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-ops.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-ops.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-ops.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-ops.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-ops.md",
+   "sha256": "c04a111571cfdda9e5552a743297b8098240b90c3ca78596a5c6d3f93fa7ba56",
+   "targets": [
+    "docs/architecture/02-ops.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-payments.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-payments.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-payments.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-payments.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-payments.md",
+   "sha256": "45ca28aea6fc39e45a2f28801eb6465dcc8aa78722c7bf774e5d06be0028944f",
+   "targets": [
+    "docs/architecture/02-payments.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-picks.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-picks.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-picks.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-picks.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-picks.md",
+   "sha256": "12a7435b55bd1e9e1e07e0eda430e99a1a28984cb7125f0f9fd97d27fc0d796d",
+   "targets": [
+    "docs/architecture/02-picks.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-portals.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-portals.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-portals.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-portals.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-portals.md",
+   "sha256": "eea0d5acb7483b6f40b12d48431b29c75163dbe360603c0a1cec9c736b1cb63f",
+   "targets": [
+    "docs/architecture/02-portals.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-quotes.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-quotes.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-quotes.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-quotes.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-quotes.md",
+   "sha256": "02c0ec335d5590adddd18156c83be050ed27de3c6375ecf515abab10e02d58e9",
+   "targets": [
+    "docs/architecture/02-quotes.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-server.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-server.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-server.md",
+   "sha256": "f64aa6d6f42470a929f099f5ab8a24482abb175ab371f882fd3f27c42a74224b",
+   "targets": [
+    "docs/architecture/02-server.md:17",
+    "app/server/NOTES.md:392",
+    "app/server/NOTES.md:393",
+    "app/core/NOTES.md:117",
+    "app/core/NOTES.md:113",
+    "app/server/NOTES.md:7"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-server.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-server.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-server.md",
+   "sha256": "8cc589a0bb1b50f46eaadde390f815b2bc0359ffb7425b932dae28608d44ae9a",
+   "targets": [
+    "docs/architecture/02-server.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-site.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/architecture/02-site.md:1"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-site.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/02-site.md:3",
+    "docs/architecture.md:132",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/02-site.md",
+   "sha256": "2ed53bb48bb259f37ba14b4189beb1974e72157d4e76dc1c107b009bb0ccb2dd",
+   "targets": [
+    "docs/architecture/02-site.md:3"
+   ]
+  },
+  {
+   "path": "docs/architecture/07-adapters.md",
+   "sha256": "25d0de4bd9a79df7784ed3aabbe21198b4e73adaf1e6822c1f11efb33e440d78",
+   "targets": [
+    "scripts/split_arch_notes.py:66",
+    "docs/architecture/07-adapters.md:25",
+    "scripts/split_arch_notes.py:68",
+    "scripts/split_arch_notes.py:70",
+    "scripts/split_arch_notes.py:67",
+    "scripts/split_arch_notes.py:69",
+    "scripts/split_arch_notes.py:71"
+   ]
+  },
+  {
+   "path": "docs/architecture/07-adapters.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/07-adapters.md:3",
+    "docs/architecture.md:240",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/08-contact-vault.md",
+   "sha256": "ff8a3642a805846c779e87276780b71313bbca0e502b99dcc0322486cb88fe63",
+   "targets": [
+    "docs/architecture/02-businesses.md:16",
+    "docs/architecture/08-contact-vault.md:55"
+   ]
+  },
+  {
+   "path": "docs/architecture/08-contact-vault.md",
+   "sha256": "329124c81fbba15a7b36f00d5994de0c8faeff7983edcf666b40eacc7a9df711",
+   "targets": [
+    "app/businesses/NOTES.md:371",
+    "docs/architecture/08-contact-vault.md:35",
+    "app/businesses/NOTES.md:315",
+    "app/businesses/NOTES.md:316",
+    "app/businesses/NOTES.md:53"
+   ]
+  },
+  {
+   "path": "docs/architecture/08-contact-vault.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/08-contact-vault.md:3",
+    "docs/architecture.md:251",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/09-environments.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/09-environments.md:3",
+    "docs/architecture.md:284",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/10-off-database-records.md",
+   "sha256": "25d0de4bd9a79df7784ed3aabbe21198b4e73adaf1e6822c1f11efb33e440d78",
+   "targets": [
+    "scripts/split_arch_notes.py:66",
+    "docs/architecture/10-off-database-records.md:13",
+    "scripts/split_arch_notes.py:68",
+    "scripts/split_arch_notes.py:70",
+    "scripts/split_arch_notes.py:67",
+    "scripts/split_arch_notes.py:69",
+    "scripts/split_arch_notes.py:71"
+   ]
+  },
+  {
+   "path": "docs/architecture/10-off-database-records.md",
+   "sha256": "90f2bff42808a8968f11112b2fe9c8d61c773fde66dd226c3bf0e800c702eae6",
+   "targets": [
+    "docs/architecture/10-off-database-records.md:3",
+    "docs/architecture.md:288",
+    "scripts/validate_tasks.py:142"
+   ]
+  },
+  {
+   "path": "docs/architecture/harness-runner.md",
+   "sha256": "fc8db3efe09ad3f6b67b86b24a81b73ba9a3fd8b4e923f90856ec39b83589b2c",
+   "targets": [
+    "docs/architecture/harness-runner.md:3",
+    "docs/architecture.md:296",
+    "scripts/validate_tasks.py:142"
+   ]
+  }
+ ]
+}

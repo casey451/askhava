@@ -1,0 +1,709 @@
+{
+ "base": "778c4f21a745208042f37833e2eec1c642d22789",
+ "removed": [
+  {
+   "path": "docs/brains/README.md",
+   "sha256": "0ba7ef0ae513fe3d509fe1c14e5eb5b4f7b606d0f91ebc7ba72cdd077aed67b9",
+   "targets": [
+    "docs/brains/README.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/README.md",
+   "sha256": "2f1d6c1488d2545417554e2548eb5fa0f9845a4a21f0776391c6032ab2582340",
+   "targets": [
+    "docs/brains/README.md:26"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "9dc815a5e10edc70ce9bcb1995fb4c1ccc596b78c326531ae9f9d24d607b8896",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:14",
+    "docs/brains/ai-intake.md:13"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "0adc361e49fe46e821cee4a8ecdbdb7ea21b0cd6d7084186a340b2f5d3fb1be4",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:15",
+    "docs/brains/ai-intake.md:14"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "ff00b3117281243361fc24e470dc2bd896b496b6d860997e5053be9bd1cdbe32",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:16",
+    "docs/brains/ai-intake.md:15"
+   ]
+  },
+  {
+   "path": "docs/brains/ai-intake.md",
+   "sha256": "85e29867f5cf0c779874b4c0472dd55786f1976dfa60686044a84c3131b92c0f",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:17",
+    "docs/brains/ai-intake.md:16"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "41d3b498e41d0625c36f7c6cb07974f4b60c190652bbed8da3d62bbd888539ae",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:70",
+    "docs/brains/deploy-operations.md:5"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "1f886430d53a93d9f1745478e3cf86c76795df29d1d2939cff650ecf3958a5f2",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:8",
+    "docs/brains/deploy-operations.md:4"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "6d1d0f7a29ee4cbaff9c0a6d2cc3eda19f9f2cf0d77a81f172ed0e97df3146d6",
+   "targets": [
+    "docs/brains/deploy-operations.md:170",
+    "docs/brains/deploy-operations.md:172-187"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "195cb6c333795e26d3c592a81ad198f0a19f40e6a3367d8710b6dfe1010281d9",
+   "targets": [
+    "docs/brains/deploy-operations.md:188"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "d4e16995abc4311a665b42d8f33c1c9e9624093dcfe574298cf930357f878253",
+   "targets": [
+    "docs/brains/deploy-operations.md:189"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "09cdfe6c2208b066d4a10aa77823ce6c9a7f72fe92887c0f31db17eae22d726f",
+   "targets": [
+    "docs/brains/deploy-operations.md:190"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "4ce831c0bada397e8b4b8915c9cd61f9e520a824c3382437f8c8ac21936194e2",
+   "targets": [
+    "docs/brains/deploy-operations.md:191-192"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "4fdda0e18e3c5884d5c4b534c768354fcedb023765a6599961c0d449d40fa07c",
+   "targets": [
+    "docs/brains/deploy-operations.md:193-194"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "553b0db98ac113d9a480c0ff4e178a54c60b132c0c124c1029106f559e14cd7b",
+   "targets": [
+    "docs/brains/deploy-operations.md:195"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "2e9314f1d4b37153b95e8390ee0c56c0a97210962e3f9086b6b1b4c39844945c",
+   "targets": [
+    "docs/brains/deploy-operations.md:196-200"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "bd8ae257e418199a6d0640e679193294ea6a650a7efa9512261767b2cae8a394",
+   "targets": [
+    "docs/brains/deploy-operations.md:132"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "3ff247a5d2defb8909e2e44a816ad0a623c0a76db830d0db1a1946d06343f08b",
+   "targets": [
+    "docs/brains/deploy-operations.md:153"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "0370855c7139206a75491422535f277ebdb3c14ea11ea8cd812b196b16b32356",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:71",
+    "docs/brains/deploy-operations.md:168"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "d15f671f33a48df67606f3e9ab65b681bb792b2402bbd0de638fd36fc8403f61",
+   "targets": [
+    "docs/brains/deploy-operations.md:170"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "9490d973d3a297d2239c177ccb5706638c0483f90a03dfc39ed156e9ccce3795",
+   "targets": [
+    "docs/brains/deploy-operations.md:188"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "ec11606137580f473a5193e145ca2a42a305704e2d95997a85b552fc62d98d8e",
+   "targets": [
+    "docs/brains/deploy-operations.md:189"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "d195ae9963abe83e2b9a6bc388126fd04004c1d6808ed58c8ba74ec93688e842",
+   "targets": [
+    "docs/brains/deploy-operations.md:190"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "fbceb654fd38f9c1c07838df10a59b96b3676c859dde22014f47bd30ac3754d6",
+   "targets": [
+    "docs/brains/deploy-operations.md:191"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "bd74ae0280208de7c0b3f43dabab3408e32bae9ebe6439283fea7b5a0114d3bf",
+   "targets": [
+    "docs/brains/deploy-operations.md:193"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "425d307a6cf03012f967a716e584dc8b31825f155165e214dd70e828528f6425",
+   "targets": [
+    "docs/brains/deploy-operations.md:194"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "b6ba77c055f934839f1d51810e83a0443b0d890de008352debb37009aae2dc4b",
+   "targets": [
+    "docs/brains/deploy-operations.md:196"
+   ]
+  },
+  {
+   "path": "docs/brains/deploy-operations.md",
+   "sha256": "a417446d7f17504e2564ffa402bb9632fa43fb5846d11588dcaef9ac23a1c781",
+   "targets": [
+    "docs/brains/deploy-operations.md:197"
+   ]
+  },
+  {
+   "path": "docs/brains/legal-terms-privacy.md",
+   "sha256": "7091bb832cde440d1227cc0efdb1f6160aae13f4a525abbb1070c52810ec9317",
+   "targets": [
+    "docs/brains/legal-terms-privacy.md:7",
+    "docs/brains/README.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/legal-terms-privacy.md",
+   "sha256": "c625b2cb1b9eeb582b1ee21b16dde819e767da89e5cb0420884064e06646992a",
+   "targets": [
+    "docs/brains/legal-terms-privacy.md:20"
+   ]
+  },
+  {
+   "path": "docs/brains/payments-stripe.md",
+   "sha256": "68776d3554e7fb5dbada91c8de0e6d39c54acdca718048817448bcce8e1e54d0",
+   "targets": [
+    "docs/brains/payments-stripe.md:7",
+    "docs/brains/README.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/payments-stripe.md",
+   "sha256": "a7415e0881a19b8d282b0d1fff64e41690b315831e1c68ba3f6ed262d4635094",
+   "targets": [
+    "docs/brains/payments-stripe.md:16"
+   ]
+  },
+  {
+   "path": "docs/brains/payments-stripe.md",
+   "sha256": "6b2c43ac10cd86a67ff82973e9c4abdeb38becc37bd9aa1ef23a4f74c4d1b19e",
+   "targets": [
+    "docs/brains/payments-stripe.md:18"
+   ]
+  },
+  {
+   "path": "docs/brains/payments-stripe.md",
+   "sha256": "440f059b81b31f22eac1f64a849585a77040f372da367f27194b91094d67224e",
+   "targets": [
+    "docs/brains/payments-stripe.md:19"
+   ]
+  },
+  {
+   "path": "docs/brains/payments-stripe.md",
+   "sha256": "a04616bfc06c04aca3677802d641222d6e2d491860fabe2435d3a1c4d0af6f64",
+   "targets": [
+    "docs/brains/payments-stripe.md:36"
+   ]
+  },
+  {
+   "path": "docs/brains/payments-stripe.md",
+   "sha256": "564d34e301ad0f6859ccca501677aeac1ef524048c8e5e1091826f727e5b51fe",
+   "targets": [
+    "docs/brains/payments-stripe.md:55"
+   ]
+  },
+  {
+   "path": "docs/brains/payments-stripe.md",
+   "sha256": "83b892048ea54cedc1f111bb4ec3c3bf0ccc214dd3bd571be79f3f06524e0aec",
+   "targets": [
+    "docs/brains/payments-stripe.md:66"
+   ]
+  },
+  {
+   "path": "docs/brains/payments-stripe.md",
+   "sha256": "8d82819406457bdd0bc4b5e3f444305395d6cfb62ac3365a5a3c5c73e269a8e3",
+   "targets": [
+    "docs/brains/payments-stripe.md:145"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "cdeab1064d7b32bc78ff793223e3eb9eba4e77899cb79eb02d3f35a07fadb8bd",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:64",
+    "docs/brains/postgres-operations.md:7",
+    "docs/brains/README.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "00ebb4f518366cea4978318118d4c37a4410fc87f735a8678aabb225bd6659be",
+   "targets": [
+    "docs/brains/postgres-operations.md:10"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "8edcda4667271c64a4022a83bad7633bfcca3bd78a186a6b189e972ebe095795",
+   "targets": [
+    "docs/brains/postgres-operations.md:111",
+    "docs/brains/postgres-operations.md:13"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "b07118a63c399fd433674cf3f79d10fa69d167d5ba62ae152814553030c9a846",
+   "targets": [
+    "docs/brains/postgres-operations.md:121"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "a514200089d2a47083f74c2ac8a6ac74c272cf5c31e6df2b341b4fe0926d9f19",
+   "targets": [
+    "docs/brains/postgres-operations.md:122"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "7979088a7dab6c7893bf07ff6962c82bf189816d46adea3e9ab3b95d872b0a13",
+   "targets": [
+    "docs/brains/postgres-operations.md:123"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "8f3af002a3eb2b84d7b23f65e7e5af6bff63a26dc6275eeb1217c0cbe1d2e3e1",
+   "targets": [
+    "docs/brains/postgres-operations.md:124"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "ccde45b613634ca3fa60a978e2f628b806b3944956da0eb34ae69d4074c2fc0d",
+   "targets": [
+    "docs/brains/postgres-operations.md:125"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "8cb47b09ef61aac61dc8f5c09e7455084dab29114655b2c0d6ee2ccd9eeb1c02",
+   "targets": [
+    "docs/brains/postgres-operations.md:126"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "cd8d99fb36bafa843199dae6b4c97a866fef8cc237f44dfa32b92a09eff75853",
+   "targets": [
+    "docs/brains/postgres-operations.md:127"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "7ddb3379252e462e6067cd3256535560687e31d56635f684a5e0e2753ccced9c",
+   "targets": [
+    "docs/brains/postgres-operations.md:129"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "aee9c14b12d5118d6d76427485bff562e8c590f30ca506f58ba7088d903e43dc",
+   "targets": [
+    "docs/brains/postgres-operations.md:130-131"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "85d5bebb880204c6719331a1675d42074a3ed12ef9b401513f6473cc109d27c9",
+   "targets": [
+    "docs/brains/postgres-operations.md:111"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "7b4cebcdd5b8c3963b29ba04c831c9ed3ccf2b9e1f70ccb2fc28b31d244d2159",
+   "targets": [
+    "docs/brains/postgres-operations.md:121"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "3edf0a1b0a46388c6b969e77b801ddc4a31e6236ac7ede3e11ebb0cab27f95d6",
+   "targets": [
+    "docs/brains/postgres-operations.md:122"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "a47d358eedf6bbf1da1e19be589f7e4ffa0547b55bd3b74d24acc6d11242429d",
+   "targets": [
+    "docs/brains/postgres-operations.md:123"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "fdffa599fe7fd3bed8255f0b12859a04678515b01d49b6d074bcebd9b6dd955c",
+   "targets": [
+    "docs/brains/postgres-operations.md:124"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "4e2d707f034d779060cfbb72f1234da68a2c3aed497328780fb148f7753f9fb7",
+   "targets": [
+    "docs/brains/postgres-operations.md:125"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "8929d564b9125ed352d39211a7b4b0f90c60659c5405613daf5db2d7686f892f",
+   "targets": [
+    "docs/brains/postgres-operations.md:126"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "5aadc1ddc5070f8ac816802bfabe8eca09602faad5f04de2ad84c34fa16a131d",
+   "targets": [
+    "docs/brains/postgres-operations.md:127"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "493b30100e278146516bc74cabe32c926c037848d4b412bcf1e56fe3f2b290a3",
+   "targets": [
+    "docs/brains/postgres-operations.md:129"
+   ]
+  },
+  {
+   "path": "docs/brains/postgres-operations.md",
+   "sha256": "75b31e5a1cfdc067410345b1124611c9610e596a063a60dd285e9d7f1b5238b6",
+   "targets": [
+    "docs/brains/postgres-operations.md:130"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/brains/rust-production.md:1"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "d066b53de0bf49fe08251891a266af4ac8052e41ac1093a52cd668e3a8e23e8d",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:23",
+    "docs/brains/rust-production.md:5"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "46be749358bd2a3c89d1654b5144459a098e864e444ff1138b0b2b13fb3f031f",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:24",
+    "docs/brains/rust-production.md:7",
+    "docs/brains/README.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "targets": [
+    "docs/brains/rust-production.md:1"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "ddb214e40a6e76d68c346cab30a4842790e06ef61a51af3cc5e78b4628c5eeb1",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:25",
+    "docs/brains/rust-production.md:13"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "4c0beb8e123ed56fedc149eef0b64fb76da8287fdcd4a3b5786523ccf6434d89",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:31"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "0f8f4e6afb734d9934fcb3e0ea5c748b42fbe326fae3857df0739dc8f47c2005",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:33",
+    "docs/brains/rust-production.md:280"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "0fbbd991bc20854d1f4eee49cee867cc2b313b2841c7fb22ee5aaf6964796340",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:34",
+    "docs/brains/rust-production.md:281"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "b5789977d57161bfccc717ecde232b4415a8bf66351c97705204243da1bda00f",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:35",
+    "docs/brains/rust-production.md:31"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "dc1440495a84f8ca5d61e5d3711d8b75d1c4d964b3c788d9c63296ac59865546",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:36",
+    "docs/brains/rust-production.md:37"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "6a16c0e47a22904b78f636f77179e6a0e6a0d470c8f9b447d018e192241c76dd",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:37",
+    "docs/brains/rust-production.md:35"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "f0670e8b3994b2dab01e1e82d5620d815fb6f6c615fd82f72798f20a11ba08c3",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:38",
+    "docs/brains/rust-production.md:47"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "6ccc5ab2863abe6d34c166ae70c04a0963bc30ff49f803317bb01043c16f3168",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:39",
+    "docs/brains/rust-production.md:51"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "97f6ef364f8d7961b24f52d6851b2f5bb07dcf933ec0dc411b508df0d5e6ecc1",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:40",
+    "docs/brains/rust-production.md:21"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "8ec9be4fdaf653c2a6e9e4c0f71fa8a21ee3c6a2656decd715c34ab4404caba5",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:41",
+    "docs/brains/rust-production.md:25"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "010428e3e6f648026acf4cfc6037b6dd36c0d0afdcae19963a5acb701d3cead5",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:42",
+    "docs/brains/rust-production.md:27"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "29b2b5f59b4c67f96919c7f4399cc12c78259233fdba8cf0df93b676f8a632ea",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:43",
+    "docs/brains/rust-production.md:45"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "03cfbecc0140210f41bff2adea1ac753e4c008f32e22ddb318a4499c4ddfd290",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:44",
+    "docs/brains/rust-production.md:279"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "be24c2a5ef487c108d5d2a79c7e579b44e058439f37dab474aa84aa9cb61f1c3",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:45",
+    "docs/brains/rust-production.md:278"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "147a90c6af14d8ce90136ff2dcd394277b9fcfd850c6279bdccf10654f007034",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:46",
+    "docs/brains/rust-production.md:29"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "2b3d134e4a419a0d8d1b6819e835423efc6fa3b89263b42db3b8fd362e143fbf",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:47",
+    "docs/brains/rust-production.md:283"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "93b1e00ab9a4c916f6fbeb66c3f001911cc5f0d986b5f77ada991bf31dbdf542",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:48",
+    "docs/brains/rust-production.md:282"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "016e35a184fd4d0c856dcdc4dd5ae7ff9a66ff66a4c5438ea2a0587376a47ba9",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:54",
+    "docs/brains/rust-production.md:256"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "402b503365e7b37ee863dfea0a868d07e6eb284361f789e096da98b90a7ee6f7",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:55",
+    "docs/brains/rust-production.md:278",
+    "CLAUDE.md:42-44"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "6872cc699a77400bf2ff782736853a621f615a197ea955ba22043d02e37c4617",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:56",
+    "docs/brains/rust-production.md:278"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "ae4063ca7277039feb8dc4a8b8c46ce2331b2d839592de833a3b2489ca2cd076",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:57",
+    "docs/brains/rust-production.md:278",
+    "CLAUDE.md:43"
+   ]
+  },
+  {
+   "path": "docs/brains/rust-production.md",
+   "sha256": "5b400cf0def10098d195553d4ee7197401ef6d36187052c2e4433db9c0707d05",
+   "targets": [
+    "docs/archive/brains-2026-12-16.md:58",
+    "docs/brains/rust-production.md:285"
+   ]
+  },
+  {
+   "path": "docs/brains/sms-compliance.md",
+   "sha256": "68776d3554e7fb5dbada91c8de0e6d39c54acdca718048817448bcce8e1e54d0",
+   "targets": [
+    "docs/brains/sms-compliance.md:7",
+    "docs/brains/README.md:3"
+   ]
+  },
+  {
+   "path": "docs/brains/sms-compliance.md",
+   "sha256": "fa144acea9524642220e0e27777aaed290ef091f81b2adf6fde3d03826fb1d0c",
+   "targets": [
+    "docs/brains/sms-compliance.md:13"
+   ]
+  },
+  {
+   "path": "docs/brains/sms-compliance.md",
+   "sha256": "34d86a9eba2fbbf778d191d888127f23b8b4cadc926fc617be33cf7e91f93a85",
+   "targets": [
+    "docs/brains/sms-compliance.md:14"
+   ]
+  },
+  {
+   "path": "docs/brains/sms-compliance.md",
+   "sha256": "94924bbb16df423fba8dfd07b1b4dfca192d1c9139a6aebc07da4a37ddaf1639",
+   "targets": [
+    "docs/brains/sms-compliance.md:29"
+   ]
+  },
+  {
+   "path": "docs/brains/sms-compliance.md",
+   "sha256": "4506fde5993f7f492548aafaded3887ee5d9b810e59e1f62182751c28c8fb098",
+   "targets": [
+    "docs/brains/sms-compliance.md:31"
+   ]
+  },
+  {
+   "path": "docs/brains/sms-compliance.md",
+   "sha256": "355d1d24d9b7e0f02cacaf33a4f61cd16464d67ee0c7b152da62762e20ad5fca",
+   "targets": [
+    "docs/brains/sms-compliance.md:35"
+   ]
+  },
+  {
+   "path": "docs/brains/sms-compliance.md",
+   "sha256": "51c4998f94b0b83c346b318c2acc8adeaea25a7295ccae7b3b84e658e141a496",
+   "targets": [
+    "docs/brains/sms-compliance.md:47"
+   ]
+  }
+ ],
+ "left": [
+  "payments-stripe.md item 3 (skip 'Right already' lines and 'already do right' sections in brain_excerpt): needs scripts/gen_prompts.py and its protected test changed; a harness task (Fable's WAIT list).",
+  "legal, sms and payments item 2: only light in-place tightening landed; most remaining words are quoted statute, regulation or vendor text, which stays whole.",
+  "operator.md item 1 (row D-455 marked superseded) is not in PR 8's scope; operator item 2 and line 4 were already applied."
+ ]
+}

@@ -15,4 +15,4 @@ The layer-8 crate for the public website (`docs/architecture.md` section 3). It 
 - INT-044, SEC-042, D-6651, D-6693: `/request/photos` is mounted inside the chat guard; malformed multipart forms get 400, cross-site and parsed wrong-token forms get 403 before storage. Tests: `tests/integration/tests/web_chat_photos.rs`, `app/server/tests/door_matrix.rs`.
 
 ## Detail
-Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/site/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/site/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+`app/site/NOTES.md`: one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep it by ID, file or word (`grep -n 'FEE-039' app/site/NOTES.md`), never read it whole; append yours, one line each (`docs/code-docs.md` section 2).

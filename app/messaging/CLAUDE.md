@@ -45,4 +45,4 @@ The layer-3 crate that sends and receives messages (`docs/architecture.md` secti
 - PICK-030, D-6793: a `CONVERSATION_TEMPLATES` email goes only to her conversation address, none drops it, never the contact email; other homeowner emails keep the contact email: `tests/integration/tests/conversation_email_send.rs` (T632).
 
 ## Detail
-Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/messaging/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/messaging/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+`app/messaging/NOTES.md`: one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep it by ID, file or word (`grep -n 'FEE-039' app/messaging/NOTES.md`), never read it whole; append yours, one line each (`docs/code-docs.md` section 2).
