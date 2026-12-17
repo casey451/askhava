@@ -60,6 +60,7 @@
 - [-] (change) Change a timeout: the spec line and architecture section 6 table, then the constant in `src/rules.rs` (and `JobStatus::wait` for a new kind of wait); run `cargo test -p askhava-jobs`.
 - [JOB-001] (change) Add a status: JOB-001 first; a `JobStatus` variant, its code in `code`, `ALL`, `targets`, `wait`, and a new migration widening the `CHECK`.
 - [-] (change) Change a table: a new migration starting `-- jobs (T###)`; the migration recipe is core's `(change) Add a migration` lines.
+- [-] (change) Run `cargo test -p askhava-jobs`, `cargo clippy --workspace --all-targets -- -D warnings` and `bash scripts/smoke.sh`.
 
 - [JOB-001 JOB-002 JOB-003 JOB-005 JOB-006] (tests) `src/tests/prop_job_machine.rs` (TD-JOB-01 property cases: arrows, one status, timeouts, and random runs through `move_to` on the database with one history and one audit row per change; JOB-001, JOB-002, JOB-003, JOB-005, JOB-006).
 - [JOB-001 JOB-003 JOB-005 JOB-006] (tests) `src/tests/transitions.rs` (TD-JOB-01 database cases: history and audit rows, refused (logged once) and stale moves, timers surviving a restart and doing nothing after a move, restarted waits, the append-only history; JOB-001 to JOB-003, JOB-005, JOB-006). The per-status timer values and texts are TD-JOB-03's.

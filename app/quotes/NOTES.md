@@ -106,6 +106,7 @@
 - [-] (change) Add a homeowner template: its keys, then an `UPDATE_TEXTS` entry with its `Shape` (`Fixed` only when a requirement gives its exact wording, `Capped` for a text after intake that is not a quote update) or a `NOT_UPDATE_TEXTS` entry; the tests fail until it is in one.
 - [AI-019] (change) Wire card photos: implement `PhotoScreener` in `ai` (both instructions, refusal as a flag, AI-019 on any description) and build `PhotoAiGate::from_records` from an `ai::api` read; add blurring only as a new `CardPhotoOutcome` with a TD-AI-11 case (D-1794).
 - [-] (change) Add something to the job page: a field on `PageParts` and `JobPage`, gated with `final_gate` when it holds her words; a case in `tests/integration/tests/job_page.rs`.
+- [-] (change) After changing a query: the migration recipe is core's `(change) Add a migration` lines.
 - [TXT-040] (tests) `src/tests/prop_quote_texts.rs` and `tests/integration/tests/quote_texts.rs`: TD-TXT-06, TD-TXT-11, TD-TXT-14, TD-TXT-20, TD-TXT-21 (`cargo test -p askhava-quotes tests::prop_quote_texts`, `cargo test -p askhava-integration --test quote_texts`). `tests/integration/tests/quote_shown_changes.rs` (T384: TD-PICK-34's homeowner cases): `cargo test -p askhava-integration --test quote_shown_changes`.
 - [TXT-040] (tests) `src/tests/update_texts.rs`: TD-TXT-25's TXT-040 cases (`cargo test -p askhava-quotes tests::update_texts`).
 - [-] (tests) `tests/integration/tests/card_photos.rs`: TD-CARD-04, TD-AI-11, TD-PRIV-08 card and AI-input cases (`cargo test -p askhava-integration --test card_photos`).
