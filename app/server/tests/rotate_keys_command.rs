@@ -17,7 +17,7 @@ use askhava_messaging::api::{
 };
 use askhava_privacy::api::{
     NewContact, PhotoSeal, UpdateAddress, Vault, clean, keep_conversation_address, phone_digests,
-    read_conversation_for_pick_code, read_update_address, rotate_batch, rotate_business_batch,
+    read_conversation_for_send, read_update_address, rotate_batch, rotate_business_batch,
     rotate_photos, rotation_backlog, store_contact, store_photo, store_staff_phone,
     store_update_address,
 };
@@ -420,7 +420,7 @@ async fn the_rotation_moves_her_typed_addresses_to_the_new_key(pool: PgPool) {
     assert_eq!(email_versions(&pool).await, [2, 2], "both under v2");
     assert_eq!(backlog(&pool).await, (0, 0, 0, 0));
     let (mut conn, v2) = (app(&pool).await, vault(&[2]));
-    let chat = read_conversation_for_pick_code(&mut conn, &v2, contact).await;
+    let chat = read_conversation_for_send(&mut conn, &v2, contact).await;
     let chat = chat.expect("read").expect("held").into_secret();
     assert_eq!(chat.expose_secret(), "pat@example.com");
     let update = read_update_address(&mut conn, &v2, contact).await;
