@@ -36,8 +36,8 @@ use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, PagePhotoAction,
     PagePhotoPost, PageReply, PageUpload, RawReply, TextIn, WebTurn, chat_contact,
-    chat_raw_message, check_code, check_code_replay, list_ask, lock_chat_page, name_address_open,
-    open_request_jobs, reads_as_address, send_code, web_dispatch_rendered_with_number,
+    chat_raw_message, check_code, check_code_replay, hides_as_address, list_ask, lock_chat_page,
+    name_address_open, open_request_jobs, send_code_pooled, web_dispatch_rendered_with_number,
     web_dispatch_with_secret, web_photo_turn,
 };
 use askhava_messaging::api::{SendingNumber, detect_opt_out};
@@ -219,13 +219,13 @@ impl ChatKeys for ChatParts {
 
     async fn send(
         &self,
-        db: &mut PgConnection,
+        pool: &PgPool,
         key: &SecretString,
         number: &SecretString,
         now: Timestamp,
     ) -> Result<bool, ChatError> {
         let code = self.code.as_ref().ok_or(ChatError::CodeStep)?;
-        send_code(db, (self.vault()?, code), key, number, now).await
+        send_code_pooled(pool, (self.vault()?, code), key, number, now).await
     }
 
     async fn check(
@@ -404,7 +404,9 @@ pub fn photo_guard(chat: Router, pool: PgPool) -> Router {
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
 
-/// INT-027, AI-003, AI-020: scrub the bound contact, sealing stated names in its vault memory.
+/// INT-027, AI-003, AI-020: scrub the bound contact, sealing stated names in its vault memory;
+/// her answer to the open name-and-address question is only `[removed]` from here on unless it
+/// states an age under 18, which the INT-038 stop then reads (`hides_as_address`, D-7414).
 async fn read_bound(
     db: &mut PgConnection,
     vault: &Vault,
@@ -412,7 +414,7 @@ async fn read_bound(
     raw: &SecretString,
 ) -> Result<ChatRead, ChatError> {
     let mut read = read_for(db, vault, contact, raw).await?;
-    if reads_as_address(raw.expose_secret()) && name_address_open(db, contact).await? {
+    if hides_as_address(raw.expose_secret(), &read.words) && name_address_open(db, contact).await? {
         read.words = answer_words(&read.words, true).to_owned();
     }
     Ok(read)

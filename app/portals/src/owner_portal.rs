@@ -74,9 +74,10 @@ use askhava_messaging::api::{
     spanish_template_versions, turn_spanish_off, turn_spanish_on,
 };
 use askhava_ops::api::{
-    Actor, AuditEntry, AuditRow, Change, DELIVERY_ALERT, Switch, VOLUME_HIGH_ALERT,
+    Actor, AuditEntry, AuditRow, Change, DELIVERY_ALERT, Severity, Switch, VOLUME_HIGH_ALERT,
     VOLUME_LOW_ALERT, acknowledge_pushed_alert, alert_subject, audit, audit_once, banner_shown,
-    clear_banner, export_audit, is_paused, pushed_alerts, set_switch, waiting_alerts,
+    clear_banner, export_audit, is_paused, pushed_alerts, raise_alert_once, set_switch,
+    waiting_alerts,
 };
 use askhava_payments::api::{
     DisputeView, FeeMode, MoneyEventError, OwnerSubmission, PickRefundState, RefundOutcome,
@@ -135,6 +136,9 @@ pub const OWNER_BUSINESS_TEXTING_ROUTE: &str = "/owner/business-texting";
 pub const OWNER_BRIDGE_ACTION: &str = "portals.owner_bridge_press";
 /// The audit action of the owner's refund press, about the pick (SEC-006, D-074).
 pub const OWNER_REFUND_ACTION: &str = "portals.owner_refund";
+/// SEC-006, FEE-026 (L-0472): the High alert kind raised, about the pick, when an owner refund
+/// went through but its [`OWNER_REFUND_ACTION`] audit row could not be written.
+pub const OWNER_REFUND_AUDIT_ALERT: &str = "portals.owner_refund_audit_missing";
 /// The audit action of the owner's own evidence submission, about the pick (SEC-006, D-4481).
 pub const OWNER_EVIDENCE_ACTION: &str = "portals.owner_dispute_evidence";
 /// How many audit rows one page of the viewer lists.
@@ -838,12 +842,13 @@ async fn refund_gate(
 /// FEE-026, SEC-006, SEC-043, D-3883: after a fresh factor, refunds `pick`'s charge in full once
 /// through `payments::api::request_refund` with [`RefundTrigger::Owner`]; a replayed press sends
 /// nothing and books no second ledger row, and a disputed charge is `Blocked` there. One owner
-/// audit row about the pick, written once however often it is pressed.
+/// audit row about the pick, written once however often it is pressed; a failed audit write after
+/// the refund never hides it: the outcome is answered and Casey alerted (L-0472).
 ///
 /// # Errors
 ///
 /// [`OwnerToolError::NeedsFreshFactor`], [`OwnerToolError::Refused`] when nothing was charged,
-/// or [`OwnerToolError::Database`].
+/// or [`OwnerToolError::Database`] when the refund step itself failed.
 pub async fn owner_refund(
     pool: &PgPool,
     (stripe, secret): (&impl RefundStripe, &SecretString),
@@ -858,8 +863,29 @@ pub async fn owner_refund(
         .await
         .map_err(money_error)?;
     let entry = owner_entry(principal, OWNER_REFUND_ACTION, pick, Change::Action);
-    audit_once(&mut conn, &entry).await.map_err(store)?;
+    if audit_once(&mut conn, &entry).await.is_err() {
+        drop(conn);
+        refund_audit_lost(pool, pick).await;
+    }
     Ok(outcome)
+}
+
+/// SEC-006, FEE-026 (L-0472): the refund went through but its owner audit row was not written.
+/// The refund's own record (`payments.refund`, trigger `owner`) stands, so the press still answers
+/// its outcome; one High [`OWNER_REFUND_AUDIT_ALERT`] about the pick, in its own write, tells Casey
+/// the row is missing (a later press writes it, `audit_once`). A failed alert is logged.
+async fn refund_audit_lost(pool: &PgPool, pick: Uuid) {
+    tracing::warn!("owner refund done; its audit row was not written");
+    let raised = async {
+        let mut conn = pool.acquire().await.ok()?;
+        let subject = ("picks.pick", pick);
+        raise_alert_once(&mut conn, OWNER_REFUND_AUDIT_ALERT, Severity::High, subject)
+            .await
+            .ok()
+    };
+    if raised.await.is_none() {
+        tracing::warn!("owner refund audit-missing alert was not written");
+    }
 }
 
 fn owner_entry(

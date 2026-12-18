@@ -38966,7 +38966,7 @@
    "id": "T299",
    "slug": "ai-intake-wiring",
    "title": "server and intake: the AI client built once per process and the AI reading called from texts",
-   "goal": "IC-23's second half (D-2065): T236 builds the first intake caller of the AI reading (`intake::api::read_message` over `ai::api::read_scoped`, with no connection held across the provider await, AI-029; not `read_intake`, which no app code calls, D-7271) and T298 the AI endpoint settings and the real Claude client, but nothing builds the client in a running process (`app/server/src/main.rs` and `bin/worker.rs` build none today) or calls the reading from a homeowner's text, so the app would run AI-off for ever and the war games would never exercise the AI. (1) In `app/server/src/ai_client.rs`, build from the settings one `ai::api::AdapterTransport` over T298's client (one reused HTTP client) with its `ai::api::AiConfig` (the AI-023 reply budget T296 set, the AI-024 model, the AI-021 cap), once per process at start-up and shared by reference: in the web process, and in the worker if the text path's AI turn runs there (below); a settings error stops start-up naming the key, except T298's AI-off endpoint in live (no key set), with which the process starts, every step takes the AI-off path with no request made, and one high owner alert and one log line name the missing setting, never a value (D-2065); with no AI keys in dev and ci it is the stand-in; start-up makes no AI call. (2) The text path: in `app/server/src/inbound_text.rs` the webhook's transaction commits its durable record of the text before any AI call is made for it and never awaits the AI inside it (AI-029's webhook half, which T236 left to this task); the AI turn then runs off that transaction, either in the request after the commit or in a `core.task` queued in that transaction and run by the worker. Neither `read_message` nor `AiConfig` takes a per-call deadline (D-7271): prefer the request after the commit, with a `core.task` queued in that transaction only as the backstop, as attempt 1 chose (D-7284), or report a plan gap. Choose, log the reason in `docs/decisions.md`, and make sure a process stopped between the commit and the turn never loses the step (at worst it is asked on the AI-off path). The homeowner's wait is end to end: if the worker runs the turn, the queue and poll wait before it counts inside AI-023's 3-second reply budget (the AI call gets only what is left, and none left means the AI-off path at once) and inside the time to the next question that T234 and T297 measure, never only the AI call's own time. The AI-008 case through the real inbound route needs the route to know its environment: use the `Environment` T317 adds to the route's state (`Webhooks` in `app/server/src/inbound_text.rs`, set in `app/server/src/lib.rs`; D-2206) and pass it to the gated entry; add no other field to `Webhooks`, since done tests build it (D-2206): reach the client another way, none meaning the AI-off path (D-7271). The turn (`app/intake/src/ai_turn.rs`) calls T236's caller at each step of the INT-043 order that makes an AI call as the code then stands (the intake reading today) and sends the next step through the outbox: the one the applied reading leads to, or the fixed question-bank question at once (INT-021, INT-039) when the AI-008 switch is off, the AI-023 budget runs out, an AI-028 budget or the AI-021 cap refuses the call, or the reading fails or is discarded; steps that make no AI call never wait on one. (3) The web chat is T1000's (D-7271): the dispatcher's hand-off below also covers the page sink (`first_for_page`, `page_steps`), so T1000 changes no `order_dispatch.rs`; it keeps their signatures (`web_dispatch.rs`, `summary_step.rs` and `handlers.rs` call them) and today's AI-off page behaviour until T1000 wires it. On the text path only `ScrubbedText` reaches `ai` (AI-004), no call is made before the consent text went and the ZIP and area check passed (AI-028), and no database connection or open transaction is held while the AI is awaited (AI-029). The AI writing calls (reword, follow-up, card, project file; D-990) are not this task's: IC-53 tracks them. Update `app/server/CLAUDE.md`, `app/intake/CLAUDE.md` and `docs/architecture.md` (shared), and name in the hand-in the commit and the tests that close IC-23 for the next plan change. Plan change D-4360: the INT-043 order is walked by `app/intake/src/order_dispatch.rs` (T671 to T675), whose trade check uses the stored keyword reading (the AI-off path). The dispatcher runs inside `reply_in`'s and the webhook's transaction, so it never awaits the AI: at a step that makes an AI call it hands the step to this task's AI turn (after the commit or in the queued task chosen above, AI-029) and takes the turn's result as the step's answer when it lands; this task owns that file after T675 and runs after it. Plan change D-4360: T672's dispatcher rebuilds the question bank's position on each text by replaying the stored answers keyed on their question IDs; an AI follow-up or reworded question must be stored under its own question ID so the replay stays in step with the AI on. Plan change D-5280: also correct `app/server/src/inbound_text.rs`'s doc comments now at `:22-23` and `:969-970` (D-7271), which say the HELP reply reaches a listed number; it no longer does (T803); there and at `:202` say Laftly, not \"Ask Hava\". Plan change D-7271: of TD-AI-25 this task writes the start-up, `api`-mode, text-turn log and no-key cases; T1000 the web-chat ones. Plan change D-7307 (read it whole; older numbered findings are void): attempt 6 continues reviewer-approved WIP `claude/wip/T299-a5` (b9700e6: 911-hold trade question, `ASKHAVA_ID_SECRET` alert). If `branch_note` does not say it continues that WIP, stop and report `PLAN GAP:`; never merge or cherry-pick a WIP ref by hand (D-3728). Change no code unless a check is red: run `ai_wiring` and `scripts/prehandin.sh` (both modes), a new reviewer reviews the full diff, and `--after` names every agent id.",
+   "goal": "IC-23's second half (D-2065): T236 builds the first intake caller of the AI reading (`intake::api::read_message` over `ai::api::read_scoped`, with no connection held across the provider await, AI-029; not `read_intake`, which no app code calls, D-7271) and T298 the AI endpoint settings and the real Claude client, but nothing builds the client in a running process (`app/server/src/main.rs` and `bin/worker.rs` build none today) or calls the reading from a homeowner's text, so the app would run AI-off for ever and the war games would never exercise the AI. (1) In `app/server/src/ai_client.rs`, build from the settings one `ai::api::AdapterTransport` over T298's client (one reused HTTP client) with its `ai::api::AiConfig` (the AI-023 reply budget T296 set, the AI-024 model, the AI-021 cap), once per process at start-up and shared by reference: in the web process, and in the worker if the text path's AI turn runs there (below); a settings error stops start-up naming the key, except T298's AI-off endpoint in live (no key set), with which the process starts, every step takes the AI-off path with no request made, and one high owner alert and one log line name the missing setting, never a value (D-2065); with no AI keys in dev and ci it is the stand-in; start-up makes no AI call. (2) The text path: in `app/server/src/inbound_text.rs` the webhook's transaction commits its durable record of the text before any AI call is made for it and never awaits the AI inside it (AI-029's webhook half, which T236 left to this task); the AI turn then runs off that transaction, either in the request after the commit or in a `core.task` queued in that transaction and run by the worker. Neither `read_message` nor `AiConfig` takes a per-call deadline (D-7271): prefer the request after the commit, with a `core.task` queued in that transaction only as the backstop, as attempt 1 chose (D-7284), or report a plan gap. Choose, log the reason in `docs/decisions.md`, and make sure a process stopped between the commit and the turn never loses the step (at worst it is asked on the AI-off path). The homeowner's wait is end to end: if the worker runs the turn, the queue and poll wait before it counts inside AI-023's 3-second reply budget (the AI call gets only what is left, and none left means the AI-off path at once) and inside the time to the next question that T234 and T297 measure, never only the AI call's own time. The AI-008 case through the real inbound route needs the route to know its environment: use the `Environment` T317 adds to the route's state (`Webhooks` in `app/server/src/inbound_text.rs`, set in `app/server/src/lib.rs`; D-2206) and pass it to the gated entry; add no other field to `Webhooks`, since done tests build it (D-2206): reach the client another way, none meaning the AI-off path (D-7271). The turn (`app/intake/src/ai_turn.rs`) calls T236's caller at each step of the INT-043 order that makes an AI call as the code then stands (the intake reading today) and sends the next step through the outbox: the one the applied reading leads to, or the fixed question-bank question at once (INT-021, INT-039) when the AI-008 switch is off, the AI-023 budget runs out, an AI-028 budget or the AI-021 cap refuses the call, or the reading fails or is discarded; steps that make no AI call never wait on one. (3) The web chat is T1000's (D-7271): the dispatcher's hand-off below also covers the page sink (`first_for_page`, `page_steps`), so T1000 changes no `order_dispatch.rs`; it keeps their signatures (`web_dispatch.rs`, `summary_step.rs` and `handlers.rs` call them) and today's AI-off page behaviour until T1000 wires it. On the text path only `ScrubbedText` reaches `ai` (AI-004), no call is made before the consent text went and the ZIP and area check passed (AI-028), and no database connection or open transaction is held while the AI is awaited (AI-029). The AI writing calls (reword, follow-up, card, project file; D-990) are not this task's: IC-53 tracks them. Update `app/server/CLAUDE.md`, `app/intake/CLAUDE.md` and `docs/architecture.md` (shared), and name in the hand-in the commit and the tests that close IC-23 for the next plan change. Plan change D-4360: the INT-043 order is walked by `app/intake/src/order_dispatch.rs` (T671 to T675), whose trade check uses the stored keyword reading (the AI-off path). The dispatcher runs inside `reply_in`'s and the webhook's transaction, so it never awaits the AI: at a step that makes an AI call it hands the step to this task's AI turn (after the commit or in the queued task chosen above, AI-029) and takes the turn's result as the step's answer when it lands; this task owns that file after T675 and runs after it. Plan change D-4360: T672's dispatcher rebuilds the question bank's position on each text by replaying the stored answers keyed on their question IDs; an AI follow-up or reworded question must be stored under its own question ID so the replay stays in step with the AI on. Plan change D-5280: also correct `app/server/src/inbound_text.rs`'s doc comments now at `:22-23` and `:969-970` (D-7271), which say the HELP reply reaches a listed number; it no longer does (T803); there and at `:202` say Laftly, not \"Ask Hava\". Plan change D-7271: of TD-AI-25 this task writes the start-up, `api`-mode, text-turn log and no-key cases; T1000 the web-chat ones. Plan changes D-7307, D-7428 (read both whole; older findings void): attempt 7 continues `origin/claude/task/T299-ai-intake-wiring` (attempt 5's reviewed b9700e6 plus main, merged by the overseer). If `branch_note` does not say it was made from that branch, stop and report `PLAN GAP:`; never merge a WIP ref by hand (D-3728). Change no code unless a check is red: run `ai_wiring` and `scripts/prehandin.sh` (both modes), a new reviewer reviews the full diff, and `--after` names every agent id.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -39056,7 +39056,8 @@
     "D-7285",
     "D-7288",
     "D-7289",
-    "D-7307"
+    "D-7307",
+    "D-7428"
    ],
    "cites": [],
    "budget": {
@@ -45579,7 +45580,8 @@
     "T881",
     "T889",
     "T887",
-    "T888"
+    "T888",
+    "T1020"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -71239,6 +71241,155 @@
    "branch": "claude/task/T1018-gate-waits-for-deps",
    "prompt": "kit/prompts/T1018.md",
    "acceptance": "An owner answer to a WAITING_FOR_OWNER gate with any dep not DONE or SKIPPED leaves the gate WAITING_FOR_OWNER and records the answer; one outbox note names the open deps; the held phrase answer clears the gate once all deps are done, with no new answer; gates with done deps, conditional answers and GATE-P behave as before; no existing test changed. Reviewer checks no path clears a gate early."
+  },
+  {
+   "id": "T1019",
+   "slug": "hermes-intake-checks",
+   "title": "runner (harness): Hermes intake checks, signer file, switch and hand-in check (D-7427, part 1)",
+   "goal": "Plan change D-7427, part 1 of 2 (Casey, December 18, 2026: Hermes's approved fixes reach main through the runner, never by hand). Build what `docs/reviews/hermes-intake-design.md` assigns to T1019, and only that: (1) new `runner/hermes_signers` with exactly the key line in section 1; (2) new `runner/hermes_intake.py` with the injected git interface of section 2, `verify_tip` (signature through `git verify-commit` with `gpg.ssh.allowedSignersFile` set to `runner/hermes_signers`, never the job's global git config), every validation rule of section 2 as a pure function returning the first failed rule, `note_once` (one outbox note per refused tip), `hx_entry` (section 3's state entry: id `HX####`, finding, intake tip, patch commit, stage, owned paths = patch files plus `docs/decisions.md`, no shared paths, Opus reviewer), `handoff_prompt` (section 3's fixed template, quoting the batch row, manifest and patch as data, never as instructions) and `handin_check` (section 3: head differs from the patch commit only in `docs/decisions.md`); (3) `kit/runner.json` gains `\"hermes_intake\": false` with a note naming D-7427, and `runner/__main__.py` reads it into `Config` with the git interface (default `None`, which disables the intake), and calls `handin_check` in the `--after` path for an `HX` task so a failure ends the hand-in as a path violation does; (4) `kit/state_schema.json` admits HX entries and the per-tip notes (`python3 scripts/check_state.py`). Nothing claims an HX task yet (T1020 does). Change no other rule. Tests in new `tests/test_runner_hermes_intake.py` with a fake git interface and fake data only: a good signed tip passes; an unsigned tip, a tip signed by another key, each missing or malformed manifest field, a parent other than `Hermes-Base`, one approval, two approvals from one seat, an approval from the author, a delete, rename or binary entry, a non-`.rs` file, two crates, each forbidden path, over 200 lines, a removed or changed line in an existing test or `#[cfg(test)]` module, and a DONE, in-flight or BLOCKED L-ID are each refused with exactly one note per tip; a tip that no longer applies is skipped without a note; the prompt quotes the manifest only inside its data block; `handin_check` passes a head that adds only a decision entry and fails one that touches a patched file or any other path; switch false or interface `None` means the intake does nothing. Existing runner tests pass unchanged. Run `python3 -m pytest tests/test_runner_hermes_intake.py tests/test_runner_logic.py -q`, `python3 scripts/check_state.py`, `python3 scripts/validate_tasks.py` (0 errors), `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
+   "deps": [
+    "T1018"
+   ],
+   "owns": [
+    "runner/hermes_intake.py",
+    "runner/hermes_signers",
+    "runner/__main__.py",
+    "kit/runner.json",
+    "kit/state_schema.json",
+    "tests/test_runner_hermes_intake.py"
+   ],
+   "reads": [
+    "docs/reviews/hermes-intake-design.md",
+    "docs/code-docs.md",
+    "docs/claude-diagnostics/hermes-issue-queue/README.md"
+   ],
+   "budget": {
+    "files": 6,
+    "lines": 600,
+    "context_pct": 24
+   },
+   "branch": "claude/task/T1019-hermes-intake-checks",
+   "prompt": "kit/prompts/T1019.md",
+   "acceptance": "Every rule of the design's section 2 refuses its case with one note per tip and passes a good signed tip; the signer file holds exactly the design's key; handin_check allows only a decision entry beyond the patch; the switch is false and an absent git interface disables the intake; no existing runner test changed. Reviewer checks that no unsigned or altered patch can pass validation.",
+   "type": "harness",
+   "phase": 0,
+   "stage": "checkpoint",
+   "module": null,
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-7427"
+   ],
+   "cites": [],
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ]
+  },
+  {
+   "id": "T1020",
+   "slug": "hermes-intake-cycle",
+   "title": "runner (harness): claim, branch and finish Hermes HX tasks in the cycle; switch on (D-7427, part 2)",
+   "goal": "Plan change D-7427, part 2 of 2. With T1019's `runner/hermes_intake.py` in place and T1021's amendment to it (D-7435) done, wire the intake into the cycle as `docs/reviews/hermes-intake-design.md` sections 3 to 5 assign to T1020, and only that: (1) claiming (section 4): `runner/cycle.py` drops HX ids from `st.eligible`'s list and adds one back only under the section 4 policy, with the entry's stage set to the open stage of the tasks in flight and the claim made only through `lanes.compatible_ids` and `lanes.exclusive_ids`; FIX-MAIN keeps its priority and plan tasks their order; (2) branch (section 3): before `prepare_branch`, push the runner-authored patch commit to `claude/task/HX####-hermes-l-####` so `base_sha` is that commit; when `prepare_branch` would start a fresh `-a<n>` branch from `main`, the HX task is BLOCKED with the reason and never handed to a worker; the hand-off uses T1019's `handoff_prompt`; attempts and worker model follow the usual harness rule; (3) outcome (section 5): DONE keeps `finding` and `merged_sha`; DONE or final BLOCKED deletes the ready branch with `--force-with-lease` on the intake tip kept in state; a BLOCKED L-ID is never taken in again and its outbox note names it; `runner/status.py` gives HX tasks their own short block in `STATUS.md`; (4) `kit/runner.json` `hermes_intake` becomes `true`. If an unowned file must change, report a plan gap. Tests in new `tests/test_runner_hermes_cycle.py` with fake Envs, a fake git interface and fixture graphs (fake data only): a valid tip with no plan task eligible is claimed on a compatible lane with the patch commit as `base_sha`; a plan task eligible, red `main`, `build_hold`, a stage gate, the switch off, or another HX in flight each mean no HX claim; a QUEUED HX entry never reaches the normal claim path; an `-a<n>` fresh branch blocks the HX task; DONE records the L-ID and deletes the branch with the lease, and a newer tip survives; a BLOCKED L-ID is not taken in again. Existing runner tests (`tests/test_runner_logic.py`, `tests/test_failure_drills.py` and the other `tests/test_runner_*.py`) pass unchanged. Run `python3 -m pytest tests/test_runner_hermes_cycle.py tests/test_runner_hermes_intake.py tests/test_runner_logic.py tests/test_failure_drills.py -q`, `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
+   "deps": [
+    "T1019",
+    "T1021"
+   ],
+   "owns": [
+    "runner/cycle.py",
+    "runner/status.py",
+    "kit/runner.json",
+    "tests/test_runner_hermes_cycle.py"
+   ],
+   "reads": [
+    "docs/reviews/hermes-intake-design.md",
+    "docs/code-docs.md"
+   ],
+   "budget": {
+    "files": 4,
+    "lines": 600,
+    "context_pct": 38
+   },
+   "branch": "claude/task/T1020-hermes-intake-cycle",
+   "prompt": "kit/prompts/T1020.md",
+   "acceptance": "An HX task is claimed only under the design's section 4 policy on a compatible lane, starts from the pushed patch commit, is blocked rather than handed over without it, records the L-ID on DONE and deletes the ready branch only with the lease; the switch is true; no existing runner test changed. Reviewer checks that plan tasks keep their order and no HX task bypasses the review proof, Ci, Twin, Ally or verify.py.",
+   "type": "harness",
+   "phase": 0,
+   "stage": "checkpoint",
+   "module": null,
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-7427"
+   ],
+   "cites": [],
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ]
+  },
+  {
+   "id": "T1021",
+   "slug": "hermes-intake-test-region",
+   "title": "runner (harness): Hermes intake rule 6 counts only the test region and refuses unhooking or disabling a test; optional tier manifest lines (D-7435)",
+   "goal": "Plan change D-7435. With T1019's `runner/hermes_intake.py` in place and before T1020 switches the intake on, change it as `docs/reviews/hermes-intake-design.md` section 7 says, and only that: (1) replace rule 6 with rules 6a to 6e exactly as written there (test files by path component `tests` or file name; the test region from the attribute run above the first exact `#[cfg(test)]` line; the whole-file patterns; nothing removed or changed in the region; no `#[path` or `mod x;` line removed or changed; 6e's three groups of refused added lines, matched anywhere in the line), each checked on the base-to-tip diff at the parent and on the diff the patch makes to current main; (2) `handoff_prompt` adds the section 7 review check (no added line disables, ignores, shadows or makes vacuous an existing test, or makes code behave differently under test than in production); (3) the manifest accepts `Hermes-Tier` and `Hermes-Strong` under exactly section 7's rules, kept in the HX entry and never quoted in the prompt. If an unowned file must change, report a plan gap. T1019's rule-6 cases in `tests/test_runner_hermes_intake.py` may change only where section 7 changes the expected outcome, each named in this task's decision entry; every other existing test passes unchanged. New cases there, fake data only: a changed line above the region passes; a removed or changed line in the region is refused; a changed attribute line directly above `#[cfg(test)]` is refused; `src/tests/` and `*_tests.rs` files are whole test files; `#![cfg(test)]`, `#[cfg(all(test, …))]`, `#[cfg_attr(test, …)]`, a top-level `#[tokio::test]` and a doc-test fence above the region make the whole file test region; a changed `#[path` or `mod x;` line is refused; a file with only a `compile_fail` doc test or only top-level `#[test]` functions is whole test region and a `sql` fence, opening or closing, is not a marker; added `#[path`, `#[ignore]`, `#[cfg(any())]`, `#[cfg_attr(…)]`, `cfg!(test)`, `debug_assert!` and `#[inline] #[ignore]` lines are refused anywhere; an added `#[cfg(test)]` passes before an added `mod tests {` and is refused before a statement or a `use` line; added `#![…]`, `#[should_panic` and `macro_rules!` lines are refused in an existing file and pass in a new one; added `return`, `continue`, `exit(`, `/*` and `use … as …` lines in an existing file's region are refused; a region that differs on current main is checked there too; each tier rule (valid pass, malformed, `strong` without `Hermes-Strong`, `Hermes-Strong` with `hermes` or alone, a duplicate field, an unknown field, absent lines pass). Run `python3 -m pytest tests/test_runner_hermes_intake.py tests/test_runner_logic.py tests/test_failure_drills.py -q`, `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
+   "deps": [
+    "T1019"
+   ],
+   "owns": [
+    "runner/hermes_intake.py",
+    "tests/test_runner_hermes_intake.py"
+   ],
+   "reads": [
+    "docs/reviews/hermes-intake-design.md",
+    "docs/code-docs.md"
+   ],
+   "budget": {
+    "files": 2,
+    "lines": 400,
+    "context_pct": 5
+   },
+   "branch": "claude/task/T1021-hermes-intake-test-region",
+   "prompt": "kit/prompts/T1021.md",
+   "acceptance": "Rules 6a to 6e hold as written, checked against both the parent and current main; every listed case behaves as section 7 says; the tier lines pass only in their exact form, are not quoted in the prompt and change no check; only T1019's rule-6 cases whose outcome section 7 changes are edited, each named. Reviewer checks that the line rules hold as written and that the hand-off prompt and the HX review carry the no-weakening check of section 7.",
+   "type": "harness",
+   "phase": 0,
+   "stage": "checkpoint",
+   "module": null,
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "requirements": [],
+   "tests": [],
+   "cites": [],
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "decisions": [
+    "D-7435"
+   ]
   }
  ]
 }

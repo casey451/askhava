@@ -265,3 +265,151 @@ fn an_injected_reply_sends_the_template() {
     });
     assert!(long.chars().count() >= 600);
 }
+
+/// TD-AI-08 (AI-019, WORD-003; D-7426; Hermes L-2578, L-2579): the Spanish claim and fee words
+/// beside their English ones fall back like them.
+#[test]
+fn spanish_claim_and_fee_words_fall_back() {
+    let cases = [
+        ("Trabajamos con plomeros verificados.", CheckHit::Claim),
+        ("Una plomera verificada.", CheckHit::Claim),
+        ("Con antecedentes verificados.", CheckHit::Claim),
+        ("El plomero mejor calificado.", CheckHit::Claim),
+        ("El numero uno del valle.", CheckHit::Claim),
+        ("¿Sabe la tarifa de visita?", CheckHit::Price),
+        ("Las tarifas cambian.", CheckHit::Price),
+        ("Hay cargos extra.", CheckHit::Price),
+        ("Un cargo por la visita.", CheckHit::Price),
+    ];
+    with(|s| {
+        for (text, hit) in cases {
+            let written = accept_document(Document::JobCard, text, s);
+            assert_eq!(written.hit(), Some(hit), "{text}");
+        }
+    });
+}
+
+/// TD-AI-08 (AI-019, WORD-003; Hermes L-2581): a claim written with a Unicode hyphen, en dash or
+/// non-breaking hyphen is the claim.
+#[test]
+fn a_claim_with_any_dash_falls_back() {
+    for dash in ['\u{2010}', '\u{2011}', '\u{2012}', '\u{2013}', '\u{2212}'] {
+        for claim in ["top{d}rated", "background{d}checked"] {
+            let text = format!("All {} pros.", claim.replace("{d}", &dash.to_string()));
+            with(|s| {
+                let written = accept_document(Document::JobCard, &text, s);
+                assert_eq!(written.hit(), Some(CheckHit::Claim), "{text:?}");
+            });
+        }
+    }
+}
+
+/// TD-AI-08 (CARD-008; D-7426; Hermes L-2587, L-2591): her phone digits split by a slash, a
+/// comma, an en dash, a tab or line breaks still make seven digits in a row.
+#[test]
+fn a_phone_split_by_any_separator_falls_back() {
+    for sep in ["/", ",", "\u{2013}", "\t", "\n", ", "] {
+        let number = ["928", "555", "0142"].join(sep);
+        let text = format!("Water pools on the floor, {number}.");
+        with(|s| {
+            let written = accept_document(Document::JobCard, &text, s);
+            assert_eq!(written.hit(), Some(CheckHit::Contact), "{text:?}");
+        });
+    }
+}
+
+/// English words beside their Spanish forms, as the screen lists them (D-7426).
+type Pairs = [(&'static [&'static str], &'static [&'static str])];
+
+/// Every claim with its Spanish forms.
+const CLAIM_PAIRS: &Pairs = &[
+    (
+        &["vetted"],
+        &["verificado", "verificada", "verificados", "verificadas"],
+    ),
+    (
+        &["background checked", "background-checked"],
+        &["con antecedentes verificados"],
+    ),
+    (
+        &["best"],
+        &[
+            "el mejor",
+            "la mejor",
+            "los mejores",
+            "las mejores",
+            "el numero uno",
+        ],
+    ),
+    (
+        &["top rated", "top-rated"],
+        &[
+            "mejor calificado",
+            "mejor calificada",
+            "mejores calificados",
+            "mejores calificadas",
+        ],
+    ),
+];
+
+/// The fee and charge words with their Spanish forms.
+const FEE_PAIRS: &Pairs = &[
+    (&["fee", "fees"], &["tarifa", "tarifas"]),
+    (&["charge", "charges"], &["cargo por", "cargos"]),
+];
+
+/// Every word in `pairs`, English and Spanish.
+fn paired(pairs: &Pairs) -> Vec<&'static str> {
+    let both = pairs.iter().flat_map(|(en, es)| en.iter().chain(es.iter()));
+    both.copied().collect()
+}
+
+/// Class guard (AI-019, WORD-003; D-7426): every claim sits in a pair with its Spanish forms, as
+/// do the fee and charge words, and every paired word is listed.
+#[test]
+fn every_claim_and_fee_word_is_paired() {
+    use crate::output_checks::{CLAIM_WORDS, PRICE_WORDS, SPANISH_CLAIMS, SPANISH_PRICE_WORDS};
+    let claim_list: Vec<&str> = CLAIM_WORDS.iter().chain(SPANISH_CLAIMS).copied().collect();
+    let price_list: Vec<&str> = PRICE_WORDS
+        .iter()
+        .chain(SPANISH_PRICE_WORDS)
+        .copied()
+        .collect();
+    for word in paired(CLAIM_PAIRS) {
+        assert!(claim_list.contains(&word), "{word} is not a listed claim");
+    }
+    for word in paired(FEE_PAIRS) {
+        assert!(
+            price_list.contains(&word),
+            "{word} is not a listed price word"
+        );
+    }
+    for word in &claim_list {
+        assert!(
+            paired(CLAIM_PAIRS).contains(word),
+            "{word} has no Spanish or English pair"
+        );
+    }
+}
+
+/// Class guard (D-7425): every listed word is already folded, so the folded text can match it.
+#[test]
+fn every_listed_word_is_folded() {
+    use crate::output_checks::{
+        CAUSE_WORDS, CLAIM_WORDS, CONTACT_PHRASES, PRICE_WORDS, SPANISH_CLAIMS, SPANISH_PRICE_WORDS,
+    };
+    let lists = [
+        CLAIM_WORDS,
+        SPANISH_CLAIMS,
+        PRICE_WORDS,
+        SPANISH_PRICE_WORDS,
+        CAUSE_WORDS,
+    ];
+    for word in lists
+        .iter()
+        .flat_map(|list| list.iter())
+        .chain(CONTACT_PHRASES)
+    {
+        assert_eq!(fold(word), *word, "{word} is not folded");
+    }
+}

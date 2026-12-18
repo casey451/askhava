@@ -134,8 +134,8 @@ fn served(pool: &PgPool, verify: &FakeVerify, mail: &FakeMail, now: Timestamp) -
     let postal = ("PO Box 1234, Faketown, AZ 00000", MailboxKind::PoBox);
     let limit = DailyLimit::new(100, 90).expect("limit");
     let sender = SignInLinkSender::new(secret(), mail.clone(), postal, limit).expect("sender");
-    let mailer = SignInMailer::new((pool.clone(), clock.clone()), vault.clone(), Some(sender));
-    let to = MemberCodeAddress::new(pool.clone(), clock, vault);
+    let mailer = SignInMailer::new(clock.clone(), vault.clone(), Some(sender));
+    let to = MemberCodeAddress::new(clock, vault);
     let codes = DeviceCodes::new(verify.clone(), to, secret());
     let notice = IdSecret::new(1, secret()).expect("id secret");
     let part = ServedSignIn::new(pool.clone(), mailer, codes, notice);
@@ -469,4 +469,33 @@ async fn d_3562_no_code_for_a_member_removed_after_the_link(pool: PgPool) {
     browser.press(&w.app, &link, "").await;
     assert!(!browser.signed_in(), "a removed member is never signed in");
     assert!(w.verify.sends().is_empty(), "and gets no code");
+}
+
+/// A pool of `pool`'s database that holds one connection and waits 1 s for it, so a request that
+/// holds one connection while it takes another fails instead of passing (L-0049).
+async fn pool_of_one(pool: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(1))
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("pool of one")
+}
+
+/// TD-SEC-40 (SEC-014, SEC-020, D-2206, D-3041; L-0049): the link request and a code try count
+/// their limits on the request's own connection, so both work on a pool of one: the link is
+/// emailed and the right code signs in.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_40_sign_in_works_on_a_pool_of_one(pool: PgPool) {
+    let w = world(&pool_of_one(&pool).await).await;
+    let link = ask(&w, "owner@x.example", 1).await;
+    let link = link.expect("the link is emailed on a pool of one");
+    let mut browser = code_step(&w, &link, 2).await;
+    let right = format!("&code={RIGHT}");
+    let (_, page) = browser.press(&w.app, &link, &right).await;
+    assert!(
+        page.contains("You're signed in") && browser.signed_in(),
+        "a code try is admitted on a pool of one"
+    );
+    assert_eq!(w.verify.checks(), 1, "the try reached Verify");
 }

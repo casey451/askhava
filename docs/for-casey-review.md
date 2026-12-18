@@ -2905,7 +2905,7 @@ Two large queued tasks were each split in two: the homeowner choosing a package 
 ## The name-and-address answer and the 911 check (D-3705, November 14)
 
 - The spec says the 911 word check never runs on a homeowner's answer to "What's your first name and street address?", so a street like "Smoke Tree" never sets it off. Taken literally, a text like "smoke coming out of the outlet in 2 rooms" sent while that question is open would be filed as her name and street and get no 911 text. The check is now skipped only when the text looks like an answer: a name, a house number and a street, with no 911 words around them. Anything else gets the normal check.
-- What this costs: an answer with a street name like "Smoke Tree Ave" and no house number gets the 911 text it did not need; when she replies SAFE she is asked for her name and address again. A very short text like "garage 2 fires" sent while the question is open would still skip the check. If you'd rather lean either way, say so.
+- What this costs: an answer with a street name like "Smoke Tree Ave" and no house number gets the 911 text it did not need; when she replies SAFE she is asked for her name and address again. A very short text like "garage 2 fires" sent while the question is open would still skip the check. If you'd rather lean either way, say so. (Changed December 18 by D-7400: short texts like that now get the normal check; see "Emergency words that look like an address" below.)
 
 ## A pick ended by a fee-mode switch gets its own recorded reason (D-3722, November 14)
 
@@ -3947,3 +3947,90 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## Emergency words that look like an address (D-7400, December 18)
+
+- A security review found two ways a homeowner's emergency words could skip the 911 check because they looked like part of an address. "Ana 2 gas leak", sent while Laftly is waiting for her name and street, was treated as her name and address, so no 911 text went out. And "2 lines down hwy 95" had "2 lines down" thrown away as if it were a street name before "hwy", so the downed power line was missed.
+- Now an address shape can only hide one kind of word: a single smoke or flame word that is part of a street name, like Smoke Tree, Smoky Hill or Flame Tree. Anything that reads as an emergency on its own ("gas leak", "lines down", "outlet sparking", "house on fire", "fires", "smoking") always gets the 911 check, wherever the numbers and street words are. A short reply after the name and a number skips the check only when it would really be saved as her address.
+- Real addresses still work: "Testa 12 Sample Ave", "Testa 210 smoke tree" and a house number before Flame Tree or Burnt Store still don't set off the 911 text. A test now tries about 11,000 mixes of emergency words, numbers and street words and fails if any one of them skips the check.
+- What it costs: a reply like "Zelda 21 smoke tree" (a one- or two-digit house number and no street word) now gets a 911 text it didn't need; when she replies SAFE she is asked for her name and address again, as already happens for "Smoke Tree Ave" with no number.
+- Still open: a three-digit house number followed by a bare smoke word and nothing that marks a street ("Joe 400 smoke everywhere") still reads as an address, because it looks exactly like "Testa 210 smoke tree". Closing that would need a list of real street names, or would send needless 911 texts to real addresses. If you'd rather lean toward the extra 911 text there too, say so.
+## Emergency pick email now goes right away (D-7403, December 17)
+
+- Found in the security review (L-1477): when a homeowner picked a business on an EMERGENCY job, the business's first pick email was silently skipped, so it heard only from the 30-minute reminder and lost half its hour. That email now goes at once with "Accept by" 60 minutes later.
+- Also fixed: if the database hiccups at the moment a pick email is sent, the email is now tried again instead of being lost for good.
+- Nothing for you to do.
+## A homeowner's typed phone number now reaches the code texter the same way it finds her (D-7402, December 18)
+
+- A security review found that when a homeowner typed her number with spaces, brackets or dots to sign in (or in the web chat), Laftly found her record but asked the code service to text the number exactly as typed, so no code arrived. A few US area codes typed with a bare "+" could even have sent the code to a number in another country.
+- Now the number is read once into the standard +1 form, and that same form both finds her record and gets the code. The texting service connector also refuses any number not in that form, so this mistake can't come back quietly.
+- Nothing you need to do. Nothing changes for businesses.
+## A second beeping-alarm question is now heard (D-7405, December 18)
+
+- Before: if a homeowner texted that her alarm was beeping, answered "1" (a chirp), and later in the same request texted that it was beeping again, Laftly asked the chirp-or-alarm question a second time but ignored her answer. A "2" (an alarm that keeps going off) got no safety text and did not hold the cards.
+- Now: her reply after the newest question is its answer, so "2" sends the 911 safety text and holds the cards until she replies SAFE. A reply with no new question in front of it is still not read as an answer.
+- Claude decided this as a bug fix (the rule already says every beeping-alarm message gets the question); nothing for you to do.
+## The nightly audit check now notices a deleted newest record (D-7404, December 18)
+
+- The security review found that the nightly check of the audit trail only looked at the records still in the database. Someone with full database access could delete the newest record (or the last few), and the check still passed, even though the outside copy of that record was still in storage.
+- The check now also looks in storage for copies that have no matching record, both in the gaps between records and just past the newest one. A copy with no record raises the same High alert as any other break. Normal gaps from cancelled saves have no copy, so they still pass.
+- Still open: it looks 64 numbers past the newest record. A full list of stored copies, which would also catch a larger deleted run, needs the separate read key that comes with the Phase 2 storage setup.
+## Reading "not safe", "not sure" and "ok?" in short safety answers (D-7406, December 18)
+
+- A security review found that the short answers a homeowner gives during an emergency were each read by a separate piece of code, and each missed some ways of saying no or "I don't know". For example "No me siento segura", "ok?" and "I'm ok but we are not safe" ended the wait for SAFE; "this isn't normal, it's an emergency" was filed as a regular job; "it won't stop" and "dos" after the beeping-alarm question got no 911 text; and "no lo sé" was saved as No on "Is anything sparking?".
+- Now all of them share one list of negation words, "not sure" phrases and question marks. A reply that is unclear is never taken as SAFE or as Yes: the wait goes on, or the question is asked again. "Not sure" is saved as Not sure, never as No.
+- What it costs: a few replies that mean safe now keep the wait going, such as "No, we are safe" or "safe, not sure what to do next"; she is asked for SAFE again. We chose that because ending the wait by mistake would send cards before she is safe.
+- The beeping-alarm question still treats anything other than "keeps going off" as a chirp, as the spec says, so "not sure" there sends no 911 text; the text sent just before the question already tells her to get out and call 911 for a loud alarm. If you'd rather an unsure answer there got the 911 text, say so.
+## Refunds, disputes and releases after money comes back (D-7409, D-7410, December 18)
+
+- Fixed from the security review's money findings. When Stripe first says a refund went through but a second look says it failed or was canceled, Laftly now treats it as not refunded: it books nothing, retries the refund within the hour, and never tells the business "refunded in full". Before, it trusted the first answer.
+- A bank dispute that arrives before Laftly finished recording the charge is no longer quietly dropped. You get one alert, and Stripe keeps re-sending the dispute until it can be recorded.
+- A homeowner's details are never released to a business whose fee was already refunded or disputed, even if Stripe re-sends the original payment message later.
+- If a write after the money step fails, the result no longer hides that money moved: your refund press still says "refunded" (with an alert if its audit line could not be saved), and a business approving a card with its bank still gets the approval step.
+## A failed lookup no longer counts as "nothing there" (D-7412, December 18)
+
+- Before: when the database or the address vault had a hiccup, some code read the error as "this person has no email", "this business said no to texts" or "no pick email". The message was then dropped or expired for good instead of being tried again.
+- Now: a hiccup makes the job wait and try again. Only a lookup that worked and truly found nothing still drops the message, as before.
+- Also fixed: when an email to one of a business's people was refused, the others on the list were skipped. Now each one is tried.
+- Nothing changes when everything works. A new check stops the "error means nothing there" pattern from coming back. This was Claude's judgement on a bug fix, not a change you asked for.
+## Safety screens now read every word (D-7414, D-7415, D-7416, December 18)
+
+- A safety voice call now goes when any danger in the message calls for one. Before, "the alarm is going off and the kitchen is on fire" placed no call, because only the first danger named was read (D-7414).
+- A young person who answers the name-and-address question with their age and street ("I'm 15, 21 Sample Dr") is now stopped by the under-18 screen. Before, the address step hid their words and their details were stored (D-7414).
+- In Spanish, "estoy en la secundaria por favor" is now read as a student, and is stopped. A parent who says "voy a la primaria, a recoger a mi hijo" is now read as running an errand, and is not stopped (D-7415).
+- Requests written with hyphens ("gas-line", "smoke-detector") and wall removals said in other ways ("knock down the wall", "the wall was removed") are now kept from handymen, as the rules already intended (D-7416).
+- Nothing changes in what you set up or decide.
+## Texts, held emails and the Spanish Terms line (Hermes fixes, D-7417, D-7418, December 18)
+
+- A text that hit the carrier's rate limit before a real refusal lost retries: two rate limits and one refusal left one retry instead of three. Now only real refusals count, so every failed text still gets its three retries 10, 20 and 30 minutes later (D-7417).
+- When the email provider says the day's limit is used up, a business's welcome email (and its event, not-covered and help emails) now waits for the reset and goes then. Before, the background job gave up after a few tries, so a new business could miss its welcome and never start getting job cards (D-7418).
+- A homeowner who picks a quote on a Spanish page now has her acceptance stored in Spanish with the Spanish line she saw ("Al elegir, usted acepta los Términos"). Before, it was always stored as English. The Terms text itself is still the English version, as for a text pick (D-7418).
+## A homeowner's name is now removed however it is typed (D-7419, December 18)
+
+- Before: Laftly removed a homeowner's name from her texts only when the word matched exactly. If her name on file was "José" and she typed "Jose", if she first wrote "this is Steve's phone" and later just "Steve", or if she wrote "Ana/Bob" or "the Ortiz family" (name on file "Ana Ortiz-Rosa"), the name stayed in the text the AI and the business see.
+- Now: names are compared with accents, capitals and a trailing 's ignored, and a name joined to another word by a mark like / - & + . is still found, so all of those are removed. Age words and opt-out words are still never removed, so the under-13 stop and STOP keep working.
+- What this costs: a word that contains her name after a mark, like "Rosa-colored" for a homeowner named Rosa, is now removed too. Claude decided this as a bug fix (the rule already says her name is always removed); nothing for you to do.
+## A counted complaint goes to the business the report was about (D-7421, December 18)
+
+- When a homeowner reports a problem and the job is later picked again (for example the first business didn't show up and she picked another), pressing "Count as a complaint" used to record it against the newest business on the job, not the one she reported. It now counts against the business that was on the job when she sent the report.
+- Nothing else about counting complaints changes: still one per job, still only when you press the button.
+## A business sign-up is saved all at once or not at all (D-7423, December 18)
+
+- Before: if something failed part way through a business sign-up (for example the text phone was already used by another business), Laftly kept a half-made business with no owner, and each retry made another.
+- Now the whole sign-up (business, owner, phone, consent, review links and the email check) is saved together, so a failure keeps nothing and the person can simply try again.
+- Still open: a phone number another business already uses shows the general error page, not a message on the form saying so. That needs new wording in English and Spanish.
+## An emergency address that arrives early is not asked for again (D-7424, December 18)
+
+- On an emergency job, if a business was picked before the homeowner gave her street address, Laftly asks her for it. If her address text arrived in the few seconds before that question went out, she was asked again anyway and the business details waited until she answered a second time.
+- Now Laftly sees that the address is already in, releases the details, and sends no second question.
+## Key rotation now covers the homeowner's typed email addresses (D-7422, December 18)
+
+- When the main encryption key is replaced, Laftly re-encrypts every stored contact detail under the new key before the old one is removed. Two places were missed: the email a homeowner types in her text or web chat, and the update email from her quote page. Removing the old key would have made those two addresses unreadable.
+- They are now re-encrypted with everything else, and a check fails the build if a new encrypted column is ever added without being covered.
+## Look-alike letters and numbers can no longer slip past the screens (D-7425, D-7426, December 18)
+
+- Every check that looks for a phone number, email, web link or banned word now reads text the same way, so a phone number typed in another alphabet's digits, wide characters, unusual dashes or hidden characters is caught everywhere, not just in some places.
+- The AI-written text and the business "about us" line now also catch the Spanish forms of "vetted", "best", "fees" and "licensed", and number words joined by dots or commas.
+- One side effect on purpose: an AI-written line with a long date or time spelled in digits (7 or more digits) now falls back to the plain wording, the same as a phone number would. Nothing a homeowner or business types changes.
+- A new npm advisory on `semver` turned the nightly check red and would have failed every task's checks. A fixed version already existed, so the developer lint tools now lock semver 7.8.6 (D-7379). Nothing in the live app changes; nothing needs you.
+- T299 (the AI wiring task) stopped at its start because your doc cleanup moved two notes its saved work also edited. The overseer merged the cleanup into the saved work (notes only, no code), so the next try picks up the reviewed work instead of redoing about 6M tokens of it (D-7428). Nothing needs you.

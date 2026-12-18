@@ -184,7 +184,7 @@ async fn emergency(db: &mut PgConnection, phone: &str) -> SafetyCall {
 }
 
 /// Places the safety call about `call` through the stand-in; its call SID.
-async fn place(db: &mut PgConnection, port: u16, call: &SafetyCall) -> String {
+async fn place(pool: &PgPool, port: u16, call: &SafetyCall) -> String {
     let (voice, from) = voice(port);
     let key = secret();
     let dialer = SafetyDialer {
@@ -196,7 +196,7 @@ async fn place(db: &mut PgConnection, port: u16, call: &SafetyCall) -> String {
         public_base: BASE,
     };
     let now = ts() + SignedDuration::from_mins(5);
-    match place_safety_call(db, &vault(), &dialer, call, now).await {
+    match place_safety_call(pool, &vault(), &dialer, call, now).await {
         Ok(SafetyOutcome::Placed(sid)) => sid,
         other => panic!("not placed: {other:?}"),
     }
@@ -328,7 +328,7 @@ async fn td_call_22_a_safety_call_carries_its_twiml_and_a_person_acknowledges_on
     let fake = stand_in();
     let mut db = pool.acquire().await.expect("connection");
     let call = emergency(&mut db, "+19285550171").await;
-    let sid = place(&mut db, fake.1, &call).await;
+    let sid = place(&pool, fake.1, &call).await;
     let given = progress(fake.1, &sid, "human").await;
     let key_url = key_action(given["twiml"].as_str().expect("the create carried Twiml"));
     assert_eq!(key_url, format!("{BASE}{SAFETY_KEY_PATH}?{}", call.query()));
@@ -369,13 +369,13 @@ async fn td_call_22_a_machine_or_nobody_never_acknowledges(pool: PgPool) {
     let h = hooks(&pool);
     let mut db = pool.acquire().await.expect("connection");
     let machine = emergency(&mut db, "+19285550172").await;
-    let sid = place(&mut db, fake.1, &machine).await;
+    let sid = place(&pool, fake.1, &machine).await;
     let given = progress(fake.1, &sid, "machine_end_beep").await;
     deliver(&h, &given).await;
     assert!(!resolved(&pool, machine.alert).await);
     assert_eq!(count(&pool, SAFETY_RESULT_ACTION, Some("machine")).await, 1);
     let nobody = emergency(&mut db, "+19285550173").await;
-    let sid = place(&mut db, fake.1, &nobody).await;
+    let sid = place(&pool, fake.1, &nobody).await;
     let given = progress(fake.1, &sid, "no-answer").await;
     deliver(&h, &given).await;
     deliver(&h, &given).await;

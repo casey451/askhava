@@ -2243,6 +2243,7 @@ async fn run_safety_call(
     ))?;
     let mut db = pool.acquire().await.map_err(|_| SAFETY_FAILED)?;
     let switch = safety_switch(&mut db).await.map_err(|_| SAFETY_FAILED)?;
+    drop(db);
     let p = &*parts;
     let (true, Some(main)) = (switch.is_on(), &p.main) else {
         return Ok(());
@@ -2263,7 +2264,7 @@ async fn run_safety_call(
         secret: &p.secret,
         public_base,
     };
-    place_safety_call(&mut db, vault, &dialer, &call, p.clock.now())
+    place_safety_call(&pool, vault, &dialer, &call, p.clock.now())
         .await
         .map(|_| ())
         .map_err(|_| SAFETY_FAILED)
@@ -2411,8 +2412,9 @@ async fn run_owner_bridge(
     let mut db = pool.acquire().await.map_err(|_| OWNER_CALL_FAILED)?;
     let facts = askhava_calls::api::alert_facts(&mut db, alert).await;
     let (_, contact) = facts.ok().flatten().ok_or(OWNER_CALL_FAILED)?;
+    drop(db);
     let ids = (alert, press, contact.ok_or(OWNER_CALL_FAILED)?);
-    askhava_calls::api::bridge_owner(&mut db, vault, &dialer, ids, &words.body)
+    askhava_calls::api::bridge_owner(&pool, vault, &dialer, ids, &words.body)
         .await
         .map(drop)
         .map_err(|_| OWNER_CALL_FAILED)
@@ -2696,12 +2698,43 @@ where
 }
 
 /// The composition's send-time checks for a business notice (D-1715, D-1760, D-1828): CON-019's
-/// `businesses::api::may_text` read at the send, and PICK-019's "Accept by" from
-/// `picks::api::notice_sent` with the worker's Confirm window; a pick that moved on, or a failed
-/// read, sends no pick notice.
+/// `businesses::api::may_text` read at the send ([`notice_may_text`]), PICK-019's "Accept by" from
+/// `picks::api::notice_sent` with the worker's Confirm window ([`accept_by`]), and the pick email
+/// ([`pick_email`]); a pick that moved on sends no pick notice, while a failed consent or pick
+/// email read is an error, never a refusal or "no email"; the task fails for the queue to retry (D-7403, D-7412).
 struct NoticeChecks {
     confirm: askhava_picks::api::ConfirmSettings,
     waiver: PickWaiver,
+}
+
+/// PICK-019, PICK-044, D-1503, D-1828, D-7403 (L-1477): the pick notice's "Accept by" from
+/// `notice_sent`'s answer for a send at `now`. A started window gives its end; `Ok(None)` is an
+/// emergency job, whose notice still goes, with `now` plus PICK-044's 60 clock minutes
+/// (`WindowRules::emergency_minutes`); only [`PicksError::MovedOn`] is a pick that moved on
+/// (`Ok(None)`: nothing sent); any other error is [`EmailError::Database`], so the notice task fails
+/// and is tried again rather than dropped.
+///
+/// # Errors
+/// [`EmailError::Database`] for a failed read or write of the pick or its job.
+///
+/// [`PicksError::MovedOn`]: askhava_picks::api::PicksError::MovedOn
+/// [`EmailError::Database`]: askhava_messaging::api::EmailError::Database
+fn accept_by(
+    sent: Result<Option<jiff::Timestamp>, askhava_picks::api::PicksError>,
+    now: jiff::Timestamp,
+) -> Result<Option<jiff::Timestamp>, askhava_messaging::api::EmailError> {
+    use askhava_messaging::api::EmailError;
+    use askhava_picks::api::{PicksError, WindowRules};
+    let emergency = jiff::SignedDuration::from_mins(WindowRules::default().emergency_minutes);
+    match sent {
+        Ok(Some(due)) => Ok(Some(due)),
+        Ok(None) => now
+            .checked_add(emergency)
+            .map(Some)
+            .map_err(|_| EmailError::Database),
+        Err(PicksError::MovedOn) => Ok(None),
+        Err(_) => Err(EmailError::Database),
+    }
 }
 
 /// What the pick email's fee check runs `portals::api::decide_at_confirm` with (FEE-010, PICK-037,
@@ -2727,10 +2760,13 @@ impl PickWaiver {
 }
 
 impl askhava_messaging::api::SendChecks for NoticeChecks {
-    async fn may_text(&self, conn: &mut sqlx::PgConnection, business: Uuid, phone: Uuid) -> bool {
-        askhava_businesses::api::may_text(conn, business, phone)
-            .await
-            .unwrap_or(false)
+    async fn may_text(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        business: Uuid,
+        phone: Uuid,
+    ) -> Result<bool, askhava_messaging::api::EmailError> {
+        notice_may_text(conn, business, phone).await
     }
 
     async fn accept_by(
@@ -2738,87 +2774,147 @@ impl askhava_messaging::api::SendChecks for NoticeChecks {
         conn: &mut sqlx::PgConnection,
         pick: Uuid,
         now: jiff::Timestamp,
-    ) -> Option<jiff::Timestamp> {
-        askhava_picks::api::notice_sent(conn, pick, now, self.confirm)
-            .await
-            .ok()
-            .flatten()
+    ) -> Result<Option<jiff::Timestamp>, askhava_messaging::api::EmailError> {
+        accept_by(
+            askhava_picks::api::notice_sent(conn, pick, now, self.confirm).await,
+            now,
+        )
     }
 
     async fn pick_email(
         &self,
         conn: &mut sqlx::PgConnection,
         ask: askhava_messaging::api::PickEmailAsk,
-    ) -> Option<askhava_messaging::api::PickEmail> {
+    ) -> Result<Option<askhava_messaging::api::PickEmail>, askhava_messaging::api::EmailError> {
         pick_email(conn, ask, &self.waiver).await
     }
 }
 
-/// PICK-037, PICK-021, BIZ-043, SEC-025, D-6494: the pick email for `ask.mailbox`. The mailbox is
-/// bound to its member only through `businesses::api::notice_mailboxes` (a backup gets its
-/// member's link; an unmatched mailbox gets none); the Confirm link is minted by
+/// CON-019, D-7412 (L-1476, L-2088): whether a business notice may text `phone` of `business`
+/// now, by `businesses::api::may_text`. A consent that could not be read is
+/// [`EmailError::Database`](askhava_messaging::api::EmailError::Database), never a refusal: the
+/// notice task fails for the queue to retry and a queued text is held, not expired or swapped for
+/// an email.
+///
+/// # Errors
+/// [`EmailError::Database`](askhava_messaging::api::EmailError::Database) for a failed read.
+pub async fn notice_may_text(
+    conn: &mut sqlx::PgConnection,
+    business: Uuid,
+    phone: Uuid,
+) -> Result<bool, askhava_messaging::api::EmailError> {
+    askhava_businesses::api::may_text(conn, business, phone)
+        .await
+        .map_err(|_| askhava_messaging::api::EmailError::Database)
+}
+
+/// A failed read behind the pick email (D-7412): the notice task fails and is tried again.
+const PICK_EMAIL_UNREAD: askhava_messaging::api::EmailError =
+    askhava_messaging::api::EmailError::Database;
+
+/// PICK-037, PICK-021, BIZ-043, SEC-025, D-6494, D-7412: the pick email for `ask.mailbox`. The
+/// mailbox is bound to its member only through `businesses::api::notice_mailboxes` (a backup gets
+/// its member's link; an unmatched mailbox gets none); the Confirm link is minted by
 /// `portals::api::mint_action_link` for that pick, business and member, from the send to the
 /// "Accept by" end; the fee is the one Confirm would charge now ([`fee_due`]: 0 for a fee-free job
 /// type, a free first win or a repeat customer, D-478, D-6682), the town and job type the sent
-/// card's. Any failed read or refused mint is `None`: no email, nothing logged.
+/// card's. `Ok(None)` (no email, nothing logged) when there is no such fee, card, category or
+/// member mailbox, the fee is no tier or the mint is refused (an ended window, a role without the
+/// action).
+///
+/// # Errors
+/// [`EmailError::Database`](askhava_messaging::api::EmailError::Database) when a read or the
+/// link store failed (L-2086): the notice task fails for the queue to retry, never "no email".
 pub async fn pick_email(
     conn: &mut sqlx::PgConnection,
     ask: askhava_messaging::api::PickEmailAsk,
     waiver: &PickWaiver,
-) -> Option<askhava_messaging::api::PickEmail> {
-    use askhava_businesses::api::{NoticePurpose, notice_mailboxes};
-    use askhava_portals::api::{ActionKind, ActionTarget, mint_action_link};
-    let fee = askhava_payments::api::pick_fee(conn, ask.pick)
-        .await
-        .ok()??;
+) -> Result<Option<askhava_messaging::api::PickEmail>, askhava_messaging::api::EmailError> {
+    use askhava_portals::api::{ActionKind, ActionLinkError, ActionTarget, mint_action_link};
+    let fee = askhava_payments::api::pick_fee(conn, ask.pick).await;
+    let Some(fee) = fee.map_err(|_| PICK_EMAIL_UNREAD)? else {
+        return Ok(None);
+    };
     if fee.business.0 != ask.business {
-        return None;
+        return Ok(None);
     }
-    let people = notice_mailboxes(conn, ask.business, NoticePurpose::PicksAndRelease).await;
-    let member = people
-        .ok()?
-        .into_iter()
-        .find(|p| p.mailbox == ask.mailbox)?
-        .member;
-    let card = askhava_quotes::api::sent_card(conn, fee.job).await.ok()??;
-    let category = askhava_catalog::api::category(conn, &card.facts.category);
-    let job_type = category.await.ok()??.name;
+    let Some((member, job_type, town)) = pick_email_facts(conn, &ask, fee.job).await? else {
+        return Ok(None);
+    };
+    let Some(fee_cents) = fee_due(conn, &fee, ask.pick, waiver).await? else {
+        return Ok(None);
+    };
     let target = ActionTarget {
         kind: ActionKind::Confirm,
         object: ask.pick,
         member,
         business: ask.business,
     };
-    let fee_cents = fee_due(conn, &fee, ask.pick, waiver).await?;
-    let link = mint_action_link(conn, target, None, (ask.now, ask.ends)).await;
-    Some(askhava_messaging::api::PickEmail {
-        link: link.ok()?,
+    let link = match mint_action_link(conn, target, None, (ask.now, ask.ends)).await {
+        Ok(link) => link,
+        Err(ActionLinkError::Store(_)) => return Err(PICK_EMAIL_UNREAD),
+        Err(_) => return Ok(None),
+    };
+    Ok(Some(askhava_messaging::api::PickEmail {
+        link,
         job_type,
-        town: card.card.town().to_owned(),
+        town,
         fee_cents,
-    })
+    }))
+}
+
+/// The pick email's member, job type and town for `ask.mailbox` (PICK-037, BIZ-043, D-6494):
+/// `Ok(None)` for a mailbox that is no member's under "Picks and release" or a job with no sent
+/// card or no such category; a failed read is an error (D-7412).
+async fn pick_email_facts(
+    conn: &mut sqlx::PgConnection,
+    ask: &askhava_messaging::api::PickEmailAsk,
+    job: Uuid,
+) -> Result<Option<(Uuid, String, String)>, askhava_messaging::api::EmailError> {
+    use askhava_businesses::api::{NoticePurpose, notice_mailboxes};
+    let people = notice_mailboxes(conn, ask.business, NoticePurpose::PicksAndRelease).await;
+    let people = people.map_err(|_| PICK_EMAIL_UNREAD)?;
+    let Some(member) = people.into_iter().find(|p| p.mailbox == ask.mailbox) else {
+        return Ok(None);
+    };
+    let card = askhava_quotes::api::sent_card(conn, job).await;
+    let Some(card) = card.map_err(|_| PICK_EMAIL_UNREAD)? else {
+        return Ok(None);
+    };
+    let category = askhava_catalog::api::category(conn, &card.facts.category).await;
+    let Some(category) = category.map_err(|_| PICK_EMAIL_UNREAD)? else {
+        return Ok(None);
+    };
+    let town = card.card.town().to_owned();
+    Ok(Some((member.member, category.name, town)))
 }
 
 /// FEE-010 to FEE-013, FEE-045, PICK-037, D-478, D-6682: the fee Confirm would charge for `pick`
 /// now: 0 for a fee-free job type, else `portals::api::decide_at_confirm` run in a transaction
-/// (a savepoint inside a caller's) that is always rolled back (dropped on a failed read), so
-/// nothing is written: 0 for a free
+/// (a savepoint inside a caller's) that is always rolled back, so nothing is written: 0 for a free
 /// first win or a repeat customer, the stored fee otherwise or when another Confirm raced it (as
-/// the Confirm page's own check). `None` when a read fails or the stored fee is no tier.
+/// the Confirm page's own check). `Ok(None)` when the stored fee is no tier or the waiver check
+/// refused for another reason.
+///
+/// # Errors
+/// [`EmailError::Database`](askhava_messaging::api::EmailError::Database) when the transaction, the
+/// homeowner's jobs, the join dates or the free-win read failed (D-7412).
 async fn fee_due(
     conn: &mut sqlx::PgConnection,
     fee: &askhava_payments::api::StoredPickFee,
     pick: Uuid,
     waiver: &PickWaiver,
-) -> Option<u64> {
+) -> Result<Option<u64>, askhava_messaging::api::EmailError> {
     use askhava_payments::api::FreeWinError;
     use askhava_portals::api::{ConfirmFee, ConfirmWaiverError, ConfirmedPick, decide_at_confirm};
     use sqlx::Connection as _;
     if !fee.charged {
-        return Some(0);
+        return Ok(Some(0));
     }
-    let picked = charged_fee(fee.cents)?;
-    let mut tx = conn.begin().await.ok()?;
+    let Some(picked) = charged_fee(fee.cents) else {
+        return Ok(None);
+    };
+    let mut tx = conn.begin().await.map_err(|_| PICK_EMAIL_UNREAD)?;
     let jobs = her_jobs(&mut tx, fee.job).await?;
     let confirmed = ConfirmedPick {
         pick,
@@ -2828,13 +2924,16 @@ async fn fee_due(
         same_customer_jobs: &jobs,
     };
     let decided = decide_at_confirm(&mut tx, &waiver.secret, confirmed, waiver.launch).await;
-    tx.rollback().await.ok()?;
+    tx.rollback().await.map_err(|_| PICK_EMAIL_UNREAD)?;
     match decided {
-        Ok(ConfirmFee::NoFee(_)) => Some(0),
+        Ok(ConfirmFee::NoFee(_)) => Ok(Some(0)),
         Ok(ConfirmFee::Charge) | Err(ConfirmWaiverError::FreeWin(FreeWinError::Race)) => {
-            Some(fee.cents)
+            Ok(Some(fee.cents))
         }
-        Err(_) => None,
+        Err(
+            ConfirmWaiverError::JoinDates | ConfirmWaiverError::FreeWin(FreeWinError::Database),
+        ) => Err(PICK_EMAIL_UNREAD),
+        Err(_) => Ok(None),
     }
 }
 
@@ -2860,13 +2959,23 @@ fn charged_fee(cents: u64) -> Option<askhava_payments::api::PickedFee> {
 
 /// FEE-013, D-3719: the jobs of the homeowner of `job` (her vault contact's, through
 /// `intake::api::job_homeowner` and `jobs_of_contact`), so the waiver check finds a repeat
-/// customer; none when no open request opened the job; `None` when a read fails.
-async fn her_jobs(conn: &mut sqlx::PgConnection, job: Uuid) -> Option<Vec<Uuid>> {
+/// customer; none when no open request opened the job.
+///
+/// # Errors
+/// [`EmailError::Database`](askhava_messaging::api::EmailError::Database) when a read fails
+/// (D-7412).
+async fn her_jobs(
+    conn: &mut sqlx::PgConnection,
+    job: Uuid,
+) -> Result<Vec<Uuid>, askhava_messaging::api::EmailError> {
     use askhava_intake::api::{job_homeowner, jobs_of_contact};
-    let Some(her) = job_homeowner(conn, job).await.ok()? else {
-        return Some(Vec::new());
+    let her = job_homeowner(conn, job).await;
+    let Some(her) = her.map_err(|_| PICK_EMAIL_UNREAD)? else {
+        return Ok(Vec::new());
     };
-    jobs_of_contact(conn, her.contact).await.ok()
+    jobs_of_contact(conn, her.contact)
+        .await
+        .map_err(|_| PICK_EMAIL_UNREAD)
 }
 
 /// The business-notice and receipt senders over the footer's postal line (SEC-028, D-1826 (1)),

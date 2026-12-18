@@ -62,9 +62,9 @@
 //! T916 (BIZ-052, SEC-041, D-6165, D-6167): after `checked_form` and before the mailbox is minted,
 //! `Form::links` passes the typed Google and Yelp links through `businesses::api::check_links`; a
 //! refusal is the form again on `google_link` or `yelp_link` with every entry kept, nothing stored.
-//! `Form::stored` saves a non-blank checked pair with `save_review_links` (field-only audit) before
-//! the email check; a save error is the bare failure with no cookie. Earlier sign-up stores stay
-//! committed then (no rollback; a retry signs up again). `SignupOpener` is `GuardedOpener` except
+//! `submit_signup` saves a non-blank checked pair (`save_checked_links`, field-only audit) and
+//! opens the email check in the sign-up's one transaction; a save error is the bare failure with
+//! no cookie and nothing stored (D-7423, L-0052). `SignupOpener` is `GuardedOpener` except
 //! in a test-control build in dev or CI, where only the two fixture links open.
 
 use std::future::Future;
@@ -89,12 +89,12 @@ use askhava_businesses::api::{
 use askhava_businesses::api::{
     ConsentChannel, ContactKind, Flag, MaskedContact, NameRefusal, RecordFound, SignUpForm,
     SignupError, SignupRecord, SignupSettings, Step, business as stored_business, check_code,
-    next_step, number_is_old, record_match, save_business_name, screen_names, send_code_seen,
+    next_step, number_is_old, record_match, save_business_name, screen_names, send_code_pooled,
     signup_progress, signup_record, stored_category_list, stored_enabled, waiting_on_record,
     waitlisted,
 };
 use askhava_businesses::api::{
-    GuardedOpener, LinkOpener, LinkRefusal, ReviewLinks, ReviewSite, check_links, save_review_links,
+    GuardedOpener, LinkOpener, LinkRefusal, ReviewLinks, ReviewSite, check_links,
 };
 use askhava_catalog::api::category as catalog_category;
 use askhava_catalog::api::{Catalog, parse as parse_catalog, service_area_towns};
@@ -102,7 +102,7 @@ use askhava_core::api::{
     Clock, Environment, IdSecret, LinkKind, LinkSalt, Settings, SystemClock, TEST_CONTROL_COMPILED,
     brand, link_token,
 };
-use askhava_intake::api::{Admission, Key, Limit, admit};
+use askhava_intake::api::{Admission, Key, Limit, admit_with};
 use askhava_licensing::api::{
     Agency, CityRecord, ClassMap, DailyCheck, ImportError, PestAttestation, check_license,
     record_pest_attestation, record_typed_agency_number,
@@ -142,7 +142,7 @@ use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
 
 use super::business_contacts::ContactDirectory;
 use super::business_portal::business_texting_on;
@@ -330,15 +330,15 @@ fn link_problem(refused: LinkRefusal, language: PageLanguage) -> (&'static str, 
     (field, reason)
 }
 
-/// BIZ-052, D-439 (T916): saves `links` for `business` through `save_review_links` (one row, one
-/// field-only audit); both blank saves nothing. False on a save error, never ignored.
-async fn links_saved(db: &mut PgConnection, business: Uuid, links: &ReviewLinks) -> bool {
-    let none = links.google().is_none() && links.yelp().is_none();
-    none || save_review_links(db, business, links).await.is_ok()
-}
-
 /// The served sign-up routes (T302: the form page; T459: the form `POST`; T460: the identity
 /// steps; T462: the inbox check behind the business session).
+///
+/// Review links (BIZ-052, T916, D-439, D-7423): the form `POST` checks the typed Google and Yelp
+/// links before anything is stored (`Form::links`); `submit_signup` saves a non-blank checked
+/// pair with `save_checked_links` (one row, one field-only audit) and opens the sign-up email's
+/// check in the sign-up's one transaction, so a save or check error stores no business and the
+/// post answers the bare failure with no binding cookie (L-0052). A retry then starts clean,
+/// with no half-stored business left behind for the same email or phone.
 pub struct ServedSignUp(Router);
 
 impl ServedSignUp {
@@ -449,7 +449,7 @@ impl ServedSignUp {
         let confirm = ConfirmSettings::from_pairs(pairs.clone()).map_err(io::Error::other)?;
         let mail = match mail {
             Some(mail) => mail,
-            None => provider_mail(&pool, &pairs)?,
+            None => provider_mail(&pairs)?,
         };
         let number = pairs.iter().rev().find(|(k, _)| k == BUSINESS_NUMBER);
         let number = super::business_number(number.map(|(_, v)| v.as_str()))?;
@@ -514,7 +514,7 @@ fn start_adapters(
 /// # Errors
 ///
 /// A bad setting, or a missing Resend or vault setting in test and live; never a value.
-pub fn provider_mail(pool: &PgPool, pairs: &[(String, String)]) -> io::Result<SignupMail> {
+pub fn provider_mail(pairs: &[(String, String)]) -> io::Result<SignupMail> {
     let settings = Settings::from_pairs(pairs.to_vec()).map_err(io::Error::other)?;
     let vault = super::vault_from(&settings, pairs.to_vec())?.map(Arc::new);
     let provider = crate::email_provider::email_provider(&settings, pairs.to_vec())?;
@@ -525,7 +525,7 @@ pub fn provider_mail(pool: &PgPool, pairs: &[(String, String)]) -> io::Result<Si
             .map_err(|_| io::Error::other("setting ASKHAVA_POSTAL_ADDRESS has an invalid value"))
     });
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-    let link = SignInMailer::<ResendEmail>::new((pool.clone(), clock), vault.clone(), link);
+    let link = SignInMailer::<ResendEmail>::new(clock, vault.clone(), link);
     Ok(SignupMail::new(vault, code.transpose()?, link))
 }
 
@@ -816,8 +816,8 @@ impl Form {
             &self.start.id_secret,
             map,
         );
-        match submit_signup(&self.pool, keys, &form, consent, now).await {
-            Ok(up) => self.stored((up.business, &links), posted, csrf, now).await,
+        match submit_signup(&self.pool, keys, (&form, &links), consent, now).await {
+            Ok(up) => self.stored(up.business, posted, csrf, now).await,
             Err(refusal) => self.refused(&refusal, entered, csrf).await,
         }
     }
@@ -901,14 +901,21 @@ impl Form {
         sealed_signup_page(screen, &parts, &self.secret).ok()
     }
 
-    /// SEC-019, D-3641: after the sign-up is stored: the checked review links saved (BIZ-052,
-    /// T916; a save error is the bare failure with no cookie), the binding cookie, the sign-up email's
-    /// check opened unsent so activation waits for it (BIZ-040, D-1846; its code is dropped and
-    /// the email step opens a new one), the names and licenses, then the contact screen, all
-    /// `no-store` (SEC-034).
+    /// SEC-019, D-3641, D-7423: after the sign-up is stored, the steps that need it committed.
+    ///
+    /// `submit_signup` has already stored, in one transaction, the business, its owner, a chosen
+    /// text phone, the consent rows, the checked review links (BIZ-052, T916) and the sign-up
+    /// email's check, opened unsent so activation waits for it (BIZ-040, D-1846; its code is
+    /// dropped and the email step opens a new one). A failure there stored nothing and never
+    /// reaches this step (L-0223, L-0052).
+    ///
+    /// Here: the binding cookie (a failure to make it is the bare failure with no cookie), then
+    /// the names and licenses, then the contact screen, all `no-store` (SEC-034). A failure after
+    /// the binding still sets the cookie, so the browser can come back to the stored sign-up.
+    /// The contact screen's own record read decides the match ([`Self::contact`]).
     async fn stored(
         &self,
-        (business, links): (Uuid, &ReviewLinks),
+        business: Uuid,
         posted: &Posted<'_>,
         csrf: Asked<'_>,
         now: Timestamp,
@@ -919,13 +926,6 @@ impl Form {
         let Ok(mut db) = self.pool.acquire().await else {
             return failure("database");
         };
-        if !links_saved(&mut db, business, links).await {
-            return failure("review links");
-        }
-        let held = start_signup_check(&mut db, &self.start.id_secret, business, now).await;
-        if held.is_err() {
-            return failure("email check");
-        }
         let mut response = match licenses(&mut db, business, posted).await {
             Ok(roc) => self.contact(&mut db, (business, roc), csrf, now).await,
             Err(()) => failure("names or licenses"),
@@ -1037,7 +1037,7 @@ async fn step_post(form: Arc<Form>, request: Request, ask: Ask) -> Response {
     let posted = Posted(&fields);
     let asked = form.switched(&mut db, posted.asked()).await;
     let typed = (posted.get("code"), asked);
-    form.step(&mut db, (business, ask), typed, now).await
+    form.step(db, (business, ask), typed, now).await
 }
 
 impl Form {
@@ -1052,11 +1052,12 @@ impl Form {
     /// the stored state's screen and changes nothing.
     async fn step(
         &self,
-        db: &mut PgConnection,
+        mut conn: PoolConnection<Postgres>,
         (business, ask): (Uuid, Ask),
         (code, csrf): (&str, Asked<'_>),
         now: Timestamp,
     ) -> Response {
+        let db = &mut *conn;
         match stored_business(db, business).await {
             Ok(b) if b.status.takes_identity_code() => {}
             Ok(_) => return not_now("status"),
@@ -1083,7 +1084,8 @@ impl Form {
         match (ask, at, next_step(found.contacts(), at)) {
             (Ask::Send, _, Some(Step::Text | Step::Email))
             | (Ask::Letter, _, Some(Step::Letter)) => {
-                self.send(db, (business, at), here, now).await
+                drop(conn);
+                self.send((business, at), here, now).await
             }
             (Ask::Send, _, Some(Step::Letter)) => self.screen(here, Some(Step::Letter), None),
             (Ask::Old, ..) => {
@@ -1096,17 +1098,15 @@ impl Form {
         }
     }
 
-    /// BIZ-002, TXT-038, D-1756: the chain's next code to the record contact (a letter step is
-    /// recorded for the mailing), then the code screen for the step sent.
+    /// BIZ-002, TXT-038, D-1756: the chain's next code (a letter step is recorded), then its screen.
     async fn send(
         &self,
-        db: &mut PgConnection,
         (business, at): (Uuid, Option<Step>),
         (found, csrf): (&RecordFound, Asked<'_>),
         now: Timestamp,
     ) -> Response {
         let keys = (&self.start.verify, &self.start.id_secret);
-        match send_code_seen(db, keys, business, found.seen(), now).await {
+        match send_code_pooled(&self.pool, keys, business, found.seen(), now).await {
             Ok(sent) => self.screen((found, csrf), None, sent.or(at).map(|s| (s, None))),
             Err(_) => failure("identity code send"),
         }
@@ -1312,7 +1312,7 @@ impl Form {
         business: Uuid,
         (ip, now): (IpAddr, Timestamp),
     ) -> Result<(), ()> {
-        let parts = (&self.pool, &self.start.id_secret, &self.start.mail);
+        let parts = (&self.start.id_secret, &self.start.mail);
         send_signup_code(parts, db, business, (ip, now))
             .await
             .map_err(drop)
@@ -2120,8 +2120,9 @@ impl<'a> Posted<'a> {
 }
 
 /// SEC-014, SEC-015, SEC-025, BIZ-040: one sign-up email code send for `business` from `ip`,
-/// admitted first under `CODE_SENDS_PER_IP` then [`SIGNUP_EMAIL_CODES_PER_BUSINESS`] (a refusal or
-/// counter error opens and sends nothing, so the earlier code still works); then
+/// admitted first under `CODE_SENDS_PER_IP` then [`SIGNUP_EMAIL_CODES_PER_BUSINESS`], counted on
+/// the route's own connection `db` so the send never waits on a second (D-2206, L-0049; a
+/// refusal or counter error opens and sends nothing, so the earlier code still works); then
 /// `start_signup_check` opens the check and `mail` sends the code to the sign-up mailbox alone.
 /// The code is never logged or kept.
 ///
@@ -2129,7 +2130,7 @@ impl<'a> Posted<'a> {
 ///
 /// A failed check, mailbox read or send, as a fixed sentence (the route shows its failure page).
 pub async fn send_signup_code(
-    (pool, secret, mail): (&PgPool, &SecretString, &SignupMail),
+    (secret, mail): (&SecretString, &SignupMail),
     db: &mut PgConnection,
     business: Uuid,
     (ip, now): (IpAddr, Timestamp),
@@ -2139,7 +2140,7 @@ pub async fn send_signup_code(
         (CODE_SENDS_PER_IP, Key::Ip(ip)),
         (SIGNUP_EMAIL_CODES_PER_BUSINESS, Key::Record(business)),
     ];
-    if !matches!(admit(pool, &checks, now).await, Ok(Admission::Admitted)) {
+    if !matches!(admit_with(db, &checks, now).await, Ok(Admission::Admitted)) {
         tracing::info!("sign-up email code send refused");
         return Ok(());
     }
@@ -2155,6 +2156,7 @@ pub async fn send_signup_code(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use askhava_portals::api::save_checked_links;
 
     fn pairs(names: &[&str]) -> Vec<(String, String)> {
         names
@@ -2317,9 +2319,9 @@ mod tests {
         let links = check_links(&Opens, Some(GOOGLE), None)
             .await
             .expect("links");
-        assert!(!links_saved(&mut db, unknown, &links).await);
+        assert!(save_checked_links(&mut db, unknown, &links).await.is_err());
         let blank = check_links(&Opens, None, None).await.expect("blank");
-        assert!(links_saved(&mut db, unknown, &blank).await);
+        assert!(save_checked_links(&mut db, unknown, &blank).await.is_ok());
     }
 
     #[test]

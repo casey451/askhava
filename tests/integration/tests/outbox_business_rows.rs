@@ -18,8 +18,8 @@ use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 use askhava_businesses::api::{ConsentChannel, add_owner, create, may_text, record_consent};
 use askhava_core::api::{Clock, ManualClock, WorkerId, claim};
 use askhava_messaging::api::{
-    CLOSE_TEXTS, EXPIRED_ACTION, LinePhones, NewText, OutboxSender, PhoneUnread, Relation,
-    SendChecks, SendingNumber, enqueue, expire_job_rows, run_send_due, schedule_send_due,
+    CLOSE_TEXTS, EXPIRED_ACTION, EmailError, LinePhones, NewText, OutboxSender, PhoneUnread,
+    Relation, SendChecks, SendingNumber, enqueue, expire_job_rows, run_send_due, schedule_send_due,
     sender_add,
 };
 use askhava_privacy::api::{
@@ -66,12 +66,24 @@ impl SmsAdapter for FakeCarrier {
 struct Side;
 
 impl SendChecks for Side {
-    async fn may_text(&self, conn: &mut PgConnection, business: Uuid, phone: Uuid) -> bool {
-        may_text(conn, business, phone).await.unwrap_or(false)
+    async fn may_text(
+        &self,
+        conn: &mut PgConnection,
+        business: Uuid,
+        phone: Uuid,
+    ) -> Result<bool, askhava_messaging::api::EmailError> {
+        may_text(conn, business, phone)
+            .await
+            .map_err(|_| askhava_messaging::api::EmailError::Database)
     }
 
-    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
-        None
+    async fn accept_by(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Timestamp,
+    ) -> Result<Option<Timestamp>, EmailError> {
+        Ok(None)
     }
 }
 
@@ -449,4 +461,33 @@ async fn a_closed_jobs_rows_expire_except_the_close_texts(pool: PgPool) {
         assert_eq!(status(&pool, id).await.0, "queued");
     }
     assert_eq!(count(&pool, READS, EXPIRED_ACTION).await, 2);
+}
+
+/// L-1476, D-7412 (CON-019, TXT-035): a consent that cannot be read at the send (here its table is
+/// away) holds the row for its retry, never expires it as refused; once the read works it goes.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn an_unreadable_consent_holds_the_row_and_it_goes_later(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let line = linked(&mut db, SHOP, true).await;
+    switch(&mut db, true).await;
+    let id = queue(
+        &mut db,
+        "job_card_notice",
+        (line, Uuid::from_u128(4)),
+        false,
+    )
+    .await;
+    let away = "ALTER TABLE businesses.esign_consent RENAME TO esign_consent_away_for_test";
+    sqlx::query(away).execute(&mut *db).await.expect("away");
+    let side = (true, Some(BUSINESS_LINE));
+    assert_eq!(run_at(&pool, NOON, side).await, vec![]);
+    let back = "ALTER TABLE businesses.esign_consent_away_for_test RENAME TO esign_consent";
+    sqlx::query(back).execute(&mut *db).await.expect("back");
+    let (state, held) = status(&pool, id).await;
+    assert_eq!(state, "queued", "not expired");
+    assert!(held.is_some_and(|t| t > at(NOON)), "held for a retry");
+    assert_eq!(count(&pool, READS, EXPIRED_ACTION).await, 0);
+    let later = run_at(&pool, "2026-11-10T19:31:00Z", side).await;
+    assert_eq!(later, vec![(SHOP.to_owned(), BUSINESS_LINE.to_owned())]);
+    assert_eq!(status(&pool, id).await.0, "sent");
 }

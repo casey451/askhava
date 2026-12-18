@@ -49,7 +49,7 @@ use jiff::tz::{TimeZone, offset};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::models::{self, PicksError};
 use crate::rules::{
@@ -1182,7 +1182,7 @@ fn arizona() -> TimeZone {
 /// [`PicksError::Verify`] when Verify fails (the send still counts), [`PicksError::Database`] or
 /// [`PicksError::Audit`].
 pub async fn send_code<V: VerifyAdapter>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     (verify, secret): (&V, &SecretString),
     to: &CodeTo<'_>,
     ask: SendAsk,
@@ -1194,7 +1194,7 @@ pub async fn send_code<V: VerifyAdapter>(
         .to_zoned(arizona())
         .map_err(|_| PicksError::Database)?
         .timestamp();
-    let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
     models::lock_contact(&mut tx, to.contact).await?;
     let ids = (to.job, to.contact);
     if let Some((_, row, _, _)) = models::latest_code(&mut tx, ids).await?
@@ -1287,18 +1287,18 @@ pub enum CodeCheck {
 ///
 /// [`PicksError::Verify`] or [`PicksError::Database`].
 pub async fn check_code<V: VerifyAdapter>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     (verify, secret): (&V, &SecretString),
     to: &CodeTo<'_>,
     input: &str,
     at: Timestamp,
 ) -> Result<CodeCheck, PicksError> {
-    check_bound_code(db, (verify, secret), to, (input, at), (false, None)).await
+    check_bound_code(pool, (verify, secret), to, (input, at), (false, None)).await
 }
 
 /// PICK-029, D-6325: validate the delivery binding under the contact/attempt lock.
 pub(crate) async fn check_bound_code<V: VerifyAdapter>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     (verify, secret): (&V, &SecretString),
     to: &CodeTo<'_>,
     (input, at): (&str, Timestamp),
@@ -1307,7 +1307,7 @@ pub(crate) async fn check_bound_code<V: VerifyAdapter>(
     let Some(code) = parse_code(input) else {
         return Ok(CodeCheck::Malformed);
     };
-    let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
     models::lock_contact(&mut tx, to.contact).await?;
     let Some((id, row, channel, digest)) =
         models::latest_code(&mut tx, (to.job, to.contact)).await?
@@ -1332,7 +1332,8 @@ pub(crate) async fn check_bound_code<V: VerifyAdapter>(
         .await
         .map_err(|_| PicksError::Verify)?;
     if valid {
-        models::mark_verified(db, id, at).await?;
+        let mut db = pool.acquire().await.map_err(|_| PicksError::Database)?;
+        models::mark_verified(&mut db, id, at).await?;
         return Ok(CodeCheck::Accepted);
     }
     let left = CODE_TRIES - tries;
@@ -1395,19 +1396,21 @@ async fn phone_of(
 ///
 /// As [`send_code`]; a failed vault read is [`PicksError::Database`].
 pub async fn send_page_code<V: VerifyAdapter>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     keys: &PageCodeKeys<'_, V>,
     (job, contact): (Uuid, Uuid),
     ask: SendAsk,
     when: (Timestamp, i64),
 ) -> Result<CodeSent, PicksError> {
-    let phone = phone_of(db, keys.vault, contact).await?;
+    let mut db = pool.acquire().await.map_err(|_| PicksError::Database)?;
+    let phone = phone_of(&mut db, keys.vault, contact).await?;
+    drop(db);
     let to = CodeTo {
         job,
         contact,
         to: &phone,
     };
-    send_code(db, (keys.verify, keys.secret), &to, ask, when).await
+    send_code(pool, (keys.verify, keys.secret), &to, ask, when).await
 }
 
 /// PICK-029: the last attempt's delivery channel, for page copy only, not authorization.
@@ -1436,7 +1439,7 @@ pub async fn page_code_channel(
 ///
 /// As [`check_code`]; a failed vault read is [`PicksError::Database`].
 pub async fn check_page_code<V: VerifyAdapter>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     keys: &PageCodeKeys<'_, V>,
     (job, contact): (Uuid, Uuid),
     input: &str,
@@ -1445,25 +1448,27 @@ pub async fn check_page_code<V: VerifyAdapter>(
     if parse_code(input).is_none() {
         return Ok(CodeCheck::Malformed);
     }
-    let Some((id, _, channel, _)) = models::latest_code(db, (job, contact)).await? else {
+    let mut db = pool.acquire().await.map_err(|_| PicksError::Database)?;
+    let Some((id, _, channel, _)) = models::latest_code(&mut db, (job, contact)).await? else {
         return Ok(CodeCheck::NoCode);
     };
     let email = channel == "email";
     let destination = if email {
-        let Some(address) = conversation_address(db, keys, contact).await? else {
+        let Some(address) = conversation_address(&mut db, keys, contact).await? else {
             return Ok(CodeCheck::NoCode);
         };
         address.0
     } else {
-        phone_of(db, keys.vault, contact).await?
+        phone_of(&mut db, keys.vault, contact).await?
     };
+    drop(db);
     let to = CodeTo {
         job,
         contact,
         to: &destination,
     };
     check_bound_code(
-        db,
+        pool,
         (keys.verify, keys.secret),
         &to,
         (input, at),

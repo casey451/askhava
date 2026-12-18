@@ -970,3 +970,100 @@ async fn a_receipt_naming_only_its_pick_goes_to_that_business(pool: PgPool) {
     assert_eq!(status(&mut db, ids[0]).await, "sent");
     assert_eq!(status(&mut db, ids[1]).await, "dropped");
 }
+
+/// Makes every `ops.audit_log` insert fail while `on`, so a vault read cannot be audited: a
+/// failure that may pass (PRIV-003), as a database hiccup is.
+async fn refuse_audit(db: &mut PgConnection, on: bool) {
+    let steps: &[&'static str] = if on {
+        &[
+            "CREATE FUNCTION public.test_refuse_audit() RETURNS trigger LANGUAGE plpgsql AS \
+             $$BEGIN RAISE EXCEPTION 'audit refused for this test'; END$$",
+            "CREATE TRIGGER test_refuse_audit BEFORE INSERT ON ops.audit_log \
+             FOR EACH ROW EXECUTE FUNCTION public.test_refuse_audit()",
+        ]
+    } else {
+        &["DROP TRIGGER test_refuse_audit ON ops.audit_log"]
+    };
+    for &sql in steps {
+        sqlx::query(sql)
+            .execute(&mut *db)
+            .await
+            .expect("audit switch");
+    }
+}
+
+/// Whether row `id` still holds its rendered bodies (a dropped row has them cleared).
+async fn has_bodies(db: &mut PgConnection, id: Uuid) -> bool {
+    sqlx::query_scalar(
+        "SELECT subject IS NOT NULL AND html IS NOT NULL AND plain IS NOT NULL \
+         FROM messaging.email_outbox WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_one(db)
+    .await
+    .expect("bodies")
+}
+
+/// L-2121, L-2128, D-7412: a homeowner email whose vault read fails in a way that may pass (here
+/// the read's audit write) is backed off with its bodies kept, never dropped as having no address
+/// (D-3889 drops only a homeowner with none on file); it goes once the read works again.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_failed_vault_read_backs_off_and_the_email_goes_later(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let her = homeowner(&mut db, &f.vault, Some(HOMEOWNER)).await;
+    let id = row(
+        &mut db,
+        ("pick_lapsed", "homeowner", her, &[her]),
+        ("notice", "Fake"),
+        0,
+    )
+    .await;
+    refuse_audit(&mut db, true).await;
+    f.run_at(1).await;
+    let (kept, _, unsure, not_before, _) = state(&mut db, id).await;
+    assert_eq!((kept.as_str(), unsure), ("queued", None), "not dropped");
+    assert!(not_before > 1, "backed off, not due at once");
+    assert!(has_bodies(&mut db, id).await);
+    assert!(f.mail.calls().is_empty());
+    refuse_audit(&mut db, false).await;
+    f.run_at(mins(5)).await;
+    assert_eq!(status(&mut db, id).await, "sent");
+    let to: Vec<String> = f.mail.calls().into_iter().map(|c| c.1).collect();
+    assert_eq!(to, [HOMEOWNER.to_owned()]);
+}
+
+/// L-0098, D-7412 (FEE-031): a receipt naming only its pick, whose pick cannot be read now (here
+/// its table is away), is backed off unsent rather than dropped as naming no business; it goes to
+/// that business once the read works. A receipt naming no pick at all is still dropped.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_receipt_whose_pick_read_fails_backs_off_and_goes_later(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let (b, _, _, om, _) = team(&mut db, &f.vault).await;
+    let pick: Uuid = sqlx::query_scalar(
+        "INSERT INTO picks.pick (job_id, business_id, quote_number, channel, status, picked_at) \
+         VALUES (gen_random_uuid(), $1, 1, 'page', 'awaiting_confirm', now()) RETURNING id",
+    )
+    .bind(b)
+    .fetch_one(&mut *db)
+    .await
+    .expect("pick");
+    let receipt = ("charge_receipt", "business", om, &[pick][..]);
+    let id = row(&mut db, receipt, ("notice", "Fake"), 0).await;
+    let away = "ALTER TABLE picks.pick RENAME TO pick_away_for_test";
+    sqlx::query(away).execute(&mut *db).await.expect("away");
+    f.run_at(1).await;
+    assert_eq!(status(&mut db, id).await, "queued", "not dropped");
+    assert!(has_bodies(&mut db, id).await);
+    assert!(f.mail.calls().is_empty());
+    let back = "ALTER TABLE picks.pick_away_for_test RENAME TO pick";
+    sqlx::query(back).execute(&mut *db).await.expect("back");
+    let unknown = ("charge_receipt", "business", om, &[Uuid::new_v4()][..]);
+    let none = row(&mut db, unknown, ("notice", "Fake"), mins(5)).await;
+    f.run_at(mins(5)).await;
+    assert_eq!(status(&mut db, id).await, "sent");
+    assert_eq!(status(&mut db, none).await, "dropped");
+    let to: Vec<String> = f.mail.calls().into_iter().map(|c| c.1).collect();
+    assert_eq!(to, [OWNER.to_owned()]);
+}

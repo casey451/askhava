@@ -274,8 +274,8 @@ mod sms {
     use askhava_businesses::api::{ConsentChannel, add_owner, create, may_text, record_consent};
     use askhava_core::api::{Clock, ManualClock, WorkerId, claim};
     use askhava_messaging::api::{
-        LinePhones, NewText, OutboxSender, PhoneUnread, Relation, SendChecks, SendingNumber,
-        enqueue, run_send_due, schedule_send_due, sender_add,
+        EmailError, LinePhones, NewText, OutboxSender, PhoneUnread, Relation, SendChecks,
+        SendingNumber, enqueue, run_send_due, schedule_send_due, sender_add,
     };
     use askhava_privacy::api::{BusinessPurpose, Vault, read_staff_phone, store_staff_phone};
     use base64::Engine as _;
@@ -321,8 +321,15 @@ mod sms {
 
     impl SendChecks for Side {
         /// Uses the real consent gate.
-        async fn may_text(&self, conn: &mut PgConnection, business: Uuid, phone: Uuid) -> bool {
-            may_text(conn, business, phone).await.unwrap_or(false)
+        async fn may_text(
+            &self,
+            conn: &mut PgConnection,
+            business: Uuid,
+            phone: Uuid,
+        ) -> Result<bool, askhava_messaging::api::EmailError> {
+            may_text(conn, business, phone)
+                .await
+                .map_err(|_| askhava_messaging::api::EmailError::Database)
         }
 
         /// No acceptance deadline for these rows.
@@ -331,8 +338,8 @@ mod sms {
             _: &mut PgConnection,
             _: Uuid,
             _: Timestamp,
-        ) -> Option<Timestamp> {
-            None
+        ) -> Result<Option<Timestamp>, EmailError> {
+            Ok(None)
         }
     }
 

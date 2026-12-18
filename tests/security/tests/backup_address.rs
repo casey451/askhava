@@ -243,3 +243,63 @@ async fn td_biz_19_a_backup_is_never_a_main_address(pool: PgPool) {
     let picks = to(&mut db, owner.business, NoticePurpose::PicksAndRelease).await;
     assert_eq!(picks, vec![OWNER_BOX, BILLING_BOX]);
 }
+
+/// Whether at least `n` connections to this test's database come to wait on a lock within five
+/// seconds.
+async fn lock_waiters(pool: &PgPool, n: i64) -> bool {
+    for _ in 0..100 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity \
+             WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("lock waiters");
+        if waiting >= n {
+            return true;
+        }
+        let nap = sqlx::query("SELECT pg_sleep(0.05)").execute(pool).await;
+        nap.expect("pause");
+    }
+    false
+}
+
+/// TD-SEC-17 (SEC-038; Hermes L-2698): the SEC-038 check and the backup change it allows share
+/// one transaction, so removing the acting member waits for the change already checked and never
+/// lands between the check and the write. The pending backup row is held so the change stops at
+/// its write; the removal must then queue behind it.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_sec_17_a_member_removal_waits_for_their_checked_backup_change(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let [owner, billing, _] = team(&mut db).await;
+    add(&mut db, billing, BILLING_BACKUP, 10).await;
+    let mut hold = pool.begin().await.expect("holder");
+    let row = sqlx::query(
+        "SELECT id FROM businesses.backup_address WHERE member_id = $1 \
+         AND removed_at IS NULL FOR UPDATE",
+    );
+    row.bind(billing.member)
+        .execute(&mut *hold)
+        .await
+        .expect("hold the backup row");
+    let p = pool.clone();
+    let change = tokio::spawn(async move {
+        let mut c = p.acquire().await.expect("conn");
+        remove_backup(&mut c, billing, billing.member, at(20)).await
+    });
+    assert!(
+        lock_waiters(&pool, 1).await,
+        "the checked change waits at its write"
+    );
+    let p = pool.clone();
+    let removal = tokio::spawn(async move {
+        let mut c = p.acquire().await.expect("conn");
+        remove_member(&mut c, owner, billing.member, at(20)).await
+    });
+    let queued = lock_waiters(&pool, 2).await;
+    hold.commit().await.expect("release");
+    let changed = change.await.expect("change task");
+    removal.await.expect("removal task").expect("removed");
+    assert!(queued, "the removal waits for the checked change");
+    assert_eq!(changed, Ok(true), "the verified backup is removed");
+}

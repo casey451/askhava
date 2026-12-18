@@ -388,11 +388,11 @@ pub fn parse_quote(form: QuoteForm, rules: &QuoteRules) -> Result<Quote, Bounce>
 /// The gate reads line by line, so each check runs twice: on the text as written and on the
 /// whole field with every whitespace run (line feed, carriage return, tab, no-break space)
 /// folded to one space, and either view bounces (D-2334): "555\n123\n4567" is a phone number.
+/// Both read through `core`'s `unify_text`, so "٥٥٥", "＠" and "。" are "555", "@" and "." (D-7425).
 pub(crate) fn text_bounce(text: &str) -> Result<(), Bounce> {
-    for view in [text, folded(text).as_str()] {
-        view_bounce(view)?;
-    }
-    Ok(())
+    let text = askhava_core::api::unify_text(text);
+    view_bounce(&text)?;
+    view_bounce(&folded(&text))
 }
 
 /// PICK-007, D-2334, D-3019, D-3021, D-3022: `text` with every whitespace run folded to one

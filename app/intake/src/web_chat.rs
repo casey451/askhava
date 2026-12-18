@@ -55,14 +55,14 @@ use askhava_messaging::api::{
 };
 use askhava_ops::api::Actor;
 use askhava_privacy::api::{
-    NewContact, Vault, VaultError, find_by_phone, phone_digests, store_contact,
+    NewContact, UsPhone, Vault, VaultError, find_by_phone, phone_digests, store_contact,
 };
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgPool};
 use thiserror::Error;
 
 use crate::conversation::{BUSINESS_SIGNUP_TEMPLATE, shows_business_intent};
@@ -1067,7 +1067,9 @@ async fn first_message(
 /// CON-025, TXT-038, PRIV-001, SEC-055: the typed `number` goes into the vault (or is found there
 /// by its blind index) and gets only the Verify code; the session keeps the contact ID alone. A
 /// verified session sends nothing more. The challenge is claimed before Verify ([`claim_send`])
-/// and only a successful send of that generation makes it checkable ([`sent`]).
+/// and only a successful send of that generation makes it checkable ([`sent`]). L-0107, D-7402:
+/// the number is read once ([`UsPhone`]); its `+1` and ten digits find or store the contact and
+/// are the number the code step texts.
 ///
 /// # Errors
 ///
@@ -1079,20 +1081,64 @@ pub async fn send_code<C: CodeStep>(
     number: &SecretString,
     now: Timestamp,
 ) -> Result<bool, ChatError> {
+    let claimed = claim_for_send(db, (vault, code), key, number, now).await?;
+    let Some((ids, number, idempotency)) = claimed else {
+        return Ok(false);
+    };
+    let sid = code.send_sid(&verify_to(&number), &idempotency).await?;
+    Ok(sent(db, ids, sid.as_deref(), now).await?)
+}
+
+/// As [`send_code`], for a request handler: the steps before Verify take a connection from `pool`
+/// and give it back, and recording the send takes another, so none is held while Verify sends
+/// (D-2349, D-3041; L-2461).
+///
+/// # Errors
+///
+/// As [`send_code`].
+pub async fn send_code_pooled<C: CodeStep>(
+    pool: &PgPool,
+    (vault, code): (&Vault, &C),
+    key: &SecretString,
+    number: &SecretString,
+    now: Timestamp,
+) -> Result<bool, ChatError> {
+    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    let claimed = claim_for_send(&mut db, (vault, code), key, number, now).await?;
+    drop(db);
+    let Some((ids, number, idempotency)) = claimed else {
+        return Ok(false);
+    };
+    let sid = code.send_sid(&verify_to(&number), &idempotency).await?;
+    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    Ok(sent(&mut db, ids, sid.as_deref(), now).await?)
+}
+
+/// [`send_code`]'s database steps before Verify, on one connection the caller gives back before
+/// the send (D-2349, D-3041; L-2461): the session, contact and generation claimed, her number and
+/// the send's idempotency label; `None` when nothing is to be sent.
+async fn claim_for_send<C: CodeStep>(
+    db: &mut PgConnection,
+    (vault, code): (&Vault, &C),
+    key: &SecretString,
+    number: &SecretString,
+    now: Timestamp,
+) -> Result<Option<((Uuid, i32, Uuid), UsPhone, String)>, ChatError> {
     let s = session(db, key).await?;
     if s.age_stopped {
-        return Ok(false);
+        return Ok(None);
     }
     require_web(db, code).await?;
     if s.conversation.is_some() {
-        return Ok(false);
+        return Ok(None);
     }
-    let contact = contact_of(db, vault, number).await?;
+    let number = UsPhone::parse(number.expose_secret()).map_err(|_| ChatError::BadNumber)?;
+    let contact = contact_of(db, vault, &number).await?;
     if opted_out(db, vault, contact, now).await? {
         return Err(ChatError::OptedOut);
     }
     let Some(generation) = claim_send(db, s.id, contact, now).await? else {
-        return Ok(false);
+        return Ok(None);
     };
     let idempotency = format!(
         "web-chat-{}-{generation}-{}",
@@ -1101,10 +1147,9 @@ pub async fn send_code<C: CodeStep>(
     );
     require_web(db, code).await?;
     if session(db, key).await?.age_stopped {
-        return Ok(false);
+        return Ok(None);
     }
-    let sid = code.send_sid(number, &idempotency).await?;
-    Ok(sent(db, (s.id, generation, contact), sid.as_deref(), now).await?)
+    Ok(Some(((s.id, generation, contact), number, idempotency)))
 }
 
 /// SEC-055, D-6342: claims the session's challenge for `contact` before Verify is called, in a
@@ -1191,23 +1236,28 @@ async fn sent(
     .map_err(|_| IntakeError::Database)
 }
 
+/// L-0107: the number the code step is given, the same `+1` and ten digits the vault indexes.
+fn verify_to(number: &UsPhone) -> SecretString {
+    SecretString::from(number.e164().to_owned())
+}
+
 async fn contact_of(
     db: &mut PgConnection,
     vault: &Vault,
-    number: &SecretString,
+    number: &UsPhone,
 ) -> Result<Uuid, ChatError> {
     let vault_err = |e: VaultError| match e {
         VaultError::BadPhone => ChatError::BadNumber,
         _ => ChatError::Vault,
     };
-    if let Some(id) = find_by_phone(db, vault, number.expose_secret())
+    if let Some(id) = find_by_phone(db, vault, number.e164())
         .await
         .map_err(vault_err)?
     {
         return Ok(id);
     }
     let new = NewContact {
-        phone: Some(number.clone()),
+        phone: Some(verify_to(number)),
         ..NewContact::default()
     };
     store_contact(db, vault, &new).await.map_err(vault_err)
@@ -1492,14 +1542,20 @@ async fn right_code<C: CodeStep>(
         return Err(ChatError::OptedOut);
     }
     let typed = typed.trim();
-    if !(s.sent && !typed.is_empty() && same_contact(db, vault, number, s.contact).await?) {
+    let ready = s.sent && !typed.is_empty();
+    let found = if ready {
+        same_contact(db, vault, number, s.contact).await?
+    } else {
+        None
+    };
+    let Some(number) = found else {
         wrong_try(db, s.id).await?;
         return Ok(Err(Checked::Wrong));
-    }
+    };
     if !reserve(db, &s, now).await? {
         return Ok(Err(refused(&session(db, key).await?)));
     }
-    let checked = code.check(number, typed).await;
+    let checked = code.check(&verify_to(&number), typed).await;
     require_web(db, code).await?;
     let accepted = checked?;
     let current = session(db, key).await?;
@@ -1516,16 +1572,20 @@ async fn right_code<C: CodeStep>(
     Ok(Ok(s))
 }
 
-/// CON-025: whether `number`'s blind index is the session's `contact`.
+/// CON-025, L-0107: `number` read once ([`UsPhone`]) when its blind index is the session's
+/// `contact`, else `None` (a number that is not a US one included); Verify checks that reading.
 async fn same_contact(
     db: &mut PgConnection,
     vault: &Vault,
     number: &SecretString,
     contact: Option<Uuid>,
-) -> Result<bool, ChatError> {
-    match find_by_phone(db, vault, number.expose_secret()).await {
-        Ok(found) => Ok(found.is_some() && found == contact),
-        Err(VaultError::BadPhone) => Ok(false),
+) -> Result<Option<UsPhone>, ChatError> {
+    let Ok(number) = UsPhone::parse(number.expose_secret()) else {
+        return Ok(None);
+    };
+    match find_by_phone(db, vault, number.e164()).await {
+        Ok(found) if found.is_some() && found == contact => Ok(Some(number)),
+        Ok(_) => Ok(None),
         Err(_) => Err(ChatError::Vault),
     }
 }

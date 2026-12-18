@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE core.task SET lease_owner = NULL, lease_until = NULL, run_at = $4, attempts = attempts - 1 WHERE id = $1 AND lease_owner = $2 AND attempts = $3 AND done_at IS NULL AND dead_at IS NULL RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "core.task",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Uuid",
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d45184807c1df7aa84bc579dbeeea807d42922a5e7fd2cbf67f8539e725167b7"
+}

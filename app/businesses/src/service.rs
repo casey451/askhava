@@ -483,6 +483,7 @@ pub async fn set_towns(
 ) -> Result<(), BusinessesError> {
     let towns = rules::towns(towns)?;
     let mut tx = db(conn.begin().await)?;
+    models::lock_business(&mut tx, id).await?;
     let status = models::read(&mut tx, id).await?.status;
     let before = coverage_keys(&mut tx, id).await?;
     let added = towns.iter().any(|t| !before.0.contains(t));
@@ -519,6 +520,7 @@ pub async fn set_job_types(
 ) -> Result<(), BusinessesError> {
     let chosen = rules::checklist(ticked, allowed)?;
     let mut tx = db(conn.begin().await)?;
+    models::lock_business(&mut tx, id).await?;
     let status = models::read(&mut tx, id).await?.status;
     let before = coverage_keys(&mut tx, id).await?;
     let had = models::job_types(&mut tx, id).await?;

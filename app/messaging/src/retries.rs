@@ -2,8 +2,8 @@
 //!
 //! Every failed text is retried 3 times, 10, 20 and 30 minutes after its first failure
 //! ([`next_step`]); the caller sends each retry through `optout::send_checked`, under quiet hours
-//! (QH-008). [`record_failure`] counts a failed send (from the row's claims, so a repeat call
-//! counts nothing twice) and answers the next step. When the third retry fails, [`give_up`] marks
+//! (QH-008). [`record_failure`] counts a refused send once per claim (a rate-limited or held claim
+//! never counts, nor a repeat call: D-7417) and answers the next step. When the third retry fails, [`give_up`] marks
 //! the text `failed` in one transaction: an important text (quote link, who's calling, missed
 //! call, a business's confirm request) is listed for the portal and, with an email on file, goes
 //! by email through `messaging.email_outbox`; a homeowner with no email on file becomes a call-back
@@ -89,8 +89,8 @@ pub fn call_back_due(at: Timestamp, urgency: Urgency, no_rush: SignedDuration) -
     }
 }
 
-/// Counts outbox text `id`'s failed send at `now` and answers the next step (TXT-015); records
-/// when the retry is due.
+/// Counts outbox text `id`'s refused send at `now`, once per claim (D-7417), and answers the next
+/// step (TXT-015); records when the retry is due.
 ///
 /// # Errors
 ///

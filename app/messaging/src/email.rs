@@ -26,8 +26,8 @@ use askhava_adapters::api::{
 use askhava_core::api::brand;
 use askhava_ops::api::{NewAlert, Severity, raise_alert, raise_kind_once};
 use askhava_privacy::api::{
-    ConversationAddress, Field, Purpose, Reader, Vault, read_contact, read_conversation_for_send,
-    read_update_address,
+    ConversationAddress, Field, Purpose, Reader, Vault, VaultError, read_contact,
+    read_conversation_for_send, read_update_address,
 };
 use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
@@ -677,8 +677,8 @@ pub enum EmailSent {
 ///
 /// # Errors
 ///
-/// [`EmailError::NotFound`], [`EmailError::RecipientKind`], [`EmailError::NoAddress`],
-/// [`EmailError::Refused`] (a 400 or 422: the row is `dropped` with one alert, D-4327),
+/// [`EmailError::NotFound`], [`EmailError::RecipientKind`], [`EmailError::NoAddress`] (none on
+/// file), [`EmailError::AddressUnread`] (the vault read failed, D-7412), [`EmailError::Refused`] (a 400 or 422: the row is `dropped` with one alert, D-4327),
 /// [`EmailError::Provider`] (the row stays `sending`; a resend carries the same key) or
 /// [`EmailError::Database`].
 pub async fn send_email(
@@ -824,7 +824,7 @@ async fn email_address(
         EmailTo::Homeowner(vault) if claim.template_id == DATA_REQUEST_TEMPLATE => {
             read_update_address(db, vault, claim.recipient)
                 .await
-                .map_err(|_| EmailError::NoAddress)?
+                .map_err(address_unread)?
                 .filter(|u| u.status.confirmed)
                 .map(|u| u.address)
                 .ok_or(EmailError::NoAddress)
@@ -832,7 +832,7 @@ async fn email_address(
         EmailTo::Homeowner(vault) if is_update_email(&claim.template_id) => {
             read_update_address(db, vault, claim.recipient)
                 .await
-                .map_err(|_| EmailError::NoAddress)?
+                .map_err(address_unread)?
                 .filter(|u| !u.status.bounced && claim.subject.contains(&u.status.row))
                 .map(|u| u.address)
                 .ok_or(EmailError::NoAddress)
@@ -842,7 +842,7 @@ async fn email_address(
         {
             read_conversation_for_send(db, vault, claim.recipient)
                 .await
-                .map_err(|_| EmailError::NoAddress)?
+                .map_err(address_unread)?
                 .map(ConversationAddress::into_secret)
                 .ok_or(EmailError::NoAddress)
         }
@@ -867,7 +867,19 @@ pub(crate) async fn homeowner_email(
     )
     .await
     .map(|c| c.email)
-    .map_err(|_| EmailError::NoAddress)
+    .map_err(address_unread)
+}
+
+/// D-7412 (L-2121, L-2128): what a failed vault read of a homeowner's address means for the send.
+/// Only a contact that does not exist has no address ([`EmailError::NoAddress`], dropped by the
+/// drain, D-3889); every other failure says nothing about the address and may pass (the database,
+/// the audit write, a key that does not open the value), so it is [`EmailError::AddressUnread`],
+/// which the drain backs off until the row's 72-hour expiry alert.
+fn address_unread(error: VaultError) -> EmailError {
+    match error {
+        VaultError::NotFound => EmailError::NoAddress,
+        _ => EmailError::AddressUnread,
+    }
 }
 
 /// Email row `id`'s notice-log state: queued time, sent time, and what it waits for until when

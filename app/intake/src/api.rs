@@ -91,7 +91,7 @@ pub use crate::limits::PRE_CODE_TURNS;
 pub use crate::limits::WEB_CHATS_PER_IP;
 pub use crate::limits::{
     ALERT_TRIES, Admission, Key, Limit, LimitError, REQUESTS_ALL, REQUESTS_PER_IP,
-    REQUESTS_PER_PHONE, Window, admit, admit_new_request, count_emergency_request,
+    REQUESTS_PER_PHONE, Window, admit, admit_new_request, admit_with, count_emergency_request,
 };
 pub use crate::matching::{
     Candidates, FitStep, KeywordReading, Opinion, Reading, TradeAnswer, TradeQuestion, TradeStep,
@@ -135,7 +135,7 @@ pub use crate::question_bank::{
 pub use crate::quote_updates::{QuoteUpdateStep, quote_update_step, run_quote_update_at};
 pub use crate::replies::{
     PageNameAddress, RawReply, answer_name_address_for_page, auto_answer_for_page,
-    reads_as_address, receive_raw_reply,
+    hides_as_address, reads_as_address, receive_raw_reply,
 };
 pub use crate::replies::{Reply, receive_reply};
 pub use crate::request_wait::register_request_wait;
@@ -192,7 +192,7 @@ pub use crate::web_chat::admit_chat;
 pub use crate::web_chat::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, ChatStep, Checked, CodeStep, MAX_CODE_TRIES,
     chat_message, check_code, check_code_replay, request_source, screen as web_chat_screen,
-    send_code, start_chat, web_chat_consent_text, web_chat_order,
+    send_code, send_code_pooled, start_chat, web_chat_consent_text, web_chat_order,
 };
 pub use crate::web_chat::{
     ChatRaw, EXISTING_TEXT_TEMPLATE, chat_contact, chat_existing_text, chat_opt_out,

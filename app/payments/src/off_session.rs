@@ -217,9 +217,8 @@ pub async fn charge_off_session(
             stop_card_fix(pool, charge.pick, at).await?;
             OffSessionOutcome::FellBack
         }
-        ChargeOutcome::Paused | ChargeOutcome::MovedOn | ChargeOutcome::AlreadyPaid => {
-            OffSessionOutcome::FellBack
-        }
+        ChargeOutcome::MovedOn => moved_on(pool, charge).await?,
+        ChargeOutcome::Paused | ChargeOutcome::AlreadyPaid => OffSessionOutcome::FellBack,
     })
 }
 
@@ -244,4 +243,20 @@ async fn stop_card_fix(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), C
     .await
     .map(|_| ())
     .map_err(|_| ChargeError::Database)
+}
+
+/// PICK-056 (Hermes L-0678): a charge that moved on reads the saved card again: the attempt's own
+/// check stops on a card that is no longer the one ticked ([`OffSessionOutcome::CardChanged`], so
+/// the tick is voided); anything else moved on falls back to the normal Confirm step.
+async fn moved_on(
+    pool: &PgPool,
+    charge: &OffSessionCharge<'_>,
+) -> Result<OffSessionOutcome, ChargeError> {
+    let mut conn = pool.acquire().await.map_err(|_| ChargeError::Database)?;
+    let saved = saved_card_of(&mut conn, charge.business).await?;
+    Ok(if saved.as_deref() == Some(charge.payment_method) {
+        OffSessionOutcome::FellBack
+    } else {
+        OffSessionOutcome::CardChanged
+    })
 }
