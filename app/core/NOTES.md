@@ -126,3 +126,5 @@
 - [-] (task 011) T011 added settings, the clock and logging.
 - [-] (task 012) T012 added the pool, migrations and `Guarded<T>`.
 - [-] (task 013) T013 added the queue and rate limits.
+- [AI-020 AI-021] (owns) `src/text_fold.rs` (D-7425): the one text normalization every screen reads through. `visible` (NFKC, every default-ignorable and format character dropped), `unify` (also every dash and U+2212 as `-`, every Unicode decimal digit as ASCII, curly apostrophes straight, U+3002 as `.`), `fold` (also lower case, accents dropped);
+- [AI-020 AI-021] (owns) `is_invisible`, `is_bidi_control`, `ascii_digit`, `is_dash`, `is_top_label` (a TLD of letters in any script, or `xn--`), `disguises` (the hostile spellings each screen's class guard feeds in). Re-exported from `api.rs` as `visible_text`, `unify_text`, `fold_text`, `text_disguises` and the rest. Tests `src/tests/text_fold.rs`.

@@ -8,7 +8,8 @@
 //! whose routes exist only under the `test-control` feature (SEC-035), derived IDs and link tokens
 //! (CARD-017, PICK-028, SEC-037) and the webhook dedupe outcome and event key (SEC-017, SEC-039), and
 //! the brand as data: `brand()`, `install_brand` and `Brand::fill` (WORD-001, WORD-008, D-1932), and
-//! the published homeowner Terms, `homeowner_terms()` (TERMS-016, D-4727).
+//! the published homeowner Terms, `homeowner_terms()` (TERMS-016, D-4727), and the one text
+//! normalization every screen reads through: `visible_text`, `unify_text` and `fold_text` (D-7425).
 
 pub use crate::brand::{Brand, BrandError, BrandEs, brand, install as install_brand};
 pub use crate::clock::{
@@ -51,6 +52,10 @@ pub use crate::tasks::{
     Worker, WorkerId, backoff, claim, enqueue, fail, finish, reap_expired, release_leases, renew,
 };
 pub use crate::test_control::{TEST_CONTROL_COMPILED, TestControl, TestControlError};
+pub use crate::text_fold::{
+    ascii_digit, disguises as text_disguises, fold as fold_text, is_bidi_control, is_dash,
+    is_invisible, is_top_label, unify as unify_text, visible as visible_text,
+};
 pub use crate::webhooks::{Dedupe, EventKey, WebhookError};
 
 /// LIC-007, LIC-039, JOB-006, D-3416: true while any `core.task` of `kind` whose dedupe key

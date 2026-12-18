@@ -590,20 +590,20 @@ pub fn scrub(raw: &str, known: &Known<'_>, memory: &mut NameMemory) -> ScrubbedT
     }
 }
 
-/// NFKC, Cf characters dropped, other-script digits as ASCII, curly apostrophes straight, the
-/// Unicode hyphens, en and em dashes and minus sign as `-` ("12–34" is a code, AI-020, D-6166).
+/// Every invisible formatting character, `core`'s one list (D-7425); `messaging` reads it too.
+pub use askhava_core::api::is_invisible as is_format;
+/// NFKC, invisible characters dropped, every script's digits as ASCII, curly apostrophes
+/// straight, every dash and the minus sign as `-` ("12–34" is a code, AI-020, D-6166) and the
+/// ideographic full stop as `.`: `core`'s one normalization (`askhava_core::api::unify_text`),
+/// which every text screen reads through, so the scrubber, [`crate::models::phone_shaped`] and
+/// the AI, business and quote screens never disagree on a spelling (D-7425). So "৯২৮" reads
+/// "928", "928‒555" and "12―34" are one run, and a joiner or selector inside a word leaves it
+/// whole. The scrub cuts on this copy and returns it, so what it checked is what the AI sees
+/// (AI-002, AI-020).
+/// Before D-7425 its own short lists missed Bengali or Thai digits, a figure dash and a combining
+/// grapheme joiner (Hermes L-0886, L-0887, L-2601); `phone_shaped`'s joiners are dashes (D-6388).
 pub(crate) fn normalize(raw: &str) -> String {
-    raw.nfkc()
-        .filter(|c| !is_format(*c))
-        .map(|c| match c {
-            '\u{0660}'..='\u{0669}' => shift(c, 0x0660),
-            '\u{06F0}'..='\u{06F9}' => shift(c, 0x06F0),
-            '\u{0966}'..='\u{096F}' => shift(c, 0x0966),
-            '\u{2018}' | '\u{2019}' | '\u{02BC}' => '\'',
-            '\u{2010}' | '\u{2011}' | '\u{2013}' | '\u{2014}' | '\u{2212}' => '-',
-            _ => c,
-        })
-        .collect()
+    askhava_core::api::unify_text(raw)
 }
 
 /// The whitespace-split words of `text`, each noting whether a line break follows it (D-6090).
@@ -818,26 +818,13 @@ fn child_age(word: &str) -> bool {
         && (rest.is_empty() || decimal || joined)
 }
 
-fn shift(c: char, zero: u32) -> char {
-    char::from_u32(u32::from(c) - zero + u32::from('0')).unwrap_or(c)
-}
-
-/// Unicode general category Cf (format characters), including the tag block (AI-020). The one
-/// list: `ai`'s screen drops the same characters before it checks AI text (AI-021, D-814, D-1362).
-#[must_use]
-pub fn is_format(c: char) -> bool {
-    matches!(u32::from(c),
-        0x00AD | 0x0600..=0x0605 | 0x061C | 0x06DD | 0x070F | 0x0890..=0x0891 | 0x08E2 | 0x180E
-        | 0x200B..=0x200F | 0x202A..=0x202E | 0x2060..=0x2064 | 0x2066..=0x206F | 0xFEFF
-        | 0xFFF9..=0xFFFB | 0x110BD | 0x110CD | 0x13430..=0x1343F | 0x1BCA0..=0x1BCA3
-        | 0x1D173..=0x1D17A | 0xE0001 | 0xE0020..=0xE007F)
-}
-
 /// The lower-cased token, percent-decoded once ("name%40example.com" is checked as
-/// "name@example.com", D-4765), without edge punctuation (a leading `@` kept), `(at)`, `[at]`,
-/// `(dot)` and `[dot]` read as `@` and `.` ("steve(at)gmail(dot)com", AI-020, D-2622).
+/// "name@example.com", D-4765) and then [`normalize`]d, so a percent-encoded fullwidth or
+/// Arabic-Indic digit is the digit it spells ("555%EF%BC%91234" holds 7, D-7425, Hermes L-0889),
+/// without edge punctuation (a leading `@` kept), `(at)`, `[at]`, `(dot)` and `[dot]` read as `@`
+/// and `.` ("steve(at)gmail(dot)com", AI-020, D-2622).
 fn key_of(token: &str) -> String {
-    let mut lower = percent_decode(token).to_lowercase();
+    let mut lower = normalize(&percent_decode(token)).to_lowercase();
     for (spelled, mark) in [("(at)", "@"), ("[at]", "@"), ("(dot)", "."), ("[dot]", ".")] {
         lower = lower.replace(spelled, mark);
     }

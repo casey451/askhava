@@ -3947,3 +3947,9 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## Look-alike letters and numbers can no longer slip past the screens (D-7425, D-7426, December 18)
+
+- Every check that looks for a phone number, email, web link or banned word now reads text the same way, so a phone number typed in another alphabet's digits, wide characters, unusual dashes or hidden characters is caught everywhere, not just in some places.
+- The AI-written text and the business "about us" line now also catch the Spanish forms of "vetted", "best", "fees" and "licensed", and number words joined by dots or commas.
+- One side effect on purpose: an AI-written line with a long date or time spelled in digits (7 or more digits) now falls back to the plain wording, the same as a phone number would. Nothing a homeowner or business types changes.
