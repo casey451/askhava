@@ -133,11 +133,12 @@ import tempfile
 import unicodedata
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass, fields
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from runner import api_death, budget, cycle, handin_suites, keeper as keeper_mod, lanes as lane_policy, model_window, outbox as outbox_mod, proof, review_proof, state as st
+from runner import api_death, budget, cycle, handin_suites, hermes_intake, keeper as keeper_mod, lanes as lane_policy, model_window, outbox as outbox_mod, proof, review_proof, state as st
 from runner.github_env import (AFTER_SMOKE_PENDING, AFTER_SMOKE_RED, PREHANDIN_RED, SMOKE_PRE_LOG, GitHubEnv, alias_for,
                                _pre_result, find_transcripts, smoke_target_dir, state_diff)
 
@@ -291,7 +292,32 @@ def build(args: argparse.Namespace, outbox_dir: Path) -> tuple[cycle.Config, Git
                        crate_cap=crate_cap(ROOT / "kit" / "runner.json"), crate_full=crate_doc_full(ROOT),
                        smoke_ancestry=smoke_ancestry(ROOT / "kit" / "runner.json"))
     env.smoke_ancestry = cfg.smoke_ancestry  # the pre-session step's skip and the start routine agree (D-3058)
-    return cfg, env
+    return with_hermes(cfg, ROOT / "kit" / "runner.json"), env
+
+
+@dataclass
+class RunnerConfig(cycle.Config):
+    """`cycle.Config` plus the Hermes intake (D-7427): kit/runner.json "hermes_intake" and the git interface of
+    runner/hermes_intake.py. A `None` interface disables the intake, whatever the switch says."""
+
+    hermes_intake: bool = False
+    hermes_git: hermes_intake.HermesGit | None = None
+
+
+def with_hermes(cfg: cycle.Config, settings: Path) -> RunnerConfig:
+    """`cfg` with the intake switch read from `settings`; the real git interface only while the switch is on."""
+    on = hermes_switch(settings)
+    return RunnerConfig(**{f.name: getattr(cfg, f.name) for f in fields(cfg)}, hermes_intake=on,
+                        hermes_git=hermes_intake.CliGit(ROOT) if on else None)
+
+
+def hermes_switch(settings: Path) -> bool:
+    """kit/runner.json "hermes_intake" (D-7427): True only when the value is JSON `true`; false when the file or key
+    is missing or unreadable, so the intake stays off."""
+    try:
+        return json.loads(settings.read_text(encoding="utf-8")).get("hermes_intake") is True
+    except (OSError, ValueError, AttributeError):
+        return False
 
 
 KIT_FILE = ROOT / "kit" / "tasks.json"
@@ -576,6 +602,12 @@ def after(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv) -> str:
         if isinstance(env, GitHubEnv) else {}
 
     def collect(task: dict[str, Any], why: str = outcome, text: str = log) -> cycle.WorkerResult:
+        # An HX task's head may differ from its patch commit only in docs/decisions.md (D-7427); a failure counts as
+        # an attempt and never matches the free plan-gap retry's "not owned by".
+        hx = why == "submitted" and str(task["id"]).startswith("HX")
+        refused = hermes_intake.handin_refusal(task, env.branch_for(str(task["id"])), ROOT) if hx else ""
+        if refused:
+            return cycle.WorkerResult("tests_failed", log=refused, branch=env.branch_for(str(task["id"])))
         return env.collect_result(task, why, transcripts, reviews, text, **checked)
 
     result = cycle.after_handoff(cfg, env, suites_first(env, outcome, collect), hold_hand_in, own_models=fallback)
