@@ -725,3 +725,28 @@ async fn td_int_42_a_hazard_keeps_its_911_text_and_safe_asks_again(pool: PgPool)
     );
     assert!(!open(&pool, contact).await, "answered");
 }
+
+/// D-7400, INT-002 (L-1847): a short hazard after a name and a number, sent while the question is
+/// open, is not her answer: through the route it opens the 911 text, stores nothing and leaves the
+/// question open.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_int_42_a_short_hazard_after_a_name_and_number_keeps_its_911_text(pool: PgPool) {
+    let logs = Logs::default();
+    let (contact, request) = her_request(&pool).await;
+    text(&pool, &logs, 2, "the unit upstairs").await;
+    // The same steps 6 to 9 as the hazard test above, so the question is open at text 30.
+    for (n, words) in (20..).zip(["2", "1", "1", "1", "none", "no"]) {
+        text(&pool, &logs, n, words).await;
+    }
+    assert!(open(&pool, contact).await, "the question is open");
+    text(&pool, &logs, 30, "Testa 2 gas leak").await;
+    let mut db = pool.acquire().await.expect("db");
+    let events = emergency_events(&mut db, request).await.expect("events");
+    assert_eq!(events.len(), 1, "the 911 text");
+    drop(db);
+    assert!(
+        audit(&pool, CONTACT_FIELDS_SET).await.1.is_empty(),
+        "nothing stored"
+    );
+    assert!(open(&pool, contact).await, "still waiting for the address");
+}

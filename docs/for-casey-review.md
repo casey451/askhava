@@ -2905,7 +2905,7 @@ Two large queued tasks were each split in two: the homeowner choosing a package 
 ## The name-and-address answer and the 911 check (D-3705, November 14)
 
 - The spec says the 911 word check never runs on a homeowner's answer to "What's your first name and street address?", so a street like "Smoke Tree" never sets it off. Taken literally, a text like "smoke coming out of the outlet in 2 rooms" sent while that question is open would be filed as her name and street and get no 911 text. The check is now skipped only when the text looks like an answer: a name, a house number and a street, with no 911 words around them. Anything else gets the normal check.
-- What this costs: an answer with a street name like "Smoke Tree Ave" and no house number gets the 911 text it did not need; when she replies SAFE she is asked for her name and address again. A very short text like "garage 2 fires" sent while the question is open would still skip the check. If you'd rather lean either way, say so.
+- What this costs: an answer with a street name like "Smoke Tree Ave" and no house number gets the 911 text it did not need; when she replies SAFE she is asked for her name and address again. A very short text like "garage 2 fires" sent while the question is open would still skip the check. If you'd rather lean either way, say so. (Changed December 18 by D-7400: short texts like that now get the normal check; see "Emergency words that look like an address" below.)
 
 ## A pick ended by a fee-mode switch gets its own recorded reason (D-3722, November 14)
 
@@ -3947,3 +3947,11 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## Emergency words that look like an address (D-7400, December 18)
+
+- A security review found two ways a homeowner's emergency words could skip the 911 check because they looked like part of an address. "Ana 2 gas leak", sent while Laftly is waiting for her name and street, was treated as her name and address, so no 911 text went out. And "2 lines down hwy 95" had "2 lines down" thrown away as if it were a street name before "hwy", so the downed power line was missed.
+- Now an address shape can only hide one kind of word: a single smoke or flame word that is part of a street name, like Smoke Tree, Smoky Hill or Flame Tree. Anything that reads as an emergency on its own ("gas leak", "lines down", "outlet sparking", "house on fire", "fires", "smoking") always gets the 911 check, wherever the numbers and street words are. A short reply after the name and a number skips the check only when it would really be saved as her address.
+- Real addresses still work: "Testa 12 Sample Ave", "Testa 210 smoke tree" and a house number before Flame Tree or Burnt Store still don't set off the 911 text. A test now tries about 11,000 mixes of emergency words, numbers and street words and fails if any one of them skips the check.
+- What it costs: a reply like "Zelda 21 smoke tree" (a one- or two-digit house number and no street word) now gets a 911 text it didn't need; when she replies SAFE she is asked for her name and address again, as already happens for "Smoke Tree Ave" with no number.
+- Still open: a three-digit house number followed by a bare smoke word and nothing that marks a street ("Joe 400 smoke everywhere") still reads as an address, because it looks exactly like "Testa 210 smoke tree". Closing that would need a list of real street names, or would send needless 911 texts to real addresses. If you'd rather lean toward the extra 911 text there too, say so.
