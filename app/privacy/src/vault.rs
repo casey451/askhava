@@ -754,9 +754,8 @@ pub(crate) fn own_grant(purpose: Purpose) -> &'static Grant {
 /// Only the phone digest is selected, as it is the only one [`reseal`] rebuilds, so a stale digest
 /// of another purpose never makes a batch that never ends (D-753). Run it until it returns 0: both
 /// versions stay readable throughout (PRIV-024). Each move is its own transaction and audits its
-/// plaintext read as `privacy`'s rotation (PRIV-003). Stated names under an older version are
-/// moved after the contacts, up to `limit` more, and counted in the result (D-1752); then her
-/// conversation and update addresses, up to `limit` more of each (L-1355, D-7422).
+/// plaintext read as `privacy`'s rotation (PRIV-003). Stated names (D-1752), then her conversation
+/// and update addresses (L-1355, D-7422), under an older version follow, up to `limit` more each.
 ///
 /// PRIV-024's order for an index key: add the new version, run this until 0 (every phone contact
 /// then holds one digest per configured version), and only then drop the old one, which a later
