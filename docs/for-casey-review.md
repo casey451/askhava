@@ -4023,3 +4023,7 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 
 - On an emergency job, if a business was picked before the homeowner gave her street address, Laftly asks her for it. If her address text arrived in the few seconds before that question went out, she was asked again anyway and the business details waited until she answered a second time.
 - Now Laftly sees that the address is already in, releases the details, and sends no second question.
+## Key rotation now covers the homeowner's typed email addresses (D-7422, December 18)
+
+- When the main encryption key is replaced, Laftly re-encrypts every stored contact detail under the new key before the old one is removed. Two places were missed: the email a homeowner types in her text or web chat, and the update email from her quote page. Removing the old key would have made those two addresses unreadable.
+- They are now re-encrypted with everything else, and a check fails the build if a new encrypted column is ever added without being covered.

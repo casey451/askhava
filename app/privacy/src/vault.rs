@@ -754,8 +754,8 @@ pub(crate) fn own_grant(purpose: Purpose) -> &'static Grant {
 /// Only the phone digest is selected, as it is the only one [`reseal`] rebuilds, so a stale digest
 /// of another purpose never makes a batch that never ends (D-753). Run it until it returns 0: both
 /// versions stay readable throughout (PRIV-024). Each move is its own transaction and audits its
-/// plaintext read as `privacy`'s rotation (PRIV-003). Stated names under an older version are
-/// moved after the contacts, up to `limit` more, and counted in the result (D-1752).
+/// plaintext read as `privacy`'s rotation (PRIV-003). Stated names (D-1752), then her conversation
+/// and update addresses (L-1355, D-7422), under an older version follow, up to `limit` more each.
 ///
 /// PRIV-024's order for an index key: add the new version, run this until 0 (every phone contact
 /// then holds one digest per configured version), and only then drop the old one, which a later
@@ -800,7 +800,8 @@ pub async fn rotate_batch(
         tx.commit().await.map_err(db_err)?;
     }
     let stated = rotate_stated(db, vault, limit).await?;
-    Ok(ids.len() as u64 + stated)
+    let emails = rotate_emails(db, vault, limit).await?;
+    Ok(ids.len() as u64 + stated + emails)
 }
 
 /// Re-seals up to `limit` stated names still under an older `VAULT_KEY` or `VAULT_INDEX_KEY`
@@ -853,15 +854,154 @@ async fn rotate_stated(
 
 /// Audits and counts the rotation's read of stated name `id` (PRIV-003, SEC-047, D-1752).
 async fn audit_rotation(db: &mut PgConnection, id: Uuid) -> Result<(), VaultError> {
+    audit_rotation_of(db, (STATED_TABLE, "name"), id).await
+}
+
+/// Audits and counts the rotation's read of field `field` of row `id` of `table` (PRIV-003,
+/// SEC-047): the field's name only, never the value.
+async fn audit_rotation_of(
+    db: &mut PgConnection,
+    (table, field): (&'static str, &'static str),
+    id: Uuid,
+) -> Result<(), VaultError> {
     let entry = AuditEntry {
         actor: Actor::System,
         action: own_grant(Purpose::Rotation).action,
-        subject_kind: STATED_TABLE,
+        subject_kind: table,
         subject_id: id,
-        change: Change::Field("name"),
+        change: Change::Field(field),
     };
     audit(db, &entry).await.map_err(|_| VaultError::Audit)?;
     count_read(db, entry.action).await
+}
+
+/// A typed-address table whose `email` is sealed like a stated name, keyed by its own row ID
+/// (`privacy.conversation_email`, `privacy.update_email`; D-5972, D-5340).
+#[derive(Debug, Clone, Copy)]
+enum EmailTable {
+    Conversation,
+    Update,
+}
+
+impl EmailTable {
+    const ALL: [Self; 2] = [Self::Conversation, Self::Update];
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Conversation => "privacy.conversation_email",
+            Self::Update => "privacy.update_email",
+        }
+    }
+}
+
+/// PRIV-024 (L-1355, D-7422): re-seals up to `limit` rows of each typed-address table still under
+/// an older `VAULT_KEY` version, each in its own transaction, in place: the row keeps its ID (the
+/// seal's associated data) and every other column, and the read is audited and counted as
+/// `privacy`'s rotation (PRIV-003). Returns how many it moved.
+async fn rotate_emails(
+    db: &mut PgConnection,
+    vault: &Vault,
+    limit: i64,
+) -> Result<u64, VaultError> {
+    let seal = i32::from(vault.seal_version());
+    let mut moved = 0;
+    for table in EmailTable::ALL {
+        let ids = match table {
+            EmailTable::Conversation => {
+                sqlx::query_scalar!(
+                    "SELECT id FROM privacy.conversation_email WHERE key_version < $1 \
+                 ORDER BY id LIMIT $2",
+                    seal,
+                    limit,
+                )
+                .fetch_all(&mut *db)
+                .await
+            }
+            EmailTable::Update => sqlx::query_scalar!(
+                "SELECT id FROM privacy.update_email WHERE key_version < $1 ORDER BY id LIMIT $2",
+                seal,
+                limit,
+            )
+            .fetch_all(&mut *db)
+            .await,
+        }
+        .map_err(db_err)?;
+        for id in ids {
+            moved += u64::from(reseal_email(db, vault, table, id).await?);
+        }
+    }
+    Ok(moved)
+}
+
+/// Re-seals the `email` of row `id` of `table` under the active key, locked and re-checked in
+/// one transaction; `false` when the row is gone or already moved (replaced or rotated meanwhile).
+async fn reseal_email(
+    db: &mut PgConnection,
+    vault: &Vault,
+    table: EmailTable,
+    id: Uuid,
+) -> Result<bool, VaultError> {
+    let mut tx = db.begin().await.map_err(db_err)?;
+    let seal = i32::from(vault.seal_version());
+    let Some(sealed) = locked_email(&mut tx, table, id, seal).await? else {
+        return Ok(false);
+    };
+    let address = vault.open_stated(id, &sealed)?;
+    audit_rotation_of(&mut tx, (table.name(), "email"), id).await?;
+    let again = vault.seal_stated(id, address.expose_secret())?;
+    match table {
+        EmailTable::Conversation => {
+            sqlx::query!(
+                "UPDATE privacy.conversation_email SET email = $2 WHERE id = $1",
+                id,
+                again,
+            )
+            .execute(&mut *tx)
+            .await
+        }
+        EmailTable::Update => {
+            sqlx::query!(
+                "UPDATE privacy.update_email SET email = $2 WHERE id = $1",
+                id,
+                again,
+            )
+            .execute(&mut *tx)
+            .await
+        }
+    }
+    .map_err(db_err)?;
+    tx.commit().await.map_err(db_err)?;
+    Ok(true)
+}
+
+/// The sealed `email` of row `id` of `table`, locked `FOR UPDATE`, while it is under a version
+/// below `seal`; `None` otherwise.
+async fn locked_email(
+    tx: &mut PgConnection,
+    table: EmailTable,
+    id: Uuid,
+    seal: i32,
+) -> Result<Option<Vec<u8>>, VaultError> {
+    match table {
+        EmailTable::Conversation => {
+            sqlx::query_scalar!(
+                "SELECT email FROM privacy.conversation_email WHERE id = $1 AND key_version < $2 \
+             FOR UPDATE",
+                id,
+                seal,
+            )
+            .fetch_optional(tx)
+            .await
+        }
+        EmailTable::Update => sqlx::query_scalar!(
+            "SELECT email FROM privacy.update_email WHERE id = $1 AND key_version < $2 FOR UPDATE",
+            id,
+            seal,
+        )
+        .fetch_optional(tx)
+        .await,
+    }
+    .map_err(db_err)
 }
 
 /// Writes `details` back sealed under the active key and re-indexes its phone.
