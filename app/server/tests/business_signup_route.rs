@@ -590,6 +590,41 @@ async fn td_biz_49_r37_sign_up_binds_and_shows_the_masked_record_phone(pool: PgP
     assert_eq!(bound_signup(&jar_with(&made_up), &secret()), None);
 }
 
+/// TD-SEC-45 (BIZ-001, BIZ-040, SEC-019; L-0223, L-0052): when the sign-up email's check cannot
+/// be opened (here a test-only trigger fails its insert), the post answers the failure with no
+/// binding cookie and keeps no business, sign-up row or owner: nothing is left that the browser
+/// cannot reach, and a retry adds no second pending business.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_45_a_failed_email_check_keeps_no_sign_up(pool: PgPool) {
+    store_lists(&pool).await;
+    for sql in [
+        "CREATE FUNCTION public.l0052_fail() RETURNS trigger LANGUAGE plpgsql AS $$ \
+         BEGIN RAISE EXCEPTION 'fake failure'; END $$",
+        "CREATE TRIGGER l0052_fail BEFORE INSERT ON businesses.mailbox_check FOR EACH ROW \
+         EXECUTE FUNCTION public.l0052_fail()",
+    ] {
+        sqlx::query(sql).execute(&pool).await.expect("test trigger");
+    }
+    let records = Records::new();
+    let app = app_reading(&pool, Some(&records));
+    let b = browser(&app).await;
+    let (status, cookies, _, _) = post(&app, &b, &typed(&b, &[], &[]), "same-origin").await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(signed_up(&cookies), None, "no binding cookie");
+    for table in [
+        "businesses.business",
+        "businesses.signup",
+        "businesses.team_member",
+    ] {
+        let sql = format!("SELECT count(*) FROM {table}");
+        let rows: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+            .fetch_one(&pool)
+            .await
+            .expect("count");
+        assert_eq!(rows, 0, "{table} keeps nothing");
+    }
+}
+
 /// TD-BIZ-49 (BIZ-016, LIC-011, LIC-048, D-2954): a name agreeing with neither record name waits
 /// in needs review (`name_mismatch`); a city-list business shows its matched row's record
 /// contact; a city match with no single number waits in needs review (`no_record_contact`).

@@ -220,6 +220,36 @@ pub async fn sign_up(
     form: &SignUpForm,
     now: Timestamp,
 ) -> Result<SignedUp, SignupError> {
+    let mut conn = db(pool.acquire().await)?;
+    let mut tx = db(conn.begin().await)?;
+    let recorded = record_sign_up(&mut tx, map, form, now).await?;
+    db(tx.commit().await)?;
+    drop(conn);
+    Ok(with_customer(pool, (stripe, id_secret), recorded).await)
+}
+
+/// A sign-up [`record_sign_up`] stored and not yet committed: the business and whether it waits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecordedSignUp {
+    /// The business record ID.
+    pub business: Uuid,
+    /// On the waitlist (show [`waitlist_line`]).
+    pub waitlist: bool,
+}
+
+/// BIZ-001, BIZ-019, BIZ-021, BIZ-053 (L-0223, D-7423): writes the business, its sign-up row, its
+/// trades and the `businesses.signed_up` audit row on `tx`, the caller's transaction, and commits
+/// nothing, so a caller that stores more of the sign-up (its owner, phone and consent) keeps all or
+/// none of it. No Stripe call: the caller runs [`with_customer`] after its commit (R11).
+///
+/// # Errors
+/// The [`waitlisted`] refusals (nothing written), or [`SignupError::Businesses`].
+pub async fn record_sign_up(
+    tx: &mut PgConnection,
+    map: &ClassMap,
+    form: &SignUpForm,
+    now: Timestamp,
+) -> Result<RecordedSignUp, SignupError> {
     let waitlist = waitlisted(map, form)?;
     let mailbox = form.mailbox_id.ok_or(SignupError::NoEmail)?;
     let status = if waitlist {
@@ -227,13 +257,11 @@ pub async fn sign_up(
     } else {
         AccountStatus::Pending
     };
-    let mut conn = db(pool.acquire().await)?;
-    let mut tx = db(conn.begin().await)?;
-    let business = models::insert(&mut tx, status, now).await?;
+    let business = models::insert(tx, status, now).await?;
     let heard = form.heard_from.map(HeardFrom::code);
     let row = (mailbox, heard, form.g_code.as_deref(), now);
-    models::insert_signup(&mut tx, business, row).await?;
-    set_trades(&mut tx, business, &form.categories).await?;
+    models::insert_signup(tx, business, row).await?;
+    set_trades(tx, business, &form.categories).await?;
     let entry = AuditEntry {
         actor: Actor::Business(business),
         action: "businesses.signed_up",
@@ -241,17 +269,26 @@ pub async fn sign_up(
         subject_id: business,
         change: Change::Action,
     };
-    audit(&mut tx, &entry)
+    audit(tx, &entry)
         .await
         .map_err(|_| BusinessesError::Audit)?;
-    db(tx.commit().await)?;
-    drop(conn);
-    let customer = ensure_customer(pool, stripe, id_secret, BusinessId(business)).await;
-    Ok(SignedUp {
-        business,
-        waitlist,
+    Ok(RecordedSignUp { business, waitlist })
+}
+
+/// BIZ-001, FEE-036, R11: the Stripe customer with no card for a committed sign-up; when the call
+/// fails, `customer_ready` is false and the caller retries `ensure_customer`.
+pub async fn with_customer(
+    pool: &PgPool,
+    (stripe, id_secret): (&impl PaymentsAdapter, &SecretString),
+    recorded: RecordedSignUp,
+) -> SignedUp {
+    let id = BusinessId(recorded.business);
+    let customer = ensure_customer(pool, stripe, id_secret, id).await;
+    SignedUp {
+        business: recorded.business,
+        waitlist: recorded.waitlist,
         customer_ready: customer.is_ok(),
-    })
+    }
 }
 
 /// The FEE-011 free-win entity values known at sign-up, handed to `payments` as keyed digests.

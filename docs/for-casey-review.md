@@ -3947,3 +3947,9 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## A business sign-up is saved all at once or not at all (D-7423, December 18)
+
+- Before: if something failed part way through a business sign-up (for example the text phone was already used by another business), Laftly kept a half-made business with no owner, and each retry made another.
+- Now the whole sign-up (business, owner, phone, consent, review links and the email check) is saved together, so a failure keeps nothing and the person can simply try again.
+- Still open: a phone number another business already uses shows the general error page, not a message on the form saying so. That needs new wording in English and Spanish.

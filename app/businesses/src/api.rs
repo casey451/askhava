@@ -167,11 +167,12 @@ pub use crate::sign_in_lines::{SignInLines, sign_in_lines};
 pub use crate::signup::{
     ContactKind, EntityValues, FeeNumbers, HeardFrom, LIST_DELAY_KEY, MaskedContact,
     NUMBER_OLD_BUTTON, RECORD_UPDATED_TEMPLATE, REPEAT_FREE_DAYS, REVIEW_TARGET_KEY, RecordSeen,
-    SOMEONE_ELSE_LINE, STOP_FIX_BUTTON, SignUpForm, SignedUp, SignupError, SignupSettings,
-    TermsShown, accept_terms, business_statement, category_list, claim_launch_notice, fee_summary,
-    fix_record_lines, hand_entity_keys, number_is_old, resume_on_new_record, review_due,
-    review_target, review_target_line, review_told, sign_up, stored_category_list, trade_count,
-    waiting_on_record, waitlist_line, waitlisted,
+    RecordedSignUp, SOMEONE_ELSE_LINE, STOP_FIX_BUTTON, SignUpForm, SignedUp, SignupError,
+    SignupSettings, TermsShown, accept_terms, business_statement, category_list,
+    claim_launch_notice, fee_summary, fix_record_lines, hand_entity_keys, number_is_old,
+    record_sign_up, resume_on_new_record, review_due, review_target, review_target_line,
+    review_told, sign_up, stored_category_list, trade_count, waiting_on_record, waitlist_line,
+    waitlisted, with_customer,
 };
 pub use crate::signup_record::{RecordFound, SignupRecord, signup_record};
 pub use crate::signup_view::{SignupProgress, signup_progress};
