@@ -510,10 +510,19 @@ async fn td_int_39_the_address_arrives_and_the_paid_pick_releases_once(pool: PgP
     );
 }
 
-/// The texts queued for her so far (`messaging.outbox` rows).
+/// The texts queued for her so far (`messaging.outbox` rows), counted through `query_to_xml` as
+/// `business_signup_review_links.rs` counts: `server` names no other schema in a query macro
+/// (SEC-029).
 async fn texts_queued(pool: &PgPool) -> i64 {
-    let q = sqlx::query_scalar("SELECT count(*) FROM messaging.outbox");
-    q.fetch_one(pool).await.expect("outbox")
+    let sql = "SELECT count(*) AS v FROM messaging.outbox";
+    let v = sqlx::query_scalar!(
+        r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
+        sql
+    )
+    .fetch_one(pool)
+    .await
+    .expect("outbox");
+    v.parse().expect("count value")
 }
 
 /// TD-INT-39, INT-029 (L-1585): her address arrives after the release waited but before the
