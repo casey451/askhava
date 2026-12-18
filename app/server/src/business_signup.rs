@@ -332,6 +332,13 @@ fn link_problem(refused: LinkRefusal, language: PageLanguage) -> (&'static str, 
 
 /// The served sign-up routes (T302: the form page; T459: the form `POST`; T460: the identity
 /// steps; T462: the inbox check behind the business session).
+///
+/// Review links (BIZ-052, T916, D-439, D-7423): the form `POST` checks the typed Google and Yelp
+/// links before anything is stored (`Form::links`); `submit_signup` saves a non-blank checked
+/// pair with `save_checked_links` (one row, one field-only audit) and opens the sign-up email's
+/// check in the sign-up's one transaction, so a save or check error stores no business and the
+/// post answers the bare failure with no binding cookie (L-0052). A retry then starts clean,
+/// with no half-stored business left behind for the same email or phone.
 pub struct ServedSignUp(Router);
 
 impl ServedSignUp {
@@ -894,9 +901,18 @@ impl Form {
         sealed_signup_page(screen, &parts, &self.secret).ok()
     }
 
-    /// SEC-019, D-3641, D-7423: after the sign-up is stored (with its review links and its email
-    /// check, in `submit_signup`'s one transaction): the binding cookie, the names and licenses,
-    /// then the contact screen, all `no-store` (SEC-034).
+    /// SEC-019, D-3641, D-7423: after the sign-up is stored, the steps that need it committed.
+    ///
+    /// `submit_signup` has already stored, in one transaction, the business, its owner, a chosen
+    /// text phone, the consent rows, the checked review links (BIZ-052, T916) and the sign-up
+    /// email's check, opened unsent so activation waits for it (BIZ-040, D-1846; its code is
+    /// dropped and the email step opens a new one). A failure there stored nothing and never
+    /// reaches this step (L-0223, L-0052).
+    ///
+    /// Here: the binding cookie (a failure to make it is the bare failure with no cookie), then
+    /// the names and licenses, then the contact screen, all `no-store` (SEC-034). A failure after
+    /// the binding still sets the cookie, so the browser can come back to the stored sign-up.
+    /// The contact screen's own record read decides the match ([`Self::contact`]).
     async fn stored(
         &self,
         business: Uuid,

@@ -208,26 +208,6 @@ pub struct SignedUp {
     pub customer_ready: bool,
 }
 
-/// BIZ-001, BIZ-019, BIZ-021, BIZ-053: records the sign-up, then creates the Stripe customer with
-/// no card (FEE-036), after the transaction commits (R11).
-///
-/// # Errors
-/// The [`waitlisted`] refusals, or [`SignupError::Businesses`].
-pub async fn sign_up(
-    pool: &PgPool,
-    (stripe, id_secret): (&impl PaymentsAdapter, &SecretString),
-    map: &ClassMap,
-    form: &SignUpForm,
-    now: Timestamp,
-) -> Result<SignedUp, SignupError> {
-    let mut conn = db(pool.acquire().await)?;
-    let mut tx = db(conn.begin().await)?;
-    let recorded = record_sign_up(&mut tx, map, form, now).await?;
-    db(tx.commit().await)?;
-    drop(conn);
-    Ok(with_customer(pool, (stripe, id_secret), recorded).await)
-}
-
 /// A sign-up [`record_sign_up`] stored and not yet committed: the business and whether it waits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RecordedSignUp {
@@ -238,9 +218,8 @@ pub struct RecordedSignUp {
 }
 
 /// BIZ-001, BIZ-019, BIZ-021, BIZ-053 (L-0223, D-7423): writes the business, its sign-up row, its
-/// trades and the `businesses.signed_up` audit row on `tx`, the caller's transaction, and commits
-/// nothing, so a caller that stores more of the sign-up (its owner, phone and consent) keeps all or
-/// none of it. No Stripe call: the caller runs [`with_customer`] after its commit (R11).
+/// trades and the `businesses.signed_up` audit row on `tx`, the caller's transaction, committing
+/// nothing; the caller stores the rest and runs [`with_customer`] after its commit (R11).
 ///
 /// # Errors
 /// The [`waitlisted`] refusals (nothing written), or [`SignupError::Businesses`].
@@ -273,22 +252,6 @@ pub async fn record_sign_up(
         .await
         .map_err(|_| BusinessesError::Audit)?;
     Ok(RecordedSignUp { business, waitlist })
-}
-
-/// BIZ-001, FEE-036, R11: the Stripe customer with no card for a committed sign-up; when the call
-/// fails, `customer_ready` is false and the caller retries `ensure_customer`.
-pub async fn with_customer(
-    pool: &PgPool,
-    (stripe, id_secret): (&impl PaymentsAdapter, &SecretString),
-    recorded: RecordedSignUp,
-) -> SignedUp {
-    let id = BusinessId(recorded.business);
-    let customer = ensure_customer(pool, stripe, id_secret, id).await;
-    SignedUp {
-        business: recorded.business,
-        waitlist: recorded.waitlist,
-        customer_ready: customer.is_ok(),
-    }
 }
 
 /// The FEE-011 free-win entity values known at sign-up, handed to `payments` as keyed digests.
@@ -885,4 +848,40 @@ pub async fn claim_launch_notice(
         jiff_sqlx::ToSqlx::to_sqlx(now) as _
     );
     Ok(db(q.execute(conn).await)?.rows_affected() == 1)
+}
+
+/// BIZ-001, BIZ-019, BIZ-021, BIZ-053: records the sign-up, then creates the Stripe customer with
+/// no card (FEE-036), after the transaction commits (R11).
+///
+/// # Errors
+/// The [`waitlisted`] refusals, or [`SignupError::Businesses`].
+pub async fn sign_up(
+    pool: &PgPool,
+    (stripe, id_secret): (&impl PaymentsAdapter, &SecretString),
+    map: &ClassMap,
+    form: &SignUpForm,
+    now: Timestamp,
+) -> Result<SignedUp, SignupError> {
+    let mut conn = db(pool.acquire().await)?;
+    let mut tx = db(conn.begin().await)?;
+    let recorded = record_sign_up(&mut tx, map, form, now).await?;
+    db(tx.commit().await)?;
+    drop(conn);
+    Ok(with_customer(pool, (stripe, id_secret), recorded).await)
+}
+
+/// BIZ-001, FEE-036, R11: the Stripe customer with no card for a committed sign-up; when the call
+/// fails, `customer_ready` is false and the caller retries `ensure_customer`.
+pub async fn with_customer(
+    pool: &PgPool,
+    (stripe, id_secret): (&impl PaymentsAdapter, &SecretString),
+    recorded: RecordedSignUp,
+) -> SignedUp {
+    let id = BusinessId(recorded.business);
+    let customer = ensure_customer(pool, stripe, id_secret, id).await;
+    SignedUp {
+        business: recorded.business,
+        waitlist: recorded.waitlist,
+        customer_ready: customer.is_ok(),
+    }
 }

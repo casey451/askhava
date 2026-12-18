@@ -167,12 +167,11 @@ pub use crate::sign_in_lines::{SignInLines, sign_in_lines};
 pub use crate::signup::{
     ContactKind, EntityValues, FeeNumbers, HeardFrom, LIST_DELAY_KEY, MaskedContact,
     NUMBER_OLD_BUTTON, RECORD_UPDATED_TEMPLATE, REPEAT_FREE_DAYS, REVIEW_TARGET_KEY, RecordSeen,
-    RecordedSignUp, SOMEONE_ELSE_LINE, STOP_FIX_BUTTON, SignUpForm, SignedUp, SignupError,
-    SignupSettings, TermsShown, accept_terms, business_statement, category_list,
-    claim_launch_notice, fee_summary, fix_record_lines, hand_entity_keys, number_is_old,
-    record_sign_up, resume_on_new_record, review_due, review_target, review_target_line,
-    review_told, sign_up, stored_category_list, trade_count, waiting_on_record, waitlist_line,
-    waitlisted, with_customer,
+    SOMEONE_ELSE_LINE, STOP_FIX_BUTTON, SignUpForm, SignedUp, SignupError, SignupSettings,
+    TermsShown, accept_terms, business_statement, category_list, claim_launch_notice, fee_summary,
+    fix_record_lines, hand_entity_keys, number_is_old, resume_on_new_record, review_due,
+    review_target, review_target_line, review_told, sign_up, stored_category_list, trade_count,
+    waiting_on_record, waitlist_line, waitlisted,
 };
 pub use crate::signup_record::{RecordFound, SignupRecord, signup_record};
 pub use crate::signup_view::{SignupProgress, signup_progress};
@@ -356,6 +355,9 @@ pub async fn active_license_numbers(
     }
     Ok(found)
 }
+
+/// L-0223, D-7423: the sign-up's stores on a caller's transaction, and the Stripe step after it.
+pub use crate::signup::{RecordedSignUp, record_sign_up, with_customer};
 
 /// The pure status and checklist rules, for the rules bridge and other crates' property tests.
 pub mod rules {
