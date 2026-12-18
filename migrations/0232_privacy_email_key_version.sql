@@ -6,8 +6,12 @@
 -- unreadable. The column is derived from the ciphertext's own version prefix, as on
 -- privacy.contact, privacy.business_mailbox and privacy.staff_phone (migrations 0036, 0188), so
 -- no writer changes and existing rows get their version at once. privacy::api::rotate_batch
--- re-seals rows below the active version in place, keeping the row ID the seal names.
+-- re-seals rows below the active version in place, keeping the row ID the seal names. Neither
+-- table checks the sealed length, so a value too short to carry a version prefix gets a NULL
+-- version (nothing to rotate) rather than refusing the write.
 ALTER TABLE privacy.conversation_email
-  ADD COLUMN key_version integer GENERATED ALWAYS AS (privacy.sealed_version(email)) STORED;
+  ADD COLUMN key_version integer GENERATED ALWAYS AS (
+    CASE WHEN octet_length(email) >= 2 THEN privacy.sealed_version(email) END) STORED;
 ALTER TABLE privacy.update_email
-  ADD COLUMN key_version integer GENERATED ALWAYS AS (privacy.sealed_version(email)) STORED;
+  ADD COLUMN key_version integer GENERATED ALWAYS AS (
+    CASE WHEN octet_length(email) >= 2 THEN privacy.sealed_version(email) END) STORED;
