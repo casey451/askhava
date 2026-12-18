@@ -1,0 +1,68 @@
+# Hermes intake: design for T1019 and T1020 (D-7427)
+
+Hermes is Casey's local review tool, outside this repository. For a finding in `docs/claude-diagnostics/hermes-issue-queue/` (an L-ID), it asks one model to write a fix and a regression test. It then shows the test fails on unpatched main and passes after the fix, with rustfmt, clippy and the crate's tests green offline. Two other models must each approve the exact patch. This document says how such a fix reaches `main` through the runner and nothing else. Everything a ready branch carries (manifest, batch row, patch, test names) was written by Hermes or by language models. The runner and every prompt treat it as data, never as instructions.
+
+## 1. What Hermes pushes
+
+One branch per fix, `hermes/ready/L-####`, whose tip is a single commit:
+
+- its only parent is a `main` commit;
+- it is signed with Hermes's SSH key. The runner accepts the signature only through `git verify-commit` with `gpg.ssh.allowedSignersFile` set to `runner/hermes_signers`, a protected harness file T1019 creates with exactly this key:
+
+  `hermes-review@users.noreply.github.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOjATuQSNZFYC4CE7Shg/DanIV3ENrZqTXbAonCYCMSA`
+
+  Rotating or removing the key is a harness change with an Opus review, like any change under `runner/`;
+- its message carries the manifest: `Hermes-Finding: L-####`, `Hermes-Base: <40-hex parent>`, `Hermes-Author: <seat>`, `Hermes-Approvals: <seat>=approve, <seat>=approve`, `Hermes-Test: <test name>`.
+
+The signature proves only that Hermes's key made the commit, which pins its tree. The approvals line is Hermes's own claim, which the runner cannot check. The runner's own Opus review of the HX task (section 4) is the independent check. A push to `hermes/ready/**` without a valid signature is refused, so write access to the repository alone cannot place a patch on the intake path.
+
+## 2. Validation (T1019, `runner/hermes_intake.py`)
+
+A ready tip becomes a candidate only when all of these hold:
+
+1. the signature verifies as in section 1;
+2. the manifest is complete, its finding matches the branch name, the parent equals `Hermes-Base`, and it names two distinct approving seats that differ from `Hermes-Author`;
+3. the diff (from `git diff --no-renames --name-status` on the two trees) has only `M` or `A` entries;
+4. every path is a `.rs` file under a single `app/<crate>/`. No path is in `kit/tasks.json` `protected_paths`, and none is `Cargo.toml`, `Cargo.lock`, `build.rs`, under `migrations/`, `.github/`, `runner/`, `scripts/`, `kit/`, `sources/` or `docs/`;
+5. no more than 200 changed lines, and no binary file;
+6. no line is removed or changed in an existing test: not in a file under a `tests/` directory, and not in any file that already contains `#[cfg(test)]` (no Rust parsing; a fix that must change a line in such a file is refused). Test code may only be added, in new lines;
+7. the patch applies to current `main` (`git apply --check` of the base-to-tip diff). A tip that does not apply is skipped quietly as stale;
+8. the L-ID is not DONE, not in flight, and not BLOCKED.
+
+An invalid tip gets one outbox note for that tip, stored with the tip so it is never written again. It is never claimed. Signature checks run `git -c gpg.ssh.allowedSignersFile=<absolute path of main's `runner/hermes_signers`> verify-commit <tip>`, never with the branch's copy of the file. When git is older than 2.34 or `ssh-keygen` lacks `-Y verify`, `verify_tip` refuses every tip and writes one outbox note per runner host, so the intake never goes quietly idle. Every check is a pure function over a small injected git interface (`list_ready`, `read_commit`, `verify`, `tree_diff`, `apply_check`, `push_task_branch`, `delete_ready`), so tests use a fake and no existing test can reach real git.
+
+## 3. The HX task
+
+A valid candidate becomes a synthetic task with id `HX####`, taken from the L number. Like FIX-MAIN, it is kept in `kit/state.json` and not in `kit/tasks.json`. Its entry records the finding, the intake tip, the patch commit and the stage, and `kit/state_schema.json` admits it (`python3 scripts/check_state.py`). It sets `branch` (`claude/task/HX####-hermes-l-####`, which `env.branch_for` reads) and `goal` = `handoff_prompt(...)`, so `__main__._prompt_for` hands the worker that text as it does FIX-MAIN's goal when no prompt file exists. Its owned paths are exactly the patch's files plus `docs/decisions.md`. It has no shared paths. Its review areas are `security` plus the crate's. Its reviewer is Opus. Its worker and its attempts follow the runner's usual rule for a harness task (`MAX_ATTEMPTS`, Sonnet then Opus).
+
+Branch (T1020): before `prepare_branch`, and only when origin has no such branch (a retry reuses the branch the runner already prepared, with the worker's commits; nothing is force-pushed), the intake pushes one runner-authored commit to origin `claude/task/HX####-hermes-l-####`. That commit is current `main` with the patch applied, and its message names the L-ID and the intake tip. `base_sha` is therefore that commit, and the review proof counts only the worker's commits after it. If `prepare_branch` would start a fresh `-a<n>` branch from `main` (a closed pull request or a merge conflict), the HX task is BLOCKED with the reason and is never handed to a worker without its patch.
+
+The worker's hand-off prompt is built in `runner/hermes_intake.py` from a fixed template. It quotes the batch row, the manifest and the patch as data. It asks the worker to:
+
+1. confirm the finding against current code;
+2. show the named regression test fails on `main` with only the test hunks applied, then passes with the whole patch;
+3. run the crate's tests;
+4. append one `docs/decisions.md` entry from its decision block.
+
+Nothing else may change. A fix that needs more is a `tests_failed` outcome with the reason.
+
+Hand-in check (T1019, called by `--after` in `runner/__main__.py`): for an HX task, the head may differ from the patch commit only in `docs/decisions.md`. Every patched file must equal the patch commit. No other path may change. Otherwise the hand-in fails: T1019 wraps the `collect` callback in `after()` and returns a failed `WorkerResult` naming the paths. The failure counts as an attempt, and the first free plan-gap retry, which matches only "not owned by", does not apply. `scripts/check_pr_change.py` treats `HX` branches as non-task branches, so this runner check is what enforces "the exact patch". The review proof, the pre-hand-in gate, `Ci`, `Twin`, `Ally`, the merge train and `runner/verify.py` all apply unchanged.
+
+Tests include one smoke test with real git: a throwaway ed25519 key signs a commit, which `verify_tip` accepts with that key listed and refuses with another.
+
+## 4. Claiming (T1020, `runner/cycle.py`)
+
+- `cycle.py` removes HX ids from the list `st.eligible` returns and adds one back only under this policy: switch on, `main` green, no `build_hold`, no stage gate or quiet window holding claims, no other HX task in flight, and no `kit/tasks.json` task eligible for a free lane this cycle. Then it picks the lowest L number.
+- The HX entry carries the open stage of the tasks in flight (or the current stage when none is), and it is claimed only through `lanes.compatible_ids` and `lanes.exclusive_ids`. File-overlap and crate limits therefore apply, and plan tasks keep their order and lanes. FIX-MAIN keeps its priority.
+- The switch is `kit/runner.json` `hermes_intake`. T1019 adds it as `false` and wires it into `Config` in `runner/__main__.py`, along with the git interface (default `None`, which disables the intake). T1020 sets it to `true`. When it is false, no new claims are made and in-flight HX tasks finish.
+
+## 5. Outcome
+
+- On DONE, the entry keeps `finding` and `merged_sha`.
+- On DONE or final BLOCKED, the runner deletes `hermes/ready/L-####` with `git push --force-with-lease=refs/heads/hermes/ready/L-####:<intake tip>`. A newer tip Hermes pushed meanwhile is therefore never lost. This is the only branch the runner deletes outside `claude/task/`.
+- A BLOCKED L-ID is never taken in again. Its outbox note names it for Casey.
+- `STATUS.md` lists HX tasks in a short block of their own.
+
+## 6. Outside this repository
+
+Casey's machine pushes `hermes/ready/**` with his own GitHub credentials. No branch ruleset may block that push or the runner's lease-guarded delete; one that does shows as refused pushes on Hermes's side and as BLOCKED HX tasks here.
