@@ -6,7 +6,7 @@
 //! once (SEC-047). Each grant's `action` is the code name its audit rows and read counts carry, so
 //! the reader and purpose of every read can be found in `ops.audit_log` (PRIV-003, PRIV-028).
 
-use secrecy::SecretString;
+use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use thiserror::Error;
 
@@ -467,6 +467,36 @@ pub fn normalize_phone(raw: &str) -> Result<String, VaultError> {
         return Err(VaultError::BadPhone);
     }
     Ok(format!("+1{ten}"))
+}
+
+/// A US phone read once by [`normalize_phone`]: `+1` and ten digits, the form the blind index
+/// hashes and the only `To` a code step may give Verify (SEC-008, L-0107, D-7402). Built only by
+/// [`UsPhone::parse`], so a caller holding one cannot hand Verify the number as it was typed while
+/// the vault finds the contact by its normalized form. `Debug` prints no digit (PRIV-016).
+#[derive(Clone)]
+pub struct UsPhone(SecretString);
+
+impl UsPhone {
+    /// `raw` as `+1` and ten digits.
+    ///
+    /// # Errors
+    ///
+    /// [`VaultError::BadPhone`] when [`normalize_phone`] refuses it.
+    pub fn parse(raw: &str) -> Result<Self, VaultError> {
+        normalize_phone(raw).map(|phone| Self(SecretString::from(phone)))
+    }
+
+    /// The number as `+1` and ten digits (E.164).
+    #[must_use]
+    pub fn e164(&self) -> &str {
+        self.0.expose_secret()
+    }
+}
+
+impl std::fmt::Debug for UsPhone {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("UsPhone(..)")
+    }
 }
 
 /// Why a photo step failed. No variant carries photo bytes, a key, a token or the database's

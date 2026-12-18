@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Claimed, Clock, HandlerError};
+use askhava_core::api::{Claimed, Clock, HandlerError, Ran};
 use askhava_messaging::api::{
     CoverageFacts, DailyLimit, EmailSent, EmailTo, MailboxKind, queue_coverage_email, send_email,
 };
@@ -104,18 +104,19 @@ fn payload(task: &Claimed) -> Result<Payload, HandlerError> {
 }
 
 /// OPS-041, D-435, D-3336: emails the owner inbox once per not-covered request and trade:
-/// trade, town, request number and the month's count, no homeowner detail; `Ok` once the
-/// provider took it, now or on an earlier run.
+/// trade, town, request number and the month's count, no homeowner detail; [`Ran::Done`] once
+/// the provider took it, now or on an earlier run, [`Ran::WaitUntil`] while the provider holds it
+/// (the task waits with no attempt spent, D-7418).
 ///
 /// # Errors
 ///
 /// [`BAD_COVERAGE_PAYLOAD`] for a malformed payload; [`NO_COVERAGE_SENDER`] without a sender; a
-/// fixed sentence for a held email or a failed store or send (the queue tries again).
+/// fixed sentence for a failed store or send (the queue tries again).
 pub async fn run_coverage_notice<E: EmailAdapter + Send + Sync>(
     pool: PgPool,
     mailer: Option<Arc<CoverageMailer<E>>>,
     task: Claimed,
-) -> Result<(), HandlerError> {
+) -> Result<Ran, HandlerError> {
     let found = payload(&task)?;
     let mailer = mailer.ok_or(HandlerError(NO_COVERAGE_SENDER))?;
     let mut db = pool.acquire().await.map_err(|_| FAILED)?;
@@ -134,8 +135,8 @@ pub async fn run_coverage_notice<E: EmailAdapter + Send + Sync>(
     let keys = (&mailer.secret, &mailer.provider, mailer.limit);
     let to = EmailTo::Business(mailer.owner_inbox.expose_secret());
     match send_email(&mut db, keys, row, to, now).await {
-        Ok(EmailSent::Sent(_) | EmailSent::AlreadySent) => Ok(()),
-        Ok(EmailSent::Waiting(_)) => Err(HandlerError("not-covered email is held")),
+        Ok(EmailSent::Sent(_) | EmailSent::AlreadySent) => Ok(Ran::Done),
+        Ok(EmailSent::Waiting(until)) => Ok(Ran::WaitUntil(until)),
         Err(_) => Err(FAILED),
     }
 }

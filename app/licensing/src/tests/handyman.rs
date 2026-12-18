@@ -294,6 +294,91 @@ fn request_text_alone_blocks_smoke_sprinkler_and_permit_work() {
     }
 }
 
+/// TD-LIC-09 (AI-012, LIC-021, LIC-022, D-2637, D-7416; L-1999): a hyphen or other dash between
+/// two words reads as a space, so a hyphenated gas, smoke-alarm, sprinkler or re-roof wording
+/// blocks a handyman as its spaced form does; a lawn sprinkler head still does not.
+#[test]
+fn hyphenated_wordings_block_as_their_spaced_forms() {
+    let door = vec!["door repair".to_owned()];
+    let cases = [
+        (
+            "install hardwired smoke-alarms",
+            Some(NeverHandyman::SmokeAlarm),
+        ),
+        (
+            "new smoke\u{2011}detector in the hall",
+            Some(NeverHandyman::SmokeAlarm),
+        ),
+        ("my gas-fired heater is out", Some(NeverHandyman::Gas)),
+        ("gas-powered dryer won't start", Some(NeverHandyman::Gas)),
+        (
+            "fire-sprinkler head leaking",
+            Some(NeverHandyman::Sprinkler),
+        ),
+        ("re-roof the garage", Some(NeverHandyman::PermitType)),
+        ("reroof the garage", Some(NeverHandyman::PermitType)),
+        ("lawn sprinkler-head repair", None),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(never_handyman(&request(text, &door)), expected, "{text}");
+    }
+}
+
+/// TD-LIC-09 (LIC-022, D-2637, D-7416; L-1996): a wall-removal verb before a wall, with only
+/// article or wall-kind words between, and a new roof block a handyman in any of these wordings;
+/// a hole in a wall or a picture taken off one does not.
+#[test]
+fn permit_work_blocks_in_inflected_wordings() {
+    let drywall = vec!["drywall patch".to_owned()];
+    let permit = [
+        "knock down the wall between kitchen and den",
+        "removing a wall",
+        "take out a wall",
+        "we want to tear down the load bearing wall",
+        "the wall was removed last year, needs finishing",
+        "quitar la pared de la cocina",
+        "I need a new roof",
+    ];
+    for text in permit {
+        assert_eq!(
+            never_handyman(&request(text, &drywall)),
+            Some(NeverHandyman::PermitType),
+            "{text}"
+        );
+    }
+    for text in [
+        "patch a hole in the wall",
+        "remove the picture from the wall",
+        "take out the nail in the wall",
+        "take down the wall shelf in the den",
+        "removing a wall mounted tv",
+        "roof vent screen fell off",
+    ] {
+        assert_eq!(never_handyman(&request(text, &drywall)), None, "{text}");
+    }
+}
+
+/// The dashes a homeowner may type between two words: hyphen, non-breaking hyphen, en dash.
+const DASHES: [char; 3] = ['-', '\u{2011}', '\u{2013}'];
+
+/// TD-LIC-09 (AI-012, LIC-021, D-7416; L-1999): every gas list phrase of two or more words,
+/// joined by each dash, still blocks a handyman (a class guard over the whole list).
+#[test]
+fn every_gas_phrase_blocks_when_hyphenated() {
+    let door = vec!["door repair".to_owned()];
+    let phrases = parse_gas(GAS).expect("gas list parses");
+    for phrase in phrases.iter().filter(|p| p.len() > 1) {
+        for dash in DASHES {
+            let text = format!("please fix the {}", phrase.join(&dash.to_string()));
+            assert_eq!(
+                never_handyman(&request(&text, &door)),
+                Some(NeverHandyman::Gas),
+                "{text}"
+            );
+        }
+    }
+}
+
 /// TD-LIC-10 (LIC-023, LIC-019, D-2407, D-2408): no split-job check. Two handyman jobs of one
 /// business at one address on the same day, sharing a job type, $600 and $500, are each accepted
 /// on their own price; the single-job edges stay TD-LIC-08's.

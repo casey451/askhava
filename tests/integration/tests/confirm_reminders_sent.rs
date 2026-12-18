@@ -7,8 +7,8 @@ use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create};
 use askhava_core::api::{Claimed, Guarded, IdSecret, brand};
 use askhava_jobs::api::{JobStatus, job_number, move_to};
 use askhava_messaging::api::{
-    Line, Lines, MailboxKind, NoticeSender, NumberState, PickEmail, PickEmailAsk, SendChecks,
-    business_notice,
+    EmailError, Line, Lines, MailboxKind, NoticeSender, NumberState, PickEmail, PickEmailAsk,
+    SendChecks, business_notice,
 };
 use askhava_ops::api::Actor;
 use askhava_picks::api::{
@@ -129,27 +129,41 @@ fn mailboxes(notice: &Value) -> Vec<Uuid> {
 struct NoChecks;
 
 impl SendChecks for NoChecks {
-    async fn may_text(&self, _: &mut PgConnection, _: Uuid, _: Uuid) -> bool {
-        false
+    async fn may_text(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Uuid,
+    ) -> Result<bool, askhava_messaging::api::EmailError> {
+        Ok(false)
     }
 
-    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
-        None
+    async fn accept_by(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Timestamp,
+    ) -> Result<Option<Timestamp>, EmailError> {
+        Ok(None)
     }
 
     /// A stand-in for the composition's pick-email hook (T994, D-6517): a fake Confirm link and
     /// fake card facts for every mailbox.
-    async fn pick_email(&self, _: &mut PgConnection, ask: PickEmailAsk) -> Option<PickEmail> {
+    async fn pick_email(
+        &self,
+        _: &mut PgConnection,
+        ask: PickEmailAsk,
+    ) -> Result<Option<PickEmail>, askhava_messaging::api::EmailError> {
         let link = format!(
             "https://example.test/b/a/confirm/{}/fake-{}",
             ask.pick, ask.mailbox
         );
-        Some(PickEmail {
+        Ok(Some(PickEmail {
             link: SecretString::from(link),
             job_type: "Plumbing".to_owned(),
             town: "Lake Havasu City".to_owned(),
             fee_cents: 7500,
-        })
+        }))
     }
 }
 

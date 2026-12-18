@@ -489,3 +489,105 @@ async fn t801_carrier_safety_after_web_consent(pool: sqlx::PgPool) {
         Ok(Delivery::Outbox)
     );
 }
+
+/// The only web chat, for fake number 928 555 01`k`, up to its sent code; returns the vault
+/// contact, with the homeowner row stored (as an earlier closed request would leave it).
+async fn web_chat_at_code(pool: &sqlx::PgPool, k: u8) -> Uuid {
+    let (secret, vault) = (secret(), vault());
+    let mut db = pool.acquire().await.expect("conn");
+    start_chat(&mut db, &key(k), None, at(0))
+        .await
+        .expect("start");
+    let first = ChatIn {
+        message_id: Uuid::from_u128(u128::from(k)),
+        words: "my sink leaks",
+        received_at: at(1),
+    };
+    chat_message(&mut db, &secret, &key(k), &first, Settings::default())
+        .await
+        .expect("message");
+    let number = SecretString::from(format!("928-555-01{k:02}"));
+    let sent = send_code(&mut db, (&vault, &FakeVerify), &key(k), &number, at(2)).await;
+    sent.expect("send");
+    let contact: Uuid = sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session")
+        .fetch_one(&mut *db)
+        .await
+        .expect("the one session's contact");
+    sqlx::query(
+        "INSERT INTO intake.homeowner (contact_id, created_at) VALUES ($1, $2::timestamptz)",
+    )
+    .bind(contact)
+    .bind(at(0).to_string())
+    .execute(&mut *db)
+    .await
+    .expect("homeowner");
+    contact
+}
+
+/// Waits until `n` sessions of this test's database wait on a lock; false after five seconds.
+async fn lock_waiters(pool: &sqlx::PgPool, n: i64) -> bool {
+    for _ in 0..100 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity \
+             WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("waiters");
+        if waiting >= n {
+            return true;
+        }
+        let nap = sqlx::query("SELECT pg_sleep(0.05)").execute(pool).await;
+        nap.expect("pause");
+    }
+    false
+}
+
+/// CON-001, CON-005, INT-004 (Hermes L-1890): a first carrier text that finds no open request
+/// and then loses the race to open one to the web chat goes into the web-opened request as a
+/// first text: the INT-004 text, then the consent text, and one `sms` record. The homeowner row
+/// is held so the web chat queues first and the text second, then both run in that order.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_first_text_losing_the_open_race_still_gets_the_consent_text(pool: sqlx::PgPool) {
+    let contact = web_chat_at_code(&pool, 9).await;
+    let mut hold = pool.begin().await.expect("holder");
+    sqlx::query("SELECT id FROM intake.homeowner WHERE contact_id = $1 FOR UPDATE")
+        .bind(contact)
+        .execute(&mut *hold)
+        .await
+        .expect("held");
+    let p = pool.clone();
+    let web = tokio::spawn(async move {
+        let mut db = p.acquire().await.expect("conn");
+        let s = ChatSettings {
+            language: Language::En,
+            settings: Settings::default(),
+            ip: None,
+        };
+        let number = SecretString::from("928-555-0109");
+        let keys = (&secret(), &vault(), &FakeVerify);
+        check_code(&mut db, keys, &key(9), (&number, RIGHT), (s, at(3))).await
+    });
+    assert!(lock_waiters(&pool, 1).await, "the web chat waits");
+    let p = pool.clone();
+    let texting = tokio::spawn(async move {
+        let mut db = p.acquire().await.expect("conn");
+        carrier(&mut db, &text(contact, 0x9001, "I smell gas", 6)).await
+    });
+    assert!(lock_waiters(&pool, 2).await, "the text waits behind it");
+    hold.commit().await.expect("released");
+    let Ok(Checked::Verified(id, _)) = web.await.expect("web task") else {
+        panic!("not verified");
+    };
+    let handled = texting.await.expect("text task");
+    assert_eq!(
+        handled.conversation,
+        Some(id),
+        "the text joins the web request"
+    );
+    let sent = templates(&handled);
+    let first = [SAFETY_TEMPLATE, consent()];
+    assert!(sent.starts_with(&first), "texts: {sent:?}");
+    let mut db = pool.acquire().await.expect("conn");
+    assert_eq!(channels(&mut db, id).await.len(), 2, "web_chat, then sms");
+}

@@ -137,6 +137,16 @@ pub enum PageLanguage {
 }
 
 impl PageLanguage {
+    /// The page language for the request's language `language` (`intake::api::job_language`):
+    /// the one rule the review step, the code step and the stored acceptance all read, so the
+    /// acceptance names the line the page showed (PICK-016, TERMS-016, D-7418, L-0496).
+    pub(crate) const fn of(language: Language) -> Self {
+        match language {
+            Language::En => Self::En,
+            Language::Es => Self::Es,
+        }
+    }
+
     /// The `lang` code, the words before the link and the link's word (PICK-016).
     const fn terms(self) -> (&'static str, &'static str, &'static str) {
         match self {
@@ -699,9 +709,7 @@ async fn review_view<V>(
     let Some((language, name)) = review_reads(flow, job, bound.business).await else {
         return view;
     };
-    if language == Language::Es {
-        view = view.in_language(PageLanguage::Es);
-    }
+    view = view.in_language(PageLanguage::of(language));
     match name {
         Some(name) => view.for_business(&name),
         None => view,
@@ -1631,15 +1639,14 @@ async fn latest_channel<V>(
         .map_err(|_| failed("code channel"))
 }
 
-/// CON-026: the language of this request's code page.
+/// CON-026: the language of this request's code page, English when the read fails.
 async fn code_language<V>(flow: &PickFlow<V>, job: Uuid) -> PageLanguage {
-    if let Ok(mut db) = flow.pool.acquire().await
-        && matches!(job_language(&mut db, job).await, Ok(Language::Es))
-    {
-        PageLanguage::Es
-    } else {
-        PageLanguage::En
-    }
+    let Ok(mut db) = flow.pool.acquire().await else {
+        return PageLanguage::En;
+    };
+    job_language(&mut db, job)
+        .await
+        .map_or(PageLanguage::En, PageLanguage::of)
 }
 
 /// "Finish my pick" with every field shaped: past the per-IP try limit ([`try_admitted`]; refused,
@@ -1751,7 +1758,7 @@ async fn store<V>(
     let kept = (asked, owner.contact, &keys.vault);
     bind(&mut tx, ((job, bound.place), pick), kept, now).await?;
     if new {
-        accept_terms(&mut tx, keys, (owner.conversation, pick), now).await?;
+        accept_terms(&mut tx, keys, (job, owner.conversation, pick), now).await?;
         queue_page_pick_done(&mut tx, (job, pick, bound.business), now)
             .await
             .map_err(|_| failed("pick done"))?;
@@ -1807,17 +1814,20 @@ async fn still_bound(
     Ok(waiting == Some(now.place))
 }
 
-/// The terms acceptance stored with a new page pick: channel `quote_page`, the line shown beside
-/// the final Pick and the published Terms (PICK-016, TERMS-016, D-1516).
+/// The terms acceptance stored with a new page pick of job `job`: channel `quote_page`, the
+/// published Terms, and the line shown beside the final Pick in the language the review step
+/// read, [`PageLanguage::of`] the request's language (PICK-016, TERMS-016, D-1516, D-7418,
+/// L-0496); a failed read rolls the pick back rather than store a line she may not have seen.
 async fn accept_terms<V>(
     tx: &mut sqlx::PgConnection,
     keys: &PickCodeKeys<V>,
-    (conversation, pick): (Uuid, Uuid),
+    (job, conversation, pick): (Uuid, Uuid, Uuid),
     now: jiff::Timestamp,
 ) -> Result<(), StatusCode> {
-    // The review step is shown in English only until the page reads the request's language
-    // (D-1249), so the acceptance stores the English line it showed, not `owner.language`.
-    let (_, lead, link) = PageLanguage::En.terms();
+    let language = job_language(&mut *tx, job)
+        .await
+        .map_err(|_| failed("language"))?;
+    let (_, lead, link) = PageLanguage::of(language).terms();
     let assent = format!("{lead} {link}");
     let acceptance = TermsAcceptance {
         conversation,
@@ -1825,7 +1835,7 @@ async fn accept_terms<V>(
         document: "homeowner_terms",
         version: &keys.terms.0,
         published_text: keys.terms.1,
-        language: Language::En,
+        language,
         channel: TermsChannel::QuotePage,
         assent_line: &assent,
         accepted_at: now,

@@ -1,0 +1,112 @@
+//! L-0107 (CON-025, TXT-038; D-7402): the web chat's code step reads the typed number once, and
+//! its `+1` and ten digits are both what finds or stores her contact and the only number the
+//! Verify step is given, for the send and the check. Before, the vault lookup normalized the
+//! number while Verify got it as typed. PostgreSQL, fake data only (fake numbers and keys).
+
+use std::sync::{Mutex, PoisonError};
+
+use askhava_messaging::api::Language;
+use askhava_privacy::api::Vault;
+use jiff::{SignedDuration, Timestamp};
+use secrecy::{ExposeSecret, SecretString};
+use sqlx::types::Uuid;
+
+use crate::api::{
+    ChatError, ChatIn, ChatSettings, Checked, CodeStep, chat_message, check_code, send_code,
+    start_chat,
+};
+use crate::rules::Settings;
+
+type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
+
+const RIGHT: &str = "246810";
+
+/// A Verify step that keeps every number it is given; only [`RIGHT`] is right.
+#[derive(Default)]
+struct Recording(Mutex<Vec<String>>);
+
+impl Recording {
+    fn keep(&self, number: &SecretString) {
+        let mut told = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        told.push(number.expose_secret().to_owned());
+    }
+
+    fn told(&self) -> Vec<String> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+}
+
+impl CodeStep for Recording {
+    async fn send(&self, number: &SecretString, _key: &str) -> Result<(), ChatError> {
+        self.keep(number);
+        Ok(())
+    }
+
+    async fn check(&self, number: &SecretString, code: &str) -> Result<bool, ChatError> {
+        self.keep(number);
+        Ok(code == RIGHT)
+    }
+}
+
+/// Fake test-only vault keys (base64 of 32 repeated bytes).
+fn vault() -> Vault {
+    let seal = SecretString::from("1:MTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTE=".to_owned());
+    let index = SecretString::from("1:MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjI=".to_owned());
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&seal, &index, &url).expect("vault")
+}
+
+fn at(minute: i64) -> Timestamp {
+    let start: Timestamp = "2026-11-02T18:00:00Z".parse().expect("instant");
+    start + SignedDuration::from_mins(minute)
+}
+
+/// One chat `n` that asks for a code to `typed` and checks the right one; whether it verified.
+async fn verified(db: &mut Db, code: &Recording, (n, typed): (u8, &str)) -> bool {
+    let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
+    let (vault, key) = (
+        vault(),
+        SecretString::from(format!("fake-session-key-{n:02}")),
+    );
+    let minute = i64::from(n) * 10;
+    start_chat(db, &key, None, at(minute)).await.expect("start");
+    let first = ChatIn {
+        message_id: Uuid::from_u128(u128::from(n)),
+        words: "my front door is sticking badly",
+        received_at: at(minute + 1),
+    };
+    let chat = chat_message(db, &secret, &key, &first, Settings::default()).await;
+    chat.expect("message");
+    let number = SecretString::from(typed.to_owned());
+    let sent = send_code(db, (&vault, code), &key, &number, at(minute + 2)).await;
+    assert!(sent.expect("send"), "{typed}: a code was sent");
+    let s = ChatSettings {
+        language: Language::En,
+        settings: Settings::default(),
+        ip: None,
+    };
+    let parts = (&secret, &vault, code);
+    let checked = check_code(db, parts, &key, (&number, RIGHT), (s, at(minute + 3))).await;
+    matches!(checked.expect("check"), Checked::Verified(..))
+}
+
+/// L-0107: however she types her number, Verify sends to and checks `+1` and its ten digits.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn verify_gets_the_number_her_contact_was_found_by(mut db: Db) {
+    let code = Recording::default();
+    let typed = [
+        "(928) 555-0177",
+        "928.555.0177",
+        "+9285550177",
+        "928-555-0178",
+    ];
+    for (n, number) in (1u8..).zip(typed) {
+        assert!(verified(&mut db, &code, (n, number)).await, "{number}");
+    }
+    let mut want = vec!["+19285550177".to_owned(); 6];
+    want.extend(vec!["+19285550178".to_owned(); 2]);
+    assert_eq!(code.told(), want);
+}

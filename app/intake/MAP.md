@@ -57,4 +57,4 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/web_update_choice.rs`: Once-per-request web update selection.
 - `src/web_update_store.rs`: Web step 11a markers and address storage.
 - `src/zip_step.rs`: The ZIP and area check, step 4 of the intake order.
-- `src/tests/`: in-crate tests (26 files).
+- `src/tests/`: in-crate tests (27 files).

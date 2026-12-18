@@ -19,8 +19,8 @@ use askhava_businesses::api::{
 };
 use askhava_core::api::IdSecret;
 use askhava_messaging::api::{
-    Line, Lines, MailboxKind, NoticeOutcome, NoticeSender, NumberState, OutboxError, SendChecks,
-    SendingNumber, business_notice, sender_add,
+    EmailError, Line, Lines, MailboxKind, NoticeOutcome, NoticeSender, NumberState, OutboxError,
+    SendChecks, SendingNumber, business_notice, sender_add,
 };
 use askhava_ops::api::Actor;
 use askhava_privacy::api::Vault;
@@ -64,12 +64,24 @@ fn directory() -> Directory {
 struct Gate;
 
 impl SendChecks for Gate {
-    async fn may_text(&self, conn: &mut PgConnection, business: Uuid, phone: Uuid) -> bool {
-        may_text(conn, business, phone).await.unwrap_or(false)
+    async fn may_text(
+        &self,
+        conn: &mut PgConnection,
+        business: Uuid,
+        phone: Uuid,
+    ) -> Result<bool, askhava_messaging::api::EmailError> {
+        may_text(conn, business, phone)
+            .await
+            .map_err(|_| askhava_messaging::api::EmailError::Database)
     }
 
-    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
-        None
+    async fn accept_by(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Timestamp,
+    ) -> Result<Option<Timestamp>, EmailError> {
+        Ok(None)
     }
 }
 

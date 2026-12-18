@@ -91,7 +91,7 @@ pub use crate::limits::PRE_CODE_TURNS;
 pub use crate::limits::WEB_CHATS_PER_IP;
 pub use crate::limits::{
     ALERT_TRIES, Admission, Key, Limit, LimitError, REQUESTS_ALL, REQUESTS_PER_IP,
-    REQUESTS_PER_PHONE, Window, admit, admit_new_request, count_emergency_request,
+    REQUESTS_PER_PHONE, Window, admit, admit_new_request, admit_with, count_emergency_request,
 };
 pub use crate::matching::{
     Candidates, FitStep, KeywordReading, Opinion, Reading, TradeAnswer, TradeQuestion, TradeStep,
@@ -135,7 +135,7 @@ pub use crate::question_bank::{
 pub use crate::quote_updates::{QuoteUpdateStep, quote_update_step, run_quote_update_at};
 pub use crate::replies::{
     PageNameAddress, RawReply, answer_name_address_for_page, auto_answer_for_page,
-    reads_as_address, receive_raw_reply,
+    hides_as_address, reads_as_address, receive_raw_reply,
 };
 pub use crate::replies::{Reply, receive_reply};
 pub use crate::request_wait::register_request_wait;

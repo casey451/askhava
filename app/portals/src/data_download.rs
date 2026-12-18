@@ -580,8 +580,11 @@ pub async fn own_conversation_item(
 const MASKED: &str = "[removed]";
 
 /// PRIV-031: `words` with every run of 7 or more digits (joined by [`RUN_SEPARATORS`], any
-/// whitespace or a Unicode dash), every word holding `@`, every web address and every bare
-/// domain masked (T315, T448, D-3265, D-3266, D-3592).
+/// whitespace, a Unicode dash or an invisible character), every word holding `@`, every web
+/// address and every bare domain masked (T315, T448, D-3265, D-3266, D-3592). Each check reads
+/// through `core`'s one normalization (`unify_text`), so a phone in any script's digits, a
+/// fullwidth `@`, an ideographic full stop and a domain ending in another script or punycode are
+/// masked too; her other words stay exactly as written (D-7425, Hermes L-0265).
 pub(crate) fn mask_contact_details(words: &str) -> String {
     let (mut out, mut run) = (String::new(), String::new());
     for ch in words.chars() {
@@ -607,9 +610,11 @@ pub(crate) fn mask_contact_details(words: &str) -> String {
     masked
 }
 
-/// Whether one word is an email, a web address or a bare domain.
+/// Whether one word, read through `core`'s `unify_text`, is an email, a web address or a bare
+/// domain (D-7425).
 fn is_web(word: &str) -> bool {
-    word.contains('@') || word.contains("://") || is_domain(word)
+    let word = askhava_core::api::unify_text(word);
+    word.contains('@') || word.contains("://") || is_domain(&word)
 }
 
 /// Where a host ends or a scheme, label or wrapper sits around one (D-3266).
@@ -620,22 +625,22 @@ const HOST_CUTS: &[char] = &[
 
 /// PRIV-031, D-3265, D-3266: some piece of the word, cut at a scheme, port, path, query, fragment,
 /// apostrophe or wrapping bracket or quote, is two or more dot-separated labels of letters, digits
-/// or dashes whose last is 2 to 24 letters; "3.5", "$1,250.00", "Dr.", "e.g." and "p.m." are not.
+/// or dashes (any script) whose last is 2 to 24 letters of any script or a punycode label
+/// (`core`'s `is_top_label`, D-7425); "3.5", "$1,250.00", "Dr.", "e.g." and "p.m." are not.
 fn is_domain(word: &str) -> bool {
     word.split(HOST_CUTS).any(is_host)
 }
 
 /// Whether `piece`, without wrapping punctuation, is a host name of two or more labels.
 fn is_host(piece: &str) -> bool {
-    let host = piece.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+    let host = piece.trim_matches(|c: char| !c.is_alphanumeric());
     let labels: Vec<&str> = host.split('.').collect();
     let last = labels.last().copied().unwrap_or_default();
     labels.len() >= 2
         && labels
             .iter()
-            .all(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
-        && (2..=24).contains(&last.len())
-        && last.chars().all(|c| c.is_ascii_alphabetic())
+            .all(|l| !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || c == '-'))
+        && askhava_core::api::is_top_label(last)
 }
 
 /// The punctuation that continues a digit run (D-3592); `,`, `:`, `$` and every other character
@@ -643,17 +648,17 @@ fn is_host(piece: &str) -> bool {
 const RUN_SEPARATORS: &[char] = &['(', ')', '+', '-', '.', '/', '_'];
 
 /// PRIV-031, D-3592: whether `ch` may sit inside a digit run: [`RUN_SEPARATORS`], any whitespace
-/// (tab, non-breaking space and line breaks included), the dashes U+2010 to U+2015 and U+2212.
+/// (tab, non-breaking space and line breaks included), any dash or minus sign and any invisible
+/// character (`core`'s `is_dash` and `is_invisible`, D-7425).
 fn joins_run(ch: char) -> bool {
-    RUN_SEPARATORS.contains(&ch)
-        || ch.is_whitespace()
-        || ('\u{2010}'..='\u{2015}').contains(&ch)
-        || ch == '\u{2212}'
+    let (dash, invisible) = (askhava_core::api::is_dash, askhava_core::api::is_invisible);
+    RUN_SEPARATORS.contains(&ch) || ch.is_whitespace() || dash(ch) || invisible(ch)
 }
 
-/// PRIV-031, D-3592: an ASCII digit or a fullwidth one (U+FF10 to U+FF19).
+/// PRIV-031, D-3592, D-7425: a decimal digit of any script, fullwidth included (`core`'s
+/// `ascii_digit`).
 fn is_run_digit(ch: char) -> bool {
-    ch.is_ascii_digit() || ('\u{ff10}'..='\u{ff19}').contains(&ch)
+    askhava_core::api::ascii_digit(ch).is_some()
 }
 
 /// PRIV-031: writes `run` to `out`, masked when it holds 7 or more digits, its outer whitespace kept.

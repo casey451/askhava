@@ -86,7 +86,7 @@ pub enum WroteAgain {
 /// any transaction (the address is dropped at once). A contact that can never be read (no such
 /// contact, a sealed value that will not open) counts as none, so she is listed rather than lost,
 /// as `outbox_sender::homeowner_phone` does (D-3149); only a failure that may pass (the database,
-/// the audit write) is [`EmailError::NoAddress`], which the caller retries.
+/// the audit write) is [`EmailError::AddressUnread`], which the caller retries (D-7412).
 async fn email_on_file(
     db: &mut PgConnection,
     vault: &Vault,
@@ -96,7 +96,7 @@ async fn email_on_file(
     match read_contact(db, vault, grant, contact, &[Field::Email]).await {
         Ok(found) => Ok(found.email.is_some()),
         Err(VaultError::NotFound | VaultError::Sealed) => Ok(false),
-        Err(_) => Err(EmailError::NoAddress),
+        Err(_) => Err(EmailError::AddressUnread),
     }
 }
 
@@ -106,7 +106,7 @@ async fn email_on_file(
 /// was stored before. Never a text.
 ///
 /// # Errors
-/// [`EmailError::NoAddress`] when the vault read fails in a way that may pass (the caller
+/// [`EmailError::AddressUnread`] when the vault read fails in a way that may pass (the caller
 /// retries), [`EmailError::Template`] or a database error from the outbox insert.
 pub async fn queue_optout_confirmation_email(
     db: &mut PgConnection,
@@ -216,7 +216,7 @@ pub fn render_wrote_again(
 /// once per message, for the weekly digest. No call-back either way (D-226).
 ///
 /// # Errors
-/// [`EmailError::NoAddress`] when the vault read fails in a way that may pass (the caller
+/// [`EmailError::AddressUnread`] when the vault read fails in a way that may pass (the caller
 /// retries), [`EmailError::Template`] or [`EmailError::Database`].
 pub async fn queue_optout_wrote_again(
     db: &mut PgConnection,

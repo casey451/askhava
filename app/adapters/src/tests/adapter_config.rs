@@ -431,6 +431,26 @@ async fn verify_client_sends_and_checks_over_http() {
     assert!(right.await.unwrap());
 }
 
+/// L-0107, D-7402: a `To` as typed (not E.164) is refused as `NotSent` before any request; the
+/// stand-in, had it been asked, would answer 400 (60200).
+#[tokio::test]
+async fn verify_refuses_a_typed_number_before_any_request() {
+    let server = stand_in();
+    let (_, _, verify) = twilio_clients(&stand_in_config(server.1)).unwrap();
+    for typed in ["(500) 555-0010", "500-555-0010", "5005550010"] {
+        let attempt = key("verify.send", typed);
+        let sent = verify.send_code(&attempt, typed, CodeChannel::Sms).await;
+        assert_eq!(sent, Err(AdapterError::NotSent), "{typed}");
+        assert_eq!(
+            verify.check_code(typed, "123456").await,
+            Err(AdapterError::NotSent)
+        );
+    }
+    let attempt = key("verify.send", "e164");
+    let sent = verify.send_code(&attempt, TO, CodeChannel::Sms).await;
+    assert!(sent.unwrap().starts_with("VE"));
+}
+
 /// TD-SEC-59; SEC-018: a refused connection is `NotSent`, so the caller knows a retry cannot duplicate the text.
 /// The socket is bound but never listening and lives to the end of the test, so
 /// the connect is refused and no other test's stand-in can take the port (D-2318).

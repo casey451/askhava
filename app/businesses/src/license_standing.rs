@@ -27,8 +27,8 @@
 
 use askhava_core::api::{HandlerError, NewTask, enqueue};
 use askhava_licensing::api::{
-    DailyListSettings, FailureLimits, RocStanding, UnknownStanding, next_slot, recheck_paused,
-    roc_standing, unknown_standing,
+    DailyListSettings, FailureLimits, RocStanding, UnknownStanding, lock_checks, next_slot,
+    recheck_paused, roc_standing, unknown_standing,
 };
 use askhava_ops::api::{
     Actor, AuditEntry, Change, audit, field_changed_last, system_status_changes,
@@ -171,15 +171,15 @@ async fn stand(
     now: Timestamp,
     lists: DailyListSettings,
 ) -> Result<(), BusinessesError> {
-    let read = roc_standing(conn, id, lists.run_hour).await;
-    let check = read.map_err(|_| BusinessesError::Database)?;
+    let mut tx = db(conn.begin().await)?;
+    let read = standing_locked(&mut tx, id, lists.run_hour).await;
+    let check = read?;
     let stands = check.and_then(|c| standing_at(c, now, lists.limits));
     let (paused, spell) = match stands {
         Some((UnknownStanding::Warned, since, pause_at)) => (false, (since, pause_at)),
         Some((UnknownStanding::Paused, since, pause_at)) => (true, (since, pause_at)),
         Some((UnknownStanding::Kept, ..)) | None => return Ok(()),
     };
-    let mut tx = db(conn.begin().await)?;
     notify(&mut tx, id, spell, paused, now).await?;
     if paused {
         let reason = PauseReason::License;
@@ -237,11 +237,10 @@ async fn lift(
 ) -> Result<(), BusinessesError> {
     let checked = recheck_paused(conn, id, now).await;
     checked.map_err(|_| BusinessesError::Database)?;
-    let read = roc_standing(conn, id, run_hour).await;
-    let Some(check) = read.map_err(|_| BusinessesError::Database)? else {
+    let mut tx = db(conn.begin().await)?;
+    let Some(check) = standing_locked(&mut tx, id, run_hour).await? else {
         return Ok(());
     };
-    let mut tx = db(conn.begin().await)?;
     let Some(paused_at) = license_paused_at(&mut tx, id).await? else {
         return Ok(());
     };
@@ -257,6 +256,19 @@ async fn lift(
         apply(&mut tx, id, Event::Resume, Actor::System, now).await?;
     }
     db(tx.commit().await)
+}
+
+/// LIC-008: `id`'s ROC standing read under `licensing`'s check lock, so no check recorded after
+/// this read lands before the caller's transaction commits (Hermes L-2800).
+async fn standing_locked(
+    tx: &mut PgConnection,
+    id: Uuid,
+    run_hour: i8,
+) -> Result<Option<RocStanding>, BusinessesError> {
+    let locked = lock_checks(tx, id).await;
+    locked.map_err(|_| BusinessesError::Database)?;
+    let read = roc_standing(tx, id, run_hour).await;
+    read.map_err(|_| BusinessesError::Database)
 }
 
 /// When business `id` was paused, if it is paused for `license` now (locked for the transaction).

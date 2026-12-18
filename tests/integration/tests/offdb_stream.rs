@@ -272,6 +272,77 @@ async fn a_tampered_audit_object_fails_the_nightly_chain_check(pool: PgPool) {
     assert!(queued >= 1, "the next night's run is queued");
 }
 
+/// Deletes audit row `id` on the test's owner connection: owner-level access, the threat the
+/// off-database chain exists for, since the app role cannot delete (D-729).
+async fn delete_audit_row(pool: &PgPool, id: i64) {
+    sqlx::query("DELETE FROM ops.audit_log WHERE id = $1")
+        .bind(id)
+        .execute(pool)
+        .await
+        .expect("owner delete");
+}
+
+/// Verifies the chain at the stream's clock, three hours ahead (past SETTLE and the nightly lag).
+async fn verify(pool: &PgPool, stream: &OffDbStream<LocalStorage>) -> Result<u64, ChainError> {
+    let mut conn = pool.acquire().await.expect("connection");
+    verify_audit_chain(&mut conn, &stream.storage, stream.clock.now()).await
+}
+
+/// TD-OPS-19 (PRIV-029, L-1507, D-7404): deleting the newest audit row leaves its object in the
+/// append-only bucket; once a later row links past it (after SETTLE) the chain check still names
+/// the deleted row, because an object with no row is a break.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_deleted_newest_audit_row_fails_the_chain_check(pool: PgPool) {
+    let (_root, stream, registry) = setup("deleted-newest");
+    let ids = audit_rows(&pool, 3).await;
+    run_due(&pool, &stream, &registry).await;
+    delete_audit_row(&pool, ids[2]).await;
+    let later = audit_rows(&pool, 1).await;
+    run_due(&pool, &stream, &registry).await;
+    assert_eq!(later[0], ids[2] + 1);
+    assert_eq!(
+        verify(&pool, &stream).await,
+        Err(ChainError::Broken(ids[2]))
+    );
+}
+
+/// TD-OPS-19 (PRIV-029, L-1507): deleted tail rows with no row after them are named too, as are
+/// a deleted first row and a deleted middle row: each case names the lowest deleted ID.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn deleted_tail_rows_fail_the_chain_check(pool: PgPool) {
+    let (_root, stream, registry) = setup("deleted-tail");
+    let ids = audit_rows(&pool, 6).await;
+    run_due(&pool, &stream, &registry).await;
+    let cases: [(&[usize], usize); 4] = [(&[5], 5), (&[4], 4), (&[2], 2), (&[0], 0)];
+    for (deleted, named) in cases {
+        for &i in deleted {
+            delete_audit_row(&pool, ids[i]).await;
+        }
+        let got = verify(&pool, &stream).await;
+        assert_eq!(
+            got,
+            Err(ChainError::Broken(ids[named])),
+            "deleted {deleted:?}"
+        );
+    }
+}
+
+/// TD-OPS-19 (PRIV-029, L-1507) controls: an untouched chain passes, and a rolled-back insert
+/// leaves an identity gap with no object, which is not a break.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn identity_gaps_without_an_object_pass_the_chain_check(pool: PgPool) {
+    let (_root, stream, registry) = setup("identity-gap");
+    let first = audit_rows(&pool, 2).await;
+    let mut tx = pool.begin().await.expect("begin");
+    let entry = AuditEntry::status_change(Actor::System, ("jobs.job", JOB), "open", "picked");
+    let rolled_back = audit(&mut tx, &entry).await.expect("audit");
+    tx.rollback().await.expect("rollback");
+    let later = audit_rows(&pool, 2).await;
+    run_due(&pool, &stream, &registry).await;
+    assert!(first[1] < rolled_back && rolled_back < later[0]);
+    assert_eq!(verify(&pool, &stream).await, Ok(4));
+}
+
 /// TD-OPS-19 (PRIV-029): the request-log purge removes days older than 30 and keeps the rest.
 #[test]
 fn the_request_log_purge_keeps_thirty_days() {

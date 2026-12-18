@@ -444,6 +444,25 @@ async fn td_biz_45_each_person_gets_their_own_language(pool: PgPool) {
     every_kind_once(pool, (false, true)).await;
 }
 
+/// TD-BIZ-45 (L-2829): each kind's handler takes one connection at a time, so on a pool that
+/// holds one connection (waiting 1 s for it) every kind still finishes and is emailed.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_45_every_kind_finishes_on_a_pool_of_one(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let t = team(&mut db).await;
+    queue_all(&mut db, &t).await;
+    drop(db);
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(1))
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("pool of one");
+    let m = mailer(Vec::new());
+    run_due(&one, &registry(&m)).await;
+    assert!(!m.provider.sent.lock().expect("lock").is_empty(), "emailed");
+}
+
 /// TD-BIZ-45, BIZ-040: when the owner's own main address is returned and the owner has no other
 /// address, nobody else on the team is told and the task still finishes.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]

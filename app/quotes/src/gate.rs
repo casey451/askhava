@@ -322,10 +322,12 @@ fn digit_like(c: char) -> bool {
 }
 
 /// Three number words in a row, or 7 or more digits and number words, from word `i` (CARD-008).
+/// A word is cut into number words at any punctuation, so "nine,two,eight" and "nine-two-eight"
+/// are three (D-7426, Hermes L-2672).
 fn number_run(keys: &[String], i: usize) -> bool {
     let (mut words, mut digits) = (0, 0);
     for k in &keys[i..] {
-        let parts: Vec<&str> = k.split('-').collect();
+        let parts: Vec<&str> = k.split(|c: char| !c.is_alphanumeric()).collect();
         if parts.iter().all(|p| listed(NUMBER_WORDS, p)) {
             words += parts.len();
         } else if k.chars().any(|c| c.is_ascii_digit())
