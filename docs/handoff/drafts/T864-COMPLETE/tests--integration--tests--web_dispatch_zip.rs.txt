@@ -1,0 +1,437 @@
+//! T864; INT-043, INT-022, INT-016, INT-017, INT-002, INT-038, PRIV-008, TXT-034; D-5848, D-6036, D-6091. No named TD row. Fake data only.
+use askhava_intake::api::{ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, PageReply, WebTurn, check_code_replay, chat_message, send_code, start_chat, web_dispatch};
+use askhava_messaging::api::Language;
+use sqlx::{PgConnection, types::Uuid};
+use secrecy::SecretString;
+use jiff::Timestamp;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use askhava_privacy::api::Vault;
+use askhava_intake::api::rules::{Inbound, Settings, SAFETY_TEMPLATE, UNDER_18_TEMPLATE};
+use askhava_intake::api::{TextIn, receive_text};
+type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
+const RIGHT: &str = "246810";
+/// The fake code step: [`RIGHT`] is the right code; nothing leaves the test.
+struct FakeVerify;
+
+impl CodeStep for FakeVerify {
+    async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
+        Ok(())
+    }
+    async fn check(&self, _number: &SecretString, code: &str) -> Result<bool, ChatError> {
+        Ok(code == RIGHT)
+    }
+}
+
+/// Fake ID secret.
+fn secret() -> SecretString {
+    SecretString::from("test-only-id-secret-not-a-real-key".to_owned())
+}
+
+/// Fake vault.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
+}
+
+/// Fixed test clock.
+fn at(minute: i64) -> Timestamp {
+    let start: Timestamp = "2026-11-02T18:00:00Z".parse().expect("instant");
+    start + jiff::SignedDuration::from_mins(minute)
+}
+
+/// Fake session key.
+fn key(n: u8) -> SecretString {
+    SecretString::from(format!("fake-session-key-{n:02}"))
+}
+
+/// Session `k`'s fake number, 928 555 01xx.
+fn phone(k: u8) -> String {
+    format!("928-555-01{k:02}")
+}
+
+
+/// A pending code and its original page message ID.
+async fn pending(db: &mut PgConnection, k: u8, words: &str, minute: i64) -> Uuid {
+    let session = start_chat(db, &key(k), None, at(minute)).await.expect("start");
+    let first = ChatIn { message_id: first_id(k), words, received_at: at(minute+1) };
+    chat_message(db, &secret(), &key(k), &first, Settings::default()).await.expect("message");
+    send_code(db, (&vault(), &FakeVerify), &key(k), &SecretString::from(phone(k)), at(minute+2)).await.expect("code");
+    session
+}
+/// Original pre-code message ID.
+fn first_id(k: u8) -> Uuid { Uuid::from_u128(0x864000 + u128::from(k)) }
+/// Replay her normalized page words on the code check; T864 public API is not yet on main.
+async fn verify(db: &mut PgConnection, k: u8, said: Option<&str>, minute: i64) -> Result<(Checked, Vec<PageReply>), ChatError> {
+    let raw = said.map(|s| SecretString::from(s.to_owned()));
+    let settings = ChatSettings { language: Language::En, settings: Settings::default(), ip: None };
+    check_code_replay(db, (&secret(), &vault(), &FakeVerify), &key(k), (&SecretString::from(phone(k)), RIGHT, raw.as_ref()), (settings, at(minute+3))).await
+}
+/// A verified request, its exact web session and contact.
+#[derive(Clone, Copy)]
+struct Open { request: Uuid, session: Uuid, contact: Uuid }
+/// Open using the public code replay API.
+async fn open(db: &mut PgConnection, k: u8, words: &str, minute: i64) -> (Open, Vec<PageReply>) {
+    let session = pending(db, k, words, minute).await;
+    let before = outbox(db).await;
+    let (checked, shown) = verify(db, k, Some(words), minute).await.expect("verify");
+    assert_eq!(outbox(db).await, before + 1);
+    assert_eq!(count(db, CONSENT, session).await, 1);
+    let Checked::Verified(request, _) = checked else { panic!("expected verified") };
+    let contact = sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id = $1").bind(session).fetch_one(db).await.expect("contact");
+    (Open { request, session, contact }, shown)
+}
+/// The actual page dispatch entry with a deterministic message ID.
+async fn dispatch(db: &mut PgConnection, x: Open, words: &str, minute: i64) -> Result<WebTurn, IntakeError> {
+    let msg = TextIn { inbox_id: Uuid::from_u128(0x858000 + minute as u128), contact: x.contact,
+        inbound: Inbound { words, opt_out: false, help: false, emergency: false, ai_spanish: None }, received_at: at(minute) };
+    web_dispatch(db, (x.session, x.request), &msg, Settings::default()).await
+}
+/// Ordered page templates, not queued text.
+fn templates(replies: &[PageReply]) -> Vec<&'static str> { replies.iter().map(|r| r.template).collect() }
+/// Dispatch and require an answer on the same request.
+async fn send(db: &mut PgConnection, x: Open, words: &str, minute: i64) -> Vec<&'static str> {
+    let turn = dispatch(db, x, words, minute).await.expect("page turn");
+    assert_eq!(turn.conversation, x.request);
+    templates(&turn.replies)
+}
+/// Count an exact bound ID using only static SQL (SQLx 0.9).
+async fn count(db: &mut PgConnection, sql: &'static str, id: Uuid) -> i64 {
+    sqlx::query_scalar(sql).bind(id).fetch_one(db).await.expect("count")
+}
+/// Homeowner queue baseline, not the consent text itself.
+async fn outbox(db: &mut PgConnection) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM messaging.outbox WHERE recipient_kind = 'homeowner'").fetch_one(db).await.expect("outbox")
+}
+/// Exact request answer count.
+async fn markers(db: &mut PgConnection, id: Uuid, question: &str) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = $2").bind(id).bind(question).fetch_one(db).await.expect("marker")
+}
+const ANSWERS: &str = "SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1";
+const KEPT: &str = "SELECT count(*) FROM quotes.job_description WHERE request_id = $1";
+const CONSENT: &str = "SELECT count(*) FROM intake.consent_record WHERE web_chat_session = $1 AND channel = 'web_chat'";
+const SESSION: &str = "SELECT count(*) FROM intake.web_chat_session WHERE id = $1";
+const PROPERTY: &str = "SELECT count(*) FROM intake.property WHERE contact_id = $1";
+use std::collections::BTreeSet;
+use askhava_catalog::api::load_embedded;
+use askhava_integration::set_app_role;
+use askhava_ops::api::Actor;
+use jiff::civil::date;
+use askhava_businesses::api::{Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name, set_job_types, set_towns, welcome_sent};
+use askhava_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
+use askhava_intake::api::{COUNT_MANY_TEMPLATE, NOT_COVERED_TEMPLATE, OUT_OF_AREA_TEMPLATE, TRADE_ASK_TEMPLATE, WHICH_FITS_TEMPLATE, ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, WEB_DESCRIBE_AGAIN_TEMPLATE};
+use askhava_privacy::api::{NewContact, store_contact};
+const TOWN: &str = "lake_havasu_city";
+const CITY: &str = "license_number,business_name,trade_name,owner_name,issued_on\n\
+CL-7301,Sample Hinge One LLC,,,2019-03-04\nCL-7302,Sample Hinge Two LLC,,,2019-03-04\n";
+const ROC_NUMBER: &str = "ROC900137";
+const LEAK: (&str, &str) = ("plumbing_repair", "leak repair");
+const DOOR: (&str, &str) = ("handyman", "door repair");
+/// The catalog, the fake city and ROC lists, `businesses` (signed up as `handyman` or holding
+/// R-37, each ticking its job type and serving the town), then the app role.
+async fn setup(db: &mut PgConnection, businesses: &[(bool, (&str, &str))]) {
+    load_embedded(db).await.expect("catalog");
+    import_city_list(db, date(2026, 11, 1), CITY)
+        .await
+        .expect("city list");
+    let roc = format!("{ROC_HEADER}\n{ROC_NUMBER},R-37,Active,2012-05-01\n");
+    import_roc_list(db, date(2026, 11, 1), &roc)
+        .await
+        .expect("roc list");
+    for (n, (handyman, ticked)) in businesses.iter().enumerate() {
+        business(db, n, *handyman, *ticked).await;
+    }
+    set_app_role(db).await.expect("SET ROLE askhava_app");
+}
+
+/// The `n`th active, welcomed business serving the town, ticking `ticked`: a handyman matched on
+/// the city list (LIC-031), else an R-37 holder with an Active check.
+async fn business(db: &mut PgConnection, n: usize, handyman: bool, ticked: (&str, &str)) {
+    let b = create(db, false, at(0)).await.expect("business");
+    let signup = "INSERT INTO businesses.signup (business_id, mailbox_id, submitted_at, trades) \
+                  VALUES ($1, $2, now(), ARRAY['handyman'])";
+    let check = "INSERT INTO licensing.license_check (business_id, source, license_number, \
+                 list_date, status, checked_at) VALUES ($1, 'roc', $2, '2026-11-01', 'active', now())";
+    let (sql, value) = if handyman {
+        (signup, Uuid::new_v4().to_string())
+    } else {
+        (check, ROC_NUMBER.to_owned())
+    };
+    let bound = sqlx::query(sql).bind(b);
+    let bound = if handyman {
+        bound.bind(Uuid::parse_str(&value).expect("uuid"))
+    } else {
+        bound.bind(value)
+    };
+    bound.execute(&mut *db).await.expect("license");
+    add_owner(db, b, Uuid::new_v4(), at(0))
+        .await
+        .expect("owner");
+    let ok = Checks {
+        code_done: true,
+        match_passed: true,
+        flagged: false,
+    };
+    apply(db, b, Event::Checked(ok), Actor::System, at(0))
+        .await
+        .expect("active");
+    request_welcome(db, b, at(0)).await.expect("welcome");
+    welcome_sent(db, b, at(0)).await.expect("sent");
+    let name = ["Sample Hinge One LLC", "Sample Hinge Two LLC"][n % 2];
+    save_business_name(db, b, (name, None), None)
+        .await
+        .expect("name");
+    let actor = Actor::Business(b);
+    set_towns(db, b, &[TOWN], actor).await.expect("towns");
+    let choice = JobTypeChoice::new(ticked.0, ticked.1);
+    let allowed: BTreeSet<_> = [choice.clone()].into();
+    set_job_types(db, b, &[choice], &allowed, actor)
+        .await
+        .expect("job types");
+}
+
+const PLUMBERS: [(bool, (&str, &str)); 2] = [(false, LEAK), (false, LEAK)];
+const HANDYMEN: [(bool, (&str, &str)); 2] = [(true, DOOR), (true, DOOR)];
+const SINK: &str = "my kitchen sink leaks under the cabinet";
+/// Confirm a request has closed.
+async fn closed(db: &mut PgConnection, x: Open) -> bool {
+    sqlx::query_scalar("SELECT closed_at IS NOT NULL FROM intake.conversation WHERE id = $1").bind(x.request).fetch_one(db).await.expect("closed")
+}
+
+/// Steps 4–5, kept once and no new homeowner outbox rows.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn replayed_job_reaches_the_coverage_line_on_the_page_with_no_new_outbox_rows(mut db: Db) {
+    setup(&mut db, &PLUMBERS).await;
+    let (x, shown) = open(&mut db, 1, SINK, 0).await;
+    assert_eq!(templates(&shown), [ZIP_QUESTION_TEMPLATE]);
+    let base = outbox(&mut db).await;
+    assert_eq!(send(&mut db,x,"86403",4).await,[COUNT_MANY_TEMPLATE]);
+    assert_eq!(count(&mut db,PROPERTY,x.contact).await,1);
+    assert_eq!(count(&mut db,KEPT,x.request).await,1);
+    assert_eq!(count(&mut db,"SELECT count(*) FROM quotes.job_description WHERE message_id = $1",first_id(1)).await,1);
+    assert_eq!(outbox(&mut db).await,base);
+}
+/// Area refusal closes only the request and leaves no property or texts.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn an_out_of_area_zip_closes_with_its_page_reply(mut db: Db) {
+    setup(&mut db,&PLUMBERS).await;
+    let (x,_) = open(&mut db,2,SINK,0).await;
+    let base=outbox(&mut db).await;
+    assert_eq!(send(&mut db,x,"86401",4).await,[OUT_OF_AREA_TEMPLATE]);
+    assert!(closed(&mut db,x).await);
+    assert_eq!(count(&mut db,PROPERTY,x.contact).await,0);
+    assert!(matches!(dispatch(&mut db,x,"86403",5).await,Err(IntakeError::UnknownRequest)));
+    assert_eq!(outbox(&mut db).await,base);
+}
+/// Invalid ZIP asks again once, then waits without outbox writes.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn no_zip_is_asked_again_once_on_the_page_then_waits(mut db: Db) {
+    setup(&mut db,&PLUMBERS).await;
+    let (x,_) = open(&mut db,3,SINK,0).await;
+    let base=outbox(&mut db).await;
+    assert_eq!(send(&mut db,x,"not sure",4).await,[ZIP_AGAIN_TEMPLATE]);
+    assert!(send(&mut db,x,"not sure",5).await.is_empty());
+    assert_eq!(count(&mut db,PROPERTY,x.contact).await,0);
+    assert_eq!(outbox(&mut db).await,base);
+}
+/// Disabled trade receives the not-covered line, not a queue entry.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_trade_not_open_gets_the_not_covered_line_on_the_page(mut db: Db) {
+    setup(&mut db,&PLUMBERS).await;
+    sqlx::query("RESET ROLE").execute(&mut *db).await.expect("owner");
+    sqlx::query("UPDATE catalog.category SET enabled=false WHERE code='handyman'").execute(&mut *db).await.expect("disable");
+    set_app_role(&mut db).await.expect("app");
+    let (x,_) = open(&mut db,4,"my front door is sticking badly",0).await;
+    let base=outbox(&mut db).await;
+    assert_eq!(send(&mut db,x,"86403",4).await,[NOT_COVERED_TEMPLATE]);
+    assert_eq!(outbox(&mut db).await,base);
+}
+/// Missing trade gets the question, then a count without retaining vague words.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn no_trade_read_gets_trade_ask_then_the_answer_reaches_the_count(mut db: Db) {
+    setup(&mut db,&PLUMBERS).await;
+    let (x,shown)=open(&mut db,5,"it is broken",0).await;
+    assert_eq!(templates(&shown),[ZIP_QUESTION_TEMPLATE]);
+    let base=outbox(&mut db).await;
+    assert_eq!(send(&mut db,x,"86403",4).await,[TRADE_ASK_TEMPLATE]);
+    assert_eq!(send(&mut db,x,"plumbing",5).await,[COUNT_MANY_TEMPLATE]);
+    assert_eq!(count(&mut db,"SELECT count(*) FROM quotes.job_description WHERE request_id=$1 AND words LIKE '%it is broken%'",x.request).await,0);
+    assert_eq!(outbox(&mut db).await,base);
+}
+/// Candidate choice precedes coverage.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn which_fits_is_asked_on_the_page_before_the_count(mut db: Db) {
+    setup(&mut db,&HANDYMEN).await;
+    let (x,_) = open(&mut db,6,"I need a handyman for a few things",0).await;
+    let base=outbox(&mut db).await;
+    assert_eq!(send(&mut db,x,"86403",4).await,[WHICH_FITS_TEMPLATE]);
+    assert_eq!(send(&mut db,x,"1",5).await,[COUNT_MANY_TEMPLATE]);
+    assert_eq!(outbox(&mut db).await,base);
+}
+/// Another session or sender is refused before any mutation.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn another_session_an_sms_request_or_another_contact_gets_unknown_request(mut db: Db) {
+    setup(&mut db,&PLUMBERS).await;
+    let (x,_) = open(&mut db,7,SINK,0).await;
+    let (other,_) = open(&mut db,8,SINK,0).await;
+    let base=outbox(&mut db).await;
+    let before=count(&mut db,ANSWERS,x.request).await;
+    for bad in [Open {session:other.session,..x},Open {contact:other.contact,..x}] {
+        assert!(matches!(dispatch(&mut db,bad,"86403",4).await,Err(IntakeError::UnknownRequest)));
+    }
+    assert_eq!(count(&mut db,PROPERTY,x.contact).await,0);
+    assert_eq!(count(&mut db,ANSWERS,x.request).await,before);
+    assert!(!closed(&mut db,x).await);
+    assert_eq!(outbox(&mut db).await,base);
+    let contact=Uuid::new_v4();
+    let msg=TextIn {inbox_id:Uuid::new_v4(),contact,inbound:Inbound{words:SINK,opt_out:false,help:false,emergency:false,ai_spanish:None},received_at:at(5)};
+    let sms=receive_text(&mut db,&secret(),&msg,Settings::default()).await.expect("sms request").conversation.expect("request");
+    let sms_base=outbox(&mut db).await;
+    let sms_answers=count(&mut db,ANSWERS,sms).await;
+    assert!(matches!(dispatch(&mut db,Open{request:sms,session:x.session,contact},"86403",6).await,Err(IntakeError::UnknownRequest)));
+    assert_eq!(count(&mut db,ANSWERS,sms).await,sms_answers);
+    assert_eq!(count(&mut db,PROPERTY,contact).await,0);
+    assert_eq!(outbox(&mut db).await,sms_base);
+}
+/// A vault name is scrubbed and repeated code POST retains only one description.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn the_replayed_description_is_scrubbed_and_kept_once(mut db: Db) {
+    setup(&mut db,&PLUMBERS).await;
+    let _=store_contact(&mut db,&vault(),&NewContact{name:Some(SecretString::from("Dana".to_owned())),phone:Some(SecretString::from(phone(9))),email:None,address:None,onsite_contact:None}).await.expect("contact");
+    let words="Dana here, my kitchen sink leaks under the cabinet";
+    let (x,_) = open(&mut db,9,words,0).await;
+    let base=outbox(&mut db).await;
+    let kept: String=sqlx::query_scalar("SELECT words FROM quotes.job_description WHERE request_id=$1").bind(x.request).fetch_one(&mut *db).await.expect("description");
+    assert!(!kept.to_lowercase().contains("dana"),"vault name must be absent");
+    let before=markers(&mut db,x.request,"trade_reading").await;
+    assert!(verify(&mut db,9,Some(words),1).await.expect("retry").1.is_empty());
+    assert_eq!(count(&mut db,KEPT,x.request).await,1);
+    assert_eq!(markers(&mut db,x.request,"trade_reading").await,before);
+    assert_eq!(outbox(&mut db).await,base);
+}
+/// Compare encrypted address fields, without opening or printing them.
+async fn contact_addresses(db: &mut PgConnection, contact: Uuid) -> String {
+    sqlx::query("RESET ROLE").execute(&mut *db).await.expect("owner");
+    let value: String = sqlx::query_scalar("SELECT COALESCE(jsonb_object_agg(e.key,e.value),'{}'::jsonb)::text FROM privacy.contact c CROSS JOIN LATERAL jsonb_each(to_jsonb(c)) e WHERE c.id=$1 AND (e.key LIKE '%address%' OR e.key LIKE '%email%')")
+        .bind(contact).fetch_one(&mut *db).await.expect("address fields");
+    set_app_role(db).await.expect("app");
+    assert_ne!(value,"{}", "verify vault field names against migration");
+    value
+}
+
+/// A replayed emergency must not persist job words or stated names.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_stated_name_and_a_cued_address_in_a_911_replay_persist_nothing(mut db: Db) {
+    setup(&mut db,&PLUMBERS).await;
+    for (k,words) in [(10,"I'm Dana Fakename, 12 Test St, I smell gas"),(11,"huele a gas"),(20,"my email is dana@example.test\nI smell gas")] {
+        let (x,shown)={ let session=pending(&mut db,k,SINK,0).await; let before=outbox(&mut db).await; let contact: Uuid=sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id=$1").bind(session).fetch_one(&mut *db).await.expect("pending contact"); let addresses=contact_addresses(&mut db,contact).await; let (checked,shown)=verify(&mut db,k,Some(words),0).await.expect("replay"); let Checked::Verified(request,_)=checked else {panic!("not verified")}; assert_eq!(outbox(&mut db).await,before+1); assert_eq!(count(&mut db,CONSENT,session).await,1); let contact=sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id=$1").bind(session).fetch_one(&mut *db).await.expect("contact"); assert!(contact_addresses(&mut db,contact).await == addresses, "vault addresses changed"); (Open{request,session,contact},shown) };
+        let base=outbox(&mut db).await;
+        assert_eq!(templates(&shown),[SAFETY_TEMPLATE]);
+        assert_eq!(count(&mut db,KEPT,x.request).await,0);
+        assert_eq!(count(&mut db,"SELECT count(*) FROM privacy.stated_name WHERE contact_id=$1",x.contact).await,0);
+        assert_eq!(count(&mut db,"SELECT count(*) FROM privacy.conversation_email WHERE contact_id=$1",x.contact).await,0);
+        assert_eq!(count(&mut db,PROPERTY,x.contact).await,0);
+        assert_eq!(markers(&mut db,x.request,"trade_reading").await,0);
+        assert_eq!(markers(&mut db,x.request,"zip").await,0);
+        assert_eq!(outbox(&mut db).await,base);
+    }
+    // T862 is merged; architecture.md documents the conversation_email table.
+}
+/// Stated ages stop before opening; a third-person age does not.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_forged_age_line_opens_no_request(mut db: Db) {
+    setup(&mut db,&PLUMBERS).await;
+    let base=outbox(&mut db).await;
+    for (k,words,remaining) in [(12,"I'm 12 and my sink leaks",0),(13,"I am 16 years old",1),(14,"tengo 15 años",1)] {
+        let session=pending(&mut db,k,SINK,0).await;
+        let (checked,_)=verify(&mut db,k,Some(words),0).await.expect("age stop");
+        assert!(matches!(checked,Checked::Stopped(UNDER_18_TEMPLATE,_)));
+        assert_eq!(count(&mut db,SESSION,session).await,remaining);
+        assert_eq!(count(&mut db,CONSENT,session).await,0);
+        assert_eq!(count(&mut db,"SELECT count(*) FROM intake.conversation WHERE first_inbox_id=$1",first_id(k)).await,0);
+        assert_eq!(outbox(&mut db).await,base);
+    }
+    let (_,shown)=open(&mut db,15,"my 15-year-old broke the door",0).await;
+    assert_eq!(templates(&shown),[ZIP_QUESTION_TEMPLATE]);
+}
+/// A failed description write rolls back the opening; the same code can retry.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_failure_after_the_open_leaves_no_request_and_the_retry_replays(mut db: Db) {
+    setup(&mut db,&PLUMBERS).await;
+    let session=pending(&mut db,16,SINK,0).await;
+    let base=outbox(&mut db).await;
+    sqlx::query("RESET ROLE").execute(&mut *db).await.expect("owner");
+    sqlx::query("ALTER TABLE quotes.job_description ADD CONSTRAINT t864_fail CHECK (false) NOT VALID").execute(&mut *db).await.expect("fault");
+    set_app_role(&mut db).await.expect("app");
+    assert!(verify(&mut db,16,Some(SINK),0).await.is_err());
+    assert_eq!(count(&mut db,"SELECT count(*) FROM intake.web_chat_session WHERE id=$1 AND conversation_id IS NULL",session).await,1);
+    assert_eq!(count(&mut db,"SELECT count(*) FROM intake.conversation WHERE first_inbox_id=$1",first_id(16)).await,0);
+    assert_eq!(outbox(&mut db).await,base);
+    assert_eq!(count(&mut db,CONSENT,session).await,0);
+    sqlx::query("RESET ROLE").execute(&mut *db).await.expect("owner");
+    sqlx::query("ALTER TABLE quotes.job_description DROP CONSTRAINT t864_fail").execute(&mut *db).await.expect("unfault");
+    set_app_role(&mut db).await.expect("app");
+    let (checked,shown)=verify(&mut db,16,Some(SINK),1).await.expect("retry");
+    let Checked::Verified(id,_)=checked else {panic!("not verified")};
+    assert_eq!(templates(&shown),[ZIP_QUESTION_TEMPLATE]);
+    assert_eq!(count(&mut db,KEPT,id).await,1);
+    assert_eq!(count(&mut db,CONSENT,session).await,1);
+    assert_eq!(outbox(&mut db).await,base+1);
+}
+/// A new browser attached to an existing request must not replay a second description.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn the_attach_path_replays_nothing(mut db: Db) {
+    setup(&mut db,&PLUMBERS).await;
+    let (x,_)=open(&mut db,17,SINK,0).await;
+    let base=outbox(&mut db).await;
+    let session=start_chat(&mut db,&key(18),None,at(4)).await.expect("new session");
+    let first=ChatIn {message_id:first_id(18),words:"my roof leaks",received_at:at(5)};
+    chat_message(&mut db,&secret(),&key(18),&first,Settings::default()).await.expect("first");
+    let number=SecretString::from(phone(17));
+    send_code(&mut db,(&vault(),&FakeVerify),&key(18),&number,at(6)).await.expect("send");
+    let raw=SecretString::from("my roof leaks".to_owned());
+    let settings=ChatSettings{language:Language::En,settings:Settings::default(),ip:None};
+    let (checked,shown)=check_code_replay(&mut db,(&secret(),&vault(),&FakeVerify),&key(18),(&number,RIGHT,Some(&raw)),(settings,at(7))).await.expect("attach");
+    assert!(matches!(checked,Checked::Verified(id,_) if id==x.request));
+    assert!(shown.is_empty());
+    assert_eq!(count(&mut db,SESSION,session).await,1);
+    assert_eq!(count(&mut db,CONSENT,session).await,0);
+    assert_eq!(count(&mut db,"SELECT count(*) FROM quotes.job_description WHERE message_id=$1",first_id(18)).await,0);
+    assert_eq!(outbox(&mut db).await,base);
+}
+/// Empty normalized replay asks for a description rather than opening a job from stale words.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_missing_empty_or_over_cap_said_gets_one_description_request(mut db: Db) {
+    setup(&mut db,&PLUMBERS).await;
+    let long = "a".repeat(2001);
+    for (k, raw) in [(19, Some("")), (21, None), (22, Some(long.as_str()))] {
+    let session=pending(&mut db,k,SINK,0).await;
+    let base=outbox(&mut db).await;
+    let (checked,shown)=verify(&mut db,k,raw,0).await.expect("missing description");
+    let Checked::Verified(id,_)=checked else {panic!("not verified")};
+    assert_eq!(templates(&shown),[WEB_DESCRIBE_AGAIN_TEMPLATE]);
+    assert_eq!(count(&mut db,KEPT,id).await,0);
+    assert_eq!(count(&mut db,SESSION,session).await,1);
+    assert_eq!(count(&mut db,CONSENT,session).await,1);
+    assert_eq!(outbox(&mut db).await,base+1);
+    }
+    // Raw posted line boundary is covered by site unit tests.
+}
+
+/// Already verified must not inspect forged replay or change consent/persistence.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn already_verified_ignores_forged_replay(mut db: Db) {
+    setup(&mut db,&PLUMBERS).await;
+    let (x,_)=open(&mut db,23,SINK,0).await;
+    let base=outbox(&mut db).await;
+    let before=count(&mut db,ANSWERS,x.request).await;
+    let (done,shown)=verify(&mut db,23,Some("I am 12 years old"),1).await.expect("already verified");
+    assert!(matches!(done,Checked::Verified(id,_) if id==x.request));
+    assert!(shown.is_empty());
+    assert_eq!(count(&mut db,SESSION,x.session).await,1);
+    assert_eq!(count(&mut db,CONSENT,x.session).await,1);
+    assert_eq!(count(&mut db,KEPT,x.request).await,1);
+    assert_eq!(count(&mut db,ANSWERS,x.request).await,before);
+    assert_eq!(outbox(&mut db).await,base);
+}
