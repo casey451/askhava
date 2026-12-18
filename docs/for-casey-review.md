@@ -3947,3 +3947,9 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## A second beeping-alarm question is now heard (D-7405, December 18)
+
+- Before: if a homeowner texted that her alarm was beeping, answered "1" (a chirp), and later in the same request texted that it was beeping again, Laftly asked the chirp-or-alarm question a second time but ignored her answer. A "2" (an alarm that keeps going off) got no safety text and did not hold the cards.
+- Now: her reply after the newest question is its answer, so "2" sends the 911 safety text and holds the cards until she replies SAFE. A reply with no new question in front of it is still not read as an answer.
+- Claude decided this as a bug fix (the rule already says every beeping-alarm message gets the question); nothing for you to do.

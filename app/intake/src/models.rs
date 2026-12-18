@@ -662,6 +662,13 @@ pub(crate) async fn latest_answer_time(
     .map_err(|_| IntakeError::Database)
 }
 
+/// Whether a question that can be asked more than once in one request is open: it was asked, and
+/// its newest ask (`asked`) is later than its newest stored answer (`answered`), so an answer to
+/// an earlier ask never closes a later one (INT-027, INT-037, D-7405).
+pub(crate) fn asked_since_answer(asked: Option<Timestamp>, answered: Option<Timestamp>) -> bool {
+    asked.is_some_and(|asked| answered.is_none_or(|answered| asked > answered))
+}
+
 /// What the release of an emergency job waits on (INT-029): consent recorded, no 911 text still
 /// waiting for SAFE, the emergency choice, and the ZIP and area check (a property in a town).
 pub(crate) struct ReleaseState {

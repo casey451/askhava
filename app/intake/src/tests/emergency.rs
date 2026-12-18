@@ -623,6 +623,86 @@ async fn td_int_01_a_beeping_alarm_gets_the_question(mut db: Db) {
     assert_eq!(templates(&quiet), [CONSENT_TEMPLATE]);
 }
 
+/// TD-INT-01 (INT-037, D-361, D-7405, L-1901): a second beeping-alarm text in the same request asks
+/// the INT-037 question again, and the answer after that newest ask is heard: "2" sends the 911
+/// text and holds the cards, though the first ask's "1" is still stored.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_01_a_reasked_beep_question_hears_its_new_answer(mut db: Db) {
+    let contact = Uuid::from_u128(0x3a2);
+    let asked = send(&mut db, contact, 0, "smoke detector beeping").await;
+    let id = asked.conversation.expect("request");
+    let one = send(&mut db, contact, 1, "1").await;
+    assert_eq!(one.screened, Screened::Clear);
+    let again = send(&mut db, contact, 5, "now the CO detector is beeping").await;
+    assert_eq!(again.screened, Screened::BeepAsked);
+    assert!(templates(&again).contains(&BEEP_TEMPLATE));
+    let two = send(&mut db, contact, 6, "2").await;
+    assert_eq!(two.screened, Screened::Matched(Hazard::CoAlarm));
+    assert_eq!(templates(&two), [SAFETY_TEMPLATE]);
+    assert!(safe_hold(&mut db, id).await.expect("hold"));
+}
+
+/// TD-INT-01 (INT-037, D-7405, L-1901), class guard: whatever the order of asks and answers in one
+/// request, only the first reply after the newest ask is its answer. Each row is a run of replies
+/// (`?` a beeping-alarm text that asks) and the `Screened` of its last reply.
+const BEEP_RUNS: &[(&[&str], Screened)] = &[
+    (&["?", "2"], Screened::Matched(Hazard::CoAlarm)),
+    (&["?", "1"], Screened::Clear),
+    (&["?", "1", "2"], Screened::Clear),
+    (&["?", "1", "?", "2"], Screened::Matched(Hazard::CoAlarm)),
+    (&["?", "1", "?", "1"], Screened::Clear),
+    (&["?", "1", "?", "1", "2"], Screened::Clear),
+    (&["?", "?", "2"], Screened::Matched(Hazard::CoAlarm)),
+    (
+        &["?", "1", "?", "1", "?", "2"],
+        Screened::Matched(Hazard::CoAlarm),
+    ),
+    (&["?", "1", "?", "2", "2"], Screened::Clear),
+    (
+        &["?", "1", "?", "it keeps going"],
+        Screened::Matched(Hazard::CoAlarm),
+    ),
+];
+
+/// TD-INT-01 (INT-027, INT-037, D-7405, L-1901), class guard: the one open-question rule that
+/// both re-askable ask-and-answer questions (the INT-037 question and the INT-027 name-and-address
+/// question) use. Open only when asked and the newest ask is later than the newest answer.
+#[test]
+fn td_int_01_a_question_is_open_only_after_its_newest_ask() {
+    let at = |minute: i64| Some(az("22:40") + SignedDuration::from_mins(minute));
+    let rows = [
+        (None, None, false),
+        (None, at(1), false),
+        (at(0), None, true),
+        (at(0), at(1), false),
+        (at(2), at(1), true),
+        (at(1), at(1), false),
+    ];
+    for (asked, answered, open) in rows {
+        let got = crate::models::asked_since_answer(asked, answered);
+        assert_eq!(got, open, "asked {asked:?}, answered {answered:?}");
+    }
+}
+
+/// TD-INT-01 (INT-037, D-7405, L-1901): sweeps [`BEEP_RUNS`], each in its own request.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_01_every_beep_ask_is_answered_by_the_next_reply(mut db: Db) {
+    for (n, (run, want)) in BEEP_RUNS.iter().enumerate() {
+        let contact = Uuid::from_u128(0x3b00 + n as u128 * 0x10);
+        let mut last = None;
+        for (minute, said) in run.iter().enumerate() {
+            let words = if *said == "?" {
+                "smoke alarm beeping"
+            } else {
+                said
+            };
+            let minute = n as i64 * 100 + minute as i64;
+            last = Some(send(&mut db, contact, minute, words).await.screened);
+        }
+        assert_eq!(last, Some(*want), "run {run:?}");
+    }
+}
+
 /// TD-INT-01, TD-INT-10 (INT-004, INT-005, D-982): while the hold is on, another match sends no
 /// second 911 text; "we're safe outside but still smell gas" keeps the hold and sends nothing;
 /// a later plain SAFE ends it.
