@@ -771,6 +771,8 @@ async fn refund_ended(
 /// The [`REFUND_CHECK_KIND`] handler (FEE-026, D-1753, JOB-006): asks Stripe about a refund still
 /// `pending` and moves it on by Stripe's answer; while Stripe still holds it pending, or cannot be
 /// read, the next check is queued [`REFUND_CHECK_EVERY`] on. A refund no longer pending is left alone.
+/// No pooled connection is held across the Stripe read or while a step takes its own (D-2349,
+/// D-3041; L-0743).
 ///
 /// # Errors
 /// A fixed sentence when the payload is malformed or the database fails.
@@ -785,10 +787,9 @@ pub async fn run_refund_check(
         .ok_or(HandlerError("refund check task is malformed"))?;
     let failed = HandlerError("refund check could not be recorded");
     let mut conn = pool.acquire().await.map_err(|_| failed)?;
-    let row = refund_row(&mut conn, refund, RefundStatus::is_pending)
-        .await
-        .map_err(|_| failed)?;
-    let Some((_, _, charged)) = row else {
+    let row = refund_row(&mut conn, refund, RefundStatus::is_pending).await;
+    drop(conn);
+    let Some((_, _, charged)) = row.map_err(|_| failed)? else {
         return Ok(());
     };
     let answer = stripe.fetch_refund(refund).await;
@@ -800,6 +801,7 @@ pub async fn run_refund_check(
         _ => Ok(false),
     };
     if !moved.map_err(|_| failed)? {
+        let mut conn = pool.acquire().await.map_err(|_| failed)?;
         queue_check(&mut conn, refund, now + REFUND_CHECK_EVERY)
             .await
             .map_err(|_| failed)?;

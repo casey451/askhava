@@ -164,3 +164,4 @@
 - [-] (task 330) T330 registered `place_safety_call` in `server`'s worker (`register_safety_call`, D-3464); the call reads the stored safety switch T407 added (D-1708, D-3134).
 - [-] (task 077) T077 added PIN routing and the paid-business read-back (D-1684 to D-1688).
 - [-] (task 079) T079 added closing lines, the staff-phone approval gate, the LINK request and the Ask Hava number's greeting (D-1694 to D-1698).
+- [CALL-019 OPS-028 AVAIL-01] (fix) Hermes L-1465, L-1475: `place_safety_call` and `bridge_owner` take the pool; the gate, phone and claim (or the phone read) run on one connection given back before the dial, and the audit row takes another (D-2349, D-3041). Test: `tests/integration/tests/voice_calls.rs::a_safety_call_holds_no_connection_across_the_dial`.

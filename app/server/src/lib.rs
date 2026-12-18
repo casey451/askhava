@@ -2243,6 +2243,7 @@ async fn run_safety_call(
     ))?;
     let mut db = pool.acquire().await.map_err(|_| SAFETY_FAILED)?;
     let switch = safety_switch(&mut db).await.map_err(|_| SAFETY_FAILED)?;
+    drop(db);
     let p = &*parts;
     let (true, Some(main)) = (switch.is_on(), &p.main) else {
         return Ok(());
@@ -2263,7 +2264,7 @@ async fn run_safety_call(
         secret: &p.secret,
         public_base,
     };
-    place_safety_call(&mut db, vault, &dialer, &call, p.clock.now())
+    place_safety_call(&pool, vault, &dialer, &call, p.clock.now())
         .await
         .map(|_| ())
         .map_err(|_| SAFETY_FAILED)
@@ -2411,8 +2412,9 @@ async fn run_owner_bridge(
     let mut db = pool.acquire().await.map_err(|_| OWNER_CALL_FAILED)?;
     let facts = askhava_calls::api::alert_facts(&mut db, alert).await;
     let (_, contact) = facts.ok().flatten().ok_or(OWNER_CALL_FAILED)?;
+    drop(db);
     let ids = (alert, press, contact.ok_or(OWNER_CALL_FAILED)?);
-    askhava_calls::api::bridge_owner(&mut db, vault, &dialer, ids, &words.body)
+    askhava_calls::api::bridge_owner(&pool, vault, &dialer, ids, &words.body)
         .await
         .map(drop)
         .map_err(|_| OWNER_CALL_FAILED)
