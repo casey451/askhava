@@ -3970,3 +3970,8 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Before: if a homeowner texted that her alarm was beeping, answered "1" (a chirp), and later in the same request texted that it was beeping again, Laftly asked the chirp-or-alarm question a second time but ignored her answer. A "2" (an alarm that keeps going off) got no safety text and did not hold the cards.
 - Now: her reply after the newest question is its answer, so "2" sends the 911 safety text and holds the cards until she replies SAFE. A reply with no new question in front of it is still not read as an answer.
 - Claude decided this as a bug fix (the rule already says every beeping-alarm message gets the question); nothing for you to do.
+## The nightly audit check now notices a deleted newest record (D-7404, December 18)
+
+- The security review found that the nightly check of the audit trail only looked at the records still in the database. Someone with full database access could delete the newest record (or the last few), and the check still passed, even though the outside copy of that record was still in storage.
+- The check now also looks in storage for copies that have no matching record, both in the gaps between records and just past the newest one. A copy with no record raises the same High alert as any other break. Normal gaps from cancelled saves have no copy, so they still pass.
+- Still open: it looks 64 numbers past the newest record. A full list of stored copies, which would also catch a larger deleted run, needs the separate read key that comes with the Phase 2 storage setup.
