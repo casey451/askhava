@@ -1,18 +1,18 @@
 # Ask Hava build status
 
-Updated 2026-12-18T15:36:35Z by runner 6e0db290c0c4 (actions).
+Updated 2026-12-18T18:23:02Z by runner 88de336aeac7 (actions).
 
-**Idle since 12:54Z; 895 of 999 done; week 26% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Building: T299 in progress since 18:22Z; 895 of 999 done; week 26% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 895 of 999 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 12:54Z (no task in progress)
-- **Week:** 26% used, 8.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:36Z, 0 min before this update
+- **Lane:** lane 1: T299 claimed 18:22Z, lease until 21:22Z
+- **Week:** 26% used, 142.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
+- **Last run:** 15:36Z, 2 h 46 min before this update
 - **Keeper:** last ran 15:36Z, next wake 21:16Z
+- **WARNING:** no runner cycle logged for over 90 minutes before this update
 
 ## Needs attention
-- CLAIMS STOPPED: nightly red on 19d9bdc45074, failures_since_green 3; no stage passed its exit test
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
@@ -27,36 +27,36 @@ Updated 2026-12-18T15:36:35Z by runner 6e0db290c0c4 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 0 of 736 (0.0%) · partial 731 · unstarted 5
+**Requirements verified:** 493 of 736 (67.0%) · partial 238 · unstarted 5
 **Tasks merged (throughput only):** 895 of 999
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 0 | 35 | 0 | 35 |
-| ai | 0 | 28 | 1 | 29 |
-| businesses | 0 | 57 | 1 | 58 |
-| calls | 0 | 25 | 0 | 25 |
-| consent | 0 | 35 | 0 | 35 |
-| fees | 0 | 52 | 0 | 52 |
-| intake | 0 | 44 | 0 | 44 |
-| job-cards | 0 | 24 | 0 | 24 |
-| licensing | 0 | 48 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 0 | 45 | 0 | 45 |
-| ops-recovery | 0 | 53 | 1 | 54 |
-| privacy | 0 | 31 | 0 | 31 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 0 | 56 | 0 | 56 |
-| recurring | 0 | 11 | 0 | 11 |
-| security | 0 | 53 | 2 | 55 |
-| terms | 0 | 35 | 0 | 35 |
-| website | 0 | 30 | 0 | 30 |
-| wording | 0 | 32 | 0 | 32 |
+| accessibility | 32 | 3 | 0 | 35 |
+| ai | 15 | 13 | 1 | 29 |
+| businesses | 41 | 16 | 1 | 58 |
+| calls | 19 | 6 | 0 | 25 |
+| consent | 28 | 7 | 0 | 35 |
+| fees | 23 | 29 | 0 | 52 |
+| intake | 23 | 21 | 0 | 44 |
+| job-cards | 17 | 7 | 0 | 24 |
+| licensing | 25 | 23 | 0 | 48 |
+| lifecycle | 27 | 1 | 0 | 28 |
+| messaging | 32 | 13 | 0 | 45 |
+| ops-recovery | 32 | 21 | 1 | 54 |
+| privacy | 10 | 21 | 0 | 31 |
+| quiet-hours | 5 | 4 | 0 | 9 |
+| quotes-pick | 32 | 24 | 0 | 56 |
+| recurring | 10 | 1 | 0 | 11 |
+| security | 27 | 26 | 2 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 30 | 0 | 0 | 30 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-16T11:30:12Z (week)): week: 186.0M used, 8.0M left, resets 2026-12-17T17:00:00Z; projected finish 2026-12-30T20:38:10Z.
+- Pacing (session_reading 2026-12-18T15:36:04Z (week)): week: 52.0M used, 142.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-01T21:45:47Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -71,7 +71,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T299 (lease until 2026-12-18T21:22:21Z)
 
 ## Last usage reading
 - {"task": "T1018", "at": "2026-12-16T12:38:52Z", "input_tokens": 71, "output_tokens": 22424, "cache_read_input_tokens": 1467228, "cache_creation_input_tokens": 81763}
