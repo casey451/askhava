@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-18T22:41:12Z by runner 167ca3677908 (actions).
+Updated 2026-12-18T22:42:04Z by runner 167ca3677908 (actions).
 
-**Building: T1019 in progress since 21:31Z; 895 of 1001 done; week 37% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 22:41Z; 895 of 1001 done; week 37% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 895 of 1001 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1019 claimed 21:31Z, lease until 01:36Z
+- **Lane:** idle since 22:41Z (no task in progress)
 - **Week:** 37% used, 122.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:37Z, 3 min before this update
+- **Last run:** 22:37Z, 4 min before this update
 - **Keeper:** last ran 22:26Z, next wake 00:57Z
 
 ## Needs attention
@@ -22,6 +22,7 @@ Updated 2026-12-18T22:41:12Z by runner 167ca3677908 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1019 | runner (harness): Hermes intake checks, signer file, switch  | MERGE_PENDING | 1 | 70 min | 22:41Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 7 | 10 min | 21:18Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 6 | 2 min | 18:24Z |  |
 
@@ -74,7 +75,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1019 (lease until 2026-12-19T01:36:55Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T299", "at": "2026-12-18T21:18:13Z", "cache_read_input_tokens": 492398, "output_tokens": 6587, "cache_creation_input_tokens": 53964, "input_tokens": 37}
+- {"task": "T1019", "at": "2026-12-18T22:41:11Z", "cache_read_input_tokens": 5000130, "input_tokens": 131, "output_tokens": 64940, "cache_creation_input_tokens": 169474}
