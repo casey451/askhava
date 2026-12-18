@@ -19,8 +19,8 @@
 //! on the raw `Body` first and only its verdict is passed on, D-6192 TR-01; a homeowner's read that
 //! failed on a vault value other than a database or audit error falls back to the empty-context
 //! read for this and the HELP step and then stops before `intake`, D-2088),
-//! `messaging::api::reply_to_help` (HELP, INFO, AYUDA: the reply is queued, also to a listed
-//! number, and nothing else runs; any other text from a listed number stops here, CON-016), then,
+//! `messaging::api::reply_to_help` (HELP, INFO, AYUDA: the reply is queued, never to a listed
+//! number, T803, and nothing else runs; any other text from a listed number stops here, CON-016), then,
 //! for a number that is not a linked business phone, `intake::api::receive_raw_reply` (TXT-031,
 //! INT-019, D-999) with the raw `Body` as a `SecretString` and the vault, so her answer to the open
 //! name-and-address question goes onto her own contact and is never 911-screened when
@@ -68,6 +68,9 @@
 //! best-effort and never refused ([`count_emergency`], D-3613); a retry's run ([`rerun`]) does not
 //! count it.
 //!
+//! T299 (AI-029, D-2065): after a text's delivery committed, [`text_turn`] runs its handed-off AI
+//! step over the router's one AI client (an `Extension`, not a [`Webhooks`] field; none: AI-off).
+//!
 //! T675 (INT-044, SEC-041, D-4360, D-5251): a homeowner text with media (`NumMedia`,
 //! `MediaUrl<n>`) keeps only the media SIDs of URLs that are exactly Twilio media URLs of its own
 //! message ([`media`]; any other is refused and never fetched), marks itself a picture text of
@@ -90,10 +93,11 @@ use askhava_intake::api::rules::{
 };
 use askhava_intake::api::{
     Admission, Handled, IntakeError, LimitError, MAX_PICTURES, RawReply, Reply, SafetyCallAsk,
-    TextIn, admit_new_request, answer_opted_out_pick, business_help, count_emergency_request,
-    enqueue_safety_call, hides_as_address, list_ask, name_address_open, note_help,
-    note_picture_text, on_opt_out, open_request_jobs, pause_on_repeat_cancel, queue_picture_text,
-    receive_raw_reply, restart_after_start,
+    SharedAi, TextIn, admit_new_request, answer_opted_out_pick, business_help,
+    count_emergency_request, enqueue_safety_call, handing_off, hides_as_address, list_ask,
+    name_address_open, note_help, note_picture_text, on_opt_out, open_request_jobs,
+    pause_on_repeat_cancel, queue_picture_text, receive_raw_reply, restart_after_start,
+    run_ai_turn,
 };
 use askhava_messaging::api::{
     APP_OPT_OUT_WORDS, Detected, EmergencyFacts, FollowUp, HelpSettings, InboundText, InboxError,
@@ -113,11 +117,11 @@ use askhava_privacy::api::{
     ScrubbedText, Vault, VaultError, find_by_phone, read_inbound, read_inbound_for, store_contact,
 };
 use askhava_quotes::api::{QuotesError, quoted_prices};
-use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::routing::post;
+use axum::{Extension, Router};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::json;
@@ -162,12 +166,8 @@ pub struct Webhooks {
     pub id_secret: SecretString,
     /// The vault: phone lookups and the sender directory (PRIV-002).
     pub vault: Vault,
-    /// The environment the route runs in (`core::api::Settings::environment`), for the AI gate
-    /// T299 wires (D-2065, D-2206).
-    #[allow(
-        dead_code,
-        reason = "T299's AI gate reads it; the test crates that compile this file by #[path] do not (D-3086)"
-    )]
+    /// The environment the route runs in (`core::api::Settings::environment`): the AI turn's
+    /// AI-008 gate (D-2065, D-2206).
     pub environment: Environment,
     /// The owner settings `intake` reads (TXT-039, CALL-019).
     pub intake: IntakeSettings,
@@ -199,7 +199,7 @@ impl Webhooks {
 pub struct Fields<'a> {
     /// The sender's number.
     pub from: Option<&'a str>,
-    /// The Ask Hava number she texted.
+    /// The Laftly number she texted.
     pub to: Option<&'a str>,
     /// The raw body; read once by the scrubbing reader and never kept (D-801).
     pub body: &'a str,
@@ -269,12 +269,13 @@ enum After {
 
 async fn inbound(
     State(h): State<Arc<Webhooks>>,
+    ai: Option<Extension<SharedAi>>,
     uri: Uri,
     head: HeaderMap,
     body: Bytes,
 ) -> StatusCode {
     match verified(&h, &uri, &head, &body) {
-        Ok(hook) => answer(in_transaction(&h, &hook, Kind::Text).await),
+        Ok(hook) => answer(text_turn(&h, &hook, ai.map(|Extension(ai)| ai)).await),
         Err(code) => code,
     }
 }
@@ -972,8 +973,8 @@ async fn list_names(db: &mut PgConnection, jobs: &[Uuid]) -> Step<Vec<(Uuid, Str
 }
 
 /// The opt-out check, then the HELP reply (CON-008, CON-013, CON-016, CON-018): an opt-out ends
-/// the text; a listed number's text ends after the HELP reply, which reaches it too (D-131); a
-/// HELP text ends after its reply. `to` is the Ask Hava number Twilio delivered to; the HELP
+/// the text; a listed number's text ends with no HELP reply (T803, D-5280); a
+/// HELP text ends after its reply. `to` is the Laftly number Twilio delivered to; the HELP
 /// settings are built from it only for a HELP, INFO or AYUDA text (`keyword`), so a bad `To`
 /// never stops any other text (D-1311). A text that carries on answers whether it was the
 /// provider's START that just took the number off the list (`Outcome::Resubscribed`, D-3087).
@@ -1389,4 +1390,27 @@ fn variant(e: &impl std::fmt::Debug) -> String {
     text.chars()
         .take_while(char::is_ascii_alphanumeric)
         .collect()
+}
+
+/// AI-029, AI-023, AI-008, INT-021 (T299, D-2065): an inbound text's delivery with the AI step
+/// handed off (`intake::api::handing_off`), then, once the transaction committed, the AI turn
+/// (`intake::api::run_ai_turn`) off it, over the process's one AI client from the router's
+/// `Extension` (none: the AI-off path, no request made) and the route's environment. No
+/// connection is held while the AI answers; a failed turn is logged (no value) and left to its
+/// queued backstop.
+async fn text_turn(h: &Webhooks, hook: &VerifiedWebhook, ai: Option<SharedAi>) -> Step<()> {
+    let (done, hand) = handing_off(in_transaction(h, hook, Kind::Text)).await;
+    if let Some(hand) = hand.filter(|_| !matches!(done, Err(Halt::Database))) {
+        let ai = (ai.as_deref(), h.environment);
+        if run_ai_turn(&h.pool, &h.id_secret, ai, hand, h.intake)
+            .await
+            .is_err()
+        {
+            tracing::warn!(
+                step = "ai_turn",
+                "the AI turn failed; its backstop takes the step"
+            );
+        }
+    }
+    done
 }

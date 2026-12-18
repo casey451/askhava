@@ -39,6 +39,7 @@ use tower_http::trace::TraceLayer;
 pub mod account_directory;
 pub mod action_links;
 pub mod address_changes;
+pub mod ai_client;
 pub mod business_contacts;
 pub mod business_guarded_changes;
 pub mod business_leave_routes;
@@ -1242,6 +1243,7 @@ where
         &clock,
     );
     register_card_timers(&mut registry, &stream.id_secret, &clock);
+    askhava_intake::api::register_ai_turn(&mut registry, &stream.id_secret);
     offdb_stream::register(&mut registry, stream);
     registry.register(askhava_jobs::api::TIMER_KIND, askhava_jobs::api::run_timer);
     registry.register(

@@ -1,0 +1,417 @@
+//! The AI turn of a homeowner's text (AI-029, AI-023, AI-028, AI-008, INT-021; T299, D-2065).
+//!
+//! The dispatcher (`order_dispatch`) runs inside the webhook's transaction, so it never awaits the
+//! AI. The inbound route wraps its transaction in [`handing_off`]; when a text reaches the step
+//! that reads the request (step 5's trade answer, the only step that makes an AI call as the
+//! code stands), [`hand_off`] writes an `ai_turn.<inbox>` marker (`waiting`), holds her scrubbed
+//! words under the inbox ID (`quotes.job_description`, purged at every turn, taken or not) and queues one
+//! [`AI_TURN_KIND`] backstop task for [`BACKSTOP_AFTER`] later, all in that transaction, and sends
+//! nothing. After the commit the route runs [`run_ai_turn`]: the reading through
+//! `service::read_message` (no connection held while the AI answers, AI-029; no call before the
+//! consent text and the area check, AI-028; the AI-008 switch, the AI-021 cap and the AI-023
+//! budget inside it), then, in a new transaction, `order_dispatch::ai_answer` takes the step: the
+//! reading's trade when it came back current, else the keyword reading (the AI-off path at once,
+//! INT-021). A process stopped between the commit and the turn loses nothing: the backstop
+//! ([`run_ai_turn_at`]) runs the AI-off path, since the 3-second reply budget is long gone when it
+//! runs. The marker is claimed once (`taken`) under the homeowner lock, so the route and the
+//! backstop never both send; a newer hand-off in the same request supersedes an older one.
+//! While a 911 text waits for SAFE the turn and the backstop send nothing and leave the marker
+//! waiting (INT-005, D-7288); the SAFE path then claims it ([`claim_pending`]) and asks the trade
+//! question once, so a turn or backstop after it takes nothing.
+//! Outside [`handing_off`] (the retry's rerun, the intake tests, the web chat) nothing is handed
+//! off and the step runs on the AI-off path inline, as before.
+
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex};
+
+use askhava_ai::api::{AiConfig, Transport, open_trades};
+use askhava_core::api::{
+    Claimed, Environment, HandlerError, NewTask, Registry, enqueue as enqueue_task,
+};
+use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use askhava_quotes::api::{description, purge_job_text};
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use secrecy::SecretString;
+use serde_json::json;
+use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
+
+use crate::models::{self, IntakeError};
+use crate::order::keep_words;
+use crate::rules::{Inbound, Settings};
+use crate::service::{MessageCall, MessageReading, Queued, TextIn, read_message};
+
+/// The backstop task's kind: the AI turn of one handed-off text (AI-029, D-2065).
+pub const AI_TURN_KIND: &str = "intake.ai_turn";
+/// When the backstop runs after the text came: well past the AI-023 reply budget (at most 5
+/// seconds), so it always takes the AI-off path at once (INT-021).
+pub const BACKSTOP_AFTER: SignedDuration = SignedDuration::from_secs(30);
+/// The marker question prefix; the marker's choice is [`WAITING`], then [`TAKEN`] once claimed.
+const MARKER: &str = "ai_turn.";
+const WAITING: &str = "waiting";
+const TAKEN: &str = "taken";
+const BAD_PAYLOAD: &str = "bad intake AI turn payload";
+const FAILED: &str = "the intake AI turn failed";
+
+/// The future one AI reading returns.
+pub type ReadingFuture<'a> =
+    Pin<Box<dyn Future<Output = Result<MessageReading, IntakeError>> + Send + 'a>>;
+
+/// The AI client a process builds once at start-up and shares by reference (AI-021, AI-023,
+/// AI-024, D-2065): one reading of one message through `service::read_message`.
+pub trait AiReader: Send + Sync {
+    /// Reads `msg` in `environment` (the AI-008 gate), holding no connection while the AI answers.
+    fn read<'a>(
+        &'a self,
+        pool: &'a PgPool,
+        environment: Environment,
+        msg: &'a MessageCall<'a>,
+    ) -> ReadingFuture<'a>;
+}
+
+/// An [`AiReader`] over one transport and its settings (AI-023, AI-024).
+#[derive(Debug)]
+pub struct TurnClient<T> {
+    transport: T,
+    config: AiConfig,
+}
+
+impl<T> TurnClient<T> {
+    /// The client over `transport` with `config` (the reply budget, model and daily cap).
+    pub fn new(transport: T, config: AiConfig) -> Self {
+        Self { transport, config }
+    }
+}
+
+impl<T: Transport + Send + Sync> AiReader for TurnClient<T> {
+    fn read<'a>(
+        &'a self,
+        pool: &'a PgPool,
+        environment: Environment,
+        msg: &'a MessageCall<'a>,
+    ) -> ReadingFuture<'a> {
+        Box::pin(read_message(
+            pool,
+            (&self.transport, &self.config, environment),
+            msg,
+        ))
+    }
+}
+
+/// The shared client handle (one per process).
+pub type SharedAi = Arc<dyn AiReader>;
+
+/// One handed-off text: its request, inbox row, sender and arrival (IDs and a time only).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HandOff {
+    conversation: Uuid,
+    message: Uuid,
+    contact: Uuid,
+    received_at: Timestamp,
+}
+
+impl HandOff {
+    fn payload(&self) -> serde_json::Value {
+        json!({
+            "conversation": self.conversation,
+            "message": self.message,
+            "contact": self.contact,
+            "received_at": self.received_at.to_string(),
+        })
+    }
+
+    fn parse(payload: &serde_json::Value) -> Option<Self> {
+        let id = |k: &str| payload[k].as_str().and_then(|v| Uuid::parse_str(v).ok());
+        Some(Self {
+            conversation: id("conversation")?,
+            message: id("message")?,
+            contact: id("contact")?,
+            received_at: payload["received_at"].as_str()?.parse().ok()?,
+        })
+    }
+}
+
+/// What the current task is doing with the AI step.
+enum Turn {
+    /// The webhook's transaction: hand the step off, keeping the hand-off here.
+    Hand(Mutex<Option<HandOff>>),
+    /// The turn applying a reading: the trade it read, `None` on the AI-off path.
+    Read(Option<String>),
+}
+
+tokio::task_local! {
+    static TURN: Turn;
+}
+
+/// Runs `work` (the webhook's transaction) with the AI step handed off rather than run inline
+/// (AI-029); returns its output and the text handed off, if one was.
+pub async fn handing_off<F: Future>(work: F) -> (F::Output, Option<HandOff>) {
+    TURN.scope(Turn::Hand(Mutex::new(None)), async {
+        let out = work.await;
+        let hand = TURN.with(|turn| match turn {
+            Turn::Hand(cell) => cell.lock().ok().and_then(|mut h| h.take()),
+            Turn::Read(_) => None,
+        });
+        (out, hand)
+    })
+    .await
+}
+
+/// The trade the AI read for the step being applied, if any (AI-010).
+pub(crate) fn read_trade() -> Option<String> {
+    TURN.try_with(|turn| match turn {
+        Turn::Read(trade) => trade.clone(),
+        Turn::Hand(_) => None,
+    })
+    .ok()
+    .flatten()
+}
+
+fn marker(message: Uuid) -> String {
+    format!("{MARKER}{}", message.simple())
+}
+
+/// AI-029, PRIV-008, R11: inside [`handing_off`], hands `msg`'s reading step off as the module
+/// comment says and returns `true`; elsewhere returns `false` and writes nothing.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`] or `keep_words`'s error.
+pub(crate) async fn hand_off(
+    tx: &mut PgConnection,
+    msg: &TextIn<'_>,
+    conversation: Uuid,
+) -> Result<bool, IntakeError> {
+    if !TURN
+        .try_with(|t| matches!(t, Turn::Hand(_)))
+        .unwrap_or(false)
+    {
+        return Ok(false);
+    }
+    let (message, at) = (msg.inbox_id, msg.received_at);
+    models::insert_plain(tx, conversation, (&marker(message), WAITING), at).await?;
+    keep_words(
+        tx,
+        (conversation, message),
+        message,
+        (msg.inbound.words, at),
+    )
+    .await?;
+    let hand = HandOff {
+        conversation,
+        message,
+        contact: msg.contact,
+        received_at: at,
+    };
+    let mut task = NewTask::new(AI_TURN_KIND, hand.payload(), at + BACKSTOP_AFTER);
+    task.dedupe_key = Some(format!("{AI_TURN_KIND}:{}", message.simple()));
+    enqueue_task(tx, &task)
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    TURN.with(|turn| {
+        if let Turn::Hand(cell) = turn
+            && let Ok(mut slot) = cell.lock()
+        {
+            *slot = Some(hand);
+        }
+    });
+    Ok(true)
+}
+
+/// AI-029, JOB-006: claims `msg`'s hand-off once, under the homeowner lock the caller holds: only
+/// while its marker waits, is not taken and no newer hand-off in the request supersedes it.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub(crate) async fn claim(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    msg: &TextIn<'_>,
+) -> Result<bool, IntakeError> {
+    let key = marker(msg.inbox_id);
+    let free = sqlx::query_scalar!(
+        r#"SELECT (EXISTS (SELECT 1 FROM intake.intake_answer WHERE conversation_id = $1
+               AND question_id = $2 AND choice = $3)
+             AND NOT EXISTS (SELECT 1 FROM intake.intake_answer WHERE conversation_id = $1
+               AND question_id = $2 AND choice = $4)
+             AND NOT EXISTS (SELECT 1 FROM intake.intake_answer WHERE conversation_id = $1
+               AND question_id LIKE 'ai_turn.%' AND choice = $3 AND answered_at > $5))
+             AS "free!""#,
+        conversation,
+        key,
+        WAITING,
+        TAKEN,
+        msg.received_at.to_sqlx() as _
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    if free {
+        models::insert_plain(tx, conversation, (&key, TAKEN), msg.received_at).await?;
+    }
+    Ok(free)
+}
+
+/// AI-029, INT-005, JOB-006 (D-7288): claims every hand-off of `conversation` still pending (its
+/// marker waiting and not taken) at `at`, under the homeowner lock the caller holds, so a turn or
+/// backstop that runs later takes nothing; `true` when one was pending. The SAFE path calls it to
+/// ask the step a 911 hold kept pending, once.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub(crate) async fn claim_pending(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    at: Timestamp,
+) -> Result<bool, IntakeError> {
+    let claimed = sqlx::query!(
+        r#"INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at)
+           SELECT DISTINCT w.conversation_id, w.question_id, $3, $4::timestamptz
+             FROM intake.intake_answer w
+            WHERE w.conversation_id = $1 AND w.question_id LIKE 'ai_turn.%' AND w.choice = $2
+              AND NOT EXISTS (SELECT 1 FROM intake.intake_answer t
+                WHERE t.conversation_id = $1 AND t.question_id = w.question_id
+                  AND t.choice = $3)"#,
+        conversation,
+        WAITING,
+        TAKEN,
+        at.to_sqlx() as _
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    Ok(claimed.rows_affected() > 0)
+}
+
+/// Her held scrubbed words for the handed-off `message` (PRIV-008).
+async fn held_words(db: &mut PgConnection, message: Uuid) -> Result<String, IntakeError> {
+    let kept = description(db, message)
+        .await
+        .map_err(|_| IntakeError::Quotes)?;
+    Ok(kept.map(|d| d.text()).unwrap_or_default())
+}
+
+/// AI-004, AI-028, AI-029, AI-023: the reading of the handed-off text; its trade when it came
+/// back for a step still current, else `None` (the AI-off path, INT-021). The words and the open
+/// trades are read on one short connection, released before the AI is awaited.
+async fn read(
+    pool: &PgPool,
+    (ai, environment): (&dyn AiReader, Environment),
+    hand: &HandOff,
+) -> Result<Option<String>, IntakeError> {
+    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    let words = held_words(&mut db, hand.message).await?;
+    let open = open_trades(&mut db)
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    drop(db);
+    let common = CommonWords::default();
+    let known = Known {
+        common: &common,
+        vault_name: None,
+    };
+    let text = scrub(&words, &known, &mut NameMemory::default());
+    let call = MessageCall {
+        conversation: hand.conversation,
+        message: hand.message,
+        received_at: hand.received_at,
+        web_chat: None,
+        text: &text,
+        open: &open,
+    };
+    Ok(match ai.read(pool, environment, &call).await? {
+        MessageReading::Current(reading) => Some(reading.trade),
+        MessageReading::NotYet | MessageReading::AiOff(_) | MessageReading::Discarded => None,
+    })
+}
+
+/// INT-043, INT-021, R11: takes the handed-off step in one transaction with `trade` (the AI's, or
+/// `None` for the AI-off path) and purges the held words on every outcome (PRIV-008, D-7274): taken,
+/// superseded, already taken, held by a 911 hold or refused; a later backstop then reads no words.
+async fn apply(
+    pool: &PgPool,
+    secret: &SecretString,
+    hand: &HandOff,
+    (trade, settings): (Option<String>, Settings),
+) -> Result<Vec<Queued>, IntakeError> {
+    let mut tx = pool.begin().await.map_err(|_| IntakeError::Database)?;
+    let words = held_words(&mut tx, hand.message).await?;
+    let msg = TextIn {
+        inbox_id: hand.message,
+        contact: hand.contact,
+        inbound: Inbound {
+            words: &words,
+            opt_out: false,
+            help: false,
+            emergency: false,
+            ai_spanish: None,
+        },
+        received_at: hand.received_at,
+    };
+    let step = crate::order_dispatch::ai_answer(&mut tx, secret, &msg, hand.conversation, settings);
+    let texts = TURN.scope(Turn::Read(trade), step).await?;
+    purge_job_text(&mut tx, hand.message)
+        .await
+        .map_err(|_| IntakeError::Quotes)?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(texts.unwrap_or_default())
+}
+
+/// AI-029, AI-023, AI-028, AI-008, INT-021, INT-043 (D-2065): the AI turn of a handed-off text,
+/// run by the route after its transaction committed: the reading through `ai` (none: the AI-off
+/// path, no request made), then the step it leads to. Returns the texts queued.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`] or a step's error; the backstop then takes the step.
+pub async fn run_ai_turn(
+    pool: &PgPool,
+    secret: &SecretString,
+    (ai, environment): (Option<&dyn AiReader>, Environment),
+    hand: HandOff,
+    settings: Settings,
+) -> Result<Vec<Queued>, IntakeError> {
+    let trade = match ai {
+        Some(ai) => read(pool, (ai, environment), &hand).await?,
+        None => None,
+    };
+    apply(pool, secret, &hand, (trade, settings)).await
+}
+
+/// AI-029, INT-021, JOB-006 (D-2065): the [`AI_TURN_KIND`] backstop: the handed-off step on the
+/// AI-off path at once (its reply budget is spent), or nothing when the route or the SAFE path
+/// already took it or a 911 hold keeps it pending (INT-005, D-7288).
+///
+/// # Errors
+///
+/// A fixed [`HandlerError`] sentence on a bad payload or a failed step.
+pub async fn run_ai_turn_at(
+    pool: PgPool,
+    secret: SecretString,
+    task: Claimed,
+) -> Result<(), HandlerError> {
+    let hand = HandOff::parse(&task.payload).ok_or(HandlerError(BAD_PAYLOAD))?;
+    let mut db = pool.acquire().await.map_err(|_| HandlerError(FAILED))?;
+    let switch = askhava_messaging::api::spanish_switch(&mut db).await;
+    drop(db);
+    let settings = Settings {
+        spanish_conversations_on: switch.map_err(|_| HandlerError(FAILED))?.is_on(),
+        safety_call_on: false,
+    };
+    apply(&pool, &secret, &hand, (None, settings))
+        .await
+        .map(|_| ())
+        .map_err(|_| HandlerError(FAILED))
+}
+
+/// Registers the [`AI_TURN_KIND`] backstop (AI-029, D-2065).
+pub fn register_ai_turn(registry: &mut Registry, secret: &SecretString) {
+    let secret = secret.clone();
+    registry.register(AI_TURN_KIND, move |pool, task| {
+        run_ai_turn_at(pool, secret.clone(), task)
+    });
+}
