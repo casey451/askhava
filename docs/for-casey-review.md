@@ -3955,3 +3955,8 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Real addresses still work: "Testa 12 Sample Ave", "Testa 210 smoke tree" and a house number before Flame Tree or Burnt Store still don't set off the 911 text. A test now tries about 11,000 mixes of emergency words, numbers and street words and fails if any one of them skips the check.
 - What it costs: a reply like "Zelda 21 smoke tree" (a one- or two-digit house number and no street word) now gets a 911 text it didn't need; when she replies SAFE she is asked for her name and address again, as already happens for "Smoke Tree Ave" with no number.
 - Still open: a three-digit house number followed by a bare smoke word and nothing that marks a street ("Joe 400 smoke everywhere") still reads as an address, because it looks exactly like "Testa 210 smoke tree". Closing that would need a list of real street names, or would send needless 911 texts to real addresses. If you'd rather lean toward the extra 911 text there too, say so.
+## Emergency pick email now goes right away (D-7403, December 17)
+
+- Found in the security review (L-1477): when a homeowner picked a business on an EMERGENCY job, the business's first pick email was silently skipped, so it heard only from the 30-minute reminder and lost half its hour. That email now goes at once with "Accept by" 60 minutes later.
+- Also fixed: if the database hiccups at the moment a pick email is sent, the email is now tried again instead of being lost for good.
+- Nothing for you to do.

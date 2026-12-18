@@ -7,8 +7,8 @@ use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create};
 use askhava_core::api::{Claimed, Guarded, IdSecret, brand};
 use askhava_jobs::api::{JobStatus, job_number, move_to};
 use askhava_messaging::api::{
-    Line, Lines, MailboxKind, NoticeSender, NumberState, PickEmail, PickEmailAsk, SendChecks,
-    business_notice,
+    EmailError, Line, Lines, MailboxKind, NoticeSender, NumberState, PickEmail, PickEmailAsk,
+    SendChecks, business_notice,
 };
 use askhava_ops::api::Actor;
 use askhava_picks::api::{
@@ -133,8 +133,13 @@ impl SendChecks for NoChecks {
         false
     }
 
-    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
-        None
+    async fn accept_by(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Timestamp,
+    ) -> Result<Option<Timestamp>, EmailError> {
+        Ok(None)
     }
 
     /// A stand-in for the composition's pick-email hook (T994, D-6517): a fake Confirm link and

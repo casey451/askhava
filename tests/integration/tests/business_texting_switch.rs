@@ -18,8 +18,9 @@ use askhava_businesses::api::{
 use askhava_catalog::api::load_embedded;
 use askhava_core::api::{Claimed, IdSecret, ManualClock};
 use askhava_messaging::api::{
-    Audience, BUSINESS_NOTICE_KIND, BusinessEligibility, MailboxKind, NoticeSender, NoticeWorker,
-    SendChecks, SendingNumber, file_business_eligibility, run_business_notice, switch_on,
+    Audience, BUSINESS_NOTICE_KIND, BusinessEligibility, EmailError, MailboxKind, NoticeSender,
+    NoticeWorker, SendChecks, SendingNumber, file_business_eligibility, run_business_notice,
+    switch_on,
 };
 use askhava_ops::api::Actor;
 use askhava_portals::api::{CookieJar, PageLanguage, Realm, notice_line, start_session};
@@ -74,8 +75,13 @@ impl SendChecks for Gate {
         may_text(conn, business, phone).await.unwrap_or(false)
     }
 
-    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
-        None
+    async fn accept_by(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Timestamp,
+    ) -> Result<Option<Timestamp>, EmailError> {
+        Ok(None)
     }
 }
 
