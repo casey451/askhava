@@ -16,14 +16,16 @@ use askhava_messaging::api::{
     suppression_backlog,
 };
 use askhava_privacy::api::{
-    NewContact, PhotoSeal, Vault, clean, phone_digests, rotate_batch, rotate_business_batch,
+    NewContact, PhotoSeal, UpdateAddress, Vault, clean, keep_conversation_address, phone_digests,
+    read_conversation_for_pick_code, read_update_address, rotate_batch, rotate_business_batch,
     rotate_photos, rotation_backlog, store_contact, store_photo, store_staff_phone,
+    store_update_address,
 };
 use askhava_server::rotate_keys::{BatchStop, run, run_batches};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
-use secrecy::SecretString;
+use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -371,4 +373,107 @@ async fn the_real_batches_at_size_two_finish_within_their_caps(pool: PgPool) {
     };
     assert_eq!(run_batches(&mut conn, 2, optouts, batch).await, Ok(5));
     assert_eq!(self::backlog(&pool).await, (0, 0, 0, 0));
+}
+
+/// The values of the one column `v` that `sql` answers, in order, read through `query_to_xml` as
+/// `business_signup_review_links.rs` counts: `server` names no other schema in a query macro
+/// (SEC-029).
+async fn column(pool: &PgPool, sql: &str) -> Vec<String> {
+    sqlx::query_scalar!(
+        r#"SELECT coalesce((xpath('/table/row/v/text()', query_to_xml($1::text, false, false, '')))::text[], '{}') AS "v!""#,
+        sql
+    )
+    .fetch_one(pool)
+    .await
+    .expect("column")
+}
+
+/// The `VAULT_KEY` version of every sealed address in `privacy.conversation_email` and
+/// `privacy.update_email`, in that order.
+async fn email_versions(pool: &PgPool) -> Vec<i32> {
+    let sql = "SELECT privacy.sealed_version(email) AS v FROM privacy.conversation_email \
+               UNION ALL SELECT privacy.sealed_version(email) AS v FROM privacy.update_email";
+    let versions = column(pool, sql).await;
+    versions
+        .iter()
+        .map(|v| v.parse().expect("version"))
+        .collect()
+}
+
+/// PRIV-024 (L-1355): her conversation address and her update address, sealed under v1, are
+/// re-sealed under v2 by `rotate-keys` and open with v2 alone, so retiring v1 loses neither.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn the_rotation_moves_her_typed_addresses_to_the_new_key(pool: PgPool) {
+    let dir = Dir::new("emails");
+    let contact = seed(&pool, &dir.url(), &PHONES[..1]).await[0];
+    let (mut conn, v1) = (app(&pool).await, vault(&[1]));
+    let kept = keep_conversation_address(&mut conn, &v1, contact, "pat@example.com").await;
+    assert!(kept.expect("conversation address"));
+    let typed = UpdateAddress::parse("pat.update@example.com").expect("address");
+    let at: Timestamp = "2026-11-02T17:00:00Z".parse().expect("instant");
+    let stored = store_update_address(&mut conn, &v1, contact, &typed, at).await;
+    stored.expect("update address");
+    drop(conn);
+    assert_eq!(email_versions(&pool).await, [1, 1]);
+    let (done, out) = command(&pool, pairs(&[2, 1], Some(&dir.url())), &["rotate-keys"]).await;
+    assert_eq!(done, Ok(()), "{out}");
+    assert_eq!(email_versions(&pool).await, [2, 2], "both under v2");
+    assert_eq!(backlog(&pool).await, (0, 0, 0, 0));
+    let (mut conn, v2) = (app(&pool).await, vault(&[2]));
+    let chat = read_conversation_for_pick_code(&mut conn, &v2, contact).await;
+    let chat = chat.expect("read").expect("held").into_secret();
+    assert_eq!(chat.expose_secret(), "pat@example.com");
+    let update = read_update_address(&mut conn, &v2, contact).await;
+    let update = update.expect("read").expect("held").address;
+    assert_eq!(update.expose_secret(), "pat.update@example.com");
+}
+
+/// Every `bytea` column of schema `privacy` sealed under `VAULT_KEY`, each moved by a rotation
+/// batch (`rotate_batch`, `rotate_business_batch`) and counted by `rotation_backlog`.
+const ROTATED: [&str; 10] = [
+    "business_mailbox.address",
+    "contact.address",
+    "contact.email",
+    "contact.name",
+    "contact.onsite_contact",
+    "contact.phone",
+    "conversation_email.email",
+    "staff_phone.number",
+    "stated_name.name",
+    "update_email.email",
+];
+
+/// The `bytea` columns of schema `privacy` that hold no `VAULT_KEY` seal: keyed digests (rebuilt
+/// by the index rotation), a token hash and a salt.
+const NOT_SEALED: [&str; 5] = [
+    "business_mailbox_index.digest",
+    "contact_index.digest",
+    "photo_link.token_hash",
+    "stated_name.digest",
+    "update_email.confirm_salt",
+];
+
+/// PRIV-024 class guard (L-1355): every `bytea` column of schema `privacy` is either one the key
+/// rotation moves or one named as holding no seal, and every rotated table has the key version
+/// column the batches and `rotation_backlog` select by; a new sealed column fails here until a
+/// rotation batch covers it and it joins [`ROTATED`].
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn every_sealed_privacy_column_is_rotated(pool: PgPool) {
+    let sql = "SELECT table_name || '.' || column_name AS v FROM information_schema.columns \
+               WHERE table_schema = 'privacy' AND data_type = 'bytea' ORDER BY 1";
+    let columns = column(&pool, sql).await;
+    let mut known: Vec<&str> = ROTATED.iter().chain(&NOT_SEALED).copied().collect();
+    known.sort_unstable();
+    assert_eq!(columns, known, "classify each sealed column and rotate it");
+    let versioned = "SELECT table_name AS v FROM information_schema.columns \
+                     WHERE table_schema = 'privacy' \
+                     AND column_name IN ('key_version', 'oldest_key_version')";
+    let versioned = column(&pool, versioned).await;
+    for sealed in ROTATED {
+        let table = sealed.split('.').next().expect("table");
+        assert!(
+            versioned.iter().any(|t| t == table),
+            "{table} has no key version for the rotation to select by"
+        );
+    }
 }

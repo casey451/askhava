@@ -3947,3 +3947,8 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## Key rotation now covers the homeowner's typed email addresses (D-7422, December 18)
+
+- When the main encryption key is replaced, Laftly re-encrypts every stored contact detail under the new key before the old one is removed. Two places were missed: the email a homeowner types in her text or web chat, and the update email from her quote page. Removing the old key would have made those two addresses unreadable.
+- They are now re-encrypted with everything else, and a check fails the build if a new encrypted column is ever added without being covered.
