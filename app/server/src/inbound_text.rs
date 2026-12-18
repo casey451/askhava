@@ -25,19 +25,18 @@
 //! INT-019, D-999) with the raw `Body` as a `SecretString` and the vault, so her answer to the open
 //! name-and-address question goes onto her own contact and is never 911-screened when
 //! `intake::api::hides_as_address` holds: it reads as an address and states no age under 18
-//! (INT-027, INT-002, INT-038, D-146, D-165, D-3704, D-3705, D-7414). A
-//! business phone's text goes to no homeowner path: its opt-out also calls
-//! `businesses::api::phone_stopped`, and any other text for which `businesses::api::auto_reply_due`
-//! holds queues `business_auto_reply` (BIZ-017, BIZ-032, D-1715), except a text that is exactly
-//! `LINK` and 4 digits (`calls::api::link_pin`), which goes only to `calls::api::link_reply` and
-//! gets no reply whether it linked or not (CALL-011, D-3079, T391). A business text that gets the
-//! auto reply also opens or joins the business's help request, and a homeowner's answered HELP
-//! records its time for CON-034's check of her next message (`intake::api::business_help`,
-//! `note_help`; OPS-036, T151, D-3881). A directory hit counts as the
-//! business's only if `businesses::api::phone_standing` is not `Some(false)`: a staff phone waiting
-//! for the owner's approval takes an unknown number's path, so its STOP, LINK or other text never
-//! acts for the business; `None` (no staff phone row) keeps the business. Read in the delivery's
-//! transaction (CALL-012, BIZ-033, D-3081, D-3677, T435; test
+//! (INT-027, INT-002, INT-038, D-146, D-165, D-3704, D-3705, D-7414). A business phone's text goes
+//! to no homeowner path: its opt-out also calls `businesses::api::phone_stopped`, and any other
+//! text for which `businesses::api::auto_reply_due` holds queues `business_auto_reply` (BIZ-017,
+//! BIZ-032, D-1715), except a text that is exactly `LINK` and 4 digits (`calls::api::link_pin`),
+//! which goes only to `calls::api::link_reply` and gets no reply whether it linked or not
+//! (CALL-011, D-3079, T391). A business text that gets the auto reply also opens or joins the
+//! business's help request, and a homeowner's answered HELP records its time for CON-034's check of
+//! her next message (`intake::api::business_help`, `note_help`; OPS-036, T151, D-3881). A directory
+//! hit counts as the business's only if `businesses::api::phone_standing` is not `Some(false)`: a
+//! staff phone waiting for the owner's approval takes an unknown number's path, so its STOP, LINK
+//! or other text never acts for the business; `None` (no staff phone row) keeps the business. Read
+//! in the delivery's transaction (CALL-012, BIZ-033, D-3081, D-3677, T435; test
 //! `tests/integration/tests/phone_approval_routes.rs`, TD-CALL-25). A first text whose new vault
 //! contact loses the unique phone index to a concurrent first text from the same phone continues
 //! with the winner's contact; if none is found the whole delivery rolls back, inbox row included,
@@ -656,16 +655,10 @@ pub fn answer_words(scrubbed: &str, address_answer: bool) -> &str {
     if address_answer { REMOVED } else { scrubbed }
 }
 
-/// INT-002, INT-027, INT-038, D-165, D-3704, D-3705, D-7414: whether a homeowner's `raw` text,
-/// read as `scrubbed`, answers her open name-and-address question (`hides_as_address`: it reads
-/// as an address and states no age under 18), so the 911-list screen never reads it and later
-/// steps get only [`REMOVED`]; a stated age keeps her words for the INT-038 stop.
-async fn address_answer(
-    db: &mut PgConnection,
-    from: (Uuid, Relation),
-    (raw, scrubbed): (&str, &str),
-) -> Step<bool> {
-    if from.1 != Relation::OpenRequest || !hides_as_address(raw, scrubbed) {
+/// INT-002, INT-027, INT-038, D-165, D-3704, D-3705, D-7414: whether a homeowner's text (a
+/// [`Said`]) answers her open name-and-address question, so no 911-list screen reads it.
+async fn address_answer(db: &mut PgConnection, from: (Uuid, Relation), t: Said<'_>) -> Step<bool> {
+    if from.1 != Relation::OpenRequest || !hides_as_address(t.0, t.1) {
         return Ok(false);
     }
     name_address_open(db, from.0).await.map_err(intake_halt)
@@ -899,6 +892,12 @@ fn media_sid(url: &str, message: &str) -> Option<String> {
 fn is_sid(sid: &str, prefix: &str) -> bool {
     sid.len() == 34 && sid.starts_with(prefix) && sid.bytes().skip(2).all(|b| b.is_ascii_hexdigit())
 }
+
+/// A homeowner's text as `(raw, scrubbed)` for `address_answer` (INT-002, INT-027, INT-038,
+/// D-7414): it hides as her name-and-address answer only when `hides_as_address` holds (it reads
+/// as an address and states no age under 18), and then later steps get only [`REMOVED`]; a stated
+/// age keeps her words for the INT-038 stop.
+type Said<'a> = (&'a str, &'a str);
 
 /// INT-044 (T675, D-5251): marks a homeowner picture text in her open request
 /// (`intake::api::note_picture_text`), in the delivery's transaction, so its body never moves
