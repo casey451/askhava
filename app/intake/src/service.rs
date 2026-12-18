@@ -924,16 +924,18 @@ async fn page_ok(
         .map(|_| ())
 }
 
-/// Whether an INT-037 question was asked in `id` and not yet answered.
+/// Whether the newest INT-037 question asked in `id` is not yet answered: a second beeping-alarm
+/// text asks again, and the reply after that ask is its answer though an earlier ask's answer is
+/// stored (D-7405, L-1901).
 async fn beep_open(tx: &mut PgConnection, id: Uuid) -> Result<bool, IntakeError> {
     let asked = models::events(tx, id)
         .await?
         .iter()
-        .any(|e| e.matched == BEEP_EVENT);
-    Ok(asked
-        && models::latest_answer(tx, id, BEEP_QUESTION)
-            .await?
-            .is_none())
+        .filter(|e| e.matched == BEEP_EVENT)
+        .map(|e| e.created_at)
+        .max();
+    let answered = models::latest_answer_time(tx, id, BEEP_QUESTION).await?;
+    Ok(models::asked_since_answer(asked, answered))
 }
 
 /// The consent-text version (CON-005): template, language and the first 12 hex digits of the

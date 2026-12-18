@@ -3965,3 +3965,8 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - A security review found that when a homeowner typed her number with spaces, brackets or dots to sign in (or in the web chat), Laftly found her record but asked the code service to text the number exactly as typed, so no code arrived. A few US area codes typed with a bare "+" could even have sent the code to a number in another country.
 - Now the number is read once into the standard +1 form, and that same form both finds her record and gets the code. The texting service connector also refuses any number not in that form, so this mistake can't come back quietly.
 - Nothing you need to do. Nothing changes for businesses.
+## A second beeping-alarm question is now heard (D-7405, December 18)
+
+- Before: if a homeowner texted that her alarm was beeping, answered "1" (a chirp), and later in the same request texted that it was beeping again, Laftly asked the chirp-or-alarm question a second time but ignored her answer. A "2" (an alarm that keeps going off) got no safety text and did not hold the cards.
+- Now: her reply after the newest question is its answer, so "2" sends the 911 safety text and holds the cards until she replies SAFE. A reply with no new question in front of it is still not read as an answer.
+- Claude decided this as a bug fix (the rule already says every beeping-alarm message gets the question); nothing for you to do.
