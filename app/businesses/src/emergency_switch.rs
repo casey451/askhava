@@ -20,7 +20,7 @@ use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use serde_json::json;
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, Postgres, Transaction};
 
 use crate::team::Acting;
 
@@ -171,7 +171,7 @@ pub async fn set_after_hours(
     on: bool,
     (now, life): (Timestamp, SignedDuration),
 ) -> Result<(), SwitchError> {
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = locked(conn, business).await?;
     if on && !covered(&mut tx, business, (now, life)).await? {
         return Err(SwitchError::NoCover);
     }
@@ -228,7 +228,7 @@ pub async fn recheck_after_hours(
     business: Uuid,
     now: Timestamp,
 ) -> Result<bool, SwitchError> {
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = locked(conn, business).await?;
     let q = sqlx::query_scalar!(
         "UPDATE businesses.business b SET after_hours = false WHERE b.id = $1 AND b.after_hours \
          AND NOT EXISTS (SELECT 1 FROM businesses.emergency_switch s \
@@ -530,4 +530,20 @@ pub async fn night_people(
             picks: r.confirm_and_billing,
         })
         .collect())
+}
+
+/// BIZ-007: begins a transaction holding `business`'s row lock, so a tick and a recheck that
+/// removes it run one after the other: the tick's [`covered`] and the recheck's read each see the
+/// other's committed change (Hermes L-2768).
+async fn locked(
+    conn: &mut PgConnection,
+    business: Uuid,
+) -> Result<Transaction<'_, Postgres>, SwitchError> {
+    let mut tx = db(conn.begin().await)?;
+    let q = sqlx::query_scalar!(
+        "SELECT id FROM businesses.business WHERE id = $1 FOR UPDATE",
+        business
+    );
+    db(q.fetch_optional(&mut *tx).await)?;
+    Ok(tx)
 }

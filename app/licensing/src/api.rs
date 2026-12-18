@@ -66,7 +66,7 @@ pub use crate::class_map::{
 };
 pub use crate::daily_lists::{
     ActiveLicenses, DAILY_LISTS_KIND, DailyList, DailyListSettings, LIST_HOUR_KEY, LIST_RETRY_KEY,
-    LOOKUP_BATCH_KEY, ListRun, RocStanding, next_slot, recheck_paused, roc_standing,
+    LOOKUP_BATCH_KEY, ListRun, RocStanding, lock_checks, next_slot, recheck_paused, roc_standing,
     run_daily_list, schedule_daily_lists,
 };
 pub use crate::handlers::{

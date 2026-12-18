@@ -215,21 +215,21 @@ async fn handle(
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let done = match open {
         None => open_request(&mut tx, &step, &decided).await?,
-        Some(id) if !sent => Some(first_text_in(&mut tx, &step, id, &inbound).await?),
-        Some(id) => Some(screen_reply(&mut tx, &step, id, decided.then).await?),
+        Some(id) => Some(into_open(&mut tx, &step, (id, sent), (&inbound, decided.then)).await?),
     };
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     if let Some(done) = done {
         return Ok(done);
     }
-    // Lost the race: the winner queued the consent text, so this message is a reply in its
-    // request ("is this a real person?" still gets the CON-027 line).
+    // Lost the race to open one: the winner's request takes this text as any open request does,
+    // a first carrier text into a web-opened one included (CON-001; Hermes L-1890).
     let id = models::open_conversation(db, msg.contact)
         .await?
         .ok_or(IntakeError::Database)?;
     let sent = consent_sent(db, Some(id)).await?;
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    let done = screen_reply(&mut tx, &step, id, plan(sent, &inbound, settings).then).await?;
+    let then = plan(sent, &inbound, settings).then;
+    let done = into_open(&mut tx, &step, (id, sent), (&inbound, then)).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(done)
 }
@@ -588,7 +588,7 @@ pub(crate) async fn start_hold(
     (matched, warned): (&str, Warned),
     at: Timestamp,
 ) -> Result<(), IntakeError> {
-    models::insert_event(tx, (conversation, inbox), matched, Some((at, warned)), at).await?;
+    hold_event(tx, (conversation, inbox), matched, (at, warned)).await?;
     audit_action(tx, Actor::System, "intake.emergency_matched", conversation).await?;
     if warned == Warned::None {
         call_back(tx, (contact, inbox), at).await?;
@@ -924,16 +924,18 @@ async fn page_ok(
         .map(|_| ())
 }
 
-/// Whether an INT-037 question was asked in `id` and not yet answered.
+/// Whether the newest INT-037 question asked in `id` is not yet answered: a second beeping-alarm
+/// text asks again, and the reply after that ask is its answer though an earlier ask's answer is
+/// stored (D-7405, L-1901).
 async fn beep_open(tx: &mut PgConnection, id: Uuid) -> Result<bool, IntakeError> {
     let asked = models::events(tx, id)
         .await?
         .iter()
-        .any(|e| e.matched == BEEP_EVENT);
-    Ok(asked
-        && models::latest_answer(tx, id, BEEP_QUESTION)
-            .await?
-            .is_none())
+        .filter(|e| e.matched == BEEP_EVENT)
+        .map(|e| e.created_at)
+        .max();
+    let answered = models::latest_answer_time(tx, id, BEEP_QUESTION).await?;
+    Ok(models::asked_since_answer(asked, answered))
 }
 
 /// The consent-text version (CON-005): template, language and the first 12 hex digits of the
@@ -1938,4 +1940,34 @@ pub async fn read_message<T: Transport>(
     } else {
         MessageReading::Discarded
     })
+}
+
+/// INT-005 (Hermes L-1621): stores the hold event of [`start_hold`] with request `conversation`'s
+/// row locked for the caller's transaction, the lock `cards_out`'s send takes before it reads the
+/// hold again, so a hold and a card send never pass each other.
+async fn hold_event(
+    tx: &mut PgConnection,
+    (conversation, inbox): (Uuid, Uuid),
+    matched: &str,
+    (at, warned): (Timestamp, Warned),
+) -> Result<(), IntakeError> {
+    models::lock_conversation(tx, conversation).await?;
+    models::insert_event(tx, (conversation, inbox), matched, Some((at, warned)), at).await
+}
+
+/// CON-001, CON-005, INT-004 (Hermes L-1890): a text into open request `id`, the same choice for
+/// the first try and the retry after losing the race to open one: a first carrier text into a
+/// request with no `sms` record ([`first_text_in`]: the consent text, the record and, on a
+/// 911-list match, the INT-004 text first), otherwise a reply ([`screen_reply`]).
+async fn into_open(
+    tx: &mut PgConnection,
+    step: &Step<'_, '_>,
+    (id, sent): (Uuid, bool),
+    (inbound, then): (&Inbound<'_>, Then),
+) -> Result<Handled, IntakeError> {
+    if sent {
+        screen_reply(tx, step, id, then).await
+    } else {
+        first_text_in(tx, step, id, inbound).await
+    }
 }

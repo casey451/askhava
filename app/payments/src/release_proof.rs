@@ -13,7 +13,9 @@
 //! T359) before the proof is made, and a pick that
 //! has ended, before or while the intent was fetched, is never cleared (D-1478): its verified
 //! success and evidence are still stored, and its one late-success refund is queued in that
-//! transaction, so it answers `PickEnded` with the money on its way back (FEE-021, D-2290). A
+//! transaction, so it answers `PickEnded` with the money on its way back (FEE-021, D-2290); nor is
+//! a pick refunded or disputed after its success was stored, which ends nothing in
+//! `payments.pick_intent` (FEE-026, L-0752). A
 //! redirect to a success page carries no verified event, so it can never make one (SEC-030).
 //! [`no_fee_release`] makes one from a recorded $0 decision only: a free first win, a
 //! repeat customer or a fee-free job type in the ledger (FEE-010, FEE-013, FEE-045), for the
@@ -201,7 +203,9 @@ impl Minter {
 /// Clears pick `pick` for a paid release from a verified success event, after re-fetching the
 /// intent and storing the success (PICK-022, SEC-030, SEC-039, SEC-049); see the module docs. No
 /// connection is held across the fetch. A pick that has ended gets its success stored and its
-/// late-success refund queued, then `PickEnded` (FEE-021, D-2290).
+/// late-success refund queued, then `PickEnded` (FEE-021, D-2290); a pick refunded or disputed
+/// after its success was stored (a resend after the release sink failed) gets `PickEnded` and
+/// no refund (FEE-026, L-0752), through the same last gate as `held_release`.
 ///
 /// # Errors
 /// The [`ReleaseError`] of the first check that fails; nothing is cleared.
@@ -224,12 +228,7 @@ pub async fn paid_release(
         .map_err(|_| ReleaseError::Stripe)?;
     let charge = check_intent(&fetched, account, cents, pick)?;
     store_success(pool, (pick, charge), at).await?;
-    if pick_intent(pool, pick).await?.2 {
-        ended_late(pool, pick, at).await?;
-        return Err(ReleaseError::PickEnded);
-    }
-    let basis = ReleaseBasis::PaidCharge;
-    Ok(Releasable { pick, basis })
+    cleared_paid(pool, pick, at).await
 }
 
 /// Re-clears pick `pick`, held while safe mode was on, for T408's `run_held_release` only: a
@@ -270,15 +269,7 @@ pub async fn held_release(
         .map_err(|_| ReleaseError::Stripe)?;
     let charge = check_intent(&fetched, account, cents, pick)?;
     store_success(pool, (pick, charge), at).await?;
-    if pick_intent(pool, pick).await?.2 {
-        ended_late(pool, pick, at).await?;
-        return Err(ReleaseError::PickEnded);
-    }
-    if refunded_or_disputed(pool, pick).await? {
-        return Err(ReleaseError::PickEnded);
-    }
-    let basis = ReleaseBasis::PaidCharge;
-    Ok(Releasable { pick, basis })
+    cleared_paid(pool, pick, at).await
 }
 
 /// Clears pick `pick` with no fee due, only when the ledger holds the $0 decision for the pick's
@@ -490,6 +481,29 @@ async fn own_no_fee(conn: &mut PgConnection, pick: Uuid) -> Result<Releasable, R
         .map_err(|_| ReleaseError::Database)?
         .ok_or(ReleaseError::NoFeeDecision)?;
     no_fee_release(conn, pick, (stored.business.0, stored.job)).await
+}
+
+/// The last gate of every paid clearing by a re-fetched success, `paid_release` and
+/// `held_release` alike, run after the success is stored (FEE-021, FEE-026, PICK-022, D-4419,
+/// L-0752): a pick ended in `payments` queues its one late-success refund and clears nothing
+/// (D-2290); a pick refunded or disputed since, which sets no `ended_at` while Stripe still says
+/// succeeded, clears nothing and queues no refund, the money being back or held by the bank. Only
+/// then is the [`Releasable`] made. `Releasable::from_stored_success` reads the same three in one
+/// statement.
+async fn cleared_paid(
+    pool: &PgPool,
+    pick: Uuid,
+    at: Timestamp,
+) -> Result<Releasable, ReleaseError> {
+    if pick_intent(pool, pick).await?.2 {
+        ended_late(pool, pick, at).await?;
+        return Err(ReleaseError::PickEnded);
+    }
+    if refunded_or_disputed(pool, pick).await? {
+        return Err(ReleaseError::PickEnded);
+    }
+    let basis = ReleaseBasis::PaidCharge;
+    Ok(Releasable { pick, basis })
 }
 
 /// Whether the pick has a `payments.refund` or `payments.dispute` row, read under `FOR SHARE OF`

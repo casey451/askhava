@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH counted AS (\n             INSERT INTO messaging.text_retry (outbox_id, failures, first_failed_at, counted_attempt)\n             SELECT id, 1, $2, attempts FROM messaging.outbox\n             WHERE id = $1 AND status IN ('queued', 'sending')\n             ON CONFLICT (outbox_id) DO UPDATE SET failures = messaging.text_retry.failures + 1,\n               counted_attempt = EXCLUDED.counted_attempt\n             WHERE messaging.text_retry.outcome IS NULL\n               AND EXCLUDED.counted_attempt > messaging.text_retry.counted_attempt\n             RETURNING failures, first_failed_at)\n           SELECT failures AS \"failures!\", first_failed_at AS \"first_failed_at!\" FROM counted\n           UNION ALL\n           SELECT r.failures, r.first_failed_at FROM messaging.text_retry r\n           JOIN messaging.outbox o ON o.id = r.outbox_id\n           WHERE r.outbox_id = $1 AND r.outcome IS NULL AND o.status IN ('queued', 'sending')\n             AND NOT EXISTS (SELECT 1 FROM counted)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "failures!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "first_failed_at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "2ed1b6f07f798ee970104717318717a790b57001ec572c611a188644b6556d2c"
+}

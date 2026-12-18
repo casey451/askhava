@@ -286,6 +286,42 @@ async fn td_biz_58_a_no_show_pick_names_its_business(pool: PgPool) {
     assert!(complaints(&pool, other).await.is_empty());
 }
 
+/// TD-BIZ-58 (JOB-016, BIZ-011, BIZ-012; L-0445, L-0447): a report is counted against the
+/// business picked when it was raised. After that pick became a no-show and the job was picked
+/// again, the count still goes to the first business, never to the newer pick's, and a second
+/// press on the same alert answers `Already` with one complaint in all.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_58_a_report_counts_against_the_business_picked_when_raised(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let now = Timestamp::now();
+    let (firm, next) = (business(&mut db, now).await, business(&mut db, now).await);
+    let job = connected(&mut db, now).await;
+    pick(&mut db, (job, firm), "paid", now - days(5)).await;
+    let alert = problem(&mut db, job, WORDS, now).await;
+    sqlx::query("UPDATE picks.pick SET status = 'no_show', ended_at = $2 WHERE job_id = $1")
+        .bind(job)
+        .bind(now.to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("no-show");
+    let later = now + SignedDuration::from_hours(1);
+    pick(&mut db, (job, next), "paid", later).await;
+    let counted = count(&mut db, alert, "work_or_price", later + days(2)).await;
+    assert!(matches!(counted, Counted::Recorded(_)), "{counted:?}");
+    assert_eq!(
+        complaints(&pool, firm).await,
+        [("work_or_price".to_owned(), false)],
+        "the business the report was about"
+    );
+    assert!(
+        complaints(&pool, next).await.is_empty(),
+        "never the re-pick"
+    );
+    let again = count(&mut db, alert, "conduct", later + days(2)).await;
+    assert_eq!(again, Counted::Already, "a second press on the same alert");
+    assert_eq!(written(&pool).await, (1, 1));
+}
+
 /// TD-BIZ-58 (JOB-016): two counts of one alert at once record one complaint.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_biz_58_two_counts_at_once_record_one(pool: PgPool) {

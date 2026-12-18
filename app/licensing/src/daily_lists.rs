@@ -622,3 +622,21 @@ where
         next_run,
     })
 }
+
+/// LIC-008, CARD-015: holds `business`'s ROC-check lock until the caller's transaction ends. Every
+/// `licensing.license_check` insert takes the same lock in its own statement, so a caller that
+/// takes it and then reads [`roc_standing`] decides on a standing no check can change before it
+/// commits (Hermes L-2800).
+///
+/// # Errors
+///
+/// [`ImportError::Database`].
+pub async fn lock_checks(tx: &mut PgConnection, business: Uuid) -> Result<(), ImportError> {
+    let q = sqlx::query_scalar!(
+        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(
+             hashtextextended($1::uuid::text, 4810))) AS lock"#,
+        business
+    );
+    q.fetch_one(tx).await.map_err(|_| ImportError::Database)?;
+    Ok(())
+}

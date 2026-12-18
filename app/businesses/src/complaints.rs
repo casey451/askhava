@@ -47,8 +47,8 @@ pub const PHONE_LINKED_KIND: &str = "businesses.phone_linked";
 const COMPLAINT: &str = "businesses.complaint";
 const PHONE: &str = "businesses.staff_phone";
 
-/// OPS-005, D-222: the safety words, English and Spanish, matched as whole words in any case.
-const SAFETY_WORDS: [&str; 34] = [
+/// OPS-005, D-222: the safety words, English and Spanish, folded (D-7425), matched as whole words.
+pub(crate) const SAFETY_WORDS: [&str; 34] = [
     "unsafe",
     "threat",
     "threats",
@@ -70,16 +70,16 @@ const SAFETY_WORDS: [&str; 34] = [
     "peligroso",
     "amenaza",
     "amenazas",
-    "amenazó",
+    "amenazaron",
     "amenazo",
-    "robó",
+    "robado",
     "robo",
     "robaron",
     "herido",
     "herida",
     "lastimado",
     "lastimada",
-    "policía",
+    "peligrosa",
     "policia",
     "incendio",
     "fuego",
@@ -115,11 +115,11 @@ fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ComplaintError> {
     r.map_err(|_| ComplaintError::Database)
 }
 
-/// OPS-005, D-222: whether `words` hold a safety word as a whole word, in any case.
+/// OPS-005, D-222, D-7425: a safety word as a whole word, read through `core`'s `fold_text`.
 #[must_use]
 pub fn has_safety_word(words: &str) -> bool {
-    words
-        .to_lowercase()
+    let folded = askhava_core::api::fold_text(words);
+    folded
         .split(|c: char| !c.is_alphanumeric())
         .any(|w| SAFETY_WORDS.contains(&w))
 }

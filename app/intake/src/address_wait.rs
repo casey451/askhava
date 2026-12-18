@@ -8,7 +8,9 @@
 //! `address_wait` answer row naming the pick on the request that opened the job, and a pick
 //! already marked asks nothing. When `take_name_address` has written her answer onto her own
 //! contact, it calls [`address_arrived`], which queues one [`ADDRESS_IN_KIND`] event per marked
-//! pick of the request (deduped per pick, so a second address message queues nothing new);
+//! pick of the request (deduped per pick, so a second address message queues nothing new); an
+//! answer stored before the mark is seen by [`ask_again`] itself, under the same homeowner lock,
+//! which queues the event and asks nothing (L-1585, D-7424);
 //! `server`'s handler re-clears, settles and releases. No address, name or phone is stored or
 //! queued here: the answer rows hold the pick ID only.
 
@@ -20,7 +22,7 @@ use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
-use crate::conversation::ask_name_address;
+use crate::conversation::{ADDRESS_CONTACT, ask_name_address};
 use crate::job_texts::job_homeowner;
 use crate::models::{self, IntakeError};
 use crate::rules::Inbound;
@@ -43,6 +45,9 @@ pub enum AskedAgain {
     Already,
     /// No open request opened the job, or it has no property yet; nothing asked.
     NoRequest,
+    /// Her address was already on file for the request (it came after the release waited but
+    /// before this run): the pick's [`ADDRESS_IN_KIND`] event is queued and nothing is asked.
+    Arrived,
 }
 
 /// The `picks.address_needed` handler: [`run_address_needed_at`] at the system clock's now.
@@ -85,9 +90,13 @@ pub async fn run_address_needed_at(
 }
 
 /// Asks the homeowner of `job`'s request for her first name and street address again at once,
-/// once per `pick` (INT-027, INT-029, D-164): in one transaction the pick's `address_wait` mark
-/// and [`ask_name_address`]'s text (its outbox subject is the request and the pick), in the
-/// request's language.
+/// once per `pick` (INT-027, INT-029, D-164): in one transaction, under the homeowner lock
+/// `take_name_address` holds, the pick's `address_wait` mark and [`ask_name_address`]'s text (its
+/// outbox subject is the request and the pick), in the request's language. When her answer is
+/// already stored for the request (it came after the release waited, before this run, so
+/// [`address_arrived`] saw no mark), it queues the pick's [`ADDRESS_IN_KIND`] event instead and
+/// asks nothing (L-1585, D-7424). The lock orders the two: whichever commits second sees the
+/// other's row.
 ///
 /// # Errors
 /// [`IntakeError::Template`], [`IntakeError::Outbox`] or [`IntakeError::Database`]; nothing kept.
@@ -101,6 +110,7 @@ pub async fn ask_again(
         return Ok(AskedAgain::NoRequest);
     };
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    lock_request_homeowner(&mut tx, home.conversation).await?;
     if waiting_picks(&mut tx, home.conversation)
         .await?
         .contains(&pick)
@@ -109,6 +119,11 @@ pub async fn ask_again(
     }
     let hex = pick.simple().to_string();
     models::insert_plain(&mut tx, home.conversation, (WAIT_MARK, &hex), at).await?;
+    if address_stored(&mut tx, home.conversation).await? {
+        queue_address_in(&mut tx, pick, at).await?;
+        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        return Ok(AskedAgain::Arrived);
+    }
     let msg = TextIn {
         inbox_id: pick,
         contact: home.contact,
@@ -130,6 +145,39 @@ pub async fn ask_again(
     Ok(AskedAgain::Asked)
 }
 
+/// Takes the homeowner lock of request `conversation` (lock (2) of the retention lock order,
+/// the one `take_name_address` takes) in the caller's transaction.
+async fn lock_request_homeowner(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+) -> Result<(), IntakeError> {
+    let (homeowner, _) = models::conversation_state(tx, conversation)
+        .await?
+        .ok_or(IntakeError::UnknownRequest)?;
+    models::lock_homeowner(tx, homeowner).await
+}
+
+/// Whether `take_name_address` has stored her name-and-address answer for request
+/// `conversation` (its `address_contact` answer row).
+async fn address_stored(tx: &mut PgConnection, conversation: Uuid) -> Result<bool, IntakeError> {
+    let stored = models::latest_answer_time(tx, conversation, ADDRESS_CONTACT).await?;
+    Ok(stored.is_some())
+}
+
+/// Queues `pick`'s [`ADDRESS_IN_KIND`] event, deduped for good per pick; `true` when new.
+async fn queue_address_in(
+    tx: &mut PgConnection,
+    pick: Uuid,
+    at: Timestamp,
+) -> Result<bool, IntakeError> {
+    let mut task = NewTask::new(ADDRESS_IN_KIND, address_in(pick), at);
+    task.dedupe_key = Some(format!("{ADDRESS_IN_KIND}.{pick}"));
+    let id = enqueue(tx, &task)
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    Ok(id.is_some())
+}
+
 /// Queues one [`ADDRESS_IN_KIND`] event per pick of `conversation` whose release waits for the
 /// address, in its own transaction (INT-029, D-1739, D-3431); returns how many were new. Its one
 /// caller is `take_name_address`, after it stored her answer; a pick's event is deduped for good,
@@ -145,12 +193,7 @@ pub(crate) async fn address_arrived(
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let mut queued = 0;
     for pick in waiting_picks(&mut tx, conversation).await? {
-        let mut task = NewTask::new(ADDRESS_IN_KIND, address_in(pick), at);
-        task.dedupe_key = Some(format!("{ADDRESS_IN_KIND}.{pick}"));
-        let id = enqueue(&mut tx, &task)
-            .await
-            .map_err(|_| IntakeError::Database)?;
-        queued += usize::from(id.is_some());
+        queued += usize::from(queue_address_in(&mut tx, pick, at).await?);
     }
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(queued)

@@ -49,16 +49,31 @@ const HER: (&str, &str) = ("+19285550111", "12 Example Way");
 const OTHER: (&str, &str) = ("+19285550122", "34 Sample Road");
 const CODE: &str = "123456";
 
-/// A Verify that counts its sends and checks; only [`CODE`] is right. A `stalled` one never
-/// finishes a send, as a hung Verify would.
+/// A Verify that counts its sends and checks and keeps the `To` of each; only [`CODE`] is
+/// right. A `stalled` one never finishes a send, as a hung Verify would.
 #[derive(Clone, Default)]
 struct FakeVerify {
     sends: Arc<AtomicUsize>,
     checks: Arc<AtomicUsize>,
+    to: Arc<Mutex<Vec<String>>>,
     stalled: bool,
 }
 
 impl FakeVerify {
+    /// Keeps `to`, the `To` of one send or check.
+    fn keep(&self, to: &str) {
+        let mut told = self.to.lock().unwrap_or_else(PoisonError::into_inner);
+        told.push(to.to_owned());
+    }
+
+    /// Every `To` Verify was given so far, sends and checks in order.
+    fn told(&self) -> Vec<String> {
+        self.to
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
     /// Waits (5 s at most) until `n` sends were made: the route sends after it answers (D-4013).
     async fn sent(&self, n: usize) {
         for _ in 0..500 {
@@ -82,9 +97,10 @@ impl VerifyAdapter for FakeVerify {
     async fn send_code(
         &self,
         _: &IdempotencyKey,
-        _: &str,
+        to: &str,
         _: CodeChannel,
     ) -> Result<String, AdapterError> {
+        self.keep(to);
         self.sends.fetch_add(1, Ordering::SeqCst);
         if self.stalled {
             std::future::pending::<()>().await;
@@ -92,7 +108,8 @@ impl VerifyAdapter for FakeVerify {
         Ok("VEfake".to_owned())
     }
 
-    async fn check_code(&self, _: &str, code: &str) -> Result<bool, AdapterError> {
+    async fn check_code(&self, to: &str, code: &str) -> Result<bool, AdapterError> {
+        self.keep(to);
         self.checks.fetch_add(1, Ordering::SeqCst);
         Ok(code == CODE)
     }
@@ -288,7 +305,12 @@ async fn browser(app: &Router) -> CookieJar {
 
 /// `phone` typed into the sign-in form, form-encoded.
 fn phone_field(phone: &str) -> String {
-    format!("&phone={}", phone.replace('+', "%2B"))
+    let encoded = phone
+        .replace('+', "%2B")
+        .replace(' ', "%20")
+        .replace('(', "%28")
+        .replace(')', "%29");
+    format!("&phone={encoded}")
 }
 
 /// Signs in as `phone` through both steps with the right code; the jar after.
@@ -412,6 +434,25 @@ async fn td_priv_21_sign_in_by_texted_code_and_the_same_answer_for_any_number(po
     let home = call(&app, "/h", &jar, (None, Site::Own)).await;
     assert_eq!(home.status, 200);
     assert!(home.text.contains("ending in 0111") && home.text.contains(HER.1));
+}
+
+/// TD-PRIV-21, L-0107 (SEC-008, D-7402): the number she types is read once; its `+1` and ten
+/// digits find her contact and are the only `To` Verify is given, for the send and the check, so
+/// a number typed with spaces, brackets, dots or a bare `+` texts and checks her own number.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_priv_21_verify_gets_the_number_her_contact_was_found_by(pool: PgPool) {
+    let verify = FakeVerify::default();
+    let app = app(&pool, &verify);
+    contact(&pool, HER).await;
+    for typed in ["(928) 555-0111", "928.555.0111", "+9285550111"] {
+        let jar = sign_in(&app, &verify, typed).await;
+        let home = call(&app, "/h", &jar, (None, Site::Own)).await;
+        assert!(
+            home.status == 200 && home.text.contains("ending in 0111"),
+            "{typed}"
+        );
+    }
+    assert_eq!(verify.told(), vec![HER.0.to_owned(); 6]);
 }
 
 /// TD-PRIV-21 (PRIV-021, SEC-046, PRIV-016): each home shows only her own record, and another

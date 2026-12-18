@@ -804,7 +804,7 @@ pub(crate) async fn name_address_open_for_request(
 ) -> Result<bool, IntakeError> {
     let asked = models::latest_answer_time(db, request, NAME_ADDRESS_ASKED).await?;
     let answered = models::latest_answer_time(db, request, ADDRESS_CONTACT).await?;
-    Ok(asked.is_some() && asked > answered)
+    Ok(models::asked_since_answer(asked, answered))
 }
 
 /// What [`take_name_address`] did.

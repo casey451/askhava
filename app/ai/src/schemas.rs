@@ -13,14 +13,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use askhava_catalog::api::restricted_match;
-use askhava_privacy::api::is_format;
+use askhava_core::api::{is_top_label, visible_text};
 use serde::Deserialize;
 use serde_json::Value;
 #[cfg(test)]
 use serde_json::json;
-use unicode_normalization::UnicodeNormalization;
 
-/// The committed schema file, compiled in (AI-022).
+/// The committed schema file, compiled in (AI-022): the one copy of the intake reading's shape
+/// (T167, D-493).
 pub(crate) const SCHEMA_FILE: &str = include_str!("../../../schemas/intake_reading.json");
 
 /// The file's top-level metadata keys, which the request does not send (D-2760).
@@ -315,8 +315,8 @@ impl Screened {
 }
 
 /// Screens one AI-written text for the CARD-010 list, links and the length cap (AI-021). The
-/// screen runs on a normalized copy (NFKC, format characters dropped, ideographic full stops as
-/// `.`), and that copy is the text returned, so what was checked is what is sent (D-814).
+/// screen runs on a normalized copy (NFKC, invisible characters dropped, ideographic full stops as
+/// `.`), and that copy is the text returned, so what was checked is what is sent (D-814, D-7425).
 #[must_use]
 pub fn screen_text(kind: TextKind, text: &str) -> Screened {
     let text = screen_normalize(text);
@@ -332,18 +332,20 @@ pub fn screen_text(kind: TextKind, text: &str) -> Screened {
     Screened::Use(text)
 }
 
-/// NFKC, Unicode format characters (category Cf) dropped and ideographic full stops written
-/// `.`, as `privacy`'s scrubber normalizes, with its `is_format` list (AI-020, AI-021, D-814).
+/// `core`'s [`visible_text`] (NFKC with every invisible character dropped: format characters,
+/// and the combining grapheme joiner, variation selectors and other default-ignorables, so a mark
+/// inside a listed word leaves it whole, Hermes L-2601) with ideographic full stops written `.`,
+/// as `privacy`'s scrubber normalizes (AI-020, AI-021, D-814, D-7425).
 fn screen_normalize(text: &str) -> String {
-    text.nfkc()
-        .filter(|c| !is_format(*c))
+    visible_text(text)
+        .chars()
         .map(|c| if c == '\u{3002}' { '.' } else { c })
         .collect()
 }
 
-/// A word that is or holds a link: a scheme, `www.`, or a bare domain (last label 2 to 24
-/// letters) in any piece of it cut at `/`, `?`, `#`, `:`, `@` or `,`, so `evil.com/pay` and
-/// `bit.ly?x=1` are caught.
+/// A word that is or holds a link: a scheme, `www.`, or a bare domain ([`is_domain`]) in any
+/// piece of it cut at `/`, `?`, `#`, `:`, `@` or `,`, so `evil.com/pay` and `bit.ly?x=1` are
+/// caught.
 fn is_link(word: &str) -> bool {
     let word = word.to_lowercase();
     if word.contains("://") || word.contains("www.") {
@@ -353,11 +355,11 @@ fn is_link(word: &str) -> bool {
         .any(|piece| is_domain(piece.trim_matches(|c: char| !c.is_alphanumeric())))
 }
 
+/// Two or more non-empty labels whose last can end a domain in any script or punycode
+/// (`core`'s [`is_top_label`]: "example.xn--p1ai", "пример.рф"; Hermes L-2599, D-7425).
 fn is_domain(piece: &str) -> bool {
     let labels: Vec<&str> = piece.split('.').collect();
     labels.len() >= 2
         && labels.iter().all(|l| !l.is_empty())
-        && labels.last().is_some_and(|tld| {
-            (2..=24).contains(&tld.len()) && tld.bytes().all(|b| b.is_ascii_lowercase())
-        })
+        && labels.last().is_some_and(|tld| is_top_label(tld))
 }

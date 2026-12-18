@@ -23,4 +23,4 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/suppression_phone.rs`: The kept vault phone behind one opt-out listing, for the suppression re-keying run.
 - `src/update_email.rs`: The homeowner's update address, from her quote page or the web chat.
 - `src/vault.rs`: The contact vault: sealing, the blind index, audited reads, key rotation and the read-rate alarm.
-- `src/tests/`: in-crate tests (11 files).
+- `src/tests/`: in-crate tests (12 files).

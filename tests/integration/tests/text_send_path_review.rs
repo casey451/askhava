@@ -8,7 +8,8 @@ use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 use askhava_core::api::{Claimed, Clock, Environment, ManualClock};
 use askhava_intake::api::rules::Settings as IntakeSettings;
 use askhava_messaging::api::{
-    AreaCodes, Decision, OutboxSender, Outgoing, QuietHoursError, SendingNumber, run_send_due,
+    AreaCodes, Decision, EmailError, OutboxSender, Outgoing, QuietHoursError, SendingNumber,
+    run_send_due,
 };
 use askhava_privacy::api::Vault;
 use axum::body::Body;
@@ -202,13 +203,25 @@ struct Side;
 
 impl SendChecks for Side {
     /// Uses the real linked-line business consent gate.
-    async fn may_text(&self, db: &mut PgConnection, business: Uuid, phone: Uuid) -> bool {
-        may_text(db, business, phone).await.unwrap_or(false)
+    async fn may_text(
+        &self,
+        db: &mut PgConnection,
+        business: Uuid,
+        phone: Uuid,
+    ) -> Result<bool, askhava_messaging::api::EmailError> {
+        may_text(db, business, phone)
+            .await
+            .map_err(|_| askhava_messaging::api::EmailError::Database)
     }
 
     /// No job-card acceptance deadline is involved in keyword replies.
-    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
-        None
+    async fn accept_by(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Timestamp,
+    ) -> Result<Option<Timestamp>, EmailError> {
+        Ok(None)
     }
 }
 

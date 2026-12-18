@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT email FROM privacy.conversation_email WHERE id = $1 AND key_version < $2 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "privacy.conversation_email",
+            "name": "email"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9036bc1a1f7a47ea780b480e36ab884246cd313fdc98e2b1a04bd48366e1eaed"
+}

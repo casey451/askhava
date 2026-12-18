@@ -18,6 +18,7 @@ use askhava_ai::api::{WriteSources, accept_question};
 use askhava_catalog::api::{Question, QuestionSet};
 use askhava_core::api::brand;
 
+use crate::reply_words;
 use crate::rules::fold;
 
 /// The most questions one request is asked, follow-ups included (INT-039).
@@ -169,9 +170,6 @@ pub fn keyword_answer(options: &[String], words: &str) -> Option<u32> {
     }
 }
 
-/// The folded negation words (D-2638): "isn't" folds to "isnt"; "no" also covers "no es" and
-/// "no está".
-const NEGATIONS: [&str; 4] = ["not", "no", "isnt", "never"];
 /// How many words before an option a negation still reaches (D-2638).
 const NEGATION_REACH: usize = 3;
 
@@ -183,7 +181,8 @@ enum Appearance {
 }
 
 /// Whether `option` appears in `said` as whole words, and whether any appearance has a negation
-/// among the [`NEGATION_REACH`] words before it (D-2638).
+/// (`reply_words::negation`: "no", "not", "didn't", "wasn't", "nunca", "sin", ...) among the
+/// [`NEGATION_REACH`] words before it (D-2638, D-2836, D-7406).
 fn appearance(said: &[&str], option: &[&str]) -> Appearance {
     let mut found = Appearance::Absent;
     for (at, window) in said.windows(option.len()).enumerate() {
@@ -191,7 +190,7 @@ fn appearance(said: &[&str], option: &[&str]) -> Appearance {
             continue;
         }
         let before = &said[at.saturating_sub(NEGATION_REACH)..at];
-        if before.iter().any(|w| NEGATIONS.contains(w)) {
+        if before.iter().any(|w| reply_words::negation(w)) {
             return Appearance::Negated;
         }
         found = Appearance::Plain;
@@ -448,10 +447,13 @@ impl<'a> BankRun<'a> {
 }
 
 /// A lone option number (the last one is "Not sure" on a bank list), the whole words of exactly
-/// one option, or "Not sure"/"No sé" (INT-011, INT-039).
-fn read_choice(options: &[String], reply: &str) -> Option<Given> {
+/// one option, or "Not sure"/"No sé" (INT-011, INT-015, INT-039, D-7406). A not-sure reply
+/// ("no lo sé", "no idea", "no estoy seguro") is "Not sure" even when it holds an option's word,
+/// unless it names an option that is itself not sure ("Not sure where", "No sé dónde");
+/// a question ("yes?"), a negated option ("not under a sink") or a one-word option that is not
+/// the reply's first word ("I think so, no") reads as nothing, so the question is asked again.
+pub(crate) fn read_choice(options: &[String], reply: &str) -> Option<Given> {
     let folded = fold(reply);
-    let count = options.len();
     if let Ok(n) = folded.parse::<usize>() {
         let option = n.checked_sub(1).and_then(|i| options.get(i))?;
         return Some(if is_not_sure(option) {
@@ -460,18 +462,52 @@ fn read_choice(options: &[String], reply: &str) -> Option<Given> {
             Given::Option(u32::try_from(n).ok()?)
         });
     }
-    if is_not_sure(&folded) || matches!(folded.as_str(), "i dont know" | "dont know") {
+    let said: Vec<&str> = folded.split(' ').collect();
+    let picked = picked(options, &said);
+    let unsure_option = |i: usize| {
+        let o = fold(&options[i]);
+        reply_words::unsure(&o.split(' ').collect::<Vec<_>>())
+    };
+    if let Some(i) = picked.filter(|i| unsure_option(*i)) {
+        return u32::try_from(i + 1).ok().map(Given::Option);
+    }
+    let owned = reply_words::fold_words(reply);
+    let all: Vec<&str> = owned.iter().map(String::as_str).collect();
+    if is_not_sure(&folded) || reply_words::unsure(&all) {
         return Some(Given::NotSure);
     }
-    let padded = format!(" {folded} ");
-    let named: Vec<usize> = (0..count)
-        .filter(|&i| {
-            !is_not_sure(&options[i]) && padded.contains(&format!(" {} ", fold(&options[i])))
-        })
+    if reply_words::question_mark(reply) {
+        return None;
+    }
+    picked.and_then(|i| u32::try_from(i + 1).ok().map(Given::Option))
+}
+
+/// The one option, not the "Not sure" one, whose words she gave and that counts as her answer
+/// ([`option_counts`]); `None` for none or more than one.
+fn picked(options: &[String], said: &[&str]) -> Option<usize> {
+    let named: Vec<usize> = (0..options.len())
+        .filter(|&i| !is_not_sure(&options[i]) && option_said(said, &fold(&options[i])))
         .collect();
     match named.as_slice() {
-        [one] => u32::try_from(*one + 1).ok().map(Given::Option),
+        [one] if option_counts(said, &fold(&options[*one])) => Some(*one),
         _ => None,
+    }
+}
+
+/// Whether the folded option's words appear in hers as whole words.
+fn option_said(said: &[&str], option: &str) -> bool {
+    let words: Vec<&str> = option.split(' ').collect();
+    !matches!(appearance(said, &words), Appearance::Absent)
+}
+
+/// Whether the one option she named counts as her answer (D-7406): a one-word option ("Yes",
+/// "No", "Sí") only as her first word or her whole reply, a longer one only with no negation
+/// before it ([`appearance`]).
+fn option_counts(said: &[&str], option: &str) -> bool {
+    let words: Vec<&str> = option.split(' ').collect();
+    match words.as_slice() {
+        [one] => said.first() == Some(one),
+        _ => matches!(appearance(said, &words), Appearance::Plain),
     }
 }
 
