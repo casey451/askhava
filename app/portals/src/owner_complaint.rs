@@ -3,7 +3,9 @@
 //!
 //! [`count_problem_as_complaint`] reads the PROBLEM alert (`ops::api::alert_subject`), its job and
 //! kept words (`privacy::api::problem_words`, owner session only), the business of the job's latest
-//! settled pick (`picks::api::settled_pick`, so a no-show pick still names its business) and runs
+//! settled pick picked by the time the alert was raised (`ops::api::alert_raised_at`,
+//! `picks::api::settled_pick`, so a no-show pick still names its business and a later re-pick
+//! never takes the report, D-7421) and runs
 //! `businesses::api::count_problem`, which records at most one complaint per job. [`problem_reports`]
 //! lists the PROBLEM alerts raised in the last 30 days with job number, kept words, safety mark and
 //! whether the job is counted; no homeowner contact field (PRIV-006). Neither sends a text.
@@ -20,7 +22,7 @@ use std::fmt;
 use askama::Template;
 use askhava_businesses::api::{ComplaintError, Counted, count_problem, counted_jobs};
 use askhava_jobs::api::{PROBLEM_ALERT, PROBLEM_SAFETY_ALERT, job_number};
-use askhava_ops::api::{AlertSubject, DigestAlert, alert_subject, digest_alerts};
+use askhava_ops::api::{AlertSubject, DigestAlert, alert_raised_at, alert_subject, digest_alerts};
 use askhava_picks::api::settled_pick;
 use askhava_privacy::api::{OwnerSessionProof, WORDS_KEPT_FOR, problem_words};
 use jiff::{Timestamp, tz};
@@ -76,9 +78,11 @@ impl From<ComplaintError> for CountRefused {
     }
 }
 
-/// JOB-016, BIZ-011, BIZ-012, BIZ-029, OPS-005, D-4423: Casey (`owner`, on `proof`) counts the
-/// PROBLEM report of alert `alert` as one complaint of `kind` at `now`, against the business of
-/// the job's latest settled pick. A second count of the same job answers [`Counted::Already`].
+/// JOB-016, BIZ-011, BIZ-012, BIZ-029, OPS-005, D-4423, D-7421: Casey (`owner`, on `proof`)
+/// counts the PROBLEM report of alert `alert` as one complaint of `kind` at `now`, against the
+/// business of the job's latest settled pick picked by the time the alert was raised, so a later
+/// re-pick of the job never takes the report (L-0445). A second count of the same report, or of
+/// another report about that business on the job, answers [`Counted::Already`].
 ///
 /// # Errors
 /// [`CountRefused::NotProblem`], `WordsGone`, `NoBusiness`, `BadKind` (each writes nothing) or
@@ -100,7 +104,11 @@ pub async fn count_problem_as_complaint(
         .await
         .map_err(|_| CountRefused::Database)?
         .ok_or(CountRefused::WordsGone)?;
-    let pick = settled_pick(conn, kept.job)
+    let raised = alert_raised_at(conn, alert)
+        .await
+        .map_err(|_| CountRefused::Database)?
+        .ok_or(CountRefused::NotProblem)?;
+    let pick = settled_pick(conn, kept.job, raised)
         .await
         .map_err(|_| CountRefused::Database)?
         .ok_or(CountRefused::NoBusiness)?;

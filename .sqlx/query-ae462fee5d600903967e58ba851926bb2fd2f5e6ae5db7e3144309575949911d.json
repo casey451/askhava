@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, business_id FROM picks.pick WHERE job_id = $1 AND status = ANY($2)\n         ORDER BY picked_at DESC, id DESC LIMIT 1",
+  "query": "SELECT id, business_id FROM picks.pick WHERE job_id = $1 AND status = ANY($2)\n         AND picked_at <= $3 ORDER BY picked_at DESC, id DESC LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -29,7 +29,8 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "TextArray"
+        "TextArray",
+        "Timestamptz"
       ]
     },
     "nullable": [
@@ -37,5 +38,5 @@
       false
     ]
   },
-  "hash": "515d22f56fa3bc535802819274b7cb1f10189d42d79cb35a17f3645d7a7e92fb"
+  "hash": "ae462fee5d600903967e58ba851926bb2fd2f5e6ae5db7e3144309575949911d"
 }

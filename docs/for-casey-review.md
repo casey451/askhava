@@ -4010,3 +4010,7 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Before: Laftly removed a homeowner's name from her texts only when the word matched exactly. If her name on file was "José" and she typed "Jose", if she first wrote "this is Steve's phone" and later just "Steve", or if she wrote "Ana/Bob" or "the Ortiz family" (name on file "Ana Ortiz-Rosa"), the name stayed in the text the AI and the business see.
 - Now: names are compared with accents, capitals and a trailing 's ignored, and a name joined to another word by a mark like / - & + . is still found, so all of those are removed. Age words and opt-out words are still never removed, so the under-13 stop and STOP keep working.
 - What this costs: a word that contains her name after a mark, like "Rosa-colored" for a homeowner named Rosa, is now removed too. Claude decided this as a bug fix (the rule already says her name is always removed); nothing for you to do.
+## A counted complaint goes to the business the report was about (D-7421, December 18)
+
+- When a homeowner reports a problem and the job is later picked again (for example the first business didn't show up and she picked another), pressing "Count as a complaint" used to record it against the newest business on the job, not the one she reported. It now counts against the business that was on the job when she sent the report.
+- Nothing else about counting complaints changes: still one per job, still only when you press the button.
