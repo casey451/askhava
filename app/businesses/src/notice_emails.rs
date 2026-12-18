@@ -31,7 +31,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Claimed, HandlerError, arizona_time, brand};
+use askhava_core::api::{Claimed, HandlerError, Ran, arizona_time, brand};
 use askhava_messaging::api::{EmailSent, EmailTo, queue_account_email, send_email};
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
@@ -258,28 +258,30 @@ fn ids(task: &Claimed, field: &str) -> Result<Vec<Uuid>, HandlerError> {
 }
 
 /// SEC-024, BIZ-040, BIZ-033, BIZ-042, BIZ-007, BIZ-050, SEC-018: sends `task`'s email to each of
-/// its recipients once; a kind not in [`NOTICE_KINDS`] or a malformed payload is an error.
+/// its recipients once; a kind not in [`NOTICE_KINDS`] or a malformed payload is an error. While
+/// the provider holds one, the task waits until the latest hold ends, its attempt kept (D-7418).
 ///
 /// # Errors
 /// [`NO_ACCOUNT_SENDER`] without a sender; a fixed sentence for a malformed payload, a missing
-/// address, name or digits, a held email or a failed read, store or send (the queue tries again).
+/// address, name or digits, or a failed read, store or send (the queue tries again).
 pub async fn run_notice_email<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     pool: PgPool,
     mailer: Option<Arc<AccountMailer<E, P>>>,
     task: Claimed,
-) -> Result<(), HandlerError> {
+) -> Result<Ran, HandlerError> {
     let business = id(&task, "business")?;
     let mailer = mailer.ok_or(HandlerError(NO_ACCOUNT_SENDER))?;
     let mut db = pool.acquire().await.map_err(|_| FAILED)?;
     let Some((addresses, named)) = addresses(&mut db, &mailer, &task, business).await? else {
-        return Ok(());
+        return Ok(Ran::Done);
     };
     let found = (addresses.as_slice(), named.as_ref());
     let rows = store(&pool, &mailer, &task, (business, found)).await?;
+    let mut ran = Ran::Done;
     for (row, to) in rows {
-        send(&mut db, &mailer, row, &to).await?;
+        ran = ran.and(send(&mut db, &mailer, row, &to).await?);
     }
-    Ok(())
+    Ok(ran)
 }
 
 /// A mailbox and its address, read before the transaction (D-4293).
@@ -793,18 +795,19 @@ async fn queue<E, P: NoticeParts>(
     Ok((row, new))
 }
 
-/// Sends stored email `row` to `to`; `Ok` once the provider took it now or earlier (SEC-018).
+/// Sends stored email `row` to `to`; [`Ran::Done`] once the provider took it now or earlier
+/// (SEC-018), [`Ran::WaitUntil`] while the provider holds it (D-7418, L-2837).
 async fn send<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
     row: Uuid,
     to: &SecretString,
-) -> Result<(), HandlerError> {
+) -> Result<Ran, HandlerError> {
     let now = mailer.clock.now();
     let keys = (&mailer.secret, &mailer.provider, mailer.limit);
     match send_email(db, keys, row, EmailTo::Business(to.expose_secret()), now).await {
-        Ok(EmailSent::Sent(_) | EmailSent::AlreadySent) => Ok(()),
-        Ok(EmailSent::Waiting(_)) => Err(HandlerError("business event email is held")),
+        Ok(EmailSent::Sent(_) | EmailSent::AlreadySent) => Ok(Ran::Done),
+        Ok(EmailSent::Waiting(until)) => Ok(Ran::WaitUntil(until)),
         Err(_) => Err(FAILED),
     }
 }

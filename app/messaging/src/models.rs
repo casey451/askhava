@@ -1134,20 +1134,32 @@ pub(crate) struct FailedText {
     pub(crate) body: String,
 }
 
-/// Counts outbox text `id`'s failed send at `now` (its claims so far, so a repeat call counts
-/// nothing twice) unless its retries already ended; returns the failures and the first failure.
+/// Counts outbox text `id`'s failed send at `now` unless its retries already ended; returns the
+/// failures and the first failure (TXT-014, D-7417). Only refusals count: the first is failure 1,
+/// and each later one adds 1 only when the row was claimed again since the last counted one
+/// (`counted_attempt`), so a repeat call for the same claim counts nothing twice, and claims that
+/// ended in a rate limit or a held step count nothing.
 pub(crate) async fn record_failure(
     db: &mut PgConnection,
     id: Uuid,
     now: Timestamp,
 ) -> Result<Option<(i32, Timestamp)>, OutboxError> {
     let row = sqlx::query!(
-        "INSERT INTO messaging.text_retry (outbox_id, failures, first_failed_at) \
-         SELECT id, GREATEST(attempts, 1), $2 FROM messaging.outbox \
-         WHERE id = $1 AND status IN ('queued', 'sending') \
-         ON CONFLICT (outbox_id) DO UPDATE SET failures = GREATEST(EXCLUDED.failures, \
-         messaging.text_retry.failures) WHERE messaging.text_retry.outcome IS NULL \
-         RETURNING failures, first_failed_at",
+        r#"WITH counted AS (
+             INSERT INTO messaging.text_retry (outbox_id, failures, first_failed_at, counted_attempt)
+             SELECT id, 1, $2, attempts FROM messaging.outbox
+             WHERE id = $1 AND status IN ('queued', 'sending')
+             ON CONFLICT (outbox_id) DO UPDATE SET failures = messaging.text_retry.failures + 1,
+               counted_attempt = EXCLUDED.counted_attempt
+             WHERE messaging.text_retry.outcome IS NULL
+               AND EXCLUDED.counted_attempt > messaging.text_retry.counted_attempt
+             RETURNING failures, first_failed_at)
+           SELECT failures AS "failures!", first_failed_at AS "first_failed_at!" FROM counted
+           UNION ALL
+           SELECT r.failures, r.first_failed_at FROM messaging.text_retry r
+           JOIN messaging.outbox o ON o.id = r.outbox_id
+           WHERE r.outbox_id = $1 AND r.outcome IS NULL AND o.status IN ('queued', 'sending')
+             AND NOT EXISTS (SELECT 1 FROM counted)"#,
         id,
         now.to_sqlx() as _
     )

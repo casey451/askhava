@@ -4,7 +4,10 @@
 //! queues one email to the owner's account address whose body is
 //! [`crate::consent::welcome_lines`] (ending with the contact-card link, D-2411) in `messaging`'s
 //! shared layout, sends it through the email provider and only then calls
-//! [`crate::consent::welcome_sent`], so a job card waits for it (`may_get_cards`). It is an email,
+//! [`crate::consent::welcome_sent`], so a job card waits for it (`may_get_cards`). An email the
+//! provider holds (OPS-038) makes the task wait until the hold ends ([`Ran::WaitUntil`]) with no
+//! attempt spent, so a hold to the daily reset never dead-letters the welcome and the next run
+//! marks it (D-7418, L-2691). It is an email,
 //! never a text, so it goes while the business-texting switch is off (TXT-035). [`run_phone_stopped`]
 //! handles `businesses.phone_stopped`: one email to the owner with
 //! [`crate::consent::stopped_email_line`] naming only the phone's last 4 digits. The handlers live
@@ -18,7 +21,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Claimed, Clock, HandlerError, brand};
+use askhava_core::api::{Claimed, Clock, HandlerError, Ran, brand};
 use askhava_messaging::api::{
     DailyLimit, EmailSent, EmailTo, MailboxKind, queue_account_email, send_email,
 };
@@ -80,31 +83,34 @@ fn id(task: &Claimed, field: &str) -> Result<Uuid, HandlerError> {
         .ok_or(HandlerError("business account email payload is malformed"))
 }
 
-/// CON-020, D-312: sends the welcome once and marks it sent only after the provider took it.
+/// CON-020, D-312: sends the welcome once and marks it sent only after the provider took it; a
+/// held email waits until its hold ends and marks it then (D-7418).
 ///
 /// # Errors
 /// [`NO_ACCOUNT_SENDER`] without a sender; a fixed sentence for a malformed payload, no owner
-/// address, a held email or a failed read, store or send (the queue tries again).
+/// address or a failed read, store or send (the queue tries again).
 pub async fn run_welcome<E: EmailAdapter + Send + Sync, D: AccountDirectory>(
     pool: PgPool,
     mailer: Option<Arc<AccountMailer<E, D>>>,
     task: Claimed,
-) -> Result<(), HandlerError> {
+) -> Result<Ran, HandlerError> {
     let business = id(&task, "business")?;
     let mailer = mailer.ok_or(HandlerError(NO_ACCOUNT_SENDER))?;
     let mut db = pool.acquire().await.map_err(|_| FAILED)?;
     if may_get_cards(&mut db, business).await.map_err(|_| FAILED)? {
-        return Ok(());
+        return Ok(Ran::Done);
     }
     let subject = format!(
         "{}: Welcome, you're signed up for job requests",
         brand().short_name()
     );
     let email = (WELCOME_EMAIL, [business], (subject, welcome_lines()));
-    send_to_owner(&mut db, &mailer, business, email).await?;
+    if let Ran::WaitUntil(until) = send_to_owner(&mut db, &mailer, business, email).await? {
+        return Ok(Ran::WaitUntil(until));
+    }
     welcome_sent(&mut db, business, mailer.clock.now())
         .await
-        .map(drop)
+        .map(|_| Ran::Done)
         .map_err(|_| FAILED)
 }
 
@@ -116,7 +122,7 @@ pub async fn run_phone_stopped<E: EmailAdapter + Send + Sync, D: AccountDirector
     pool: PgPool,
     mailer: Option<Arc<AccountMailer<E, D>>>,
     task: Claimed,
-) -> Result<(), HandlerError> {
+) -> Result<Ran, HandlerError> {
     let (business, inbox) = (id(&task, "business")?, id(&task, "inbox")?);
     let mailer = mailer.ok_or(HandlerError(NO_ACCOUNT_SENDER))?;
     let mut db = pool.acquire().await.map_err(|_| FAILED)?;
@@ -135,14 +141,15 @@ pub async fn run_phone_stopped<E: EmailAdapter + Send + Sync, D: AccountDirector
     send_to_owner(&mut db, &mailer, business, email).await
 }
 
-/// Queues `email` to the owner's account address and sends it; `Ok` only once the provider took
-/// it now or earlier (SEC-018: one row and one provider key per template, mailbox and subjects).
+/// Queues `email` to the owner's account address and sends it; [`Ran::Done`] once the provider
+/// took it now or earlier (SEC-018: one row and one provider key per template, mailbox and
+/// subjects), [`Ran::WaitUntil`] while the provider's hold lasts (D-7418).
 async fn send_to_owner<E: EmailAdapter + Send + Sync, D: AccountDirectory, const N: usize>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, D>,
     business: Uuid,
     (template, subject_ids, (subject, lines)): (&str, [Uuid; N], (String, Vec<String>)),
-) -> Result<(), HandlerError> {
+) -> Result<Ran, HandlerError> {
     let owner = crate::backup_address::notice_addresses(db, business, NoticePurpose::Account)
         .await
         .map_err(|_| FAILED)?;
@@ -161,8 +168,8 @@ async fn send_to_owner<E: EmailAdapter + Send + Sync, D: AccountDirectory, const
     let keys = (&mailer.secret, &mailer.provider, mailer.limit);
     let to = EmailTo::Business(to.expose_secret());
     match send_email(db, keys, row, to, now).await {
-        Ok(EmailSent::Sent(_) | EmailSent::AlreadySent) => Ok(()),
-        Ok(EmailSent::Waiting(_)) => Err(HandlerError("business account email is held")),
+        Ok(EmailSent::Sent(_) | EmailSent::AlreadySent) => Ok(Ran::Done),
+        Ok(EmailSent::Waiting(until)) => Ok(Ran::WaitUntil(until)),
         Err(_) => Err(FAILED),
     }
 }

@@ -3947,3 +3947,9 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## Texts, held emails and the Spanish Terms line (Hermes fixes, D-7417, D-7418, December 18)
+
+- A text that hit the carrier's rate limit before a real refusal lost retries: two rate limits and one refusal left one retry instead of three. Now only real refusals count, so every failed text still gets its three retries 10, 20 and 30 minutes later (D-7417).
+- When the email provider says the day's limit is used up, a business's welcome email (and its event, not-covered and help emails) now waits for the reset and goes then. Before, the background job gave up after a few tries, so a new business could miss its welcome and never start getting job cards (D-7418).
+- A homeowner who picks a quote on a Spanish page now has her acceptance stored in Spanish with the Spanish line she saw ("Al elegir, usted acepta los Términos"). Before, it was always stored as English. The Terms text itself is still the English version, as for a text pick (D-7418).
