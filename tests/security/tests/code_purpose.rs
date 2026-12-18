@@ -24,7 +24,7 @@ use askhava_core::api::Settings;
 use askhava_portals::api::{
     CookieJar, HomeownerError, Realm, current_session, finish_sign_in, send_sign_in_code,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use askhava_privacy::api::{NewContact, UsPhone, Vault, store_contact};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
@@ -33,6 +33,11 @@ use tokio::sync::Barrier;
 use tokio::task::JoinSet;
 
 const PHONE: &str = "+19285550100";
+
+/// [`PHONE`] as the sign-in steps take it (L-0107).
+fn phone() -> UsPhone {
+    UsPhone::parse(PHONE).expect("fake US number")
+}
 const WRONG: &str = "000001";
 
 /// The stand-in server on a port it picked itself; killed on drop.
@@ -192,7 +197,7 @@ fn t0() -> Timestamp {
 
 async fn send(w: &World, pool: &PgPool, now: Timestamp) {
     let parts = (&*w.vault, &*w.verify, &w.key);
-    let sent = send_sign_in_code(pool, parts, PHONE, now).await;
+    let sent = send_sign_in_code(pool, parts, &phone(), now).await;
     assert_eq!(sent, Ok(()));
 }
 
@@ -203,7 +208,7 @@ async fn check(
     now: Timestamp,
 ) -> Result<CookieJar, HomeownerError> {
     let parts = (&*w.vault, &*w.verify);
-    finish_sign_in(pool, parts, (CookieJar::new(), PHONE, code), now).await
+    finish_sign_in(pool, parts, (CookieJar::new(), &phone(), code), now).await
 }
 
 /// Every challenge as (tries, used), oldest first.
@@ -343,7 +348,7 @@ async fn td_sec_60_a_hanging_verify_leaves_the_pool_free(pool: PgPool) {
         hanging.spawn(async move {
             if n % 2 == 0 {
                 let parts = (&*w.vault, &*w.verify, &w.key);
-                let _hung = send_sign_in_code(&small, parts, PHONE, t0()).await;
+                let _hung = send_sign_in_code(&small, parts, &phone(), t0()).await;
             } else {
                 let _hung = check(&w, &small, WRONG, t0()).await;
             }

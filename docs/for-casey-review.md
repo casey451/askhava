@@ -3947,3 +3947,9 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## A homeowner's typed phone number now reaches the code texter the same way it finds her (D-7402, December 18)
+
+- A security review found that when a homeowner typed her number with spaces, brackets or dots to sign in (or in the web chat), Laftly found her record but asked the code service to text the number exactly as typed, so no code arrived. A few US area codes typed with a bare "+" could even have sent the code to a number in another country.
+- Now the number is read once into the standard +1 form, and that same form both finds her record and gets the code. The texting service connector also refuses any number not in that form, so this mistake can't come back quietly.
+- Nothing you need to do. Nothing changes for businesses.
