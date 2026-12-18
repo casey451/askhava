@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-18T22:44:07Z by runner c2c02ebdb6d7 (actions).
+Updated 2026-12-18T22:53:14Z by runner 0fba6b5ec816 (actions).
 
 **Idle since 22:41Z; 895 of 1001 done; week 37% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-18T22:44:07Z by runner c2c02ebdb6d7 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 22:41Z (no task in progress)
 - **Week:** 37% used, 122.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:43Z, 0 min before this update
+- **Last run:** 22:44Z, 8 min before this update
 - **Keeper:** last ran 22:44Z, next wake 23:04Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-18T22:44:07Z by runner c2c02ebdb6d7 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+120 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+122 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
