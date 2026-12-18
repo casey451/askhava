@@ -3947,3 +3947,8 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## An emergency address that arrives early is not asked for again (D-7424, December 18)
+
+- On an emergency job, if a business was picked before the homeowner gave her street address, Laftly asks her for it. If her address text arrived in the few seconds before that question went out, she was asked again anyway and the business details waited until she answered a second time.
+- Now Laftly sees that the address is already in, releases the details, and sends no second question.
