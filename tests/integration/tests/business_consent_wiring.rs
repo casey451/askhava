@@ -386,6 +386,35 @@ async fn td_con_29_a_taken_text_phone_stores_no_business(pool: PgPool) {
     }
 }
 
+/// TD-CON-29 (BIZ-001, BIZ-040, SEC-019; L-0052): when the sign-up email's check cannot be opened
+/// (here a test-only trigger fails its insert), the sign-up is refused with nothing stored: no
+/// business, sign-up row, owner or consent is left that the browser could never reach.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_con_29_a_failed_email_check_stores_no_business(pool: PgPool) {
+    for sql in [
+        "CREATE FUNCTION public.l0052_fail() RETURNS trigger LANGUAGE plpgsql AS $$ \
+         BEGIN RAISE EXCEPTION 'fake failure'; END $$",
+        "CREATE TRIGGER l0052_fail BEFORE INSERT ON businesses.mailbox_check FOR EACH ROW \
+         EXECUTE FUNCTION public.l0052_fail()",
+    ] {
+        sqlx::query(sql).execute(&pool).await.expect("test trigger");
+    }
+    let refused = signup(&pool, email_only(true)).await;
+    assert!(
+        matches!(refused, Err(SignupRefusal::EmailCheck(_))),
+        "{refused:?}"
+    );
+    let mut db = pool.acquire().await.expect("conn");
+    for sql in [
+        "SELECT count(*) FROM businesses.business",
+        "SELECT count(*) FROM businesses.signup",
+        "SELECT count(*) FROM businesses.team_member",
+        "SELECT count(*) FROM businesses.esign_consent",
+    ] {
+        assert_eq!(count(&mut db, sql).await, 0, "{sql}");
+    }
+}
+
 /// Records the same owner's email and text consent again for the same phone: no new row.
 async fn repeat_adds_no_consent_row(db: &mut PgConnection, b: Uuid) {
     let (owner, line): (Uuid, Uuid) = sqlx::query_as(
