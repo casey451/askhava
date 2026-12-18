@@ -29,6 +29,9 @@
 //! or on the [`Hold`] discard path) one [`PICTURE_DELETE_KIND`] task is queued, deduped on the
 //! media SID, whose handler ([`run_picture_delete`]) errors until the delete goes, so `core`'s
 //! queue retries it with backoff and dead-letters it after its last attempt (T366's alert).
+//!
+//! No pooled connection is held across a provider fetch, delete or discard: each database step
+//! takes a connection from the pool and gives it back first (D-2349, D-3041; L-1815).
 
 use std::future::Future;
 use std::sync::Arc;
@@ -225,9 +228,10 @@ pub async fn run_picture_text_at<P: PictureSource + Send + Sync>(
     let held = hold(&mut db, picture.inbox, now).await;
     match held.map_err(|_| HandlerError(FAILED))? {
         Hold::Discard => {
+            drop(db);
             for media in &picture.media {
                 let tail = media_tail(&picture.message, media);
-                discard_or_queue(&mut db, &keys.source, &tail, now).await?;
+                discard_or_queue(&pool, &keys.source, &tail, now).await?;
             }
             Ok(())
         }
@@ -244,14 +248,16 @@ pub async fn run_picture_text_at<P: PictureSource + Send + Sync>(
             let consent = models::consent_records(&mut db, conversation)
                 .await
                 .map_err(|_| HandlerError(FAILED))?;
+            drop(db);
             let binding = Binding {
                 picture: &picture,
                 ids,
                 consent,
             };
-            let Some(steps) = take_all(&mut db, &keys, &binding, (last, now)).await? else {
+            let Some(steps) = take_all(&pool, &keys, &binding, (last, now)).await? else {
                 return Ok(());
             };
+            let mut db = pool.acquire().await.map_err(|_| HandlerError(FAILED))?;
             drive(&mut db, &keys.secret, &binding, &steps, now)
                 .await
                 .map_err(|_| HandlerError(FAILED))
@@ -314,13 +320,15 @@ async fn lock_current(
 
 /// Each media fetched before opening the final transaction; no step is driven on invalidation.
 async fn take_all<P: PictureSource>(
-    db: &mut PgConnection,
+    db: &PgPool,
     keys: &PictureKeys<P>,
     binding: &Binding<'_>,
     (last, now): (bool, Timestamp),
 ) -> Result<Option<Vec<PhotoStep>>, HandlerError> {
     let fail = |_| HandlerError(FAILED);
-    let again = reasked(db, binding.ids.0).await.map_err(fail)?;
+    let mut conn = db.acquire().await.map_err(|_| HandlerError(FAILED))?;
+    let again = reasked(&mut conn, binding.ids.0).await.map_err(fail)?;
+    drop(conn);
     let mut steps = Vec::new();
     for (index, media) in binding.picture.media.iter().enumerate() {
         let question = format!("{PHOTO_MEDIA}{}", media.to_lowercase());
@@ -341,13 +349,16 @@ async fn take_all<P: PictureSource>(
 /// INT-044, PRIV-014, CON-021: recheck under the final lock, store and record the outcome in
 /// one transaction, then delete at the provider. A duplicate outcome never stores again.
 async fn take_one<P: PictureSource>(
-    db: &mut PgConnection,
+    db: &PgPool,
     source: &P,
     binding: &Binding<'_>,
     (question, tail): (&str, &str),
     at: (bool, Timestamp),
 ) -> Result<Option<PhotoTaken>, HandlerError> {
-    let code = match known_outcome(db, binding.ids.0, question).await? {
+    let mut conn = db.acquire().await.map_err(|_| HandlerError(FAILED))?;
+    let known = known_outcome(&mut conn, binding.ids.0, question).await?;
+    drop(conn);
+    let code = match known {
         Some(code) => code,
         None => match fetch_and_keep(db, source, binding, (question, tail), at).await? {
             Some(code) => code,
@@ -361,7 +372,7 @@ async fn take_one<P: PictureSource>(
 /// INT-044, PRIV-014, CON-021: fetches with no lock held, then under the final lock rechecks
 /// the exact request and stores and records the outcome; `None` (media discarded) when stale.
 async fn fetch_and_keep<P: PictureSource>(
-    db: &mut PgConnection,
+    db: &PgPool,
     source: &P,
     binding: &Binding<'_>,
     (question, tail): (&str, &str),
@@ -416,7 +427,7 @@ async fn known_outcome(
 /// INT-044, PRIV-014: retain the cleanup obligation in the committed outcome until the
 /// provider confirms deletion or the existing delete-only retry is durably queued.
 async fn finish_outcome<P: PictureSource>(
-    db: &mut PgConnection,
+    db: &PgPool,
     source: &P,
     (conversation, job): (Uuid, Uuid),
     (question, tail, code): (&str, &str, &str),
@@ -506,7 +517,7 @@ async fn keep<P: PictureSource>(
 /// [`PictureSource::discard`]; when it answers false, queues its [`PICTURE_DELETE_KIND`] task, due
 /// at `now` and deduped on the media SID.
 async fn discard_or_queue<P: PictureSource>(
-    db: &mut PgConnection,
+    db: &PgPool,
     source: &P,
     tail: &str,
     now: Timestamp,
@@ -517,7 +528,8 @@ async fn discard_or_queue<P: PictureSource>(
     let media = tail.rsplit('/').next().unwrap_or(tail);
     let mut task = NewTask::new(PICTURE_DELETE_KIND, json!({ "media": tail }), now);
     task.dedupe_key = Some(format!("{PICTURE_DELETE_KIND}:{media}"));
-    let queued = enqueue(db, &task).await;
+    let mut conn = db.acquire().await.map_err(|_| HandlerError(FAILED))?;
+    let queued = enqueue(&mut conn, &task).await;
     queued.map(|_| ()).map_err(|_| HandlerError(FAILED))
 }
 

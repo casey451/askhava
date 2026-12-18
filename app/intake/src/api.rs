@@ -192,7 +192,7 @@ pub use crate::web_chat::admit_chat;
 pub use crate::web_chat::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, ChatStep, Checked, CodeStep, MAX_CODE_TRIES,
     chat_message, check_code, check_code_replay, request_source, screen as web_chat_screen,
-    send_code, start_chat, web_chat_consent_text, web_chat_order,
+    send_code, send_code_pooled, start_chat, web_chat_consent_text, web_chat_order,
 };
 pub use crate::web_chat::{
     ChatRaw, EXISTING_TEXT_TEMPLATE, chat_contact, chat_existing_text, chat_opt_out,

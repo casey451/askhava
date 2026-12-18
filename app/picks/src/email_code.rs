@@ -20,7 +20,7 @@ use jiff::tz::{TimeZone, offset};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::Sha256;
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection};
+use sqlx::{PgConnection, PgPool};
 
 use crate::models::{self, PicksError};
 use crate::rules::{
@@ -112,14 +112,14 @@ fn arizona_day(at: Timestamp) -> Result<(String, Timestamp), PicksError> {
 /// [`PicksError::Verify`] (the send still counts), [`PicksError::Database`] or
 /// [`PicksError::Audit`].
 pub async fn send_email_code<V: VerifyAdapter>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     (verify, secret): (&V, &SecretString),
     (job, contact): (Uuid, Uuid),
     to: &ConversationEmail,
     (at, threshold): (Timestamp, i64),
 ) -> Result<CodeSent, PicksError> {
     let (day, since) = arizona_day(at)?;
-    let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
     models::lock_contact(&mut tx, contact).await?;
     if let Some((_, row, _, _)) = models::latest_code(&mut tx, (job, contact)).await?
         && let CodeState::CoolingDown { until } = code_state(&row, at)
@@ -166,7 +166,7 @@ pub async fn send_email_code<V: VerifyAdapter>(
 ///
 /// As [`crate::service::check_code`].
 pub async fn check_email_code<V: VerifyAdapter>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     (verify, secret): (&V, &SecretString),
     (job, contact): (Uuid, Uuid),
     to: &ConversationEmail,
@@ -177,7 +177,7 @@ pub async fn check_email_code<V: VerifyAdapter>(
         contact,
         to: &to.0,
     };
-    check_bound_code(db, (verify, secret), &to, (input, at), (true, None)).await
+    check_bound_code(pool, (verify, secret), &to, (input, at), (true, None)).await
 }
 
 /// PICK-029, D-6325: the v1 ID_SECRET digest, scoped to this exact attempt and address.
