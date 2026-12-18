@@ -3947,3 +3947,9 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## The nightly audit check now notices a deleted newest record (D-7404, December 18)
+
+- The security review found that the nightly check of the audit trail only looked at the records still in the database. Someone with full database access could delete the newest record (or the last few), and the check still passed, even though the outside copy of that record was still in storage.
+- The check now also looks in storage for copies that have no matching record, both in the gaps between records and just past the newest one. A copy with no record raises the same High alert as any other break. Normal gaps from cancelled saves have no copy, so they still pass.
+- Still open: it looks 64 numbers past the newest record. A full list of stored copies, which would also catch a larger deleted run, needs the separate read key that comes with the Phase 2 storage setup.
