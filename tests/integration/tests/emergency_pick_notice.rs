@@ -4,7 +4,9 @@
 //! first email goes at the send with "Accept by" 60 clock minutes on; a normal pick's goes with its
 //! business-hour end; a pick that moved on gets nothing and the task is done; a failed read of the
 //! pick fails the task so the queue tries again, never drops the notice. Every name, number,
-//! mailbox and ID is fake.
+//! mailbox and ID is fake. The layer table lets a test crate depend on modules but not on
+//! `askhava-server` (D-736), and `server`'s own tests may not write other modules' tables, so the
+//! composition root is compiled in place here, as `emergency_notices.rs` does (D-2853, D-3096).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -32,6 +34,12 @@ use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
+
+/// The composition root, `app/server/src/lib.rs`, with its modules, compiled into this test crate.
+#[path = r"../../../app/server/src/lib.rs"]
+#[allow(dead_code, reason = "only the worker registry is called here")]
+mod server;
+use server::*;
 
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-l1477";
 const FAKE_DB: &str = "postgres://fake@127.0.0.1:1/none";
@@ -73,11 +81,9 @@ fn pairs() -> Vec<(String, String)> {
 fn registry(clock: Arc<dyn Clock>) -> Registry {
     let pairs = pairs();
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");
-    let stream =
-        askhava_server::offdb_stream::OffDbStream::from_settings(&settings, pairs.clone(), clock);
+    let stream = offdb_stream::OffDbStream::from_settings(&settings, pairs.clone(), clock);
     let parts = (None, ConfirmSettings::default());
-    askhava_server::worker_registry(&settings, stream.expect("stream"), parts, pairs)
-        .expect("registry")
+    worker_registry(&settings, stream.expect("stream"), parts, pairs).expect("registry")
 }
 
 /// Claims the one queued task, which must be of `kind` (`run_pick_notice` queues the notice at
