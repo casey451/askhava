@@ -1,18 +1,18 @@
 # Ask Hava build status
 
-Updated 2026-12-18T18:24:01Z by runner 88de336aeac7 (actions).
+Updated 2026-12-18T18:24:38Z by runner 88de336aeac7 (actions).
 
-**Building: T299 in progress since 18:22Z; 895 of 999 done; week 26% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 18:24Z; 895 of 999 done; week 26% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 895 of 999 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T299 claimed 18:22Z, lease until 21:22Z
+- **Lane:** idle since 18:24Z (no task in progress)
 - **Week:** 26% used, 142.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:36Z, 2 h 47 min before this update
+- **Last run:** 18:24Z, 0 min before this update
 - **Keeper:** last ran 15:36Z, next wake 21:16Z
-- **WARNING:** no runner cycle logged for over 90 minutes before this update
 
 ## Needs attention
+- BLOCKED T299: plan gap reported: PLAN GAP: branch does not continue WIP. kit/prompts/T299.md:9 (D-7307) says attempt 6 continues reviewer-approved WIP claude/wip/T299-a5 (b9700e6) and to stop if branch_note does not say so. Handoff has continued_from empty, branch_note says the branch was made from latest main (88de336aea); local task branch == main, origin/claude/wip/T299-a5 == b9700e6. Confirmed by a read-only check agent.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T299 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
@@ -20,7 +20,9 @@ Updated 2026-12-18T18:24:01Z by runner 88de336aeac7 (actions).
 - Strict plan check red: 7 problem(s) on tasks still to run (+120 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
-- no attempt ended in the last 24 hours
+| Task | Title | Result | Attempt | Took | Ended | Retry reason |
+|---|---|---|---|---|---|---|
+| T299 | server and intake: the AI client built once per process and  | BLOCKED | 6 | 2 min | 18:24Z | PLAN GAP: branch does not continue WIP. kit/prompts/T299.md:9 (D-7307) says attempt 6 continues reviewer-approved WIP cl |
 
 ### Plan and harness merges on main
 - none
@@ -71,7 +73,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T299 (lease until 2026-12-18T21:22:21Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T1018", "at": "2026-12-16T12:38:52Z", "input_tokens": 71, "output_tokens": 22424, "cache_read_input_tokens": 1467228, "cache_creation_input_tokens": 81763}
+- {"task": "T299", "at": "2026-12-18T18:24:37Z", "cache_creation_input_tokens": 23747, "input_tokens": 4, "cache_read_input_tokens": 16917, "output_tokens": 1121}
