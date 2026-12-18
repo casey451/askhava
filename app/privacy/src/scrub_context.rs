@@ -20,7 +20,7 @@ use sqlx::types::Uuid;
 
 use crate::models::{Field, Purpose, Reader, VaultError, grant_for};
 use crate::reader::{Inbound, InboundWords, read_inbound};
-use crate::scrub::{CommonWords, Known, NameMemory, REMOVED, normalize, scrub};
+use crate::scrub::{CommonWords, Known, NameMemory, REMOVED, name_parts, normalize, scrub};
 use crate::vault::{self, Vault};
 
 fn db_err(_: sqlx::Error) -> VaultError {
@@ -60,7 +60,11 @@ pub async fn read_inbound_for(
     let mut memory = NameMemory::default();
     let read = read_inbound(raw, words, &known, &mut memory);
     for word in newly_stated(raw, &common, &mut memory) {
-        if !stored.iter().any(|n| n.expose_secret() == word) {
+        let parts = name_parts(&word);
+        if !stored
+            .iter()
+            .any(|n| name_parts(n.expose_secret()) == parts)
+        {
             store(db, vault, contact, &word).await?;
         }
     }
