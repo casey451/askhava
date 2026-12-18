@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-18T20:13:11Z by runner e98ab0b1c9b4 (actions).
+Updated 2026-12-18T20:13:56Z by runner e98ab0b1c9b4 (actions).
 
 **Idle since 18:24Z; 895 of 1001 done; week 33% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-18T20:13:11Z by runner e98ab0b1c9b4 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 18:24Z (no task in progress)
 - **Week:** 33% used, 142.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:26Z, 46 min before this update
+- **Last run:** 19:26Z, 47 min before this update
 - **Keeper:** last ran 19:25Z, next wake 01:05Z
 
 ## Needs attention
@@ -16,6 +16,7 @@ Updated 2026-12-18T20:13:11Z by runner e98ab0b1c9b4 (actions).
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T1019 (since 2026-12-18T20:13:08Z, no attempt used; a plan change fixes it): T1019: prompt kit/prompts/T1019.md is missing; run scripts/gen_prompts.py; T1019: branch claude/task/T1019-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
 - Strict plan check red: 7 problem(s) on tasks still to run (+120 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
