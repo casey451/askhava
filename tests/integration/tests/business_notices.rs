@@ -101,8 +101,15 @@ const ACCEPT_BY: &str = "2026-11-10T23:00:00Z";
 struct Gate;
 
 impl SendChecks for Gate {
-    async fn may_text(&self, conn: &mut PgConnection, business: Uuid, phone: Uuid) -> bool {
-        may_text(conn, business, phone).await.unwrap_or(false)
+    async fn may_text(
+        &self,
+        conn: &mut PgConnection,
+        business: Uuid,
+        phone: Uuid,
+    ) -> Result<bool, askhava_messaging::api::EmailError> {
+        may_text(conn, business, phone)
+            .await
+            .map_err(|_| askhava_messaging::api::EmailError::Database)
     }
 
     async fn accept_by(
@@ -115,8 +122,12 @@ impl SendChecks for Gate {
     }
 
     /// A stand-in for the composition's pick-email hook (D-6517): a fake link and fake facts.
-    async fn pick_email(&self, _: &mut PgConnection, ask: PickEmailAsk) -> Option<PickEmail> {
-        Some(fake_pick_email(&ask, 7500))
+    async fn pick_email(
+        &self,
+        _: &mut PgConnection,
+        ask: PickEmailAsk,
+    ) -> Result<Option<PickEmail>, askhava_messaging::api::EmailError> {
+        Ok(Some(fake_pick_email(&ask, 7500)))
     }
 }
 
@@ -661,8 +672,13 @@ struct Minting {
 }
 
 impl SendChecks for Minting {
-    async fn may_text(&self, _: &mut PgConnection, _: Uuid, _: Uuid) -> bool {
-        self.texting
+    async fn may_text(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Uuid,
+    ) -> Result<bool, askhava_messaging::api::EmailError> {
+        Ok(self.texting)
     }
 
     async fn accept_by(
@@ -674,27 +690,37 @@ impl SendChecks for Minting {
         Ok(Some(at(ACCEPT_BY)))
     }
 
-    async fn pick_email(&self, db: &mut PgConnection, ask: PickEmailAsk) -> Option<PickEmail> {
-        use askhava_portals::api::{ActionKind, ActionTarget, mint_action_link};
-        let people = notice_mailboxes(db, ask.business, NoticePurpose::PicksAndRelease).await;
-        let member = people
-            .ok()?
-            .into_iter()
-            .find(|p| p.mailbox == ask.mailbox)?
-            .member;
-        let target = ActionTarget {
-            kind: ActionKind::Confirm,
-            object: ask.pick,
-            member,
-            business: ask.business,
-        };
-        let link = mint_action_link(db, target, None, (ask.now, ask.ends)).await;
-        let fake = fake_pick_email(&ask, self.fee_cents);
-        Some(PickEmail {
-            link: link.ok()?,
-            ..fake
-        })
+    async fn pick_email(
+        &self,
+        db: &mut PgConnection,
+        ask: PickEmailAsk,
+    ) -> Result<Option<PickEmail>, askhava_messaging::api::EmailError> {
+        Ok(minted(db, ask, self.fee_cents).await)
     }
+}
+
+/// The fixture's pick email with a real Confirm link minted for the mailbox's member; none for a
+/// mailbox that is no member's or a refused mint.
+async fn minted(db: &mut PgConnection, ask: PickEmailAsk, fee_cents: u64) -> Option<PickEmail> {
+    use askhava_portals::api::{ActionKind, ActionTarget, mint_action_link};
+    let people = notice_mailboxes(db, ask.business, NoticePurpose::PicksAndRelease).await;
+    let member = people
+        .ok()?
+        .into_iter()
+        .find(|p| p.mailbox == ask.mailbox)?
+        .member;
+    let target = ActionTarget {
+        kind: ActionKind::Confirm,
+        object: ask.pick,
+        member,
+        business: ask.business,
+    };
+    let link = mint_action_link(db, target, None, (ask.now, ask.ends)).await;
+    let fake = fake_pick_email(&ask, fee_cents);
+    Some(PickEmail {
+        link: link.ok()?,
+        ..fake
+    })
 }
 
 /// Gives member `member` of `b` the verified backup mailbox `mailbox` (BIZ-043).
@@ -1116,7 +1142,9 @@ async fn real_email(
         now: at(NOON),
         ends: at(ACCEPT_BY),
     };
-    server::pick_email(db, ask, waiver).await
+    server::pick_email(db, ask, waiver)
+        .await
+        .expect("the pick email's reads work")
 }
 
 /// Rows in the waiver tables, which the hook's check must leave as they were.
@@ -1173,8 +1201,13 @@ async fn t994_the_real_hook_reads_each_stored_fee_and_its_card(pool: PgPool) {
 struct Real(server::PickWaiver);
 
 impl SendChecks for Real {
-    async fn may_text(&self, _: &mut PgConnection, _: Uuid, _: Uuid) -> bool {
-        false
+    async fn may_text(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Uuid,
+    ) -> Result<bool, askhava_messaging::api::EmailError> {
+        Ok(false)
     }
 
     async fn accept_by(
@@ -1186,7 +1219,11 @@ impl SendChecks for Real {
         Ok(Some(at(ACCEPT_BY)))
     }
 
-    async fn pick_email(&self, db: &mut PgConnection, ask: PickEmailAsk) -> Option<PickEmail> {
+    async fn pick_email(
+        &self,
+        db: &mut PgConnection,
+        ask: PickEmailAsk,
+    ) -> Result<Option<PickEmail>, askhava_messaging::api::EmailError> {
         server::pick_email(db, ask, &self.0).await
     }
 }
@@ -1352,4 +1389,79 @@ async fn her_requests(db: &mut PgConnection, (first, job): (Uuid, Uuid)) {
         .await
         .expect("request");
     }
+}
+
+/// Moves the consent table away (`away`) or back, so `businesses::api::may_text` fails to read.
+async fn consent_table(db: &mut PgConnection, away: bool) {
+    let sql = if away {
+        "ALTER TABLE businesses.esign_consent RENAME TO esign_consent_away_for_test"
+    } else {
+        "ALTER TABLE businesses.esign_consent_away_for_test RENAME TO esign_consent"
+    };
+    sqlx::query(sql).execute(db).await.expect("consent table");
+}
+
+/// L-1476, L-2088, D-7412 (CON-019, TXT-035): a consent that cannot be read at the send fails the
+/// notice for the queue to retry; it is never read as an unticked box, so no text is stored and no
+/// one gets the email instead. Once the read works the consented phone gets its text.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn an_unreadable_consent_fails_the_notice_and_swaps_nothing_to_email(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (b, [owner, _, _]) = business(&mut db, 0xd0).await;
+    let p0 = phone(&mut db, b, owner).await;
+    let text = [ConsentChannel::Text];
+    record_consent(&mut db, (b, owner, Some(p0)), &text, true, at(NOON))
+        .await
+        .expect("box");
+    set_notice_channel(&mut db, b, (NoticeChannel::Text, true), at(NOON))
+        .await
+        .expect("text");
+    let payload = queued_card(&mut db, Uuid::from_u128(0x10d), b, true).await;
+    consent_table(&mut db, true).await;
+    let failed = send(&mut db, (&payload, 4), true, at(NOON)).await;
+    consent_table(&mut db, false).await;
+    assert_eq!(
+        (texted(&mut db, p0).await, emailed(&mut db, b).await.len()),
+        (0, 0)
+    );
+    assert!(failed.is_err(), "{failed:?}");
+    let again = send(&mut db, (&payload, 4), true, at(NOON)).await;
+    assert_eq!(texted(&mut db, p0).await, 1, "{again:?}");
+}
+
+/// L-2086, D-7412 (PICK-037, D-6494): the real hook answers an error, not "no email", when a read
+/// it needs fails (here the stored fee's table is away), so the notice task fails and is retried;
+/// a pick with no stored fee is still no email, and the same pick gets its email once the read
+/// works.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn the_real_hook_fails_on_a_read_error_and_is_none_only_with_no_fee(pool: PgPool) {
+    use askhava_messaging::api::EmailError;
+    let mut db = pool.acquire().await.expect("connection");
+    let (code, _) = a_category(&mut db).await;
+    let (b, _) = business(&mut db, 0x3e0).await;
+    let pick = Uuid::new_v4();
+    fee_row(&mut db, (pick, b), &code, 7500).await;
+    let ask = |pick| PickEmailAsk {
+        pick,
+        business: b,
+        mailbox: Uuid::from_u128(0x3e0),
+        now: at(NOON),
+        ends: at(ACCEPT_BY),
+    };
+    let settings = waiver(None);
+    let move_fees = |sql: &'static str| sqlx::query(sql);
+    move_fees("ALTER TABLE payments.pick_fee RENAME TO pick_fee_away_for_test")
+        .execute(&mut *db)
+        .await
+        .expect("away");
+    let failed = server::pick_email(&mut db, ask(pick), &settings).await;
+    move_fees("ALTER TABLE payments.pick_fee_away_for_test RENAME TO pick_fee")
+        .execute(&mut *db)
+        .await
+        .expect("back");
+    assert_eq!(failed.err(), Some(EmailError::Database));
+    let none = server::pick_email(&mut db, ask(Uuid::new_v4()), &settings).await;
+    assert!(matches!(none, Ok(None)));
+    let found = server::pick_email(&mut db, ask(pick), &settings).await;
+    assert!(matches!(found, Ok(Some(_))));
 }

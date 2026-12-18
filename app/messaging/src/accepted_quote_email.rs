@@ -206,8 +206,9 @@ pub fn render_accepted_quote(
 /// `db` outside any transaction, and is never kept.
 ///
 /// # Errors
-/// [`EmailError::NoAddress`] when the vault read fails (the caller retries), [`EmailError::Template`]
-/// or a database error from the outbox insert.
+/// [`EmailError::AddressUnread`] when the vault read fails and [`EmailError::NoAddress`] for a
+/// contact that does not exist (the caller retries either, D-7412), [`EmailError::Template`] or a
+/// database error from the outbox insert.
 pub async fn queue_accepted_quote(
     db: &mut PgConnection,
     sender: &AcceptedQuoteSender,

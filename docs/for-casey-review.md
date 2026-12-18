@@ -3987,3 +3987,9 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - A bank dispute that arrives before Laftly finished recording the charge is no longer quietly dropped. You get one alert, and Stripe keeps re-sending the dispute until it can be recorded.
 - A homeowner's details are never released to a business whose fee was already refunded or disputed, even if Stripe re-sends the original payment message later.
 - If a write after the money step fails, the result no longer hides that money moved: your refund press still says "refunded" (with an alert if its audit line could not be saved), and a business approving a card with its bank still gets the approval step.
+## A failed lookup no longer counts as "nothing there" (D-7412, December 18)
+
+- Before: when the database or the address vault had a hiccup, some code read the error as "this person has no email", "this business said no to texts" or "no pick email". The message was then dropped or expired for good instead of being tried again.
+- Now: a hiccup makes the job wait and try again. Only a lookup that worked and truly found nothing still drops the message, as before.
+- Also fixed: when an email to one of a business's people was refused, the others on the list were skipped. Now each one is tried.
+- Nothing changes when everything works. A new check stops the "error means nothing there" pattern from coming back. This was Claude's judgement on a bug fix, not a change you asked for.

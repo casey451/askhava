@@ -37,7 +37,7 @@ use askhava_picks::api::{
     LOST_SAME_TEMPLATE, LOST_SEVERAL_HIGHER_TEMPLATE, LOST_SEVERAL_LOWER_TEMPLATE,
     LOST_SEVERAL_SAME_TEMPLATE, LOST_TEMPLATE, PICK_NOTICE_EMERGENCY_TEMPLATE,
     PICK_NOTICE_TEMPLATE, RELEASE_TEMPLATE, REMINDER_EMAIL_TEMPLATE, REMINDER_TEMPLATE,
-    WITHDRAWN_TEMPLATE, pick_business,
+    WITHDRAWN_TEMPLATE, find_pick_business,
 };
 use askhava_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use secrecy::SecretString;
@@ -216,7 +216,8 @@ async fn open_businesses(
 
 /// The businesses a row names: each subject ID that is a business (a business notice names its
 /// own first) or, when none is, the business of each subject ID that is a pick (a receipt names
-/// only its pick, FEE-031).
+/// only its pick, FEE-031). A failed read of either is an error, so the drain backs the row off;
+/// only an ID that is neither is skipped (D-7412, L-0098).
 async fn named_businesses(
     db: &mut PgConnection,
     subjects: &[Uuid],
@@ -231,10 +232,9 @@ async fn named_businesses(
     }
     if named.is_empty() {
         for &id in subjects {
-            let Ok(owner) = pick_business(db, id).await else {
-                continue;
-            };
-            named.push(business(db, owner).await.map_err(|_| FAILED)?);
+            if let Some(owner) = find_pick_business(db, id).await.map_err(|_| FAILED)? {
+                named.push(business(db, owner).await.map_err(|_| FAILED)?);
+            }
         }
     }
     Ok(named)
