@@ -3947,3 +3947,10 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## Reading "not safe", "not sure" and "ok?" in short safety answers (D-7406, December 18)
+
+- A security review found that the short answers a homeowner gives during an emergency were each read by a separate piece of code, and each missed some ways of saying no or "I don't know". For example "No me siento segura", "ok?" and "I'm ok but we are not safe" ended the wait for SAFE; "this isn't normal, it's an emergency" was filed as a regular job; "it won't stop" and "dos" after the beeping-alarm question got no 911 text; and "no lo sé" was saved as No on "Is anything sparking?".
+- Now all of them share one list of negation words, "not sure" phrases and question marks. A reply that is unclear is never taken as SAFE or as Yes: the wait goes on, or the question is asked again. "Not sure" is saved as Not sure, never as No.
+- What it costs: a few replies that mean safe now keep the wait going, such as "No, we are safe" or "safe, not sure what to do next"; she is asked for SAFE again. We chose that because ending the wait by mistake would send cards before she is safe.
+- The beeping-alarm question still treats anything other than "keeps going off" as a chirp, as the spec says, so "not sure" there sends no 911 text; the text sent just before the question already tells her to get out and call 911 for a loud alarm. If you'd rather an unsure answer there got the 911 text, say so.

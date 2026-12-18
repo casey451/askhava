@@ -16,6 +16,7 @@
 //! (INT-014, D-1003). [`two_trades`] and [`starts_second`] are INT-032's two-job detection and its
 //! ALSO / TAMBIÉN reply.
 
+use crate::reply_words;
 use crate::rules::fold;
 
 /// One keyword rule: a catalog category ID, the catalog job type it names (`None` for a word that
@@ -474,17 +475,10 @@ pub enum TradeStep {
     Fallback(String),
 }
 
-const NOT_SURE: &[&str] = &["not sure", "dont know", "no idea", "unsure"];
-
-/// "No sé" counts only nearly alone (at most this many words), since "no se" also starts
-/// ordinary Spanish sentences ("no se puede cerrar").
-const NO_SE_MAX_WORDS: usize = 3;
-
-/// Whether a reply that names no option says "Not sure" (INT-015).
+/// Whether a reply that names no option says "Not sure" (INT-015), by the not-sure phrases every
+/// answer reader shares (`reply_words::unsure`, D-7406).
 fn not_sure(folded: &str) -> bool {
-    let padded = format!(" {folded} ");
-    first_at(&padded, NOT_SURE).is_some()
-        || (folded.split(' ').count() <= NO_SE_MAX_WORDS && first_at(&padded, &["no se"]).is_some())
+    reply_words::unsure(&folded.split(' ').collect::<Vec<_>>())
 }
 
 impl TradeQuestion {

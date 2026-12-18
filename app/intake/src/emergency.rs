@@ -11,7 +11,8 @@
 //! INT-037 question instead. The AI's emergency field never stands in for this match (INT-026).
 //!
 //! [`is_safe_reply`], [`urgency`], [`choice`] and [`beep_is_alarm`] read the homeowner's answers
-//! to the SAFE request, "How soon?", the emergency-or-regular choice and the INT-037 question.
+//! to the SAFE request, "How soon?", the emergency-or-regular choice and the INT-037 question,
+//! with the negation, not-sure, hedge and question tests of `reply_words` (D-7406).
 //!
 //! T080 (CALL-019, CALL-022, D-384, D-491, D-1705): [`safety_call_trigger`] is the narrower
 //! voice-call trigger, and [`enqueue_safety_call`] queues the one `core.task` event `calls`
@@ -24,6 +25,7 @@ use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::models::IntakeError;
+use crate::reply_words;
 
 /// One entry of the 911 list (INT-002); [`Hazard::code`] is stored in `intake.emergency_event`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -540,44 +542,61 @@ impl Folded {
     }
 }
 
-/// Words that make any later safe word mean not safe ("I don't feel safe", D-982).
-const NEGATIONS: &[&str] = &[
-    "not", "isnt", "arent", "never", "dont", "doesnt", "cant", "cannot", "wont", "didnt", "aint",
-    "nunca", "tampoco",
+/// The safe words of INT-025 (D-128).
+const SAFE_WORDS: &[&str] = &["safe", "seguro", "segura", "seguros", "seguras"];
+/// The words that, after "we're", "I'm" and the like, make the safe reply (D-419).
+const OK_WORDS: &[&str] = &["ok", "okay", "fine"];
+/// The words before an [`OK_WORDS`] word that make it the safe reply ("we're ok").
+const OK_SUBJECTS: &[&str] = &["were", "are", "im", "am"];
+/// The words a negation turns into "not safe" anywhere in a reply ("I'm ok but we're not ok",
+/// "no estamos bien", D-7406).
+const DENIED_WORDS: &[&str] = &[
+    "safe", "seguro", "segura", "seguros", "seguras", "ok", "okay", "fine", "bien",
 ];
-/// First words that make a reply a question ("is it safe to go back in", D-982).
-const QUESTION_STARTS: &[&str] = &[
-    "is", "are", "am", "can", "should", "could", "when", "how", "what", "do", "does", "will",
-    "puedo", "podemos", "cuando", "es",
+/// The one-word safe replies (D-419).
+const ONE_WORD: &[&str] = &["ok", "okay", "yes", "si", "yep", "yeah"];
+/// Phrases that take back a safe word said earlier ("safe, well not really", D-7406).
+const TAKE_BACK: &[&str] = &[
+    "not really",
+    "not anymore",
+    "not quite",
+    "not exactly",
+    "but not",
+    "pero no",
+    "ya no",
+    "no tanto",
+    "no realmente",
 ];
 
-/// Whether a reply is the safe reply (INT-025, D-128, D-419, D-982): safe, seguro or segura,
-/// "we're safe", "we're ok" or "we're fine", or a plain OK or Yes. A question (a "?" or a first
-/// word such as "is" or "can") is never the safe reply, nor is a reply with a negation ("not",
-/// "don't", "can't", ...) anywhere before the safe words, or a "no" just before them.
+/// Whether a reply is the safe reply (INT-025, D-128, D-419, D-982, D-7406): safe, seguro or
+/// segura, "we're safe", "we're ok" or "we're fine", or a plain OK or Yes. An unclear reply never
+/// is: a question (a "?" or "¿" anywhere, "ok?" too, or a first word such as "is" or "can"), a
+/// not-sure or hedged one ("not sure", "I think so", "creo que sí"), one with a negation ("not",
+/// "don't", "no", "nadie", ...) anywhere before a safe word, or one that negates or takes back a
+/// safe or ok word later ("I'm ok but we're not safe", "safe, well not really"). Read with
+/// [`reply_words`], as every safety-answer reader is.
 #[must_use]
 pub fn is_safe_reply(words: &str) -> bool {
-    let text = Folded::new(words);
-    let all: Vec<&str> = text.words().collect();
-    if matches!(
-        all.as_slice(),
-        ["ok" | "okay" | "yes" | "si" | "yep" | "yeah"]
-    ) {
-        return true;
-    }
-    let question =
-        words.contains(['?', '\u{bf}']) || all.first().is_some_and(|w| QUESTION_STARTS.contains(w));
-    if question {
+    let folded = reply_words::fold_words(words);
+    let all: Vec<&str> = folded.iter().map(String::as_str).collect();
+    let unclear = reply_words::asks(words, &all)
+        || reply_words::unsure(&all)
+        || reply_words::hedged(&all)
+        || reply_words::holds(&all, TAKE_BACK);
+    if unclear {
         return false;
     }
-    let fine = ["were", "are", "im", "am"];
-    all.iter().enumerate().any(|(i, w)| {
-        let phrase = matches!(*w, "ok" | "okay" | "fine") && i > 0 && fine.contains(&all[i - 1]);
-        let safe = matches!(*w, "safe" | "seguro" | "segura" | "seguros" | "seguras");
-        let negated = all[..i].iter().any(|n| NEGATIONS.contains(n))
-            || all[i.saturating_sub(2)..i].contains(&"no");
-        (safe || phrase) && !negated
-    })
+    if matches!(reply_words::bare(&all).as_slice(), [one] if ONE_WORD.contains(one)) {
+        return true;
+    }
+    let negated = |i: usize| all[..i].iter().any(|w| reply_words::negation(w));
+    let safe_at = |i: usize| {
+        let ok = OK_WORDS.contains(&all[i]) && i > 0 && OK_SUBJECTS.contains(&all[i - 1]);
+        SAFE_WORDS.contains(&all[i]) || ok
+    };
+    let said = (0..all.len()).any(|i| safe_at(i) && !negated(i));
+    let denied = (0..all.len()).any(|i| DENIED_WORDS.contains(&all[i]) && negated(i));
+    said && !denied
 }
 
 /// An answer to "How soon do you need this?" (INT-030, D-208, D-292).
@@ -609,8 +628,8 @@ impl Urgency {
     }
 }
 
-/// Negated answers removed before "How soon?" and the choice are read, so "not urgent" is not
-/// "Today" and "not an emergency" not an emergency (D-982).
+/// Negated answers removed before "How soon?" is read, so "not urgent" is not "Today" (D-982);
+/// the choice reads its negations with [`reply_words::negated_at`] instead (D-7406).
 const NEGATED: &[&str] = &[
     "not urgent",
     "not that urgent",
@@ -699,6 +718,7 @@ pub fn urgency(words: &str) -> Option<Urgency> {
         .words()
         .zip(text.words().skip(1))
         .any(|pair| matches!(pair, ("not", "sure") | ("no", "se")))
+        || reply_words::unsure(&text.words().collect::<Vec<_>>())
     {
         Some(Urgency::NotSure)
     } else {
@@ -726,26 +746,75 @@ impl Choice {
     }
 }
 
-/// The choice in a reply to the INT-006 text: 1 or "emergency", 2 or "regular" (a negated
-/// "not an emergency" never counting, D-982); `None` otherwise.
+/// The words of answer 2 to the INT-006 choice.
+const REGULAR_WORDS: &[&str] = &["regular", "normal"];
+
+/// The choice in a reply to the INT-006 text (INT-006, INT-015, D-982, D-7406): 1 or "emergency",
+/// 2 or "regular" or "normal", a number counting only as the first word. A negated answer word
+/// ("not an emergency", "this isn't normal", "no es normal") never counts, in either order
+/// ("emergency, not regular" is an emergency); a not-sure reply, or one that still names both,
+/// is `None`, so the choice is asked again (INT-015).
 #[must_use]
 pub fn choice(words: &str) -> Option<Choice> {
-    let (text, first) = answer_text(words);
-    if text.any_word(&["regular", "normal"]) || first == "2" {
-        Some(Choice::Regular)
-    } else if first == "1" || text.any_stem(&["emergenc"]) {
-        Some(Choice::Emergency)
-    } else {
-        None
+    let owned = reply_words::fold_words(words);
+    let all: Vec<&str> = owned.iter().map(String::as_str).collect();
+    match reply_words::bare(&all).first() {
+        Some(&"1") => return Some(Choice::Emergency),
+        Some(&"2") => return Some(Choice::Regular),
+        _ if reply_words::unsure(&all) => return None,
+        _ => {}
+    }
+    let regular = REGULAR_WORDS.iter().any(|w| reply_words::plain(&all, w));
+    let emergency =
+        (0..all.len()).any(|i| all[i].starts_with("emergenc") && !reply_words::negated_at(&all, i));
+    match (regular, emergency) {
+        (true, false) => Some(Choice::Regular),
+        (false, true) => Some(Choice::Emergency),
+        _ => None,
     }
 }
 
-/// Whether a reply to the INT-037 question says an alarm that keeps going off (answer 2); any
-/// other answer is a chirp and the job continues as regular (INT-037, D-361).
+/// The answer-2 phrases of the INT-037 question beyond [`GOING_OFF`], the 911 list's own
+/// going-off words, which all count too (D-7406).
+const BEEP_TWO: &[&str] = &[
+    "keeps going",
+    "keep going",
+    "keeps beeping",
+    "keeps ringing",
+    "keeps sounding",
+    "doesnt stop",
+    "wont quit",
+    "nonstop",
+    "non stop",
+    "continuous",
+    "constant",
+    "over and over",
+    "no para",
+    "sin parar",
+    "no deja",
+];
+/// The first words that are answer 2 by themselves.
+const BEEP_TWO_FIRST: &[&str] = &["2", "two", "dos"];
+
+#[cfg(test)]
+/// Every answer-2 phrase list, so a test can check that each phrase reads as answer 2 (D-7406).
+pub(crate) const BEEP_TWO_LISTS: &[&[&str]] = &[GOING_OFF, BEEP_TWO];
+
+/// Whether a reply to the INT-037 question says an alarm that keeps going off (answer 2): 2, two
+/// or dos as the first word, or any [`GOING_OFF`] or [`BEEP_TWO`] phrase with no negation on it
+/// ("it won't stop", "keeps beeping", "sigue sonando"); any other answer is a chirp and the job
+/// continues as regular (INT-037, D-361, D-7406). The word "alarm" alone is not answer 2, and a
+/// negated phrase ("it's not going off") never is.
 #[must_use]
 pub fn beep_is_alarm(words: &str) -> bool {
-    let text = Folded::new(words);
-    text.any_word(&["2"]) || text.any_phrase(&["keeps going", "going off", "alarm"])
+    let owned = reply_words::fold_words(words);
+    let all: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let first = reply_words::bare(&all).first().copied().unwrap_or_default();
+    BEEP_TWO_FIRST.contains(&first)
+        || [GOING_OFF, BEEP_TWO]
+            .iter()
+            .flat_map(|list| list.iter())
+            .any(|p| reply_words::plain(&all, p))
 }
 
 /// The `core.task` kind `calls` handles to place the safety voice call (CALL-019, D-491); equal
