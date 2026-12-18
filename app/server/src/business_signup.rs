@@ -62,9 +62,9 @@
 //! T916 (BIZ-052, SEC-041, D-6165, D-6167): after `checked_form` and before the mailbox is minted,
 //! `Form::links` passes the typed Google and Yelp links through `businesses::api::check_links`; a
 //! refusal is the form again on `google_link` or `yelp_link` with every entry kept, nothing stored.
-//! `Form::stored` saves a non-blank checked pair with `save_review_links` (field-only audit) before
-//! the email check; a save error is the bare failure with no cookie. Earlier sign-up stores stay
-//! committed then (no rollback; a retry signs up again). `SignupOpener` is `GuardedOpener` except
+//! `submit_signup` saves a non-blank checked pair (`save_checked_links`, field-only audit) and
+//! opens the email check in the sign-up's one transaction; a save error is the bare failure with
+//! no cookie and nothing stored (D-7423, L-0052). `SignupOpener` is `GuardedOpener` except
 //! in a test-control build in dev or CI, where only the two fixture links open.
 
 use std::future::Future;
@@ -94,7 +94,7 @@ use askhava_businesses::api::{
     waitlisted,
 };
 use askhava_businesses::api::{
-    GuardedOpener, LinkOpener, LinkRefusal, ReviewLinks, ReviewSite, check_links, save_review_links,
+    GuardedOpener, LinkOpener, LinkRefusal, ReviewLinks, ReviewSite, check_links,
 };
 use askhava_catalog::api::category as catalog_category;
 use askhava_catalog::api::{Catalog, parse as parse_catalog, service_area_towns};
@@ -330,15 +330,15 @@ fn link_problem(refused: LinkRefusal, language: PageLanguage) -> (&'static str, 
     (field, reason)
 }
 
-/// BIZ-052, D-439 (T916): saves `links` for `business` through `save_review_links` (one row, one
-/// field-only audit); both blank saves nothing. False on a save error, never ignored.
-async fn links_saved(db: &mut PgConnection, business: Uuid, links: &ReviewLinks) -> bool {
-    let none = links.google().is_none() && links.yelp().is_none();
-    none || save_review_links(db, business, links).await.is_ok()
-}
-
 /// The served sign-up routes (T302: the form page; T459: the form `POST`; T460: the identity
 /// steps; T462: the inbox check behind the business session).
+///
+/// Review links (BIZ-052, T916, D-439, D-7423): the form `POST` checks the typed Google and Yelp
+/// links before anything is stored (`Form::links`); `submit_signup` saves a non-blank checked
+/// pair with `save_checked_links` (one row, one field-only audit) and opens the sign-up email's
+/// check in the sign-up's one transaction, so a save or check error stores no business and the
+/// post answers the bare failure with no binding cookie (L-0052). A retry then starts clean,
+/// with no half-stored business left behind for the same email or phone.
 pub struct ServedSignUp(Router);
 
 impl ServedSignUp {
@@ -816,8 +816,8 @@ impl Form {
             &self.start.id_secret,
             map,
         );
-        match submit_signup(&self.pool, keys, &form, consent, now).await {
-            Ok(up) => self.stored((up.business, &links), posted, csrf, now).await,
+        match submit_signup(&self.pool, keys, (&form, &links), consent, now).await {
+            Ok(up) => self.stored(up.business, posted, csrf, now).await,
             Err(refusal) => self.refused(&refusal, entered, csrf).await,
         }
     }
@@ -901,14 +901,21 @@ impl Form {
         sealed_signup_page(screen, &parts, &self.secret).ok()
     }
 
-    /// SEC-019, D-3641: after the sign-up is stored: the checked review links saved (BIZ-052,
-    /// T916; a save error is the bare failure with no cookie), the binding cookie, the sign-up email's
-    /// check opened unsent so activation waits for it (BIZ-040, D-1846; its code is dropped and
-    /// the email step opens a new one), the names and licenses, then the contact screen, all
-    /// `no-store` (SEC-034).
+    /// SEC-019, D-3641, D-7423: after the sign-up is stored, the steps that need it committed.
+    ///
+    /// `submit_signup` has already stored, in one transaction, the business, its owner, a chosen
+    /// text phone, the consent rows, the checked review links (BIZ-052, T916) and the sign-up
+    /// email's check, opened unsent so activation waits for it (BIZ-040, D-1846; its code is
+    /// dropped and the email step opens a new one). A failure there stored nothing and never
+    /// reaches this step (L-0223, L-0052).
+    ///
+    /// Here: the binding cookie (a failure to make it is the bare failure with no cookie), then
+    /// the names and licenses, then the contact screen, all `no-store` (SEC-034). A failure after
+    /// the binding still sets the cookie, so the browser can come back to the stored sign-up.
+    /// The contact screen's own record read decides the match ([`Self::contact`]).
     async fn stored(
         &self,
-        (business, links): (Uuid, &ReviewLinks),
+        business: Uuid,
         posted: &Posted<'_>,
         csrf: Asked<'_>,
         now: Timestamp,
@@ -919,13 +926,6 @@ impl Form {
         let Ok(mut db) = self.pool.acquire().await else {
             return failure("database");
         };
-        if !links_saved(&mut db, business, links).await {
-            return failure("review links");
-        }
-        let held = start_signup_check(&mut db, &self.start.id_secret, business, now).await;
-        if held.is_err() {
-            return failure("email check");
-        }
         let mut response = match licenses(&mut db, business, posted).await {
             Ok(roc) => self.contact(&mut db, (business, roc), csrf, now).await,
             Err(()) => failure("names or licenses"),
@@ -2156,6 +2156,7 @@ pub async fn send_signup_code(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use askhava_portals::api::save_checked_links;
 
     fn pairs(names: &[&str]) -> Vec<(String, String)> {
         names
@@ -2318,9 +2319,9 @@ mod tests {
         let links = check_links(&Opens, Some(GOOGLE), None)
             .await
             .expect("links");
-        assert!(!links_saved(&mut db, unknown, &links).await);
+        assert!(save_checked_links(&mut db, unknown, &links).await.is_err());
         let blank = check_links(&Opens, None, None).await.expect("blank");
-        assert!(links_saved(&mut db, unknown, &blank).await);
+        assert!(save_checked_links(&mut db, unknown, &blank).await.is_ok());
     }
 
     #[test]

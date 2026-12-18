@@ -11,8 +11,8 @@ use askhava_adapters::api::{
     AdapterError, Charge, Email, EmailAdapter, IdempotencyKey, PaymentIntent, PaymentsAdapter,
 };
 use askhava_businesses::api::{
-    AccountDirectory, AccountMailer, Acting, ConsentChannel, Flag, PHONE_STOPPED_KIND, Roles,
-    SenderLink, SignUpForm, TeamError, WELCOME_KIND, add_member, approve, consent_box,
+    AccountDirectory, AccountMailer, Acting, ConsentChannel, Flag, PHONE_STOPPED_KIND, ReviewLinks,
+    Roles, SenderLink, SignUpForm, TeamError, WELCOME_KIND, add_member, approve, consent_box,
     may_get_cards, phone_stopped, record_consent, record_match, run_phone_stopped, run_welcome,
     welcome_card_line,
 };
@@ -75,6 +75,20 @@ impl SenderLink for AnyPhone {
         _: &SecretString,
     ) -> Result<(), TeamError> {
         Ok(())
+    }
+}
+
+/// A sender directory where every number is already another business's phone (BIZ-033).
+struct TakenPhone;
+
+impl SenderLink for TakenPhone {
+    async fn link(
+        &self,
+        _: &mut PgConnection,
+        _: (Uuid, Uuid),
+        _: &SecretString,
+    ) -> Result<(), TeamError> {
+        Err(TeamError::PhoneTaken)
     }
 }
 
@@ -199,13 +213,15 @@ async fn tasks(db: &mut PgConnection, kind: &str) -> i64 {
     q.fetch_one(db).await.expect("tasks")
 }
 
-async fn signup(
+async fn signup<L: SenderLink>(
     pool: &PgPool,
-    consent: SignupConsent<'_, AnyPhone>,
+    consent: SignupConsent<'_, L>,
 ) -> Result<Uuid, SignupRefusal> {
     let map = ClassMap::load("commercial_only: []\nclasses: []\n", CATS).expect("map");
     let secret = SecretString::from("fake-id-secret-for-tests-only-0123456789".to_owned());
-    let up = submit_signup(pool, (&FakeStripe, &secret, &map), &form(), consent, at(0)).await;
+    let links = ReviewLinks::default();
+    let keys = (&FakeStripe, &secret, &map);
+    let up = submit_signup(pool, keys, (&form(), &links), consent, at(0)).await;
     up.map(|u| u.business)
 }
 
@@ -356,6 +372,62 @@ async fn td_con_29_signup_stores_consent_only_with_the_tick(pool: PgPool) {
     repeat_adds_no_consent_row(&mut db, b).await;
 }
 
+/// TD-CON-29 (BIZ-001, CALL-012, CON-019; L-0223): a text phone another business already holds
+/// refuses the sign-up with nothing stored (no business, sign-up row, owner or consent), so a
+/// retry adds no second pending business with no owner.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_con_29_a_taken_text_phone_stores_no_business(pool: PgPool) {
+    let number = SecretString::from(FULL_NUMBER.to_owned());
+    for _ in 0..2 {
+        let taken = SignupConsent {
+            ticked: true,
+            channels: &[ByEmail, Text],
+            text_phone: Some((&TakenPhone, &number)),
+        };
+        let refused = signup(&pool, taken).await;
+        let phone_taken = matches!(refused, Err(SignupRefusal::Team(TeamError::PhoneTaken)));
+        assert!(phone_taken, "{refused:?}");
+    }
+    let mut db = pool.acquire().await.expect("conn");
+    for sql in [
+        "SELECT count(*) FROM businesses.business",
+        "SELECT count(*) FROM businesses.signup",
+        "SELECT count(*) FROM businesses.team_member",
+        "SELECT count(*) FROM businesses.esign_consent",
+    ] {
+        assert_eq!(count(&mut db, sql).await, 0, "{sql}");
+    }
+}
+
+/// TD-CON-29 (BIZ-001, BIZ-040, SEC-019; L-0052): when the sign-up email's check cannot be opened
+/// (here a test-only trigger fails its insert), the sign-up is refused with nothing stored: no
+/// business, sign-up row, owner or consent is left that the browser could never reach.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_con_29_a_failed_email_check_stores_no_business(pool: PgPool) {
+    for sql in [
+        "CREATE FUNCTION public.l0052_fail() RETURNS trigger LANGUAGE plpgsql AS $$ \
+         BEGIN RAISE EXCEPTION 'fake failure'; END $$",
+        "CREATE TRIGGER l0052_fail BEFORE INSERT ON businesses.mailbox_check FOR EACH ROW \
+         EXECUTE FUNCTION public.l0052_fail()",
+    ] {
+        sqlx::query(sql).execute(&pool).await.expect("test trigger");
+    }
+    let refused = signup(&pool, email_only(true)).await;
+    assert!(
+        matches!(refused, Err(SignupRefusal::EmailCheck(_))),
+        "{refused:?}"
+    );
+    let mut db = pool.acquire().await.expect("conn");
+    for sql in [
+        "SELECT count(*) FROM businesses.business",
+        "SELECT count(*) FROM businesses.signup",
+        "SELECT count(*) FROM businesses.team_member",
+        "SELECT count(*) FROM businesses.esign_consent",
+    ] {
+        assert_eq!(count(&mut db, sql).await, 0, "{sql}");
+    }
+}
+
 /// Records the same owner's email and text consent again for the same phone: no new row.
 async fn repeat_adds_no_consent_row(db: &mut PgConnection, b: Uuid) {
     let (owner, line): (Uuid, Uuid) = sqlx::query_as(
@@ -375,13 +447,22 @@ async fn repeat_adds_no_consent_row(db: &mut PgConnection, b: Uuid) {
     assert_eq!(count(db, all).await, 2, "a repeat adds no consent row");
 }
 
+/// A sign-up with its identity code done and its sign-up email verified (BIZ-040: the sign-up
+/// opens the email's check, which holds activation until the emailed code is taken).
 async fn signed_up_with_code(pool: &PgPool, db: &mut PgConnection) -> Uuid {
     let b = signup(pool, email_only(true)).await.expect("signed up");
     sqlx::query("UPDATE businesses.signup SET code_done = true WHERE business_id = $1")
         .bind(b)
-        .execute(db)
+        .execute(&mut *db)
         .await
         .expect("code done");
+    let verified = "UPDATE businesses.mailbox_check SET verified_at = now(), open = false \
+                    WHERE business_id = $1 AND member_id IS NULL";
+    sqlx::query(verified)
+        .bind(b)
+        .execute(db)
+        .await
+        .expect("email verified");
     b
 }
 

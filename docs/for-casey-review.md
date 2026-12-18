@@ -4014,3 +4014,8 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 
 - When a homeowner reports a problem and the job is later picked again (for example the first business didn't show up and she picked another), pressing "Count as a complaint" used to record it against the newest business on the job, not the one she reported. It now counts against the business that was on the job when she sent the report.
 - Nothing else about counting complaints changes: still one per job, still only when you press the button.
+## A business sign-up is saved all at once or not at all (D-7423, December 18)
+
+- Before: if something failed part way through a business sign-up (for example the text phone was already used by another business), Laftly kept a half-made business with no owner, and each retry made another.
+- Now the whole sign-up (business, owner, phone, consent, review links and the email check) is saved together, so a failure keeps nothing and the person can simply try again.
+- Still open: a phone number another business already uses shows the general error page, not a message on the form saying so. That needs new wording in English and Spanish.

@@ -38,9 +38,9 @@
 //! them), never ticked; [`submit_signup`] refuses a form without the tick before anything is stored
 //! ([`SignupRefusal::NoConsent`], shown as [`CONSENT_MISSING`] by the box through
 //! [`Entered::problem`] on the `consent` field, [`refusal_problem`]) and a text box with no phone
-//! ([`SignupRefusal::NoTextPhone`], [`TEXT_PHONE_MISSING`]), then signs up and, in one
-//! transaction, records the owner, links a chosen text phone and stores one consent row per
-//! channel.
+//! ([`SignupRefusal::NoTextPhone`], [`TEXT_PHONE_MISSING`]), then, in one transaction with the
+//! sign-up itself, records the owner, links a chosen text phone, stores one consent row per
+//! channel, the checked review links and the email check (D-7423).
 //!
 //! T450 added the code screens and the notice-channel choice (BIZ-002, BIZ-036, BIZ-040, BIZ-042,
 //! CON-019, TXT-035, A11Y-030; D-3602): one route constant per sign-up `POST` step, every form's
@@ -71,21 +71,21 @@ use std::ops::Deref;
 use askama::Template;
 use askhava_adapters::api::PaymentsAdapter;
 use askhava_businesses::api::{
-    Acting, ConsentChannel, ConsentError, SenderLink, SignUpForm, SignedUp, SignupError, TeamError,
-    add_owner, consent_box, link_phone, record_consent, sign_up,
+    Acting, ConsentChannel, ConsentError, EmailCheckError, ReviewLinks, SenderLink, SignUpForm,
+    SignedUp, SignupError, TeamError, add_owner, consent_box, link_phone, record_consent,
 };
 use askhava_businesses::api::{
     BusinessesError, ServiceArea, ServiceAreaProblem, service_area, towns as stored_towns,
 };
-use askhava_businesses::api::{CONSENT_VERSION, consent_wording};
+use askhava_businesses::api::{CONSENT_VERSION, consent_wording, start_signup_check};
 use askhava_businesses::api::{
     Capability, CapabilityAnswers, JobTypeChoice, LargestJob, TradeOffer, kept_ticks, pre_ticked,
 };
 use askhava_businesses::api::{
     ContactKind, FeeNumbers, MaskedContact, NUMBER_OLD_BUTTON, SOMEONE_ELSE_LINE, STOP_FIX_BUTTON,
-    fee_summary, fix_record_lines, trade_count,
+    fee_summary, fix_record_lines, record_sign_up, trade_count, with_customer,
 };
-use askhava_businesses::api::{REPEAT_FREE_DAYS, whole_dollars};
+use askhava_businesses::api::{REPEAT_FREE_DAYS, save_review_links, whole_dollars};
 use askhava_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
 use askhava_licensing::api::ClassMap;
 use askhava_payments::api::Tier;
@@ -673,7 +673,7 @@ pub struct SignupConsent<'a, L> {
     pub text_phone: Option<(&'a L, &'a SecretString)>,
 }
 
-/// Why [`submit_signup`] stored nothing, or stopped after the sign-up.
+/// Why [`submit_signup`] stored nothing: every refusal rolls the whole sign-up back.
 #[derive(Debug)]
 pub enum SignupRefusal {
     /// The box was not ticked: nothing is stored ([`CONSENT_MISSING`]).
@@ -681,25 +681,33 @@ pub enum SignupRefusal {
     /// The box was ticked for texts but no phone came with it: nothing is stored
     /// ([`TEXT_PHONE_MISSING`]).
     NoTextPhone,
-    /// The sign-up itself was refused (nothing stored) or failed.
+    /// The sign-up itself was refused or failed.
     Signup(SignupError),
-    /// The owner or the phone could not be stored.
+    /// The owner or the phone could not be stored (a phone another business holds is
+    /// [`TeamError::PhoneTaken`]).
     Team(TeamError),
     /// The consent could not be stored.
     Consent(ConsentError),
+    /// The checked review links could not be saved (BIZ-052).
+    Links(BusinessesError),
+    /// The sign-up email's check could not be opened (BIZ-040).
+    EmailCheck(EmailCheckError),
 }
 
-/// CON-019, BIZ-001, CALL-012, D-1715: the form's post. Without the tick it stores nothing; else
-/// `businesses::api::sign_up` (its own transaction, the Stripe customer after it, R11), then one
-/// transaction holding the owner, the text phone when chosen and one consent row per channel with
-/// its version and time. A text box with no phone is refused before anything is stored.
+/// CON-019, BIZ-001, BIZ-040, BIZ-052, CALL-012, D-1715, D-7423: the form's post. Without the
+/// tick, or with a text box and no phone, it stores nothing. Else one transaction holds the
+/// business (`businesses::api::record_sign_up`), its owner, the text phone when chosen, one
+/// consent row per channel with its version and time, the checked review links when any, and the
+/// sign-up email's check opened unsent (its code is dropped; the email step opens a new one), so
+/// a refusal at any step (a taken phone, a failed write) leaves no business behind (L-0223,
+/// L-0052). The Stripe customer is made after the commit (R11).
 ///
 /// # Errors
 /// [`SignupRefusal`].
 pub async fn submit_signup<L: SenderLink>(
     pool: &PgPool,
     (stripe, id_secret, map): (&impl PaymentsAdapter, &SecretString, &ClassMap),
-    form: &SignUpForm,
+    (form, links): (&SignUpForm, &ReviewLinks),
     consent: SignupConsent<'_, L>,
     now: Timestamp,
 ) -> Result<SignedUp, SignupRefusal> {
@@ -710,34 +718,80 @@ pub async fn submit_signup<L: SenderLink>(
     if text && consent.text_phone.is_none() {
         return Err(SignupRefusal::NoTextPhone);
     }
-    let up = sign_up(pool, (stripe, id_secret), map, form, now)
+    let db = |_| SignupRefusal::Team(TeamError::Database);
+    let mut tx = pool.begin().await.map_err(db)?;
+    let recorded = record_sign_up(&mut tx, map, form, now)
         .await
         .map_err(SignupRefusal::Signup)?;
     let mailbox = form
         .mailbox_id
         .ok_or(SignupRefusal::Signup(SignupError::NoEmail))?;
-    let db = |_| SignupRefusal::Team(TeamError::Database);
-    let mut tx = pool.begin().await.map_err(db)?;
-    let owner = add_owner(&mut tx, up.business, mailbox, now)
+    let business = recorded.business;
+    store_team(&mut tx, (business, mailbox), &consent, now).await?;
+    store_checks(&mut tx, id_secret, (business, links), now).await?;
+    tx.commit().await.map_err(db)?;
+    Ok(with_customer(pool, (stripe, id_secret), recorded).await)
+}
+
+/// CON-019, CALL-012: the owner, the text phone when texts were chosen, and the consent rows, on
+/// the sign-up's transaction.
+async fn store_team<L: SenderLink>(
+    tx: &mut PgConnection,
+    (business, mailbox): (Uuid, Uuid),
+    consent: &SignupConsent<'_, L>,
+    now: Timestamp,
+) -> Result<(), SignupRefusal> {
+    let text = consent.channels.contains(&ConsentChannel::Text);
+    let owner = add_owner(tx, business, mailbox, now)
         .await
         .map_err(SignupRefusal::Team)?;
     let phone = match consent.text_phone.filter(|_| text) {
         Some((dir, number)) => {
             let by = Acting {
-                business: up.business,
+                business,
                 member: owner,
             };
-            let line = link_phone(&mut tx, dir, (by, true), number, now).await;
+            let line = link_phone(tx, dir, (by, true), number, now).await;
             Some(line.map_err(SignupRefusal::Team)?)
         }
         None => None,
     };
-    let who = (up.business, owner, phone);
-    record_consent(&mut tx, who, consent.channels, true, now)
+    record_consent(tx, (business, owner, phone), consent.channels, true, now)
         .await
-        .map_err(SignupRefusal::Consent)?;
-    tx.commit().await.map_err(db)?;
-    Ok(up)
+        .map_err(SignupRefusal::Consent)
+}
+
+/// BIZ-052, BIZ-040, D-3641: the checked review links (both blank saves nothing) and the sign-up
+/// email's check, opened unsent, on the sign-up's transaction.
+async fn store_checks(
+    tx: &mut PgConnection,
+    id_secret: &SecretString,
+    (business, links): (Uuid, &ReviewLinks),
+    now: Timestamp,
+) -> Result<(), SignupRefusal> {
+    save_checked_links(tx, business, links)
+        .await
+        .map_err(SignupRefusal::Links)?;
+    start_signup_check(tx, id_secret, business, now)
+        .await
+        .map(drop)
+        .map_err(SignupRefusal::EmailCheck)
+}
+
+/// BIZ-052, D-439 (T916): saves `links` for `business` through `save_review_links` (one row, one
+/// field-only audit); both blank saves nothing and passes.
+///
+/// # Errors
+/// `save_review_links`'s error, never ignored.
+pub async fn save_checked_links(
+    conn: &mut PgConnection,
+    business: Uuid,
+    links: &ReviewLinks,
+) -> Result<(), BusinessesError> {
+    if links.google().is_none() && links.yelp().is_none() {
+        return Ok(());
+    }
+    save_review_links(conn, business, links).await
 }
 
 /// A11Y-030, CON-019: the form field and message [`Entered::problem`] shows for a refusal that
@@ -747,7 +801,11 @@ pub fn refusal_problem(refusal: &SignupRefusal) -> Option<(&'static str, &'stati
     match refusal {
         SignupRefusal::NoConsent => Some(("consent", CONSENT_MISSING)),
         SignupRefusal::NoTextPhone => Some(("consent", TEXT_PHONE_MISSING)),
-        SignupRefusal::Signup(_) | SignupRefusal::Team(_) | SignupRefusal::Consent(_) => None,
+        SignupRefusal::Signup(_)
+        | SignupRefusal::Team(_)
+        | SignupRefusal::Consent(_)
+        | SignupRefusal::Links(_)
+        | SignupRefusal::EmailCheck(_) => None,
     }
 }
 
