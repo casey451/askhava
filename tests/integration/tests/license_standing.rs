@@ -606,3 +606,25 @@ async fn td_lic_05_the_warning_goes_once_to_the_owner(pool: sqlx::PgPool) {
         [(format!("{}@example.test", mailbox.as_u128()), subject)]
     );
 }
+
+/// TD-LIC-05 (LIC-008; Hermes L-2800): a run that reaches a business while a newer Active check
+/// of it is being recorded decides on that check, never on the older standing: no warning and no
+/// pause once the check commits.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_lic_05_a_check_recorded_during_the_run_is_heeded(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let id = unknown(&mut db).await;
+    let mut recording = pool.begin().await.expect("recording");
+    let check = check_license(&mut recording, id, NUMBER).await;
+    check.expect("a newer Active check, not yet committed");
+    let p = pool.clone();
+    let runner = tokio::spawn(async move {
+        let mut c = p.acquire().await.expect("db");
+        run(&mut c, at(PAUSE) + SECOND).await;
+    });
+    let _ = askhava_integration::wait_for_lock_waiters(&pool, 1).await;
+    recording.commit().await.expect("check committed");
+    runner.await.expect("run");
+    assert_eq!(standing(&mut db, id).await, active());
+    assert!(notices(&mut db).await.is_empty(), "no warning");
+}

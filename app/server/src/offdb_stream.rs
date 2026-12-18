@@ -5,10 +5,10 @@
 //! (`ops::api::stream_event`); this `server` handler copies it to the storage adapter, since `ops`
 //! may call nothing (D-491, D-734). Audit row `n` becomes `audit/<n>.json` holding the row's JSON
 //! line, the ID of the row before it and the sha256 of that row's line, so editing, removing or
-//! inserting an object breaks a link that [`verify_audit_chain`] finds; the nightly
-//! `ops.offdb_verify` task queues the next night's run first, then runs it, purges request lines
-//! older than 30 days on the local stand-in (the bucket lifecycle rule in Phase 2) and raises a High
-//! alert on a break last, once while one is open. Only a not-found answer or a mismatch is a break;
+//! inserting an object breaks a link that [`verify_audit_chain`] finds, as does a deleted row's
+//! object (L-1507, D-7404); the nightly `ops.offdb_verify` task queues the next night's run first,
+//! then runs it, purges request lines older than 30 days on the local stand-in (the bucket lifecycle
+//! rule in Phase 2) and raises a High alert on a break last, once while one is open. Only a not-found answer or a mismatch is a break;
 //! any other storage error fails the run, which retries, and raises nothing (T779, D-5081, F33). Request lines go to `request/<date>/<task id>.json`, through
 //! [`RequestLog`]'s background writer so no response waits on the database; AI readings go to
 //! `ai_reading/<id>.json` (D-734, D-735, D-737).
@@ -247,15 +247,24 @@ pub enum ChainError {
     Storage,
 }
 
+/// How many IDs past the highest audit row the chain check probes for an object with no row:
+/// room for an identity gap left by rolled-back inserts or a crash's skipped sequence values,
+/// at most 32 in PostgreSQL (L-1507, D-7404).
+const TAIL_PROBE: i64 = 64;
+
 /// Checks every audit row older than an hour against its stored object, in ID order: each object
 /// must hold exactly the row's line and link to the row before it by ID and line hash (PRIV-029,
-/// TD-OPS-19). Returns how many rows passed. The Phase 2 run reads with its own read key, never
-/// the app's write-only token (D-735).
+/// TD-OPS-19). It also reads the store for every ID with no row, inside gaps up to the first
+/// unchecked row and for [`TAIL_PROBE`] IDs past the highest row, since no audit row is ever
+/// deleted: an object there is a deleted row's copy, a break (L-1507, D-7404). Returns how many
+/// rows passed. The Phase 2 run reads with its own read key, never the app's write-only token
+/// (D-735).
 ///
 /// # Errors
 ///
-/// [`ChainError::Broken`] naming the first row that is not found or fails,
-/// [`ChainError::Storage`] for any other storage error, or [`ChainError::Database`].
+/// [`ChainError::Broken`] naming the first row that is not found or fails, or the first ID whose
+/// object has no row, [`ChainError::Storage`] for any other storage error, or
+/// [`ChainError::Database`].
 pub async fn verify_audit_chain<S: StorageAdapter>(
     db: &mut PgConnection,
     storage: &S,
@@ -268,7 +277,12 @@ pub async fn verify_audit_chain<S: StorageAdapter>(
         let page = export_audit(db, after, EXPORT_PAGE_MAX)
             .await
             .map_err(|_| ChainError::Database)?;
-        for row in page.iter().take_while(|r| r.at < horizon) {
+        for row in &page {
+            let skipped = prev.as_ref().map_or(0, |p| p.id) + 1..row.id;
+            no_orphan(db, storage, skipped).await?;
+            if row.at >= horizon {
+                return no_orphan_past_end(db, storage).await.map(|()| checked);
+            }
             let stored = stored_object(storage.read_object(&audit_name(row.id)).await)?;
             let object: Option<Value> = stored.and_then(|b| serde_json::from_slice(&b).ok());
             if object != Some(link(row, prev.as_ref())) {
@@ -277,10 +291,46 @@ pub async fn verify_audit_chain<S: StorageAdapter>(
             prev = Some(row.clone());
             checked += 1;
         }
-        if page.iter().any(|r| r.at >= horizon) || page.len() < EXPORT_PAGE_MAX as usize {
-            return Ok(checked);
+        if page.len() < EXPORT_PAGE_MAX as usize {
+            return no_orphan_past_end(db, storage).await.map(|()| checked);
         }
     }
+}
+
+/// PRIV-029, L-1507: no ID in `ids`, each one without an audit row when the walk passed it, has
+/// a stored object. A found object is a break unless its row has committed since (a late
+/// identity value, D-729), which is asked again so a race never raises a false alarm.
+async fn no_orphan<S: StorageAdapter>(
+    db: &mut PgConnection,
+    storage: &S,
+    ids: std::ops::Range<i64>,
+) -> Result<(), ChainError> {
+    for id in ids {
+        if stored_object(storage.read_object(&audit_name(id)).await)?.is_none() {
+            continue;
+        }
+        let newest_to_id = previous_audit_id(db, id.saturating_add(1))
+            .await
+            .map_err(|_| ChainError::Database)?;
+        if newest_to_id != Some(id) {
+            return Err(ChainError::Broken(id));
+        }
+    }
+    Ok(())
+}
+
+/// PRIV-029, L-1507: probes the [`TAIL_PROBE`] IDs past the highest audit row, where the objects
+/// of deleted newest rows would be.
+async fn no_orphan_past_end<S: StorageAdapter>(
+    db: &mut PgConnection,
+    storage: &S,
+) -> Result<(), ChainError> {
+    let last = previous_audit_id(db, i64::MAX)
+        .await
+        .map_err(|_| ChainError::Database)?
+        .unwrap_or(0);
+    let end = last.saturating_add(TAIL_PROBE).saturating_add(1);
+    no_orphan(db, storage, last.saturating_add(1)..end).await
 }
 
 /// PRIV-029, D-5081: a read's bytes, `None` for the storage's not-found answer, or

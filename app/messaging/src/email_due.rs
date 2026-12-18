@@ -287,7 +287,8 @@ where
 }
 
 /// What a send's outcome leaves: a missing address drops the row (D-3889), a refusal was dropped
-/// by `send_email`, any other failure backs off (D-4327).
+/// by `send_email`, an unsure provider answer and an address read that failed back off (D-4327,
+/// D-7412: a failed read is not a missing address), any other failure is the caller's.
 async fn after_send(
     db: &mut PgConnection,
     id: Uuid,
@@ -297,7 +298,9 @@ async fn after_send(
     match sent {
         Ok(_) | Err(EmailError::Refused) => Ok(()),
         Err(EmailError::NoAddress) => models::drop_email(db, id).await.map(drop),
-        Err(EmailError::Provider) => models::back_off_email(db, id, now).await,
+        Err(EmailError::Provider | EmailError::AddressUnread) => {
+            models::back_off_email(db, id, now).await
+        }
         Err(other) => Err(other),
     }
 }

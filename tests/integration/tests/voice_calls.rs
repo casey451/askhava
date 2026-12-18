@@ -338,6 +338,49 @@ fn td_call_09_only_danger_words_trigger_the_safety_call() {
     }
 }
 
+/// The always-call reports of CALL-022 (gas, smoke, fire, an electrical part burning or sparking).
+const ALWAYS_CALL: &[&str] = &[
+    "the kitchen is on fire",
+    "hay fuego",
+    "I smell gas",
+    "huele a gas",
+    "smoke in the hall",
+    "flames by the stove",
+    "the outlet is sparking",
+];
+/// A going-off alarm with no CO word, or a downed power line: the 911 list's narrowed entries.
+const NARROWED: &[&str] = &[
+    "the alarm is going off",
+    "la alarma esta sonando",
+    "power line down",
+    "the power line is down",
+];
+
+/// TD-CALL-09 (CALL-022, D-384, D-7414, L-1669): a gas, smoke, fire or electrical report calls
+/// wherever it stands beside a going-off alarm or a downed power line, in either order; the
+/// narrowed entries alone still do not.
+#[test]
+fn td_call_09_an_always_call_report_beside_an_alarm_or_power_line_calls() {
+    for yes in [
+        "the alarm is going off and the kitchen is on fire",
+        "la alarma esta sonando, hay fuego",
+        "power line down and I smell gas",
+    ] {
+        assert!(safety_call_trigger(yes), "{yes}");
+    }
+    for narrowed in NARROWED {
+        assert!(!safety_call_trigger(narrowed), "{narrowed} alone");
+        for report in ALWAYS_CALL {
+            for text in [
+                format!("{narrowed} and {report}"),
+                format!("{report}, {narrowed}"),
+            ] {
+                assert!(safety_call_trigger(&text), "{text}");
+            }
+        }
+    }
+}
+
 /// TD-CALL-09 (CALL-019, CALL-022): the script starts "This is Ask Hava L L C", says Ask Hava is
 /// not an emergency service, tells her to leave and call 911, reads the main number, offers
 /// "press 9", holds no job detail and takes under 30 seconds at 2.5 words a second.

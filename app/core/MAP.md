@@ -17,6 +17,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/task_queries.rs`: Read-only questions about the task queue that other modules ask before they decide.
 - `src/tasks.rs`: The database task queue: every timer and event a worker runs.
 - `src/test_control.rs`: The test-control router: clock advance and delivered-message reads, for e2e runs only.
+- `src/text_fold.rs`: One normalization for every text screen, so a screen reads what a reader sees.
 - `src/webhooks.rs`: The one webhook dedupe helper every module uses.
-- `src/tests/`: in-crate tests (8 files).
+- `src/tests/`: in-crate tests (9 files).
 - `data/`: 1 file.

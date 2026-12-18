@@ -12,15 +12,15 @@ use askhava_adapters::api::{
     AdapterError, CodeChannel, Email, EmailAdapter, IdempotencyKey, VerifyAdapter,
 };
 use askhava_businesses::api::{
-    AFTER_HOURS_OFF_KIND, AccountMailer, Acting, EMERGENCY_TEST_KIND, InboxAnswer,
-    LICENSE_CHANGE_KIND, NOTICE_KINDS, NoticeParts, OFF_REMOVED, RecordContacts, Returned, Roles,
-    SenderLink, TeamError, add_member, add_owner, business, check_code, confirm_mailbox, create,
-    email_check, emergency_test_words, link_phone, mark_returned, may_get_notices,
-    record_inbox_answer, record_match, record_ok_reply, record_pick_alert, returned_words,
-    run_notice_email, send_code, start_signup_check,
+    AFTER_HOURS_OFF_KIND, AccountMailer, Acting, BACKUP_CHANGED_KIND, EMERGENCY_TEST_KIND,
+    InboxAnswer, LICENSE_CHANGE_KIND, NOTICE_KINDS, NoticeParts, OFF_REMOVED, RecordContacts,
+    Returned, Roles, SenderLink, TeamError, add_member, add_owner, business, check_code,
+    confirm_mailbox, create, email_check, emergency_test_words, link_phone, mark_returned,
+    may_get_notices, record_inbox_answer, record_match, record_ok_reply, record_pick_alert,
+    returned_words, run_notice_email, send_code, start_signup_check,
 };
 use askhava_core::api::{
-    HandlerError, Lease, NewTask, Outcome, Registry, SystemClock, WorkerId, claim, enqueue,
+    Claimed, HandlerError, Lease, NewTask, Outcome, Registry, SystemClock, WorkerId, claim, enqueue,
 };
 use askhava_messaging::api::{DailyLimit, MailboxKind};
 use jiff::{SignedDuration, Timestamp};
@@ -432,4 +432,94 @@ async fn a_deliverability_write_stays_in_its_business(pool: PgPool) {
     let check = email_check(&mut db, theirs).await.expect("read");
     assert_eq!(check.answer, Some(InboxAnswer::Inbox));
     assert!(!check.reply_received);
+}
+
+/// A provider that refuses (a 422) every email to `refused` and takes every other one, recording
+/// each address it was asked to send to.
+struct RefusingMail {
+    refused: String,
+    asked: Mutex<Vec<String>>,
+}
+
+impl EmailAdapter for RefusingMail {
+    async fn send_email(&self, _: &IdempotencyKey, e: &Email<'_>) -> Result<String, AdapterError> {
+        let mut asked = self.asked.lock().expect("lock");
+        asked.push(e.to.to_owned());
+        if e.to == self.refused {
+            return Err(AdapterError::Vendor {
+                status: 422,
+                code: None,
+            });
+        }
+        Ok(format!("re_{:08}", asked.len()))
+    }
+    async fn remove_suppression(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> {
+        Ok(())
+    }
+}
+
+/// Each stored row of `template` for `mailbox`: its status.
+async fn row_status(db: &mut PgConnection, template: &str, mailbox: Uuid) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT status FROM messaging.email_outbox WHERE template_id = $1 AND recipient_id = $2",
+    )
+    .bind(template)
+    .bind(mailbox)
+    .fetch_all(db)
+    .await
+    .expect("rows")
+}
+
+/// L-2839, D-7412 (SEC-018, D-4327): an event email to two mailboxes whose first address the
+/// provider refuses still goes to the second; the refused row is dropped, the task is done, and a
+/// repeat sends nothing again.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_refused_first_recipient_does_not_stop_the_next_one(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let b = create(&mut db, false, at(0)).await.expect("business");
+    let owner = add_owner(&mut db, b, OWNER_MAILBOX, at(1))
+        .await
+        .expect("owner");
+    let mailer = Arc::new(AccountMailer {
+        secret: fake("fake-id-secret-for-tests-only-0123456789"),
+        postal: (
+            "PO Box 100, Faketown, AZ 00000".to_owned(),
+            MailboxKind::PoBox,
+        ),
+        provider: RefusingMail {
+            refused: format!("{}@example.test", OWNER_MAILBOX.as_u128()),
+            asked: Mutex::new(Vec::new()),
+        },
+        limit: DailyLimit::new(1000, 80).expect("limit"),
+        directory: FakeParts,
+        clock: Arc::new(SystemClock),
+    });
+    let task = || Claimed {
+        id: 2839,
+        kind: BACKUP_CHANGED_KIND.to_owned(),
+        payload: json!({"business": b, "member": owner,
+            "to": [OWNER_MAILBOX, BACKUP_MAILBOX]}),
+        attempts: 1,
+    };
+    let first = run_notice_email(pool.clone(), Some(Arc::clone(&mailer)), task()).await;
+    let asked = mailer.provider.asked.lock().expect("lock").clone();
+    assert_eq!(
+        asked.last().map(String::as_str),
+        Some(BACKUP_ADDRESS),
+        "{asked:?}"
+    );
+    assert_eq!(asked.len(), 2, "each recipient tried once: {asked:?}");
+    let template = "business_backup_changed";
+    assert_eq!(
+        row_status(&mut db, template, OWNER_MAILBOX).await,
+        ["dropped"]
+    );
+    assert_eq!(
+        row_status(&mut db, template, BACKUP_MAILBOX).await,
+        ["sent"]
+    );
+    assert!(first.is_ok(), "{first:?}");
+    let again = run_notice_email(pool.clone(), Some(Arc::clone(&mailer)), task()).await;
+    assert!(again.is_ok(), "{again:?}");
+    assert_eq!(mailer.provider.asked.lock().expect("lock").len(), 2);
 }

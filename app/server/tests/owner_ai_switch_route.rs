@@ -347,3 +347,31 @@ async fn td_ai_32_a_zero_retention_date_is_shown_as_keeping_ai_on(pool: PgPool) 
     assert_eq!(ids.len(), 2);
     assert!(ids.iter().min() < ids.iter().max(), "{ids:?}");
 }
+
+/// A pool of `pool`'s database that holds one connection and waits 1 s for it, so a request that
+/// holds one connection while it takes another fails instead of passing (L-1519).
+async fn pool_of_one(pool: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(1))
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("pool of one")
+}
+
+/// TD-AI-32, SEC-043 (L-1519): every change shows the page on the request's own connection, so
+/// on a pool of one a recorded change is a 200, a refused one a 400 and the page a 200, never a
+/// 500.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_ai_32_changes_answer_on_a_pool_of_one(pool: PgPool) {
+    let w = world(&pool_of_one(&pool).await).await;
+    let owner = owner_at(&w, Timestamp::now()).await;
+    let (status, page) = send(&w, ("GET", PAGE), &owner, String::new()).await;
+    assert_eq!(status, 200, "{page}");
+    let (status, refused) = post(&w, SWITCH, &owner, "to=on").await;
+    assert_eq!(status, 400, "{refused}");
+    let (status, text) = post(&w, TERMS, &owner, &good_terms()).await;
+    assert_eq!(status, 200, "{text}");
+    let (status, text) = post(&w, SWITCH, &owner, "to=off").await;
+    assert_eq!(status, 200, "{text}");
+}

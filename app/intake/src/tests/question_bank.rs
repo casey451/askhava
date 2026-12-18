@@ -11,6 +11,7 @@ use crate::api::{
     AiTurn, BankRun, BankSettings, Decision, Given, Heard, MAX_ASKED, Next, Prompt, Reading,
     Scored, decide, keyword_answer, keyword_reading, starts_now,
 };
+use crate::question_bank::read_choice;
 
 const WORDS: &str = "The house is warm and the system makes a noise";
 const SMELL_TEXT: &str =
@@ -513,4 +514,72 @@ fn td_int_22_agreement_at_high_confidence_asks_no_trade_question() {
         decide(&keyword_reading("hello there"), None, 0.8),
         Decision::NoTrade
     ));
+}
+
+/// The electrical `danger` question (Yes, No, Not sure) waiting for her reply.
+fn danger_run(bank: &QuestionBank, spanish: bool) -> BankRun<'_> {
+    let mut run = BankRun::new(
+        &bank.sets["electrical"],
+        spanish,
+        true,
+        BankSettings::default(),
+    );
+    let p = ask(&mut run, "", &AiTurn::default()).expect("a question");
+    assert_eq!(p.id, "danger");
+    run
+}
+
+/// TD-INT-21 (INT-015, INT-039, CARD-007, D-7406), L-1835: a not-sure reply that holds the word
+/// "no" is "Not sure", never the answer No, on a Yes/No safety question; a plain "no" is still No.
+#[test]
+fn td_int_21_a_not_sure_reply_is_never_the_answer_no() {
+    let bank = bank();
+    for (reply, spanish) in [
+        ("no lo sé", true),
+        ("No estoy seguro", true),
+        ("no idea", false),
+        ("not sure, no", false),
+    ] {
+        let mut run = danger_run(&bank, spanish);
+        assert_eq!(run.hear(reply), Heard::Stored(Given::NotSure), "{reply}");
+    }
+    for reply in ["no", "No, nothing is sparking", "2"] {
+        let mut run = danger_run(&bank, false);
+        assert_eq!(run.hear(reply), Heard::Stored(Given::Option(2)), "{reply}");
+    }
+    let mut run = danger_run(&bank, false);
+    assert_eq!(run.hear("I don't think so, no"), Heard::Again);
+    let vent: Vec<String> = ["Side wall", "Roof", "Not sure where", "Not sure"]
+        .map(String::from)
+        .into();
+    let lid: Vec<String> = [
+        "Yes",
+        "No, it's buried",
+        "Don't know where it is",
+        "Not sure",
+    ]
+    .map(String::from)
+    .into();
+    assert_eq!(read_choice(&vent, "not sure where"), Some(Given::Option(3)));
+    assert_eq!(
+        read_choice(&lid, "don't know where it is"),
+        Some(Given::Option(3))
+    );
+    assert_eq!(read_choice(&lid, "no lo sé"), Some(Given::NotSure));
+}
+
+/// TD-INT-21, D-2638, D-2836 (INT-039, CARD-007, D-7406), L-1837: contracted and Spanish
+/// negations ("didn't", "wasn't", "nunca") ask the question instead of skipping it.
+#[test]
+fn td_int_21_contracted_and_spanish_negations_ask() {
+    let leak_where = plumbing_options("leak_where");
+    for words in [
+        "it didn't come from under a sink",
+        "the leak wasn't under a sink",
+        "nunca under a sink, it's the ceiling",
+        "don't think it's under a sink",
+    ] {
+        assert_eq!(keyword_answer(&leak_where, words), None, "{words}");
+    }
+    assert_eq!(keyword_answer(&leak_where, "water under a sink"), Some(1));
 }

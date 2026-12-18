@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT is_owner, step_up_at FROM businesses.team_member WHERE id = $1 AND business_id = $2 AND removed_at IS NULL",
+  "query": "SELECT is_owner, step_up_at FROM businesses.team_member WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR SHARE",
   "describe": {
     "columns": [
       {
@@ -37,5 +37,5 @@
       true
     ]
   },
-  "hash": "01977a1683b1741ec1874105c2c10de3c94344dea3990a23286a092edfb9aa63"
+  "hash": "26399b0b045b761d2209398dd8b80945e41972774d5cec0f9c8e0679b4c550e4"
 }

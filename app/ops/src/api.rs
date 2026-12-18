@@ -45,8 +45,8 @@ pub use crate::models::{
     Actor, AuditEntry, AuditRow, Change, NewAlert, OpsError, Severity, Switch, is_code_name,
 };
 pub use crate::owner_alerts::{
-    AlertSubject, OWNER_ACK_ACTION, PushedAlert, acknowledge_pushed_alert, alert_subject,
-    pushed_alerts,
+    AlertSubject, OWNER_ACK_ACTION, PushedAlert, acknowledge_pushed_alert, alert_raised_at,
+    alert_subject, pushed_alerts,
 };
 pub use crate::owner_alerts::{WAITING_ALERTS_MAX, WaitingAlert, waiting_alerts};
 pub use crate::safe_mode::{

@@ -356,6 +356,9 @@ pub async fn active_license_numbers(
     Ok(found)
 }
 
+/// L-0223, D-7423: the sign-up's stores on a caller's transaction, and the Stripe step after it.
+pub use crate::signup::{RecordedSignUp, record_sign_up, with_customer};
+
 /// The pure status and checklist rules, for the rules bridge and other crates' property tests.
 pub mod rules {
     pub use crate::rules::{

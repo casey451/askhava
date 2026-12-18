@@ -391,8 +391,8 @@ async fn send_stored(
         .map(|d| d.text())
         .unwrap_or_default();
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    if !takes_cards(&mut tx, stored.job, now).await? {
-        return Ok(CardsSent::Stopped);
+    if let Some(stop) = stops(&mut tx, (conversation, stored.job), now).await? {
+        return Ok(stop);
     }
     let floor = band.as_deref().and_then(band_floor_cents);
     let quotes = |_| IntakeError::Quotes;
@@ -731,4 +731,21 @@ async fn save_page_notice(
     .await
     .map_err(|_| IntakeError::Database)?;
     Ok(())
+}
+
+/// INT-005, JOB-008 (Hermes L-1621): why the send stops, in its transaction. Request
+/// `conversation`'s row is locked and the SAFE hold read again under it: a 911 text's hold takes the
+/// same lock (`start_hold`), so one that lands after [`gate`] read none holds the cards here
+/// ([`CardsSent::Held`]) and never goes out beside them. Then [`takes_cards`] for job `job`.
+async fn stops(
+    tx: &mut PgConnection,
+    (conversation, job): (Uuid, Uuid),
+    now: Timestamp,
+) -> Result<Option<CardsSent>, IntakeError> {
+    models::lock_conversation(tx, conversation).await?;
+    if safe_hold(tx, conversation).await? {
+        return Ok(Some(CardsSent::Held));
+    }
+    let takes = takes_cards(tx, job, now).await?;
+    Ok((!takes).then_some(CardsSent::Stopped))
 }

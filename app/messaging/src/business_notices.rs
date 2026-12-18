@@ -116,33 +116,47 @@ pub struct PickEmail {
 /// `picks` (D-1715, D-1760, D-1828).
 pub trait SendChecks: Send + Sync {
     /// CON-019: `businesses::api::may_text` for `phone`, a linked phone of `business`, now.
+    ///
+    /// # Errors
+    /// [`EmailError::Database`] when the consent could not be read: never a refusal, so nothing
+    /// is sent, the notice task fails for the queue to retry and a queued text is held (D-7412).
     fn may_text(
         &self,
         conn: &mut PgConnection,
         business: Uuid,
         phone: Uuid,
-    ) -> impl Future<Output = bool> + Send;
+    ) -> impl Future<Output = Result<bool, EmailError>> + Send;
 
-    /// PICK-019, PICK-044, D-1503: the "Accept by" of pick `pick` when its notice is sent at
-    /// `now`: `picks::api::notice_sent` (which starts the Confirm window there), or `now` plus
-    /// 60 minutes for an emergency job; `None` when the pick moved on, and then nothing is sent.
+    /// PICK-019, PICK-044, D-1503, D-7403: the "Accept by" of pick `pick` when its notice is sent
+    /// at `now`: `picks::api::notice_sent` (which starts the Confirm window there), or `now` plus
+    /// 60 minutes for an emergency job; `Ok(None)` when the pick moved on, and then nothing is
+    /// sent.
+    ///
+    /// # Errors
+    /// [`EmailError::Database`] when the pick could not be read or its window not started: the
+    /// notice task fails and the queue tries it again, never dropped as moved on (L-1477).
     fn accept_by(
         &self,
         conn: &mut PgConnection,
         pick: Uuid,
         now: Timestamp,
-    ) -> impl Future<Output = Option<Timestamp>> + Send;
+    ) -> impl Future<Output = Result<Option<Timestamp>, EmailError>> + Send;
 
     /// PICK-037, PICK-021, BIZ-043, D-6494: the pick email for `ask.mailbox`: a Confirm link for
     /// that pick, that business and the mailbox's own member, working from `ask.now` to
-    /// `ask.ends`, with the card's facts and the fixed fee. `None` (the default) sends no email.
+    /// `ask.ends`, with the card's facts and the fixed fee. `Ok(None)` (the default) sends no
+    /// email.
+    ///
+    /// # Errors
+    /// [`EmailError::Database`] when a read the email needs failed: the notice task fails for the
+    /// queue to retry, never stored as "no email for this mailbox" (D-7412).
     fn pick_email(
         &self,
         conn: &mut PgConnection,
         ask: PickEmailAsk,
-    ) -> impl Future<Output = Option<PickEmail>> + Send {
+    ) -> impl Future<Output = Result<Option<PickEmail>, EmailError>> + Send {
         let _ = (conn, ask);
-        async { None }
+        async { Ok(None) }
     }
 }
 
@@ -516,7 +530,7 @@ fn render_pick(
 
 /// PICK-037, D-6494: the pick email for `person` (a mailbox), or none: no "Accept by", or no link
 /// from the composition (which mints none for an end not after `now`), sends that mailbox no
-/// email.
+/// email; a failed read there is the composition's error and fails the task (D-7412).
 async fn pick_rendered(
     db: &mut PgConnection,
     (sender, checks): (&NoticeSender, &impl SendChecks),
@@ -534,7 +548,7 @@ async fn pick_rendered(
         now,
         ends,
     };
-    match checks.pick_email(db, ask).await {
+    match checks.pick_email(db, ask).await? {
         Some(email) => render_pick(sender, n, &email).map(Some),
         None => Ok(None),
     }
@@ -572,7 +586,8 @@ async fn store_email(
     Ok(true)
 }
 
-/// Stores the texts the gate and the line allow and returns the people who get email instead.
+/// Stores the texts the gate and the line allow and returns the people who get email instead; a
+/// gate that could not be read fails the notice (D-7412), never sends the person email instead.
 async fn store_texts(
     db: &mut PgConnection,
     (sender, gate, lines): (&NoticeSender, &impl SendChecks, &Lines),
@@ -582,7 +597,7 @@ async fn store_texts(
     let (mut sent, mut fallback) = (0, Vec::new());
     let open = lines.line(Audience::Business).sender().is_some();
     for &(person, phone) in &n.texts {
-        if !open || !gate.may_text(db, n.business, phone).await {
+        if !open || !gate.may_text(db, n.business, phone).await? {
             fallback.push(person);
             continue;
         }
@@ -606,7 +621,8 @@ async fn store_texts(
 /// D-1828: fills `{time}` at the send. A card's `quote_hours` count from `now` (CARD-020: the
 /// 24-hour window starts when the notice goes, so a night card held to 8 a.m. says 8 a.m. the next
 /// day); a pick notice's "Accept by" is `checks.accept_by` (false: the pick moved on, send
-/// nothing); a notice whose time is null uses its [`UNTIMED`] variant. A given time is kept.
+/// nothing; its error fails the task, D-7403); a notice whose time is null uses its [`UNTIMED`]
+/// variant. A given time is kept.
 async fn set_time(
     db: &mut PgConnection,
     checks: &impl SendChecks,
@@ -620,7 +636,7 @@ async fn set_time(
         Some(now + SignedDuration::from_hours(hours))
     } else if PICK_TEMPLATES.contains(&n.template.as_str()) {
         let pick = n.pick.ok_or(EmailError::Template)?;
-        match checks.accept_by(db, pick, now).await {
+        match checks.accept_by(db, pick, now).await? {
             Some(due) => Some(due),
             None => return Ok(false),
         }

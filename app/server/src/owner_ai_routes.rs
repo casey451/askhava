@@ -27,7 +27,7 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use serde::Deserialize;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use crate::owner_signin::{OwnerSite, note_owner_site, require_owner};
 
@@ -136,16 +136,15 @@ fn failed(what: &'static str) -> Response {
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
 
-/// The AI page showing `shown`: 400 after a refusal, else 200 (A11Y-030). Reads only.
-async fn answer(ai: &Ai, jar: &CookieJar, shown: &AiShown) -> Response {
+/// The AI page showing `shown`, read on the caller's own connection `db` so a change never holds
+/// one connection while it waits for another (L-1519): 400 after a refusal, else 200
+/// (A11Y-030). Reads only.
+async fn answer(db: &mut PgConnection, jar: &CookieJar, shown: &AiShown) -> Response {
     let Some(csrf) = csrf_token(jar) else {
         return failed("csrf token");
     };
-    let Ok(mut db) = ai.pool.acquire().await else {
-        return failed("database");
-    };
     let status = [StatusCode::OK, StatusCode::BAD_REQUEST][usize::from(shown.refused())];
-    match owner_ai_page(&mut db, &csrf, shown).await {
+    match owner_ai_page(db, &csrf, shown).await {
         Ok(html) => (status, Html(html)).into_response(),
         Err(_) => failed("owner ai page"),
     }
@@ -160,7 +159,10 @@ async fn page(
     if let Err(refused) = require_owner(&ai.pool, &jar, &site, ai.clock.now()).await {
         return *refused;
     }
-    answer(&ai, &jar, &AiShown::default()).await
+    let Ok(mut db) = ai.pool.acquire().await else {
+        return failed("database");
+    };
+    answer(&mut db, &jar, &AiShown::default()).await
 }
 
 /// One change for the owner in `jar` (AI-008, SEC-043): a stale factor is a 401 with the step-up
@@ -175,7 +177,7 @@ async fn change(ai: &Ai, jar: &CookieJar, site: &OwnerSite, change: AiChange) ->
         return failed("database");
     };
     match owner_ai_change(&mut db, &principal, change, now).await {
-        Ok(shown) => answer(ai, jar, &shown).await,
+        Ok(shown) => answer(&mut db, jar, &shown).await,
         Err(OwnerToolError::NeedsFreshFactor) => {
             let Some(csrf) = csrf_token(jar) else {
                 return failed("csrf token");

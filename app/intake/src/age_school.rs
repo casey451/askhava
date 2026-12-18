@@ -22,6 +22,8 @@ struct Word {
     key: String,
     /// Capitalised, or the scrubber's cut: may be a school's name word.
     name_like: bool,
+    /// The scrubber's [`REMOVED`] itself: a cut name, read as a person after `por` (D-7415).
+    cut: bool,
     /// A clause ends right after it.
     clause_end: bool,
 }
@@ -61,10 +63,29 @@ const ES_SCHOOLS: &[(&str, AgeStop)] = &[
     ("preparatoria", AgeStop::Under18),
     ("bachillerato", AgeStop::Under18),
 ];
-/// First-person verbs whose clause, holding `recoger`, `dejar` or `por`, passes (D-6102).
+/// First-person verbs whose clause, holding an errand, passes (D-6102); a lead on this list lends
+/// its verb to a verbless `a` or `para` errand after it (D-7415).
 const FIRST_PERSON: &[&str] = &["voy", "vengo", "vine", "ando", "estoy", "paso"];
-/// Words that make a clause or continuation a pick-up or drop-off, not the sender's school.
-const ERRAND: &[&str] = &["recoger", "dejar", "por"];
+/// Infinitives that make a clause or continuation a pick-up or drop-off, not the sender's school.
+const ERRAND: &[&str] = &["recoger", "dejar"];
+/// First-person errand verbs: before the personal `a` they make a clause an errand by themselves
+/// ("y recojo a mi hija", D-7415).
+const ERRAND_FIRST: &[&str] = &["recojo", "dejo", "llevo", "traigo"];
+/// The words a verbless errand continuation starts with ("a recoger", "para dejar", D-7415).
+const ERRAND_LINKS: &[&str] = &["a", "para"];
+/// Words before a person noun after `por` or `de` ("por mi hija", "por los niños", D-7415).
+const PERSON_DETERMINERS: &[&str] = &[
+    "mi", "mis", "su", "sus", "tu", "tus", "el", "la", "los", "las",
+];
+/// The children and family a parent picks up or drops off, folded (D-7415).
+#[rustfmt::skip]
+const PERSON_NOUNS: &[&str] = &[
+    "hijo", "hija", "hijos", "hijas", "nino", "nina", "ninos", "ninas", "nieto", "nieta", "nietos",
+    "nietas", "sobrino", "sobrina", "sobrinos", "sobrinas", "hermano", "hermana", "hermanos",
+    "hermanas", "chico", "chica", "chicos", "chicas", "muchacho", "muchacha", "muchachos",
+    "muchachas", "hijastro", "hijastra", "hijastros", "hijastras", "nene", "nena", "nenes", "nenas",
+    "bebe", "bebes",
+];
 /// Keys right after a school form that make it a pick-up, not the sender's school (D-6102).
 const PICKUP: &[&str] = &["pickup", "dropoff"];
 /// Dashes that join two words into one token (`high-school`, `5th-grader`, D-6283).
@@ -105,10 +126,12 @@ fn read(words: &str) -> Vec<Word> {
             }
             continue;
         }
-        let name_like = raw == REMOVED || raw.chars().next().is_some_and(char::is_uppercase);
+        let cut = raw == REMOVED;
+        let name_like = cut || raw.chars().next().is_some_and(char::is_uppercase);
         out.push(Word {
             key,
             name_like,
+            cut,
             clause_end,
         });
     }
@@ -368,7 +391,8 @@ fn es_lead(w: &[Word], i: usize) -> Option<(usize, bool)> {
 fn spanish_at(w: &[Word], i: usize) -> Option<AgeStop> {
     let (k, bare_ok) = es_lead(w, i)?;
     let k = k + usize::from(key(w, k) == "escuela");
-    es_grade(w, k, bare_ok).or_else(|| es_level(w, k))
+    let lead_first = FIRST_PERSON.contains(&key(w, i));
+    es_grade(w, k, bare_ok).or_else(|| es_level(w, k, lead_first))
 }
 
 /// A Spanish grade at `k`: an ordinal (or bare digits) before `grado`, `de primaria` or `de
@@ -399,34 +423,58 @@ fn es_ordinal(t: &str) -> Option<(u8, bool)> {
     }
 }
 
-/// A named Spanish level at `k` (D-6090, D-6102). After a clause end (`y`, `pero`, a mark) it
-/// counts unless the next clause passes. Otherwise `primaria` counts only at the message end or
-/// before a grade; the others count unless a gerund, `a`, `de`, `por`, `para recoger`, `para
-/// dejar` or a pick-up word follows.
-fn es_level(w: &[Word], k: usize) -> Option<AgeStop> {
+/// A named Spanish level at `k` (D-6090, D-6102, D-7415). After a clause end (`y`, `pero`, a mark)
+/// it counts unless the next clause passes ([`clause_passes`]; `lead_first` says the lead's verb
+/// is first person). Otherwise `primaria` counts only at the message end or before a grade; the
+/// others count unless a gerund, `a`, `de`, `por` before a person ([`names_person`]), `para
+/// recoger`, `para dejar` or a pick-up word follows (`por ahora`, `por la tarde` count).
+fn es_level(w: &[Word], k: usize, lead_first: bool) -> Option<AgeStop> {
     let (_, stop) = ES_SCHOOLS.iter().find(|(s, _)| *s == key(w, k))?;
     let next = key(w, k + 1);
     if w[k].clause_end || matches!(next, "y" | "pero") {
-        return (!clause_passes(w, k + 1)).then_some(*stop);
+        return (!clause_passes(w, k + 1, lead_first)).then_some(*stop);
     }
     if *stop == AgeStop::Under13 {
         return (next.is_empty() || es_ordinal(next).is_some()).then_some(*stop);
     }
     let passes = gerund(next)
-        || matches!(next, "a" | "de" | "por")
-        || (next == "para" && matches!(key(w, k + 2), "recoger" | "dejar"))
+        || matches!(next, "a" | "de")
+        || (next == "por" && !w[k + 1].clause_end && names_person(w, k + 2))
+        || (next == "para" && ERRAND.contains(&key(w, k + 2)))
         || PICKUP.contains(&next);
     (!passes).then_some(*stop)
 }
 
-/// Whether the clause from `from` (after an optional `y` or `pero`, to the next clause end) has a
-/// first-person verb and holds `recoger`, `dejar` or `por` (D-6102).
-fn clause_passes(w: &[Word], from: usize) -> bool {
+/// Whether the clause from `from` (after an optional `y` or `pero`, to the next clause end) is a
+/// pick-up or drop-off (D-6102, D-7415): a first-person verb with `recoger`, `dejar` or `por`
+/// before a person ([`names_person`]; never `por favor`, `por ahora`, `por la tarde`); a
+/// first-person errand verb before the personal `a` ("recojo a mi hija"); or, after a
+/// first-person lead (`lead_first`), a verbless `a` or `para` errand ("a recoger a mi hijo").
+fn clause_passes(w: &[Word], from: usize, lead_first: bool) -> bool {
     let start = (from + usize::from(matches!(key(w, from), "y" | "pero"))).min(w.len());
     let end = (start..w.len())
         .find(|&j| w[j].clause_end)
         .map_or(w.len(), |j| j + 1);
-    let clause = &w[start..end];
-    let has = |list: &[&str]| clause.iter().any(|x| list.contains(&x.key.as_str()));
-    has(FIRST_PERSON) && has(ERRAND)
+    let has = |list: &[&str]| w[start..end].iter().any(|x| list.contains(&x.key.as_str()));
+    let por =
+        (start..end).any(|j| key(w, j) == "por" && !w[j].clause_end && names_person(w, j + 1));
+    let errand_verb = (start..end)
+        .any(|j| ERRAND_FIRST.contains(&key(w, j)) && !w[j].clause_end && key(w, j + 1) == "a");
+    let leans = lead_first
+        && ERRAND_LINKS.contains(&key(w, start))
+        && !w[start].clause_end
+        && ERRAND.contains(&key(w, start + 1));
+    errand_verb || leans || (has(FIRST_PERSON) && (has(ERRAND) || por))
+}
+
+/// Whether the words from `j` name a person, inside one clause (D-7415): a [`PERSON_NOUNS`] word
+/// or a scrubber cut (a name), alone or after one [`PERSON_DETERMINERS`] word ("mi hija", "los
+/// niños"); "favor", "ahora", "eso", "la tarde" name none.
+fn names_person(w: &[Word], j: usize) -> bool {
+    let person = |at: usize| {
+        w.get(at)
+            .is_some_and(|x| x.cut || PERSON_NOUNS.contains(&x.key.as_str()))
+    };
+    let after_det = PERSON_DETERMINERS.contains(&key(w, j)) && !w[j].clause_end && person(j + 1);
+    person(j) || after_det
 }

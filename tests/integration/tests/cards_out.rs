@@ -809,3 +809,59 @@ async fn td_int_38_spanish_zip_texts_and_the_zip_goes_nowhere_else(pool: PgPool)
             .expect("property");
     assert_eq!(stored, 1);
 }
+
+/// TD-CARD-14 (INT-005; Hermes L-1621): a 911 text whose SAFE hold commits while an emergency
+/// card send is under way holds the cards. Her gas text is screened on a held transaction, so its
+/// hold is stored but not committed when the send's gate reads none; once it commits the send
+/// answers `Held` and no card, notice or text goes.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_card_14_a_hold_landing_during_the_send_holds_the_cards(pool: PgPool) {
+    let mut db = setup(&pool).await;
+    business(&mut db, 1, Shape::default()).await;
+    let r = request(&mut db, "+19285550163", ts(DAY)).await;
+    store(&mut db, r, r.job, true).await;
+    let mut texting = pool.begin().await.expect("her text");
+    set_app_role(&mut texting)
+        .await
+        .expect("SET ROLE askhava_app");
+    let gas = text(r.her, "I smell gas by the furnace", later(DAY, 1));
+    receive_text(&mut texting, &secret(), &gas, Settings::default())
+        .await
+        .expect("heard");
+    let p = pool.clone();
+    let sending = tokio::spawn(async move {
+        let mut c = p.acquire().await.expect("conn").detach();
+        set_app_role(&mut c).await.expect("SET ROLE askhava_app");
+        send_emergency(&mut c, &keys(), r.conversation, later(DAY, 1)).await
+    });
+    let _ = lock_waiters(&pool, 1).await;
+    texting.commit().await.expect("hold committed");
+    let sent = sending.await.expect("send task");
+    assert_eq!(sent, Ok(CardsSent::Held), "the cards wait for SAFE");
+    assert_eq!(
+        counts(&mut db, r.job).await,
+        (0, 0),
+        "no card and no notice"
+    );
+    assert!(cards_out_texts(&mut db, r.her).await.is_empty());
+}
+
+/// Whether at least `n` connections to this test's database come to wait on a lock within five
+/// seconds (an interleaving test holds a lock and checks the code under test queued behind it).
+async fn lock_waiters(pool: &PgPool, n: i64) -> bool {
+    for _ in 0..100 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity \
+             WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("lock waiters");
+        if waiting >= n {
+            return true;
+        }
+        let nap = sqlx::query("SELECT pg_sleep(0.05)").execute(pool).await;
+        nap.expect("pause");
+    }
+    false
+}

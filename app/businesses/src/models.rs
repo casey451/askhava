@@ -322,28 +322,43 @@ pub(crate) async fn signup_state(
     })
 }
 
+/// BIZ-002, D-1756: records `step` only when the stored step is still `tried`, the one this send began
+/// from, so a slower older send never writes over a newer one; returns the step stored after.
 pub(crate) async fn set_step(
     db: &mut PgConnection,
     business: Uuid,
+    tried: Option<&str>,
     step: &str,
-) -> Result<(), BusinessesError> {
-    let q = sqlx::query!(
-        "UPDATE businesses.signup SET identity_step = $2 WHERE business_id = $1",
+) -> Result<Option<String>, BusinessesError> {
+    let q = sqlx::query_scalar!(
+        "WITH moved AS (UPDATE businesses.signup SET identity_step = $3 WHERE business_id = $1 \
+         AND identity_step IS NOT DISTINCT FROM $2 RETURNING identity_step) \
+         SELECT COALESCE((SELECT identity_step FROM moved), \
+           (SELECT identity_step FROM businesses.signup WHERE business_id = $1)) AS step",
         business,
+        tried,
         step
     );
-    self::db(q.execute(db).await).map(|_| ())
+    self::db(q.fetch_one(db).await)
 }
 
+/// BIZ-002, D-1703, D-1756: marks the code done and gives back the try a right code took, only
+/// while the sign-up is still in the episode and at the step `checked` was made for, not waiting
+/// on a new record and not already done; false when the episode moved on during the check.
 pub(crate) async fn set_code_done(
     db: &mut PgConnection,
     business: Uuid,
-) -> Result<(), BusinessesError> {
+    (attempt, step): (i32, Option<&str>),
+) -> Result<bool, BusinessesError> {
     let q = sqlx::query!(
-        "UPDATE businesses.signup SET code_done = true WHERE business_id = $1",
-        business
+        "UPDATE businesses.signup SET code_done = true, code_tries = GREATEST(code_tries - 1, 0) \
+         WHERE business_id = $1 AND identity_attempt = $2 AND identity_step IS NOT DISTINCT FROM $3 \
+         AND waiting_on_record_since IS NULL AND NOT code_done",
+        business,
+        attempt,
+        step
     );
-    self::db(q.execute(db).await).map(|_| ())
+    Ok(self::db(q.execute(db).await)?.rows_affected() == 1)
 }
 
 /// Sets the match when `passed` is given and keeps the first flag (BIZ-016).
@@ -442,4 +457,16 @@ pub(crate) async fn insert_terms(
         at.to_sqlx() as _
     );
     self::db(q.fetch_one(db).await)
+}
+
+/// BIZ-010, BIZ-004, OPS-006: locks the business row (`FOR UPDATE`) for the transaction, taken
+/// before an edit reads its status and coverage keys, so two edits read and report one after the
+/// other; `UnknownBusiness` when no such row.
+pub(crate) async fn lock_business(db: &mut PgConnection, id: Uuid) -> Result<(), BusinessesError> {
+    let lock = sqlx::query!(
+        "SELECT id FROM businesses.business WHERE id = $1 FOR UPDATE",
+        id
+    );
+    self::db(lock.fetch_optional(&mut *db).await)?.ok_or(BusinessesError::UnknownBusiness)?;
+    Ok(())
 }
