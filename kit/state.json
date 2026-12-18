@@ -171203,7 +171203,26 @@
      "attempt": 1,
      "note": "hand-in; done: reviewed APPROVED; next: --after smoke verdict; tests: worker pass; turns: n/a"
     }
-   ]
+   ],
+   "reviewed_sha": "b6c5e053a1d74e88db2777b20a32b9d7d8295a30",
+   "review_lease": {
+    "task": "T1019",
+    "session": "actions-50390801196",
+    "expires": "2026-12-19T01:36:55Z"
+   },
+   "branch": "claude/task/T1019-hermes-intake-checks",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "167ca3677908cce9a9dd0cb8ef7cb05b3010a8ff",
+     "to": "b6c5e053a1d74e88db2777b20a32b9d7d8295a30",
+     "main": "0fba6b5ec816cd03c3389d47ab14ee8a1319d744",
+     "how": "hand-in",
+     "at": "2026-12-18T22:41:12Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T1020",
@@ -182528,7 +182547,7 @@
    }
   }
  },
- "updated_at": "2026-12-18T22:36:55Z",
+ "updated_at": "2026-12-18T22:41:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
