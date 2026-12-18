@@ -71299,9 +71299,10 @@
    "id": "T1020",
    "slug": "hermes-intake-cycle",
    "title": "runner (harness): claim, branch and finish Hermes HX tasks in the cycle; switch on (D-7427, part 2)",
-   "goal": "Plan change D-7427, part 2 of 2. With T1019's `runner/hermes_intake.py` in place, wire the intake into the cycle as `docs/reviews/hermes-intake-design.md` sections 3 to 5 assign to T1020, and only that: (1) claiming (section 4): `runner/cycle.py` drops HX ids from `st.eligible`'s list and adds one back only under the section 4 policy, with the entry's stage set to the open stage of the tasks in flight and the claim made only through `lanes.compatible_ids` and `lanes.exclusive_ids`; FIX-MAIN keeps its priority and plan tasks their order; (2) branch (section 3): before `prepare_branch`, push the runner-authored patch commit to `claude/task/HX####-hermes-l-####` so `base_sha` is that commit; when `prepare_branch` would start a fresh `-a<n>` branch from `main`, the HX task is BLOCKED with the reason and never handed to a worker; the hand-off uses T1019's `handoff_prompt`; attempts and worker model follow the usual harness rule; (3) outcome (section 5): DONE keeps `finding` and `merged_sha`; DONE or final BLOCKED deletes the ready branch with `--force-with-lease` on the intake tip kept in state; a BLOCKED L-ID is never taken in again and its outbox note names it; `runner/status.py` gives HX tasks their own short block in `STATUS.md`; (4) `kit/runner.json` `hermes_intake` becomes `true`. If an unowned file must change, report a plan gap. Tests in new `tests/test_runner_hermes_cycle.py` with fake Envs, a fake git interface and fixture graphs (fake data only): a valid tip with no plan task eligible is claimed on a compatible lane with the patch commit as `base_sha`; a plan task eligible, red `main`, `build_hold`, a stage gate, the switch off, or another HX in flight each mean no HX claim; a QUEUED HX entry never reaches the normal claim path; an `-a<n>` fresh branch blocks the HX task; DONE records the L-ID and deletes the branch with the lease, and a newer tip survives; a BLOCKED L-ID is not taken in again. Existing runner tests (`tests/test_runner_logic.py`, `tests/test_failure_drills.py` and the other `tests/test_runner_*.py`) pass unchanged. Run `python3 -m pytest tests/test_runner_hermes_cycle.py tests/test_runner_hermes_intake.py tests/test_runner_logic.py tests/test_failure_drills.py -q`, `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
+   "goal": "Plan change D-7427, part 2 of 2. With T1019's `runner/hermes_intake.py` in place and T1021's amendment to it (D-7435) done, wire the intake into the cycle as `docs/reviews/hermes-intake-design.md` sections 3 to 5 assign to T1020, and only that: (1) claiming (section 4): `runner/cycle.py` drops HX ids from `st.eligible`'s list and adds one back only under the section 4 policy, with the entry's stage set to the open stage of the tasks in flight and the claim made only through `lanes.compatible_ids` and `lanes.exclusive_ids`; FIX-MAIN keeps its priority and plan tasks their order; (2) branch (section 3): before `prepare_branch`, push the runner-authored patch commit to `claude/task/HX####-hermes-l-####` so `base_sha` is that commit; when `prepare_branch` would start a fresh `-a<n>` branch from `main`, the HX task is BLOCKED with the reason and never handed to a worker; the hand-off uses T1019's `handoff_prompt`; attempts and worker model follow the usual harness rule; (3) outcome (section 5): DONE keeps `finding` and `merged_sha`; DONE or final BLOCKED deletes the ready branch with `--force-with-lease` on the intake tip kept in state; a BLOCKED L-ID is never taken in again and its outbox note names it; `runner/status.py` gives HX tasks their own short block in `STATUS.md`; (4) `kit/runner.json` `hermes_intake` becomes `true`. If an unowned file must change, report a plan gap. Tests in new `tests/test_runner_hermes_cycle.py` with fake Envs, a fake git interface and fixture graphs (fake data only): a valid tip with no plan task eligible is claimed on a compatible lane with the patch commit as `base_sha`; a plan task eligible, red `main`, `build_hold`, a stage gate, the switch off, or another HX in flight each mean no HX claim; a QUEUED HX entry never reaches the normal claim path; an `-a<n>` fresh branch blocks the HX task; DONE records the L-ID and deletes the branch with the lease, and a newer tip survives; a BLOCKED L-ID is not taken in again. Existing runner tests (`tests/test_runner_logic.py`, `tests/test_failure_drills.py` and the other `tests/test_runner_*.py`) pass unchanged. Run `python3 -m pytest tests/test_runner_hermes_cycle.py tests/test_runner_hermes_intake.py tests/test_runner_logic.py tests/test_failure_drills.py -q`, `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
    "deps": [
-    "T1019"
+    "T1019",
+    "T1021"
    ],
    "owns": [
     "runner/cycle.py",
@@ -71342,6 +71343,53 @@
     "Ci",
     "Twin",
     "Ally"
+   ]
+  },
+  {
+   "id": "T1021",
+   "slug": "hermes-intake-test-region",
+   "title": "runner (harness): Hermes intake rule 6 counts only the test region and refuses unhooking or disabling a test; optional tier manifest lines (D-7435)",
+   "goal": "Plan change D-7435. With T1019's `runner/hermes_intake.py` in place and before T1020 switches the intake on, change it as `docs/reviews/hermes-intake-design.md` section 7 says, and only that: (1) replace rule 6 with rules 6a to 6e exactly as written there (test files by path component `tests` or file name; the test region from the attribute run above the first exact `#[cfg(test)]` line; the whole-file patterns; nothing removed or changed in the region; no `#[path` or `mod x;` line removed or changed; 6e's three groups of refused added lines, matched anywhere in the line), each checked on the base-to-tip diff at the parent and on the diff the patch makes to current main; (2) `handoff_prompt` adds the section 7 review check (no added line disables, ignores, shadows or makes vacuous an existing test, or makes code behave differently under test than in production); (3) the manifest accepts `Hermes-Tier` and `Hermes-Strong` under exactly section 7's rules, kept in the HX entry and never quoted in the prompt. If an unowned file must change, report a plan gap. T1019's rule-6 cases in `tests/test_runner_hermes_intake.py` may change only where section 7 changes the expected outcome, each named in this task's decision entry; every other existing test passes unchanged. New cases there, fake data only: a changed line above the region passes; a removed or changed line in the region is refused; a changed attribute line directly above `#[cfg(test)]` is refused; `src/tests/` and `*_tests.rs` files are whole test files; `#![cfg(test)]`, `#[cfg(all(test, …))]`, `#[cfg_attr(test, …)]`, a top-level `#[tokio::test]` and a doc-test fence above the region make the whole file test region; a changed `#[path` or `mod x;` line is refused; a file with only a `compile_fail` doc test or only top-level `#[test]` functions is whole test region and a `sql` fence, opening or closing, is not a marker; added `#[path`, `#[ignore]`, `#[cfg(any())]`, `#[cfg_attr(…)]`, `cfg!(test)`, `debug_assert!` and `#[inline] #[ignore]` lines are refused anywhere; an added `#[cfg(test)]` passes before an added `mod tests {` and is refused before a statement or a `use` line; added `#![…]`, `#[should_panic` and `macro_rules!` lines are refused in an existing file and pass in a new one; added `return`, `continue`, `exit(`, `/*` and `use … as …` lines in an existing file's region are refused; a region that differs on current main is checked there too; each tier rule (valid pass, malformed, `strong` without `Hermes-Strong`, `Hermes-Strong` with `hermes` or alone, a duplicate field, an unknown field, absent lines pass). Run `python3 -m pytest tests/test_runner_hermes_intake.py tests/test_runner_logic.py tests/test_failure_drills.py -q`, `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
+   "deps": [
+    "T1019"
+   ],
+   "owns": [
+    "runner/hermes_intake.py",
+    "tests/test_runner_hermes_intake.py"
+   ],
+   "reads": [
+    "docs/reviews/hermes-intake-design.md",
+    "docs/code-docs.md"
+   ],
+   "budget": {
+    "files": 2,
+    "lines": 400,
+    "context_pct": 5
+   },
+   "branch": "claude/task/T1021-hermes-intake-test-region",
+   "prompt": "kit/prompts/T1021.md",
+   "acceptance": "Rules 6a to 6e hold as written, checked against both the parent and current main; every listed case behaves as section 7 says; the tier lines pass only in their exact form, are not quoted in the prompt and change no check; only T1019's rule-6 cases whose outcome section 7 changes are edited, each named. Reviewer checks that the line rules hold as written and that the hand-off prompt and the HX review carry the no-weakening check of section 7.",
+   "type": "harness",
+   "phase": 0,
+   "stage": "checkpoint",
+   "module": null,
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "requirements": [],
+   "tests": [],
+   "cites": [],
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "decisions": [
+    "D-7435"
    ]
   }
  ]
