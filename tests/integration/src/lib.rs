@@ -91,3 +91,28 @@ pub fn is_permission_denied<T>(outcome: &sqlx::Result<T>) -> bool {
     };
     err.code().as_deref() == Some(PERMISSION_DENIED)
 }
+
+/// Waits up to five seconds until at least `n` connections to this test's database wait on a
+/// lock, row or advisory, and says whether they did. A test that forces an interleaving holds a
+/// lock on one connection, starts the code under test on others and checks they queued behind it.
+///
+/// # Panics
+///
+/// When the count cannot be read.
+pub async fn wait_for_lock_waiters(pool: &sqlx::PgPool, n: i64) -> bool {
+    for _ in 0..100 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity \
+             WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("lock waiters");
+        if waiting >= n {
+            return true;
+        }
+        let nap = sqlx::query("SELECT pg_sleep(0.05)").execute(pool).await;
+        nap.expect("pause between reads");
+    }
+    false
+}

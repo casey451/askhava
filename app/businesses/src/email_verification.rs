@@ -323,7 +323,7 @@ async fn may_change(
 ) -> Result<(), EmailCheckError> {
     let q = sqlx::query!(
         "SELECT is_owner, step_up_at FROM businesses.team_member \
-         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL",
+         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR SHARE",
         by.member,
         by.business
     );
