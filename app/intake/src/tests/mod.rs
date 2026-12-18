@@ -8,6 +8,7 @@ mod close_cancel;
 mod consent;
 mod conversation;
 mod emergency;
+mod emergency_screen_shapes;
 mod emergency_streets;
 mod intake_timeouts;
 mod job_texts;

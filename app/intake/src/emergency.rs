@@ -281,6 +281,12 @@ const HAZARD_ENDINGS: &[&str] = &[
     "", "s", "es", "e", "ed", "d", "t", "ing", "y", "ey", "ly", "a", "o", "as", "os", "do", "da",
     "ndo", "ido",
 ];
+/// The only 911-list stems a street name after a house number may hold (D-165, D-3438, D-7400):
+/// "Smoke Tree", "Smoky Hill", "Flame Tree". Never "fire", whose word is the 911 list's own.
+const STREET_NAME_STEMS: &[&str] = &["smok", "flame"];
+/// The endings a [`STREET_NAME_STEMS`] stem takes in a street name: bare or an adjective
+/// ("smoke", "smoky", "smokey"), never a plural or verb ending (D-7400).
+const STREET_NAME_ENDINGS: &[&str] = &["", "e", "y", "ey"];
 /// The stems of a hazard word (D-3438).
 const HAZARD_LISTS: &[&[&str]] = &[
     GAS_WORDS,
@@ -329,6 +335,8 @@ pub(crate) const WORD_LISTS: &[&[&str]] = &[
     NOT_STREET_WORDS,
     HAZARD_STEMS,
     HAZARD_ENDINGS,
+    STREET_NAME_STEMS,
+    STREET_NAME_ENDINGS,
 ];
 
 /// The 911-list check of one message (INT-002, INT-037, D-165, D-361, D-436): `address_answer`
@@ -436,17 +444,58 @@ fn strip_addresses(words: &str) -> String {
 }
 
 /// Where the street address ending at a suffix starts in `kept`, if the words before the suffix
-/// are one (D-165, D-3438).
+/// are one (D-165, D-3438, D-7400): after a house number only when they can be a street name
+/// ([`names_a_street`]), so "2 lines down hwy 95" keeps its hazard.
 fn street_start(kept: &[&str]) -> Option<usize> {
     let named = trailing(kept, street_word).min(MAX_STREET_WORDS);
     let numbered = kept.len() - named;
-    if named > 0 && numbered > 0 && kept[numbered - 1].chars().all(|c| c.is_ascii_digit()) {
+    let house = numbered > 0 && kept[numbered - 1].chars().all(|c| c.is_ascii_digit());
+    if named > 0 && house && names_a_street(&kept[numbered..].join(" ")) {
         return Some(numbered - 1);
     }
     let plain = trailing(kept, |w| street_word(w) && !hazard_word(w)).min(MAX_STREET_WORDS);
     let start = kept.len() - plain;
     let after_hazard = start > 0 && hazard_word(kept[start - 1]);
     (plain > 0 && !after_hazard).then_some(start)
+}
+
+/// Whether `words`, the words after a house number, can be a street name that an address shape
+/// may hide from the 911-list screen (INT-002, D-165, D-3438, D-7400): they make no 911-list
+/// match, or their only match is one smoke or flame word in a street name's form
+/// ([`street_name_word`]: "Smoke Tree", "Smoky Hill", "Flame Tree", "Smoketree") that names the
+/// same entry as the whole. A match that needs two words ("lines down", "gas leak", "outlet
+/// sparking", "house on fire"), "fire" itself, and a plural or verb form ("fires", "flames",
+/// "smoking") are never a street name.
+pub(crate) fn names_a_street(words: &str) -> bool {
+    let text = Folded::new(words);
+    let Some(found) = hazard(&text) else {
+        return true;
+    };
+    let all: Vec<&str> = text.words().collect();
+    let alone = |w: &str| hazard(&Folded::new(w));
+    let matching: Vec<usize> = (0..all.len())
+        .filter(|&i| alone(all[i]).is_some())
+        .collect();
+    let [one] = matching[..] else {
+        return false;
+    };
+    let rest: Vec<&str> = (0..all.len())
+        .filter(|&i| i != one)
+        .map(|i| all[i])
+        .collect();
+    street_name_word(all[one])
+        && alone(all[one]) == Some(found)
+        && hazard(&Folded::new(&rest.join(" "))).is_none()
+}
+
+/// Whether a folded word is a smoke or flame word in a street name's form (D-165, D-3438,
+/// D-7400): a [`STREET_NAME_STEMS`] stem with a [`STREET_NAME_ENDINGS`] ending ("smoke",
+/// "smoky", "flame") or joined to more name ("smoketree"); never a plural or verb ending.
+fn street_name_word(word: &str) -> bool {
+    STREET_NAME_STEMS.iter().any(|stem| {
+        word.strip_prefix(stem)
+            .is_some_and(|end| STREET_NAME_ENDINGS.contains(&end) || !HAZARD_ENDINGS.contains(&end))
+    })
 }
 
 /// How many words at the end of `kept` pass `test`.

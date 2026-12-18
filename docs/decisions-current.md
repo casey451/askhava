@@ -124,8 +124,8 @@ Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D
 - D-2873 (intake) Concept image only while its flag is on (off until the account checkpoint picks a provider): first image plus at most 3 change rounds; the request holds only the scrubbed project file and a label.
 - D-3309 (intake) Intake order is data (`intake::order`: regular, urgent, 911, night N), the dispatcher's one order; describing words kept, re-scrubbed; every shown or released card is a stored one; TXT-041 Spanish line once per request (`spanish_not_yet`).
 - D-3333 (intake) A pest request while pest control is switched off closes early (not Not covered) with a fixed fee-free pointer to the state license list in words, no link and no demand row.
-- D-3437, D-3438 (intake) Address stripping before hazard match is case-blind; `NOT_STREET_WORDS` holds joining words only; without a house number a hazard word is never a street name; a real hazard is never cleared to remove an address.
-- D-3703, D-3704, D-3705 (intake) The name-and-address answer skips the 911 screen only when `reads_as_address` holds (name, digits-only house number, short or clean street), else screened like any reply; SAFE is never her answer; route passes `[removed]`, not her words.
+- D-3437, D-3438 (intake) Address stripping before hazard match is case-blind; `NOT_STREET_WORDS` holds joining words only; without a house number a hazard word is never a street name; a real hazard is never cleared to remove an address; after a house number only `names_a_street` words go: one smoke or flame word in a street name's form, never a two-word match, "fire" or a plural or verb (D-7400).
+- D-3703, D-3704, D-3705 (intake) The name-and-address answer skips the 911 screen only when `reads_as_address` holds (name, digits-only house number, and a clean street, or a short one that `split_name_address` stores and `names_a_street` allows, D-7400), else screened like any reply; SAFE is never her answer; route passes `[removed]`, not her words.
 
 ## Businesses and licensing
 
