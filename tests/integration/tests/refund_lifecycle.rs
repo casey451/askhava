@@ -702,3 +702,25 @@ fn td_fee_42_states_and_reversals() {
     );
     assert_eq!(charge.code(), "charge");
 }
+
+/// L-0743 (FEE-026, D-2349, D-3041): the refund check holds no pooled connection across Stripe or
+/// while a step takes its own, so on a pool of one connection a `succeeded` read is recorded.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn the_refund_check_finishes_on_a_pool_of_one(pool: PgPool) {
+    charged(&pool).await;
+    let fake = stripe(&[("re_FakeOne", "pending")]);
+    let first = request_refund(&pool, &fake, &secret(), trigger(), at(0)).await;
+    assert_eq!(first, Ok(RefundOutcome::Failed));
+    fake.reads_as("re_FakeOne", "succeeded");
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("pool");
+    let task = json!({"refund": "re_FakeOne"});
+    let ran = run_refund_check(&one, &fake, &task, at(1800));
+    let ran = tokio::time::timeout(std::time::Duration::from_secs(20), ran).await;
+    assert!(matches!(ran, Ok(Ok(()))), "the check ran on one connection");
+    assert_eq!(status(&pool).await, "succeeded");
+}

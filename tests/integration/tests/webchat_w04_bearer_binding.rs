@@ -3,7 +3,7 @@
 
 use askhava_intake::api::rules::Settings;
 use askhava_intake::api::{
-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code,
+    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code_pooled,
 };
 use askhava_privacy::api::Vault;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -97,12 +97,12 @@ impl ChatKeys for Keys {
     /// Delegate to real intake send with recorded Verify.
     async fn send(
         &self,
-        db: &mut PgConnection,
+        pool: &PgPool,
         key: &SecretString,
         number: &SecretString,
         now: Timestamp,
     ) -> Result<bool, ChatError> {
-        send_code(db, (&self.vault, &self.calls.code), key, number, now).await
+        send_code_pooled(pool, (&self.vault, &self.calls.code), key, number, now).await
     }
     /// Delegate to real intake check.
     async fn check(

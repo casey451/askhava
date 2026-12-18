@@ -37,7 +37,7 @@ use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::models::CallsError;
 use crate::routing::{Party, xml_escape};
@@ -372,14 +372,16 @@ fn precheck(switch: SafetySwitch, from_main: bool, age: SignedDuration) -> Optio
 /// [`safety_twiml`] inline with machine detection, its key and status URLs on the public base
 /// ([`safety_plan`], D-2762); a script that cannot be built is logged as a refused call and is
 /// [`VoiceError::Script`].
-/// Call it outside a transaction: the vault refuses a read inside one.
+/// Call it outside a transaction: the vault refuses a read inside one. Each database step takes a
+/// connection from `pool` and gives it back before the provider is called, so a slow or hanging
+/// dial holds no pooled connection (D-2349, D-3041; L-1465).
 ///
 /// # Errors
 ///
 /// [`VoiceError::Calls`] when the list or phone cannot be read or the audit row cannot be written,
 /// [`VoiceError::Provider`] when the provider refuses, [`VoiceError::Script`] as above.
 pub async fn place_safety_call<V: VoiceAdapter>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     vault: &Vault,
     dialer: &SafetyDialer<'_, V>,
     call: &SafetyCall,
@@ -393,16 +395,12 @@ pub async fn place_safety_call<V: VoiceAdapter>(
     ) {
         return Ok(stop);
     }
-    let gate = automated_call_gate(db, vault, (call.contact, AutomatedCall::Safety), now).await?;
-    if gate != CallGate::Dial {
-        return Ok(SafetyOutcome::Refused(gate));
-    }
-    let phone = phone_of(db, vault, call.contact).await?;
-    if !claim(db, call.alert).await? {
-        return Ok(SafetyOutcome::AlreadyPlaced);
-    }
+    let phone = match claimed_phone(pool, vault, call, now).await? {
+        Ok(phone) => phone,
+        Err(stop) => return Ok(stop),
+    };
     let Some(plan) = safety_plan(dialer, call) else {
-        log(db, SAFETY_FAILED_ACTION, call.message, script_field()).await?;
+        log_on(pool, SAFETY_FAILED_ACTION, call.message).await?;
         return Err(VoiceError::Script);
     };
     let alert = call.alert.to_string();
@@ -412,11 +410,39 @@ pub async fn place_safety_call<V: VoiceAdapter>(
         .open_call(&key, phone.expose_secret(), dialer.from, &plan)
         .await
     else {
-        log(db, SAFETY_FAILED_ACTION, call.message, script_field()).await?;
+        log_on(pool, SAFETY_FAILED_ACTION, call.message).await?;
         return Err(VoiceError::Provider);
     };
-    log(db, SAFETY_CALL_ACTION, call.message, script_field()).await?;
+    log_on(pool, SAFETY_CALL_ACTION, call.message).await?;
     Ok(SafetyOutcome::Placed(state.sid))
+}
+
+/// The suppression gate, her phone and the claim on the alert, on one connection that is given
+/// back before the dial: her phone to dial, or the outcome that stops the call.
+async fn claimed_phone(
+    pool: &PgPool,
+    vault: &Vault,
+    call: &SafetyCall,
+    now: Timestamp,
+) -> Result<Result<SecretString, SafetyOutcome>, VoiceError> {
+    let mut db = pool.acquire().await.map_err(|_| CallsError::Database)?;
+    let gate = (call.contact, AutomatedCall::Safety);
+    let gate = automated_call_gate(&mut db, vault, gate, now).await?;
+    if gate != CallGate::Dial {
+        return Ok(Err(SafetyOutcome::Refused(gate)));
+    }
+    let phone = phone_of(&mut db, vault, call.contact).await?;
+    if !claim(&mut db, call.alert).await? {
+        return Ok(Err(SafetyOutcome::AlreadyPlaced));
+    }
+    Ok(Ok(phone))
+}
+
+/// [`log`] on a connection taken from `pool` for this one row.
+async fn log_on(pool: &PgPool, action: &'static str, message: Uuid) -> Result<(), VoiceError> {
+    let mut db = pool.acquire().await.map_err(|_| CallsError::Database)?;
+    log(&mut db, action, message, script_field()).await?;
+    Ok(())
 }
 
 /// The safety call's plan (CALL-022, OPS-028, D-2762, D-2771): [`safety_twiml`] with its `Gather`
