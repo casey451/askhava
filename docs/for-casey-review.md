@@ -4027,3 +4027,8 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 
 - When the main encryption key is replaced, Laftly re-encrypts every stored contact detail under the new key before the old one is removed. Two places were missed: the email a homeowner types in her text or web chat, and the update email from her quote page. Removing the old key would have made those two addresses unreadable.
 - They are now re-encrypted with everything else, and a check fails the build if a new encrypted column is ever added without being covered.
+## Look-alike letters and numbers can no longer slip past the screens (D-7425, D-7426, December 18)
+
+- Every check that looks for a phone number, email, web link or banned word now reads text the same way, so a phone number typed in another alphabet's digits, wide characters, unusual dashes or hidden characters is caught everywhere, not just in some places.
+- The AI-written text and the business "about us" line now also catch the Spanish forms of "vetted", "best", "fees" and "licensed", and number words joined by dots or commas.
+- One side effect on purpose: an AI-written line with a long date or time spelled in digits (7 or more digits) now falls back to the plain wording, the same as a phone number would. Nothing a homeowner or business types changes.

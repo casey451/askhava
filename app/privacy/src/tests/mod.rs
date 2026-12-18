@@ -10,5 +10,6 @@ mod scrub_context;
 mod scrub_name_match;
 mod scrub_review_vectors;
 mod scrub_sentence_end;
+mod scrub_unicode_forms;
 mod us_phone;
 mod webhook_stamp;
