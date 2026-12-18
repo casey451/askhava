@@ -111,32 +111,32 @@ fn resent_success() -> VerifiedStripeEvent {
 /// One $75 pick whose success the first delivery of its event already stored (attempt
 /// `succeeded`, evidence, ledger charge), as when the release sink then failed and Stripe resends.
 async fn stored_success(pool: &PgPool) {
-    sqlx::query(
+    sqlx::query!(
         "INSERT INTO payments.customer (business_id, stripe_customer_id)
          VALUES ($1, 'cus_FakeL752')",
+        BUSINESS
     )
-    .bind(BUSINESS)
     .execute(pool)
     .await
     .expect("customer");
-    sqlx::query(
+    sqlx::query!(
         "INSERT INTO payments.pick_intent (pick_id, business_id, job_id, amount_cents,
            stripe_intent_id, emergency, created_at)
          VALUES ($1, $2, $3, 7500, $4, false, now() - interval '10 minutes')",
+        PICK,
+        BUSINESS,
+        JOB,
+        INTENT
     )
-    .bind(PICK)
-    .bind(BUSINESS)
-    .bind(JOB)
-    .bind(INTENT)
     .execute(pool)
     .await
     .expect("intent");
-    sqlx::query(
+    sqlx::query!(
         "INSERT INTO payments.charge_attempt (pick_id, try_no, press_id, status, started_at)
          VALUES ($1, 1, $2, 'sent', now() - interval '10 minutes')",
+        PICK,
+        BUSINESS
     )
-    .bind(PICK)
-    .bind(BUSINESS)
     .execute(pool)
     .await
     .expect("attempt");
@@ -152,21 +152,27 @@ enum MoneyBack {
 }
 
 async fn money_back(pool: &PgPool, how: MoneyBack) {
-    let sql = match how {
+    let done = match how {
         MoneyBack::Refunded => {
-            "INSERT INTO payments.refund (pick_id, trigger, status, tries, stripe_refund_id,
-               requested_at) VALUES ($1, 'owner', 'succeeded', 1, 're_FakeL752', now())"
+            sqlx::query!(
+                "INSERT INTO payments.refund (pick_id, trigger, status, tries, stripe_refund_id,
+                   requested_at) VALUES ($1, 'owner', 'succeeded', 1, 're_FakeL752', now())",
+                PICK
+            )
+            .execute(pool)
+            .await
         }
         MoneyBack::Disputed => {
-            "INSERT INTO payments.dispute (stripe_dispute_id, pick_id, amount_cents, due_at,
-               opened_at) VALUES ('dp_FakeL752', $1, 7500, now() + interval '7 days', now())"
+            sqlx::query!(
+                "INSERT INTO payments.dispute (stripe_dispute_id, pick_id, amount_cents, due_at,
+                   opened_at) VALUES ('dp_FakeL752', $1, 7500, now() + interval '7 days', now())",
+                PICK
+            )
+            .execute(pool)
+            .await
         }
     };
-    sqlx::query(sql)
-        .bind(PICK)
-        .execute(pool)
-        .await
-        .expect("money back");
+    done.expect("money back");
 }
 
 /// Whether the pick's one late-success refund task is queued (a probe with its dedupe key queues

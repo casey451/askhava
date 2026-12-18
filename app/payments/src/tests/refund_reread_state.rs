@@ -91,39 +91,54 @@ fn secret() -> SecretString {
 
 /// One $75 pick charged through [`INTENT`]: intent, a succeeded attempt and its evidence.
 async fn charged(pool: &PgPool) {
-    let seed = [
+    sqlx::query!(
         "INSERT INTO payments.pick_intent (pick_id, business_id, job_id, amount_cents, \
          stripe_intent_id, emergency, created_at) VALUES ($1, $2, $3, 7500, $4, false, now())",
+        PICK,
+        BUSINESS,
+        JOB,
+        INTENT
+    )
+    .execute(pool)
+    .await
+    .expect("intent");
+    sqlx::query!(
         "INSERT INTO payments.charge_attempt (pick_id, try_no, press_id, status, started_at, \
          decided_at) VALUES ($1, 1, $2, 'succeeded', now(), now())",
+        PICK,
+        BUSINESS
+    )
+    .execute(pool)
+    .await
+    .expect("attempt");
+    sqlx::query!(
         "INSERT INTO payments.charge_evidence (pick_id, business_id, job_id, press_id, try_no, \
          idempotency_label, stripe_customer_id, stripe_intent_id, amount_cents, pressed_at, \
-         charged_at) VALUES ($1, $2, $3, $2, 1, 'pick-' || $1::text || '-try1', \
+         charged_at) VALUES ($1, $2, $3, $2, 1, 'pick-' || $1::uuid::text || '-try1', \
          'cus_FakeL741', $4, 7500, now(), now())",
-    ];
-    for sql in seed {
-        sqlx::query(sql)
-            .bind(PICK)
-            .bind(BUSINESS)
-            .bind(JOB)
-            .bind(INTENT)
-            .execute(pool)
-            .await
-            .expect("seed");
-    }
+        PICK,
+        BUSINESS,
+        JOB,
+        INTENT
+    )
+    .execute(pool)
+    .await
+    .expect("evidence");
 }
 
 /// The pick's refund row status and the ledger's refund entries.
 async fn booked(pool: &PgPool) -> (String, i64) {
-    sqlx::query_as(
-        "SELECT (SELECT status FROM payments.refund WHERE pick_id = $1),
-                (SELECT count(*) FROM payments.ledger_entry WHERE kind = 'refund' AND job_id = $2)",
+    let row = sqlx::query!(
+        r#"SELECT (SELECT status FROM payments.refund WHERE pick_id = $1) AS "status!",
+                  (SELECT count(*) FROM payments.ledger_entry
+                    WHERE kind = 'refund' AND job_id = $2) AS "refunds!""#,
+        PICK,
+        JOB
     )
-    .bind(PICK)
-    .bind(JOB)
     .fetch_one(pool)
     .await
-    .expect("state")
+    .expect("state");
+    (row.status, row.refunds)
 }
 
 /// L-0741 (D-7409): a `succeeded` answer with no amount whose re-read reports the same refund
@@ -193,12 +208,12 @@ async fn a_reread_still_succeeded_is_booked(pool: PgPool) {
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn refund_in_full_reads_the_state_before_the_amount(pool: PgPool) {
     charged(&pool).await;
-    sqlx::query(
+    sqlx::query!(
         "INSERT INTO payments.refund (pick_id, trigger, status, tries, stripe_refund_id, \
          requested_at) VALUES ($1, 'owner', 'succeeded', 1, $2, now())",
+        PICK,
+        REFUND
     )
-    .bind(PICK)
-    .bind(REFUND)
     .execute(&pool)
     .await
     .expect("refund");

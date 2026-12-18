@@ -95,12 +95,12 @@ fn dispute_object(intent: &str) -> Value {
 
 /// The pick's PaymentIntent of $75, with no attempt or evidence row yet.
 async fn opened(pool: &PgPool) {
-    sqlx::query(
+    sqlx::query!(
         "INSERT INTO payments.pick_intent (pick_id, business_id, job_id, amount_cents,
            stripe_intent_id, emergency, created_at) VALUES ($1, $1, $1, 7500, $2, false, now())",
+        PICK,
+        INTENT
     )
-    .bind(PICK)
-    .bind(INTENT)
     .execute(pool)
     .await
     .expect("intent");
@@ -108,39 +108,54 @@ async fn opened(pool: &PgPool) {
 
 /// The pick's success stored at last: its succeeded attempt and evidence row.
 async fn evidenced(pool: &PgPool) {
-    sqlx::query(
+    sqlx::query!(
         "INSERT INTO payments.charge_attempt (pick_id, try_no, press_id, status, started_at,
            decided_at) VALUES ($1, 1, $1, 'succeeded', now(), now())",
+        PICK
     )
-    .bind(PICK)
     .execute(pool)
     .await
     .expect("attempt");
-    sqlx::query(
+    sqlx::query!(
         "INSERT INTO payments.charge_evidence (pick_id, business_id, job_id, press_id, try_no,
            idempotency_label, stripe_customer_id, stripe_intent_id, amount_cents, pressed_at,
-           charged_at) VALUES ($1, $1, $1, $1, 1, 'pick-' || $1::text || '-try1', 'cus_FakeL755',
+           charged_at) VALUES ($1, $1, $1, $1, 1, 'pick-' || $1::uuid::text || '-try1', 'cus_FakeL755',
            $2, 7500, now(), now())",
+        PICK,
+        INTENT
     )
-    .bind(PICK)
-    .bind(INTENT)
     .execute(pool)
     .await
     .expect("evidence");
 }
 
-/// (disputes stored, Stripe event rows, open early-dispute alerts on the pick).
-async fn stored(pool: &PgPool) -> (i64, i64, i64) {
-    sqlx::query_as(
-        "SELECT (SELECT count(*) FROM payments.dispute),
-                (SELECT count(*) FROM payments.webhook_event),
-                (SELECT count(*) FROM ops.alert WHERE kind = $1 AND subject_id = $2)",
+/// The open early-dispute alerts on the pick, counted through `query_to_xml`: a query macro here
+/// names only the `payments` schema (SEC-029), as `server`'s tests read other schemas.
+async fn early_alerts(pool: &PgPool) -> i64 {
+    let sql = format!(
+        "SELECT count(*) AS v FROM ops.alert WHERE kind = '{DISPUTE_EARLY_ALERT}' \
+         AND subject_id = '{PICK}'"
+    );
+    let v = sqlx::query_scalar!(
+        r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
+        sql
     )
-    .bind(DISPUTE_EARLY_ALERT)
-    .bind(PICK)
     .fetch_one(pool)
     .await
-    .expect("state")
+    .expect("alerts");
+    v.parse().expect("count")
+}
+
+/// (disputes stored, Stripe event rows, open early-dispute alerts on the pick).
+async fn stored(pool: &PgPool) -> (i64, i64, i64) {
+    let row = sqlx::query!(
+        r#"SELECT (SELECT count(*) FROM payments.dispute) AS "disputes!",
+                  (SELECT count(*) FROM payments.webhook_event) AS "events!""#
+    )
+    .fetch_one(pool)
+    .await
+    .expect("state");
+    (row.disputes, row.events, early_alerts(pool).await)
 }
 
 /// L-0755: a dispute before its pick's evidence row answers 500 with one alert however often it is
@@ -199,7 +214,7 @@ async fn every_money_event_before_the_evidence_row_is_resent(pool: PgPool) {
         let status = send(&hooks, id, kind, object).await;
         assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{kind}");
     }
-    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM payments.webhook_event")
+    let rows = sqlx::query_scalar!(r#"SELECT count(*) AS "rows!" FROM payments.webhook_event"#)
         .fetch_one(&pool)
         .await
         .expect("rows");

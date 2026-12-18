@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO payments.charge_evidence (pick_id, business_id, job_id, press_id, try_no,\n           idempotency_label, stripe_customer_id, stripe_intent_id, amount_cents, pressed_at,\n           charged_at) VALUES ($1, $1, $1, $1, 1, 'pick-' || $1::uuid::text || '-try1', 'cus_FakeL755',\n           $2, 7500, now(), now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e32e166c92d8c8c687196219c9ff50b808caa62cdcb66d7b1dca04696043999b"
+}

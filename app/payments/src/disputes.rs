@@ -49,10 +49,6 @@ pub const DISPUTE_OPENED_KIND: &str = "picks.dispute_opened";
 pub const DISPUTE_ACTION: &str = "payments.dispute_opened";
 /// The idempotency action the evidence submission's Stripe key is derived under (SEC-018).
 pub const EVIDENCE_ACTION: &str = "payments.dispute_evidence";
-/// FEE-027, D-2289, D-7410: the High alert kind of a `charge.dispute.created` whose PaymentIntent a
-/// pick holds before that pick's FEE-042 evidence row exists; one open per pick (subject
-/// `payments.pick_intent`), raised while the route answers 500 so Stripe resends.
-pub const DISPUTE_EARLY_ALERT: &str = "payments.dispute_before_evidence";
 const DISPUTE_SUBJECT: &str = "payments.dispute";
 
 /// Submitting a dispute's evidence to Stripe (`POST /v1/disputes/{id}` with `submit=true`).
@@ -85,14 +81,9 @@ fn vendor_id(id: &str, prefixes: &[&str]) -> bool {
 /// and writes nothing. From then on the charge's refunds are blocked (FEE-026): the insert holds
 /// the pick's `pick_intent` row lock, as a refund claim does, so the two never interleave.
 ///
-/// A dispute on a PaymentIntent a pick holds whose FEE-042 evidence row is not stored yet (the
-/// success booking never finished) records nothing and is [`MoneyEventError::NoEvidence`], so the
-/// route alerts and Stripe resends, never dropped (D-2289, D-7410, L-0755).
-///
 /// # Errors
-/// [`MoneyEventError::UnknownCharge`] for a malformed ID, an amount of 0 or less, or a
-/// PaymentIntent no pick holds; [`MoneyEventError::NoEvidence`] for one a pick holds with no
-/// evidence row yet; else `Ledger` or `Database`.
+/// [`MoneyEventError::UnknownCharge`] for a bad ID or amount, or a PaymentIntent no pick holds;
+/// [`MoneyEventError::NoEvidence`] for one with no evidence row yet; else `Ledger` or `Database`.
 pub async fn record_dispute(
     pool: &PgPool,
     opened: &DisputeOpened<'_>,
@@ -138,9 +129,18 @@ pub async fn record_dispute(
     Ok(true)
 }
 
+/// FEE-027, D-2289, D-7410: the High alert kind of a `charge.dispute.created` whose PaymentIntent a
+/// pick holds before that pick's FEE-042 evidence row exists; one open per pick (subject
+/// `payments.pick_intent`), raised while the route answers 500 so Stripe resends.
+pub const DISPUTE_EARLY_ALERT: &str = "payments.dispute_before_evidence";
+
 /// The pick, business and job of the charge made through `intent`, from its FEE-042 evidence row,
 /// with the pick's `pick_intent` row locked `FOR UPDATE` (as a refund claim takes it, FEE-026); no
 /// evidence row is [`not_recorded`]'s error.
+///
+/// A dispute on a PaymentIntent a pick holds whose FEE-042 evidence row is not stored yet (the
+/// success booking never finished) records nothing and is [`MoneyEventError::NoEvidence`], so the
+/// route alerts and Stripe resends, never dropped (D-2289, D-7410, L-0755).
 async fn disputed_charge(
     conn: &mut PgConnection,
     intent: &str,
