@@ -3947,3 +3947,8 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## A counted complaint goes to the business the report was about (D-7421, December 18)
+
+- When a homeowner reports a problem and the job is later picked again (for example the first business didn't show up and she picked another), pressing "Count as a complaint" used to record it against the newest business on the job, not the one she reported. It now counts against the business that was on the job when she sent the report.
+- Nothing else about counting complaints changes: still one per job, still only when you press the button.
