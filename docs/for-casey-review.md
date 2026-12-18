@@ -3947,3 +3947,9 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## Emergency pick email now goes right away (D-7403, December 17)
+
+- Found in the security review (L-1477): when a homeowner picked a business on an EMERGENCY job, the business's first pick email was silently skipped, so it heard only from the 30-minute reminder and lost half its hour. That email now goes at once with "Accept by" 60 minutes later.
+- Also fixed: if the database hiccups at the moment a pick email is sent, the email is now tried again instead of being lost for good.
+- Nothing for you to do.

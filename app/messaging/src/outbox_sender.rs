@@ -52,7 +52,7 @@ use crate::email::{
 };
 use crate::mode::{LineSendError, Lines, SendingNumber, send_on_line};
 use crate::mode_state::load_lines;
-use crate::models::{self, Due, OutboxError};
+use crate::models::{self, Due, EmailError, OutboxError};
 use crate::optout::texting_paused;
 use crate::retries::{
     self, IMPORTANT_TEMPLATES, NO_RUSH_CALL_BACK, Reach, Step, TEXT_FAILED_EMAIL, Urgency,
@@ -132,8 +132,13 @@ impl SendChecks for NoBusiness {
         false
     }
 
-    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
-        None
+    async fn accept_by(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Timestamp,
+    ) -> Result<Option<Timestamp>, EmailError> {
+        Ok(None)
     }
 }
 

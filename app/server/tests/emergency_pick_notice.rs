@@ -1,0 +1,378 @@
+//! L-1477, D-7403 (PICK-037, PICK-044, PICK-019, D-1503, D-1828): the pick notice through the
+//! worker's real composition, `worker_registry`'s `picks.pick_made` and `messaging.business_notice`
+//! handlers with the server's own send-time checks, not a fake `accept_by`. An EMERGENCY pick's
+//! first email goes at the send with "Accept by" 60 clock minutes on; a normal pick's goes with its
+//! business-hour end; a pick that moved on gets nothing and the task is done; a failed read of the
+//! pick fails the task so the queue tries again, never drops the notice. Every name, number,
+//! mailbox and ID is fake.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::sync::Arc;
+
+use askhava_businesses::api::{AccountStatus, add_owner, create};
+use askhava_core::api::{
+    Clock, Lease, MIGRATOR, ManualClock, Outcome, Registry, Settings, WorkerId, claim,
+};
+use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
+use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use askhava_messaging::api::BUSINESS_NOTICE_KIND;
+use askhava_ops::api::Actor;
+use askhava_picks::api::{ConfirmSettings, PICK_MADE_KIND, PagePick, page_pick};
+use askhava_privacy::api::{NewContact, Vault, store_contact};
+use askhava_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
+    send_cards, submit_quote,
+};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use secrecy::SecretString;
+use sqlx::PgPool;
+use sqlx::types::Uuid;
+
+const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-l1477";
+const FAKE_DB: &str = "postgres://fake@127.0.0.1:1/none";
+const POSTAL: &str = "PO Box 0000, Lake Havasu City, AZ 86403";
+/// 10:00 a.m. Arizona on a Monday: the pick.
+const PICKED: &str = "2026-11-02T17:00:00Z";
+/// 10:02 a.m. Arizona: the worker sends the notice.
+const SENT: &str = "2026-11-02T17:02:00Z";
+const OWNER: Uuid = Uuid::from_u128(0x1477_0e01);
+
+fn ts(s: &str) -> Timestamp {
+    s.parse().expect("instant")
+}
+
+fn key(byte: u8) -> String {
+    format!("1:{}", STANDARD.encode([byte; 32]))
+}
+
+/// Dev stand-in settings with the footer's postal line, so the notice sender is registered.
+fn pairs() -> Vec<(String, String)> {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("l1477");
+    std::fs::create_dir_all(&dir).expect("storage dir");
+    [
+        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("ASKHAVA_DATABASE_URL", FAKE_DB.into()),
+        ("ASKHAVA_ID_SECRET", ID_SECRET.into()),
+        ("ASKHAVA_POSTAL_ADDRESS", POSTAL.into()),
+        (
+            "ASKHAVA_STORAGE_BASE_URL",
+            format!("file://{}", dir.display()),
+        ),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v))
+    .collect()
+}
+
+/// The production worker registry on `clock`.
+fn registry(clock: Arc<dyn Clock>) -> Registry {
+    let pairs = pairs();
+    let settings = Settings::from_pairs(pairs.clone()).expect("settings");
+    let stream =
+        askhava_server::offdb_stream::OffDbStream::from_settings(&settings, pairs.clone(), clock);
+    let parts = (None, ConfirmSettings::default());
+    askhava_server::worker_registry(&settings, stream.expect("stream"), parts, pairs)
+        .expect("registry")
+}
+
+/// Claims the one queued task, which must be of `kind` (`run_pick_notice` queues the notice at
+/// system time, so the claim looks up to then), and runs it on the worker's `clock`.
+async fn run_one(pool: &PgPool, registry: &Registry, clock: &ManualClock, kind: &str) -> Outcome {
+    let owner = WorkerId::new(pool).await.expect("worker");
+    let by = Timestamp::now().max(clock.now());
+    let lease = SignedDuration::from_secs(60);
+    let mut tasks = claim(pool, owner, by, lease, 5).await.expect("claim");
+    assert_eq!(tasks.len(), 1, "one task due");
+    let task = tasks.remove(0);
+    assert_eq!(task.kind, kind);
+    let ran = registry.run(pool, clock, owner, task, Lease::WORKER).await;
+    ran.expect("run")
+}
+
+/// Her request with its AC job (an emergency when `emergency`) opened by `begin_job`; the job.
+async fn her_job(pool: &PgPool, emergency: bool, at: Timestamp) -> Uuid {
+    let mut db = pool.acquire().await.expect("db");
+    let vault = Vault::new(&key(0x41).into(), &key(0x42).into(), &FAKE_DB.into());
+    let new = NewContact {
+        name: Some(SecretString::from("Sample Homeowner")),
+        phone: Some(SecretString::from("+19285550147")),
+        email: None,
+        address: None,
+        onsite_contact: None,
+    };
+    let contact = store_contact(&mut db, &vault.expect("vault"), &new).await;
+    let inbound = Inbound {
+        words: "my ac is out",
+        opt_out: false,
+        help: false,
+        emergency: false,
+        ai_spanish: None,
+    };
+    let text = TextIn {
+        inbox_id: Uuid::new_v4(),
+        contact: contact.expect("contact"),
+        inbound,
+        received_at: at,
+    };
+    let secret = SecretString::from(ID_SECRET.to_owned());
+    let handled = receive_text(&mut db, &secret, &text, IntakeSettings::default()).await;
+    let start = JobStart {
+        conversation: handled.expect("request").conversation.expect("open"),
+        words: "my ac is out",
+        emergency,
+        trade: "hvac",
+        at,
+    };
+    let Ok(Opened::Created(job)) = begin_job(&mut db, &start).await else {
+        panic!("a new job");
+    };
+    job
+}
+
+/// The job as matching reads it: AC repair in Lake Havasu City.
+fn card() -> CardJob {
+    let candidate = Job {
+        category: "hvac_repair".to_owned(),
+        job_type: "AC not cooling".to_owned(),
+        license: LicenseKind::Roc,
+        handyman_allowed: false,
+        listed: true,
+    };
+    let town = OfferTown {
+        code: "lake_havasu_city".to_owned(),
+        state: "AZ".to_owned(),
+    };
+    CardJob {
+        towns: vec![town],
+        candidates: vec![candidate],
+        text: String::new(),
+    }
+}
+
+/// An active, verified R-39 business serving the town that ticked the job type.
+fn shop(business: Uuid) -> CardBusiness {
+    CardBusiness {
+        id: business,
+        status: AccountStatus::Active,
+        verified: true,
+        towns: BTreeSet::from(["lake_havasu_city".to_owned()]),
+        ticked: BTreeSet::from([("hvac_repair".to_owned(), "AC not cooling".to_owned())]),
+        classes: vec!["R-39".to_owned()],
+        licenses: Holder::default(),
+    }
+}
+
+/// A $325 firm quote.
+fn quote() -> askhava_quotes::api::Quote {
+    let form = QuoteForm {
+        price: Price::Firm(32_500),
+        notes: "Parts and labor included.".to_owned(),
+        original: "325 parts and labor included".to_owned(),
+        ai_read: false,
+        earliest_visit: None,
+    };
+    let rules = QuoteRules {
+        format: Format::Firm,
+        construction_type: true,
+        license: LicenseKind::Roc,
+        handyman: false,
+        certified: false,
+    };
+    parse_quote(form, &rules).expect("quote")
+}
+
+/// `job` opened, carded to `business` and quoted by it at `at`.
+async fn quoted(pool: &PgPool, (business, job): (Uuid, Uuid), at: Timestamp) {
+    let mut db = pool.acquire().await.expect("db");
+    askhava_catalog::api::load_embedded(&mut db)
+        .await
+        .expect("catalog");
+    let types = ["AC not cooling".to_owned()];
+    record_job_facts(&mut db, job, "hvac_repair", &types)
+        .await
+        .expect("facts");
+    let open = (JobStatus::Intake, JobStatus::Open);
+    let moved = move_to(&mut db, job, open, at, Actor::System).await;
+    assert!(moved.expect("open").applied().is_some());
+    let map = ClassMap::shipped().expect("map");
+    send_cards(&mut db, map, job, &card(), &[shop(business)], at)
+        .await
+        .expect("cards");
+    submit_quote(&mut db, (job, business), &quote(), at)
+        .await
+        .expect("quoted");
+    sent_card(&mut db, job, at).await;
+}
+
+/// `job`'s card as intake stores it, marked sent at `at`: the town and category the pick email
+/// names (PICK-037).
+async fn sent_card(db: &mut sqlx::PgConnection, job: Uuid, at: Timestamp) {
+    let text = format!("Fake AC card for {job}");
+    sqlx::query(
+        "INSERT INTO quotes.shown_card (request_id, job_id, digest, card_text, town, place, \
+         photo_ids, category, candidates, emergency, recorded_at, sent_at) VALUES ($1, $2, $3, \
+         $4, 'Lake Havasu City', 'house', '{}', 'hvac_repair', '{}', false, $5::timestamptz, $5::timestamptz)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(job)
+    .bind(askhava_quotes::api::card_digest(&text))
+    .bind(&text)
+    .bind(at.to_string())
+    .execute(db)
+    .await
+    .expect("sent card");
+}
+
+/// A business whose owner reads mailbox [`OWNER`] quotes her job (an emergency when `emergency`),
+/// which is picked on the page at [`PICKED`]; the worker then runs `picks.pick_made`, which queues
+/// the pick notice. The pick.
+async fn picked(pool: &PgPool, registry: &Registry, clock: &ManualClock, emergency: bool) -> Uuid {
+    let at = ts(PICKED);
+    let mut db = pool.acquire().await.expect("db");
+    let business = create(&mut db, false, at).await.expect("business");
+    add_owner(&mut db, business, OWNER, at)
+        .await
+        .expect("owner");
+    drop(db);
+    let job = her_job(pool, emergency, at).await;
+    quoted(pool, (business, job), at).await;
+    let mut tx = pool.begin().await.expect("tx");
+    let pick = page_pick(&mut tx, (job, false), 1, Actor::System, at).await;
+    let Ok(PagePick::Picked(pick)) = pick else {
+        panic!("a page pick");
+    };
+    sqlx::query("DELETE FROM core.task WHERE kind <> $1")
+        .bind(PICK_MADE_KIND)
+        .execute(&mut *tx)
+        .await
+        .expect("only the pick event left");
+    tx.commit().await.expect("commit");
+    let made = run_one(pool, registry, clock, PICK_MADE_KIND).await;
+    assert!(matches!(made, Outcome::Done));
+    pick
+}
+
+/// The subjects of the pick emails stored for [`OWNER`].
+async fn pick_emails(pool: &PgPool) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT subject FROM messaging.email_outbox WHERE recipient_id = $1 \
+         AND template_id LIKE 'pick_notice%' ORDER BY queued_at",
+    )
+    .bind(OWNER)
+    .fetch_all(pool)
+    .await
+    .expect("outbox")
+}
+
+/// The pick notice for a pick picked at 10:00 a.m. (an emergency when `emergency`), sent by the
+/// real composition at 10:02 a.m.: the task's outcome and the owner's stored subjects.
+async fn sent_notice(pool: &PgPool, emergency: bool) -> (Outcome, Vec<String>) {
+    let clock = Arc::new(ManualClock::new(ts(PICKED)));
+    let registry = registry(Arc::clone(&clock) as Arc<dyn Clock>);
+    picked(pool, &registry, &clock, emergency).await;
+    clock.set(ts(SENT));
+    let ran = run_one(pool, &registry, &clock, BUSINESS_NOTICE_KIND).await;
+    (ran, pick_emails(pool).await)
+}
+
+/// L-1477 (PICK-044, PICK-037, TD-PICK-26): an EMERGENCY pick's first email goes at the send, with
+/// the EMERGENCY subject and "Accept by" 60 clock minutes after it (11:02 a.m.); on main the real
+/// composition turned `notice_sent`'s "no business-hour window" into "moved on" and sent nothing.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l1477_an_emergency_pick_email_goes_at_the_send(pool: PgPool) {
+    let (ran, subjects) = sent_notice(&pool, true).await;
+    assert!(matches!(ran, Outcome::Done), "{ran:?}");
+    assert_eq!(
+        subjects.len(),
+        1,
+        "the first EMERGENCY pick email: {subjects:?}"
+    );
+    assert!(subjects[0].contains("EMERGENCY"), "{}", subjects[0]);
+    assert!(
+        subjects[0].contains("Accept by 11:02 a.m. Arizona time"),
+        "{}",
+        subjects[0]
+    );
+}
+
+/// Control (PICK-019, D-1503): a normal pick's email goes at the send with its 4 business hours'
+/// end, 2:02 p.m., through the same composition.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l1477_a_normal_pick_email_keeps_its_business_hour_end(pool: PgPool) {
+    let (ran, subjects) = sent_notice(&pool, false).await;
+    assert!(matches!(ran, Outcome::Done), "{ran:?}");
+    assert_eq!(subjects.len(), 1, "{subjects:?}");
+    assert!(!subjects[0].contains("EMERGENCY"), "{}", subjects[0]);
+    assert!(
+        subjects[0].contains("Accept by 2:02 p.m. Arizona time"),
+        "{}",
+        subjects[0]
+    );
+}
+
+/// D-1503, PICK-035: the pick notice of a pick that no longer waits at the send (an emergency
+/// when `emergency`): no email, and the task is done, since there is nothing to try again.
+async fn moved_on(pool: &PgPool, emergency: bool) {
+    let clock = Arc::new(ManualClock::new(ts(PICKED)));
+    let registry = registry(Arc::clone(&clock) as Arc<dyn Clock>);
+    let pick = picked(pool, &registry, &clock, emergency).await;
+    sqlx::query("UPDATE picks.pick SET status = 'expired', ended_at = picked_at WHERE id = $1")
+        .bind(pick)
+        .execute(pool)
+        .await
+        .expect("ended before the send");
+    clock.set(ts(SENT));
+    let ran = run_one(pool, &registry, &clock, BUSINESS_NOTICE_KIND).await;
+    assert!(matches!(ran, Outcome::Done), "{ran:?}");
+    assert!(pick_emails(pool).await.is_empty());
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l1477_an_emergency_pick_that_moved_on_gets_nothing(pool: PgPool) {
+    moved_on(&pool, true).await;
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l1477_a_normal_pick_that_moved_on_gets_nothing(pool: PgPool) {
+    moved_on(&pool, false).await;
+}
+
+/// L-1477: when the pick cannot be read at the send (an emergency when `emergency`), the notice
+/// task fails and stays queued for the queue to try again, with no email; on main the failure was
+/// taken for "moved on" and the notice dropped for good.
+async fn failed_read(pool: &PgPool, emergency: bool) {
+    let clock = Arc::new(ManualClock::new(ts(PICKED)));
+    let registry = registry(Arc::clone(&clock) as Arc<dyn Clock>);
+    picked(pool, &registry, &clock, emergency).await;
+    sqlx::query("ALTER TABLE picks.pick RENAME TO pick_unreadable")
+        .execute(pool)
+        .await
+        .expect("the pick table cannot be read");
+    clock.set(ts(SENT));
+    let ran = run_one(pool, &registry, &clock, BUSINESS_NOTICE_KIND).await;
+    assert!(matches!(ran, Outcome::Retry(_)), "{ran:?}");
+    let left = "SELECT count(*) FROM core.task WHERE kind = $1 AND done_at IS NULL \
+                AND dead_at IS NULL";
+    let open: i64 = sqlx::query_scalar(left)
+        .bind(BUSINESS_NOTICE_KIND)
+        .fetch_one(pool)
+        .await
+        .expect("queue");
+    assert_eq!(open, 1, "kept to try again");
+    assert!(pick_emails(pool).await.is_empty());
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l1477_a_failed_read_retries_an_emergency_notice(pool: PgPool) {
+    failed_read(&pool, true).await;
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l1477_a_failed_read_retries_a_normal_notice(pool: PgPool) {
+    failed_read(&pool, false).await;
+}

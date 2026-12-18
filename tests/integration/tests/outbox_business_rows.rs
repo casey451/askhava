@@ -18,8 +18,8 @@ use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 use askhava_businesses::api::{ConsentChannel, add_owner, create, may_text, record_consent};
 use askhava_core::api::{Clock, ManualClock, WorkerId, claim};
 use askhava_messaging::api::{
-    CLOSE_TEXTS, EXPIRED_ACTION, LinePhones, NewText, OutboxSender, PhoneUnread, Relation,
-    SendChecks, SendingNumber, enqueue, expire_job_rows, run_send_due, schedule_send_due,
+    CLOSE_TEXTS, EXPIRED_ACTION, EmailError, LinePhones, NewText, OutboxSender, PhoneUnread,
+    Relation, SendChecks, SendingNumber, enqueue, expire_job_rows, run_send_due, schedule_send_due,
     sender_add,
 };
 use askhava_privacy::api::{
@@ -70,8 +70,13 @@ impl SendChecks for Side {
         may_text(conn, business, phone).await.unwrap_or(false)
     }
 
-    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
-        None
+    async fn accept_by(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Timestamp,
+    ) -> Result<Option<Timestamp>, EmailError> {
+        Ok(None)
     }
 }
 

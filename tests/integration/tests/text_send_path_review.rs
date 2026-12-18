@@ -8,7 +8,8 @@ use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 use askhava_core::api::{Claimed, Clock, Environment, ManualClock};
 use askhava_intake::api::rules::Settings as IntakeSettings;
 use askhava_messaging::api::{
-    AreaCodes, Decision, OutboxSender, Outgoing, QuietHoursError, SendingNumber, run_send_due,
+    AreaCodes, Decision, EmailError, OutboxSender, Outgoing, QuietHoursError, SendingNumber,
+    run_send_due,
 };
 use askhava_privacy::api::Vault;
 use axum::body::Body;
@@ -207,8 +208,13 @@ impl SendChecks for Side {
     }
 
     /// No job-card acceptance deadline is involved in keyword replies.
-    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
-        None
+    async fn accept_by(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Timestamp,
+    ) -> Result<Option<Timestamp>, EmailError> {
+        Ok(None)
     }
 }
 

@@ -19,8 +19,8 @@ use askhava_businesses::api::{
 };
 use askhava_core::api::IdSecret;
 use askhava_messaging::api::{
-    Line, Lines, MailboxKind, NoticeOutcome, NoticeSender, NumberState, OutboxError, SendChecks,
-    SendingNumber, business_notice, sender_add,
+    EmailError, Line, Lines, MailboxKind, NoticeOutcome, NoticeSender, NumberState, OutboxError,
+    SendChecks, SendingNumber, business_notice, sender_add,
 };
 use askhava_ops::api::Actor;
 use askhava_privacy::api::Vault;
@@ -68,8 +68,13 @@ impl SendChecks for Gate {
         may_text(conn, business, phone).await.unwrap_or(false)
     }
 
-    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
-        None
+    async fn accept_by(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Timestamp,
+    ) -> Result<Option<Timestamp>, EmailError> {
+        Ok(None)
     }
 }
 

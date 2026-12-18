@@ -23,9 +23,9 @@ use askhava_businesses::api::{
 };
 use askhava_core::api::{IdSecret, brand};
 use askhava_messaging::api::{
-    LINK_LIFE, Language, Line, Lines, MailboxKind, NoticeOutcome, NoticeSender, NumberState,
-    PickEmail, PickEmailAsk, SendChecks, SendingNumber, business_notice, held_until, render,
-    sign_in_link,
+    EmailError, LINK_LIFE, Language, Line, Lines, MailboxKind, NoticeOutcome, NoticeSender,
+    NumberState, PickEmail, PickEmailAsk, SendChecks, SendingNumber, business_notice, held_until,
+    render, sign_in_link,
 };
 use askhava_ops::api::Actor;
 use askhava_quotes::api::{CardNotice, queue_card_notice, sent_count};
@@ -105,8 +105,13 @@ impl SendChecks for Gate {
         may_text(conn, business, phone).await.unwrap_or(false)
     }
 
-    async fn accept_by(&self, _: &mut PgConnection, pick: Uuid, _: Timestamp) -> Option<Timestamp> {
-        (pick == Uuid::from_u128(WAITING_PICK)).then(|| at(ACCEPT_BY))
+    async fn accept_by(
+        &self,
+        _: &mut PgConnection,
+        pick: Uuid,
+        _: Timestamp,
+    ) -> Result<Option<Timestamp>, EmailError> {
+        Ok((pick == Uuid::from_u128(WAITING_PICK)).then(|| at(ACCEPT_BY)))
     }
 
     /// A stand-in for the composition's pick-email hook (D-6517): a fake link and fake facts.
@@ -660,8 +665,13 @@ impl SendChecks for Minting {
         self.texting
     }
 
-    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
-        Some(at(ACCEPT_BY))
+    async fn accept_by(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Timestamp,
+    ) -> Result<Option<Timestamp>, EmailError> {
+        Ok(Some(at(ACCEPT_BY)))
     }
 
     async fn pick_email(&self, db: &mut PgConnection, ask: PickEmailAsk) -> Option<PickEmail> {
@@ -1167,8 +1177,13 @@ impl SendChecks for Real {
         false
     }
 
-    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
-        Some(at(ACCEPT_BY))
+    async fn accept_by(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Timestamp,
+    ) -> Result<Option<Timestamp>, EmailError> {
+        Ok(Some(at(ACCEPT_BY)))
     }
 
     async fn pick_email(&self, db: &mut PgConnection, ask: PickEmailAsk) -> Option<PickEmail> {
