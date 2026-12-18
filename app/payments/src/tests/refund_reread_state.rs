@@ -70,11 +70,12 @@ impl PaymentsAdapter for FakeStripe {
     }
 }
 
-/// The pick's refund `re_FakeL741` in `status`, reporting `amount` cents in `usd` (or nothing).
-fn refund(status: &str, amount: Option<i64>) -> StripeRefund {
+/// The pick's refund `re_FakeL741` in Stripe's state `state`, reporting `amount` cents in `usd`
+/// (or nothing).
+fn refund(state: &str, amount: Option<i64>) -> StripeRefund {
     StripeRefund {
         id: REFUND.to_owned(),
-        status: status.to_owned(),
+        status: state.to_owned(),
         amount,
         currency: amount.map(|_| "usd".to_owned()),
         payment_intent: Some(INTENT.to_owned()),
