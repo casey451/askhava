@@ -224,7 +224,7 @@ pub async fn confirm_and_pay(
     let try_no = match begin_attempt(&mut conn, press, at).await? {
         Begun::Started(try_no) => try_no,
         Begun::Held => return Ok(ChargeOutcome::Pending),
-        Begun::OverLimit => return Ok(ChargeOutcome::OverLimit),
+        stop => return Ok(stop.outcome()),
     };
     drop(conn);
     let label = attempt_label(press.pick, try_no);
@@ -566,14 +566,14 @@ async fn over_limit(
     Ok(counted + i64::from(press.amount_cents) > limit)
 }
 
-/// What [`begin_attempt`] did with a press.
+/// What [`begin_attempt`] did: `Started(n)` inserted try `n`, undecided, its fee reserved under the
+/// limit; `Held`: another press holds the pick, or it is paid or ended, and the page waits;
+/// `OverLimit`: over the month's limit, the pick ended; `CardChanged`: see [`stop_before`].
 enum Begun {
-    /// Try `n` was inserted, undecided: it reserves its fee under the limit, and is confirmed.
     Started(i32),
-    /// Another press holds the pick, or it is paid or ended; the page waits.
     Held,
-    /// The fee would take the month over the limit; the pick ended and nothing was inserted.
     OverLimit,
+    CardChanged,
 }
 
 /// Starts the next attempt, try `n`, for this press, with its 30-minute check (FEE-019), in one
@@ -598,8 +598,8 @@ async fn begin_attempt(
     )
     .fetch_one(&mut *tx)
     .await)?;
-    let begun = if !free {
-        Begun::Held
+    let begun = if let Some(stop) = stop_before(&mut tx, press, free).await? {
+        stop
     } else if over_limit(&mut tx, press, at, true).await? {
         end_over_limit(&mut tx, press, at).await?;
         Begun::OverLimit
@@ -799,5 +799,37 @@ async fn write_evidence(
         Ok(false)
     } else {
         Err(ChargeError::Database)
+    }
+}
+
+/// Why [`begin_attempt`] stops before the fee limit: [`Begun::Held`] when the pick is not `free`;
+/// for the off-session attempt (press ID = pick ID), [`Begun::CardChanged`] when its card is no
+/// longer the business's saved card, read again here in the attempt's transaction, after Stripe's
+/// intent was opened, so a change in that time charges nothing (PICK-056, Hermes L-0678).
+async fn stop_before(
+    tx: &mut PgConnection,
+    press: &Press<'_>,
+    free: bool,
+) -> Result<Option<Begun>, ChargeError> {
+    if !free {
+        return Ok(Some(Begun::Held));
+    }
+    if press.press != press.pick {
+        return Ok(None);
+    }
+    let saved = crate::off_session::saved_card_of(tx, press.business).await?;
+    let changed = saved.as_deref() != Some(press.payment_method);
+    Ok(changed.then_some(Begun::CardChanged))
+}
+
+impl Begun {
+    /// The press's answer when no attempt was started: a changed off-session card is
+    /// [`ChargeOutcome::MovedOn`], nothing charged, which the off-session caller reads again.
+    fn outcome(self) -> ChargeOutcome {
+        match self {
+            Self::OverLimit => ChargeOutcome::OverLimit,
+            Self::CardChanged => ChargeOutcome::MovedOn,
+            Self::Started(_) | Self::Held => ChargeOutcome::Pending,
+        }
     }
 }
