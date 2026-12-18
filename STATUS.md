@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-18T20:15:13Z by runner e98ab0b1c9b4 (actions).
+Updated 2026-12-18T21:02:11Z by runner c2c02ebdb6d7 (manual).
 
 **Idle since 18:24Z; 895 of 1001 done; week 33% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,11 +8,10 @@ Updated 2026-12-18T20:15:13Z by runner e98ab0b1c9b4 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 18:24Z (no task in progress)
 - **Week:** 33% used, 142.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:14Z, 0 min before this update
+- **Last run:** 20:15Z, 46 min before this update
 - **Keeper:** last ran 20:15Z, next wake 01:55Z
 
 ## Needs attention
-- BLOCKED T299: plan gap reported: PLAN GAP: branch does not continue WIP. kit/prompts/T299.md:9 (D-7307) says attempt 6 continues reviewer-approved WIP claude/wip/T299-a5 (b9700e6) and to stop if branch_note does not say so. Handoff has continued_from empty, branch_note says the branch was made from latest main (88de336aea); local task branch == main, origin/claude/wip/T299-a5 == b9700e6. Confirmed by a read-only check agent.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T299 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
@@ -30,30 +29,30 @@ Updated 2026-12-18T20:15:13Z by runner e98ab0b1c9b4 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 493 of 736 (67.0%) · partial 238 · unstarted 5
-**Tasks merged (throughput only):** 895 of 999
+**Requirements verified:** 449 of 736 (61.0%) · partial 282 · unstarted 5
+**Tasks merged (throughput only):** 895 of 1001
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 32 | 3 | 0 | 35 |
-| ai | 15 | 13 | 1 | 29 |
-| businesses | 41 | 16 | 1 | 58 |
+| accessibility | 27 | 8 | 0 | 35 |
+| ai | 12 | 16 | 1 | 29 |
+| businesses | 38 | 19 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
-| fees | 23 | 29 | 0 | 52 |
-| intake | 23 | 21 | 0 | 44 |
+| consent | 24 | 11 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 17 | 27 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 32 | 13 | 0 | 45 |
-| ops-recovery | 32 | 21 | 1 | 54 |
-| privacy | 10 | 21 | 0 | 31 |
+| messaging | 27 | 18 | 0 | 45 |
+| ops-recovery | 30 | 23 | 1 | 54 |
+| privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 32 | 24 | 0 | 56 |
+| quotes-pick | 27 | 29 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 27 | 26 | 2 | 55 |
-| terms | 35 | 0 | 0 | 35 |
-| website | 30 | 0 | 0 | 30 |
+| security | 24 | 29 | 2 | 55 |
+| terms | 34 | 1 | 0 | 35 |
+| website | 26 | 4 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.

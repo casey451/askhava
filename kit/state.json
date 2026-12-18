@@ -44294,7 +44294,7 @@
     "T976",
     "T977"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 6,
    "slug": "ai-intake-wiring",
    "type": "build",
@@ -44317,8 +44317,8 @@
      "lane": "2"
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: branch does not continue WIP. kit/prompts/T299.md:9 (D-7307) says attempt 6 continues reviewer-approved WIP claude/wip/T299-a5 (b9700e6) and to stop if branch_note does not say so. Handoff has continued_from empty, branch_note says the branch was made from latest main (88de336aea); local task branch == main, origin/claude/wip/T299-a5 == b9700e6. Confirmed by a read-only check agent.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T299 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: branch does not continue WIP. kit/prompts/T299.md:9 (D-7307) says attempt 6 continues reviewer-approved WIP claude/wip/T299-a5 (b9700e6) and to stop if branch_note does not say so. Handoff has continued_from empty, branch_note says the branch was made from latest main (88de336aea); local task branch == main, origin/claude/wip/T299-a5 == b9700e6. Confirmed by a read-only check agent.",
+   "reason": null,
+   "last_failure": "PLAN GAP: branch does not continue WIP. kit/prompts/T299.md:9 (D-7307) says attempt 6 continues reviewer-approved WIP claude/wip/T299-a5 (b9700e6) and to stop if branch_note does not say so. Handoff has continued_from empty, branch_note says the branch was made from latest main (88de336aea); local task branch == main, origin/claude/wip/T299-a5 == b9700e6. Confirmed by a read-only check agent.\nre-queued after plan fix D-7428: D-7428 (#2205, c2c02eb): attempt 7 continues origin/claude/task/T299-ai-intake-wiring (b9700e6 + main, merged by the overseer)",
    "history": [
     {
      "attempt": 1,
@@ -44531,6 +44531,19 @@
      "plan_head": "e334e26c7244f49f42ff1c408eab81beb4aa3a5b",
      "plan_then": "7a6b6559a46f1906b49f27bf1e9333e59bf9159ea7acf04ecb9fbe60921a47a0",
      "plan_now": "b304e22c34af9bb67d470c5fa7620a71c5692609ae79089eec45cd0a84c9af14"
+    },
+    {
+     "at": "2026-12-18T21:02:11Z",
+     "reason": "D-7428 (#2205, c2c02eb): attempt 7 continues origin/claude/task/T299-ai-intake-wiring (b9700e6 + main, merged by the overseer)",
+     "by": "manual-88ed46dc3884",
+     "was": "plan gap reported: PLAN GAP: branch does not continue WIP. kit/prompts/T299.md:9 (D-7307) says attempt 6 continues reviewer-approved WIP claude/wip/T299-a5 (b9700e6) and to stop if branch_note does not say so. Handoff has continued_from empty, branch_note says the branch was made from latest main (88de336aea); local task branch == main, origin/claude/wip/T299-a5 == b9700e6. Confirmed by a read-only check agent.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T299 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 6,
+     "plan_fix": "D-7428",
+     "plan_since": "2026-12-18T18:22:21Z",
+     "plan_base": "88de336aeac76e49e076074d56d9657a7f104a46",
+     "plan_head": "c2c02ebdb6d714015e1553740c9af96836f12058",
+     "plan_then": "143cd451ff00beac5fffc0b890e2b39f9eb6e2bf9da0e4640410d4fd30706418",
+     "plan_now": "6f95c19922fe0233f8a9bceb59b7eb3d9e38cbc539734a25e7b1896f62b18d9d"
     }
    ],
    "wip_used": true
@@ -182438,7 +182451,7 @@
    }
   }
  },
- "updated_at": "2026-12-18T20:15:13Z",
+ "updated_at": "2026-12-18T21:02:11Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -182536,8 +182549,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e98ab0b1c9b4efb6a761400bbcd533136af521de",
- "starter": "actions",
+ "runner_sha": "c2c02ebdb6d714015e1553740c9af96836f12058",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "77b0d43eea1256b303d4b4464951a23312206607",
