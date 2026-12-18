@@ -1,0 +1,60 @@
+# `askhava-intake` file map
+
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+
+- `src/accepted_quote.rs`: The `picks.accepted_quote` handler: the homeowner's copy of the quote she accepted, by email after the Confirm.
+- `src/address_wait.rs`: The emergency address asked again, and the event once it arrives.
+- `src/age.rs`: The INT-038 own-age check.
+- `src/age_purge.rs`: Sender-wide age-stop job links and under-13 purge.
+- `src/age_school.rs`: The school and grade half of the INT-038 age check.
+- `src/ai_on.rs`: Whether the AI-008 switch lets the AI run now, for the pages that describe it.
+- `src/api.rs`: The public face of `askhava-intake`: everything other crates may call.
+- `src/cards_out.rs`: The card sender: every approved or released job card goes out once.
+- `src/check_in_replies.rs`: A homeowner's answer to a Connected job's check-in, dispatched from `receive_reply` inside the delivery's transaction.
+- `src/closing.rs`: Closing a job at the homeowner's word.
+- `src/consent_guard.rs`: The consent guard for request texts.
+- `src/consent_purge.rs`: The daily consent sweep, `intake.consent_sweep`.
+- `src/conversation.rs`: What opens a job, duplicates, exact answers, the name and address, and the under-18 reply.
+- `src/design.rs`: Design categories: the look pictures, the project file and the concept image's rounds.
+- `src/emergency.rs`: The 911-list stem matcher and the pure answers of the emergency flow.
+- `src/emergency_count.rs`: The INT-033 night count and the texts that offer the emergency-or-regular choice.
+- `src/flag_inputs.rs`: The repeat-requester flag's input, read-only.
+- `src/golden_run.rs`: The intake golden run.
+- `src/handlers.rs`: A request's timers and replies outside the question flow: the no-reply reminder and close, the LIST reply and the call-back clock.
+- `src/job_answers.rs`: CARD-023's reader of a job's intake answers for the business job page.
+- `src/job_consent.rs`: Whether a job's homeowner may be texted about it.
+- `src/job_language.rs`: The language a homeowner page or text about a job is shown in.
+- `src/job_texts.rs`: The sender of the homeowner texts a job event asks for: the `jobs.homeowner_text` handler.
+- `src/lib.rs`: Intake (`askhava-intake`, layer 7): inbound requests, conversation state and homeowner consent (docs/architecture.md section 3).
+- `src/limits.rs`: Rate limits on new requests, and the shared limit check every module's limits run through.
+- `src/matching.rs`: The keyword second opinion, the numbered trade question and its word answers.
+- `src/models.rs`: Row types and queries of the `intake` schema.
+- `src/not_covered_counts.rs`: The weekly digest's not-covered roll-up by trade.
+- `src/opted_out_live.rs`: The handler on `intake.opted_out_live_job`.
+- `src/order.rs`: INT-043's one intake order for the four text paths, and the steps of it that write the card's facts.
+- `src/order_dispatch.rs`: The one walker of INT-043's order on the text paths after the consent text.
+- `src/photos.rs`: The photo asks of a request.
+- `src/picture_text.rs`: The `intake.picture_text` task: a homeowner's picture text taken off the texting provider outside the webhook's transaction.
+- `src/purge.rs`: `intake`'s part of the retention purge.
+- `src/question_bank.rs`: The request's question set, one question at a time.
+- `src/quote_updates.rs`: The sender of the quote-count update text: the `quotes.count_update` handler.
+- `src/refusal_inputs.rs`: The pure reading of a homeowner's kept words that feeds `routing::route`'s refusals.
+- `src/replies.rs`: The dispatcher of a homeowner's inbound text inside an open request.
+- `src/request_wait.rs`: The no-job request clock, superseded by the first job's own clock.
+- `src/resubscribe.rs`: START into a still-open request.
+- `src/routing.rs`: What happens right after the ZIP and area check.
+- `src/routing_confidence.rs`: Routing confidence.
+- `src/rules.rs`: Pure rules for the first reply to a request.
+- `src/safety_text.rs`: The one INT-004 911 text.
+- `src/scorecard_inputs.rs`: The pilot scorecard's request inputs from `intake`.
+- `src/service.rs`: The first reply to a request, the 911-list screen on every message, its consent record and the terms acceptance at a pick.
+- `src/status.rs`: Intake's reading of other modules' status enums: every `match` on one lives here and names every variant, so a new status does not build until it is handled.
+- `src/summary_step.rs`: The homeowner's card approval step: she sees the job card before it goes out.
+- `src/text_failed_urgency.rs`: A failed text's call-back urgency.
+- `src/text_pick_reply.rs`: A homeowner's "<number> YES" text from her own phone in an open request.
+- `src/web_chat.rs`: The web-chat conversation.
+- `src/web_dispatch.rs`: Web dispatch after the Verify code.
+- `src/web_update_choice.rs`: Once-per-request web update selection.
+- `src/web_update_store.rs`: Web step 11a markers and address storage.
+- `src/zip_step.rs`: The ZIP and area check, step 4 of the intake order.
+- `src/tests/`: in-crate tests (26 files).

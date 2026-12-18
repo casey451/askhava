@@ -1,10 +1,10 @@
 # Brain: operator frameworks (Hormozi, Martell, Koerner)
 
 - **Purpose:** the three frameworks Casey wants Laftly's business decisions judged by, summarized from sources; how the current decisions sit against them; a 10-question check before any business change.
-- **Who reads it:** any session proposing or reviewing a business change: pricing and fees (FEE-*), offers and free wins, recruiting (BIZ-048, BIZ-053), intake friction (INT-*), the pilot scorecard (OPS-039, `docs/PREBUILD.md` section 7), the hand-run test, scope cuts, new costs, or the re-plan pass after the hand-run test (D-455).
+- **Who reads it:** any session proposing or reviewing a business change: pricing and fees (FEE-*), offers and free wins, recruiting (BIZ-048, BIZ-053), intake friction (INT-*), the pilot scorecard (OPS-039, `docs/PREBUILD.md` section 7), the hand-run test, scope cuts, new costs, or the stage-1 exit review, which replaced the re-plan pass after the hand-run test (D-495).
 - **How to use it:** run section 7's 10 questions on the change, name the framework point used (tag in section 9) in the decision entry, and say where the frameworks disagree instead of picking the convenient one.
 - **Last verified:** 2026-10-29.
-- **It never overrides `docs/spec/` or `docs/architecture.md`.** Frameworks are lenses, not rules: against the spec, build the spec and report it in your task report (and `docs/decisions.md` if your task owns that file). `[inferred]` = reasoning, not backed by a source read for this file.
+- **Never above the spec** ([README](README.md)). `[inferred]` = reasoning, not backed by a source read for this file.
 
 **Provenance.** An earlier, fuller "operator pack" (Hormozi and Martell research, later Koerner and Facebook-group recruiting; cited in D-456 to D-467 as "pack 01a", "01b", "02", "03", "09" and "10") lived outside this repository and was not available; this file is a rebuilt, sourced condensation, and section 6 marks each pack line not re-sourced. The books were not read: summaries come from the authors' own summaries and interviews where found, otherwise from marked third-party book summaries.
 
@@ -95,7 +95,7 @@
 
 | Decision | Fits | Strains | Notes |
 |---|---|---|---|
-| **D-455** Hand-run test before the build | Koerner, sell before building [K2]; Hormozi, proof raises likelihood [H1]; Martell, the hand-run doc is the first playbook [M3] | Koerner would skip the LLC until demand shows [K2]; the paid weeks need it for Stripe | The LLC starts only when the test hits its quote line (D-467 item 4). That's the "pathway" rather than "playing business" [inferred]. |
+| **D-455** Hand-run test before the build (superseded by D-495: the build runs at full scope and the hand-run playbook becomes the script for the first real weeks) | Koerner, sell before building [K2]; Hormozi, proof raises likelihood [H1]; Martell, the hand-run doc is the first playbook [M3] | Koerner would skip the LLC until demand shows [K2]; the paid weeks need it for Stripe | The LLC starts only when the test hits its quote line (D-467 item 4). That's the "pathway" rather than "playing business" [inferred]. |
 | **D-456** Self-serve recruiting from disclosed Facebook posts | Core Four: free content plus warm outreach [H3][H4]; Koerner's distribution focus [K4] | Rule of 100 volume [H3]; Facebook as a single channel | Nextdoor as backup (hand-run section 7) follows more-better-new [H3]. Phone outreach still needs A.R.S. 44-1272 work (D-374). |
 | **D-457** Record where each request and sign-up came from | More-better-new needs per-channel counts [H3] | none | The decision also cites Martell's single-channel risk from the outside pack; not re-sourced here. |
 | **D-458** Scorecard with a 15/50/115 paid-introduction ladder and Casey's minutes | Martell: measure time and money per task [M1] | none | Buyback check: $20,000 over 240 to 480 hours a year is about $42 to $83 an hour, so a buyback rate of about $10 to $21 an hour [inferred: Martell's formula applied to side-business income and hours]. Anything Casey does that a $15-an-hour helper or the system could do is a candidate to hand off. |

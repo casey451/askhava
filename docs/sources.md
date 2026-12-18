@@ -21,7 +21,7 @@ The `Ci` workflow runs the first command on every push and pull request. Note th
 
 ## Order of authority
 
-When two inputs disagree, the higher number wins.
+When two inputs disagree, the one higher in this list (the lower number) wins.
 
 1. **Decision layer.**
    - `BUILD_BRIEF.md` decides **how** the build is done.
@@ -53,3 +53,19 @@ Each row is a conflict listed in the table in "How to read this file" of `Change
 | 14 | Grok review, "Conflicts" item 2: no homeowner details may go to any AI | Zero-retention AI is allowed, **after** a plain-code scrub | Row 8; section 3 |
 
 **Owner rulings that overrule the changes file.** Casey's owner ruling of November 10, 2026 (D-2407) overrules the changes file's split-job lines (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:41`'s "no job splitting" as a platform check, `:208` and `:241`): there is no split-job check, each handyman job is judged by its own price, and the source file stays unedited. Fable's ruling on Casey's delegation (D-7278) parks the changes file's INT-020 clause "with an AI second opinion on scrubbed text" (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:92`): AI-028 allows no AI call before the consent text and the ZIP and area check, so business messages are answered from the widened phrase list alone, and the source file stays unedited.
+
+## Superseded by decision
+
+Rows set by a logged decision rather than the changes file's table (moved from `docs/constitution.md` section 2). Do not build the old value.
+
+| Old value | Authoritative value | Source |
+|---|---|---|
+| Build in test mode alongside the hand-run test (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:70`) | The 4 to 6 week hand-run test (`docs/pilot/hand-run-test.md`) comes before Casey replies `approved to build` at Gate P; no new requirements until the re-plan pass after it | D-455, `docs/decisions.md:619` |
+| Six launch-open pilot trades (D-418) | Every enabled category is launch-open; a category takes requests at 2 or more active businesses | D-459, `docs/decisions.md:623` |
+| Price lock 12 months for early joiners (D-197), then 6 months (D-465) | **No early-joiner price lock**: every business pays the published fee by job size in effect at the pick (FEE-040 withdrawn) | D-1494, `docs/decisions.md:1102` |
+| v9.3 host Render by default (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:66`) | Railway Pro if its Backups tab shows point-in-time recovery, otherwise Render | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:72` |
+| v9.3 backup person (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:429`, `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:464`, `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:704`) | None for now; safe mode after 24 hours without Casey | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:73` |
+| v9.3: describe the model to Twilio support before registering (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:253`, `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:696`) | Superseded: Casey sends the written eligibility question first, and registers only after Twilio's answer and once the full site is live (TERMS-014, D-305, D-477) | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:160`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:173` |
+| "Insurance on file: Yes/No" (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:48`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:64`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:144`) | "Insurance (business-reported): Yes/No" | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:190`; `BUILD_BRIEF.md:452` |
+| Gate A owner approval (`sources/02_build_plan/Kit_Plan_Before_Coding.md:39`) and owner approvals of K2b and K3 | Gate A removed; K2b and K3 decided by Claude and logged | `BUILD_BRIEF.md:533`, `BUILD_BRIEF.md:538` |
+| Required checks `ci`, `twin`, `security`, `a11y` | `Ci`, `Twin`, `Ally` (security runs inside `Ci`) — a *how* item, so the brief wins | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:296`; `BUILD_BRIEF.md:259` |

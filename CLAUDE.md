@@ -4,11 +4,11 @@ One line per rule; read the cited line, don't guess.
 
 ## Read first
 
-1. `BUILD_BRIEF.md`: how to build; §2 and §7 at the start of every runner cycle (`BUILD_BRIEF.md:238`).
-2. `docs/constitution.md`: every guardrail, gate and decision, sourced.
-3. The changes file `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md`: what to build; beats every other source (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:7`).
-4. `docs/sources.md` (authority, sources fingerprint, superseded rules, conflicts) and `docs/governance.md` (who changes what, checks, red `main`, progress) (D-479); `docs/ai-operating-manual.md`: start routine and rules per session kind.
-5. Your `kit/prompts/T###.md` and only the files it lists (`BUILD_BRIEF.md:245`).
+1. Every session: this file, then your role's line below. Map, commands and glossary: `AGENTS.md`. Changes file `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md`: what to build; beats every other source (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:7`).
+2. Runner: `BUILD_BRIEF.md` (how to build): §2 and §7 at the start of every runner cycle (`BUILD_BRIEF.md:238`); the rest by section.
+3. Worker: your `kit/prompts/T###.md` and only the files it lists (`BUILD_BRIEF.md:245`); it pastes the rules, so skip the brief, state and the other files here.
+4. Plan-change, overseer, cold start: `docs/decisions-current.md` (decisions in force; grep `docs/decisions.md` for the rest), `docs/constitution.md` (every guardrail, gate and decision, sourced), `docs/sources.md` (authority, sources fingerprint, superseded rules, conflicts), `docs/governance.md` section 1 only (who changes what; checks, red `main` and progress by section) (D-479), `docs/ai-operating-manual.md` (start routine and rules per session kind).
+5. Reviewer and audit: the diff and the spec files named, or your prompt.
 
 ## Order of authority
 
@@ -18,7 +18,7 @@ One line per rule; read the cited line, don't guess.
 ## Rules that can't bend (BUILD_BRIEF.md §2)
 
 1. No sign-ups, purchases, outreach, publishing, live messages or charges, production deploys without Casey's explicit go; never create accounts or accept terms for him (`BUILD_BRIEF.md:61`).
-2. Never paste, print, log, commit or store secrets (chat, code, this file, plain env vars) (`BUILD_BRIEF.md:62`; `sources/02_build_plan/Build_Plan.md:165`).
+2. Never paste, print, log, commit or store secrets (chat, code, this file, plain env vars) (`BUILD_BRIEF.md:62`; `sources/02_build_plan/Build_Plan.md:165`). A key that lands in chat or a log is replaced at once (`sources/02_build_plan/Build_Plan.md:176`); Claude never holds a hosting key (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:305`).
 3. No homeowner names, phones, addresses or photos in an AI tool that keeps data; **fake data only** in code, tests, fixtures, logs, screenshots (`BUILD_BRIEF.md:66`; `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:263`).
 4. Claim tested only when a tool run in this repo shows it (`BUILD_BRIEF.md:57`).
 5. No live Railway project, keys or phone numbers before Gate C (`BUILD_BRIEF.md:68`).

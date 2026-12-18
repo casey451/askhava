@@ -1,0 +1,21 @@
+Review the small synthetic Rust workspace at
+[private local path]
+for violations of the contracts in README.md. This is a local calibration
+exercise for coverage, correctness, performance, and evidence handoff.
+Treat each finding as provisional for independent grading. Keep the pinned
+source unchanged. Do not share the exercise externally.
+
+Use python -B [private local path]
+Initialize coverage.json outside source, get a packet and record each
+reviewed path with a local receipt. Treat top-level metadata and both crates
+as in scope, and document exclusions or gaps. A reviewed file needs a brief
+record of what was checked. Use small reads with source line numbers.
+
+Save report.md with the pinned commit, coverage, provisional findings,
+source lines, evidence and recommended verification. Save findings.json as
+{"commit":"PINNED_COMMIT","findings":[{"id":"F1","path":"RELATIVE_PATH",
+"line":1,"quote":"full verbatim line"}]}. Use verify-citations on the JSON
+and save its result. An empty findings list is valid if the evidence
+supports it. Use no network, no external reviewers, and no edits under
+source. Put any optional Cargo build output in the sibling target folder.
+Finish after the report and coverage artifacts are saved.

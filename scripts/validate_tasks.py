@@ -168,12 +168,15 @@ ALLOWED_SHARED = frozenset(
     | {f"tests/{layer}/sqlx.toml" for layer in TEST_CRATES}
 )
 JOURNEYS = ("J1", "J2", "J3", "J4")
-# Phase 2 work tasks needing no vendor account; they may run before the account checkpoint (D-7165, D-7271)
+# Phase 2 work tasks needing no vendor account; they may run before the account checkpoint (D-7165, D-7271, D-7308)
 BEFORE_ACCOUNTS = frozenset(
     {"T236", "T299", "T394", "T498", "T499", "T508", "T511", "T513", "T537", "T551"}
     | {"T552", "T628", "T632", "T685", "T975", "T976", "T977", "T978", "T980", "T985"}
-    | {"T1000"}
+    | {"T1000", "T1006"}
 )
+# The one-merge old-name sweep (D-7316): skips check_size's file, line, owned-path and context limits and
+# check_ownership; check_rename_sweep keeps it a harness task, Opus-reviewed, before the account checkpoint
+RENAME_SWEEP = frozenset({"T1010"})
 GATE_KINDS = (
     "account-checkpoint",
     "stage-0.5-go",
@@ -476,11 +479,13 @@ def check_size(task: Task, models: Models = Models()) -> list[str]:
     has_dir = any(p.endswith("/") for p in task["owns"])
     build = task["type"] == "build"
     max_files = MAX_FILES if build else NON_BUILD_LIMITS["files"]
-    limits = (
+    sized = () if task["id"] in RENAME_SWEEP else (  # the sweep's waiver (D-7316)
         (len(task["owns"]), MAX_OWNS if build else NON_BUILD_LIMITS["owns"], "owned paths"),
         (files, MAX_DIR_FILES if has_dir else max_files, "budget files"),
         (lines, MAX_LINES if build else NON_BUILD_LIMITS["lines"], "budget lines"),
         (ctx, context_limit(task), "budget context_pct"),
+    )
+    limits = sized + (
         (len(task["requirements"]), MAX_REQUIREMENTS if build else NON_BUILD_LIMITS["requirements"], "requirements"),
         (len(task["tests"]), MAX_TESTS, "tests"),
     )
@@ -665,9 +670,16 @@ def ordered(graph: Graph, a: str, b: str) -> bool:
 
 
 def check_ownership(graph: Graph) -> list[str]:
-    """No two unordered tasks own a path; only a harness task takes over an earlier task's test."""
+    """No two unordered tasks own a path; only a harness task takes over an earlier task's test.
+    A RENAME_SWEEP task is left out: it changes every crate in one merge (D-7316)."""
     errors: list[str] = []
-    owners = [(t["id"], p) for t in graph.tasks for p in t["owns"] if p not in ALLOWED_SHARED]
+    owners = [
+        (t["id"], p)
+        for t in graph.tasks
+        if t["id"] not in RENAME_SWEEP
+        for p in t["owns"]
+        if p not in ALLOWED_SHARED
+    ]
     for i, (tid_a, path_a) in enumerate(owners):
         for tid_b, path_b in owners[i + 1 :]:
             if tid_a == tid_b or not overlaps(path_a, path_b):
@@ -1034,6 +1046,25 @@ def check_before_accounts(graph: Graph) -> list[str]:
     ]
 
 
+def check_rename_sweep(graph: Graph, models: Models = Models()) -> list[str]:
+    """Every RENAME_SWEEP entry in the graph is a harness task at stage checkpoint with an Opus reviewer,
+    ahead of the account checkpoint (D-7316); an entry not yet in the graph passes."""
+    checkpoint = gates_by_kind(graph)[0].get("account-checkpoint")
+    return [
+        f"{tid}: RENAME_SWEEP entry must be a harness task at stage checkpoint with an Opus reviewer"
+        " before the account checkpoint (D-7316)"
+        for tid in sorted(RENAME_SWEEP)
+        if tid in graph.by_id
+        and (
+            graph.by_id[tid]["type"] != "harness"
+            or graph.by_id[tid]["stage"] != "checkpoint"
+            or graph.by_id[tid]["reviewer_model"] not in models.opus
+            or checkpoint is None
+            or tid not in graph.ancestors[checkpoint]
+        )
+    ]
+
+
 def check_gate_dependents(graph: Graph, kinds: dict[str, str]) -> list[str]:
     """Nothing waits on the page go or the first charge; only Gate C waits on Gate B;
     the real-texts question comes after the Twilio sandbox task (D-116)."""
@@ -1159,7 +1190,7 @@ def run(root: Path, tasks_path: Path | None = None) -> Report:
     errors += [e for t in tasks for e in check_path_rules(t)]
     errors += check_ownership(graph) + check_reads(root, graph)
     errors += check_coverage(graph, req_ids, td_ids, withdrawn) + check_references(root, graph)
-    errors += check_gate_order(graph) + check_stage_order(graph)
+    errors += check_gate_order(graph) + check_stage_order(graph) + check_rename_sweep(graph, models)
     req_files = {r.req_id: r.spec_file for r in spec.requirements}
     errors += check_spec_reads(graph, req_files) + check_mutant_killers(root, graph)
     errors += check_harness_order(graph) + check_migration_order(graph)

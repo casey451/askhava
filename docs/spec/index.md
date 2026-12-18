@@ -12,18 +12,15 @@ Each requirement is one line:
 
 - **ID:** the file's prefix, a hyphen and three digits. IDs are stable: never renumber or reuse one; retire a requirement by replacing its sentence with "Withdrawn by D-###." and keeping its ID.
 - **Sentence:** one rule a test can check.
-- **Source:** one or more `path:LINE` citations, paths relative to the repository root, line numbers as of the commit that last changed the line. Order of authority: `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md` on what, `BUILD_BRIEF.md` on how, then the v9.3 blueprint, then everything else (`docs/sources.md:22`).
+- **Source:** one or more `path:LINE` citations, paths relative to the repository root, line numbers as of the commit that last changed the line. Order of authority: `docs/sources.md` section Order of authority. A `docs/decisions.md:N` citation stands for the decision or owner approval recorded on that line, where the owner's words are quoted; a Source note quotes the owner only where no cited line holds the words.
 - Each file starts with a `Prefix:` line naming its ID prefix.
 - **Unused numbers:** TERMS-017 was drafted, moved to WEB-017 and never merged, so it is not used and is never to be reused (D-161).
 
 ## Checks
 
-`python3 scripts/trace_spec.py` fails (exit 1) unless:
+`python3 scripts/trace_spec.py` fails (exit 1) on any of the checks in the docstring of `scripts/trace_spec.py`.
 
-- every ID is unique across all files and uses its file's prefix;
-- every requirement has at least one citation, and every cited file exists inside the repository with a non-blank line at the cited number;
-- every decision named (`D-###`) exists in `docs/decisions.md`;
-- no requirement contains a superseded value (old brand, old fees, the old recurring-month count; `docs/sources.md:34`).
+Besides IDs, citations, decisions and superseded values, it also fails on wording that implies the brand is a contractor (WORD-022) and on banned descriptions such as "connect you with" (WORD-023).
 
 It prints counts per file, per cited source, and in total.
 

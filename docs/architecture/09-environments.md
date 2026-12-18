@@ -1,6 +1,6 @@
 # Architecture section 9
 
-Moved here verbatim from `docs/architecture.md` (D-6022), whose index lists every part. Until T885 makes `docs/architecture/` a shared path, a task adds new notes to the index, at the end of the section this part came from, and the next plan change moves them here.
+Moved here verbatim from `docs/architecture.md` (D-6022), whose index lists every part and says where new notes go.
 
 ## 9. Environments and deployment shape
 

@@ -1,6 +1,6 @@
 # BUILD_BRIEF.md — Laftly: instructions for Claude Code
 
-**Owner:** Casey Solomon · **Written:** October 27, 2026 · **Read this first, every session.**
+**Owner:** Casey Solomon · **Written:** October 27, 2026 · **Sessions read first the sections root CLAUDE.md names; the rest by section when needed.**
 
 This file tells Claude Code how to build Laftly (formerly Ask Hava; renamed by Casey on Nov 12, 2026, D-3347) from start to finish. It sits at the repository root. Everything it refers to is in `sources/`, which is read-only.
 
@@ -8,30 +8,30 @@ This file tells Claude Code how to build Laftly (formerly Ask Hava; renamed by C
 
 ---
 
-## 0. Casey's setup before the first session (about 15 minutes, no vendor accounts)
+## 0. Casey's setup before the first session (about 15 minutes, no vendor accounts; done by October 29, 2026, D-494)
 
-Do these in this order. Protecting `main` first would stop you from adding the files. **Everything here can be done on a phone.** `PHONE_SETUP.md` gives the exact taps for each step.
+Done in this order (protecting `main` first would block adding the files); all of it works on a phone, with the taps in `PHONE_SETUP.md`.
 
-1. **GitHub:** create a private repository named `askhava` and tick "Add a README" so `main` exists.
-2. **Claude GitHub App:** install it on that repository (github.com/apps/claude).
-3. **Put the files in the repo:**
+1. **GitHub:** private repository `askhava`, made with "Add a README" so `main` exists.
+2. **Claude GitHub App:** installed on it (github.com/apps/claude).
+3. **Files in the repo:**
    - `BUILD_BRIEF.md` at the root;
    - the whole stress-test package under `sources/`.
 
    Either drag them in on github.com, or tell Claude the repo name and it will attach the repo and push them.
 4. **Repository settings:**
-   - **Rules → Rulesets → New branch ruleset** for `main`:
+   - **Branch ruleset** for `main`:
      - require a pull request (0 approvals);
      - require status checks, **typing these three names in yourself, exactly**: `Ci`, `Twin`, `Ally`;
      - leave "require branches to be up to date" off (the tree-hash check in §7 covers it);
      - block force pushes;
      - restrict deletions.
-   - **General:** allow auto-merge; allow squash merging only; automatically delete head branches (optional: if it's off, the runner lists merged branches in STATUS.md for occasional cleanup).
-   - **Actions → General:** leave workflow permissions at "Read repository contents" (each workflow asks for what it needs), and tick "Allow GitHub Actions to create and approve pull requests."
-5. **Cloud environment** at claude.ai/code: name it `ask-hava-build`, set network access to Trusted (the default), and leave variables and secrets empty for now.
-6. **Create the scheduled task** at claude.ai/code/routines, using the exact settings and prompt in Appendix A. Then tap **Run now** once. If the scheduled-task page won't work on your phone, use Appendix C instead: start each cycle by hand from the Claude app until you're at a computer.
+   - **General:** auto-merge on; squash merging only; head branches deleted automatically (optional: if off, the runner lists merged branches in STATUS.md for cleanup).
+   - **Actions → General:** workflow permissions at "Read repository contents" (each workflow asks for what it needs); "Allow GitHub Actions to create and approve pull requests." ticked.
+5. **Cloud environment** at claude.ai/code: `ask-hava-build`, network access Trusted (the default), variables and secrets empty for now.
+6. **Scheduled task** at claude.ai/code/routines with the exact settings and prompt in Appendix A, then **Run now** once. If the scheduled-task page does not work on a phone, start cycles by hand per `CC_START.md` ("Running cycles by hand").
 7. **Your answers to Claude** always go in GitHub issues that the repo's `notify` workflow opens. They're labeled `owner` and @-mention you, so GitHub notifies you. Reply in the issue from your own GitHub account; the GitHub phone app works. Don't answer build questions in chat, because the build never sees chat.
-8. **Backup runner (optional; do it later at a computer, since it needs the command line):** run `claude setup-token` and paste the token into the repo as the GitHub Actions secret `CLAUDE_CODE_OAUTH_TOKEN`. Never paste it into chat. It runs only if the runner turns it on (§7).
+8. **Backup runner (optional; later at a computer, since it needs the command line):** `claude setup-token`, with the token saved as the GitHub Actions secret `CLAUDE_CODE_OAUTH_TOKEN`. Never paste it into chat. It runs only if the runner turns it on (§7).
 
 That's all until the account checkpoint (§6).
 
@@ -211,7 +211,7 @@ Then the runner sends the **"Finished: ready for your review"** message (§16). 
 
 **What starts a runner session (D-483 swapped the first and third roles so the build acts under its own GitHub identity):**
 1. **Primary:** `.github/workflows/backup-runner.yml` runs hourly through the Claude Code GitHub Action with `CLAUDE_CODE_OAUTH_TOKEN` (subscription, not pay-per-use). It leaves `github_token` unset, so it pushes and comments as the Claude GitHub App, never as Casey; that is what makes the owner-only inbox filter and the code-owner review real. D-486 sets `"backup_runner": "on"` in `kit/state.json` once the secret exists and the rehearsal has run under it.
-2. **Safety net:** the scheduled task's **hourly schedule** (and its GitHub trigger on `pull_request.closed`, merged into `main`, where it exists). If a runner finds a live lease or nothing eligible, it exits in under a minute. Until D-486 flips the flag, this is the only runner, as before.
+2. **Safety net:** the scheduled task's **hourly schedule** (and its GitHub trigger on `pull_request.closed`, merged into `main`, where it exists). If a runner finds a live lease or nothing eligible, it exits in under a minute. D-486's flag has been on since October 29, 2026 (D-495), so the Actions runner is primary and this is the backup; before that, this was the only runner.
 3. Both run the same `runner/` code (D-486); which one started a cycle is recorded in `kit/state.json`.
    - **Pushes** from the Actions runner start workflows normally, because they come from the App and not from `GITHUB_TOKEN`.
    - **Both** write `runner_sha` and the starter's name into every state commit (D-486).
@@ -224,7 +224,7 @@ Then the runner sends the **"Finished: ready for your review"** message (§16). 
 - **nothing new is claimed on a lane while its task is `MERGE_PENDING`**, and at most `lanes` tasks are in flight (FIX-MAIN on the fix lane aside, D-630); with one lane that is the old rule, one task at a time. When a task's branch falls behind `main` (another lane's merge, or Casey edited a file), the runner merges `main` into it, one branch at a time in hand-in order (FIX-MAIN first, D-3418), with a normal merge commit whose tree must be exactly the reviewed work plus `main` (D-620); it never rebases and force-pushes, and a real conflict is never resolved by guesswork: the runner hands it to a worker on the same attempt (a resync, at most 2 per attempt), whose merge is reviewed again before it is pushed, and a further conflict fails the attempt (D-891).
 
 **Talking with Casey (the only channel), done through git so no session needs GitHub API access:**
-- **Why not post issues directly:** Claude's pushes and comments carry **Casey's own GitHub identity**. GitHub doesn't notify people about their own actions, and the runner couldn't tell its own comments from Casey's answers.
+- **Why not post issues directly:** the safety-net routine's pushes and comments carry **Casey's own GitHub identity** (the Actions runner acts as the Claude GitHub App, item 1 above, D-483). GitHub doesn't notify people about their own actions, and the runner couldn't tell its own comments from Casey's answers.
 - **Outbox:** to ask or tell Casey something, the runner commits a file to `outbox/` on `claude/kit-state` (`outbox/<id>.md`: title, body, kind). The **`notify`** workflow (`on: push` to `claude/kit-state`, `permissions: issues: write, contents: write`) opens or updates an issue as `github-actions[bot]`, labels it `owner`, @-mentions the repository owner (so GitHub notifies him), and moves the file to `outbox/sent/`.
 - **Inbox:** the **`inbox`** workflow (`on: issue_comment` and `issues: closed`, for issues labeled `owner`) runs only when the commenter is the repository owner (`github.event.sender.login == github.repository_owner`). It writes the comment text to `inbox/<issue>-<comment-id>.md` on `claude/kit-state`.
 - **Reading answers:** every runner cycle reads new `inbox/` files first. Each one is Casey's answer to that issue. The runner records it in `kit/state.json` (and in `docs/decisions.md` through the next task's PR), clears that wait, and moves the file to `inbox/done/`.
@@ -604,14 +604,6 @@ Never break section 2. Never claim a test passed unless you ran it here.
 | **K9** | Rehearsal with the three practice tasks; usage measured |
 | ~~Gate A~~ | Removed (§16). The one-page kit summary goes into `docs/for-casey-review.md` instead, and the build continues |
 
-## Appendix C — running cycles by hand (phone, before the scheduled task exists)
+## Appendix C — running cycles by hand
 
-If you can't create the scheduled task yet, the build can still run, one cycle at a time:
-
-1. In the Claude app, open **Code** and start a new session.
-2. Pick the repository `askhava` and the environment `ask-hava-build`.
-3. Pick the model **Sonnet 5.5**.
-4. Paste the Appendix A prompt exactly and send it.
-5. When the session says it stopped, start another session the same way.
-
-Each session does exactly one cycle, so starting one by hand is always safe. If a cycle is already running, the new one sees the lease and stops. The scheduled task simply automates step 5.
+Moved to `CC_START.md` ("Running cycles by hand").

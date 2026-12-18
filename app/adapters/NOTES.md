@@ -1,5 +1,5 @@
-# adapters notes (D-3474): one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep by ID, never read whole; add yours at the end, one line each.
-- [-] (purpose) T176 built payments, AI (stand-in only), email, letters, license sources, storage and the guarded fetch of untrusted URLs; T018 adds the webhook signature checks. The settings keys of T176's vendors are added by the tasks that wire each client (D-725).
+# adapters notes (D-3474; format: docs/code-docs.md section 2)
+- [-] (purpose) T176 built payments, AI (stand-in only), email, letters, license sources, storage and the guarded fetch of untrusted URLs; T018 added the webhook signature checks. The settings keys of T176's vendors are added by the tasks that wire each client (D-725).
 - [-] (owns) `src/lib.rs`: the crate root; one `mod` line per file.
 - [-] (owns) `src/api.rs`: the only public surface.
 - [-] (owns) `src/config.rs`: `TwilioConfig::from_settings`, `AdapterMode`, `MaskedPool`, `PoolNumber`, `DEFAULT_POOL_SIZE`.
@@ -66,20 +66,20 @@
 - [SEC-017] (task 018) none for Twilio, whose module keys on its pair) the module records through `core::api::Dedupe` (SEC-017). A refusal goes through `refuse(vendor, error)`, which writes one `webhook refused` warn line with the vendor and reason codes and returns `REJECTED_STATUS` (403) for the route to answer.
 - [SEC-040 SEC-049] (task 018) `check_webhook_source(mode, client, stand_in_host)`, the Stripe route's check, takes the client address as SEC-040 reads it and allows, in sandbox and live, only addresses in `app/adapters/data/stripe_webhook_ips.json` (Stripe's `ips_webhooks.json` verbatim, compiled in with `include_str!`, never fetched), and in stand-in mode only the stand-in's host (SEC-049).
 - [SEC-016 SEC-039 SEC-051 SEC-017] (task 018) Tests: `tests/security/tests/webhook_forgery.rs`, `replay.rs`, `idempotency_keys.rs`.
-- [TXT-012 TXT-020 CON-008 CON-018] (task 336) cross-reference (D-3620): the build note of T336 is in `app/messaging/NOTES.md`: `grep -n '(task 336)' app/messaging/NOTES.md`.
-- [FEE-026 FEE-028 FEE-029 FEE-030] (task 258) cross-reference (D-3620): the build note of T258 is in `app/payments/NOTES.md`: `grep -n '(task 258)' app/payments/NOTES.md`.
+- [TXT-012 TXT-020 CON-008 CON-018] (task 336) cross-reference (D-3620): T336: `grep -n '(task 336)' app/messaging/NOTES.md`.
+- [FEE-026 FEE-028 FEE-029 FEE-030] (task 258) cross-reference (D-3620): T258: `grep -n '(task 258)' app/payments/NOTES.md`.
 - [FEE-014 FEE-016 FEE-036 FEE-047] (task 260) **What T260 built (D-2076).** The Confirm page's Stripe calls outside tests (FEE-014, FEE-016, FEE-036, FEE-047; audit A08, D-1754). `stand_ins/stripe.py` and `stand_ins/server.py`: a PaymentIntent created with `confirm=false` is `requires_payment_method` with a `client_secret` and no charge;
 - [FEE-014 FEE-016 FEE-036 FEE-047] (task 260) `POST /stripe/v1/payment_intents/{id}/confirm` (an Idempotency-Key required) succeeds, declines with 402 or answers `requires_action` for the 3-D Secure test card, which the stand-in-only `.../stand_in_authenticate` (`result=pass|fail`) settles with a signed event; `--port 0` reports the bound port.
 - [FEE-014 FEE-016 FEE-036 FEE-047] (task 260) `app/adapters/src/payments.rs`: `StripePayments::create_unconfirmed_intent` and `confirm_payment_intent`, answering `UnconfirmedIntent` and `ConfirmedIntent` with the client secret as a `SecretString`. `app/payments/src/intent_http.rs`: `impl IntentStripe for StripePayments`. The Confirm route that uses it is T261's.
 - [FEE-014 FEE-016 FEE-036 FEE-047] (task 260) Tests: `tests/contract/test_stripe_confirm.py`, `intent_http.rs` `tests` (TD-FEE-44).
-- [BIZ-002 BIZ-026 BIZ-039 BIZ-046] (task 199) cross-reference (D-3620): the build note of T199 is in `docs/build-notes.md`: `grep -n '(task 199)' docs/build-notes.md`.
-- [BIZ-022 BIZ-052 PICK-041 SEC-041] (task 165) cross-reference (D-3620): the build note of T165 is in `app/businesses/NOTES.md`: `grep -n '(task 165)' app/businesses/NOTES.md`.
-- [FEE-050 FEE-027] (task 405) cross-reference (D-3620): the build note of T405 is in `app/payments/NOTES.md`: `grep -n '(task 405)' app/payments/NOTES.md`.
-- [BIZ-002 BIZ-016 LIC-008 LIC-010] (task 385) cross-reference (D-3620): the build note of T385 is in `app/licensing/NOTES.md`: `grep -n '(task 385)' app/licensing/NOTES.md`.
-- [FEE-029 FEE-051 FEE-027 FEE-050] (task 335) cross-reference (D-3620): the build note of T335 is in `app/payments/NOTES.md`: `grep -n '(task 335)' app/payments/NOTES.md`.
-- [SEC-032 OPS-017 CON-030 AI-022] (kit 8) cross-reference (D-3620): the build note of K8 is in `docs/build-notes.md`: `grep -n '(kit 8)' docs/build-notes.md`.
-- [SEC-016 TXT-013 TXT-014 CARD-019] (task 377) cross-reference (D-3620): the build note of T377 is in `app/core/NOTES.md`: `grep -n '(task 377)' app/core/NOTES.md`.
-- [SEC-016] (task 378) cross-reference (D-3620): the build note of T378 is in `app/calls/NOTES.md`: `grep -n '(task 378)' app/calls/NOTES.md`.
+- [BIZ-002 BIZ-026 BIZ-039 BIZ-046] (task 199) cross-reference (D-3620): T199: `grep -n '(task 199)' docs/build-notes.md`.
+- [BIZ-022 BIZ-052 PICK-041 SEC-041] (task 165) cross-reference (D-3620): T165: `grep -n '(task 165)' app/businesses/NOTES.md`.
+- [FEE-050 FEE-027] (task 405) cross-reference (D-3620): T405: `grep -n '(task 405)' app/payments/NOTES.md`.
+- [BIZ-002 BIZ-016 LIC-008 LIC-010] (task 385) cross-reference (D-3620): T385: `grep -n '(task 385)' app/licensing/NOTES.md`.
+- [FEE-029 FEE-051 FEE-027 FEE-050] (task 335) cross-reference (D-3620): T335: `grep -n '(task 335)' app/payments/NOTES.md`.
+- [SEC-032 OPS-017 CON-030 AI-022] (kit 8) cross-reference (D-3620): K8: `grep -n '(kit 8)' docs/build-notes.md`.
+- [SEC-016 TXT-013 TXT-014 CARD-019] (task 377) cross-reference (D-3620): T377: `grep -n '(task 377)' app/core/NOTES.md`.
+- [SEC-016] (task 378) cross-reference (D-3620): T378: `grep -n '(task 378)' app/calls/NOTES.md`.
 - [FEE-029 FEE-051 FEE-027] (owns) T335, D-3537: `StripePayments::list_charge_page` (`GET /v1/charges`, balance transaction expanded, succeeded only, cursor = last listed; disputes via `GET /v1/disputes?charge=`; cursor `ch_`/`py_`), `fetch_charge` (`GET /v1/charges/{id}`, D-3538) and `submit_dispute_evidence` (`POST /v1/disputes/{id}`, `evidence[…]` only plus `submit=true`, keyed).
 - [FEE-042 SEC-030] (owns) T352, D-3647: `PaymentIntent.latest_charge` (`Option<String>`, `#[serde(default)]`) is Stripe's unexpanded `ch_` ID of the latest charge; never proof of payment (a decline may name a failed charge), only `status == "succeeded"` is. Tests: `td_fee_66_the_intent_decodes_its_latest_charge`, `tests/contract/test_stripe_latest_charge.py` (TD-FEE-66).
 - [PICK-022 SEC-030] (task 515) The Stripe stand-in's PaymentIntents and events now carry `livemode: false` (D-3864, D-3869); `ssrf_guard.rs` asserts `Some(false)` on a stand-in intent, and `None` stays a mismatch in every mode.

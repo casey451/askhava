@@ -1,7 +1,7 @@
 # askhava-jobs: the job lifecycle state machine
 
 ## Purpose
-The layer-4 crate that owns every job's one status and the only code that changes it (`docs/architecture.md` section 6). A job moves only along the section 6 arrows; each move writes a history row and an audit row and queues the new status's timer in one transaction. T031 built the statuses, arrows, history and timers; T179 job numbers, T014 quote-page tokens;
+The layer-4 crate that owns every job's one status and the only code that changes it (`docs/architecture.md` section 6). A job moves only along the section 6 arrows; each move writes a history row and an audit row and queues the new status's timer in one transaction. T031 built the statuses, arrows, history and timers; T179 job numbers, T014 quote-page tokens.
 
 ## Never break
 - The arrows equal the hand-written oracle of section 6: `src/tests/prop_job_machine.rs::the_arrows_are_the_architectures`.
@@ -27,4 +27,4 @@ The layer-4 crate that owns every job's one status and the only code that change
 - `jobs.job.emergency` goes false to true only (`mark_emergency`), never back, and never on a final job: `tests/integration/tests/emergency_choice_flag.rs` (D-4836).
 
 ## Detail
-Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/jobs/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/jobs/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+`app/jobs/NOTES.md`: one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep it by ID, file or word (`grep -n 'FEE-039' app/jobs/NOTES.md`), never read it whole; append yours, one line each (`docs/code-docs.md` section 2).

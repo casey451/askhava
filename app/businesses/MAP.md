@@ -1,0 +1,56 @@
+# `askhava-businesses` file map
+
+Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+
+- `src/about_us.rs`: The "About us" line and the public business name screen.
+- `src/account_emails.rs`: The welcome and phone-stopped emails.
+- `src/active_count.rs`: The active businesses of one catalog category, category-wide.
+- `src/api.rs`: The public face of `askhava-businesses`: everything other crates may call.
+- `src/away_busy.rs`: A business's "Away until <time>" end.
+- `src/backup_address.rs`: Each person's backup notice address.
+- `src/capability.rs`: Sign-up capability setup.
+- `src/channel_preference.rs`: The business's notice channel (email, text or both) and the recipients of one notice with each person's channels.
+- `src/complaint_holds.rs`: Complaint holds on the retention purge.
+- `src/complaints.rs`: Complaints about a business and the owner's phone-link email.
+- `src/confirm_terms.rs`: The Confirm page's business-terms record.
+- `src/consent.rs`: A business's notice consent and the messages around it.
+- `src/contact_ids.rs`: The mailbox and staff phone IDs a business still uses, for the daily contact sweep.
+- `src/coverage_notice.rs`: The owner-inbox email for each request no business covers.
+- `src/deliverability_check.rs`: The inbox check after sign-up and the sample pick step.
+- `src/digest_counts.rs`: The weekly digest's business counts.
+- `src/email_verification.rs`: Verified notice addresses.
+- `src/emergency_switch.rs`: The "Emergency emails at any hour" switch, its test emergency email, and the conditions on the after-hours tick.
+- `src/holding.rs`: A business's licensing holder, read once for the checklist, the capability step and the card pool.
+- `src/identity.rs`: The identity chain and automatic activation.
+- `src/join_date.rs`: The free first win's join facts from the sign-up row.
+- `src/leaving.rs`: Leaving the service and the optional reason.
+- `src/lib.rs`: Businesses (`askhava-businesses`, layer 4): each business account and the records matching reads.
+- `src/license_reapply.rs`: The daily license-map re-apply and the way back from a `no_covered_job_type` pause.
+- `src/license_standing.rs`: The unknown-license clock: warn, pause and resume on the ROC list.
+- `src/links.rs`: The business's own names and its Google and Yelp links, kept for its quote cards.
+- `src/missed_cards_switch.rs`: The owner's switch for the monthly missed-cards account email.
+- `src/models.rs`: Row types and queries of the `businesses` schema (migration `0055_businesses_records.sql`).
+- `src/notice_emails.rs`: The business account event emails.
+- `src/open_cards_times.rs`: Each person's open-cards email times.
+- `src/pest_identity.rs`: A pest-control business's identity: the city business-license list match plus its Department of Agriculture attestation.
+- `src/phone_approval.rs`: The owner's approval of a phone a member other than the owner linked or renumbered.
+- `src/problem_complaint.rs`: Casey counts a check-in PROBLEM report as a complaint.
+- `src/public_name.rs`: The public business name shown to the homeowner, read once for many businesses.
+- `src/record_resume.rs`: "That number is old" resumes when the record shows a new contact.
+- `src/reply_link.rs`: The staff phone a "LINK <PIN>" reply from the main phone adds.
+- `src/retest_run.rs`: The daily deliverability re-test run: the `businesses.deliverability_retests` worker task ([`RETEST_KIND`]).
+- `src/review_queue.rs`: The owner portal's needs-review queue: each sign-up now in needs review with the time it began waiting, oldest first.
+- `src/rules.rs`: Pure rules of the business records.
+- `src/scorecard_inputs.rs`: The pilot scorecard's sign-up and complaint inputs from `businesses`.
+- `src/service.rs`: Business record changes, each in one transaction with its audit row.
+- `src/service_area.rs`: Each business's service area: its base ZIP and how far it will travel for a job.
+- `src/sign_in_lines.rs`: Where one team member's sign-in code may go, as opaque IDs.
+- `src/signup.rs`: Business sign-up.
+- `src/signup_record.rs`: The sign-up read of a business's own public record.
+- `src/signup_view.rs`: The read-only view of a sign-up's identity progress for the served sign-up steps.
+- `src/source_codes.rs`: The registry of the site's link `g` codes.
+- `src/status.rs`: A business account's six statuses and the only moves between them.
+- `src/team.rs`: Team members, their roles and the staff phones each linked, and the notice-address lookup the enqueuing modules call before a business notice.
+- `src/text_lines.rs`: The phones one team member linked, as the text-consent page shows them.
+- `src/texting_switch.rs`: The texting switches as the layers above `messaging`'s callers read them.
+- `src/tests/`: in-crate tests (6 files).

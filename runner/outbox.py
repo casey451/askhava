@@ -96,13 +96,48 @@ def conditional_answer(text: str) -> str | None:
     return None if others else ("yes" if "yes" in words else "no")
 
 
-def apply_owner_answer(state: State, gate: dict[str, Any], text: str, now: datetime) -> State:
-    """Clear a gate only on its exact phrase; any other answer is recorded and the gate stays."""
-    answers = list(entry(state, gate["id"]).get("answers", [])) + [text]
-    if clears(gate, text):
-        fields = {"answer": conditional_answer(text)} if gate["gate"].get("conditional") else {}
-        return with_task(state, gate["id"], status="DONE", answers=answers, cleared=now.isoformat(), **fields)
-    return with_task(state, gate["id"], answers=answers)
+def apply_owner_answer(
+    state: State, gate: dict[str, Any], text: str, now: datetime, open_deps: tuple[str, ...] = ()
+) -> State:
+    """Clear a gate only on its exact phrase; any other answer is recorded and the gate stays.
+
+    While any of the gate's deps is not DONE or SKIPPED (`open_deps`, D-7359), a phrase answer is
+    recorded and kept as `held_answer` but clears nothing; `release_held` clears the gate from it once
+    the deps finish. A later answer that does not clear withdraws a held one (the latest answer stands).
+    """
+    task = entry(state, gate["id"])
+    answers = list(task.get("answers", [])) + [text]
+    withdrawn = {"held_answer": None} if task.get("held_answer") else {}
+    if not clears(gate, text):
+        return with_task(state, gate["id"], answers=answers, **withdrawn)
+    if open_deps:
+        return with_task(state, gate["id"], answers=answers, held_answer=text)
+    return _cleared(state, gate, text, now, answers=answers, **withdrawn)
+
+
+def _cleared(state: State, gate: dict[str, Any], text: str, now: datetime, **fields: Any) -> State:
+    if gate["gate"].get("conditional"):
+        fields["answer"] = conditional_answer(text)
+    return with_task(state, gate["id"], status="DONE", cleared=now.isoformat(), **fields)
+
+
+def release_held(state: State, gate: dict[str, Any], now: datetime) -> State:
+    """Clear a waiting gate from its held phrase answer once its deps are done (D-7359); the caller checks
+    the status and the deps. A gate with no held answer, or one that no longer clears, is left as it is."""
+    held = entry(state, gate["id"]).get("held_answer")
+    if not held or not clears(gate, held):
+        return state
+    return _cleared(state, gate, held, now, held_answer=None)
+
+
+def deps_note(gate: dict[str, Any], open_deps: tuple[str, ...]) -> tuple[str, str]:
+    """Title and body of the one outbox note for a gate answered before its deps finished (D-7359)."""
+    title = f"{gate['id']}: your answer is held until its tasks finish"
+    body = (
+        f"Your answer to {gate['id']} is recorded. The gate opens by itself once these tasks are done: "
+        f"{', '.join(open_deps)}. You do not need to answer again."
+    )
+    return title, body
 
 
 def hold_for_gate_p(state: State, outbox_dir: Path) -> State:

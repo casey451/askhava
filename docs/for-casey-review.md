@@ -3934,3 +3934,17 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - On the first of each month (Arizona date) a business that got at least 3 job requests last month and saw at least half close before it quoted gets one email to the owner, with the BIZ-044 sentence. It waits like the open-cards email when the day's email limit is above 90%.
 - Gap (D-7247): the owner's on/off switch is stored and only the owner can change it, but no portal page shows the switch yet; no task is named to build it.
 - Gap (D-7262): there is no page with the inbox steps for an existing business, so the "1-minute fix" link opens the business help page (/b/help), and the "second address" link opens /b/addresses.
+
+## Ask Hava comes out of the code before your accounts are done (D-7316, December 15)
+
+- The build renames every internal `askhava` name to `laftly` in one sweep before the account checkpoint finishes. `docs/account-checklist.md` now names the variables `LAFTLY_*` and the role `laftly_backup`, so you enter each name once.
+- Please don't reply "accounts done" until you're told the rename has merged. The code still reads the old `ASKHAVA_*` names until then, so the test deploy won't start, which is expected.
+- Hold the database URLs and the bootstrap step in the Railway section until the rename merges; any test database made before it is dropped and made again.
+
+## Tidying the codebase layout (D-7332, December 16)
+
+- You asked to fix how the code is organized. Fable chose the details: new rules so new files and notes stay short and easy to find, a few out-of-date pointers fixed, and six new tasks. Three small document tasks run before the account checkpoint (they cost no build time, since that step waits for you anyway); three code-layout tasks run after the last war game and before the hand-over guide.
+- Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
+- The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
+- Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+- A new npm advisory on `semver` turned the nightly check red and would have failed every task's checks. A fixed version already existed, so the developer lint tools now lock semver 7.8.6 (D-7379). Nothing in the live app changes; nothing needs you.

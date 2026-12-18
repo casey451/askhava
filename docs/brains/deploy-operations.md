@@ -2,22 +2,22 @@
 
 - **Purpose:** how Laftly's one image becomes a running `web` and `worker` on Railway, how it is configured, watched, backed up, restored and cut over at Gate C, and where the plan meets or misses what Railway, Cloudflare and the operations literature say.
 - **Who reads it:** any session on the `ops` or `recovery` crates, the binaries' startup and shutdown, the Dockerfile (T019), `/healthz` and the health page (T106), the nightly export (T109), the runbook (T117), the DNS records file (T116), the account checklist (T122), the Railway test project (T135), the Railway restore drill (T139), the handover pack (T141) and Gate C (T145); requirements OPS-001 to OPS-047, SEC-001 to SEC-003, SEC-012, SEC-021, SEC-035, SEC-036, SEC-040, SEC-044, SEC-045, SEC-049, PRIV-016 to PRIV-018, PRIV-024, PRIV-029.
-- **How to use it:** read the section for your task, run the checklist (section 14) before hand-in, and cite the principle tag (`O1` to `O26`) and the source tag (`[H#]`, section 15) when you rely on a rule.
+- **How to use it:** read the section for your task, run the checklist (section 15) before hand-in, and cite the principle tag (`O1` to `O26`) and the source tag (`[H#]`, section 16) when you rely on a rule.
 - **Last verified:** 2026-10-29 (every `[H#]` page fetched that day).
 - **Never above the spec** ([README](README.md)). `[inferred]` = reasoning no fetched source states; **verify with host** = a host claim to check in the dashboard before relying on it. Database internals (roles, pools, timeouts, PITR detail) are in `postgres-operations.md` (cited as PG-P#); binary shutdown and request IDs are in `rust-production.md` (cited as R#). This file does not repeat them.
 
-Task-number note: the brief that commissioned this file named T119 for deploy and T137 for the restore drill; in `kit/tasks.json` those are the J4 journey and the real-AI test. The deploy tasks are T019, T135 and T139, used here.
+
 
 ## 1. Who this draws on
 
-- **Railway's own documentation** (the host's own definition of a deploy, variable, backup and restart) [H1] to [H15]; community answers by Railway staff and moderators [H16] only where the docs are silent, marked.
-- **The Twelve-Factor App** (Heroku's statement of how a hosted app separates config, build and run) [H17].
-- **Google's SRE book and workbook** (the standard text on monitoring and paging) [H18].
-- **PostgreSQL documentation** on logical dumps and continuous archiving [H19], with the PostgreSQL brain.
-- **Cloudflare, Let's Encrypt and the HSTS preload list** on DNS, proxying, TLS modes and certificate authority records [H20] [H21].
-- **Stripe and Twilio** on webhook source addresses and signatures [H22] [H23].
-- **OWASP** ASVS 5.0 V13 (configuration), the Secrets Management, Logging and Docker Security cheat sheets [H24].
-- **Sentry, tracing-subscriber and Tokio** maintainers' docs [H25] [H26]; **Docker, cargo-chef and distroless** [H27]; **UptimeRobot** [H28]; **Cloudflare R2 and Backblaze B2** key models [H29].
+Every source, with who it is and why it is authoritative, is listed once in section 16.
+
+
+
+
+
+
+
 
 ## 2. The two projects (SEC-003)
 
@@ -129,7 +129,7 @@ The off-database stream (OPS-010, OPS-011, T017) goes to the same storage under 
 | Secret exposed | OPS-021: pause texting and charging, keep logs (export the Railway log lines now; 30-day retention [H14]) | Rotate in the vendor, re-enter sealed variable, redeploy, never roll back past it; incident plan section 3 |
 | Data lost or corrupt | Pause charging; restore to a new service (PITR or export) | OPS-014 switch, OPS-015 to OPS-019 replay |
 
-## 14. Requirement map, proposed requirements and review checklist
+## 14. Requirement map and proposed requirements (a task may not add a proposal)
 
 **Right already:** separate projects and live autodeploy off (SEC-003, OPS-022); Claude holds no hosting key (OPS-022, threat E5); a signed release and independent review before live (OPS-043); startup validation of every setting and vendor account (SEC-002, SEC-036); image pinned by digest, Actions by SHA (SEC-021, SEC-045); test-control compiled out (SEC-035); export to separate storage with a monthly drill that ends in a switch (OPS-013, OPS-014); off-database stream for replay (OPS-010, OPS-011); symptom pushes with automatic reset and a slow safe-mode brake (OPS-001, OPS-023, OPS-029); request IDs and no phone numbers in logs, Sentry PII off (PRIV-016, PRIV-017); escrow of every key (PRIV-024).
 
@@ -150,7 +150,7 @@ The off-database stream (OPS-010, OPS-011, T017) goes to the same storage under 
 13. **Base-image updates** (SEC-021, SEC-045): "Dependabot watches the Dockerfile's base images as well as Actions, so a new digest opens a PR that runs the full checks." [H27]
 14. **Stage 0.5 host** (WEB-017, T116): "A decision before T116 names where the Stage 0.5 static pages are served (not the live Railway project) and how DNS moves from them to the app at Gate C step 5." [inferred]
 
-**Review checklist for deploy and operations tasks**
+## 15. Review checklist for deploy and operations tasks
 
 - [ ] Nothing touches the live project, a live key or a hosting token; settings changes are written for Casey to enter (OPS-022, BUILD_BRIEF.md:68).
 - [ ] The image is multi-stage, base pinned by digest, runs as a non-root `USER`, has no `.git`, `.env*` or secret, and never enables `test-control` (O10 to O12, SEC-021, SEC-035).
@@ -165,9 +165,9 @@ The off-database stream (OPS-010, OPS-011, T017) goes to the same storage under 
 - [ ] Host claims used (plan features, limits, headers, IP ranges) cite an `[H#]` page or say **verify with host**.
 - [ ] `docs/architecture.md` and `docs/decisions.md` updated in the same PR when a setting, service or vendor changes.
 
-## 15. Sources and why they are authoritative
+## 16. Sources and why they are authoritative
 
-Railway pages are the host's own documentation; [H16] is community answers by Railway staff and moderators, not documentation.
+Railway pages [H1] to [H15] are the host's own documentation (its definition of a deploy, variable, backup and restart); [H16] is community answers by Railway staff and moderators, not documentation, used only where the docs are silent and marked.
 
 - [H1] Healthchecks: https://docs.railway.com/deployments/healthchecks
 - [H2] Pre-deploy command: https://docs.railway.com/guides/pre-deploy-command
@@ -185,16 +185,16 @@ Railway pages are the host's own documentation; [H16] is community answers by Ra
 - [H14] Logs: https://docs.railway.com/observability/logs
 - [H15] Custom domains and Cloudflare: https://docs.railway.com/networking/domains/working-with-domains
 - [H16] Client-IP headers (community): https://station.railway.com/questions/which-client-address-headers-does-the-ra-fb9e36d7 ; https://station.railway.com/questions/does-the-edge-strip-client-x-forwarded-f-613e5cb6
-- [H17] The Twelve-Factor App: https://12factor.net/config ; https://12factor.net/build-release-run ; https://12factor.net/admin-processes ; https://12factor.net/disposability ; https://12factor.net/logs ; https://12factor.net/dev-prod-parity
-- [H18] Google SRE book, Monitoring Distributed Systems: https://sre.google/sre-book/monitoring-distributed-systems/ ; SRE workbook, Alerting on SLOs: https://sre.google/workbook/alerting-on-slos/
-- [H19] PostgreSQL 16, SQL dump: https://www.postgresql.org/docs/16/backup-dump.html ; continuous archiving: https://www.postgresql.org/docs/16/continuous-archiving.html
-- [H20] Cloudflare: Full (strict): https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/ ; proxy status: https://developers.cloudflare.com/dns/proxy-status/ ; HTTP headers: https://developers.cloudflare.com/fundamentals/reference/http-headers/ ; Bot Fight Mode: https://developers.cloudflare.com/bots/get-started/bot-fight-mode/ ; HSTS: https://developers.cloudflare.com/ssl/edge-certificates/additional-options/http-strict-transport-security/ ; CAA: https://developers.cloudflare.com/ssl/edge-certificates/caa-records/
+- [H17] The Twelve-Factor App (Heroku's statement of how a hosted app separates config, build and run): https://12factor.net/config ; https://12factor.net/build-release-run ; https://12factor.net/admin-processes ; https://12factor.net/disposability ; https://12factor.net/logs ; https://12factor.net/dev-prod-parity
+- [H18] Google SRE book and workbook (the standard text on monitoring and paging): SRE book, Monitoring Distributed Systems: https://sre.google/sre-book/monitoring-distributed-systems/ ; SRE workbook, Alerting on SLOs: https://sre.google/workbook/alerting-on-slos/
+- [H19] PostgreSQL 16 documentation on logical dumps and continuous archiving (with the PostgreSQL brain), SQL dump: https://www.postgresql.org/docs/16/backup-dump.html ; continuous archiving: https://www.postgresql.org/docs/16/continuous-archiving.html
+- [H20] Cloudflare on DNS, proxying, TLS modes and certificate authority records: Full (strict): https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/ ; proxy status: https://developers.cloudflare.com/dns/proxy-status/ ; HTTP headers: https://developers.cloudflare.com/fundamentals/reference/http-headers/ ; Bot Fight Mode: https://developers.cloudflare.com/bots/get-started/bot-fight-mode/ ; HSTS: https://developers.cloudflare.com/ssl/edge-certificates/additional-options/http-strict-transport-security/ ; CAA: https://developers.cloudflare.com/ssl/edge-certificates/caa-records/
 - [H21] Let's Encrypt CAA: https://letsencrypt.org/docs/caa/ ; HSTS preload list: https://hstspreload.org/
-- [H22] Stripe domains and IP addresses: https://docs.stripe.com/ips
-- [H23] Twilio webhook security: https://www.twilio.com/docs/usage/security
+- [H22] Stripe domains and IP addresses (webhook source addresses): https://docs.stripe.com/ips
+- [H23] Twilio webhook security (signatures): https://www.twilio.com/docs/usage/security
 - [H24] OWASP ASVS 5.0 V13: https://github.com/OWASP/ASVS/blob/master/5.0/en/0x22-V13-Configuration.md ; Secrets Management: https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html ; Logging: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html ; Docker Security: https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html
-- [H25] Sentry Rust, sensitive data: https://docs.sentry.io/platforms/rust/data-management/sensitive-data/
-- [H26] tracing-subscriber JSON format (0.3.23): https://docs.rs/tracing-subscriber/latest/tracing_subscriber/fmt/format/struct.Json.html ; Tokio graceful shutdown: https://tokio.rs/tokio/topics/shutdown
+- [H25] Sentry Rust (maintainers' docs), sensitive data: https://docs.sentry.io/platforms/rust/data-management/sensitive-data/
+- [H26] tracing-subscriber and Tokio maintainers' docs: tracing-subscriber JSON format (0.3.23): https://docs.rs/tracing-subscriber/latest/tracing_subscriber/fmt/format/struct.Json.html ; Tokio graceful shutdown: https://tokio.rs/tokio/topics/shutdown
 - [H27] Docker build best practices: https://docs.docker.com/build/building/best-practices/ ; pull by digest: https://docs.docker.com/reference/cli/docker/image/pull/ ; cargo-chef: https://github.com/LukeMathWalker/cargo-chef ; distroless: https://github.com/GoogleContainerTools/distroless
 - [H28] UptimeRobot plans: https://uptimerobot.com/pricing/
 - [H29] Cloudflare R2 pricing: https://developers.cloudflare.com/r2/pricing/ ; R2 API tokens: https://developers.cloudflare.com/r2/api/tokens/ ; R2 bucket locks: https://developers.cloudflare.com/r2/buckets/bucket-locks/ ; Backblaze B2 application keys: https://www.backblaze.com/docs/cloud-storage-application-keys

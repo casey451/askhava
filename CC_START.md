@@ -1,4 +1,6 @@
-# CC_START.md — paste this into Claude Code to start planning Ask Hava
+# CC_START.md — paste this into Claude Code to start planning Laftly
+
+**Fallback only:** use this when `gh run list --workflow backup-runner.yml` shows no queued or sleeping keeper run. The runner restarts itself through the keeper (`docs/ai-operating-manual.md` section 8).
 
 **How to use it (phone):**
 1. Open the Claude app and go to **Code**.
@@ -42,3 +44,15 @@ At the end, reply in this chat with three lines: what you did, what's next, and 
 **What you'll see along the way:** nothing, most of the time. The build decides its own questions and logs them in `docs/for-casey-review.md`. You get a GitHub notification only when it needs your hands (a setting, or creating the test accounts at the end of Phase 1) and when it's finished and ready for your review.
 
 **Progress at any time:** github.com/casey451/askhava/blob/claude/kit-state/STATUS.md
+
+## Running cycles by hand (phone, before the scheduled task exists)
+
+If you can't create the scheduled task yet, the build can still run, one cycle at a time:
+
+1. In the Claude app, open **Code** and start a new session.
+2. Pick the repository `askhava` and the environment `ask-hava-build`.
+3. Pick the model **Sonnet 5.5**.
+4. Paste the Appendix A prompt exactly and send it.
+5. When the session says it stopped, start another session the same way.
+
+Each session does exactly one cycle, so starting one by hand is always safe. If a cycle is already running, the new one sees the lease and stops. The scheduled task simply automates step 5.

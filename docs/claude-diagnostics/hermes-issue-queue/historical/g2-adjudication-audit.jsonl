@@ -1,0 +1,2 @@
+{"t":1796864261.8413622,"path":"app/portals/src/data_download.rs","line":255,"category":"reliability","seat":"gemini","single":"real_low","final":"needs_more_evidence","status":"ESCALATED"}
+{"t":1796916425.9549417,"path":"app/portals/src/step_up_page.rs","line":444,"category":"reliability","seat":"chatgpt","single":"real_low","final":"real_medium","status":"AGREED_BATCH"}
