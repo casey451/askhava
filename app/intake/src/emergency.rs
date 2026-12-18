@@ -350,34 +350,67 @@ pub fn check(words: &str, address_answer: bool) -> Check {
     }
 }
 
-/// The first 911-list entry the folded message names (INT-002, D-982).
+/// One 911-list entry's test: true when the folded message names that entry (INT-002).
+type HazardTest = fn(&Folded) -> bool;
+
+/// The 911-list entries in the order [`hazard`] reports them, each with its own test (INT-002,
+/// D-982). Every test reads the whole message, so [`safety_call_trigger`] can ask for each entry
+/// whatever comes first (CALL-022, D-7414).
+const HAZARD_TESTS: [(Hazard, HazardTest); 5] = [
+    (Hazard::PowerLine, power_line),
+    (Hazard::Gas, gas),
+    (Hazard::Electrical, electrical),
+    (Hazard::CoAlarm, alarm_going_off),
+    (Hazard::SmokeFire, smoke_fire),
+];
+
+/// The first 911-list entry the folded message names (INT-002, D-982): the stored code of the
+/// match.
 fn hazard(text: &Folded) -> Option<Hazard> {
-    if Folded::new(&text.without(NOT_POWER_LINE)).any_phrase(POWER_LINE) {
-        return Some(Hazard::PowerLine);
-    }
-    let gas = text.any_word(GAS_WORDS) && text.any_stem(GAS_SIGNS);
-    if gas || text.any_phrase(GAS_PHRASES) {
-        return Some(Hazard::Gas);
-    }
+    hazards(text).next()
+}
+
+/// Every 911-list entry the folded message names, in [`HAZARD_TESTS`] order (INT-002, D-7414).
+fn hazards(text: &Folded) -> impl Iterator<Item = Hazard> + '_ {
+    HAZARD_TESTS
+        .iter()
+        .filter(move |(_, test)| test(text))
+        .map(|(entry, _)| *entry)
+}
+
+/// A downed or sparking power line, not one of the [`NOT_POWER_LINE`] phrases (INT-002).
+fn power_line(text: &Folded) -> bool {
+    Folded::new(&text.without(NOT_POWER_LINE)).any_phrase(POWER_LINE)
+}
+
+/// A gas word with a sign anywhere in the message, or a gas phrase (INT-002, D-4777).
+fn gas(text: &Folded) -> bool {
+    (text.any_word(GAS_WORDS) && text.any_stem(GAS_SIGNS)) || text.any_phrase(GAS_PHRASES)
+}
+
+/// An electric part with a burning, spark or smoke word, no spark plug counted (INT-002, D-982).
+fn electrical(text: &Folded) -> bool {
     let wiring = Folded::new(&text.without(NOT_ELECTRIC));
     let damaged = wiring.any_word(BURNING) || wiring.smoke_or(ELECTRIC_STEMS);
-    if wiring.any_stem(ELECTRIC_PARTS) && damaged {
-        return Some(Hazard::Electrical);
-    }
+    wiring.any_stem(ELECTRIC_PARTS) && damaged
+}
+
+/// A home alarm or detector going off, or loud with no chirp or beep (INT-002, INT-037, D-982).
+fn alarm_going_off(text: &Folded) -> bool {
     let alarms = Folded::new(&text.without(NOT_HOME_ALARM));
     let going_off = alarms.any_phrase(GOING_OFF)
         || (alarms.any_stem(&["loud"])
             && !alarms.any_stem(CHIRP_WORDS)
             && !alarms.any_stem(BEEP_WORDS));
-    if alarms.any_stem(ALARM_WORDS) && going_off {
-        return Some(Hazard::CoAlarm);
-    }
+    alarms.any_stem(ALARM_WORDS) && going_off
+}
+
+/// Smoke, fire, flames or something burning, the detectors and fire features aside (INT-002,
+/// D-982, D-4777).
+fn smoke_fire(text: &Folded) -> bool {
     let fire = Folded::new(&text.without(NOT_SMOKE));
     let burning = fire.any_word(&["fire", "fires"]) || fire.any_phrase(FIRE_PHRASES);
-    if burning || fire.smoke_or(FIRE_STEMS) || burning_smell(&fire) {
-        return Some(Hazard::SmokeFire);
-    }
-    None
+    burning || fire.smoke_or(FIRE_STEMS) || burning_smell(&fire)
 }
 
 /// Whether the folded message names something burning with no electric part (INT-002, D-4777):
@@ -782,27 +815,29 @@ const NOT_CALL: &[&str] = &["spark plug", "shock absorber"];
 /// The CO words a going-off alarm needs before it calls (CALL-022: never a bare alarm).
 const CO_WORDS: &[&str] = &["carbon monoxide", "monoxido", "smoke", "humo", "fire alarm"];
 
-/// CALL-022, D-384, D-1705: whether `words` may trigger the safety voice call. Only a 911-list
-/// match ([`check`] gives `Match`, so the INT-004 text and Casey's critical alert exist) may call,
-/// and then only for a gas phrase (INT-004), smoke, fire or electrical match, a CO, smoke or fire
-/// alarm or detector going off, or whole spark, burning, electrocution or electrical-shock words,
-/// English or Spanish; never a bare smell, odor, buzz, hot, alarm, flood, dizzy or heat-only
-/// message, and never a street name (D-165).
+/// CALL-022, D-384, D-1705, D-7414: whether `words` may trigger the safety voice call. Only a
+/// 911-list match ([`check`] gives `Match`, so the INT-004 text and Casey's critical alert exist)
+/// may call, and then for a gas phrase (INT-004), smoke, fire or electrical match, or a CO, smoke
+/// or fire alarm or detector going off, wherever it stands in the message (each entry is read on
+/// its own, so "the alarm is going off and the kitchen is on fire" calls); a match with none of
+/// those calls only with whole spark, burning, electrocution or electrical-shock words, English
+/// or Spanish. Never a bare smell, odor, buzz, hot, alarm, flood, dizzy or heat-only message, and
+/// never a street name (D-165).
 #[must_use]
 pub fn safety_call_trigger(words: &str) -> bool {
     let text = Folded::new(&strip_addresses(words));
-    let co = |t: &Folded| t.any_word(&["co"]) || t.any_phrase(CO_WORDS);
+    let co = text.any_word(&["co"]) || text.any_phrase(CO_WORDS);
+    let found: Vec<Hazard> = hazards(&text).collect();
+    let always = found.iter().any(|entry| match entry {
+        Hazard::Gas | Hazard::SmokeFire | Hazard::Electrical => true,
+        Hazard::CoAlarm => co,
+        Hazard::PowerLine => false,
+    });
     let own = Folded::new(&text.without(NOT_CALL));
     let shock =
         own.any_word(SHOCK_WORDS) && (own.any_stem(ELECTRIC_PARTS) || own.any_stem(ELECTRIC_WORDS));
-    match hazard(&text) {
-        Some(Hazard::Gas | Hazard::SmokeFire | Hazard::Electrical) => true,
-        Some(Hazard::CoAlarm) if co(&text) => true,
-        Some(Hazard::CoAlarm | Hazard::PowerLine) => {
-            shock || own.any_word(CALL_WORDS) || own.any_word(BURNING)
-        }
-        None => false,
-    }
+    let named = shock || own.any_word(CALL_WORDS) || own.any_word(BURNING);
+    always || (!found.is_empty() && named)
 }
 
 /// One safety voice call to ask `calls` for: IDs and the message's arrival time only (PRIV-002).

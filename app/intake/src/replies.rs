@@ -401,6 +401,17 @@ async fn stop_after(
     Ok(stopped)
 }
 
+/// INT-027, INT-038, D-3705, D-7414: whether her reply to the open name-and-address question is
+/// taken as her answer, so the route hands every later step `[removed]` for its scrubbed words
+/// (`server`'s `answer_words`) and the 911 screen skips it: raw text `raw` reads as an address
+/// ([`reads_as_address`]) and its scrubbed words `scrubbed` state no age under 18 (`age_stop`).
+/// A stated age keeps the words, so the INT-038 stop reads them ("I'm 15, 21 Sample Dr"); the
+/// age screen therefore reads the same verdict whether or not the reply is taken as her answer.
+#[must_use]
+pub fn hides_as_address(raw: &str, scrubbed: &str) -> bool {
+    reads_as_address(raw) && age_stop(scrubbed).is_none()
+}
+
 /// A clear text about closing goes to `answer_close` inside the reply's transaction (JOB-019 to
 /// JOB-023, INT-002, D-4051, D-4064). `Closing::Closed` and `Closing::Which` end the reply (the
 /// first item); on `Closing::Explained` its JOB-023 line (the second item) joins the reply's texts

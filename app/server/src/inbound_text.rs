@@ -24,7 +24,8 @@
 //! for a number that is not a linked business phone, `intake::api::receive_raw_reply` (TXT-031,
 //! INT-019, D-999) with the raw `Body` as a `SecretString` and the vault, so her answer to the open
 //! name-and-address question goes onto her own contact and is never 911-screened when
-//! `intake::api::reads_as_address` holds (INT-027, INT-002, D-146, D-165, D-3704, D-3705). A
+//! `intake::api::hides_as_address` holds: it reads as an address and states no age under 18
+//! (INT-027, INT-002, INT-038, D-146, D-165, D-3704, D-3705, D-7414). A
 //! business phone's text goes to no homeowner path: its opt-out also calls
 //! `businesses::api::phone_stopped`, and any other text for which `businesses::api::auto_reply_due`
 //! holds queues `business_auto_reply` (BIZ-017, BIZ-032, D-1715), except a text that is exactly
@@ -91,8 +92,8 @@ use askhava_intake::api::rules::{
 use askhava_intake::api::{
     Admission, Handled, IntakeError, LimitError, MAX_PICTURES, RawReply, Reply, SafetyCallAsk,
     TextIn, admit_new_request, answer_opted_out_pick, business_help, count_emergency_request,
-    enqueue_safety_call, list_ask, name_address_open, note_help, note_picture_text, on_opt_out,
-    open_request_jobs, pause_on_repeat_cancel, queue_picture_text, reads_as_address,
+    enqueue_safety_call, hides_as_address, list_ask, name_address_open, note_help,
+    note_picture_text, on_opt_out, open_request_jobs, pause_on_repeat_cancel, queue_picture_text,
     receive_raw_reply, restart_after_start,
 };
 use askhava_messaging::api::{
@@ -593,7 +594,7 @@ async fn handle(
     let (contact, relation) = sender(db, h.vault, from).await?;
     let raw_opt_out = detect_opt_out(fields.body);
     let (read, unread) = read(h, db, fields.body, (contact, relation)).await?;
-    let answer = address_answer(db, (contact, relation), fields.body).await?;
+    let answer = address_answer(db, (contact, relation), (fields.body, read.text.as_str())).await?;
     let words = answer_words(read.text.as_str(), answer);
     let emergency = matches!(check(words, answer), Check::Match(_));
     let msg = InboundText {
@@ -655,10 +656,16 @@ pub fn answer_words(scrubbed: &str, address_answer: bool) -> &str {
     if address_answer { REMOVED } else { scrubbed }
 }
 
-/// INT-002, INT-027, D-165, D-3704, D-3705: whether a homeowner's `raw` text answers her open
-/// name-and-address question (`reads_as_address`, D-3705), so the 911-list screen never reads it.
-async fn address_answer(db: &mut PgConnection, from: (Uuid, Relation), raw: &str) -> Step<bool> {
-    if from.1 != Relation::OpenRequest || !reads_as_address(raw) {
+/// INT-002, INT-027, INT-038, D-165, D-3704, D-3705, D-7414: whether a homeowner's `raw` text,
+/// read as `scrubbed`, answers her open name-and-address question (`hides_as_address`: it reads
+/// as an address and states no age under 18), so the 911-list screen never reads it and later
+/// steps get only [`REMOVED`]; a stated age keeps her words for the INT-038 stop.
+async fn address_answer(
+    db: &mut PgConnection,
+    from: (Uuid, Relation),
+    (raw, scrubbed): (&str, &str),
+) -> Step<bool> {
+    if from.1 != Relation::OpenRequest || !hides_as_address(raw, scrubbed) {
         return Ok(false);
     }
     name_address_open(db, from.0).await.map_err(intake_halt)

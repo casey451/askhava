@@ -3947,3 +3947,11 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## Safety screens now read every word (D-7414, D-7415, D-7416, December 18)
+
+- A safety voice call now goes when any danger in the message calls for one. Before, "the alarm is going off and the kitchen is on fire" placed no call, because only the first danger named was read (D-7414).
+- A young person who answers the name-and-address question with their age and street ("I'm 15, 21 Sample Dr") is now stopped by the under-18 screen. Before, the address step hid their words and their details were stored (D-7414).
+- In Spanish, "estoy en la secundaria por favor" is now read as a student, and is stopped. A parent who says "voy a la primaria, a recoger a mi hijo" is now read as running an errand, and is not stopped (D-7415).
+- Requests written with hyphens ("gas-line", "smoke-detector") and wall removals said in other ways ("knock down the wall", "the wall was removed") are now kept from handymen, as the rules already intended (D-7416).
+- Nothing changes in what you set up or decide.
