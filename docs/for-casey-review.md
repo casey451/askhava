@@ -4000,3 +4000,8 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - In Spanish, "estoy en la secundaria por favor" is now read as a student, and is stopped. A parent who says "voy a la primaria, a recoger a mi hijo" is now read as running an errand, and is not stopped (D-7415).
 - Requests written with hyphens ("gas-line", "smoke-detector") and wall removals said in other ways ("knock down the wall", "the wall was removed") are now kept from handymen, as the rules already intended (D-7416).
 - Nothing changes in what you set up or decide.
+## Texts, held emails and the Spanish Terms line (Hermes fixes, D-7417, D-7418, December 18)
+
+- A text that hit the carrier's rate limit before a real refusal lost retries: two rate limits and one refusal left one retry instead of three. Now only real refusals count, so every failed text still gets its three retries 10, 20 and 30 minutes later (D-7417).
+- When the email provider says the day's limit is used up, a business's welcome email (and its event, not-covered and help emails) now waits for the reset and goes then. Before, the background job gave up after a few tries, so a new business could miss its welcome and never start getting job cards (D-7418).
+- A homeowner who picks a quote on a Spanish page now has her acceptance stored in Spanish with the Spanish line she saw ("Al elegir, usted acepta los Términos"). Before, it was always stored as English. The Terms text itself is still the English version, as for a text pick (D-7418).

@@ -8,7 +8,8 @@
 //! critical safety alert also queues one `core.task` of [`OWNER_ALERT_CALL_KIND`] holding the alert
 //! ID only, for T484's automated call. [`ALERT_PUSH_KIND`] runs every minute: it emails each alert
 //! that pushes now and records its push (T487's safe-mode clock), then the 9 a.m. or 3 p.m. push
-//! when one is due. [`HOURLY_CHECKS_KIND`] runs `check_webhook_silence` (SEC-051) and
+//! when one is due; an alert email the provider holds (OPS-038) is not recorded and goes on a later
+//! run once the hold ends, and the run itself does not fail (D-7418). [`HOURLY_CHECKS_KIND`] runs `check_webhook_silence` (SEC-051) and
 //! [`check_email_use`] (OPS-004). With no sender (no provider or no alert address, dev and Ci only)
 //! both still run their checks and send nothing. The emails hold kind code names, record IDs and
 //! times only, never a homeowner detail (PRIV-006); the alert address is never logged.
@@ -16,7 +17,7 @@
 use std::sync::Arc;
 
 use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
+use askhava_core::api::{Clock, HandlerError, NewTask, Ran, Registry, TaskError, enqueue};
 use askhava_ops::api::{
     DaytimePush, EMAIL_LIMIT_ALERT, HEALTH_ALERT, PushAlert, Severity, alerts_to_push,
     daytime_push_due, raise_alert_once_a_day, record_daytime_push, record_push,
@@ -110,14 +111,15 @@ impl<E: EmailAdapter + Send + Sync> AlertEmailSender<E> {
         })
     }
 
-    /// Queues and sends one email to the alert address, keyed by `template` and `ids`.
+    /// Queues and sends one email to the alert address, keyed by `template` and `ids`;
+    /// [`Ran::WaitUntil`] while the provider holds it (D-7418).
     async fn send(
         &self,
         db: &mut PgConnection,
         (template, ids): (&str, &[Uuid]),
         (subject, lines): (&str, &[String]),
         now: Timestamp,
-    ) -> Result<(), EmailError> {
+    ) -> Result<Ran, EmailError> {
         let postal = (self.postal.0.as_str(), self.postal.1);
         let keys = (&self.secret, postal);
         let (row, _) = queue_account_email(
@@ -130,8 +132,8 @@ impl<E: EmailAdapter + Send + Sync> AlertEmailSender<E> {
         .await?;
         let to = EmailTo::Business(self.address.expose_secret());
         match send_email(db, (&self.secret, &self.provider, self.limit), row, to, now).await? {
-            EmailSent::Sent(_) | EmailSent::AlreadySent => Ok(()),
-            EmailSent::Waiting(_) => Err(EmailError::Provider),
+            EmailSent::Sent(_) | EmailSent::AlreadySent => Ok(Ran::Done),
+            EmailSent::Waiting(until) => Ok(Ran::WaitUntil(until)),
         }
     }
 }
@@ -231,7 +233,8 @@ pub async fn push_alerts<E: EmailAdapter + Send + Sync>(
     let (mut sent, mut failed) = (0, None);
     for alert in &due {
         match push_one(db, sender, alert, now).await {
-            Ok(()) => sent += 1,
+            Ok(true) => sent += 1,
+            Ok(false) => {}
             Err(e) => failed = failed.or(Some(e)),
         }
     }
@@ -239,13 +242,15 @@ pub async fn push_alerts<E: EmailAdapter + Send + Sync>(
 }
 
 /// OPS-035, D-3880: queues a critical alert's [`OWNER_ALERT_CALL_KIND`] task (alert ID only, once
-/// per alert by its dedupe key), then emails the alert and records its push (T487's clock).
+/// per alert by its dedupe key), then emails the alert and records its push (T487's clock); a held
+/// email records nothing, so a later run pushes it once the hold ends (D-7418); returns whether it
+/// was emailed.
 async fn push_one<E: EmailAdapter + Send + Sync>(
     db: &mut PgConnection,
     sender: &AlertEmailSender<E>,
     alert: &PushAlert,
     now: Timestamp,
-) -> Result<(), EmailError> {
+) -> Result<bool, EmailError> {
     if alert.severity == Severity::Critical.as_str() {
         let mut task = NewTask::new(OWNER_ALERT_CALL_KIND, json!({ "alert": alert.id }), now);
         task.dedupe_key = Some(format!("{OWNER_ALERT_CALL_KIND}:{}", alert.id));
@@ -258,21 +263,19 @@ async fn push_one<E: EmailAdapter + Send + Sync>(
         None
     };
     let (subject, lines) = alert_lines(alert, percent);
-    sender
-        .send(
-            db,
-            (ALERT_EMAIL_TEMPLATE, &[alert.id]),
-            (&subject, &lines),
-            now,
-        )
-        .await?;
+    let ids = (ALERT_EMAIL_TEMPLATE, &[alert.id][..]);
+    if let Ran::WaitUntil(_) = sender.send(db, ids, (&subject, &lines), now).await? {
+        return Ok(false);
+    }
     record_push(db, alert.id, now)
         .await
+        .map(|()| true)
         .map_err(|_| EmailError::Database)
 }
 
 /// OPS-032, D-277: emails the 9 a.m. or 3 p.m. push when one is due at `now` (none when nothing
-/// is open) and records the slot; returns whether one was sent.
+/// is open) and records the slot; returns whether one was sent. A held email records nothing, so
+/// the slot stays due (D-7418).
 ///
 /// # Errors
 ///
@@ -291,9 +294,10 @@ pub async fn push_daytime<E: EmailAdapter + Send + Sync>(
     let (subject, lines) = daytime_lines(&push);
     let slot = u64::try_from(push.slot.as_second()).unwrap_or_default();
     let ids = [Uuid::from_u64_pair(0, slot)];
-    sender
-        .send(db, (DAYTIME_EMAIL_TEMPLATE, &ids), (&subject, &lines), now)
-        .await?;
+    let ids = (DAYTIME_EMAIL_TEMPLATE, &ids[..]);
+    if let Ran::WaitUntil(_) = sender.send(db, ids, (&subject, &lines), now).await? {
+        return Ok(false);
+    }
     record_daytime_push(db, &push, now)
         .await
         .map_err(|_| EmailError::Database)?;

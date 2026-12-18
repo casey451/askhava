@@ -7,7 +7,9 @@
 //! and the handler runs outside it (R12). [`finish`], [`fail`] and [`renew`] are fenced by the
 //! lease owner and the claim's attempt number, so a worker whose lease expired and was reclaimed
 //! changes nothing. A failed task backs off ([`backoff`]) and is dead-lettered after
-//! `max_attempts`; a lease that expires on the last attempt is dead-lettered by [`reap_expired`],
+//! `max_attempts`; a handler that answers [`Ran::WaitUntil`] (what it needs is held until then, such
+//! as an email the provider holds to its daily reset) is put back to run at that instant with its
+//! attempt given back ([`wait`]), so a known wait never uses up its attempts (D-7418); a lease that expires on the last attempt is dead-lettered by [`reap_expired`],
 //! which the claim loop runs on every poll that claimed fewer tasks than it asked for and at least
 //! once a [`REAP_EVERY`] on the injected clock whatever was claimed, a full worker included (T778,
 //! D-5081 F35, D-5526), so a busy queue never hides such a task.
@@ -149,11 +151,45 @@ impl Lease {
     };
 }
 
+/// What a handler's run asks of the queue (JOB-006, D-7418). A handler that returns `()` is
+/// [`Ran::Done`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ran {
+    /// The task's work is done.
+    Done,
+    /// What the task needs is held until this instant (an email the provider holds to its daily
+    /// reset, OPS-038): run the task again then, its attempt given back, so it is not failed.
+    WaitUntil(Timestamp),
+}
+
+impl Ran {
+    /// Both runs' answer: the later wait of the two, or [`Ran::Done`] when neither waits.
+    #[must_use]
+    pub fn and(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::WaitUntil(a), Self::WaitUntil(b)) => Self::WaitUntil(a.max(b)),
+            (Self::WaitUntil(at), Self::Done) | (Self::Done, Self::WaitUntil(at)) => {
+                Self::WaitUntil(at)
+            }
+            (Self::Done, Self::Done) => Self::Done,
+        }
+    }
+}
+
+impl From<()> for Ran {
+    fn from((): ()) -> Self {
+        Self::Done
+    }
+}
+
 /// What became of a task after one run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     /// The handler succeeded and the task is done.
     Done,
+    /// The handler waits on something held; the task runs again at this instant, its attempt
+    /// given back (D-7418).
+    Waiting(Timestamp),
     /// The handler failed; the task runs again at this instant.
     Retry(Timestamp),
     /// The handler failed on the last attempt; the task is dead-lettered.
@@ -311,6 +347,39 @@ pub async fn fail(
     })
 }
 
+/// Puts a claimed task that answered [`Ran::WaitUntil`] back to run at `until` (at least
+/// [`backoff`]'s first wait after `now`, so a wait already over never spins), clearing the lease and
+/// giving back the attempt this claim took, so a known wait never dead-letters it (D-7418). Fenced
+/// like [`fail`].
+///
+/// # Errors
+///
+/// [`TaskError::LeaseLost`] when `owner` no longer holds this claim; [`TaskError::Db`] otherwise.
+pub async fn wait(
+    pool: &PgPool,
+    owner: WorkerId,
+    task: &Claimed,
+    now: Timestamp,
+    until: Timestamp,
+) -> Result<Outcome, TaskError> {
+    let run_at = until.max(later(now, BACKOFF_FIRST));
+    sqlx::query_scalar!(
+        "UPDATE core.task SET lease_owner = NULL, lease_until = NULL, run_at = $4, \
+           attempts = attempts - 1 \
+         WHERE id = $1 AND lease_owner = $2 AND attempts = $3 AND done_at IS NULL \
+           AND dead_at IS NULL RETURNING id",
+        task.id,
+        owner.0,
+        task.attempts,
+        run_at.to_sqlx() as _,
+    )
+    .fetch_optional(pool)
+    .await
+    .map_err(db_error)?
+    .ok_or(TaskError::LeaseLost)?;
+    Ok(Outcome::Waiting(run_at))
+}
+
 /// Gives back every lease `owner` holds, and the attempt each claim took, so a worker stopping on
 /// SIGTERM leaves its unfinished tasks due at once for the next worker (R14). Returns the count.
 ///
@@ -348,8 +417,8 @@ pub async fn reap_expired(pool: &PgPool, now: Timestamp) -> Result<u64, TaskErro
     Ok(done.rows_affected())
 }
 
-/// The future a handler returns.
-pub type HandlerFuture = Pin<Box<dyn Future<Output = Result<(), HandlerError>> + Send>>;
+/// The future a registered handler runs as: its result as a [`Ran`].
+pub type HandlerFuture = Pin<Box<dyn Future<Output = Result<Ran, HandlerError>> + Send>>;
 type Handler = Arc<dyn Fn(PgPool, Claimed) -> HandlerFuture + Send + Sync>;
 
 /// Which handler runs each task kind; built once by `register_handlers()` (D-481, D-491).
@@ -372,18 +441,23 @@ impl Registry {
     }
 
     /// Registers the handler for `kind`, replacing any earlier one. The handler must re-check the
-    /// current status first and do nothing if things moved on (JOB-006).
-    pub fn register<F, Fut>(&mut self, kind: &'static str, handler: F)
+    /// current status first and do nothing if things moved on (JOB-006). It answers `()` when
+    /// done, or a [`Ran`] when it may wait (D-7418).
+    pub fn register<F, Fut, R>(&mut self, kind: &'static str, handler: F)
     where
         F: Fn(PgPool, Claimed) -> Fut + Send + Sync + 'static,
-        Fut: Future<Output = Result<(), HandlerError>> + Send + 'static,
+        Fut: Future<Output = Result<R, HandlerError>> + Send + 'static,
+        R: Into<Ran>,
     {
-        let boxed: Handler = Arc::new(move |pool, task| Box::pin(handler(pool, task)));
+        let boxed: Handler = Arc::new(move |pool, task| {
+            let run = handler(pool, task);
+            Box::pin(async move { run.await.map(Into::into) })
+        });
         self.handlers.insert(kind, boxed);
     }
 
     /// Runs one claimed task to the end: its handler under the lease (renewed at half-life) and
-    /// the timeout, then the fenced [`finish`] or [`fail`] (JOB-006, D-491).
+    /// the timeout, then the fenced [`finish`], [`wait`] or [`fail`] (JOB-006, D-491, D-7418).
     ///
     /// # Errors
     ///
@@ -404,8 +478,9 @@ impl Registry {
             }
         };
         let outcome = match result {
-            Ok(()) if finish(pool, owner, &task, clock.now()).await? => Ok(Outcome::Done),
-            Ok(()) => Err(TaskError::LeaseLost),
+            Ok(Ran::Done) if finish(pool, owner, &task, clock.now()).await? => Ok(Outcome::Done),
+            Ok(Ran::Done) => Err(TaskError::LeaseLost),
+            Ok(Ran::WaitUntil(until)) => wait(pool, owner, &task, clock.now(), until).await,
             Err(e) => fail(pool, owner, &task, clock.now(), e.0).await,
         };
         tracing::info!(task = task.id, kind = task.kind, outcome = ?outcome, "task run");
@@ -422,7 +497,7 @@ async fn hold_lease(
     task: &Claimed,
     lease: Lease,
     work: HandlerFuture,
-) -> Result<(), HandlerError> {
+) -> Result<Ran, HandlerError> {
     let every = (lease.length / 2).unsigned_abs();
     let mut work = std::pin::pin!(tokio::time::timeout(lease.timeout, work));
     loop {

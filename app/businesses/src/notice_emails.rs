@@ -31,7 +31,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Claimed, HandlerError, arizona_time, brand};
+use askhava_core::api::{Claimed, HandlerError, Ran, arizona_time, brand};
 use askhava_messaging::api::{EmailError, EmailSent, EmailTo, queue_account_email, send_email};
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
@@ -261,29 +261,33 @@ fn ids(task: &Claimed, field: &str) -> Result<Vec<Uuid>, HandlerError> {
 /// its recipients once; a kind not in [`NOTICE_KINDS`] or a malformed payload is an error. Every
 /// recipient is tried even when an earlier one fails, and the first failure is returned after the
 /// loop, so a held or failed main address never keeps the backup from its email (D-7412, L-2839).
+/// While the provider holds one, the task waits until the latest hold ends (D-7418).
 ///
 /// # Errors
 /// [`NO_ACCOUNT_SENDER`] without a sender; a fixed sentence for a malformed payload, a missing
-/// address, name or digits, a held email or a failed read, store or send (the queue tries again).
+/// address, name or digits, or a failed read, store or send (the queue tries again).
 pub async fn run_notice_email<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     pool: PgPool,
     mailer: Option<Arc<AccountMailer<E, P>>>,
     task: Claimed,
-) -> Result<(), HandlerError> {
+) -> Result<Ran, HandlerError> {
     let business = id(&task, "business")?;
     let mailer = mailer.ok_or(HandlerError(NO_ACCOUNT_SENDER))?;
     let mut db = pool.acquire().await.map_err(|_| FAILED)?;
     let Some((addresses, named)) = addresses(&mut db, &mailer, &task, business).await? else {
-        return Ok(());
+        return Ok(Ran::Done);
     };
     let found = (addresses.as_slice(), named.as_ref());
     let rows = store(&pool, &mailer, &task, (business, found)).await?;
+    let mut ran = Ran::Done;
     let mut first_failure = Ok(());
     for (row, to) in rows {
-        let sent = send(&mut db, &mailer, row, &to).await;
-        first_failure = first_failure.and(sent);
+        match send(&mut db, &mailer, row, &to).await {
+            Ok(sent) => ran = ran.and(sent),
+            Err(e) => first_failure = first_failure.and(Err(e)),
+        }
     }
-    first_failure
+    first_failure.map(|()| ran)
 }
 
 /// A mailbox and its address, read before the transaction (D-4293).
@@ -797,23 +801,23 @@ async fn queue<E, P: NoticeParts>(
     Ok((row, new))
 }
 
-/// Sends stored email `row` to `to`; `Ok` once the provider took it now or earlier (SEC-018), or
-/// once the row is closed unsent for good (D-7412): refused now (`send_email` dropped it with its
-/// alert, D-4327), or found closed on a retry. Every row stored here is a business row, so one
-/// `send_email` neither claims nor finds sent or waiting ([`EmailError::RecipientKind`]) was
-/// dropped or expired before and is never sent, and a retry must not fail on it for ever.
+/// Sends stored email `row` to `to`; [`Ran::Done`] once the provider took it now or earlier
+/// (SEC-018), or once the row is closed unsent for good (D-7412): refused now (`send_email` dropped
+/// it with its alert, D-4327), or found closed on a retry ([`EmailError::RecipientKind`] on a
+/// business row means it was dropped or expired before). [`Ran::WaitUntil`] while the provider
+/// holds it (D-7418, L-2837).
 async fn send<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
     row: Uuid,
     to: &SecretString,
-) -> Result<(), HandlerError> {
+) -> Result<Ran, HandlerError> {
     let now = mailer.clock.now();
     let keys = (&mailer.secret, &mailer.provider, mailer.limit);
     match send_email(db, keys, row, EmailTo::Business(to.expose_secret()), now).await {
         Ok(EmailSent::Sent(_) | EmailSent::AlreadySent)
-        | Err(EmailError::Refused | EmailError::RecipientKind) => Ok(()),
-        Ok(EmailSent::Waiting(_)) => Err(HandlerError("business event email is held")),
+        | Err(EmailError::Refused | EmailError::RecipientKind) => Ok(Ran::Done),
+        Ok(EmailSent::Waiting(until)) => Ok(Ran::WaitUntil(until)),
         Err(_) => Err(FAILED),
     }
 }
