@@ -1,17 +1,18 @@
 # Ask Hava build status
 
-Updated 2026-12-18T21:19:03Z by runner 6441d05885a7 (actions).
+Updated 2026-12-18T21:19:54Z by runner 6441d05885a7 (actions).
 
-**Building: T299 in progress since 21:08Z; 895 of 1001 done; week 33% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 21:18Z; 895 of 1001 done; week 33% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 895 of 1001 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T299 claimed 21:08Z, lease until 00:15Z
+- **Lane:** idle since 21:18Z (no task in progress)
 - **Week:** 33% used, 128.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:16Z, 2 min before this update
+- **Last run:** 21:16Z, 3 min before this update
 - **Keeper:** last ran 20:15Z, next wake 01:55Z
 
 ## Needs attention
+- BLOCKED T299: plan gap reported: PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 branch (the cited doc comment moves to 883 because T299's reviewed changes add one line above it; T915's goal text at kit/tasks.json:64573 names :882 too). scripts/validate_tasks.py fails prehandin with only that error. kit/tasks.json is not owned by T299. ai_wiring passed 17/17. Fix: change T915's cite (and goal mention) from :882 to :883.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T299 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
@@ -21,7 +22,8 @@ Updated 2026-12-18T21:19:03Z by runner 6441d05885a7 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T299 | server and intake: the AI client built once per process and  | BLOCKED | 6 | 2 min | 18:24Z | PLAN GAP: branch does not continue WIP. kit/prompts/T299.md:9 (D-7307) says attempt 6 continues reviewer-approved WIP cl |
+| T299 | server and intake: the AI client built once per process and  | BLOCKED | 7 | 10 min | 21:18Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
+| T299 | server and intake: the AI client built once per process and  | BLOCKED | 6 | 2 min | 18:24Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -72,7 +74,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T299 (lease until 2026-12-19T00:15:45Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T299", "at": "2026-12-18T18:24:37Z", "cache_creation_input_tokens": 23747, "input_tokens": 4, "cache_read_input_tokens": 16917, "output_tokens": 1121}
+- {"task": "T299", "at": "2026-12-18T21:18:13Z", "cache_read_input_tokens": 492398, "output_tokens": 6587, "cache_creation_input_tokens": 53964, "input_tokens": 37}
