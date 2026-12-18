@@ -4019,3 +4019,7 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Before: if something failed part way through a business sign-up (for example the text phone was already used by another business), Laftly kept a half-made business with no owner, and each retry made another.
 - Now the whole sign-up (business, owner, phone, consent, review links and the email check) is saved together, so a failure keeps nothing and the person can simply try again.
 - Still open: a phone number another business already uses shows the general error page, not a message on the form saying so. That needs new wording in English and Spanish.
+## An emergency address that arrives early is not asked for again (D-7424, December 18)
+
+- On an emergency job, if a business was picked before the homeowner gave her street address, Laftly asks her for it. If her address text arrived in the few seconds before that question went out, she was asked again anyway and the business details waited until she answered a second time.
+- Now Laftly sees that the address is already in, releases the details, and sends no second question.

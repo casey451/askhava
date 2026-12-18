@@ -510,6 +510,46 @@ async fn td_int_39_the_address_arrives_and_the_paid_pick_releases_once(pool: PgP
     );
 }
 
+/// The texts queued for her so far (`messaging.outbox` rows), counted through `query_to_xml` as
+/// `business_signup_review_links.rs` counts: `server` names no other schema in a query macro
+/// (SEC-029).
+async fn texts_queued(pool: &PgPool) -> i64 {
+    let sql = "SELECT count(*) AS v FROM messaging.outbox";
+    let v = sqlx::query_scalar!(
+        r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
+        sql
+    )
+    .fetch_one(pool)
+    .await
+    .expect("outbox");
+    v.parse().expect("count value")
+}
+
+/// TD-INT-39, INT-029 (L-1585): her address arrives after the release waited but before the
+/// worker runs `picks.address_needed`; that run sees the address already on file, queues the
+/// pick's one `intake.address_in` event, and asks her nothing again.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_int_39_an_address_that_came_before_the_ask_again_releases(pool: PgPool) {
+    let (business, _, job, pick, contact, conversation) = picked(&pool).await;
+    charged(&pool, (business, job, pick)).await;
+    assert_eq!(deliver(&pool, pick).await, StatusCode::OK);
+    let needed = of_kind(&tasks(&pool).await, ADDRESS_NEEDED_KIND);
+    assert_eq!(needed.len(), 1, "the release waited");
+    assert_eq!(
+        take(&pool, conversation, now()).await,
+        Taken::Stored(contact)
+    );
+    let before = texts_queued(&pool).await;
+    let task = needed.into_iter().next().expect("task");
+    run_address_needed(pool.clone(), id_secret(), task)
+        .await
+        .expect("handled");
+    assert_eq!(texts_queued(&pool).await, before, "no second question");
+    let arrived = of_kind(&tasks(&pool).await, ADDRESS_IN_KIND);
+    assert_eq!(arrived.len(), 1, "the address-in event for the pick");
+    assert_eq!(arrived[0].payload, serde_json::json!({"pick": pick}));
+}
+
 /// TD-INT-39: the $0 path re-clears from the recorded decision, but a free pick that left free
 /// (a no-show) before the address arrived releases nothing.
 #[sqlx::test(migrator = "MIGRATOR")]
