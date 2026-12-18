@@ -13,7 +13,7 @@ use sqlx::types::Uuid;
 
 use crate::api::{
     ChatError, ChatIn, ChatSettings, Checked, CodeStep, chat_message, check_code, send_code,
-    start_chat,
+    send_code_pooled, start_chat,
 };
 use crate::rules::Settings;
 
@@ -109,4 +109,47 @@ async fn verify_gets_the_number_her_contact_was_found_by(mut db: Db) {
     let mut want = vec!["+19285550177".to_owned(); 6];
     want.extend(vec!["+19285550178".to_owned(); 2]);
     assert_eq!(code.told(), want);
+}
+
+/// A Verify step that takes a connection from the caller's own pool inside the send, as a second
+/// request would; refuses the send when it gets none.
+struct PoolStep(sqlx::PgPool);
+
+impl CodeStep for PoolStep {
+    async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
+        let held = self.0.acquire().await;
+        held.map(drop).map_err(|_| ChatError::CodeStep)
+    }
+
+    async fn check(&self, _number: &SecretString, code: &str) -> Result<bool, ChatError> {
+        Ok(code == RIGHT)
+    }
+}
+
+/// L-2461 (CON-025, AVAIL-01, D-2349, D-3041): the web chat's code send for a request holds no
+/// pooled connection while Verify sends, so on a pool of one connection the code goes.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_chat_code_send_holds_no_connection_across_verify(pool: sqlx::PgPool) {
+    let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
+    let key = SecretString::from("fake-session-key-pool".to_owned());
+    let mut db = pool.acquire().await.expect("db");
+    start_chat(&mut db, &key, None, at(0)).await.expect("start");
+    let first = ChatIn {
+        message_id: Uuid::from_u128(0x2461),
+        words: "my front door is sticking badly",
+        received_at: at(1),
+    };
+    let chat = chat_message(&mut db, &secret, &key, &first, Settings::default()).await;
+    chat.expect("message");
+    drop(db);
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("pool");
+    let number = SecretString::from("(928) 555-0179".to_owned());
+    let step = PoolStep(one.clone());
+    let sent = send_code_pooled(&one, (&vault(), &step), &key, &number, at(2)).await;
+    assert_eq!(sent, Ok(true));
 }

@@ -21,8 +21,8 @@ use askhava_messaging::api::alert_contact;
 use askhava_ops::api::alert_subject;
 use askhava_privacy::api::{Field, Purpose, Reader, Vault, read_contact};
 use secrecy::{ExposeSecret, SecretString};
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 use crate::models::CallsError;
 use crate::routing::xml_escape;
@@ -128,22 +128,25 @@ pub async fn place_owner_alert_call<V: VoiceAdapter>(
 
 /// OPS-028, PRIV-003, D-3890: the press's bridge: reads `contact`'s phone under
 /// `(Reader::Calls, Purpose::BridgeCall)`, then [`ring_owner`] for `(alert, press)` with the
-/// INT-004 `safety_words`. Call it outside a transaction (the vault read).
+/// INT-004 `safety_words`. The read takes a connection from `pool` and gives it back before the
+/// owner is rung, so a slow dial holds no pooled connection (D-2349, D-3041; L-1475).
 ///
 /// # Errors
 ///
 /// [`VoiceError::Calls`] when her phone cannot be read, else as [`ring_owner`].
 pub async fn bridge_owner<V: VoiceAdapter>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     vault: &Vault,
     dialer: &OwnerDialer<'_, V>,
     (alert, press, contact): (Uuid, Uuid, Uuid),
     safety_words: &str,
 ) -> Result<String, VoiceError> {
     let access = (Reader::Calls, Purpose::BridgeCall);
-    let details = read_contact(db, vault, access, contact, &[Field::Phone])
+    let mut db = pool.acquire().await.map_err(|_| CallsError::Database)?;
+    let details = read_contact(&mut db, vault, access, contact, &[Field::Phone])
         .await
         .map_err(|_| CallsError::Messaging)?;
+    drop(db);
     let her = details.phone.ok_or(CallsError::Messaging)?;
     let who = (dialer.owner_phone, dialer.from);
     let base = dialer.public_base;

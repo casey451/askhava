@@ -20,7 +20,7 @@ use askhava_ops::api::Actor;
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgPool};
 use subtle::ConstantTimeEq;
 
 use crate::consent::{ConsentError, request_welcome};
@@ -174,6 +174,84 @@ pub async fn send_code_seen(
     seen: RecordSeen<'_>,
     now: Timestamp,
 ) -> Result<Option<Step>, SignupError> {
+    let next = next_send(db, secret, business, seen, now).await?;
+    let NextSend::Send(send) = next else {
+        return Ok(None);
+    };
+    send.verify(verify).await?;
+    send.record(db, business).await
+}
+
+/// As [`send_code_seen`], taking a connection from `pool` for the steps before the send and
+/// another for recording it, so none is held while Verify sends (D-2349, D-3041; L-0054).
+///
+/// # Errors
+/// As [`send_code_seen`]; a connection that cannot be taken is [`SignupError::Businesses`].
+pub async fn send_code_pooled(
+    pool: &PgPool,
+    (verify, secret): (&impl VerifyAdapter, &SecretString),
+    business: Uuid,
+    seen: RecordSeen<'_>,
+    now: Timestamp,
+) -> Result<Option<Step>, SignupError> {
+    let take = || async { pool.acquire().await.map_err(|_| BusinessesError::Database) };
+    let next = next_send(&mut *take().await?, secret, business, seen, now).await?;
+    let NextSend::Send(send) = next else {
+        return Ok(None);
+    };
+    send.verify(verify).await?;
+    send.record(&mut *take().await?, business).await
+}
+
+/// What [`next_send`] found: nothing to send, or the step to send and record.
+enum NextSend<'a> {
+    /// After the last step, or no record contact at all.
+    Nothing,
+    /// The step to send.
+    Send(ChainSend<'a>),
+}
+
+/// One send of the chain: the step tried before, the step now, where it goes and its Verify key.
+struct ChainSend<'a> {
+    tried: Option<Step>,
+    step: Step,
+    to: Option<(&'a SecretString, CodeChannel)>,
+    key: IdempotencyKey,
+}
+
+impl ChainSend<'_> {
+    /// Verify's send, when the step has a text or email destination.
+    async fn verify(&self, verify: &impl VerifyAdapter) -> Result<(), SignupError> {
+        let Some((contact, channel)) = self.to else {
+            return Ok(());
+        };
+        let sent = verify
+            .send_code(&self.key, contact.expose_secret(), channel)
+            .await;
+        sent.map(drop).map_err(|_| SignupError::Verify)
+    }
+
+    /// Records the step sent, unless a newer send recorded one first.
+    async fn record(
+        &self,
+        db: &mut PgConnection,
+        business: Uuid,
+    ) -> Result<Option<Step>, SignupError> {
+        let tried = self.tried.map(Step::code);
+        let stored = models::set_step(db, business, tried, self.step.code()).await?;
+        Ok(stored.as_deref().and_then(Step::from_code))
+    }
+}
+
+/// [`send_code_seen`]'s database steps before the send: the waiting check, the step tried, the
+/// next step (flagging `NoRecordContact` when there is none at all) and its episode.
+async fn next_send<'a>(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    business: Uuid,
+    seen: RecordSeen<'a>,
+    now: Timestamp,
+) -> Result<NextSend<'a>, SignupError> {
     waiting(db, business).await?;
     let tried = models::signup_state(db, business).await?.step;
     let tried = tried.as_deref().and_then(Step::from_code);
@@ -181,7 +259,7 @@ pub async fn send_code_seen(
         if tried.is_none() {
             record_match(db, business, None, Some(Flag::NoRecordContact), now).await?;
         }
-        return Ok(None);
+        return Ok(NextSend::Nothing);
     };
     let record = seen.contacts;
     let to = match step {
@@ -195,21 +273,20 @@ pub async fn send_code_seen(
     let id = business.to_string();
     let dest = to.map(|(v, _)| dest_key(secret, &id, step, v));
     let attempt = episode(db, business, step, dest.as_deref()).await?;
-    if let Some((contact, Some(channel))) = to {
-        let n = attempt.to_string();
-        let parts: &[&str] = if attempt == 0 {
-            &[&id, step.code()]
-        } else {
-            &[&id, step.code(), &n]
-        };
-        let key = IdempotencyKey::derive(secret, SEND_ACTION, parts);
-        let sent = verify
-            .send_code(&key, contact.expose_secret(), channel)
-            .await;
-        sent.map_err(|_| SignupError::Verify)?;
-    }
-    let stored = models::set_step(db, business, tried.map(Step::code), step.code()).await?;
-    Ok(stored.as_deref().and_then(Step::from_code))
+    let n = attempt.to_string();
+    let parts: &[&str] = if attempt == 0 {
+        &[&id, step.code()]
+    } else {
+        &[&id, step.code(), &n]
+    };
+    let key = IdempotencyKey::derive(secret, SEND_ACTION, parts);
+    let to = to.and_then(|(contact, channel)| channel.map(|c| (contact, c)));
+    Ok(NextSend::Send(ChainSend {
+        tried,
+        step,
+        to,
+        key,
+    }))
 }
 
 fn dest_key(secret: &SecretString, id: &str, step: Step, to: &SecretString) -> String {

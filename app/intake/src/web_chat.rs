@@ -62,7 +62,7 @@ use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgPool};
 use thiserror::Error;
 
 use crate::conversation::{BUSINESS_SIGNUP_TEMPLATE, shows_business_intent};
@@ -1081,13 +1081,56 @@ pub async fn send_code<C: CodeStep>(
     number: &SecretString,
     now: Timestamp,
 ) -> Result<bool, ChatError> {
+    let claimed = claim_for_send(db, (vault, code), key, number, now).await?;
+    let Some((ids, number, idempotency)) = claimed else {
+        return Ok(false);
+    };
+    let sid = code.send_sid(&verify_to(&number), &idempotency).await?;
+    Ok(sent(db, ids, sid.as_deref(), now).await?)
+}
+
+/// As [`send_code`], for a request handler: the steps before Verify take a connection from `pool`
+/// and give it back, and recording the send takes another, so none is held while Verify sends
+/// (D-2349, D-3041; L-2461).
+///
+/// # Errors
+///
+/// As [`send_code`].
+pub async fn send_code_pooled<C: CodeStep>(
+    pool: &PgPool,
+    (vault, code): (&Vault, &C),
+    key: &SecretString,
+    number: &SecretString,
+    now: Timestamp,
+) -> Result<bool, ChatError> {
+    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    let claimed = claim_for_send(&mut db, (vault, code), key, number, now).await?;
+    drop(db);
+    let Some((ids, number, idempotency)) = claimed else {
+        return Ok(false);
+    };
+    let sid = code.send_sid(&verify_to(&number), &idempotency).await?;
+    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    Ok(sent(&mut db, ids, sid.as_deref(), now).await?)
+}
+
+/// [`send_code`]'s database steps before Verify, on one connection the caller gives back before
+/// the send (D-2349, D-3041; L-2461): the session, contact and generation claimed, her number and
+/// the send's idempotency label; `None` when nothing is to be sent.
+async fn claim_for_send<C: CodeStep>(
+    db: &mut PgConnection,
+    (vault, code): (&Vault, &C),
+    key: &SecretString,
+    number: &SecretString,
+    now: Timestamp,
+) -> Result<Option<((Uuid, i32, Uuid), UsPhone, String)>, ChatError> {
     let s = session(db, key).await?;
     if s.age_stopped {
-        return Ok(false);
+        return Ok(None);
     }
     require_web(db, code).await?;
     if s.conversation.is_some() {
-        return Ok(false);
+        return Ok(None);
     }
     let number = UsPhone::parse(number.expose_secret()).map_err(|_| ChatError::BadNumber)?;
     let contact = contact_of(db, vault, &number).await?;
@@ -1095,7 +1138,7 @@ pub async fn send_code<C: CodeStep>(
         return Err(ChatError::OptedOut);
     }
     let Some(generation) = claim_send(db, s.id, contact, now).await? else {
-        return Ok(false);
+        return Ok(None);
     };
     let idempotency = format!(
         "web-chat-{}-{generation}-{}",
@@ -1104,10 +1147,9 @@ pub async fn send_code<C: CodeStep>(
     );
     require_web(db, code).await?;
     if session(db, key).await?.age_stopped {
-        return Ok(false);
+        return Ok(None);
     }
-    let sid = code.send_sid(&verify_to(&number), &idempotency).await?;
-    Ok(sent(db, (s.id, generation, contact), sid.as_deref(), now).await?)
+    Ok(Some(((s.id, generation, contact), number, idempotency)))
 }
 
 /// SEC-055, D-6342: claims the session's challenge for `contact` before Verify is called, in a

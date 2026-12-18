@@ -89,8 +89,7 @@ async fn send(pool: &PgPool, v: &FakeVerify, (job, contact): (u128, u128), at: i
         contact: Uuid::from_u128(contact),
         to: &phone,
     };
-    let mut db = pool.acquire().await.expect("connection");
-    send_code(&mut db, (v, &secret()), &to, text(), (noon(at), THRESHOLD))
+    send_code(pool, (v, &secret()), &to, text(), (noon(at), THRESHOLD))
         .await
         .expect("send")
 }

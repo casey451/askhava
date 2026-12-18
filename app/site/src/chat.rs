@@ -47,10 +47,10 @@ use rand::TryRng;
 use rand::rngs::SysRng;
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
-use sqlx::PgPool;
 use sqlx::postgres::PgConnection;
 use sqlx::types::Uuid;
 use sqlx::types::uuid::Builder;
+use sqlx::{PgPool, Postgres, pool::PoolConnection};
 
 use crate::routes::banner_shown;
 
@@ -174,10 +174,10 @@ pub trait ChatKeys: Send + Sync + 'static {
     ) -> impl Future<Output = Result<WebTurn, ChatError>> + Send {
         async { Err(ChatError::UnknownSession) }
     }
-    /// T103's `send_code` for the session of `key`: whether a code went.
+    /// T103's `send_code` for the session of `key`, on `pool` (none held across Verify): whether a code went.
     fn send(
         &self,
-        db: &mut PgConnection,
+        pool: &PgPool,
         key: &SecretString,
         number: &SecretString,
         now: Timestamp,
@@ -661,7 +661,7 @@ async fn post<C: ChatKeys>(
         return response;
     }
     let (ask, notice) = match chat.pool.acquire().await {
-        Ok(mut db) => chat.turned(&mut db, &mut turn, &form, (id, ip)).await,
+        Ok(db) => chat.turned(db, &mut turn, &form, (id, ip)).await,
         Err(_) => (Ask::Message, Some(FAILED)),
     };
     let words = refill(&form, ask, notice);
@@ -924,7 +924,7 @@ impl<C: ChatKeys> Chat<C> {
     /// [`FAILED`].
     async fn turned(
         &self,
-        db: &mut PgConnection,
+        db: PoolConnection<Postgres>,
         turn: &mut Turn,
         form: &Posted,
         (id, ip): (Uuid, Option<IpAddr>),
@@ -941,14 +941,38 @@ impl<C: ChatKeys> Chat<C> {
         })
     }
 
-    /// CON-025, D-5989: refuse stale steps before a vault, Verify or intake write.
+    /// CON-025, D-5989: refuse stale steps before a vault, Verify or intake write. The number step
+    /// gives `db` back first: its code send takes connections as it needs them, so none is held
+    /// while Verify sends (D-2349, D-3041; L-2461).
     async fn dispatch(
         &self,
-        db: &mut PgConnection,
+        mut db: PoolConnection<Postgres>,
         turn: &mut Turn,
         form: &Posted,
         (id, ip): (Uuid, Option<IpAddr>),
     ) -> Step {
+        if let Some(done) = self.stale_step(&mut db, turn, form, id).await? {
+            return Ok(done);
+        }
+        match form.step.as_str() {
+            "number" => {
+                drop(db);
+                self.number(turn).await
+            }
+            "code" => self.code(&mut db, turn, (&form.code, &form.said), ip).await,
+            _ => self.message(&mut db, turn, id, &form.words).await,
+        }
+    }
+
+    /// [`Self::dispatch`]'s checks before any step: an opt-out message, or live texting with no open
+    /// web chat; `None` when the step goes on.
+    async fn stale_step(
+        &self,
+        db: &mut PgConnection,
+        turn: &mut Turn,
+        form: &Posted,
+        id: Uuid,
+    ) -> Result<Option<(Ask, Option<Notice>)>, ChatError> {
         if !matches!(form.step.as_str(), "number" | "code")
             && let Some(answer) = chat_opt_out(
                 db,
@@ -972,7 +996,7 @@ impl<C: ChatKeys> Chat<C> {
                 Some(keys) => keys.live_number(db).await?.is_some(),
                 None => false,
             };
-            return Ok((if live { Ask::Live } else { Ask::Message }, None));
+            return Ok(Some((if live { Ask::Live } else { Ask::Message }, None)));
         }
         if let Some(keys) = &self.keys
             && let Some(number) = keys.live_number(db).await?
@@ -983,13 +1007,9 @@ impl<C: ChatKeys> Chat<C> {
             if !matches!(form.step.as_str(), "number" | "code") {
                 self.live_message(db, turn, id, &form.words, number).await?;
             }
-            return Ok((Ask::Live, None));
+            return Ok(Some((Ask::Live, None)));
         }
-        match form.step.as_str() {
-            "number" => self.number(db, turn).await,
-            "code" => self.code(db, turn, (&form.code, &form.said), ip).await,
-            _ => self.message(db, turn, id, &form.words).await,
-        }
+        Ok(None)
     }
 
     /// INT-004, INT-038, TD-CON-36: screen only; do not retain pre-code words or open a session.
@@ -1166,13 +1186,16 @@ impl<C: ChatKeys> Chat<C> {
 
     /// CON-025, D-3744: the typed number gets a Verify code; without keys nothing is sent,
     /// stored or shown back.
-    async fn number(&self, db: &mut PgConnection, turn: &mut Turn) -> Step {
+    async fn number(&self, turn: &mut Turn) -> Step {
         let Some(keys) = self.keys.as_ref().filter(|keys| keys.has_codes()) else {
             turn.number.clear();
             return Ok((Ask::Number, Some(NO_CODES)));
         };
         let number = SecretString::from(turn.number.clone());
-        match keys.send(db, &turn.key(), &number, keys.now()).await {
+        match keys
+            .send(&self.pool, &turn.key(), &number, keys.now())
+            .await
+        {
             Ok(true) => Ok((Ask::Code, None)),
             Ok(false) => Ok((Ask::Message, None)),
             Err(ChatError::BadNumber) => Ok((Ask::Number, Some(BAD_NUMBER))),
@@ -1495,7 +1518,7 @@ mod tests {
         }
         async fn send(
             &self,
-            _: &mut PgConnection,
+            _: &PgPool,
             _: &SecretString,
             _: &SecretString,
             _: Timestamp,
