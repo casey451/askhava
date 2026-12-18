@@ -3981,3 +3981,9 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Now all of them share one list of negation words, "not sure" phrases and question marks. A reply that is unclear is never taken as SAFE or as Yes: the wait goes on, or the question is asked again. "Not sure" is saved as Not sure, never as No.
 - What it costs: a few replies that mean safe now keep the wait going, such as "No, we are safe" or "safe, not sure what to do next"; she is asked for SAFE again. We chose that because ending the wait by mistake would send cards before she is safe.
 - The beeping-alarm question still treats anything other than "keeps going off" as a chirp, as the spec says, so "not sure" there sends no 911 text; the text sent just before the question already tells her to get out and call 911 for a loud alarm. If you'd rather an unsure answer there got the 911 text, say so.
+## Refunds, disputes and releases after money comes back (D-7409, D-7410, December 18)
+
+- Fixed from the security review's money findings. When Stripe first says a refund went through but a second look says it failed or was canceled, Laftly now treats it as not refunded: it books nothing, retries the refund within the hour, and never tells the business "refunded in full". Before, it trusted the first answer.
+- A bank dispute that arrives before Laftly finished recording the charge is no longer quietly dropped. You get one alert, and Stripe keeps re-sending the dispute until it can be recorded.
+- A homeowner's details are never released to a business whose fee was already refunded or disputed, even if Stripe re-sends the original payment message later.
+- If a write after the money step fails, the result no longer hides that money moved: your refund press still says "refunded" (with an alert if its audit line could not be saved), and a business approving a card with its bank still gets the approval step.

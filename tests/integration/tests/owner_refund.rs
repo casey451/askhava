@@ -5,6 +5,9 @@
 //! row; a disputed charge's refund is blocked and sends nothing; the review step of pick P lists
 //! only P's disputes; an evidence press on P naming Q's dispute changes nothing and writes no audit
 //! row or countering fee; the press on P's own dispute records once with one audit row about P.
+//! When the owner audit row cannot be written after the refund went through, the press still
+//! answers the refund and one High alert tells Casey the row is missing; a later press writes it
+//! (L-0472).
 //! PostgreSQL through `#[sqlx::test]`, a fake Stripe, fake IDs only; no contact detail is seeded.
 
 use std::sync::Mutex;
@@ -14,9 +17,10 @@ use askhava_payments::api::{
     DisputeOpened, OwnerSubmission, RefundOutcome, StripeRefund, record_dispute,
 };
 use askhava_portals::api::{
-    CookieJar, EvidenceForm, OWNER_EVIDENCE_ACTION, OWNER_REFUND_ACTION, OwnerAuth, OwnerPrincipal,
-    OwnerToolError, ReviewNotice, SecondFactor, bootstrap_owner, owner_audit_log_page,
-    owner_dispute_evidence, owner_principal, owner_refund, owner_refund_page, owner_sign_in,
+    CookieJar, EvidenceForm, OWNER_EVIDENCE_ACTION, OWNER_REFUND_ACTION, OWNER_REFUND_AUDIT_ALERT,
+    OwnerAuth, OwnerPrincipal, OwnerToolError, ReviewNotice, SecondFactor, bootstrap_owner,
+    owner_audit_log_page, owner_dispute_evidence, owner_principal, owner_refund, owner_refund_page,
+    owner_sign_in,
 };
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
@@ -222,6 +226,76 @@ async fn td_fee_14_a_replayed_owner_refund_gives_one_refund(pool: PgPool) {
         .await
         .expect("page");
     assert!(page.contains("Refunded in full.") && !page.contains(REFUND_BUTTON));
+}
+
+/// Makes every owner refund audit insert fail, as a dropped connection or a full disk would.
+async fn break_refund_audit(pool: &PgPool) {
+    sqlx::query(
+        "CREATE FUNCTION public.fail_owner_refund_audit() RETURNS trigger LANGUAGE plpgsql AS
+           $$ BEGIN RAISE EXCEPTION 'test: audit write fails'; END $$",
+    )
+    .execute(pool)
+    .await
+    .expect("function");
+    sqlx::query(
+        "CREATE TRIGGER fail_owner_refund_audit BEFORE INSERT ON ops.audit_log FOR EACH ROW
+           WHEN (NEW.action = 'portals.owner_refund')
+           EXECUTE FUNCTION public.fail_owner_refund_audit()",
+    )
+    .execute(pool)
+    .await
+    .expect("trigger");
+}
+
+/// Open audit-missing alerts about `pick`.
+async fn audit_alerts(pool: &PgPool, pick: Uuid) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM ops.alert WHERE kind = $1 AND subject_id = $2
+            AND resolved_at IS NULL",
+    )
+    .bind(OWNER_REFUND_AUDIT_ALERT)
+    .bind(pick)
+    .fetch_one(pool)
+    .await
+    .expect("alerts")
+}
+
+/// (ledger refund rows, owner refund audit rows, open audit-missing alerts) about `pick`.
+async fn written(pool: &PgPool, pick: Uuid) -> (i64, i64, i64) {
+    let ledger = ledger_rows(pool, "refund").await;
+    let audit = owner_rows(pool, OWNER_REFUND_ACTION, pick).await;
+    (ledger, audit, audit_alerts(pool, pick).await)
+}
+
+/// L-0472 (SEC-006, FEE-026): a failed audit write after the refund went through answers the
+/// refund, with one alert; once the audit write works again a second press writes the row and
+/// refunds nothing more.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_lost_audit_row_never_hides_a_refund_that_went_through(pool: PgPool) {
+    let (pick, _) = charged(&pool, "A").await;
+    break_refund_audit(&pool).await;
+    let stripe = FakeStripe::default();
+    let mut db = pool.acquire().await.expect("db");
+    let jar = signed_in(&mut db).await;
+    let fresh = owner(&mut db, &jar, 10).await;
+    let pressed = owner_refund(&pool, (&stripe, &secret()), &fresh, pick, at(10)).await;
+    assert_eq!(
+        pressed,
+        Ok(RefundOutcome::Refunded("re_FakeT205".to_owned()))
+    );
+    assert_eq!(written(&pool, pick).await, (1, 0, 1));
+    sqlx::query("DROP TRIGGER fail_owner_refund_audit ON ops.audit_log")
+        .execute(&pool)
+        .await
+        .expect("drop");
+    let again = owner_refund(&pool, (&stripe, &secret()), &fresh, pick, at(20)).await;
+    assert_eq!(again, Ok(RefundOutcome::Unchanged));
+    assert_eq!(written(&pool, pick).await, (1, 1, 1));
+    assert_eq!(
+        stripe.sent.lock().expect("lock").len(),
+        1,
+        "one Stripe refund"
+    );
 }
 
 /// The session's second factor moved to `t` seconds, as a fresh step-up would.
