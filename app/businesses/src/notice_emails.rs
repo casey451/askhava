@@ -37,7 +37,7 @@ use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::account_emails::{AccountMailer, NO_ACCOUNT_SENDER};
 use crate::backup_address::{BACKUP_CHANGED_KIND, backup_changed_words};
@@ -275,7 +275,7 @@ pub async fn run_notice_email<E: EmailAdapter + Send + Sync, P: NoticeParts>(
         return Ok(());
     };
     let found = (addresses.as_slice(), named.as_ref());
-    let rows = store(&pool, &mailer, &task, (business, found)).await?;
+    let rows = store(&mut db, &mailer, &task, (business, found)).await?;
     for (row, to) in rows {
         send(&mut db, &mailer, row, &to).await?;
     }
@@ -349,17 +349,19 @@ fn on_file(addresses: &OnFile, mailbox: Uuid) -> Option<SecretString> {
         .map(|(_, a)| a.clone())
 }
 
-/// SEC-018, BIZ-033: plans `task`'s email and stores one row per recipient in one transaction,
-/// returning each row with its address. When every row was already stored (a retry or repeat),
-/// the transaction is rolled back, so whatever the words needed (the Approve link) is not kept.
+/// SEC-018, BIZ-033: plans `task`'s email and stores one row per recipient in one transaction on
+/// the task's own connection `db` (the addresses were read before it, D-4293), so a task never
+/// holds one connection while it waits for another (L-2829); returns each row with its address.
+/// When every row was already stored (a retry or repeat), the transaction is rolled back, so
+/// whatever the words needed (the Approve link) is not kept.
 async fn store<E, P: NoticeParts>(
-    pool: &PgPool,
+    db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
     task: &Claimed,
     (business, found): (Uuid, (&OnFile, Option<&Named>)),
 ) -> Result<Vec<(Uuid, SecretString)>, HandlerError> {
     let addresses = found.0;
-    let mut tx = pool.begin().await.map_err(|_| FAILED)?;
+    let mut tx = Connection::begin(&mut *db).await.map_err(|_| FAILED)?;
     let team = members(&mut tx, business).await.map_err(|_| FAILED)?;
     let Some(owner) = team.iter().find(|m| m.owner).copied() else {
         return Err(HandlerError("the business has no owner"));

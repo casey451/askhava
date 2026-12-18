@@ -17,10 +17,10 @@
 
 use std::net::{IpAddr, Ipv6Addr};
 
-use askhava_intake::api::{Admission, Key, Limit, LimitError, admit};
+use askhava_intake::api::{Admission, Key, Limit, LimitError, admit, admit_with};
 use jiff::Timestamp;
-use sqlx::PgPool;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 /// Sign-in link requests per client IP per hour (SEC-014, SEC-020).
 pub const LINKS_PER_IP: Limit = Limit::hourly("portals.signin_links_per_ip", 10);
@@ -87,6 +87,21 @@ pub async fn admit_sign_in_link(
     admit(pool, &with_business(ip, LINKS_PER_IP, business), now).await
 }
 
+/// [`admit_sign_in_link`] counted on the request's own connection `conn`, which the link request
+/// already holds for its lookups, so it never waits on a second (SEC-014, D-3041; L-0049).
+///
+/// # Errors
+///
+/// [`LimitError`]: refuse the request.
+pub async fn admit_sign_in_link_on(
+    conn: &mut PgConnection,
+    (ip, business): (IpAddr, Option<Uuid>),
+    now: Timestamp,
+) -> Result<Admission, LimitError> {
+    let business = business.map(|id| (LINKS_PER_BUSINESS, id));
+    admit_with(conn, &with_business(ip, LINKS_PER_IP, business), now).await
+}
+
 /// SEC-020: one code try (a pick code, a sign-in code or a data-request code) from `ip`, and for
 /// `business` on a business link; T272's per-link try cap still applies after it (D-1837).
 ///
@@ -100,6 +115,21 @@ pub async fn admit_code_try(
 ) -> Result<Admission, LimitError> {
     let business = business.map(|id| (CODE_TRIES_PER_BUSINESS, id));
     admit(pool, &with_business(ip, CODE_TRIES_PER_IP, business), now).await
+}
+
+/// [`admit_code_try`] counted on the caller's own connection `conn`, for a step that already
+/// holds one, so it never waits on a second (SEC-020, D-3041; L-0049).
+///
+/// # Errors
+///
+/// [`LimitError`]: refuse the try.
+pub async fn admit_code_try_on(
+    conn: &mut PgConnection,
+    (ip, business): (IpAddr, Option<Uuid>),
+    now: Timestamp,
+) -> Result<Admission, LimitError> {
+    let business = business.map(|id| (CODE_TRIES_PER_BUSINESS, id));
+    admit_with(conn, &with_business(ip, CODE_TRIES_PER_IP, business), now).await
 }
 
 /// The two counters an unknown number's code send spends in place of the per-number and global
