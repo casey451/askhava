@@ -3948,3 +3948,4 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
 - A new npm advisory on `semver` turned the nightly check red and would have failed every task's checks. A fixed version already existed, so the developer lint tools now lock semver 7.8.6 (D-7379). Nothing in the live app changes; nothing needs you.
+- T299 (the AI wiring task) stopped at its start because your doc cleanup moved two notes its saved work also edited. The overseer merged the cleanup into the saved work (notes only, no code), so the next try picks up the reviewed work instead of redoing about 6M tokens of it (D-7428). Nothing needs you.
