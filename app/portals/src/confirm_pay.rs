@@ -2087,12 +2087,8 @@ where
         attempt.now,
     );
     let paid = paid.await;
-    reconcile_ended_press(&route.hooks.pool, mine.pick, attempt.now).await?;
-    let outcome = match paid {
-        Ok(outcome) => outcome,
-        Err(ChargeError::Stripe) => ChargeOutcome::StripeDown,
-        Err(_) => return Err(()),
-    };
+    let reconciled = reconcile_twice(&route.hooks.pool, mine.pick, attempt.now).await;
+    let outcome = press_outcome(paid, reconciled)?;
     let kept = catching
         .secret
         .into_inner()
@@ -2103,6 +2099,35 @@ where
         .into_inner()
         .unwrap_or_else(PoisonError::into_inner);
     Ok((outcome, client, card))
+}
+
+/// FEE-020, FEE-021, PICK-044 (L-0252): what the press came to is Stripe's answer, decided first.
+/// The reconcile of a pick ended during the press runs after the money step
+/// ([`reconcile_twice`]); its failure is logged and never drops that answer, so a bank approval
+/// keeps its client secret and a success its reply. A success on a pick that ended is still
+/// settled when its verified event reaches `server`'s release sink, which finds the pick left and
+/// queues its one late-success refund (FEE-021, D-1547).
+fn press_outcome(
+    paid: Result<ChargeOutcome, ChargeError>,
+    reconciled: Result<(), ()>,
+) -> Result<ChargeOutcome, ()> {
+    let outcome = match paid {
+        Ok(outcome) => outcome,
+        Err(ChargeError::Stripe) => ChargeOutcome::StripeDown,
+        Err(_) => return Err(()),
+    };
+    if reconciled.is_err() {
+        tracing::warn!("confirm press answered; the ended-pick reconcile after it failed");
+    }
+    Ok(outcome)
+}
+
+/// [`reconcile_ended_press`], tried once more when it fails (L-0252).
+async fn reconcile_twice(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), ()> {
+    match reconcile_ended_press(pool, pick, at).await {
+        Err(()) => reconcile_ended_press(pool, pick, at).await,
+        done => done,
+    }
 }
 
 /// FEE-021, FEE-020, PICK-044: reconcile a pick ended during the Confirm press.
@@ -2332,6 +2357,27 @@ mod tests {
     use sqlx::types::Uuid;
 
     use super::*;
+
+    /// L-0252: Stripe's answer is the press's outcome even when the reconcile of a pick ended
+    /// during the press fails after it: a bank approval keeps its approve reply (and so its
+    /// client secret), a success stays a success; only Stripe's own failure answers change.
+    #[test]
+    fn a_failed_reconcile_never_drops_stripes_answer() {
+        let by = Some(Timestamp::from_second(1_794_700_000).expect("time"));
+        let answers = [
+            ChargeOutcome::NeedsApproval(by),
+            ChargeOutcome::Succeeded("pi_FakeL252".to_owned()),
+            ChargeOutcome::Declined(by),
+            ChargeOutcome::Pending,
+        ];
+        for answer in answers {
+            let kept = press_outcome(Ok(answer.clone()), Err(()));
+            assert_eq!(kept, Ok(answer));
+        }
+        let down = press_outcome(Err(ChargeError::Stripe), Err(()));
+        assert_eq!(down, Ok(ChargeOutcome::StripeDown));
+        assert_eq!(press_outcome(Err(ChargeError::Database), Ok(())), Err(()));
+    }
 
     fn facts(fee: Fee) -> ConfirmFacts {
         ConfirmFacts {

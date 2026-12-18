@@ -3947,3 +3947,10 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## Refunds, disputes and releases after money comes back (D-7409, D-7410, December 18)
+
+- Fixed from the security review's money findings. When Stripe first says a refund went through but a second look says it failed or was canceled, Laftly now treats it as not refunded: it books nothing, retries the refund within the hour, and never tells the business "refunded in full". Before, it trusted the first answer.
+- A bank dispute that arrives before Laftly finished recording the charge is no longer quietly dropped. You get one alert, and Stripe keeps re-sending the dispute until it can be recorded.
+- A homeowner's details are never released to a business whose fee was already refunded or disputed, even if Stripe re-sends the original payment message later.
+- If a write after the money step fails, the result no longer hides that money moved: your refund press still says "refunded" (with an alert if its audit line could not be saved), and a business approving a card with its bank still gets the approval step.

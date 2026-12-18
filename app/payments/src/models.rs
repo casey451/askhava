@@ -541,6 +541,11 @@ pub enum MoneyEventError {
     /// A dispute names a PaymentIntent no pick was charged through, or has a malformed field.
     #[error("the dispute does not match a charge")]
     UnknownCharge,
+    /// A dispute names the PaymentIntent of this pick, which has no FEE-042 evidence row yet:
+    /// nothing is recorded, the webhook alerts once and answers 500 so Stripe resends (D-2289,
+    /// D-7410).
+    #[error("the disputed charge is not recorded yet")]
+    NoEvidence(Uuid),
     /// Stripe refused the evidence or could not be reached; the task is run again.
     #[error("the Stripe request failed")]
     Stripe,

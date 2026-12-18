@@ -322,10 +322,13 @@ async fn finish(
     Ok(outcome)
 }
 
-/// D-2303: a `succeeded` answer whose amount is missing ([`RefundAmount::Missing`]) is re-read
-/// once with `fetch_refund`, outside any transaction (R11); the re-read replaces it only when it is
-/// still `succeeded` for the same PaymentIntent, else the answer stands (booked at the charge with
-/// the unconfirmed alert).
+/// D-2303, D-7409: a `succeeded` answer whose amount is missing ([`RefundAmount::Missing`]) is
+/// re-read once with `fetch_refund`, outside any transaction (R11). A re-read for the same
+/// PaymentIntent that is settled replaces it: still `succeeded` (booked by its amount), or
+/// `failed` or `canceled`, Stripe's present word that no money went back, which takes the failure
+/// path and is never booked as refunded (L-0741). A failed read, another PaymentIntent, or a
+/// re-read still `pending` or `requires_action` leaves the answer standing (booked at the charge
+/// with the unconfirmed alert).
 async fn reread_missing(
     stripe: &impl RefundStripe,
     answer: Result<Refund, AdapterError>,
@@ -336,12 +339,14 @@ async fn reread_missing(
     if refund.state != RefundState::Succeeded || !missing {
         return Ok(refund);
     }
+    let settled = |r: &Refund| {
+        matches!(
+            r.state,
+            RefundState::Succeeded | RefundState::Failed | RefundState::Canceled
+        )
+    };
     match stripe.fetch_refund(&refund.id).await {
-        Ok(read)
-            if read.state == RefundState::Succeeded && read.payment_intent == charged.intent =>
-        {
-            Ok(read)
-        }
+        Ok(read) if settled(&read) && read.payment_intent == charged.intent => Ok(read),
         _ => Ok(refund),
     }
 }
@@ -654,7 +659,8 @@ pub async fn refund_succeeded(
 /// FEE-026, FEE-028, FEE-053, D-2303, D-3018: whether `pick`'s succeeded refund may be announced
 /// as "refunded in full" (`picks`' `unreachable_refunded`). `false` only on positive evidence that
 /// it is not the whole charge in `usd`: the ledger holds its refund at another amount, or a re-read
-/// of its `re_…` reports another currency or another `usd` amount. `true` when there is no succeeded
+/// of its `re_…` reports another currency or another `usd` amount, or reports the refund in any
+/// state but `succeeded` (D-7409, L-0742). `true` when there is no succeeded
 /// refund, or the re-read reports no amount or no currency, or answers [`AdapterError::NotSent`]
 /// (the provided `read_refund`): a missing amount's notice goes (D-2303).
 ///
@@ -678,8 +684,8 @@ pub async fn refund_in_full(
     }
     match stripe.fetch_refund(&refund).await {
         Ok(read) => Ok(matches!(
-            read.amount_against(charged),
-            RefundAmount::Full | RefundAmount::Missing
+            read.succeeded_against(charged),
+            Some(RefundAmount::Full | RefundAmount::Missing)
         )),
         Err(AdapterError::NotSent) => Ok(true),
         Err(_) => Err(MoneyEventError::Stripe),

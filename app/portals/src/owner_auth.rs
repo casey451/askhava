@@ -184,6 +184,19 @@ impl OwnerPrincipal {
     }
 }
 
+#[cfg(test)]
+impl OwnerPrincipal {
+    /// A principal for owner `owner`'s session `session` whose second factor was given at
+    /// `factor_at`, for the crate's own tests of owner tools (no session row is read).
+    pub(crate) fn for_tests(owner: Uuid, session: Uuid, factor_at: Timestamp) -> Self {
+        Self {
+            owner,
+            session,
+            factor_at,
+        }
+    }
+}
+
 /// What the bootstrap hands Casey once: the first authenticator's secret and the recovery codes.
 /// Both are secrets: never logged, stored or shown again (SEC-007, SEC-044).
 #[derive(Debug)]

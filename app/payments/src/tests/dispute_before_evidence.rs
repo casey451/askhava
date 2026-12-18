@@ -1,0 +1,207 @@
+//! FEE-027, FEE-052, SEC-017 (D-2289, D-7410): a money event about a pick that holds the
+//! PaymentIntent but has no FEE-042 evidence row yet is never acknowledged and dropped. A
+//! `charge.dispute.created` then answers 500 with one High [`DISPUTE_EARLY_ALERT`] for the pick
+//! however often Stripe resends it, stores no dispute and no event row, and is recorded once its
+//! evidence row exists (L-0755); a dispute naming a PaymentIntent no pick holds still answers 200.
+//! The class guard runs every intent-keyed money event for such a pick through the real route.
+//!
+//! Signed fake Stripe events on PostgreSQL; Stripe itself is never asked. All IDs are fake.
+
+use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
+
+use askhava_adapters::api::{AdapterMode, StripePayments};
+use askhava_core::api::{ClientIpPolicy, ManualClock};
+use axum::body::Body;
+use axum::extract::ConnectInfo;
+use axum::http::{Request, StatusCode};
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
+use secrecy::SecretString;
+use serde_json::{Value, json};
+use sha2::Sha256;
+use sqlx::PgPool;
+use sqlx::types::Uuid;
+use tower::ServiceExt;
+
+use crate::api::{
+    DISPUTE_EARLY_ALERT, Releasable, ReleaseError, ReleaseSink, STRIPE_WEBHOOK_PATH, StripeAccount,
+    StripeWebhook, stripe_webhook_routes,
+};
+
+const NOW: i64 = 1_794_500_000;
+const SECRET: &str = "whsec_fake_l755_not_a_real_secret";
+const STAND_IN: [u8; 4] = [127, 0, 0, 1];
+const PICK: Uuid = Uuid::from_u128(0x755_0042);
+const INTENT: &str = "pi_FakeL755";
+
+/// A sink no event here may reach.
+struct NoRelease;
+
+impl ReleaseSink for NoRelease {
+    async fn release(&self, _: Releasable) -> Result<(), ReleaseError> {
+        panic!("nothing is released here")
+    }
+}
+
+type Hooks = Arc<StripeWebhook<StripePayments, NoRelease>>;
+
+fn hooks(pool: PgPool) -> Hooks {
+    let stripe = StripePayments::new("http://127.0.0.1:1", SecretString::from("sk_test_fake"))
+        .expect("a client");
+    let none: [(String, String); 0] = [];
+    Arc::new(StripeWebhook {
+        pool,
+        stripe,
+        secret: SecretString::from(SECRET),
+        account: StripeAccount {
+            live: false,
+            account: "acct_FakeL755".to_owned(),
+        },
+        mode: AdapterMode::StandIn,
+        stand_in_host: IpAddr::from(STAND_IN),
+        client_ip: ClientIpPolicy::from_pairs(none).expect("policy"),
+        clock: Arc::new(ManualClock::new(Timestamp::from_second(NOW).expect("t"))),
+        sink: NoRelease,
+    })
+}
+
+/// Sends event `id` of `kind` about `object`, signed with the endpoint's secret.
+async fn send(hooks: &Hooks, id: &str, kind: &str, object: Value) -> StatusCode {
+    let body = json!({"id": id, "type": kind, "livemode": false, "data": {"object": object}});
+    let body = body.to_string();
+    let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(SECRET.as_bytes()).expect("key");
+    mac.update(format!("{NOW}.{body}").as_bytes());
+    let sig: String = mac
+        .finalize()
+        .into_bytes()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let mut request = Request::post(STRIPE_WEBHOOK_PATH)
+        .header("stripe-signature", format!("t={NOW},v1={sig}"))
+        .body(Body::from(body))
+        .expect("request");
+    let peer = SocketAddr::from((STAND_IN, 443));
+    request.extensions_mut().insert(ConnectInfo(peer));
+    let reply = stripe_webhook_routes(hooks.clone()).oneshot(request).await;
+    reply.expect("answer").status()
+}
+
+fn dispute_object(intent: &str) -> Value {
+    json!({"id": "dp_FakeL755", "object": "dispute", "amount": 7500, "payment_intent": intent,
+        "evidence_details": {"due_by": NOW + 7 * 86_400}})
+}
+
+/// The pick's PaymentIntent of $75, with no attempt or evidence row yet.
+async fn opened(pool: &PgPool) {
+    sqlx::query(
+        "INSERT INTO payments.pick_intent (pick_id, business_id, job_id, amount_cents,
+           stripe_intent_id, emergency, created_at) VALUES ($1, $1, $1, 7500, $2, false, now())",
+    )
+    .bind(PICK)
+    .bind(INTENT)
+    .execute(pool)
+    .await
+    .expect("intent");
+}
+
+/// The pick's success stored at last: its succeeded attempt and evidence row.
+async fn evidenced(pool: &PgPool) {
+    sqlx::query(
+        "INSERT INTO payments.charge_attempt (pick_id, try_no, press_id, status, started_at,
+           decided_at) VALUES ($1, 1, $1, 'succeeded', now(), now())",
+    )
+    .bind(PICK)
+    .execute(pool)
+    .await
+    .expect("attempt");
+    sqlx::query(
+        "INSERT INTO payments.charge_evidence (pick_id, business_id, job_id, press_id, try_no,
+           idempotency_label, stripe_customer_id, stripe_intent_id, amount_cents, pressed_at,
+           charged_at) VALUES ($1, $1, $1, $1, 1, 'pick-' || $1::text || '-try1', 'cus_FakeL755',
+           $2, 7500, now(), now())",
+    )
+    .bind(PICK)
+    .bind(INTENT)
+    .execute(pool)
+    .await
+    .expect("evidence");
+}
+
+/// (disputes stored, Stripe event rows, open early-dispute alerts on the pick).
+async fn stored(pool: &PgPool) -> (i64, i64, i64) {
+    sqlx::query_as(
+        "SELECT (SELECT count(*) FROM payments.dispute),
+                (SELECT count(*) FROM payments.webhook_event),
+                (SELECT count(*) FROM ops.alert WHERE kind = $1 AND subject_id = $2)",
+    )
+    .bind(DISPUTE_EARLY_ALERT)
+    .bind(PICK)
+    .fetch_one(pool)
+    .await
+    .expect("state")
+}
+
+/// L-0755: a dispute before its pick's evidence row answers 500 with one alert however often it is
+/// resent, then is recorded once when resent after the row exists.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_dispute_before_its_evidence_is_resent_not_dropped(pool: PgPool) {
+    opened(&pool).await;
+    let hooks = hooks(pool.clone());
+    let created = "charge.dispute.created";
+    for _ in 0..2 {
+        let status = send(&hooks, "evt_FakeL755", created, dispute_object(INTENT)).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(stored(&pool).await, (0, 0, 1));
+    }
+    evidenced(&pool).await;
+    let status = send(&hooks, "evt_FakeL755", created, dispute_object(INTENT)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(stored(&pool).await, (1, 1, 1));
+}
+
+/// Control (D-1543): a dispute naming a PaymentIntent no pick holds changes nothing and is
+/// acknowledged.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_dispute_on_a_charge_no_pick_made_is_acknowledged(pool: PgPool) {
+    let hooks = hooks(pool.clone());
+    let object = dispute_object("pi_FakeNoPick");
+    let status = send(&hooks, "evt_FakeL755b", "charge.dispute.created", object).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(stored(&pool).await, (0, 0, 0));
+}
+
+/// Class guard (D-2289): every money event that names the pick's PaymentIntent, or its dispute,
+/// before the pick's evidence row answers 500 and commits no event row.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn every_money_event_before_the_evidence_row_is_resent(pool: PgPool) {
+    opened(&pool).await;
+    let hooks = hooks(pool.clone());
+    let events = [
+        (
+            "evt_FakeL755c",
+            "charge.dispute.created",
+            dispute_object(INTENT),
+        ),
+        (
+            "evt_FakeL755d",
+            "radar.early_fraud_warning.created",
+            json!({"id": "issfr_FakeL755", "payment_intent": INTENT}),
+        ),
+        (
+            "evt_FakeL755e",
+            "charge.dispute.closed",
+            json!({"id": "dp_FakeL755", "status": "won"}),
+        ),
+    ];
+    for (id, kind, object) in events {
+        let status = send(&hooks, id, kind, object).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{kind}");
+    }
+    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM payments.webhook_event")
+        .fetch_one(&pool)
+        .await
+        .expect("rows");
+    assert_eq!(rows, 0);
+}

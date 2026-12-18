@@ -49,6 +49,10 @@ pub const DISPUTE_OPENED_KIND: &str = "picks.dispute_opened";
 pub const DISPUTE_ACTION: &str = "payments.dispute_opened";
 /// The idempotency action the evidence submission's Stripe key is derived under (SEC-018).
 pub const EVIDENCE_ACTION: &str = "payments.dispute_evidence";
+/// FEE-027, D-2289, D-7410: the High alert kind of a `charge.dispute.created` whose PaymentIntent a
+/// pick holds before that pick's FEE-042 evidence row exists; one open per pick (subject
+/// `payments.pick_intent`), raised while the route answers 500 so Stripe resends.
+pub const DISPUTE_EARLY_ALERT: &str = "payments.dispute_before_evidence";
 const DISPUTE_SUBJECT: &str = "payments.dispute";
 
 /// Submitting a dispute's evidence to Stripe (`POST /v1/disputes/{id}` with `submit=true`).
@@ -81,9 +85,14 @@ fn vendor_id(id: &str, prefixes: &[&str]) -> bool {
 /// and writes nothing. From then on the charge's refunds are blocked (FEE-026): the insert holds
 /// the pick's `pick_intent` row lock, as a refund claim does, so the two never interleave.
 ///
+/// A dispute on a PaymentIntent a pick holds whose FEE-042 evidence row is not stored yet (the
+/// success booking never finished) records nothing and is [`MoneyEventError::NoEvidence`], so the
+/// route alerts and Stripe resends, never dropped (D-2289, D-7410, L-0755).
+///
 /// # Errors
 /// [`MoneyEventError::UnknownCharge`] for a malformed ID, an amount of 0 or less, or a
-/// PaymentIntent no pick was charged through; else `Ledger` or `Database`.
+/// PaymentIntent no pick holds; [`MoneyEventError::NoEvidence`] for one a pick holds with no
+/// evidence row yet; else `Ledger` or `Database`.
 pub async fn record_dispute(
     pool: &PgPool,
     opened: &DisputeOpened<'_>,
@@ -95,20 +104,12 @@ pub async fn record_dispute(
         return Err(MoneyEventError::UnknownCharge);
     }
     let mut tx = db(pool.begin().await)?;
-    let charge = db(sqlx::query!(
-        "SELECT e.pick_id, e.business_id, e.job_id
-           FROM payments.charge_evidence e JOIN payments.pick_intent p ON p.pick_id = e.pick_id
-          WHERE e.stripe_intent_id = $1 FOR UPDATE OF p",
-        opened.payment_intent,
-    )
-    .fetch_optional(&mut *tx)
-    .await)?
-    .ok_or(MoneyEventError::UnknownCharge)?;
+    let (pick, business, job) = disputed_charge(&mut tx, opened.payment_intent).await?;
     let inserted = db(sqlx::query_scalar!(
         "INSERT INTO payments.dispute (stripe_dispute_id, pick_id, amount_cents, due_at, opened_at)
          VALUES ($1, $2, $3, $4, $5) ON CONFLICT (stripe_dispute_id) DO NOTHING RETURNING id",
         opened.dispute,
-        charge.pick_id,
+        pick,
         opened.amount_cents,
         opened.due_at.to_sqlx() as _,
         now.to_sqlx() as _,
@@ -121,20 +122,58 @@ pub async fn record_dispute(
     let key = format!("dispute.{}", opened.dispute);
     let entry = LedgerEntry::new(NewEntry {
         kind: EntryKind::Dispute,
-        business: Some(charge.business_id),
-        job: Some(charge.job_id),
+        business: Some(business),
+        job: Some(job),
         amount_cents: opened.amount_cents + DISPUTE_FEE_CENTS,
         stripe_id: Some(opened.dispute),
         idempotency_key: &key,
     })?;
     ledger_append(&mut tx, &entry).await?;
     announce(&mut tx, id).await?;
-    let judge = (id, opened.dispute, charge.pick_id);
+    let judge = (id, opened.dispute, pick);
     queue_opened(&mut tx, judge, now, "").await?;
     queue_opened(&mut tx, judge, opened.due_at - SUBMIT_BEFORE, ".due").await?;
     queue_submit(&mut tx, id, opened.due_at - SUBMIT_BEFORE, "").await?;
     db(tx.commit().await)?;
     Ok(true)
+}
+
+/// The pick, business and job of the charge made through `intent`, from its FEE-042 evidence row,
+/// with the pick's `pick_intent` row locked `FOR UPDATE` (as a refund claim takes it, FEE-026); no
+/// evidence row is [`not_recorded`]'s error.
+async fn disputed_charge(
+    conn: &mut PgConnection,
+    intent: &str,
+) -> Result<(Uuid, Uuid, Uuid), MoneyEventError> {
+    let charge = db(sqlx::query!(
+        "SELECT e.pick_id, e.business_id, e.job_id
+           FROM payments.charge_evidence e JOIN payments.pick_intent p ON p.pick_id = e.pick_id
+          WHERE e.stripe_intent_id = $1 FOR UPDATE OF p",
+        intent,
+    )
+    .fetch_optional(&mut *conn)
+    .await)?;
+    match charge {
+        Some(c) => Ok((c.pick_id, c.business_id, c.job_id)),
+        None => Err(not_recorded(conn, intent).await),
+    }
+}
+
+/// Why a dispute on `intent` matched no evidence row: [`MoneyEventError::NoEvidence`] when a pick
+/// holds the PaymentIntent (its evidence is not stored yet), else
+/// [`MoneyEventError::UnknownCharge`]; a failed read is `Database` (D-2289, D-7410).
+async fn not_recorded(conn: &mut PgConnection, intent: &str) -> MoneyEventError {
+    let held = sqlx::query_scalar!(
+        "SELECT pick_id FROM payments.pick_intent WHERE stripe_intent_id = $1",
+        intent,
+    )
+    .fetch_optional(conn)
+    .await;
+    match held {
+        Ok(Some(pick)) => MoneyEventError::NoEvidence(pick),
+        Ok(None) => MoneyEventError::UnknownCharge,
+        Err(_) => MoneyEventError::Database,
+    }
 }
 
 /// PICK-022, PRIV-005, FEE-050, D-6194 V04 (T925): in the caller's transaction, share-locks pick
