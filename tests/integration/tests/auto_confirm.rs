@@ -674,3 +674,81 @@ async fn td_sec_17_ticking_needs_a_fresh_code(pool: PgPool) {
     let gone = auto_confirm_of(&mut db, (w.job, w.who.business), None).await;
     assert_eq!(gone, Ok(None));
 }
+
+/// [`FakeStripe`] whose intent opening saves a new card for `business` on another connection,
+/// before it answers: the card changes while the charge is under way.
+struct CardSwapStripe {
+    inner: FakeStripe,
+    swap: (PgPool, Uuid),
+}
+
+impl PaymentsAdapter for CardSwapStripe {
+    async fn create_customer(
+        &self,
+        key: &IdempotencyKey,
+        id: &str,
+    ) -> Result<String, AdapterError> {
+        self.inner.create_customer(key, id).await
+    }
+
+    async fn create_payment_intent(&self, key: &IdempotencyKey, charge: Charge<'_>) -> Answer {
+        self.inner.create_payment_intent(key, charge).await
+    }
+
+    async fn fetch_payment_intent(&self, intent: &str) -> Answer {
+        self.inner.fetch_payment_intent(intent).await
+    }
+
+    async fn create_refund(&self, key: &IdempotencyKey, id: &str) -> Result<String, AdapterError> {
+        self.inner.create_refund(key, id).await
+    }
+}
+
+impl IntentStripe for CardSwapStripe {
+    async fn create_intent(
+        &self,
+        key: &IdempotencyKey,
+        customer: &str,
+        cents: u32,
+        pick: &str,
+    ) -> Result<String, AdapterError> {
+        let (pool, business) = &self.swap;
+        let mut db = pool.acquire().await.expect("second connection");
+        save(&mut db, *business, "pm_FakeT209New", at(55)).await;
+        self.inner.create_intent(key, customer, cents, pick).await
+    }
+
+    async fn confirm_intent(&self, key: &IdempotencyKey, intent: &str, pm: &str) -> Answer {
+        self.inner.confirm_intent(key, intent, pm).await
+    }
+}
+
+impl OffSessionStripe for CardSwapStripe {
+    async fn confirm_off_session(&self, key: &IdempotencyKey, intent: &str, pm: &str) -> Answer {
+        self.inner.confirm_off_session(key, intent, pm).await
+    }
+}
+
+/// TD-FEE-31 (PICK-056, Hermes L-0678): a card saved while the off-session charge opens Stripe's
+/// intent is seen by the attempt: nothing is confirmed, the tick is void and the business is told.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_fee_31_a_card_change_during_the_charge_charges_nothing(pool: PgPool) {
+    let w = world(pool).await;
+    file_answer(&w.pool, true, at(4)).await;
+    w.tick(w.who.member, FEE, CARD).await;
+    let stripe = CardSwapStripe {
+        inner: FakeStripe::new(succeeded),
+        swap: (w.pool.clone(), w.who.business),
+    };
+    let key = secret();
+    let run = (w.pick, PickProof::PageCode, false);
+    let done = auto_confirm(&w.pool, &stripe, &key, run, at(60)).await;
+    let done = done.expect("auto-confirm");
+    assert_eq!(done, AutoConfirmed::Voided(Void::CardChanged));
+    let calls = stripe.inner.calls();
+    assert!(
+        !calls.iter().any(|c| c.starts_with("off_session")),
+        "calls: {calls:?}"
+    );
+    assert_eq!(w.void_notices().await, 1, "the business is told");
+}
