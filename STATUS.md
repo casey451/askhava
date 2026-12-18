@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-18T19:24:07Z by runner e98ab0b1c9b4 (actions).
+Updated 2026-12-18T19:24:18Z by runner e98ab0b1c9b4 (actions).
 
 **Idle since 18:24Z; 895 of 999 done; week 33% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-18T19:24:07Z by runner e98ab0b1c9b4 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 18:24Z (no task in progress)
 - **Week:** 33% used, 142.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:23Z, 0 min before this update
-- **Keeper:** last ran 18:47Z, next wake 00:27Z
+- **Last run:** 19:24Z, 0 min before this update
+- **Keeper:** last ran 19:23Z, next wake 01:03Z
 
 ## Needs attention
 - BLOCKED T299: plan gap reported: PLAN GAP: branch does not continue WIP. kit/prompts/T299.md:9 (D-7307) says attempt 6 continues reviewer-approved WIP claude/wip/T299-a5 (b9700e6) and to stop if branch_note does not say so. Handoff has continued_from empty, branch_note says the branch was made from latest main (88de336aea); local task branch == main, origin/claude/wip/T299-a5 == b9700e6. Confirmed by a read-only check agent.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T299 --plan-fix D-### --reason "..."` (D-2859)
