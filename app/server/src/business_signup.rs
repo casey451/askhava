@@ -89,7 +89,7 @@ use askhava_businesses::api::{
 use askhava_businesses::api::{
     ConsentChannel, ContactKind, Flag, MaskedContact, NameRefusal, RecordFound, SignUpForm,
     SignupError, SignupRecord, SignupSettings, Step, business as stored_business, check_code,
-    next_step, number_is_old, record_match, save_business_name, screen_names, send_code_seen,
+    next_step, number_is_old, record_match, save_business_name, screen_names, send_code_pooled,
     signup_progress, signup_record, stored_category_list, stored_enabled, waiting_on_record,
     waitlisted,
 };
@@ -142,7 +142,7 @@ use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
 
 use super::business_contacts::ContactDirectory;
 use super::business_portal::business_texting_on;
@@ -1037,7 +1037,7 @@ async fn step_post(form: Arc<Form>, request: Request, ask: Ask) -> Response {
     let posted = Posted(&fields);
     let asked = form.switched(&mut db, posted.asked()).await;
     let typed = (posted.get("code"), asked);
-    form.step(&mut db, (business, ask), typed, now).await
+    form.step(db, (business, ask), typed, now).await
 }
 
 impl Form {
@@ -1052,11 +1052,12 @@ impl Form {
     /// the stored state's screen and changes nothing.
     async fn step(
         &self,
-        db: &mut PgConnection,
+        mut conn: PoolConnection<Postgres>,
         (business, ask): (Uuid, Ask),
         (code, csrf): (&str, Asked<'_>),
         now: Timestamp,
     ) -> Response {
+        let db = &mut *conn;
         match stored_business(db, business).await {
             Ok(b) if b.status.takes_identity_code() => {}
             Ok(_) => return not_now("status"),
@@ -1083,7 +1084,8 @@ impl Form {
         match (ask, at, next_step(found.contacts(), at)) {
             (Ask::Send, _, Some(Step::Text | Step::Email))
             | (Ask::Letter, _, Some(Step::Letter)) => {
-                self.send(db, (business, at), here, now).await
+                drop(conn);
+                self.send((business, at), here, now).await
             }
             (Ask::Send, _, Some(Step::Letter)) => self.screen(here, Some(Step::Letter), None),
             (Ask::Old, ..) => {
@@ -1096,17 +1098,15 @@ impl Form {
         }
     }
 
-    /// BIZ-002, TXT-038, D-1756: the chain's next code to the record contact (a letter step is
-    /// recorded for the mailing), then the code screen for the step sent.
+    /// BIZ-002, TXT-038, D-1756: the chain's next code (a letter step is recorded), then its screen.
     async fn send(
         &self,
-        db: &mut PgConnection,
         (business, at): (Uuid, Option<Step>),
         (found, csrf): (&RecordFound, Asked<'_>),
         now: Timestamp,
     ) -> Response {
         let keys = (&self.start.verify, &self.start.id_secret);
-        match send_code_seen(db, keys, business, found.seen(), now).await {
+        match send_code_pooled(&self.pool, keys, business, found.seen(), now).await {
             Ok(sent) => self.screen((found, csrf), None, sent.or(at).map(|s| (s, None))),
             Err(_) => failure("identity code send"),
         }

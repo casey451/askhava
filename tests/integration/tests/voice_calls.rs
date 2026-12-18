@@ -503,8 +503,8 @@ async fn ask(db: &mut PgConnection, words: &str, ask: SafetyCallAsk, on: bool) -
 /// "I smell gas" places no call, a fresh one places exactly one call from a non-main number, logged;
 /// "press 9" lists her number and no later call goes; with the switch off nothing is queued or placed.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-async fn td_call_09_one_safety_call_from_a_non_main_number_and_press_9_stops_calls(db: PgPool) {
-    let mut db = db.acquire().await.expect("connection");
+async fn td_call_09_one_safety_call_from_a_non_main_number_and_press_9_stops_calls(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
     let contact = her(&mut db).await;
     let alert = critical(&mut db, contact).await;
     let message = Uuid::new_v4();
@@ -555,20 +555,20 @@ async fn td_call_09_one_safety_call_from_a_non_main_number_and_press_9_stops_cal
         public_base: "https://hooks.example.test",
     };
     let now = ts() + SignedDuration::from_mins(5);
-    let off = place_safety_call(&mut db, &vault(), &dialer, &call, now).await;
+    let off = place_safety_call(&pool, &vault(), &dialer, &call, now).await;
     assert_eq!(off, Ok(SafetyOutcome::SwitchOff));
     dialer.switch = switched_on();
     let late = ts() + SignedDuration::from_mins(31);
-    let old = place_safety_call(&mut db, &vault(), &dialer, &call, late).await;
+    let old = place_safety_call(&pool, &vault(), &dialer, &call, late).await;
     assert_eq!(old, Ok(SafetyOutcome::TooLate));
     let main_from = SafetyDialer {
         main: from.as_str(),
         ..dialer
     };
-    let same = place_safety_call(&mut db, &vault(), &main_from, &call, now).await;
+    let same = place_safety_call(&pool, &vault(), &main_from, &call, now).await;
     assert_eq!(same, Ok(SafetyOutcome::FromMain));
     assert!(voice.calls().is_empty());
-    let placed = place_safety_call(&mut db, &vault(), &dialer, &call, now)
+    let placed = place_safety_call(&pool, &vault(), &dialer, &call, now)
         .await
         .expect("placed");
     assert!(matches!(placed, SafetyOutcome::Placed(_)));
@@ -578,7 +578,7 @@ async fn td_call_09_one_safety_call_from_a_non_main_number_and_press_9_stops_cal
     );
     let audit_sql = "SELECT count(*) FROM ops.audit_log WHERE action = $1";
     assert_eq!(count(&mut db, audit_sql, SAFETY_CALL_ACTION).await, 1);
-    let retried = place_safety_call(&mut db, &vault(), &dialer, &call, now).await;
+    let retried = place_safety_call(&pool, &vault(), &dialer, &call, now).await;
     assert_eq!(retried, Ok(SafetyOutcome::AlreadyPlaced), "a retried task");
     assert_eq!(voice.calls().len(), 1);
     assert_eq!(count(&mut db, audit_sql, SAFETY_CLAIM_ACTION).await, 1);
@@ -591,7 +591,7 @@ async fn td_call_09_one_safety_call_from_a_non_main_number_and_press_9_stops_cal
         safety_call_key(&mut db, &vault(), &call, "9", now).await,
         Ok(true)
     );
-    let after = place_safety_call(&mut db, &vault(), &dialer, &call, now).await;
+    let after = place_safety_call(&pool, &vault(), &dialer, &call, now).await;
     assert_eq!(after, Ok(SafetyOutcome::Refused(CallGate::OptedOut)));
     assert_eq!(voice.calls().len(), 1);
 }
@@ -641,9 +641,9 @@ async fn ops_028_a_person_answering_acknowledges_the_critical_alert(db: PgPool) 
 /// person.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_call_09_each_safety_call_is_claimed_once_and_every_key_and_result_is_logged(
-    db: PgPool,
+    pool: PgPool,
 ) {
-    let mut db = db.acquire().await.expect("connection");
+    let mut db = pool.acquire().await.expect("connection");
     let contact = her(&mut db).await;
     let alert = critical(&mut db, contact).await;
     let message = Uuid::new_v4();
@@ -672,9 +672,9 @@ async fn td_call_09_each_safety_call_is_claimed_once_and_every_key_and_result_is
         alert,
     };
     let now = ts() + SignedDuration::from_mins(2);
-    let refused = place_safety_call(&mut db, &vault(), &dialer, &call, now).await;
+    let refused = place_safety_call(&pool, &vault(), &dialer, &call, now).await;
     assert_eq!(refused, Err(VoiceError::Provider));
-    let retried = place_safety_call(&mut db, &vault(), &dialer, &call, now).await;
+    let retried = place_safety_call(&pool, &vault(), &dialer, &call, now).await;
     assert_eq!(retried, Ok(SafetyOutcome::AlreadyPlaced));
     assert_eq!(*voice.0.lock().expect("tries"), 1, "dialled once");
     let audit_sql = "SELECT count(*) FROM ops.audit_log WHERE action = $1";
@@ -724,4 +724,63 @@ async fn td_call_09_each_safety_call_is_claimed_once_and_every_key_and_result_is
     .await
     .expect("results");
     assert_eq!(results, ["machine", "nobody", "unknown", "person"]);
+}
+
+/// A voice adapter that takes a connection from the caller's own pool inside the dial, as a second
+/// request would; refuses the call when it gets none.
+struct PoolVoice(PgPool);
+
+impl VoiceAdapter for PoolVoice {
+    async fn open_call(
+        &self,
+        _key: &IdempotencyKey,
+        _to: &str,
+        _caller_id: &PoolNumber,
+        _plan: &CallPlan,
+    ) -> Result<CallState, AdapterError> {
+        let held = self.0.acquire().await;
+        held.map_err(|_| AdapterError::OutcomeUnknown)?;
+        Ok(CallState {
+            sid: format!("CA{:032}", 1),
+            status: "queued".to_owned(),
+        })
+    }
+
+    async fn end_call(&self, _: &IdempotencyKey, _: &str) -> Result<CallState, AdapterError> {
+        Err(AdapterError::InvalidId)
+    }
+}
+
+/// L-1465 (CALL-019, AVAIL-01, D-2349, D-3041): the safety call holds no pooled connection while
+/// the provider dials, so on a pool of one connection the call is placed.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_safety_call_holds_no_connection_across_the_dial(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let contact = her(&mut db).await;
+    let alert = critical(&mut db, contact).await;
+    drop(db);
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("pool");
+    let (voice, from, key) = (PoolVoice(one.clone()), pool_number(), secret());
+    let dialer = SafetyDialer {
+        voice: &voice,
+        from: &from,
+        main: MAIN,
+        switch: switched_on(),
+        secret: &key,
+        public_base: "https://hooks.example.test",
+    };
+    let call = SafetyCall {
+        contact,
+        message: Uuid::new_v4(),
+        arrived_at: ts(),
+        alert,
+    };
+    let now = ts() + SignedDuration::from_mins(5);
+    let placed = place_safety_call(&one, &vault(), &dialer, &call, now).await;
+    assert!(matches!(placed, Ok(SafetyOutcome::Placed(_))), "{placed:?}");
 }

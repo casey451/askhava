@@ -105,7 +105,7 @@ pub use crate::emergency_switch::{
 pub use crate::holding::{HANDYMAN_CATEGORY, Known, holding};
 pub use crate::identity::{
     Flag, IDENTITY_CODE_TRIES, RecordContacts, Step, approve, check_code, episode_letter_code,
-    letter_code, next_step, record_match, send_code, send_code_seen, settle,
+    letter_code, next_step, record_match, send_code, send_code_pooled, send_code_seen, settle,
 };
 pub use crate::join_date::{JoinFacts, join_facts};
 pub use crate::leaving::{
