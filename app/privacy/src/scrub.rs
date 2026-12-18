@@ -579,9 +579,9 @@ pub fn scrub(raw: &str, known: &Known<'_>, memory: &mut NameMemory) -> ScrubbedT
     mark_bare_houses(&tokens, known.common, &guard, &mut cut);
     mark_codes(&tokens, &guard, &mut cut);
     let stated = mark_stated(&tokens, known.common, &mut cut);
-    for name in stated {
-        if !memory.names.iter().any(|n| n.expose_secret() == name) {
-            memory.names.push(SecretString::from(name));
+    for part in stated.iter().flat_map(|name| name_parts(name)) {
+        if !memory.names.iter().any(|n| n.expose_secret() == part) {
+            memory.names.push(SecretString::from(part));
         }
     }
     mark_known(&tokens, known, memory, &mut cut);
@@ -1426,35 +1426,54 @@ fn second_kept(tokens: &[Token], j: usize, first_cut: bool) -> bool {
 /// while any other one-letter name word is (CR-VAULT V08, D-6391).
 const READ_LETTERS: &[&str] = &["m o"];
 
-/// Every word of the vault name, common words too ("Joy Early"), and of each remembered name, but
-/// never a [`NEVER_A_NAME`] word, so a name stored before D-2621 that is one is ignored (AI-003,
-/// AI-020, CON-010), nor an [`AGE_WORDS`], [`READ_WORDS`] or [`READ_LETTERS`] word, so a child's
-/// stated age reaches the INT-038 stop (AI-003, D-6087; accepted residual: such a name word
-/// stays). Any other one-letter word is removed ("Q's garage", CR-VAULT V08, D-6391).
+/// Every word of the vault name, common words too ("Joy Early"), and of each remembered name, as
+/// its [`name_parts`], but never a [`NEVER_A_NAME`] word, so a name stored before D-2621 that is
+/// one is ignored (AI-003, AI-020, CON-010), nor a [`read_word`], so a child's stated age reaches
+/// the INT-038 stop (AI-003, D-6087; accepted residual: such a name word stays). Any other
+/// one-letter word is removed ("Q's garage", CR-VAULT V08, D-6391). A word goes when any of its
+/// own parts is a name part ("Ana/Bob", "the Ortiz family" for "Ortiz-Rosa", "Jose" for "José",
+/// "Steve" after "Steve's", D-7419), unless the whole word is a read word ("pick-up").
 fn mark_known(tokens: &[Token], known: &Known<'_>, memory: &NameMemory, cut: &mut [bool]) {
-    let vault = known.vault_name.map(|n| n.expose_secret().to_owned());
-    let mut names: Vec<String> = vault
-        .iter()
-        .flat_map(|n| {
-            normalize(n)
-                .split_whitespace()
-                .map(key_of)
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    names.extend(memory.names.iter().map(|n| n.expose_secret().to_owned()));
-    names.retain(|n| {
-        let word = fold(n);
-        !n.is_empty()
-            && !on(READ_LETTERS, &word)
-            && !never_a_name(n)
-            && !on(AGE_WORDS, &word)
-            && !on(READ_WORDS, &word)
-    });
+    let names = known_parts(known, memory);
+    if names.is_empty() {
+        return;
+    }
     for (i, t) in tokens.iter().enumerate() {
         let bare = t.key.strip_suffix("'s").unwrap_or(&t.key);
-        if names.iter().any(|n| n == bare) {
+        if !read_word(&fold(bare)) && name_parts(&t.key).iter().any(|p| names.contains(p)) {
             cut[i] = true;
         }
     }
+}
+
+/// The [`name_parts`] of the vault name's words and of every remembered name, without a part of
+/// a [`never_a_name`] or [`read_word`] word, nor a part that is itself one (AI-003, D-7419).
+fn known_parts(known: &Known<'_>, memory: &NameMemory) -> HashSet<String> {
+    let vault = known.vault_name.map(|n| normalize(n.expose_secret()));
+    let vault_words = vault.iter().flat_map(|n| n.split_whitespace().map(key_of));
+    let remembered = memory.names.iter().map(|n| n.expose_secret().to_owned());
+    vault_words
+        .chain(remembered)
+        .filter(|name| !never_a_name(name) && !read_word(&fold(name)))
+        .flat_map(|name| name_parts(&name))
+        .filter(|part| !never_a_name(part) && !read_word(part))
+        .collect()
+}
+
+/// The one canonical form a vault, remembered or typed name word is compared in (AI-003, AI-020,
+/// D-7419): split at every mark that is not a letter, digit or apostrophe, each part without a
+/// possessive `'s` and [`fold`]ed, so "José", "JOSE'S" and "Jose" all give "jose" and
+/// "Ana/Ortiz-Rosa" gives "ana", "ortiz" and "rosa".
+pub(crate) fn name_parts(key: &str) -> Vec<String> {
+    key.to_lowercase()
+        .split(|c: char| !(c.is_alphanumeric() || c == '\''))
+        .map(|part| fold(part.strip_suffix("'s").unwrap_or(part)))
+        .filter(|part| !part.is_empty())
+        .collect()
+}
+
+/// Whether the folded `word` is one the INT-038 stop reads: on [`READ_LETTERS`], [`AGE_WORDS`] or
+/// [`READ_WORDS`] (AI-003, D-6087).
+fn read_word(word: &str) -> bool {
+    on(READ_LETTERS, word) || on(AGE_WORDS, word) || on(READ_WORDS, word)
 }

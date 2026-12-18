@@ -3947,3 +3947,9 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## A homeowner's name is now removed however it is typed (D-7419, December 18)
+
+- Before: Laftly removed a homeowner's name from her texts only when the word matched exactly. If her name on file was "José" and she typed "Jose", if she first wrote "this is Steve's phone" and later just "Steve", or if she wrote "Ana/Bob" or "the Ortiz family" (name on file "Ana Ortiz-Rosa"), the name stayed in the text the AI and the business see.
+- Now: names are compared with accents, capitals and a trailing 's ignored, and a name joined to another word by a mark like / - & + . is still found, so all of those are removed. Age words and opt-out words are still never removed, so the under-13 stop and STOP keep working.
+- What this costs: a word that contains her name after a mark, like "Rosa-colored" for a homeowner named Rosa, is now removed too. Claude decided this as a bug fix (the rule already says her name is always removed); nothing for you to do.
