@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-18T21:14:22Z by runner 408b3e35ebae (actions).
+Updated 2026-12-18T21:15:46Z by runner 6441d05885a7 (actions).
 
 **Building: T299 in progress since 21:08Z; 895 of 1001 done; week 33% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 895 of 1001 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T299 claimed 21:08Z, lease until 00:08Z
+- **Lane:** lane 1: T299 claimed 21:08Z, lease until 00:15Z
 - **Week:** 33% used, 128.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:02Z, 11 min before this update
+- **Last run:** 21:14Z, 1 min before this update
 - **Keeper:** last ran 20:15Z, next wake 01:55Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-18T21:14:22Z by runner 408b3e35ebae (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+120 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+122 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -72,7 +72,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T299 (lease until 2026-12-19T00:08:11Z)
+- T299 (lease until 2026-12-19T00:15:45Z)
 
 ## Last usage reading
 - {"task": "T299", "at": "2026-12-18T18:24:37Z", "cache_creation_input_tokens": 23747, "input_tokens": 4, "cache_read_input_tokens": 16917, "output_tokens": 1121}
