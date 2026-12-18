@@ -297,13 +297,9 @@ impl PaymentsAdapter for FakeStripe {
     }
 }
 
-#[sqlx::test(migrator = "MIGRATOR")]
-async fn a_sign_up_code_email_per_admitted_request_and_none_past_the_cap(pool: PgPool) {
-    let seen = Seen::default();
-    let base = recorder(Arc::clone(&seen)).await;
-    let mail = provider_mail(&pool, &pairs(&base, true)).expect("mail");
-    let mut db = pool.acquire().await.expect("db");
-    let mailbox = mailbox_for(&mut db, &vault(), OWNER).await.expect("box");
+/// A new pending business signed up with [`OWNER`]'s mailbox and one plumbing category.
+async fn signed_up(pool: &PgPool, db: &mut PgConnection) -> Uuid {
+    let mailbox = mailbox_for(db, &vault(), OWNER).await.expect("box");
     let cats = "categories:\n  - {id: plumbing_repair, enabled: true, launch_open: true, \
                 job_types: [leak repair]}\n";
     let map = ClassMap::load("commercial_only: []\nclasses: []\n", cats).expect("catalog");
@@ -314,12 +310,22 @@ async fn a_sign_up_code_email_per_admitted_request_and_none_past_the_cap(pool: P
         g_code: None,
     };
     let secret = SecretString::from(SECRET.to_owned());
-    let up = sign_up(&pool, (&FakeStripe, &secret), &map, &form, Timestamp::now()).await;
-    let business = up.expect("signed up").business;
+    let up = sign_up(pool, (&FakeStripe, &secret), &map, &form, Timestamp::now()).await;
+    up.expect("signed up").business
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_sign_up_code_email_per_admitted_request_and_none_past_the_cap(pool: PgPool) {
+    let seen = Seen::default();
+    let base = recorder(Arc::clone(&seen)).await;
+    let mail = provider_mail(&pairs(&base, true)).expect("mail");
+    let mut db = pool.acquire().await.expect("db");
+    let business = signed_up(&pool, &mut db).await;
+    let secret = SecretString::from(SECRET.to_owned());
     let cap = usize::try_from(SIGNUP_EMAIL_CODES_PER_BUSINESS.max).expect("cap");
     for n in 1..=cap + 1 {
         let ip = IpAddr::V4(Ipv4Addr::new(203, 0, 113, u8::try_from(n).expect("n")));
-        let parts = (&pool, &secret, &mail);
+        let parts = (&secret, &mail);
         let done = send_signup_code(parts, &mut db, business, (ip, Timestamp::now())).await;
         done.expect("sent or capped");
         assert_eq!(
@@ -332,6 +338,31 @@ async fn a_sign_up_code_email_per_admitted_request_and_none_past_the_cap(pool: P
         sent(&seen).iter().all(|(to, _)| to == OWNER),
         "only to the sign-up mailbox"
     );
+}
+
+/// SEC-014, BIZ-040, D-2206 (L-0058, L-0049): the sign-up code send counts its limits on the
+/// route's own connection, so on a pool of one it is admitted and the code is emailed.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_sign_up_code_email_goes_on_a_pool_of_one(pool: PgPool) {
+    let seen = Seen::default();
+    let base = recorder(Arc::clone(&seen)).await;
+    let mut db = pool.acquire().await.expect("db");
+    let business = signed_up(&pool, &mut db).await;
+    drop(db);
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(1))
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("pool of one");
+    let mail = provider_mail(&pairs(&base, true)).expect("mail");
+    let secret = SecretString::from(SECRET.to_owned());
+    let mut db = one.acquire().await.expect("db");
+    let ip = IpAddr::V4(Ipv4Addr::new(203, 0, 113, 7));
+    let parts = (&secret, &mail);
+    let done = send_signup_code(parts, &mut db, business, (ip, Timestamp::now())).await;
+    done.expect("sent");
+    assert_eq!(sent(&seen).len(), 1, "the code is emailed on a pool of one");
 }
 
 #[sqlx::test(migrator = "MIGRATOR")]

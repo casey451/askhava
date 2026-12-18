@@ -102,7 +102,7 @@ use askhava_core::api::{
     Clock, Environment, IdSecret, LinkKind, LinkSalt, Settings, SystemClock, TEST_CONTROL_COMPILED,
     brand, link_token,
 };
-use askhava_intake::api::{Admission, Key, Limit, admit};
+use askhava_intake::api::{Admission, Key, Limit, admit_with};
 use askhava_licensing::api::{
     Agency, CityRecord, ClassMap, DailyCheck, ImportError, PestAttestation, check_license,
     record_pest_attestation, record_typed_agency_number,
@@ -449,7 +449,7 @@ impl ServedSignUp {
         let confirm = ConfirmSettings::from_pairs(pairs.clone()).map_err(io::Error::other)?;
         let mail = match mail {
             Some(mail) => mail,
-            None => provider_mail(&pool, &pairs)?,
+            None => provider_mail(&pairs)?,
         };
         let number = pairs.iter().rev().find(|(k, _)| k == BUSINESS_NUMBER);
         let number = super::business_number(number.map(|(_, v)| v.as_str()))?;
@@ -514,7 +514,7 @@ fn start_adapters(
 /// # Errors
 ///
 /// A bad setting, or a missing Resend or vault setting in test and live; never a value.
-pub fn provider_mail(pool: &PgPool, pairs: &[(String, String)]) -> io::Result<SignupMail> {
+pub fn provider_mail(pairs: &[(String, String)]) -> io::Result<SignupMail> {
     let settings = Settings::from_pairs(pairs.to_vec()).map_err(io::Error::other)?;
     let vault = super::vault_from(&settings, pairs.to_vec())?.map(Arc::new);
     let provider = crate::email_provider::email_provider(&settings, pairs.to_vec())?;
@@ -525,7 +525,7 @@ pub fn provider_mail(pool: &PgPool, pairs: &[(String, String)]) -> io::Result<Si
             .map_err(|_| io::Error::other("setting ASKHAVA_POSTAL_ADDRESS has an invalid value"))
     });
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-    let link = SignInMailer::<ResendEmail>::new((pool.clone(), clock), vault.clone(), link);
+    let link = SignInMailer::<ResendEmail>::new(clock, vault.clone(), link);
     Ok(SignupMail::new(vault, code.transpose()?, link))
 }
 
@@ -1312,7 +1312,7 @@ impl Form {
         business: Uuid,
         (ip, now): (IpAddr, Timestamp),
     ) -> Result<(), ()> {
-        let parts = (&self.pool, &self.start.id_secret, &self.start.mail);
+        let parts = (&self.start.id_secret, &self.start.mail);
         send_signup_code(parts, db, business, (ip, now))
             .await
             .map_err(drop)
@@ -2120,8 +2120,9 @@ impl<'a> Posted<'a> {
 }
 
 /// SEC-014, SEC-015, SEC-025, BIZ-040: one sign-up email code send for `business` from `ip`,
-/// admitted first under `CODE_SENDS_PER_IP` then [`SIGNUP_EMAIL_CODES_PER_BUSINESS`] (a refusal or
-/// counter error opens and sends nothing, so the earlier code still works); then
+/// admitted first under `CODE_SENDS_PER_IP` then [`SIGNUP_EMAIL_CODES_PER_BUSINESS`], counted on
+/// the route's own connection `db` so the send never waits on a second (D-2206, L-0049; a
+/// refusal or counter error opens and sends nothing, so the earlier code still works); then
 /// `start_signup_check` opens the check and `mail` sends the code to the sign-up mailbox alone.
 /// The code is never logged or kept.
 ///
@@ -2129,7 +2130,7 @@ impl<'a> Posted<'a> {
 ///
 /// A failed check, mailbox read or send, as a fixed sentence (the route shows its failure page).
 pub async fn send_signup_code(
-    (pool, secret, mail): (&PgPool, &SecretString, &SignupMail),
+    (secret, mail): (&SecretString, &SignupMail),
     db: &mut PgConnection,
     business: Uuid,
     (ip, now): (IpAddr, Timestamp),
@@ -2139,7 +2140,7 @@ pub async fn send_signup_code(
         (CODE_SENDS_PER_IP, Key::Ip(ip)),
         (SIGNUP_EMAIL_CODES_PER_BUSINESS, Key::Record(business)),
     ];
-    if !matches!(admit(pool, &checks, now).await, Ok(Admission::Admitted)) {
+    if !matches!(admit_with(db, &checks, now).await, Ok(Admission::Admitted)) {
         tracing::info!("sign-up email code send refused");
         return Ok(());
     }

@@ -141,8 +141,8 @@ fn served(pool: &PgPool, verify: &FakeVerify, mail: &FakeMail, now: Timestamp) -
     let postal = ("PO Box 1234, Faketown, AZ 00000", MailboxKind::PoBox);
     let limit = DailyLimit::new(100, 90).expect("limit");
     let sender = SignInLinkSender::new(secret(), mail.clone(), postal, limit).expect("sender");
-    let mailer = SignInMailer::new((pool.clone(), clock.clone()), vault.clone(), Some(sender));
-    let to = MemberCodeAddress::new(pool.clone(), clock, vault);
+    let mailer = SignInMailer::new(clock.clone(), vault.clone(), Some(sender));
+    let to = MemberCodeAddress::new(clock, vault);
     let codes = DeviceCodes::new(verify.clone(), to, secret());
     let notice = IdSecret::new(1, secret()).expect("id secret");
     let part = ServedSignIn::new(pool.clone(), mailer, codes, notice);

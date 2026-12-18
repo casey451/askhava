@@ -361,7 +361,7 @@ fn app_mailing(pool: &PgPool, records: &Records, verify: &FakeVerify, mail: &Fak
     let code = MailboxCodeSender::new(secret(), mail.clone(), postal, limit()).expect("code mail");
     let link = SignInLinkSender::new(secret(), mail.clone(), postal, limit()).expect("link mail");
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-    let link = SignInMailer::new((pool.clone(), clock), vault.clone(), Some(link));
+    let link = SignInMailer::new(clock, vault.clone(), Some(link));
     let mail = SignupMail::new(vault, Some(code), link);
     let signup = ServedSignUp::with_mail(pool.clone(), pairs, verify.clone(), mail);
     let parts = RouterParts::from((None, None, None, None)).with_sign_up(signup.expect("part"));

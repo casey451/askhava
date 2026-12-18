@@ -1032,27 +1032,28 @@ async fn own_pick_job(
 }
 
 /// BIZ-045, SEC-024: every notice address of `business` (each purpose's, then any returned one)
-/// by mailbox ID, opened from the vault; an address the vault no longer holds is left out.
+/// by mailbox ID, opened from the vault on the route's own connection `db`, so the notice log
+/// never holds one connection while it waits for another (L-0046); an address the vault no
+/// longer holds is left out.
 async fn log_addresses(
-    portal: &Portal,
+    db: &mut PgConnection,
     vault: &Vault,
     business: Uuid,
 ) -> Option<Vec<(Uuid, String)>> {
-    let mut db = portal.pool.acquire().await.ok()?;
-    let mut ids: Vec<Uuid> = returned_mailboxes(&mut db, business).await.ok()?;
+    let mut ids: Vec<Uuid> = returned_mailboxes(db, business).await.ok()?;
     for purpose in [
         NoticePurpose::Cards,
         NoticePurpose::PicksAndRelease,
         NoticePurpose::Account,
         NoticePurpose::Money,
     ] {
-        ids.extend(notice_addresses(&mut db, business, purpose).await.ok()?);
+        ids.extend(notice_addresses(db, business, purpose).await.ok()?);
     }
     ids.sort_unstable();
     ids.dedup();
     let mut list = Vec::with_capacity(ids.len());
     for id in ids {
-        match read_business_mailbox(&mut db, vault, BusinessPurpose::AccountEmail, id).await {
+        match read_business_mailbox(db, vault, BusinessPurpose::AccountEmail, id).await {
             Ok(address) => list.push((id, address.expose_secret().to_owned())),
             Err(BusinessContactError::NotFound) => {}
             Err(_) => return None,
@@ -1088,7 +1089,7 @@ async fn notice_log(
     let (Some(vault), Ok(number)) = (portal.vault.get(), job_number(&mut db, job).await) else {
         return failed("no vault or job number");
     };
-    let Some(addresses) = log_addresses(&portal, vault, who.business()).await else {
+    let Some(addresses) = log_addresses(&mut db, vault, who.business()).await else {
         return failed("notice addresses");
     };
     let number = u32::try_from(number).unwrap_or(0);
