@@ -32,7 +32,7 @@ use std::sync::Arc;
 
 use askhava_adapters::api::EmailAdapter;
 use askhava_core::api::{Claimed, HandlerError, arizona_time, brand};
-use askhava_messaging::api::{EmailSent, EmailTo, queue_account_email, send_email};
+use askhava_messaging::api::{EmailError, EmailSent, EmailTo, queue_account_email, send_email};
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
@@ -258,7 +258,9 @@ fn ids(task: &Claimed, field: &str) -> Result<Vec<Uuid>, HandlerError> {
 }
 
 /// SEC-024, BIZ-040, BIZ-033, BIZ-042, BIZ-007, BIZ-050, SEC-018: sends `task`'s email to each of
-/// its recipients once; a kind not in [`NOTICE_KINDS`] or a malformed payload is an error.
+/// its recipients once; a kind not in [`NOTICE_KINDS`] or a malformed payload is an error. Every
+/// recipient is tried even when an earlier one fails, and the first failure is returned after the
+/// loop, so a held or failed main address never keeps the backup from its email (D-7412, L-2839).
 ///
 /// # Errors
 /// [`NO_ACCOUNT_SENDER`] without a sender; a fixed sentence for a malformed payload, a missing
@@ -276,10 +278,12 @@ pub async fn run_notice_email<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     };
     let found = (addresses.as_slice(), named.as_ref());
     let rows = store(&pool, &mailer, &task, (business, found)).await?;
+    let mut first_failure = Ok(());
     for (row, to) in rows {
-        send(&mut db, &mailer, row, &to).await?;
+        let sent = send(&mut db, &mailer, row, &to).await;
+        first_failure = first_failure.and(sent);
     }
-    Ok(())
+    first_failure
 }
 
 /// A mailbox and its address, read before the transaction (D-4293).
@@ -793,7 +797,11 @@ async fn queue<E, P: NoticeParts>(
     Ok((row, new))
 }
 
-/// Sends stored email `row` to `to`; `Ok` once the provider took it now or earlier (SEC-018).
+/// Sends stored email `row` to `to`; `Ok` once the provider took it now or earlier (SEC-018), or
+/// once the row is closed unsent for good (D-7412): refused now (`send_email` dropped it with its
+/// alert, D-4327), or found closed on a retry. Every row stored here is a business row, so one
+/// `send_email` neither claims nor finds sent or waiting ([`EmailError::RecipientKind`]) was
+/// dropped or expired before and is never sent, and a retry must not fail on it for ever.
 async fn send<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
@@ -803,7 +811,8 @@ async fn send<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     let now = mailer.clock.now();
     let keys = (&mailer.secret, &mailer.provider, mailer.limit);
     match send_email(db, keys, row, EmailTo::Business(to.expose_secret()), now).await {
-        Ok(EmailSent::Sent(_) | EmailSent::AlreadySent) => Ok(()),
+        Ok(EmailSent::Sent(_) | EmailSent::AlreadySent)
+        | Err(EmailError::Refused | EmailError::RecipientKind) => Ok(()),
         Ok(EmailSent::Waiting(_)) => Err(HandlerError("business event email is held")),
         Err(_) => Err(FAILED),
     }

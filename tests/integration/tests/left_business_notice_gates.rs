@@ -321,8 +321,15 @@ mod sms {
 
     impl SendChecks for Side {
         /// Uses the real consent gate.
-        async fn may_text(&self, conn: &mut PgConnection, business: Uuid, phone: Uuid) -> bool {
-            may_text(conn, business, phone).await.unwrap_or(false)
+        async fn may_text(
+            &self,
+            conn: &mut PgConnection,
+            business: Uuid,
+            phone: Uuid,
+        ) -> Result<bool, askhava_messaging::api::EmailError> {
+            may_text(conn, business, phone)
+                .await
+                .map_err(|_| askhava_messaging::api::EmailError::Database)
         }
 
         /// No acceptance deadline for these rows.

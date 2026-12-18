@@ -3947,3 +3947,10 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Nothing changes in how the service works for homeowners or businesses. Splitting the biggest code files waits until after go-live.
 - The hold on "accounts done" is unchanged: wait until you're told the rename merged. Three document tasks now run before the rename, so that message comes a little later.
 - Your quoted words in the spec's source notes were removed; each note still points to the decision line that holds the same words (D-7343).
+
+## A failed lookup no longer counts as "nothing there" (D-7412, December 18)
+
+- Before: when the database or the address vault had a hiccup, some code read the error as "this person has no email", "this business said no to texts" or "no pick email". The message was then dropped or expired for good instead of being tried again.
+- Now: a hiccup makes the job wait and try again. Only a lookup that worked and truly found nothing still drops the message, as before.
+- Also fixed: when an email to one of a business's people was refused, the others on the list were skipped. Now each one is tried.
+- Nothing changes when everything works. A new check stops the "error means nothing there" pattern from coming back. This was Claude's judgement on a bug fix, not a change you asked for.

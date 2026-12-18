@@ -757,9 +757,15 @@ pub enum EmailError {
     /// The email layout did not render.
     #[error("the email could not be rendered")]
     Template,
-    /// No address is on file for the recipient, or the vault refused the read.
+    /// No address is on file for the recipient (the vault read worked and found none, or the
+    /// contact does not exist): the drain drops the row (D-3889).
     #[error("no email address on file")]
     NoAddress,
+    /// The vault read of the recipient's address failed (the database, the audit write, a key
+    /// that does not open the value): nothing is known about the address, so the row is kept and
+    /// backed off, never dropped as having none (D-7412).
+    #[error("the email address could not be read")]
+    AddressUnread,
     /// The row was queued for the other kind of recipient; it is left as it was.
     #[error("the email was queued for another kind of recipient")]
     RecipientKind,

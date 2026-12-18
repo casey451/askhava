@@ -24,7 +24,7 @@
 //! line is open, which needs [`OutboxSender::with_business`]: without it they wait. A row's
 //! recipient is the phone's line ID; a line that is not in the sender directory (a business ID
 //! queued before D-2042 closed), a phone `may_text` refuses and a number that can never be read
-//! expire the row. The number is read through [`LinePhones`] only after the line is open, Arizona
+//! expire the row; a consent `may_text` could not read holds it (D-7412). The number is read through [`LinePhones`] only after the line is open, Arizona
 //! quiet hours passed and `may_text` passed; it goes to the area-code window check (QH-001,
 //! QH-003) and the carrier call and nowhere else. [`expire_job_rows`] is the job's side of QH-007.
 //!
@@ -52,7 +52,7 @@ use crate::email::{
 };
 use crate::mode::{LineSendError, Lines, SendingNumber, send_on_line};
 use crate::mode_state::load_lines;
-use crate::models::{self, Due, OutboxError};
+use crate::models::{self, Due, EmailError, OutboxError};
 use crate::optout::texting_paused;
 use crate::retries::{
     self, IMPORTANT_TEMPLATES, NO_RUSH_CALL_BACK, Reach, Step, TEXT_FAILED_EMAIL, Urgency,
@@ -128,8 +128,8 @@ pub trait UrgencySource: Send + Sync {
 pub struct NoBusiness;
 
 impl SendChecks for NoBusiness {
-    async fn may_text(&self, _: &mut PgConnection, _: Uuid, _: Uuid) -> bool {
-        false
+    async fn may_text(&self, _: &mut PgConnection, _: Uuid, _: Uuid) -> Result<bool, EmailError> {
+        Ok(false)
     }
 
     async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
@@ -346,7 +346,8 @@ async fn send_one<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
 /// One due business row (TXT-035, CON-019, BIZ-037, QH-001, QH-003; D-4051, D-4913), in this
 /// order: it waits while the business line is closed or the owner paused texting; Arizona quiet
 /// hours hold it; a recipient that is no linked phone (a business ID queued before D-2042 closed)
-/// and a phone `may_text` refuses expire it; only then is the number read, once: one that can
+/// and a phone `may_text` refuses expire it, while a consent that could not be read holds it
+/// (D-7412: a failed read is no refusal); only then is the number read, once: one that can
 /// never be read expires the row and a read that may pass holds it. The area-code window check
 /// needs the number, so a row it holds is the one case that is read and not sent.
 async fn send_business<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
@@ -365,8 +366,10 @@ async fn send_business<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
     let Some(business) = models::line_business(db, line).await? else {
         return expire(db, row.id).await;
     };
-    if !s.gate.may_text(db, business, line).await {
-        return expire(db, row.id).await;
+    match s.gate.may_text(db, business, line).await {
+        Ok(true) => {}
+        Ok(false) => return expire(db, row.id).await,
+        Err(_) => return models::hold(db, row.id, now + RETRY_LAST).await,
     }
     let phone = match s.phones.phone(db, line).await {
         Ok(phone) => phone,

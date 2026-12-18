@@ -202,8 +202,15 @@ struct Side;
 
 impl SendChecks for Side {
     /// Uses the real linked-line business consent gate.
-    async fn may_text(&self, db: &mut PgConnection, business: Uuid, phone: Uuid) -> bool {
-        may_text(db, business, phone).await.unwrap_or(false)
+    async fn may_text(
+        &self,
+        db: &mut PgConnection,
+        business: Uuid,
+        phone: Uuid,
+    ) -> Result<bool, askhava_messaging::api::EmailError> {
+        may_text(db, business, phone)
+            .await
+            .map_err(|_| askhava_messaging::api::EmailError::Database)
     }
 
     /// No job-card acceptance deadline is involved in keyword replies.

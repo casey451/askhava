@@ -129,8 +129,13 @@ fn mailboxes(notice: &Value) -> Vec<Uuid> {
 struct NoChecks;
 
 impl SendChecks for NoChecks {
-    async fn may_text(&self, _: &mut PgConnection, _: Uuid, _: Uuid) -> bool {
-        false
+    async fn may_text(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: Uuid,
+    ) -> Result<bool, askhava_messaging::api::EmailError> {
+        Ok(false)
     }
 
     async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
@@ -139,17 +144,21 @@ impl SendChecks for NoChecks {
 
     /// A stand-in for the composition's pick-email hook (T994, D-6517): a fake Confirm link and
     /// fake card facts for every mailbox.
-    async fn pick_email(&self, _: &mut PgConnection, ask: PickEmailAsk) -> Option<PickEmail> {
+    async fn pick_email(
+        &self,
+        _: &mut PgConnection,
+        ask: PickEmailAsk,
+    ) -> Result<Option<PickEmail>, askhava_messaging::api::EmailError> {
         let link = format!(
             "https://example.test/b/a/confirm/{}/fake-{}",
             ask.pick, ask.mailbox
         );
-        Some(PickEmail {
+        Ok(Some(PickEmail {
             link: SecretString::from(link),
             job_type: "Plumbing".to_owned(),
             town: "Lake Havasu City".to_owned(),
             fee_cents: 7500,
-        })
+        }))
     }
 }
 
