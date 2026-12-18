@@ -31,13 +31,13 @@ use std::future::Future;
 use std::sync::Arc;
 
 use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Claimed, HandlerError, arizona_time, brand};
-use askhava_messaging::api::{EmailSent, EmailTo, queue_account_email, send_email};
+use askhava_core::api::{Claimed, HandlerError, Ran, arizona_time, brand};
+use askhava_messaging::api::{EmailError, EmailSent, EmailTo, queue_account_email, send_email};
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::account_emails::{AccountMailer, NO_ACCOUNT_SENDER};
 use crate::backup_address::{BACKUP_CHANGED_KIND, backup_changed_words};
@@ -258,28 +258,36 @@ fn ids(task: &Claimed, field: &str) -> Result<Vec<Uuid>, HandlerError> {
 }
 
 /// SEC-024, BIZ-040, BIZ-033, BIZ-042, BIZ-007, BIZ-050, SEC-018: sends `task`'s email to each of
-/// its recipients once; a kind not in [`NOTICE_KINDS`] or a malformed payload is an error.
+/// its recipients once; a kind not in [`NOTICE_KINDS`] or a malformed payload is an error. Every
+/// recipient is tried even when an earlier one fails, and the first failure is returned after the
+/// loop, so a held or failed main address never keeps the backup from its email (D-7412, L-2839).
+/// While the provider holds one, the task waits until the latest hold ends (D-7418).
 ///
 /// # Errors
 /// [`NO_ACCOUNT_SENDER`] without a sender; a fixed sentence for a malformed payload, a missing
-/// address, name or digits, a held email or a failed read, store or send (the queue tries again).
+/// address, name or digits, or a failed read, store or send (the queue tries again).
 pub async fn run_notice_email<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     pool: PgPool,
     mailer: Option<Arc<AccountMailer<E, P>>>,
     task: Claimed,
-) -> Result<(), HandlerError> {
+) -> Result<Ran, HandlerError> {
     let business = id(&task, "business")?;
     let mailer = mailer.ok_or(HandlerError(NO_ACCOUNT_SENDER))?;
     let mut db = pool.acquire().await.map_err(|_| FAILED)?;
     let Some((addresses, named)) = addresses(&mut db, &mailer, &task, business).await? else {
-        return Ok(());
+        return Ok(Ran::Done);
     };
     let found = (addresses.as_slice(), named.as_ref());
-    let rows = store(&pool, &mailer, &task, (business, found)).await?;
+    let rows = store(&mut db, &mailer, &task, (business, found)).await?;
+    let mut ran = Ran::Done;
+    let mut first_failure = Ok(());
     for (row, to) in rows {
-        send(&mut db, &mailer, row, &to).await?;
+        match send(&mut db, &mailer, row, &to).await {
+            Ok(sent) => ran = ran.and(sent),
+            Err(e) => first_failure = first_failure.and(Err(e)),
+        }
     }
-    Ok(())
+    first_failure.map(|()| ran)
 }
 
 /// A mailbox and its address, read before the transaction (D-4293).
@@ -349,17 +357,19 @@ fn on_file(addresses: &OnFile, mailbox: Uuid) -> Option<SecretString> {
         .map(|(_, a)| a.clone())
 }
 
-/// SEC-018, BIZ-033: plans `task`'s email and stores one row per recipient in one transaction,
-/// returning each row with its address. When every row was already stored (a retry or repeat),
-/// the transaction is rolled back, so whatever the words needed (the Approve link) is not kept.
+/// SEC-018, BIZ-033: plans `task`'s email and stores one row per recipient in one transaction on
+/// the task's own connection `db` (the addresses were read before it, D-4293), so a task never
+/// holds one connection while it waits for another (L-2829); returns each row with its address.
+/// When every row was already stored (a retry or repeat), the transaction is rolled back, so
+/// whatever the words needed (the Approve link) is not kept.
 async fn store<E, P: NoticeParts>(
-    pool: &PgPool,
+    db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
     task: &Claimed,
     (business, found): (Uuid, (&OnFile, Option<&Named>)),
 ) -> Result<Vec<(Uuid, SecretString)>, HandlerError> {
     let addresses = found.0;
-    let mut tx = pool.begin().await.map_err(|_| FAILED)?;
+    let mut tx = Connection::begin(&mut *db).await.map_err(|_| FAILED)?;
     let team = members(&mut tx, business).await.map_err(|_| FAILED)?;
     let Some(owner) = team.iter().find(|m| m.owner).copied() else {
         return Err(HandlerError("the business has no owner"));
@@ -793,18 +803,23 @@ async fn queue<E, P: NoticeParts>(
     Ok((row, new))
 }
 
-/// Sends stored email `row` to `to`; `Ok` once the provider took it now or earlier (SEC-018).
+/// Sends stored email `row` to `to`; [`Ran::Done`] once the provider took it now or earlier
+/// (SEC-018), or once the row is closed unsent for good (D-7412): refused now (`send_email` dropped
+/// it with its alert, D-4327), or found closed on a retry ([`EmailError::RecipientKind`] on a
+/// business row means it was dropped or expired before). [`Ran::WaitUntil`] while the provider
+/// holds it (D-7418, L-2837).
 async fn send<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
     row: Uuid,
     to: &SecretString,
-) -> Result<(), HandlerError> {
+) -> Result<Ran, HandlerError> {
     let now = mailer.clock.now();
     let keys = (&mailer.secret, &mailer.provider, mailer.limit);
     match send_email(db, keys, row, EmailTo::Business(to.expose_secret()), now).await {
-        Ok(EmailSent::Sent(_) | EmailSent::AlreadySent) => Ok(()),
-        Ok(EmailSent::Waiting(_)) => Err(HandlerError("business event email is held")),
+        Ok(EmailSent::Sent(_) | EmailSent::AlreadySent)
+        | Err(EmailError::Refused | EmailError::RecipientKind) => Ok(Ran::Done),
+        Ok(EmailSent::Waiting(until)) => Ok(Ran::WaitUntil(until)),
         Err(_) => Err(FAILED),
     }
 }

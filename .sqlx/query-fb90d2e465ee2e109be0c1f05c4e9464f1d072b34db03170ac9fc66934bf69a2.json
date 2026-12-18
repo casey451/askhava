@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (SELECT status FROM payments.refund WHERE pick_id = $1) AS \"status!\",\n                  (SELECT count(*) FROM payments.ledger_entry\n                    WHERE kind = 'refund' AND job_id = $2) AS \"refunds!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "refunds!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "fb90d2e465ee2e109be0c1f05c4e9464f1d072b34db03170ac9fc66934bf69a2"
+}

@@ -18,7 +18,7 @@ use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use subtle::ConstantTimeEq;
 
 use crate::email_verification::{
@@ -73,7 +73,7 @@ async fn allowed(
 ) -> Result<(), EmailCheckError> {
     let q = sqlx::query!(
         "SELECT is_owner, step_up_at FROM businesses.team_member \
-         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL",
+         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR SHARE",
         by.member,
         by.business
     );
@@ -161,7 +161,7 @@ pub async fn request_backup(
 ) -> Result<String, EmailCheckError> {
     checked(conn, by, member, now).await?;
     let mut tx = db(conn.begin().await)?;
-    if is_main_address(&mut tx, by.business, mailbox).await? {
+    if !may_request(&mut tx, by, (member, mailbox), now).await? {
         return Err(EmailCheckError::NotAllowed);
     }
     let q = sqlx::query!(
@@ -284,8 +284,8 @@ pub async fn remove_backup(
     member: Uuid,
     now: Timestamp,
 ) -> Result<bool, EmailCheckError> {
-    checked(conn, by, member, now).await?;
-    let mut tx = db(conn.begin().await)?;
+    let held = checked_tx(conn, by, member, now).await;
+    let mut tx = held?;
     let q = sqlx::query_scalar!(
         "UPDATE businesses.backup_address SET removed_at = $3 WHERE business_id = $1 \
          AND member_id = $2 AND removed_at IS NULL RETURNING verified_at IS NOT NULL AS \"v!\"",
@@ -375,4 +375,38 @@ pub async fn notice_addresses(
 ) -> Result<Vec<Uuid>, TeamError> {
     let pairs = notice_mailboxes(conn, business, purpose).await?;
     Ok(pairs.into_iter().map(|p| p.mailbox).collect())
+}
+
+/// SEC-038, BIZ-043: the write's own transaction checks [`allowed`] again, holding the acting
+/// member's row until it commits, so a removal or a lapsed code committed after [`checked`] is
+/// still refused (that refusal is not logged: the first check passed); then false when `mailbox`
+/// is a current member's main address ([`is_main_address`]).
+async fn may_request(
+    tx: &mut PgConnection,
+    by: Acting,
+    (member, mailbox): (Uuid, Uuid),
+    now: Timestamp,
+) -> Result<bool, EmailCheckError> {
+    allowed(tx, by, member, now).await?;
+    Ok(!is_main_address(tx, by.business, mailbox).await?)
+}
+
+/// SEC-038: begins the write's transaction with [`allowed`] checked in it, the acting member's row
+/// share-locked until it commits, so a removal or a lapsed code cannot land between the check and
+/// the write; a refusal is logged on `member` and committed alone, as [`checked`] does.
+async fn checked_tx(
+    conn: &mut PgConnection,
+    by: Acting,
+    member: Uuid,
+    now: Timestamp,
+) -> Result<Transaction<'_, Postgres>, EmailCheckError> {
+    let mut tx = db(conn.begin().await)?;
+    let Err(refused) = allowed(&mut tx, by, member, now).await else {
+        return Ok(tx);
+    };
+    let who = (by.member, member);
+    let action = ("businesses.backup_change_refused", FIELD);
+    log_notice_change(&mut tx, by.business, who, action).await?;
+    db(tx.commit().await)?;
+    Err(refused)
 }

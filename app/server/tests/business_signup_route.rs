@@ -981,7 +981,7 @@ fn app_mailing(pool: &PgPool, records: &Records, verify: &FakeVerify, mail: &Fak
     let code = MailboxCodeSender::new(secret(), mail.clone(), postal, limit()).expect("code mail");
     let link = SignInLinkSender::new(secret(), mail.clone(), postal, limit()).expect("link mail");
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-    let link = SignInMailer::new((pool.clone(), clock), vault.clone(), Some(link));
+    let link = SignInMailer::new(clock, vault.clone(), Some(link));
     let mail = SignupMail::new(vault, Some(code), link);
     let signup = ServedSignUp::with_mail(pool.clone(), pairs, verify.clone(), mail);
     let parts = RouterParts::from((None, None, None, None)).with_sign_up(signup.expect("part"));
@@ -1516,7 +1516,7 @@ async fn link_signed_in(pool: &PgPool, mail: &FakeMail, to: SignInAddress) -> (S
     let sender = SignInLinkSender::new(secret, mail.clone(), postal, limit).expect("link mail");
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let vault = Some(Arc::new(vault()));
-    let mailer = SignInMailer::new((pool.clone(), clock), vault, Some(sender));
+    let mailer = SignInMailer::new(clock, vault, Some(sender));
     let mut db = pool.acquire().await.expect("connection");
     let sent = send_sign_in_link(&mut db, &mailer, to, Timestamp::now()).await;
     sent.expect("link sent");

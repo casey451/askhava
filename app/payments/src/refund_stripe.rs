@@ -10,7 +10,8 @@
 //! `Decode`.
 //!
 //! T333 (D-2303): [`Refund::amount_against`] reads a refund's reported amount and currency against
-//! the charge as a [`RefundAmount`]; every path that books or announces a refund uses it.
+//! the charge as a [`RefundAmount`]; every path that books or announces a refund uses it, and
+//! [`Refund::succeeded_against`] reads the state first for a re-read (D-7409).
 
 use std::future::Future;
 
@@ -116,6 +117,15 @@ impl Refund {
             (Some(_), Some(a)) if a > 0 => RefundAmount::Differs(a),
             _ => RefundAmount::Missing,
         }
+    }
+
+    /// FEE-026, FEE-053, D-3018, D-7409: [`Refund::amount_against`] for a refund Stripe reports
+    /// `succeeded`, and `None` in any other state whatever amount it reports, so no caller reads a
+    /// failed, canceled or unfinished refund's figure as money returned (L-0742). Every path that
+    /// announces a refund from a re-read reads it through here.
+    #[must_use]
+    pub fn succeeded_against(&self, charged: i64) -> Option<RefundAmount> {
+        (self.state == RefundState::Succeeded).then(|| self.amount_against(charged))
     }
 }
 

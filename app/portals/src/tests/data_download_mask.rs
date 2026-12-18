@@ -147,3 +147,35 @@ fn money_and_durations_are_never_joined() {
         assert_eq!(mask_contact_details(words), words);
     }
 }
+
+/// PRIV-031 (D-7425; Hermes L-0265, L-0266, L-0268): an email with a fullwidth or small at sign,
+/// a domain with an ideographic full stop, a phone in Arabic-Indic or Bengali digits, an
+/// internationalized domain and a punycode one are masked; her other words stay as written.
+#[test]
+fn unicode_spellings_of_a_contact_are_masked() {
+    for words in [
+        "a bob\u{FF20}acme.example",
+        "a bob\u{FE6B}acme.example",
+        "a acme\u{3002}example",
+        "a \u{0665}\u{0665}\u{0665}\u{0661}\u{0662}\u{0663}\u{0664}",
+        "a \u{09EF}\u{09E8}\u{09EE} \u{09EB}\u{09EB}\u{09EB} \u{09E6}\u{09E7}\u{09EA}\u{09E8}",
+        "a münchen-dach.de",
+        "a site.xn--p1ai",
+        "a пример.рф",
+    ] {
+        assert_eq!(mask_contact_details(words), "a [removed]", "{words}");
+    }
+    let kept = "Ｃａｌｌ about the café, 3.5 hours";
+    assert_eq!(mask_contact_details(kept), kept);
+}
+
+/// Class guard (D-7425): every hostile spelling of a contact detail is masked.
+#[test]
+fn every_disguise_of_a_contact_is_masked() {
+    for plain in ["928-555-0142", "bob@acme.example", "www.acme.example"] {
+        for words in askhava_core::api::text_disguises(plain) {
+            let masked = mask_contact_details(&format!("see {words}"));
+            assert_eq!(masked, "see [removed]", "{words:?}");
+        }
+    }
+}

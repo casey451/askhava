@@ -120,12 +120,12 @@ Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D
 - D-1751, D-2039 (intake) A first-text `PhoneTaken` race re-reads the phone in the same transaction and continues with the winner; none found rolls back the whole delivery so Twilio resends; a business phone's STOP calls `phone_stopped` in the delivery's transaction.
 - D-1752, D-2087, D-2088 (intake) Inbound text scrubbed of vault name and stated names (`privacy.stated_name`) by `read_inbound_for` in the delivery's transaction; vault `Database` or `Audit` error = 500; any other runs STOP and HELP on a plain read, never reaching intake or AI.
 - D-2202 (intake) Address patterns stripped before the emergency check match street words in any case; no market's street names go in a word list (market values come from data).
-- D-2638, D-2836 (intake) With AI off, a negation (not, no, isnt, never) within three words before a question-bank option's match asks the question instead of skipping it.
+- D-2638, D-2836 (intake) With AI off, a negation (`reply_words::NEGATIONS` or "no": not, didnt, wasnt, nunca, sin, ..., D-7406) within three words before a question-bank option's match asks the question instead of skipping it.
 - D-2873 (intake) Concept image only while its flag is on (off until the account checkpoint picks a provider): first image plus at most 3 change rounds; the request holds only the scrubbed project file and a label.
 - D-3309 (intake) Intake order is data (`intake::order`: regular, urgent, 911, night N), the dispatcher's one order; describing words kept, re-scrubbed; every shown or released card is a stored one; TXT-041 Spanish line once per request (`spanish_not_yet`).
 - D-3333 (intake) A pest request while pest control is switched off closes early (not Not covered) with a fixed fee-free pointer to the state license list in words, no link and no demand row.
-- D-3437, D-3438 (intake) Address stripping before hazard match is case-blind; `NOT_STREET_WORDS` holds joining words only; without a house number a hazard word is never a street name; a real hazard is never cleared to remove an address.
-- D-3703, D-3704, D-3705 (intake) The name-and-address answer skips the 911 screen only when `reads_as_address` holds (name, digits-only house number, short or clean street), else screened like any reply; SAFE is never her answer; route passes `[removed]`, not her words.
+- D-3437, D-3438 (intake) Hazard match strips addresses case-blind; `NOT_STREET_WORDS` holds joining words only; no house number, no street name; a real hazard is never cleared; after a house number only `names_a_street` words go: one smoke or flame word, never two, "fire", a plural or a verb (D-7400).
+- D-3703, D-3704, D-3705 (intake) The name-and-address answer skips the 911 screen only when `reads_as_address` holds (name, digits-only house number, clean street, or a short one `names_a_street` allows, D-7400), else screened like any reply; SAFE is never her answer; route passes `[removed]`.
 
 ## Businesses and licensing
 

@@ -109,3 +109,38 @@ fn td_pick_03_no_bounce_line_or_debug_holds_a_value() {
         "{shown}"
     );
 }
+
+/// TD-PICK-03 (PICK-007; D-7425; Hermes L-0265, L-2672): a phone in other-script digits, number
+/// words joined by commas, and a domain with an ideographic or fullwidth full stop bounce like
+/// their plain forms; a short list of numbers still passes.
+#[test]
+fn td_pick_03_unicode_and_punctuation_spellings_bounce() {
+    for notes in [
+        "Ring \u{0669}\u{0662}\u{0668}\u{0665}\u{0665}\u{0665}\u{0660}\u{0661}\u{0664}\u{0662} anytime.",
+        "Ring \u{09EF}\u{09E8}\u{09EE}\u{09EB}\u{09EB}\u{09EB}\u{09E6}\u{09E7}\u{09EA}\u{09E8} anytime.",
+        "Ring nine,two,eight,five,five,five,zero,one,four,two anytime.",
+        "Photos at acme\u{3002}example of past work.",
+        "Photos at acme\u{FF0E}example of past work.",
+        "Write bob\u{FF20}example\u{3002}com today.",
+    ] {
+        let got = parse_quote(with_notes(notes), &RULES);
+        assert_eq!(got, Err(Bounce::Contact), "{notes}");
+    }
+    for notes in [
+        "One, two or three rooms, your pick.",
+        "Sizes 24/36 in stock.",
+    ] {
+        assert!(parse_quote(with_notes(notes), &RULES).is_ok(), "{notes}");
+    }
+}
+
+/// Class guard (D-7425): every hostile spelling of a contact quote bounces too.
+#[test]
+fn td_pick_03_every_disguise_of_a_contact_bounces() {
+    for plain in CONTACT {
+        for notes in askhava_core::api::text_disguises(plain) {
+            let got = parse_quote(with_notes(&notes), &RULES);
+            assert_eq!(got, Err(Bounce::Contact), "{notes:?}");
+        }
+    }
+}

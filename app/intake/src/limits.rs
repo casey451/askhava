@@ -273,6 +273,28 @@ where
     }
 }
 
+/// [`admit`] on the caller's own connection `conn`, so a route or task that already holds one
+/// needs no second (SEC-014, SEC-015, D-2206, D-3041; L-0049). The counts, the marker and the
+/// alert run in one transaction of their own (a savepoint when `conn` is already in one) that
+/// commits on an admission and on a refusal alike, so a refused request stays counted.
+///
+/// # Errors
+///
+/// [`LimitError::Counter`] when the transaction or a count fails, [`LimitError::Alert`] when the
+/// alert cannot be written; on either nothing of this call is kept and the caller refuses.
+pub async fn admit_with(
+    conn: &mut PgConnection,
+    checks: &[(Limit, Key)],
+    now: Timestamp,
+) -> Result<Admission, LimitError> {
+    let mut tx = Connection::begin(&mut *conn)
+        .await
+        .map_err(|_| LimitError::Counter)?;
+    let admission = admit_on(&mut tx, checks, now).await?;
+    tx.commit().await.map_err(|_| LimitError::Counter)?;
+    Ok(admission)
+}
+
 /// SEC-014, SEC-040, D-6342: counts one new web-chat session from `ip` in [`WEB_CHATS_PER_IP`]
 /// on `conn` (the caller's transaction, so a session row and its count commit together); with no
 /// trusted IP every caller shares the one `:all` bucket (the caller refuses that in live).

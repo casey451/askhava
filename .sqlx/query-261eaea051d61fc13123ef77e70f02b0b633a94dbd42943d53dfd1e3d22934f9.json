@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO payments.refund (pick_id, trigger, status, tries, stripe_refund_id, requested_at) VALUES ($1, 'owner', 'succeeded', 1, $2, now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "261eaea051d61fc13123ef77e70f02b0b633a94dbd42943d53dfd1e3d22934f9"
+}

@@ -253,8 +253,24 @@ async fn queue_pick_text(
 ///
 /// [`PicksError::Database`], also for an unknown pick.
 pub async fn pick_business(db: &mut PgConnection, pick: Uuid) -> Result<Uuid, PicksError> {
-    sqlx::query_scalar!("SELECT business_id FROM picks.pick WHERE id = $1", pick)
-        .fetch_one(db)
+    find_pick_business(db, pick)
+        .await?
+        .ok_or(PicksError::Database)
+}
+
+/// FEE-031, D-7412 (L-0098): the business of `id` when it is a pick, `None` when no pick has that
+/// ID, so a caller holding an ID that may name something else tells "not a pick" from a read
+/// that failed.
+///
+/// # Errors
+///
+/// [`PicksError::Database`] for a failed read only.
+pub async fn find_pick_business(
+    db: &mut PgConnection,
+    id: Uuid,
+) -> Result<Option<Uuid>, PicksError> {
+    sqlx::query_scalar!("SELECT business_id FROM picks.pick WHERE id = $1", id)
+        .fetch_optional(db)
         .await
         .map_err(|_| PicksError::Database)
 }

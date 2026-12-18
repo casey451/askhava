@@ -1057,3 +1057,29 @@ async fn td_sec_49_why_charged_shows_no_basis_line_under_flat_fees_when_the_tier
     assert!(!page.text.contains("id=\"basis-line\""), "no basis line");
     assert!(!page.text.contains("fee basis from your quote"), "{page:?}");
 }
+
+/// A pool of `pool`'s database that holds one connection and waits 1 s for it, so a request that
+/// holds one connection while it takes another fails instead of passing (L-0046).
+async fn pool_of_one(pool: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(1))
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("pool of one")
+}
+
+/// TD-SEC-49 (BIZ-045; L-0046): the notice log reads the business's notice addresses on the
+/// request's own connection, so the owner sees it on a pool of one.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_49_notice_log_shows_on_a_pool_of_one(pool: PgPool) {
+    let x = person(&pool, "owner@x.example", None).await;
+    let (pick, _) = picked(&pool, x.by.business).await;
+    let app = app(&pool_of_one(&pool).await);
+    let path = format!("/b/picks/{pick}/notices");
+    let log = send(&app, (&Method::GET, &path), &x.jar, "").await;
+    assert!(
+        log.status == 200 && log.text.contains("What we sent you about job"),
+        "{log:?}"
+    );
+}

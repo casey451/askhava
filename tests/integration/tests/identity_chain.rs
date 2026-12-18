@@ -488,3 +488,142 @@ async fn fee_011_signup_hands_entity_keys(pool: PgPool) {
             .expect("count");
     assert_eq!(leaked, 0);
 }
+
+/// The record after the business said its number was old and the daily list showed a new one.
+fn moved_record() -> RecordContacts {
+    RecordContacts {
+        texting_phone: Some(SecretString::from("+15555550187".to_owned())),
+        ..full_record()
+    }
+}
+
+/// A Verify that, while it checks a code, lets a "That number is old" wait, the new daily list
+/// and the code send to the new record phone land on another connection (BIZ-026, D-1712).
+struct RecordMovesDuringCheck {
+    pool: PgPool,
+    business: Uuid,
+}
+
+impl VerifyAdapter for RecordMovesDuringCheck {
+    async fn send_code(
+        &self,
+        _: &IdempotencyKey,
+        _: &str,
+        _: CodeChannel,
+    ) -> Result<String, AdapterError> {
+        Ok("VEfake".to_owned())
+    }
+    async fn check_code(&self, _: &str, code: &str) -> Result<bool, AdapterError> {
+        let mut other = self.pool.acquire().await.expect("second connection");
+        let (s, old, new) = (secret(), full_record(), moved_record());
+        let seen = |contacts| askhava_businesses::api::RecordSeen {
+            contacts,
+            address: None,
+        };
+        let id = self.business;
+        askhava_businesses::api::number_is_old(&mut other, &s, (id, seen(&old)), at(0))
+            .await
+            .expect("number is old");
+        let resumed =
+            askhava_businesses::api::resume_on_new_record(&mut other, &s, (id, seen(&new)));
+        let resumed = resumed.await;
+        assert!(
+            resumed.expect("resume"),
+            "the new record phone resumes the chain"
+        );
+        let sent = send_code(&mut other, (&FakeVerify::default(), &s), id, &new, at(0)).await;
+        assert_eq!(sent.expect("send"), Some(Step::Text));
+        Ok(code == CODE)
+    }
+}
+
+async fn identity_row(pool: &PgPool, id: Uuid) -> (bool, i32, Option<String>) {
+    sqlx::query_as(
+        "SELECT code_done, identity_attempt, identity_step FROM businesses.signup \
+         WHERE business_id = $1",
+    )
+    .bind(id)
+    .fetch_one(pool)
+    .await
+    .expect("signup row")
+}
+
+/// TD-BIZ-01 (BIZ-002, BIZ-026, D-1756; Hermes L-2781): a right code to the old record phone does
+/// not mark the code done when the record moved to a new phone while Verify was checking it; the
+/// new phone's code then does.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_01_a_check_racing_a_record_change_is_not_taken(pool: PgPool) {
+    let id = new_business(&pool).await;
+    let mut db = pool.acquire().await.expect("conn");
+    let (v, s, rec) = (FakeVerify::default(), secret(), full_record());
+    let sent = send_code(&mut db, (&v, &s), id, &rec, at(0)).await;
+    assert_eq!(sent.expect("send"), Some(Step::Text));
+    let racing = RecordMovesDuringCheck {
+        pool: pool.clone(),
+        business: id,
+    };
+    let old = check_code(&mut db, (&racing, &s), id, &rec, (CODE, at(0))).await;
+    assert!(!old.expect("checked"), "the old phone's code is not taken");
+    assert_eq!(
+        identity_row(&pool, id).await,
+        (false, 1, Some("text".to_owned()))
+    );
+    assert_eq!(status(&mut db, id).await, "pending");
+    let new = check_code(&mut db, (&v, &s), id, &moved_record(), (CODE, at(0))).await;
+    assert!(new.expect("checked"), "the new phone's code is taken");
+    assert!(identity_row(&pool, id).await.0);
+}
+
+/// A Verify whose first send, before it answers, lets two newer sends of the chain finish on
+/// another connection (the text, then the email).
+struct NewerSendsFinishFirst {
+    pool: PgPool,
+    business: Uuid,
+    first: Mutex<bool>,
+}
+
+impl VerifyAdapter for NewerSendsFinishFirst {
+    async fn send_code(
+        &self,
+        _: &IdempotencyKey,
+        _: &str,
+        _: CodeChannel,
+    ) -> Result<String, AdapterError> {
+        let first = std::mem::replace(&mut *self.first.lock().expect("lock"), false);
+        if first {
+            let mut other = self.pool.acquire().await.expect("second connection");
+            let (v, s, rec) = (FakeVerify::default(), secret(), full_record());
+            for want in [Step::Text, Step::Email] {
+                let sent = send_code(&mut other, (&v, &s), self.business, &rec, at(0)).await;
+                assert_eq!(sent.expect("newer send"), Some(want));
+            }
+        }
+        Ok("VEfake".to_owned())
+    }
+    async fn check_code(&self, _: &str, code: &str) -> Result<bool, AdapterError> {
+        Ok(code == CODE)
+    }
+}
+
+/// TD-BIZ-01 (BIZ-002, D-1756; Hermes L-2782): a slow older send never writes its step over the
+/// step newer sends recorded; it answers the stored step, so the code screen and the next check
+/// agree.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_01_a_slow_older_send_keeps_the_newer_step(pool: PgPool) {
+    let id = new_business(&pool).await;
+    let mut db = pool.acquire().await.expect("conn");
+    let slow = NewerSendsFinishFirst {
+        pool: pool.clone(),
+        business: id,
+        first: Mutex::new(true),
+    };
+    let s = secret();
+    let sent = send_code(&mut db, (&slow, &s), id, &full_record(), at(0)).await;
+    assert_eq!(
+        sent.expect("send"),
+        Some(Step::Email),
+        "the stored step is answered"
+    );
+    let step = identity_row(&pool, id).await.2;
+    assert_eq!(step.as_deref(), Some("email"), "the newer step stays");
+}

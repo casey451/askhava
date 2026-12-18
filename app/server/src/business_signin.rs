@@ -25,9 +25,10 @@
 //! (`read_business_mailbox`), both under `SignInCode`, and to no one for a removed member.
 //!
 //! The limits come first (D-1951, D-2206): a layer notes the client address (SEC-040) and
-//! whether a `POST` carries a code; the link request then calls `admit_sign_in_link` per
-//! business found (per IP alone when none is) and the code try `admit_code_try` for the member's
-//! business, each before any email or Verify call. A refusal finds no one (the same "check your
+//! whether a `POST` carries a code; the link request then calls `admit_sign_in_link_on` per
+//! business found (per IP alone when none is) and the code try `admit_code_try_on` for the
+//! member's business, each before any email or Verify call and each on the connection the step
+//! already holds, so no step waits on a second (D-3041, L-0049). A refusal finds no one (the same "check your
 //! email" screen) or fails the code step as any failure does, and calls nothing.
 
 use std::io;
@@ -44,8 +45,8 @@ use askhava_intake::api::Admission;
 use askhava_messaging::api::SignInLinkSender;
 use askhava_portals::api::{
     CodeAddress, CodeFuture, CodeTo, DeviceCodes, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE,
-    SignIn, SignInAddress, SignInMail, admit_code_try, admit_sign_in_link, security_event_client,
-    signin_open, signin_page, signin_post, signin_request,
+    SignIn, SignInAddress, SignInMail, admit_code_try_on, admit_sign_in_link_on,
+    security_event_client, signin_open, signin_page, signin_post, signin_request,
 };
 use askhava_privacy::api::{
     BusinessPurpose, Vault, mailboxes_of, read_business_mailbox, read_staff_phone,
@@ -123,7 +124,7 @@ impl ServedSignIn {
         let notice = IdSecret::new(1, secret.clone()).map_err(io::Error::other)?;
         let vault = crate::vault_from(settings, pairs.clone())?.map(Arc::new);
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-        let to = MemberCodeAddress::new(pool.clone(), Arc::clone(&clock), vault.clone());
+        let to = MemberCodeAddress::new(Arc::clone(&clock), vault.clone());
         let codes = match TwilioConfig::from_settings(settings, pairs.clone()) {
             Ok(config) => {
                 let (_, _, verify) = twilio_clients(&config).map_err(io::Error::other)?;
@@ -136,7 +137,7 @@ impl ServedSignIn {
         };
         let sender = crate::email_provider::email_provider(settings, pairs.clone())?;
         let sender = sender.map(|p| p.sign_in_sender()).transpose()?;
-        let mail = SignInMailer::<ResendEmail>::new((pool.clone(), clock), vault, sender);
+        let mail = SignInMailer::<ResendEmail>::new(clock, vault, sender);
         Ok(Self::new(pool, mail, codes, notice))
     }
 
@@ -203,7 +204,6 @@ impl VerifyAdapter for NoVerify {
 
 /// The composition's `SignInMail` (SEC-004, SEC-014, SEC-025, D-1724, D-3262).
 pub struct SignInMailer<E> {
-    pool: PgPool,
     clock: Arc<dyn Clock>,
     vault: Option<Arc<Vault>>,
     sender: Option<SignInLinkSender<E>>,
@@ -211,24 +211,25 @@ pub struct SignInMailer<E> {
 
 impl<E> SignInMailer<E> {
     /// Looks addresses up in `vault` and sends links through `sender`; with either missing it
-    /// finds no one. The limits are counted over `pool` at `clock`'s time.
+    /// finds no one. The limits are counted at `clock`'s time on the request's own connection.
     #[must_use]
     pub fn new(
-        (pool, clock): (PgPool, Arc<dyn Clock>),
+        clock: Arc<dyn Clock>,
         vault: Option<Arc<Vault>>,
         sender: Option<SignInLinkSender<E>>,
     ) -> Self {
         Self {
-            pool,
             clock,
             vault,
             sender,
         }
     }
 
-    /// SEC-014, D-2206: one link request from the noted client, per business in `found`, or per
-    /// IP alone when `found` is empty; `false` on any refusal or error.
-    async fn admitted(&self, found: &[SignInAddress]) -> bool {
+    /// SEC-014, D-2206, D-3041: one link request from the noted client, per business in `found`,
+    /// or per IP alone when `found` is empty, counted on the request's own connection `db` so the
+    /// request never holds one connection while it waits for another (L-0049); `false` on any
+    /// refusal or error.
+    async fn admitted(&self, db: &mut PgConnection, found: &[SignInAddress]) -> bool {
         let Ok(ip) = CLIENT.try_with(|c| c.ip) else {
             return false;
         };
@@ -237,10 +238,10 @@ impl<E> SignInMailer<E> {
         businesses.sort_unstable();
         businesses.dedup();
         if businesses.is_empty() {
-            return passed(admit_sign_in_link(&self.pool, (ip, None), now).await);
+            return passed(admit_sign_in_link_on(db, (ip, None), now).await);
         }
         for business in businesses {
-            if !passed(admit_sign_in_link(&self.pool, (ip, Some(business)), now).await) {
+            if !passed(admit_sign_in_link_on(db, (ip, Some(business)), now).await) {
                 return false;
             }
         }
@@ -269,7 +270,7 @@ impl<E: askhava_adapters::api::EmailAdapter + Send + Sync + 'static> SignInMail
                     .map(|business| SignInAddress { business, mailbox }),
             );
         }
-        Ok(if self.admitted(&found).await {
+        Ok(if self.admitted(db, &found).await {
             found
         } else {
             Vec::new()
@@ -297,20 +298,19 @@ impl<E: askhava_adapters::api::EmailAdapter + Send + Sync + 'static> SignInMail
 /// The composition's `CodeAddress`: the member's own texting line, else own address (SEC-004,
 /// D-3562).
 pub struct MemberCodeAddress {
-    pool: PgPool,
     clock: Arc<dyn Clock>,
     vault: Option<Arc<Vault>>,
 }
 
 impl MemberCodeAddress {
-    /// Opens numbers and addresses in `vault` (none: no code goes) and counts code tries over
-    /// `pool` at `clock`'s time.
+    /// Opens numbers and addresses in `vault` (none: no code goes) and counts code tries at
+    /// `clock`'s time on the step's own connection.
     #[must_use]
-    pub fn new(pool: PgPool, clock: Arc<dyn Clock>, vault: Option<Arc<Vault>>) -> Self {
-        Self { pool, clock, vault }
+    pub fn new(clock: Arc<dyn Clock>, vault: Option<Arc<Vault>>) -> Self {
+        Self { clock, vault }
     }
 
-    /// SEC-004, SEC-020, D-2206, D-3562: where `member`'s code goes, after `admit_code_try` for a
+    /// SEC-004, SEC-020, D-2206, D-3562: where `member`'s code goes, after `admit_code_try_on` for a
     /// code try; an error (no code) for a removed member, a refusal or no vault.
     async fn find(&self, db: &mut PgConnection, member: Uuid) -> Result<CodeTo, PortalsError> {
         let lines = sign_in_lines(db, member).await;
@@ -321,7 +321,7 @@ impl MemberCodeAddress {
             .map_err(|_| PortalsError::Database)?;
         let now = self.clock.now();
         let at = (client.ip, Some(lines.business));
-        if client.code_try && !passed(admit_code_try(&self.pool, at, now).await) {
+        if client.code_try && !passed(admit_code_try_on(db, at, now).await) {
             return Err(PortalsError::Database);
         }
         let vault = self.vault.as_deref().ok_or(PortalsError::Database)?;

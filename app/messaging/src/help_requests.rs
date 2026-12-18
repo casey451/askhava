@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use askhava_adapters::api::EmailAdapter;
 use askhava_core::api::{
-    Claimed, Clock, HandlerError, NewTask, Registry, TaskError, arizona_time, brand, enqueue,
+    Claimed, Clock, HandlerError, NewTask, Ran, Registry, TaskError, arizona_time, brand, enqueue,
 };
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
@@ -178,17 +178,17 @@ impl<E: EmailAdapter + Send + Sync> HelpSender<E> {
 }
 
 /// OPS-036, OPS-035: emails `notice` to the alert address at once, keyed by its request, so a
-/// rerun sends it once.
+/// rerun sends it once; [`Ran::WaitUntil`] while the provider holds it (D-7418).
 ///
 /// # Errors
 ///
-/// An [`EmailError`] from queueing or sending; a held send is [`EmailError::Provider`].
+/// An [`EmailError`] from queueing or sending.
 pub async fn send_help_notice<E: EmailAdapter + Send + Sync>(
     db: &mut PgConnection,
     sender: &HelpSender<E>,
     notice: &HelpNotice,
     now: Timestamp,
-) -> Result<(), EmailError> {
+) -> Result<Ran, EmailError> {
     let (subject, lines) = help_lines(notice);
     let keys = (&sender.secret, (sender.postal.0.as_str(), sender.postal.1));
     let ids = [notice.request];
@@ -203,8 +203,8 @@ pub async fn send_help_notice<E: EmailAdapter + Send + Sync>(
     let to = EmailTo::Business(sender.address.expose_secret());
     let provider = (&sender.secret, &sender.provider, sender.limit);
     match send_email(db, provider, row, to, now).await? {
-        EmailSent::Sent(_) | EmailSent::AlreadySent => Ok(()),
-        EmailSent::Waiting(_) => Err(EmailError::Provider),
+        EmailSent::Sent(_) | EmailSent::AlreadySent => Ok(Ran::Done),
+        EmailSent::Waiting(until) => Ok(Ran::WaitUntil(until)),
     }
 }
 
@@ -223,7 +223,8 @@ pub fn register_help_notices<E>(
     });
 }
 
-/// The [`HELP_NOTICE_KIND`] handler: parses the event and sends its one email.
+/// The [`HELP_NOTICE_KIND`] handler: parses the event and sends its one email; a held email makes
+/// the task wait until its hold ends, its attempt kept (D-7418).
 ///
 /// # Errors
 ///
@@ -233,11 +234,11 @@ pub async fn run_help_notice<E: EmailAdapter + Send + Sync>(
     sender: Option<&HelpSender<E>>,
     task: &Claimed,
     now: Timestamp,
-) -> Result<(), HandlerError> {
+) -> Result<Ran, HandlerError> {
     let notice: HelpNotice = serde_json::from_value(task.payload.clone())
         .map_err(|_| HandlerError("bad help notice payload"))?;
     let Some(sender) = sender else {
-        return Ok(());
+        return Ok(Ran::Done);
     };
     let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
     send_help_notice(&mut conn, sender, &notice, now)

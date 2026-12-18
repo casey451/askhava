@@ -3,7 +3,7 @@
 //! fake words only. The school and grade vectors are TD-INT-66's (T912).
 
 use crate::rules::{AgeStop, age_stop};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use askhava_privacy::api::{CommonWords, Known, NameMemory, REMOVED, scrub};
 use secrecy::SecretString;
 
 const U13: Option<AgeStop> = Some(AgeStop::Under13);
@@ -448,5 +448,39 @@ proptest::proptest! {
     fn td_int_61_age_stop_any_words(words in "[a-z0-9 ,.'#/½⁄-]{0,40}", plain in "[bcfgkpqvwxz ]{0,30}") {
         let _ = age_stop(&words);
         proptest::prop_assert_eq!(age_stop(&plain), None);
+    }
+}
+
+/// Own-age statements a reply to the name-and-address question may open with (INT-038).
+const AGE_OPENINGS: &[(&str, Option<AgeStop>)] = &[
+    ("I'm 15,", U18),
+    ("I'm 15 years old", U18),
+    ("im 12,", U13),
+    ("tengo 14 años,", U18),
+    ("I'm in 8th grade,", U18),
+    ("estoy en la secundaria,", U18),
+];
+/// Address shapes that `reads_as_address` takes as her answer when they stand alone.
+const ADDRESS_TAILS: &[&str] = &["21 Sample Dr", "300 Test Dr", "Testa 12 Sample Ave"];
+
+/// TD-INT-42, TD-INT-61, D-7414 (L-1848): the INT-038 screen reads the same verdict whether or
+/// not a reply is taken as her name-and-address answer: an age beside an address shape keeps its
+/// scrubbed words (`hides_as_address` is false), and a plain answer, which states no age, is the
+/// only kind whose words become `[removed]`.
+#[test]
+fn td_int_42_the_age_screen_reads_the_same_words_whether_or_not_she_answers() {
+    for (opening, want) in AGE_OPENINGS {
+        for tail in ADDRESS_TAILS {
+            let raw = format!("{opening} {tail}");
+            let words = scrubbed(&raw, None);
+            let hidden = crate::api::hides_as_address(&raw, &words);
+            let seen = if hidden { REMOVED } else { words.as_str() };
+            assert_eq!(age_stop(&words), *want, "{raw:?} -> {words:?}");
+            assert_eq!(age_stop(seen), age_stop(&words), "{raw:?} hidden: {hidden}");
+        }
+    }
+    for tail in ADDRESS_TAILS.iter().filter(|t| t.starts_with("Testa")) {
+        let words = scrubbed(tail, None);
+        assert!(crate::api::hides_as_address(tail, &words), "{tail}");
     }
 }

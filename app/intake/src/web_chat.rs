@@ -55,7 +55,7 @@ use askhava_messaging::api::{
 };
 use askhava_ops::api::Actor;
 use askhava_privacy::api::{
-    NewContact, Vault, VaultError, find_by_phone, phone_digests, store_contact,
+    NewContact, UsPhone, Vault, VaultError, find_by_phone, phone_digests, store_contact,
 };
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -1067,7 +1067,9 @@ async fn first_message(
 /// CON-025, TXT-038, PRIV-001, SEC-055: the typed `number` goes into the vault (or is found there
 /// by its blind index) and gets only the Verify code; the session keeps the contact ID alone. A
 /// verified session sends nothing more. The challenge is claimed before Verify ([`claim_send`])
-/// and only a successful send of that generation makes it checkable ([`sent`]).
+/// and only a successful send of that generation makes it checkable ([`sent`]). L-0107, D-7402:
+/// the number is read once ([`UsPhone`]); its `+1` and ten digits find or store the contact and
+/// are the number the code step texts.
 ///
 /// # Errors
 ///
@@ -1087,7 +1089,8 @@ pub async fn send_code<C: CodeStep>(
     if s.conversation.is_some() {
         return Ok(false);
     }
-    let contact = contact_of(db, vault, number).await?;
+    let number = UsPhone::parse(number.expose_secret()).map_err(|_| ChatError::BadNumber)?;
+    let contact = contact_of(db, vault, &number).await?;
     if opted_out(db, vault, contact, now).await? {
         return Err(ChatError::OptedOut);
     }
@@ -1103,7 +1106,7 @@ pub async fn send_code<C: CodeStep>(
     if session(db, key).await?.age_stopped {
         return Ok(false);
     }
-    let sid = code.send_sid(number, &idempotency).await?;
+    let sid = code.send_sid(&verify_to(&number), &idempotency).await?;
     Ok(sent(db, (s.id, generation, contact), sid.as_deref(), now).await?)
 }
 
@@ -1191,23 +1194,28 @@ async fn sent(
     .map_err(|_| IntakeError::Database)
 }
 
+/// L-0107: the number the code step is given, the same `+1` and ten digits the vault indexes.
+fn verify_to(number: &UsPhone) -> SecretString {
+    SecretString::from(number.e164().to_owned())
+}
+
 async fn contact_of(
     db: &mut PgConnection,
     vault: &Vault,
-    number: &SecretString,
+    number: &UsPhone,
 ) -> Result<Uuid, ChatError> {
     let vault_err = |e: VaultError| match e {
         VaultError::BadPhone => ChatError::BadNumber,
         _ => ChatError::Vault,
     };
-    if let Some(id) = find_by_phone(db, vault, number.expose_secret())
+    if let Some(id) = find_by_phone(db, vault, number.e164())
         .await
         .map_err(vault_err)?
     {
         return Ok(id);
     }
     let new = NewContact {
-        phone: Some(number.clone()),
+        phone: Some(verify_to(number)),
         ..NewContact::default()
     };
     store_contact(db, vault, &new).await.map_err(vault_err)
@@ -1492,14 +1500,20 @@ async fn right_code<C: CodeStep>(
         return Err(ChatError::OptedOut);
     }
     let typed = typed.trim();
-    if !(s.sent && !typed.is_empty() && same_contact(db, vault, number, s.contact).await?) {
+    let ready = s.sent && !typed.is_empty();
+    let found = if ready {
+        same_contact(db, vault, number, s.contact).await?
+    } else {
+        None
+    };
+    let Some(number) = found else {
         wrong_try(db, s.id).await?;
         return Ok(Err(Checked::Wrong));
-    }
+    };
     if !reserve(db, &s, now).await? {
         return Ok(Err(refused(&session(db, key).await?)));
     }
-    let checked = code.check(number, typed).await;
+    let checked = code.check(&verify_to(&number), typed).await;
     require_web(db, code).await?;
     let accepted = checked?;
     let current = session(db, key).await?;
@@ -1516,16 +1530,20 @@ async fn right_code<C: CodeStep>(
     Ok(Ok(s))
 }
 
-/// CON-025: whether `number`'s blind index is the session's `contact`.
+/// CON-025, L-0107: `number` read once ([`UsPhone`]) when its blind index is the session's
+/// `contact`, else `None` (a number that is not a US one included); Verify checks that reading.
 async fn same_contact(
     db: &mut PgConnection,
     vault: &Vault,
     number: &SecretString,
     contact: Option<Uuid>,
-) -> Result<bool, ChatError> {
-    match find_by_phone(db, vault, number.expose_secret()).await {
-        Ok(found) => Ok(found.is_some() && found == contact),
-        Err(VaultError::BadPhone) => Ok(false),
+) -> Result<Option<UsPhone>, ChatError> {
+    let Ok(number) = UsPhone::parse(number.expose_secret()) else {
+        return Ok(None);
+    };
+    match find_by_phone(db, vault, number.e164()).await {
+        Ok(found) if found.is_some() && found == contact => Ok(Some(number)),
+        Ok(_) => Ok(None),
         Err(_) => Err(ChatError::Vault),
     }
 }
