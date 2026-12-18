@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-18T22:26:03Z by runner 0fba6b5ec816 (actions).
+Updated 2026-12-18T22:36:55Z by runner 167ca3677908 (actions).
 
 **Building: T1019 in progress since 21:31Z; 895 of 1001 done; week 37% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 895 of 1001 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1019 claimed 21:31Z, lease until 00:54Z
+- **Lane:** lane 1: T1019 claimed 21:31Z, lease until 01:36Z
 - **Week:** 37% used, 122.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:25Z, 0 min before this update
+- **Last run:** 22:31Z, 5 min before this update
 - **Keeper:** last ran 22:26Z, next wake 00:57Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-18T22:26:03Z by runner 0fba6b5ec816 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+122 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+121 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -74,7 +74,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1019 (lease until 2026-12-19T00:54:26Z)
+- T1019 (lease until 2026-12-19T01:36:55Z)
 
 ## Last usage reading
 - {"task": "T299", "at": "2026-12-18T21:18:13Z", "cache_read_input_tokens": 492398, "output_tokens": 6587, "cache_creation_input_tokens": 53964, "input_tokens": 37}
