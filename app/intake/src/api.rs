@@ -135,7 +135,7 @@ pub use crate::question_bank::{
 pub use crate::quote_updates::{QuoteUpdateStep, quote_update_step, run_quote_update_at};
 pub use crate::replies::{
     PageNameAddress, RawReply, answer_name_address_for_page, auto_answer_for_page,
-    reads_as_address, receive_raw_reply,
+    hides_as_address, reads_as_address, receive_raw_reply,
 };
 pub use crate::replies::{Reply, receive_reply};
 pub use crate::request_wait::register_request_wait;

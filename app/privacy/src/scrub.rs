@@ -335,7 +335,7 @@ const READ_WORDS: &[&str] = &[
     "lbs dollars bucks minutos horas dias semanas millas cuadras yardas pies pulgadas libras",
     "dolares percent ciento first third fourth fifth sixth seventh eighth ninth tenth eleventh",
     "twelfth primer primero segundo tercer tercero cuarto quinto sexto septimo octavo noveno",
-    "decimo undecimo duodecimo",
+    "decimo undecimo duodecimo recojo dejo llevo traigo",
 ];
 /// The T898 and T912 lead words (D-6102): a first word after a trigger or sign-off that is one
 /// is never cut, so "Thanks, I'm 11" and "Gracias, cumplí 12" keep their lead.

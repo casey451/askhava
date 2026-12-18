@@ -649,6 +649,38 @@ async fn td_int_42_an_emergency_release_that_waited_gets_the_address_once(pool: 
     assert!(matches!(twice.expect("again"), Released::Already));
 }
 
+/// Sends `words` through the route while her name-and-address question is open, then checks that
+/// the INT-038 stop closed the request, nothing reached the vault and the question is closed.
+async fn age_answer_is_stopped(pool: &PgPool, words: &str) {
+    assert!(reads_as_address(words), "{words} reads as an address");
+    let logs = Logs::default();
+    let (contact, _) = her_request(pool).await;
+    text(pool, &logs, 2, "the unit upstairs").await;
+    for (n, step) in (20..).zip(["2", "1", "1", "1", "none", "no"]) {
+        text(pool, &logs, n, step).await;
+    }
+    assert!(open(pool, contact).await, "the question is open");
+    text(pool, &logs, 30, words).await;
+    let (_, stopped) = audit(pool, "intake.under_18_closed").await;
+    assert_eq!(stopped.len(), 1, "{words}: the INT-038 stop");
+    let (_, set) = audit(pool, CONTACT_FIELDS_SET).await;
+    assert!(set.is_empty(), "{words}: nothing stored");
+    assert!(!open(pool, contact).await, "{words}: no longer asked");
+}
+
+/// INT-038, D-3705, D-7414 (L-1848): an answer that reads as an address but states her age under
+/// 18 is no address answer: through the route the INT-038 stop closes the request.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_int_42_an_age_beside_an_address_is_stopped_not_stored(pool: PgPool) {
+    age_answer_is_stopped(&pool, "I'm 15, 21 Sample Dr").await;
+}
+
+/// INT-038, D-3705, D-7414 (L-1848): the same with a full age unit before the street.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_int_42_an_age_in_years_beside_an_address_is_stopped_not_stored(pool: PgPool) {
+    age_answer_is_stopped(&pool, "I'm 15 years old 300 Test Dr").await;
+}
+
 /// D-3705, INT-002: only a name, a house number and a short or hazard-free street is her answer;
 /// a hazard around it, or a street with no number, is screened as any reply.
 #[test]
