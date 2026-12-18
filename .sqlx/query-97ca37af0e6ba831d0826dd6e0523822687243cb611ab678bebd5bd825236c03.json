@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH moved AS (UPDATE businesses.signup SET identity_step = $3 WHERE business_id = $1 AND identity_step IS NOT DISTINCT FROM $2 RETURNING identity_step) SELECT COALESCE((SELECT identity_step FROM moved), (SELECT identity_step FROM businesses.signup WHERE business_id = $1)) AS step",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "step",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "97ca37af0e6ba831d0826dd6e0523822687243cb611ab678bebd5bd825236c03"
+}

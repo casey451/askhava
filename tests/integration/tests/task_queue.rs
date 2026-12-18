@@ -3,7 +3,8 @@
 //! Proves on fresh databases that two workers, each its own pool as two processes would have,
 //! run every one of 100 and of 1000 tasks exactly once; that an expired lease is reclaimed and the
 //! old owner's finish, renew and fail are fenced out; that a second enqueue with one dedupe key is
-//! refused; that a failing task backs off, then is dead-lettered with its fixed error; that an
+//! refused; that a failing task backs off, then is dead-lettered with its fixed error; that a task
+//! waiting on a hold runs again when it ends, never using up its attempts (D-7418); that an
 //! unregistered kind, a released lease and a lease lost on the last attempt end as designed; that
 //! the worker's own claim loop runs every task once, at most four at a time, and on shutdown
 //! aborts what still runs and gives its leases back; and
@@ -16,7 +17,7 @@ use std::time::Duration;
 
 use askhava_core::api::{
     Claimed, ClientIpPolicy, Clock, HandlerError, LEASE_EXPIRED, Lease, ManualClock, NO_HANDLER,
-    NewTask, Outcome, RateDecision, Registry, SystemClock, TaskError, Worker, WorkerId, claim,
+    NewTask, Outcome, Ran, RateDecision, Registry, SystemClock, TaskError, Worker, WorkerId, claim,
     enqueue, fail, finish, rate_limit_hit, reap_expired, release_leases, renew,
 };
 use axum::http::HeaderMap;
@@ -28,6 +29,7 @@ const PROBE: &str = "probe.run";
 const SLOW: &str = "probe.slow";
 const FAILS: &str = "probe.fail";
 const HANGS: &str = "probe.hang";
+const WAITS: &str = "probe.wait";
 const PROBE_ERROR: &str = "probe asked to fail";
 const LEASE: SignedDuration = SignedDuration::from_secs(30);
 
@@ -40,7 +42,10 @@ fn registry() -> &'static Registry {
         registry.register(SLOW, |pool, task| {
             record(pool, task, Duration::from_millis(20))
         });
-        registry.register(FAILS, |_, _| async { Err(HandlerError(PROBE_ERROR)) });
+        registry.register(FAILS, |_, _| async {
+            Err::<(), _>(HandlerError(PROBE_ERROR))
+        });
+        registry.register(WAITS, |_, _| async { Ok(Ran::WaitUntil(held_until())) });
         registry.register(HANGS, |_, _| async {
             tokio::time::sleep(Duration::from_secs(60)).await;
             Ok(())
@@ -208,6 +213,11 @@ fn start() -> Timestamp {
     "2026-11-02T17:00:00Z".parse().expect("fixed instant")
 }
 
+/// When the [`WAITS`] probe's hold ends: the next midnight UTC, as an email held to the reset.
+fn held_until() -> Timestamp {
+    "2026-11-03T00:00:00Z".parse().expect("fixed instant")
+}
+
 async fn one_task(pool: &PgPool, task: NewTask) -> i64 {
     enqueue(&mut pool.acquire().await.expect("connection"), &task)
         .await
@@ -303,6 +313,35 @@ async fn a_failing_task_backs_off_then_is_dead_lettered(pool: PgPool) {
             .await
             .expect("dead task");
     assert_eq!(error, PROBE_ERROR);
+}
+
+/// D-7418, L-2691: a handler that waits on a hold leaves its task due when the hold ends (at least
+/// the first backoff away), its attempt given back, so more waits than `max_attempts` never
+/// dead-letter it and never record an error.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_waiting_task_runs_again_when_the_hold_ends_and_never_dies(pool: PgPool) {
+    let owner = WorkerId::new(&pool).await.expect("worker id");
+    let clock = ManualClock::new(start());
+    let mut task = NewTask::new(WAITS, serde_json::json!({}), start());
+    task.max_attempts = 2;
+    one_task(&pool, task).await;
+    let mut due = start();
+    for _ in 0..4 {
+        clock.set(due);
+        let early = due - SignedDuration::from_secs(1);
+        assert!(
+            claim_one(&pool, owner, early).await.is_none(),
+            "claimed early"
+        );
+        let claimed = claim_one(&pool, owner, due).await.expect("due");
+        let ran = registry().run(&pool, &clock, owner, claimed, Lease::WORKER);
+        let want = held_until().max(due + SignedDuration::from_secs(30));
+        assert_eq!(ran.await, Ok(Outcome::Waiting(want)));
+        due = want;
+    }
+    let sql = "SELECT count(*) FROM core.task \
+               WHERE attempts = 0 AND dead_at IS NULL AND last_error IS NULL";
+    assert_eq!(scalar(&pool, sql).await, 1, "no attempt used, no error");
 }
 
 /// D-491: a kind with no handler fails with the fixed sentence; a released lease gives the

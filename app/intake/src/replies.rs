@@ -64,14 +64,14 @@ use crate::closing::{Closing, answer_close};
 use crate::conversation::{
     Taken, ask_name_address, hear, name_address_open, stop_if_under_18, take_name_address,
 };
-use crate::emergency::{Check, check};
+use crate::emergency::{Check, check, names_a_street};
 use crate::handlers::{PageReply, answer_list, help_answered, help_follow_up, list_ask};
 use crate::models::{self, IntakeError};
 use crate::order_dispatch::{first_text, reply_step, show_card_step};
 use crate::routing::{Sink, ToOutbox, ToPage};
 use crate::rules::{
     AgeStop, CloseReading, Settings, Then, age_stop, close_reading, language_from_code,
-    split_address_for_screen,
+    split_address_for_screen, split_name_address,
 };
 use crate::service::{
     Asked, Handled, Queued, Screened, TextIn, consent_on_first_reply, receive_answer,
@@ -401,6 +401,17 @@ async fn stop_after(
     Ok(stopped)
 }
 
+/// INT-027, INT-038, D-3705, D-7414: whether her reply to the open name-and-address question is
+/// taken as her answer, so the route hands every later step `[removed]` for its scrubbed words
+/// (`server`'s `answer_words`) and the 911 screen skips it: raw text `raw` reads as an address
+/// ([`reads_as_address`]) and its scrubbed words `scrubbed` state no age under 18 (`age_stop`).
+/// A stated age keeps the words, so the INT-038 stop reads them ("I'm 15, 21 Sample Dr"); the
+/// age screen therefore reads the same verdict whether or not the reply is taken as her answer.
+#[must_use]
+pub fn hides_as_address(raw: &str, scrubbed: &str) -> bool {
+    reads_as_address(raw) && age_stop(scrubbed).is_none()
+}
+
 /// A clear text about closing goes to `answer_close` inside the reply's transaction (JOB-019 to
 /// JOB-023, INT-002, D-4051, D-4064). `Closing::Closed` and `Closing::Which` end the reply (the
 /// first item); on `Closing::Explained` its JOB-023 line (the second item) joins the reply's texts
@@ -434,16 +445,19 @@ fn moves_on(handled: &Handled) -> bool {
     matches!(handled.screened, Screened::Clear | Screened::Safe)
 }
 
-/// At most this many words after the house number are taken as the street whatever they say,
-/// as `emergency`'s address strip takes after a house number (D-165, D-982, D-3705).
+/// At most this many words after the house number are taken as the street when they can be a
+/// street name, as `emergency`'s address strip takes after a house number (D-165, D-982,
+/// D-3705, D-7400).
 const STREET_WORDS: usize = 3;
 
 /// Whether raw text `raw` reads as her answer to the name-and-address question, so the 911-list
-/// screen skips it (INT-002, INT-027, D-165, D-3705): a name, then a house number of digits only,
-/// the name with no 911-list match, and the street (from the house number on) either with no match
-/// once its street address is removed or at most [`STREET_WORDS`] words after the number ("Testa 21
-/// smoke tree"). "Smoke in 2 rooms", "Fire at 12 Sample St" and "Testa 12 Sample St gas leak" are
-/// not her answer, so they are screened as any reply.
+/// screen skips it (INT-002, INT-027, D-165, D-3705, D-7400): a name, then a house number of
+/// digits only, the name with no 911-list match, and the street (from the house number on) either
+/// with no match once its street address is removed, or at most [`STREET_WORDS`] words after the
+/// number that would be stored as her address (`split_name_address`) and can be a street name
+/// (`emergency::names_a_street`: "Testa 210 smoke tree"). "Smoke in 2 rooms", "Fire at 12 Sample
+/// St", "Testa 12 Sample St gas leak", "Ana 2 gas leak" and "Joe 400 lines down" are not her
+/// answer, so they are screened as any reply.
 #[must_use]
 pub fn reads_as_address(raw: &str) -> bool {
     let Some((name, street)) = split_address_for_screen(raw) else {
@@ -454,7 +468,10 @@ pub fn reads_as_address(raw: &str) -> bool {
         .next()
         .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
         .is_some_and(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_digit()));
-    let short = words.count() <= STREET_WORDS;
+    let after: Vec<&str> = words.collect();
+    let short = after.len() <= STREET_WORDS
+        && split_name_address(raw).is_some()
+        && names_a_street(&after.join(" "));
     number && clear(&name) && (short || clear(&street))
 }
 

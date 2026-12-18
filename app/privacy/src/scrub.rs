@@ -335,7 +335,7 @@ const READ_WORDS: &[&str] = &[
     "lbs dollars bucks minutos horas dias semanas millas cuadras yardas pies pulgadas libras",
     "dolares percent ciento first third fourth fifth sixth seventh eighth ninth tenth eleventh",
     "twelfth primer primero segundo tercer tercero cuarto quinto sexto septimo octavo noveno",
-    "decimo undecimo duodecimo",
+    "decimo undecimo duodecimo recojo dejo llevo traigo",
 ];
 /// The T898 and T912 lead words (D-6102): a first word after a trigger or sign-off that is one
 /// is never cut, so "Thanks, I'm 11" and "Gracias, cumplí 12" keep their lead.
@@ -579,9 +579,9 @@ pub fn scrub(raw: &str, known: &Known<'_>, memory: &mut NameMemory) -> ScrubbedT
     mark_bare_houses(&tokens, known.common, &guard, &mut cut);
     mark_codes(&tokens, &guard, &mut cut);
     let stated = mark_stated(&tokens, known.common, &mut cut);
-    for name in stated {
-        if !memory.names.iter().any(|n| n.expose_secret() == name) {
-            memory.names.push(SecretString::from(name));
+    for part in stated.iter().flat_map(|name| name_parts(name)) {
+        if !memory.names.iter().any(|n| n.expose_secret() == part) {
+            memory.names.push(SecretString::from(part));
         }
     }
     mark_known(&tokens, known, memory, &mut cut);
@@ -590,20 +590,20 @@ pub fn scrub(raw: &str, known: &Known<'_>, memory: &mut NameMemory) -> ScrubbedT
     }
 }
 
-/// NFKC, Cf characters dropped, other-script digits as ASCII, curly apostrophes straight, the
-/// Unicode hyphens, en and em dashes and minus sign as `-` ("12–34" is a code, AI-020, D-6166).
+/// Every invisible formatting character, `core`'s one list (D-7425); `messaging` reads it too.
+pub use askhava_core::api::is_invisible as is_format;
+/// NFKC, invisible characters dropped, every script's digits as ASCII, curly apostrophes
+/// straight, every dash and the minus sign as `-` ("12–34" is a code, AI-020, D-6166) and the
+/// ideographic full stop as `.`: `core`'s one normalization (`askhava_core::api::unify_text`),
+/// which every text screen reads through, so the scrubber, [`crate::models::phone_shaped`] and
+/// the AI, business and quote screens never disagree on a spelling (D-7425). So "৯২৮" reads
+/// "928", "928‒555" and "12―34" are one run, and a joiner or selector inside a word leaves it
+/// whole. The scrub cuts on this copy and returns it, so what it checked is what the AI sees
+/// (AI-002, AI-020).
+/// Before D-7425 its own short lists missed Bengali or Thai digits, a figure dash and a combining
+/// grapheme joiner (Hermes L-0886, L-0887, L-2601); `phone_shaped`'s joiners are dashes (D-6388).
 pub(crate) fn normalize(raw: &str) -> String {
-    raw.nfkc()
-        .filter(|c| !is_format(*c))
-        .map(|c| match c {
-            '\u{0660}'..='\u{0669}' => shift(c, 0x0660),
-            '\u{06F0}'..='\u{06F9}' => shift(c, 0x06F0),
-            '\u{0966}'..='\u{096F}' => shift(c, 0x0966),
-            '\u{2018}' | '\u{2019}' | '\u{02BC}' => '\'',
-            '\u{2010}' | '\u{2011}' | '\u{2013}' | '\u{2014}' | '\u{2212}' => '-',
-            _ => c,
-        })
-        .collect()
+    askhava_core::api::unify_text(raw)
 }
 
 /// The whitespace-split words of `text`, each noting whether a line break follows it (D-6090).
@@ -818,26 +818,13 @@ fn child_age(word: &str) -> bool {
         && (rest.is_empty() || decimal || joined)
 }
 
-fn shift(c: char, zero: u32) -> char {
-    char::from_u32(u32::from(c) - zero + u32::from('0')).unwrap_or(c)
-}
-
-/// Unicode general category Cf (format characters), including the tag block (AI-020). The one
-/// list: `ai`'s screen drops the same characters before it checks AI text (AI-021, D-814, D-1362).
-#[must_use]
-pub fn is_format(c: char) -> bool {
-    matches!(u32::from(c),
-        0x00AD | 0x0600..=0x0605 | 0x061C | 0x06DD | 0x070F | 0x0890..=0x0891 | 0x08E2 | 0x180E
-        | 0x200B..=0x200F | 0x202A..=0x202E | 0x2060..=0x2064 | 0x2066..=0x206F | 0xFEFF
-        | 0xFFF9..=0xFFFB | 0x110BD | 0x110CD | 0x13430..=0x1343F | 0x1BCA0..=0x1BCA3
-        | 0x1D173..=0x1D17A | 0xE0001 | 0xE0020..=0xE007F)
-}
-
 /// The lower-cased token, percent-decoded once ("name%40example.com" is checked as
-/// "name@example.com", D-4765), without edge punctuation (a leading `@` kept), `(at)`, `[at]`,
-/// `(dot)` and `[dot]` read as `@` and `.` ("steve(at)gmail(dot)com", AI-020, D-2622).
+/// "name@example.com", D-4765) and then [`normalize`]d, so a percent-encoded fullwidth or
+/// Arabic-Indic digit is the digit it spells ("555%EF%BC%91234" holds 7, D-7425, Hermes L-0889),
+/// without edge punctuation (a leading `@` kept), `(at)`, `[at]`, `(dot)` and `[dot]` read as `@`
+/// and `.` ("steve(at)gmail(dot)com", AI-020, D-2622).
 fn key_of(token: &str) -> String {
-    let mut lower = percent_decode(token).to_lowercase();
+    let mut lower = normalize(&percent_decode(token)).to_lowercase();
     for (spelled, mark) in [("(at)", "@"), ("[at]", "@"), ("(dot)", "."), ("[dot]", ".")] {
         lower = lower.replace(spelled, mark);
     }
@@ -1426,35 +1413,54 @@ fn second_kept(tokens: &[Token], j: usize, first_cut: bool) -> bool {
 /// while any other one-letter name word is (CR-VAULT V08, D-6391).
 const READ_LETTERS: &[&str] = &["m o"];
 
-/// Every word of the vault name, common words too ("Joy Early"), and of each remembered name, but
-/// never a [`NEVER_A_NAME`] word, so a name stored before D-2621 that is one is ignored (AI-003,
-/// AI-020, CON-010), nor an [`AGE_WORDS`], [`READ_WORDS`] or [`READ_LETTERS`] word, so a child's
-/// stated age reaches the INT-038 stop (AI-003, D-6087; accepted residual: such a name word
-/// stays). Any other one-letter word is removed ("Q's garage", CR-VAULT V08, D-6391).
+/// Every word of the vault name, common words too ("Joy Early"), and of each remembered name, as
+/// its [`name_parts`], but never a [`NEVER_A_NAME`] word, so a name stored before D-2621 that is
+/// one is ignored (AI-003, AI-020, CON-010), nor a [`read_word`], so a child's stated age reaches
+/// the INT-038 stop (AI-003, D-6087; accepted residual: such a name word stays). Any other
+/// one-letter word is removed ("Q's garage", CR-VAULT V08, D-6391). A word goes when any of its
+/// own parts is a name part ("Ana/Bob", "the Ortiz family" for "Ortiz-Rosa", "Jose" for "José",
+/// "Steve" after "Steve's", D-7419), unless the whole word is a read word ("pick-up").
 fn mark_known(tokens: &[Token], known: &Known<'_>, memory: &NameMemory, cut: &mut [bool]) {
-    let vault = known.vault_name.map(|n| n.expose_secret().to_owned());
-    let mut names: Vec<String> = vault
-        .iter()
-        .flat_map(|n| {
-            normalize(n)
-                .split_whitespace()
-                .map(key_of)
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    names.extend(memory.names.iter().map(|n| n.expose_secret().to_owned()));
-    names.retain(|n| {
-        let word = fold(n);
-        !n.is_empty()
-            && !on(READ_LETTERS, &word)
-            && !never_a_name(n)
-            && !on(AGE_WORDS, &word)
-            && !on(READ_WORDS, &word)
-    });
+    let names = known_parts(known, memory);
+    if names.is_empty() {
+        return;
+    }
     for (i, t) in tokens.iter().enumerate() {
         let bare = t.key.strip_suffix("'s").unwrap_or(&t.key);
-        if names.iter().any(|n| n == bare) {
+        if !read_word(&fold(bare)) && name_parts(&t.key).iter().any(|p| names.contains(p)) {
             cut[i] = true;
         }
     }
+}
+
+/// The [`name_parts`] of the vault name's words and of every remembered name, without a part of
+/// a [`never_a_name`] or [`read_word`] word, nor a part that is itself one (AI-003, D-7419).
+fn known_parts(known: &Known<'_>, memory: &NameMemory) -> HashSet<String> {
+    let vault = known.vault_name.map(|n| normalize(n.expose_secret()));
+    let vault_words = vault.iter().flat_map(|n| n.split_whitespace().map(key_of));
+    let remembered = memory.names.iter().map(|n| n.expose_secret().to_owned());
+    vault_words
+        .chain(remembered)
+        .filter(|name| !never_a_name(name) && !read_word(&fold(name)))
+        .flat_map(|name| name_parts(&name))
+        .filter(|part| !never_a_name(part) && !read_word(part))
+        .collect()
+}
+
+/// The one canonical form a vault, remembered or typed name word is compared in (AI-003, AI-020,
+/// D-7419): split at every mark that is not a letter, digit or apostrophe, each part without a
+/// possessive `'s` and [`fold`]ed, so "José", "JOSE'S" and "Jose" all give "jose" and
+/// "Ana/Ortiz-Rosa" gives "ana", "ortiz" and "rosa".
+pub(crate) fn name_parts(key: &str) -> Vec<String> {
+    key.to_lowercase()
+        .split(|c: char| !(c.is_alphanumeric() || c == '\''))
+        .map(|part| fold(part.strip_suffix("'s").unwrap_or(part)))
+        .filter(|part| !part.is_empty())
+        .collect()
+}
+
+/// Whether the folded `word` is one the INT-038 stop reads: on [`READ_LETTERS`], [`AGE_WORDS`] or
+/// [`READ_WORDS`] (AI-003, D-6087).
+fn read_word(word: &str) -> bool {
+    on(READ_LETTERS, word) || on(AGE_WORDS, word) || on(READ_WORDS, word)
 }

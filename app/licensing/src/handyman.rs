@@ -43,15 +43,104 @@ const PERMIT_TYPE: [&str; 6] = [
     "wall removal",
 ];
 
-/// Permit-type phrases matched as words inside the request text (LIC-022, D-2637); the bare
-/// "panel" stays a candidate-only match, so a fence panel in the text passes.
-const PERMIT_PHRASES: [&str; 6] = [
+/// Permit-type phrases matched as words inside the request text (LIC-022, D-2637, D-7416); the
+/// bare "panel" stays a candidate-only match, so a fence panel in the text passes. A wall removal
+/// in other wordings is [`WALL_REMOVAL_VERBS`]'s.
+const PERMIT_PHRASES: [&str; 9] = [
     "wall removal",
+    "walls removal",
     "remove the wall",
     "remove a wall",
     "panel upgrade",
     "new circuit",
     "re-roof",
+    "reroof",
+    "new roof",
+];
+
+/// Wall-removal verbs, English and Spanish, any of which before a [`WALLS`] word with only
+/// [`WALL_FILLERS`] between is a wall removal (LIC-022, D-7416): "knock down the wall", "removing
+/// a wall", "take out the load bearing wall", "quitar la pared".
+const WALL_REMOVAL_VERBS: [&str; 27] = [
+    "remove",
+    "removing",
+    "removed",
+    "take out",
+    "taking out",
+    "took out",
+    "take down",
+    "taking down",
+    "knock down",
+    "knocking down",
+    "knocked down",
+    "knock out",
+    "knocking out",
+    "tear down",
+    "tearing down",
+    "tore down",
+    "tear out",
+    "tearing out",
+    "demo",
+    "demolish",
+    "demolishing",
+    "quitar",
+    "tumbar",
+    "derribar",
+    "demoler",
+    "tirar",
+    "eliminar",
+];
+
+/// The words naming a wall (LIC-022, D-7416).
+const WALLS: [&str; 6] = ["wall", "walls", "pared", "paredes", "muro", "muros"];
+
+/// The words that may stand between a wall-removal verb and the wall, at most
+/// [`MAX_WALL_FILLERS`] of them: articles, pointers, owners and the kind of wall (D-7416).
+const WALL_FILLERS: [&str; 22] = [
+    "the",
+    "a",
+    "an",
+    "that",
+    "this",
+    "my",
+    "our",
+    "one",
+    "interior",
+    "load",
+    "bearing",
+    "non",
+    "partition",
+    "half",
+    "kitchen",
+    "la",
+    "el",
+    "una",
+    "un",
+    "esa",
+    "esta",
+    "mi",
+];
+
+/// How many [`WALL_FILLERS`] words may stand between the verb and the wall.
+const MAX_WALL_FILLERS: usize = 3;
+
+/// Things on a wall: a wall word right before one is that thing, not the wall ("take down the wall
+/// shelf", "remove the wall tile"), so the verb reading does not count it (D-7416).
+const WALL_THINGS: [&str; 30] = [
+    "tile", "tiles", "paper", "mount", "mounted", "anchor", "anchors", "shelf", "shelves", "clock",
+    "heater", "unit", "art", "hanging", "hangings", "decor", "sconce", "sconces", "light",
+    "lights", "fan", "tv", "mirror", "mirrors", "cabinet", "cabinets", "hook", "hooks", "plate",
+    "plates",
+];
+
+/// The words after a wall that say it was or will be removed ("the wall was removed", D-7416).
+const WALL_REMOVED: [&str; 6] = [
+    "removed",
+    "removal",
+    "demolished",
+    "demoed",
+    "taken",
+    "torn",
 ];
 
 /// The compiled-in gas keyword list (AI-012, D-157).
@@ -134,7 +223,8 @@ pub fn never_handyman(request: &JobRequest<'_>) -> Option<NeverHandyman> {
     }
     let in_text = PERMIT_PHRASES
         .iter()
-        .any(|p| contains(&texts[0], &words(p)));
+        .any(|p| contains(&texts[0], &words(p)))
+        || wall_removal(&texts[0]);
     let permit = in_text
         || request.candidates.iter().any(|c| {
             let c = words(c).join(" ");
@@ -216,14 +306,49 @@ pub fn check_quote(quote: &QuoteSubmission) -> Result<(), QuoteRefusal> {
 }
 
 /// Lower-case words, curly apostrophes read as straight ones; an apostrophe inside a word stays.
+/// A hyphen or any other dash separates words, so "gas-fired" is "gas fired" and "re-roof" is
+/// "re roof", in the request, the candidates and every list alike (AI-012, D-2637, D-7416).
 fn words(text: &str) -> Vec<String> {
     text.to_lowercase()
         .replace('\u{2019}', "'")
-        .split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '-'))
-        .map(|word| word.trim_matches(|c| c == '\'' || c == '-'))
+        .split(|c: char| !(c.is_alphanumeric() || c == '\''))
+        .map(|word| word.trim_matches('\''))
         .filter(|word| !word.is_empty())
         .map(str::to_owned)
         .collect()
+}
+
+/// Whether request words `text` remove a wall (LIC-022, D-7416): a [`WALL_REMOVAL_VERBS`] verb,
+/// then at most [`MAX_WALL_FILLERS`] [`WALL_FILLERS`] words, then a [`WALLS`] word that is not
+/// the name of a [`WALL_THINGS`] thing ("the wall shelf"); or a wall
+/// word, at most two words, then a [`WALL_REMOVED`] word ("the wall was removed"). "Patch a hole
+/// in the wall" and "remove the picture from the wall" are no removal.
+fn wall_removal(text: &[String]) -> bool {
+    let is_wall = |w: &String| WALLS.contains(&w.as_str());
+    let verb_before = WALL_REMOVAL_VERBS.iter().any(|verb| {
+        let verb = words(verb);
+        (0..text.len()).any(|i| {
+            text[i..].starts_with(&verb) && {
+                let rest = &text[i + verb.len()..];
+                let fillers = rest
+                    .iter()
+                    .take_while(|w| WALL_FILLERS.contains(&w.as_str()))
+                    .count();
+                let thing = rest
+                    .get(fillers + 1)
+                    .is_some_and(|w| WALL_THINGS.contains(&w.as_str()));
+                fillers <= MAX_WALL_FILLERS && rest.get(fillers).is_some_and(is_wall) && !thing
+            }
+        })
+    });
+    let removed_after = (0..text.len()).any(|i| {
+        is_wall(&text[i])
+            && text[i + 1..]
+                .iter()
+                .take(3)
+                .any(|w| WALL_REMOVED.contains(&w.as_str()))
+    });
+    verb_before || removed_after
 }
 
 /// Whether `phrase` appears in `text` as consecutive whole words.

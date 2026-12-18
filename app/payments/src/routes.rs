@@ -38,7 +38,9 @@
 //! an early fraud warning whose pick has a `payments.pick_intent` row but no `charge_evidence` row
 //! yet answers 500 too, and raises one High [`FRAUD_WARNING_ALERT`] for the pick in its own short
 //! transaction unless one is open, so Casey hears of it once however often Stripe resends
-//! (D-2289). An event of a handled type whose object lacks a field the handler needs (a dispute
+//! (D-2289); a `charge.dispute.created` for such a pick does the same with one High
+//! [`DISPUTE_EARLY_ALERT`] and records nothing until the row exists (D-7410). An event of a
+//! handled type whose object lacks a field the handler needs (a dispute
 //! with no evidence due date, a `payment_intent.succeeded` whose `metadata.pick_id` is missing or
 //! not a UUID) is logged and raises one High [`UNREADABLE_EVENT_ALERT`] in the event row's
 //! transaction, so Casey handles it by hand; nothing is released from untrusted metadata, and the
@@ -69,7 +71,7 @@ use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-use crate::disputes::record_dispute;
+use crate::disputes::{DISPUTE_EARLY_ALERT, record_dispute};
 use crate::ledger::{EntryKind, LedgerEntry, LedgerError, NewEntry, ledger_append};
 use crate::models::{DisputeOpened, MoneyEventError};
 use crate::refund_stripe::{RefundState, RefundStripe};
@@ -335,7 +337,10 @@ where
                 amount_cents: *amount_cents,
                 due_at: *due_at,
             };
-            money(record_dispute(&h.pool, &opened, now).await)
+            match record_dispute(&h.pool, &opened, now).await {
+                Err(MoneyEventError::NoEvidence(pick)) => early_dispute(&h.pool, pick).await,
+                recorded => money(recorded),
+            }
         }
         Dispatch::DisputeClosed(..) | Dispatch::FraudWarning(_) | Dispatch::Unreadable => {
             return in_event_tx(&h.pool, event, now)
@@ -524,6 +529,22 @@ async fn no_evidence_alert(pool: &PgPool, pick: Uuid) -> Result<(), OpsOrDb> {
     let subject = (PICK_SUBJECT, pick);
     raise_alert_once(&mut conn, FRAUD_WARNING_ALERT, Severity::High, subject).await?;
     Ok(())
+}
+
+/// FEE-027, D-2289, D-7410: a dispute on a pick whose evidence row is not stored yet raises one
+/// High [`DISPUTE_EARLY_ALERT`] for the pick (as [`no_evidence_alert`] does for a fraud warning)
+/// and answers 500, so Stripe resends it until the row exists; nothing else is written.
+async fn early_dispute(pool: &PgPool, pick: Uuid) -> Acted {
+    let alerted = async {
+        let mut conn = pool.acquire().await?;
+        let subject = (PICK_SUBJECT, pick);
+        raise_alert_once(&mut conn, DISPUTE_EARLY_ALERT, Severity::High, subject).await?;
+        Ok::<(), OpsOrDb>(())
+    };
+    if alerted.await.is_err() {
+        tracing::warn!("dispute before its evidence row; its alert was not written");
+    }
+    Acted::Retry
 }
 
 /// Any failure of [`in_event_tx`]: the transaction rolls back and Stripe resends.

@@ -14,7 +14,7 @@
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
-use askhava_core::api::brand;
+use askhava_core::api::{brand, is_dash};
 use serde::Deserialize;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -26,8 +26,8 @@ const WORD_022_FILE: &str = include_str!("../data/word_022_phrases.json");
 /// The ordinary sentence openers, compiled in (AI-019, D-2209, D-3083).
 const OPENERS_FILE: &str = include_str!("../data/sentence_openers.json");
 
-/// Dollar and price words, folded (AI-019).
-const PRICE_WORDS: &[&str] = &[
+/// Dollar and price words, folded (AI-019); the Spanish fee words are [`SPANISH_PRICE_WORDS`].
+pub(crate) const PRICE_WORDS: &[&str] = &[
     "usd",
     "dollar",
     "dollars",
@@ -73,7 +73,7 @@ const PRICE_WORDS: &[&str] = &[
     "quoted",
 ];
 /// The AI-019 cause words, English and Spanish, folded (AI-019, D-492).
-const CAUSE_WORDS: &[&str] = &[
+pub(crate) const CAUSE_WORDS: &[&str] = &[
     "probably",
     "likely",
     "sounds like",
@@ -91,8 +91,8 @@ const CAUSE_WORDS: &[&str] = &[
     "necesita unos nuevos",
     "necesita unas nuevas",
 ];
-/// The WORD-003 claims, folded (WORD-003).
-const CLAIM_WORDS: &[&str] = &[
+/// The WORD-003 claims, folded (WORD-003); their Spanish forms are [`SPANISH_CLAIMS`].
+pub(crate) const CLAIM_WORDS: &[&str] = &[
     "vetted",
     "background-checked",
     "background checked",
@@ -105,7 +105,7 @@ const CLAIM_WORDS: &[&str] = &[
     "las mejores",
 ];
 /// CARD-008 contact phrases, folded (CARD-008).
-const CONTACT_PHRASES: &[&str] = &[
+pub(crate) const CONTACT_PHRASES: &[&str] = &[
     "text me",
     "call me",
     "email me",
@@ -184,7 +184,7 @@ pub(crate) fn check_output(
     if word_022().is_none_or(|list| list.iter().any(|p| has_phrase(&folded, p))) {
         return Err(CheckHit::NotAContractor);
     }
-    if CLAIM_WORDS.iter().any(|p| has_phrase(&folded, p)) {
+    if is_claim(&folded) {
         return Err(CheckHit::Claim);
     }
     let names = against.business_names.iter().map(|n| fold(n));
@@ -206,7 +206,7 @@ pub(crate) fn check_output(
 /// The two checks that run before WORD-022: a `$` or price word, then a cause word (AI-019).
 pub(crate) fn price_or_cause(text: &str, folded: &str) -> Option<CheckHit> {
     let any = |list: &[&str]| list.iter().any(|p| has_phrase(folded, p));
-    if text.contains('$') || any(PRICE_WORDS) {
+    if text.contains('$') || any(PRICE_WORDS) || any(SPANISH_PRICE_WORDS) {
         Some(CheckHit::Price)
     } else if any(CAUSE_WORDS) {
         Some(CheckHit::Cause)
@@ -215,13 +215,13 @@ pub(crate) fn price_or_cause(text: &str, folded: &str) -> Option<CheckHit> {
     }
 }
 
-/// Accents dropped, lower-cased, curly apostrophes straightened and whitespace collapsed, so
-/// "PROBABLEMENTE", "Probablemente" and "próbablemente" fold alike (AI-019, D-492).
+/// Accents dropped, lower-cased, curly apostrophes and dashes made plain ([`plain_mark`]) and
+/// spaces collapsed, so "PROBABLEMENTE" and "próbablemente" fold alike (AI-019, D-492, D-7425).
 pub(crate) fn fold(text: &str) -> String {
     let plain: String = text
         .nfkd()
         .filter(|c| !is_combining_mark(*c))
-        .map(|c| if c == '\u{2019}' { '\'' } else { c })
+        .map(plain_mark)
         .flat_map(char::to_lowercase)
         .collect();
     plain.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -349,14 +349,16 @@ fn is_brand_word(word: &str) -> bool {
     .any(|name| name.split_whitespace().any(|part| part == word))
 }
 
-/// CARD-008's shapes: 7 or more digits in any script (spaces, dashes, dots and brackets between), a run of
-/// number words, an email sign or a contact phrase.
+/// CARD-008's shapes: 7 or more digits in any script with no letter between (a space, line break,
+/// tab or any punctuation may part them: "928/555/0142", "928,555,0142", as the scrubber cuts any
+/// token holding 7 digits; D-7426, Hermes L-2591), a run of number words, an email sign or a
+/// contact phrase.
 fn is_contact(text: &str, folded: &str) -> bool {
     let mut run = 0;
     for c in text.chars() {
         if is_digit(c) {
             run += 1;
-        } else if !" -.()".contains(c) {
+        } else if c.is_alphabetic() {
             run = 0;
         }
         if run >= DIGIT_RUN {
@@ -379,3 +381,39 @@ fn is_contact(text: &str, folded: &str) -> bool {
     }
     text.contains('@') || CONTACT_PHRASES.iter().any(|p| has_phrase(folded, p))
 }
+
+/// A curly apostrophe as `'` and every dash or minus sign as `-` (`core`'s one list, D-7425), so
+/// a claim written "top\u{2011}rated" or "background\u{2010}checked" is the claim (Hermes L-2581).
+fn plain_mark(c: char) -> char {
+    match c {
+        '\u{2018}' | '\u{2019}' | '\u{02BC}' => '\'',
+        _ if is_dash(c) => '-',
+        _ => c,
+    }
+}
+
+/// A WORD-003 claim, English or Spanish, in the folded text (WORD-003, D-7426).
+fn is_claim(folded: &str) -> bool {
+    let mut claims = CLAIM_WORDS.iter().chain(SPANISH_CLAIMS);
+    claims.any(|p| has_phrase(folded, p))
+}
+
+/// The Spanish forms of the WORD-003 claims, folded, beside [`CLAIM_WORDS`]: vetted, background
+/// checked, top rated and number one (WORD-003, D-7426, Hermes L-2578). A hit only falls back.
+pub(crate) const SPANISH_CLAIMS: &[&str] = &[
+    "verificado",
+    "verificada",
+    "verificados",
+    "verificadas",
+    "con antecedentes verificados",
+    "mejor calificado",
+    "mejor calificada",
+    "mejores calificados",
+    "mejores calificadas",
+    "el numero uno",
+];
+
+/// The Spanish fee and charge words, folded, beside [`PRICE_WORDS`]'s "fee" and "charge" (AI-019,
+/// D-7426, Hermes L-2579). "cargo" alone also means "in charge", so only "cargo por" and the
+/// plural are listed.
+pub(crate) const SPANISH_PRICE_WORDS: &[&str] = &["tarifa", "tarifas", "cargos", "cargo por"];

@@ -1,21 +1,26 @@
 //! The sign-up consent box, the welcome request at activation and the welcome and phone-stopped
 //! emails, against PostgreSQL and a fake email provider (TD-CON-29: CON-019, CON-020, BIZ-016,
-//! PICK-049; T268, D-1715, D-1788, D-3184 to D-3188). Every address, number and ID is fake.
+//! PICK-049; T268, D-1715, D-1788, D-3184 to D-3188), and a welcome the provider holds to its
+//! daily reset waiting on the task queue instead of dead-lettering (D-7418, L-2691), with a guard
+//! that no task handler turns a held email into a failure. Every address, number and ID is fake.
 
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use askhava_adapters::api::{
     AdapterError, Charge, Email, EmailAdapter, IdempotencyKey, PaymentIntent, PaymentsAdapter,
 };
 use askhava_businesses::api::{
-    AccountDirectory, AccountMailer, Acting, ConsentChannel, Flag, PHONE_STOPPED_KIND, Roles,
-    SenderLink, SignUpForm, TeamError, WELCOME_KIND, add_member, approve, consent_box,
+    AccountDirectory, AccountMailer, Acting, ConsentChannel, Flag, PHONE_STOPPED_KIND, ReviewLinks,
+    Roles, SenderLink, SignUpForm, TeamError, WELCOME_KIND, add_member, approve, consent_box,
     may_get_cards, phone_stopped, record_consent, record_match, run_phone_stopped, run_welcome,
     welcome_card_line,
 };
-use askhava_core::api::{Claimed, HandlerError, SystemClock};
+use askhava_core::api::{
+    Claimed, Clock, HandlerError, Lease, ManualClock, Registry, SystemClock, WorkerId, claim,
+};
 use askhava_licensing::api::ClassMap;
-use askhava_messaging::api::{DailyLimit, MailboxKind};
+use askhava_messaging::api::{DailyLimit, EmailTo, MailboxKind, next_reset, send_email};
 use askhava_picks::api::{ConfirmSettings, WindowRules};
 use askhava_portals::api::{
     CONSENT_MISSING, Entered, PageLanguage, Parts, Screen, SignupConsent, SignupRefusal,
@@ -73,6 +78,20 @@ impl SenderLink for AnyPhone {
     }
 }
 
+/// A sender directory where every number is already another business's phone (BIZ-033).
+struct TakenPhone;
+
+impl SenderLink for TakenPhone {
+    async fn link(
+        &self,
+        _: &mut PgConnection,
+        _: (Uuid, Uuid),
+        _: &SecretString,
+    ) -> Result<(), TeamError> {
+        Err(TeamError::PhoneTaken)
+    }
+}
+
 /// One email the fake provider took: its provider key, recipient, subject and plain text.
 #[derive(Clone)]
 struct Took {
@@ -82,10 +101,12 @@ struct Took {
     text: String,
 }
 
-/// The fake provider: refuses while `down`, else records each email it took.
+/// The fake provider: refuses while `down`, answers the provider's rate limit (429) while
+/// `limited`, else records each email it took.
 #[derive(Default)]
 struct FakeMail {
     down: Mutex<bool>,
+    limited: Mutex<bool>,
     sent: Mutex<Vec<Took>>,
 }
 
@@ -98,6 +119,12 @@ impl EmailAdapter for FakeMail {
         if *self.down.lock().expect("lock") {
             return Err(AdapterError::Vendor {
                 status: 500,
+                code: None,
+            });
+        }
+        if *self.limited.lock().expect("lock") {
+            return Err(AdapterError::Vendor {
+                status: 429,
                 code: None,
             });
         }
@@ -186,13 +213,15 @@ async fn tasks(db: &mut PgConnection, kind: &str) -> i64 {
     q.fetch_one(db).await.expect("tasks")
 }
 
-async fn signup(
+async fn signup<L: SenderLink>(
     pool: &PgPool,
-    consent: SignupConsent<'_, AnyPhone>,
+    consent: SignupConsent<'_, L>,
 ) -> Result<Uuid, SignupRefusal> {
     let map = ClassMap::load("commercial_only: []\nclasses: []\n", CATS).expect("map");
     let secret = SecretString::from("fake-id-secret-for-tests-only-0123456789".to_owned());
-    let up = submit_signup(pool, (&FakeStripe, &secret, &map), &form(), consent, at(0)).await;
+    let links = ReviewLinks::default();
+    let keys = (&FakeStripe, &secret, &map);
+    let up = submit_signup(pool, keys, (&form(), &links), consent, at(0)).await;
     up.map(|u| u.business)
 }
 
@@ -343,6 +372,62 @@ async fn td_con_29_signup_stores_consent_only_with_the_tick(pool: PgPool) {
     repeat_adds_no_consent_row(&mut db, b).await;
 }
 
+/// TD-CON-29 (BIZ-001, CALL-012, CON-019; L-0223): a text phone another business already holds
+/// refuses the sign-up with nothing stored (no business, sign-up row, owner or consent), so a
+/// retry adds no second pending business with no owner.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_con_29_a_taken_text_phone_stores_no_business(pool: PgPool) {
+    let number = SecretString::from(FULL_NUMBER.to_owned());
+    for _ in 0..2 {
+        let taken = SignupConsent {
+            ticked: true,
+            channels: &[ByEmail, Text],
+            text_phone: Some((&TakenPhone, &number)),
+        };
+        let refused = signup(&pool, taken).await;
+        let phone_taken = matches!(refused, Err(SignupRefusal::Team(TeamError::PhoneTaken)));
+        assert!(phone_taken, "{refused:?}");
+    }
+    let mut db = pool.acquire().await.expect("conn");
+    for sql in [
+        "SELECT count(*) FROM businesses.business",
+        "SELECT count(*) FROM businesses.signup",
+        "SELECT count(*) FROM businesses.team_member",
+        "SELECT count(*) FROM businesses.esign_consent",
+    ] {
+        assert_eq!(count(&mut db, sql).await, 0, "{sql}");
+    }
+}
+
+/// TD-CON-29 (BIZ-001, BIZ-040, SEC-019; L-0052): when the sign-up email's check cannot be opened
+/// (here a test-only trigger fails its insert), the sign-up is refused with nothing stored: no
+/// business, sign-up row, owner or consent is left that the browser could never reach.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_con_29_a_failed_email_check_stores_no_business(pool: PgPool) {
+    for sql in [
+        "CREATE FUNCTION public.l0052_fail() RETURNS trigger LANGUAGE plpgsql AS $$ \
+         BEGIN RAISE EXCEPTION 'fake failure'; END $$",
+        "CREATE TRIGGER l0052_fail BEFORE INSERT ON businesses.mailbox_check FOR EACH ROW \
+         EXECUTE FUNCTION public.l0052_fail()",
+    ] {
+        sqlx::query(sql).execute(&pool).await.expect("test trigger");
+    }
+    let refused = signup(&pool, email_only(true)).await;
+    assert!(
+        matches!(refused, Err(SignupRefusal::EmailCheck(_))),
+        "{refused:?}"
+    );
+    let mut db = pool.acquire().await.expect("conn");
+    for sql in [
+        "SELECT count(*) FROM businesses.business",
+        "SELECT count(*) FROM businesses.signup",
+        "SELECT count(*) FROM businesses.team_member",
+        "SELECT count(*) FROM businesses.esign_consent",
+    ] {
+        assert_eq!(count(&mut db, sql).await, 0, "{sql}");
+    }
+}
+
 /// Records the same owner's email and text consent again for the same phone: no new row.
 async fn repeat_adds_no_consent_row(db: &mut PgConnection, b: Uuid) {
     let (owner, line): (Uuid, Uuid) = sqlx::query_as(
@@ -362,13 +447,22 @@ async fn repeat_adds_no_consent_row(db: &mut PgConnection, b: Uuid) {
     assert_eq!(count(db, all).await, 2, "a repeat adds no consent row");
 }
 
+/// A sign-up with its identity code done and its sign-up email verified (BIZ-040: the sign-up
+/// opens the email's check, which holds activation until the emailed code is taken).
 async fn signed_up_with_code(pool: &PgPool, db: &mut PgConnection) -> Uuid {
     let b = signup(pool, email_only(true)).await.expect("signed up");
     sqlx::query("UPDATE businesses.signup SET code_done = true WHERE business_id = $1")
         .bind(b)
-        .execute(db)
+        .execute(&mut *db)
         .await
         .expect("code done");
+    let verified = "UPDATE businesses.mailbox_check SET verified_at = now(), open = false \
+                    WHERE business_id = $1 AND member_id IS NULL";
+    sqlx::query(verified)
+        .bind(b)
+        .execute(db)
+        .await
+        .expect("email verified");
     b
 }
 
@@ -587,4 +681,155 @@ async fn td_con_29_a_full_number_never_reaches_the_stop_email(pool: PgPool) {
         assert!(!words.contains("5550142"), "never more than 4 digits");
     }
     assert!(sent[0].subject.ends_with("ending 0142 are off"));
+}
+
+/// A mailer on `clock` whose provider day holds a single email (OPS-038), so the second email of a
+/// day finds the day full.
+fn one_a_day_mailer(clock: Arc<ManualClock>) -> Mailer {
+    Arc::new(AccountMailer {
+        secret: SecretString::from("fake-id-secret-for-tests-only-0123456789".to_owned()),
+        postal: (
+            "PO Box 100, Faketown, AZ 00000".to_owned(),
+            MailboxKind::PoBox,
+        ),
+        provider: FakeMail::default(),
+        limit: DailyLimit::new(1, 100).expect("limit"),
+        directory: FakeDirectory { digits: "0142" },
+        clock,
+    })
+}
+
+/// The welcome task's (claims, when it runs next, dead-lettered, done).
+async fn welcome_task(db: &mut PgConnection) -> (i32, Timestamp, bool, bool) {
+    let (attempts, run_at, dead, done): (i32, jiff_sqlx::Timestamp, bool, bool) = sqlx::query_as(
+        "SELECT attempts, run_at, dead_at IS NOT NULL, done_at IS NOT NULL FROM core.task \
+         WHERE kind = $1",
+    )
+    .bind(WELCOME_KIND)
+    .fetch_one(db)
+    .await
+    .expect("welcome task");
+    (attempts, run_at.to_jiff(), dead, done)
+}
+
+/// Runs every task due on `clock`'s now through `registry`, as the worker does.
+async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
+    let owner = WorkerId::new(pool).await.expect("worker");
+    let lease = Lease::WORKER.length;
+    let tasks = claim(pool, owner, clock.now(), lease, 10)
+        .await
+        .expect("claim");
+    for task in tasks {
+        let _outcome = registry.run(pool, clock, owner, task, Lease::WORKER).await;
+    }
+}
+
+/// TD-CON-29 (CON-020, OPS-038; D-7418, L-2691): on a full provider day the provider's 429 holds
+/// the welcome until the daily reset. The task waits for the reset without spending its attempts
+/// (it used to fail on each claim and dead-letter after 5, about 8 minutes, leaving the business
+/// without cards for good); once the drain sends the held email at the reset, the task's next run
+/// finds it sent and marks the welcome, so cards may go.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_con_29_a_welcome_held_to_the_reset_waits_and_is_marked(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let b = signed_up_with_code(&pool, &mut db).await;
+    record_match(&mut db, b, Some(true), None, at(1))
+        .await
+        .expect("match");
+    let clock = Arc::new(ManualClock::new(at(2)));
+    let m = one_a_day_mailer(Arc::clone(&clock));
+    let stopped = claimed(
+        PHONE_STOPPED_KIND,
+        json!({"business": b, "inbox": Uuid::from_u128(0x1b1)}),
+    );
+    run_phone_stopped(pool.clone(), Some(Arc::clone(&m)), stopped)
+        .await
+        .expect("the day's one email");
+    *m.provider.limited.lock().expect("lock") = true;
+    let mut registry = Registry::new();
+    let welcome = Arc::clone(&m);
+    registry.register(WELCOME_KIND, move |pool, task| {
+        run_welcome(pool, Some(Arc::clone(&welcome)), task)
+    });
+    let reset = next_reset(at(2));
+    run_due(&pool, &registry, &clock).await;
+    for _ in 0..5 {
+        let (_, next, dead, _) = welcome_task(&mut db).await;
+        if dead || next >= reset {
+            break;
+        }
+        clock.set(next);
+        run_due(&pool, &registry, &clock).await;
+    }
+    let (attempts, next, dead, _) = welcome_task(&mut db).await;
+    assert!(!dead, "a held welcome is never dead-lettered");
+    assert_eq!(
+        (attempts, next),
+        (0, reset),
+        "waits for the reset, no attempt spent"
+    );
+    assert!(!may_get_cards(&mut db, b).await.expect("gate"));
+    *m.provider.limited.lock().expect("lock") = false;
+    clock.set(reset);
+    let row: Uuid = sqlx::query_scalar(
+        "SELECT id FROM messaging.email_outbox WHERE template_id = 'business_welcome'",
+    )
+    .fetch_one(&mut *db)
+    .await
+    .expect("the held welcome row");
+    let keys = (&m.secret, &m.provider, m.limit);
+    let to = EmailTo::Business(OWNER_ADDRESS);
+    send_email(&mut db, keys, row, to, reset)
+        .await
+        .expect("the drain sends it at the reset");
+    run_due(&pool, &registry, &clock).await;
+    assert!(welcome_task(&mut db).await.3, "the task finished");
+    assert!(may_get_cards(&mut db, b).await.expect("gate"), "marked");
+    let sent = m.provider.sent.lock().expect("lock").clone();
+    assert_eq!(sent.len(), 2, "the stop email, then one welcome");
+}
+
+/// Request-path senders, not task handlers: a held code email there tells the visitor at once to
+/// try again (no task waits), so the hold stays an error (D-7418).
+const HELD_IS_AN_ERROR: [&str; 2] = [
+    "app/messaging/src/mailbox_code_mail.rs",
+    "app/messaging/src/signin_mail.rs",
+];
+
+/// Every `.rs` file under `dir`, test folders left out.
+fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
+    let entries = std::fs::read_dir(dir).expect("source folder");
+    for entry in entries.map(|e| e.expect("entry").path()) {
+        if entry.is_dir() && !entry.ends_with("tests") {
+            sources(&entry, found);
+        } else if entry.extension().is_some_and(|x| x == "rs") {
+            found.push(entry);
+        }
+    }
+}
+
+/// D-7418, L-2691, L-2837 class guard: outside the request-path senders, every arm that reads a
+/// held email (`EmailSent::Waiting`) hands its time to the task queue as `Ran::WaitUntil`, so no
+/// task handler turns a hold into a failure that uses up its attempts.
+#[test]
+fn no_task_handler_turns_a_held_email_into_a_failure() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    sources(&root.join("app"), &mut files);
+    let mut wrong = Vec::new();
+    for file in files {
+        let text = std::fs::read_to_string(&file).expect("source");
+        let shown = file.strip_prefix(&root).expect("under root").display();
+        let allowed = HELD_IS_AN_ERROR.contains(&shown.to_string().as_str());
+        for (n, line) in text.lines().enumerate() {
+            let arm = line.contains("EmailSent::Waiting(") && line.contains("=>");
+            if arm && !allowed && !line.contains("Ran::WaitUntil(") {
+                wrong.push(format!("{shown}:{}: {}", n + 1, line.trim()));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "a held email treated as a failure: {wrong:#?}"
+    );
 }

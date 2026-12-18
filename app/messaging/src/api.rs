@@ -342,7 +342,8 @@ pub async fn inbox_after(
 ///
 /// # Errors
 ///
-/// [`EmailError::NoAddress`] when the contact cannot be read; the caller retries.
+/// [`EmailError::AddressUnread`] when the contact cannot be read, [`EmailError::NoAddress`] when it
+/// does not exist; the caller retries (D-7412).
 pub async fn homeowner_has_email(
     db: &mut sqlx::PgConnection,
     vault: &askhava_privacy::api::Vault,

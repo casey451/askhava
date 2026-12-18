@@ -6,7 +6,8 @@
 //! Twilio stand-in behind a carrier that first answers a set number of rate limits (the stand-in
 //! has no 429 of its own), a 429 holds the row with no counted failure and the next try sends it,
 //! three in a row back off 1, 2 and 4 minutes and the text still goes once, and a 400 is still a
-//! counted failure; an important text given up after its retries queues an email copy whose
+//! counted failure; rate limits before refusals leave all 3 retries, since only refusals count
+//! (D-7417); an important text given up after its retries queues an email copy whose
 //! manage link is the absolute portal link in both parts. All data is fake.
 
 use std::io::{BufRead, BufReader};
@@ -25,7 +26,7 @@ use askhava_intake::api::{
 use askhava_integration::set_app_role;
 use askhava_messaging::api::{
     DeliveryStatus, MailboxKind, NewText, OutboxSender, PostalAddress, Relation, SendingNumber,
-    delivery_status, enqueue, register_send_due, schedule_send_due,
+    Step, delivery_status, enqueue, record_failure, register_send_due, schedule_send_due,
 };
 use askhava_privacy::api::{NewContact, Vault, store_contact};
 use askhava_quotes::api::{CardParts, DEFAULT_MIN_WORDS, Place, Timing, build_card};
@@ -281,6 +282,60 @@ async fn a_400_counts_and_the_given_up_copy_links_the_portal_absolutely(pool: Pg
     let link = format!("https://{}/h", brand().domain());
     assert!(html.contains(&format!("href=\"{link}\"")) && !html.contains("href=\"/h\""));
     assert!(plain.contains(&link), "{plain}");
+}
+
+/// TXT-014, TXT-015 (D-7417, L-2269): rate limits before a refusal count nothing, so two 429s and
+/// then four 400s still get the first send and 3 retries, 10, 20 and 30 minutes after the first
+/// refusal, before the text is given up. Counting the row's claims gave it up after one retry.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn rate_limits_before_a_refusal_leave_all_three_retries(pool: PgPool) {
+    let stand_in = stand_in();
+    let limits = vec![rate_limit(429, None), rate_limit(429, None)];
+    let w = world(&pool, limited(stand_in.1, limits), az(10, 0)).await;
+    let id = queue(&w, 4, &"x".repeat(1601)).await;
+    run_at(&w, az(10, 0)).await;
+    run_at(&w, az(10, 1)).await;
+    assert_eq!(row(&w, id).await, ("queued".to_owned(), Some(az(10, 3)), 0));
+    for (at, failures, retry) in [(3, 1, 13), (13, 2, 23), (23, 3, 33)] {
+        run_at(&w, az(10, at)).await;
+        let want = ("queued".to_owned(), Some(az(10, retry)), failures);
+        assert_eq!(row(&w, id).await, want, "refusal {failures} at 10:{at:02}");
+    }
+    run_at(&w, az(10, 33)).await;
+    assert_eq!(row(&w, id).await.0, "failed", "given up on the 4th refusal");
+}
+
+/// D-7417 class guard (TXT-014, TXT-015): however many claims ended in a rate limit first (0 to 3),
+/// the first refusal is failure 1 with its retry 10 minutes on, and counting the same claim again
+/// counts nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn only_refusals_count_whatever_claims_came_first(pool: PgPool) {
+    let stand_in = stand_in();
+    let carrier = limited(stand_in.1, Vec::new());
+    let w = world(&pool, carrier.clone(), az(10, 0)).await;
+    for n in 0..4_i8 {
+        *carrier.limits.lock().expect("lock") = (0..n).map(|_| rate_limit(429, None)).collect();
+        let mut at = az(10 + n, 0);
+        w.clock.set(at);
+        let id = queue(&w, 10 + u128::from(n.unsigned_abs()), &"x".repeat(1601)).await;
+        for _ in 0..n {
+            run_at(&w, at).await;
+            at = row(&w, id).await.1.expect("held by the rate limit");
+        }
+        run_at(&w, at).await;
+        let retry = at + SignedDuration::from_mins(10);
+        let want = ("queued".to_owned(), Some(retry), 1);
+        assert_eq!(row(&w, id).await, want, "{n} rate limits first");
+        let mut db = w.app.acquire().await.expect("connection");
+        let again = record_failure(&mut db, id, at).await;
+        assert_eq!(again, Ok(Step::RetryAt(retry)), "{n}: the same claim again");
+        assert_eq!(row(&w, id).await.2, 1, "{n}: counted once");
+        sqlx::query("UPDATE messaging.outbox SET status = 'expired', body = NULL WHERE id = $1")
+            .bind(id)
+            .execute(&pool)
+            .await
+            .expect("out of the next round's way");
+    }
 }
 
 /// INT-041, D-1278 (D-4052 B4): a watching card timer whose card text failed stops: no new timer.

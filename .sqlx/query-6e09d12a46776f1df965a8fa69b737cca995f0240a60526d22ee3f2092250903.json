@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE businesses.signup SET code_done = true, code_tries = GREATEST(code_tries - 1, 0) WHERE business_id = $1 AND identity_attempt = $2 AND identity_step IS NOT DISTINCT FROM $3 AND waiting_on_record_since IS NULL AND NOT code_done",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6e09d12a46776f1df965a8fa69b737cca995f0240a60526d22ee3f2092250903"
+}

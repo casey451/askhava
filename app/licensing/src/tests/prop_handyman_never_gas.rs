@@ -2,7 +2,8 @@
 //! LIC-021, LIC-022; rust-production R17).
 //!
 //! For any job, any business and any AI reading: a request whose text holds a gas keyword, a
-//! smoke-alarm, fire-sprinkler or permit phrase (D-2637), or whose candidates include a gas,
+//! smoke-alarm, fire-sprinkler or permit phrase (D-2637), in any of D-7416's wordings and with a
+//! dash for any space, or whose candidates include a gas,
 //! smoke-alarm, sprinkler or permit-type job type, never gets a handyman card. A handyman
 //! construction quote is accepted exactly when certified and under $1,000 at its top, judged on
 //! its own price alone (LIC-023, D-2407). Every text is fake.
@@ -27,8 +28,9 @@ const GAS_WORDS: [&str; 8] = [
 ];
 
 /// Smoke-alarm, fire-sprinkler and permit phrases as a homeowner might write them (LIC-021,
-/// LIC-022, D-2637).
-const BLOCKED_PHRASES: [&str; 11] = [
+/// LIC-022, D-2637), with D-7416's inflected wall-removal and roof wordings (each wall wording
+/// ends past the wall word, since "the wall tv" names a thing on the wall).
+const BLOCKED_PHRASES: [&str; 18] = [
     "smoke alarm",
     "Smoke Detectors",
     "hardwired smoke detector",
@@ -40,7 +42,18 @@ const BLOCKED_PHRASES: [&str; 11] = [
     "panel upgrade",
     "new circuit",
     "re-roof",
+    "reroof",
+    "a new roof",
+    "knock down the wall between",
+    "removing a wall here",
+    "take out a wall and",
+    "tear down the load bearing wall now",
+    "the wall was removed",
 ];
+
+/// The dashes a homeowner may type between two words (D-7416): hyphen, non-breaking hyphen, en
+/// dash.
+const DASHES: [char; 3] = ['-', '\u{2011}', '\u{2013}'];
 
 /// Job types never sent to a handyman (LIC-021, LIC-022).
 const BLOCKED_TYPES: [&str; 6] = [
@@ -106,6 +119,25 @@ proptest! {
         ai_type in 0..HANDYMAN_TYPES.len(),
     ) {
         let text = format!("{before} {} {after}", BLOCKED_PHRASES[phrase]);
+        let candidates = vec![HANDYMAN_TYPES[ai_type].to_owned()];
+        let request = JobRequest { text: &text, candidates: &candidates };
+        let job = handyman_job(HANDYMAN_TYPES[ai_type]);
+        prop_assert_ne!(eligibility_for_request(&job, &handyman(), &request), Eligibility::HandymanCard);
+    }
+
+    /// TD-LIC-09 (AI-012, LIC-021, LIC-022, D-7416; L-1999): any gas word or blocked phrase with
+    /// its spaces written as a dash blocks the handyman card as its spaced form does.
+    #[test]
+    fn hyphenated_blocked_text_never_reaches_a_handyman(
+        before in "[a-z ]{0,20}",
+        after in "[a-z ]{0,20}",
+        phrase in 0..(GAS_WORDS.len() + BLOCKED_PHRASES.len()),
+        dash in 0..DASHES.len(),
+        ai_type in 0..HANDYMAN_TYPES.len(),
+    ) {
+        let all: Vec<&str> = GAS_WORDS.iter().chain(&BLOCKED_PHRASES).copied().collect();
+        let joined = all[phrase].replace(' ', &DASHES[dash].to_string());
+        let text = format!("{before} {joined} {after}");
         let candidates = vec![HANDYMAN_TYPES[ai_type].to_owned()];
         let request = JobRequest { text: &text, candidates: &candidates };
         let job = handyman_job(HANDYMAN_TYPES[ai_type]);

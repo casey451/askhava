@@ -1,7 +1,8 @@
 //! The owner portal's pushed-alert list and Casey's acknowledgement (OPS-001, OPS-035; D-3882,
 //! D-3890, T108). [`pushed_alerts`] reads T105's push facts (`ops.alert_push`, `ops.alert_ack`,
 //! migration 0192): every alert that pushed to Casey's phone, newest push first; [`alert_subject`]
-//! gives one alert's kind, severity and subject (T484's call handlers read it). Neither returns a
+//! gives one alert's kind, severity and subject (T484's call handlers read it) and
+//! [`alert_raised_at`] its raise time (the complaint count's binding, D-7421). None returns a
 //! contact detail: IDs, code names and times only (PRIV-006). [`acknowledge_pushed_alert`] is the
 //! safe-mode acknowledgement T310 serves: an open pushed alert, other than a text-delivery alert
 //! (only the delivery path acknowledges those, OPS-025), is resolved with its `casey` ack row and
@@ -146,6 +147,23 @@ pub async fn alert_subject(
     .fetch_optional(db)
     .await
     .map_err(|_| OpsError::Database)
+}
+
+/// JOB-016, D-7421: when alert `alert` was raised, or `None` for an unknown ID, so a count of the
+/// report it names is bound to the business picked at that time (L-0445). Reads only.
+///
+/// # Errors
+///
+/// [`OpsError::Database`].
+pub async fn alert_raised_at(
+    db: &mut PgConnection,
+    alert: Uuid,
+) -> Result<Option<Timestamp>, OpsError> {
+    let raised = sqlx::query_scalar!("SELECT raised_at FROM ops.alert WHERE id = $1", alert)
+        .fetch_optional(db)
+        .await
+        .map_err(|_| OpsError::Database)?;
+    Ok(raised.map(|at| at.to_jiff()))
 }
 
 /// OPS-001, OPS-023: Casey (`owner`) acknowledges the open pushed alert `alert` at `at`: its

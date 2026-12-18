@@ -12,11 +12,13 @@
 use std::collections::BTreeSet;
 
 use askhava_businesses::api::{
-    Acting, Capability, CapabilityAnswers, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice,
-    LargestJob, OfferRow, Roles, SwitchError, SwitchState, TradeOffer, add_member, add_owner,
-    apply, covered_night_count, create, record_alert_answer, save_capability, send_emergency_test,
-    set_after_hours, set_emergency_emails, set_job_types, set_towns, suspend_after_hours,
+    AFTER_HOURS_OFF_KIND, Acting, Capability, CapabilityAnswers, Checks, EMERGENCY_YES_LIFE, Event,
+    JobTypeChoice, LargestJob, OfferRow, Roles, SwitchError, SwitchState, TradeOffer, add_member,
+    add_owner, apply, covered_night_count, create, record_alert_answer, save_capability,
+    send_emergency_test, set_after_hours, set_emergency_emails, set_job_types, set_towns,
+    suspend_after_hours,
 };
+use askhava_integration::wait_for_lock_waiters;
 use askhava_ops::api::Actor;
 use askhava_portals::api::{
     AfterHoursBox, SUSPENDED_LINE, SwitchStep, after_hours_line, emergency_switch_page_with_box,
@@ -340,4 +342,52 @@ fn td_biz_47_write_pages_for_axe() {
         let path = std::path::Path::new(&dir).join(format!("{name}.html"));
         std::fs::write(path, html).expect("page written");
     }
+}
+
+/// TD-BIZ-47 (BIZ-007; Hermes L-2768): a tick racing the only covering member's switch-off never
+/// leaves the business ticked with nobody covering. The business row is held while the tick
+/// starts and the owner turns the switch off; once it is released the tick is refused, or the
+/// switch-off's recheck removes it and queues the owner's email.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_47_a_tick_racing_the_last_switch_off_leaves_no_uncovered_tick(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let [owner, _] = business(&mut db, 0x4730).await;
+    let b = owner.business;
+    serve_hvac(&mut db, b).await;
+    covers(&mut db, owner, az("10:00:00")).await;
+    let mut hold = pool.begin().await.expect("holder");
+    let lock = sqlx::query("SELECT id FROM businesses.business WHERE id = $1 FOR UPDATE");
+    lock.bind(b)
+        .execute(&mut *hold)
+        .await
+        .expect("hold the row");
+    let p = pool.clone();
+    let tick = tokio::spawn(async move {
+        let mut c = p.acquire().await.expect("conn");
+        let t = (az("10:05:00"), EMERGENCY_YES_LIFE);
+        set_after_hours(&mut c, b, true, t).await
+    });
+    assert!(
+        wait_for_lock_waiters(&pool, 1).await,
+        "the tick waits on the row"
+    );
+    let p = pool.clone();
+    let off = tokio::spawn(async move {
+        let mut c = p.acquire().await.expect("conn");
+        set_emergency_emails(&mut c, owner, false, az("10:05:00")).await
+    });
+    let _ = wait_for_lock_waiters(&pool, 2).await;
+    hold.commit().await.expect("release");
+    let ticked_ok = tick.await.expect("tick task");
+    off.await.expect("off task").expect("switch off");
+    let emails: i64 = sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind = $1")
+        .bind(AFTER_HOURS_OFF_KIND)
+        .fetch_one(&pool)
+        .await
+        .expect("emails");
+    assert!(!ticked(&mut db, b).await, "no tick with nobody covering");
+    assert!(
+        ticked_ok == Err(SwitchError::NoCover) || emails == 1,
+        "refused, or removed with the owner's email: {ticked_ok:?}, {emails} emails"
+    );
 }

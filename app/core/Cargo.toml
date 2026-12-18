@@ -23,6 +23,7 @@ thiserror = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
+unicode-normalization = { workspace = true }
 
 # The one allowed feature (SEC-035, D-491): the test-control router. Never enabled by a
 # dependency line or the Docker build; e2e builds pass `--features askhava-core/test-control`.

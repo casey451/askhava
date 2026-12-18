@@ -276,3 +276,4 @@
 - [-] (task 186) T186 added the quote card: the same lines for the homeowner and the business's preview, its own words always, an AI summary only when allowed and claim-free (D-1111 to D-1113).
 - [-] (task 247) T247 added the first-quote move: a confirmed first quote moves the job to Quotes ready in the quote's transaction (D-1597 to D-1599).
 - [CARD-024] (task 251) T251 added the card pool `intake`'s card sender builds at send time (D-3180, D-3181).
+- [PICK-007 PICK-052] (rules) D-7425: `intake::text_bounce` reads `core`'s `unify_text` copy, so other-script and fullwidth digits bounce; `gate::number_run` splits number words at any non-alphanumeric. Tests at the end of `src/tests/quote_bounce.rs`.

@@ -286,6 +286,73 @@ school_vectors! {
     td_int_66_i_attend_testville_elementary_school: "I attend Testville Elementary School" => U13;
 }
 
+// D-7415 (amends D-6102; L-1612, L-1613, L-1614): `por` after a level is an errand only when a
+// person follows it, and an errand clause may lean on the lead's own verb or say its own
+// first-person errand verb.
+school_vectors! {
+    td_int_66_secundaria_then_estoy_buscando_por_favor: "Estoy en la secundaria. Estoy buscando un plomero por favor" => U18;
+    td_int_66_primaria_then_voy_a_ocupar_ayuda_por_favor: "Estoy en la primaria, voy a ocupar ayuda por favor" => U13;
+    td_int_66_estoy_en_la_secundaria_por_ahora: "estoy en la secundaria por ahora" => U18;
+    td_int_66_voy_en_prepa_por_la_tarde: "voy en prepa por la tarde" => U18;
+    td_int_66_estoy_en_la_secundaria_por_eso_necesito_ayuda: "estoy en la secundaria por eso necesito ayuda" => U18;
+    td_int_66_voy_a_la_primaria_a_recoger_a_mi_hijo: "Voy a la primaria, a recoger a mi hijo" => NO;
+    td_int_66_voy_a_la_secundaria_y_recojo_a_mi_hija: "Voy a la secundaria y recojo a mi hija" => NO;
+    td_int_66_voy_a_la_primaria_y_dejo_a_mi_hijo: "Voy a la primaria y dejo a mi hijo" => NO;
+    td_int_66_estoy_en_la_secundaria_para_dejar_a_mi_hija: "Estoy en la secundaria, para dejar a mi hija" => NO;
+    td_int_66_voy_a_la_primaria_tengo_9_anos: "Voy a la primaria, tengo 9 años" => U13;
+    td_int_66_voy_a_la_secundaria_por_los_ninos: "voy a la secundaria por los niños" => NO;
+    td_int_66_estoy_en_la_secundaria_vengo_por_mis_nietos: "Estoy en la secundaria, vengo por mis nietos" => NO;
+}
+
+/// The Spanish school leads, each before a level.
+const ES_LEADS: &[&str] = &["Estoy en la", "Voy a la", "voy en la", "ando en la"];
+/// The Spanish levels with their tier.
+const ES_LEVELS: &[(&str, Option<AgeStop>)] = &[
+    ("primaria", U13),
+    ("secundaria", U18),
+    ("secu", U18),
+    ("prepa", U18),
+    ("preparatoria", U18),
+    ("bachillerato", U18),
+];
+/// Continuations whose `por` names no person: a polite, time or reason phrase (L-1612, L-1613).
+const NOT_AN_ERRAND: &[&str] = &[
+    ". Estoy buscando un plomero por favor",
+    ", voy a ocupar ayuda por favor",
+    " y estoy sola por ahora",
+    ", paso por la tarde",
+    ". Vengo por fin",
+];
+/// Continuations that are a pick-up or drop-off (D-6102, L-1614).
+const ERRANDS: &[&str] = &[
+    ", vengo por mi hija",
+    " y voy por mi hijo",
+    ", a recoger a mi hijo",
+    " y recojo a mi hija",
+    " y dejo a mi hijo",
+    ", llevo a mis hijos",
+    ", traigo a mi nieta",
+    ", para dejar a los niños",
+    " y paso por los niños",
+];
+
+/// TD-INT-66, D-7415 (L-1612, L-1613, L-1614): every lead and level, after a clause end, keeps
+/// its stop before a `por` that names no person and passes before a pick-up or drop-off, read
+/// direct and scrubbed.
+#[test]
+fn td_int_66_every_level_reads_por_and_errand_clauses_alike() {
+    for lead in ES_LEADS {
+        for (level, stop) in ES_LEVELS {
+            for tail in NOT_AN_ERRAND {
+                check(&format!("{lead} {level}{tail}"), *stop);
+            }
+            for tail in ERRANDS {
+                check(&format!("{lead} {level}{tail}"), NO);
+            }
+        }
+    }
+}
+
 macro_rules! vault_vectors {
     ($( $name:ident: $word:literal; )*) => {
         $(
@@ -398,6 +465,10 @@ vault_vectors! {
     td_int_66_vault_de: "de";
     td_int_66_vault_y: "y";
     td_int_66_vault_at: "at";
+    td_int_66_vault_recojo: "recojo";
+    td_int_66_vault_dejo: "dejo";
+    td_int_66_vault_llevo: "llevo";
+    td_int_66_vault_traigo: "traigo";
 }
 
 // A digit ordinal ending is no word of its own: it is kept inside the ordinal that holds it, and

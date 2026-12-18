@@ -159,11 +159,11 @@ pub async fn send_code(
 }
 
 /// BIZ-002, D-1756: sends the next code of the chain after the step already tried and records the
-/// step. A letter step is recorded for the Lob mailing, which prints [`episode_letter_code`].
-/// With no record contact at all the sign-up is flagged `NoRecordContact`; after the last step
-/// nothing more is sent. The Verify key carries the episode, raised only when this step's
-/// destination changed. Only a waiting sign-up gets a code (D-1703).
-///
+/// step, unless a newer send recorded one first (that stored step is then returned). A letter step
+/// is recorded for the Lob mailing, which prints [`episode_letter_code`]. With no record contact
+/// at all the sign-up is flagged `NoRecordContact`; after the last step nothing more is sent. The
+/// Verify key carries the episode, raised only when this step's destination changed. Only a
+/// waiting sign-up gets a code (D-1703).
 /// # Errors
 /// [`SignupError::Verify`] when Verify refuses; [`BusinessesError::Refused`] (in
 /// [`SignupError::Businesses`]) for any other status; [`SignupError::Businesses`] otherwise.
@@ -208,8 +208,8 @@ pub async fn send_code_seen(
             .await;
         sent.map_err(|_| SignupError::Verify)?;
     }
-    models::set_step(db, business, step.code()).await?;
-    Ok(Some(step))
+    let stored = models::set_step(db, business, tried.map(Step::code), step.code()).await?;
+    Ok(stored.as_deref().and_then(Step::from_code))
 }
 
 fn dest_key(secret: &SecretString, id: &str, step: Step, to: &SecretString) -> String {
@@ -247,11 +247,11 @@ async fn episode(
     q.fetch_one(db).await.map_err(|_| BusinessesError::Database)
 }
 
-/// BIZ-002, BIZ-016: checks the code entered for the step reached and, when right, marks the code
-/// done and settles the status. Returns whether the code was right. Only a waiting sign-up is
-/// checked; the letter code is the episode's, compared in constant time. After
-/// [`IDENTITY_CODE_TRIES`] wrong codes in one episode every check is false until a send to a new
-/// destination starts the next episode (D-1703, D-1756).
+/// BIZ-002, BIZ-016: checks the code entered for the step reached and, when right and the episode
+/// and step are unchanged since the check began, marks the code done and settles the status.
+/// Returns whether it was taken. Only a waiting sign-up is checked; the letter code is compared in
+/// constant time. After [`IDENTITY_CODE_TRIES`] wrong codes in one episode every check is false
+/// until a send to a new destination starts the next episode (D-1703, D-1756).
 ///
 /// # Errors
 /// [`SignupError::Verify`] when Verify fails; [`BusinessesError::Refused`] (in
@@ -278,19 +278,12 @@ pub async fn check_code(
         }
         None => false,
     };
-    if right {
-        let q = sqlx::query!(
-            "UPDATE businesses.signup SET code_tries = code_tries - 1 \
-             WHERE business_id = $1 AND code_tries > 0",
-            business
-        );
-        q.execute(&mut *db)
-            .await
-            .map_err(|_| BusinessesError::Database)?;
-        models::set_code_done(db, business).await?;
-        settle(db, business, now).await?;
+    let checked = (attempt, state.step.as_deref());
+    if !right || !models::set_code_done(db, business, checked).await? {
+        return Ok(false);
     }
-    Ok(right)
+    settle(db, business, now).await?;
+    Ok(true)
 }
 
 /// D-1703, D-1756: takes one of the episode's [`IDENTITY_CODE_TRIES`] in one guarded `UPDATE`

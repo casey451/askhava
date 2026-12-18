@@ -338,10 +338,10 @@ async fn record_check(
         false => (DailyCheck::Inactive, "inactive"),
     };
     db(sqlx::query!(
-        "INSERT INTO licensing.license_check \
-         (business_id, source, license_number, list_date, status, checked_at) \
-         SELECT $1, 'roc', $2, list_date, $3, GREATEST($5::timestamptz, clock_timestamp()) \
-         FROM licensing.list_import WHERE id = $4",
+        "WITH l AS (SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 4810))) \
+         INSERT INTO licensing.license_check (business_id, source, license_number, list_date, \
+         status, checked_at) SELECT $1, 'roc', $2, list_date, $3, GREATEST($5::timestamptz, \
+         clock_timestamp()) FROM licensing.list_import, l WHERE id = $4",
         business_id,
         &number,
         code,
@@ -386,9 +386,10 @@ pub(crate) async fn record_lookup(
     now: Timestamp,
 ) -> Result<(), ImportError> {
     db(sqlx::query!(
-        "INSERT INTO licensing.license_check \
+        "WITH l AS (SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 4810))) \
+         INSERT INTO licensing.license_check \
          (business_id, source, license_number, list_date, status, checked_at) \
-         VALUES ($1, 'roc', $2, $3, $4, GREATEST($5::timestamptz, clock_timestamp()))",
+         SELECT $1, 'roc', $2, $3, $4, GREATEST($5::timestamptz, clock_timestamp()) FROM l",
         business_id,
         number,
         arizona_day(now).to_sqlx() as _,

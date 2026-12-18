@@ -5,11 +5,18 @@
 //! applied here: no phone number (seven or more digits, three number words in a row, or seven
 //! digits and number words mixed), no link or email, no "call me"-style contact wording, no
 //! direction to another channel ("find us on", search, Google, Facebook, Yelp), none of the WORD-003 claims, no carrier-restricted phrase (CARD-010) and, on a
-//! no-license card, no "licensed". Word lists match whole words, so "Asbestos" is not "best"
-//! (D-1703). A refused line goes back with its reason.
+//! no-license card, no license claim in English or Spanish ("licensed", "con licencia", a license
+//! number). Word lists match whole words, so "Asbestos" is not "best" (D-1703). A refused line
+//! goes back with its reason.
+//!
+//! Every check reads the line as a homeowner sees it: through `core`'s one normalization
+//! (`fold_text`: NFKC, invisible characters dropped, every script's digits and every dash in ASCII,
+//! accents dropped, lower-cased), so "９２８", "lla\u{301}mame" and "acme.\u{200B}com" read as
+//! their plain forms; a bidi control, which draws the line in another order than any check reads
+//! it, is refused as a hidden contact detail (D-7425, D-7426).
 
 use askhava_catalog::api::restricted_match;
-use askhava_core::api::brand;
+use askhava_core::api::{brand, fold_text, is_bidi_control, visible_text};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -19,10 +26,13 @@ use crate::signup::SignupError;
 /// The longest About us line (BIZ-022).
 pub const ABOUT_US_MAX: usize = 140;
 
-const CONTACT: &[&str] = &[
+/// Contact wording, folded: "e-mail me" reads "e mail me", "llámame" reads "llamame" (D-7425).
+pub(crate) const CONTACT: &[&str] = &[
     "call me",
     "text me",
     "email me",
+    "e mail me",
+    "mail me",
     "message me",
     "dm me",
     "contact me",
@@ -30,16 +40,14 @@ const CONTACT: &[&str] = &[
     "my cell",
     "whatsapp",
     "llamame",
-    "llámame",
     "mi numero",
-    "mi número",
 ];
-const CHANNELS: &[&str] = &["find us on", "search", "google", "facebook", "yelp"];
+pub(crate) const CHANNELS: &[&str] = &["find us on", "search", "google", "facebook", "yelp"];
 /// Link words matched as whole words; `@` and `.com` are also caught anywhere in the text.
 const LINK_WORDS: &[&str] = &["http", "https", "www"];
 /// Endings that make a word a domain ("example.us"); "1998.Usually" is not one.
 const DOMAIN_ENDS: &[&str] = &["com", "net", "org", "biz", "us"];
-const CLAIMS: &[&str] = &[
+pub(crate) const CLAIMS: &[&str] = &[
     "vetted",
     "background checked",
     "best",
@@ -53,12 +61,27 @@ const CLAIMS: &[&str] = &[
     "verificadas",
 ];
 /// Spoken digits (D-1025's list in `quotes::gate`, copied since `businesses` cannot call it).
-const NUMBER_WORDS: &[&str] = &[
+pub(crate) const NUMBER_WORDS: &[&str] = &[
     "zero", "oh", "o", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
     "ten", "eleven", "twelve", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty",
     "ninety", "hundred", "thousand", "double", "triple", "cero", "uno", "dos", "tres", "cuatro",
     "cinco", "seis", "siete", "ocho", "nueve", "diez",
 ];
+/// LIC-019: a license claim a no-license card may not make, English (either spelling) and
+/// Spanish, folded (D-7426).
+pub(crate) const LICENSED: &[&str] = &[
+    "licensed",
+    "licenced",
+    "con licencia",
+    "licenciado",
+    "licenciada",
+    "licenciados",
+    "licenciadas",
+];
+/// Words that name a license when a number follows ("License #12345", "Licencia 12345").
+const LICENSE_WORDS: &[&str] = &["license", "licence", "licencia", "lic"];
+/// Words after a [`LICENSE_WORDS`] word that also name its number ("license number").
+const NUMBER_NAMES: &[&str] = &["number", "num", "numero"];
 
 /// Why a line went back to the business (BIZ-022); [`AboutUsRefusal::reason`] is shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,7 +94,7 @@ pub enum AboutUsRefusal {
     Channel,
     /// A WORD-003 claim or a carrier-restricted phrase.
     Claim,
-    /// "Licensed" on a no-license card.
+    /// "Licensed", "con licencia" or a license number on a no-license card.
     Licensed,
 }
 
@@ -135,14 +158,15 @@ fn has_phrase(words: &[&str], list: &[&str]) -> bool {
 
 /// PICK-007, CARD-008: three number words in a row, or seven or more digits and number words
 /// mixed ("nine two eight", "928 five five five 0142"), as `quotes::gate::number_run` reads them.
+/// Words are cut at any punctuation but `-`, so "nine,two,eight" is three words (D-7426).
 fn spoken_number(lower: &str) -> bool {
     let (mut said, mut digits) = (0, 0);
-    for token in lower.split_whitespace() {
-        let key = token.trim_matches(|c: char| !c.is_alphanumeric());
+    let keys = lower.split(|c: char| !(c.is_alphanumeric() || c == '-'));
+    for key in keys.map(|k| k.trim_matches('-')).filter(|k| !k.is_empty()) {
         let parts: Vec<&str> = key.split('-').collect();
-        if !key.is_empty() && parts.iter().all(|p| NUMBER_WORDS.contains(p)) {
+        if parts.iter().all(|p| NUMBER_WORDS.contains(p)) {
             said += parts.len();
-        } else if !key.is_empty() && key.chars().all(|c| c.is_ascii_digit() || c == '-') {
+        } else if key.chars().all(|c| c.is_ascii_digit() || c == '-') {
             digits += key.chars().filter(char::is_ascii_digit).count();
         } else {
             (said, digits) = (0, 0);
@@ -188,7 +212,7 @@ pub fn screen(line: &str, no_license: bool) -> Result<(), AboutUsRefusal> {
     if count == 0 || line.chars().count() > ABOUT_US_MAX {
         return Err(AboutUsRefusal::Length);
     }
-    let lower = line.to_lowercase();
+    let lower = as_read(line)?;
     if let Some(r) = contact_or_channel(&lower) {
         return Err(r);
     }
@@ -196,22 +220,42 @@ pub fn screen(line: &str, no_license: bool) -> Result<(), AboutUsRefusal> {
     if has_phrase(&words, CONTACT) {
         return Err(AboutUsRefusal::Contact);
     }
-    if lower.contains("#1") || has_phrase(&words, CLAIMS) || restricted_match(line).is_some() {
+    let restricted = restricted_match(&visible_text(line)).is_some();
+    if lower.contains("#1") || has_phrase(&words, CLAIMS) || restricted {
         return Err(AboutUsRefusal::Claim);
     }
-    if no_license && has_phrase(&words, &["licensed"]) {
+    if no_license && claims_license(&words) {
         return Err(AboutUsRefusal::Licensed);
     }
     Ok(())
 }
 
+/// D-7425: `text` as every check reads it, `core`'s [`fold_text`]; a bidi control is refused as
+/// a hidden contact detail, since the words it draws are not in the order any check reads.
+fn as_read(text: &str) -> Result<String, AboutUsRefusal> {
+    if text.chars().any(is_bidi_control) {
+        return Err(AboutUsRefusal::Contact);
+    }
+    Ok(fold_text(text))
+}
+
+/// LIC-019, D-7426: a [`LICENSED`] word, or a [`LICENSE_WORDS`] word before a number or a
+/// [`NUMBER_NAMES`] word ("License #12345"; "license plate" is no claim).
+fn claims_license(words: &[&str]) -> bool {
+    let numbered = |w: &[&str]| {
+        LICENSE_WORDS.contains(&w[0])
+            && (w[1].starts_with(|c: char| c.is_ascii_digit()) || NUMBER_NAMES.contains(&w[1]))
+    };
+    has_phrase(words, LICENSED) || words.windows(2).any(numbered)
+}
+
 /// PICK-041, D-336: screens the public business name for a phone number, a link or a direction
-/// to another channel.
+/// to another channel, read as [`screen`] reads a line (D-7425).
 ///
 /// # Errors
 /// [`AboutUsRefusal::Contact`] or [`AboutUsRefusal::Channel`].
 pub fn screen_public_name(name: &str) -> Result<(), AboutUsRefusal> {
-    contact_or_channel(&name.to_lowercase()).map_or(Ok(()), Err)
+    contact_or_channel(&as_read(name)?).map_or(Ok(()), Err)
 }
 
 /// BIZ-022: screens and stores the line (`None` clears it).
