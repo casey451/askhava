@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-18T21:20:54Z by runner 6441d05885a7 (actions).
+Updated 2026-12-18T21:22:00Z by runner 408b3e35ebae (actions).
 
 **Idle since 21:18Z; 895 of 1001 done; week 36% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-18T21:20:54Z by runner 6441d05885a7 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 21:18Z (no task in progress)
 - **Week:** 36% used, 128.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:20Z, 0 min before this update
-- **Keeper:** last ran 20:15Z, next wake 01:55Z
+- **Last run:** 21:21Z, 0 min before this update
+- **Keeper:** last ran 21:22Z, next wake 21:42Z
 
 ## Needs attention
 - BLOCKED T299: plan gap reported: PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 branch (the cited doc comment moves to 883 because T299's reviewed changes add one line above it; T915's goal text at kit/tasks.json:64573 names :882 too). scripts/validate_tasks.py fails prehandin with only that error. kit/tasks.json is not owned by T299. ai_wiring passed 17/17. Fix: change T915's cite (and goal mention) from :882 to :883.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T299 --plan-fix D-### --reason "..."` (D-2859)
@@ -17,7 +17,7 @@ Updated 2026-12-18T21:20:54Z by runner 6441d05885a7 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 8 problem(s) on tasks still to run (+122 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+120 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
