@@ -25,4 +25,5 @@ mod safety_text;
 mod summary_step;
 mod trade_question;
 mod twin_warnings_regression;
+mod verify_number;
 mod zip_step;

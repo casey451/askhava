@@ -88,7 +88,7 @@ use askhava_portals::api::{
 };
 use askhava_privacy::api::{
     DEFAULT_MIN_SHORT_SIDE, HomeownerSessionProof, MAX_PHOTO_BYTES, PhotoError, PhotoSeal,
-    PhotoTaken, find_by_phone, issue_link, open_link, photo_path, take_upload,
+    PhotoTaken, UsPhone, find_by_phone, issue_link, open_link, photo_path, take_upload,
 };
 use askhava_quotes::api::{page_quotes, shown_quotes, withdrawn_quotes};
 use axum::Router;
@@ -337,12 +337,12 @@ fn passed<E>(admitted: Result<Admission, E>) -> bool {
     matches!(admitted, Ok(Admission::Admitted))
 }
 
-/// The contact holding `phone`, `None` for none, no vault or a number that is not a US number;
-/// a failed lookup is logged once, without the number, and read as none.
-async fn on_file(state: &Portal, phone: &str) -> Option<Uuid> {
+/// The contact holding `phone`, `None` for none or no vault; a failed lookup is logged once,
+/// without the number, and read as none.
+async fn on_file(state: &Portal, phone: &UsPhone) -> Option<Uuid> {
     let hooks = state.hooks.as_deref()?;
     let mut db = state.pool.acquire().await.ok()?;
-    match find_by_phone(&mut db, &hooks.vault, phone).await {
+    match find_by_phone(&mut db, &hooks.vault, phone.e164()).await {
         Ok(contact) => contact,
         Err(error) => {
             tracing::debug!(%error, "homeowner sign-in lookup found no contact");
@@ -353,32 +353,29 @@ async fn on_file(state: &Portal, phone: &str) -> Option<Uuid> {
 
 /// `POST` [`HOMEOWNER_SIGNIN_ROUTE`] (SEC-008, SEC-014): after the per-IP and per-number send
 /// limits, one code to a number on file; every admitted or refused number gets the same code page.
+/// L-0107, D-7402: the typed number is read once ([`UsPhone`]); that `+1` and ten digits find the
+/// contact and are the number Verify texts, while the page shows what she typed.
 async fn send(
     State(state): State<Portal>,
     Extension(ClientIp(ip)): Extension<ClientIp>,
     jar: CookieJar,
     CsrfForm(form): CsrfForm<SignInForm>,
 ) -> Response {
-    if askhava_privacy::api::normalize_phone(&form.phone).is_err() {
+    let Ok(phone) = UsPhone::parse(&form.phone) else {
         let phone = SecretString::from(form.phone);
         let screen = PortalScreen::SignIn {
             phone,
             failed: true,
         };
         return shown(&jar, &screen, StatusCode::BAD_REQUEST);
-    }
+    };
     let now = state.clock.now();
-    let contact = on_file(&state, &form.phone).await;
+    let contact = on_file(&state, &phone).await;
     let threshold = i32::try_from(VERIFY_DAILY_THRESHOLD).unwrap_or(i32::MAX);
     let limit = admit_code_send(&state.pool, (ip, contact), (now, threshold)).await;
     let parts = state.hooks.clone().zip(state.verify.clone());
     if let (true, Some(parts)) = (passed(limit), parts) {
-        tokio::spawn(send_later(
-            state.pool.clone(),
-            parts,
-            form.phone.clone(),
-            now,
-        ));
+        tokio::spawn(send_later(state.pool.clone(), parts, phone, now));
     }
     code_page(&jar, &form.phone, false)
 }
@@ -389,7 +386,7 @@ async fn send(
 async fn send_later(
     pool: PgPool,
     (hooks, verify): (Arc<Webhooks>, Arc<HomeownerVerify>),
-    phone: String,
+    phone: UsPhone,
     now: Timestamp,
 ) {
     let keys = (&hooks.vault, verify.as_ref(), &hooks.id_secret);
@@ -399,7 +396,9 @@ async fn send_later(
 }
 
 /// `POST` [`HOMEOWNER_CODE_ROUTE`] (SEC-008, SEC-014, SEC-020): after the per-IP try limit, checks
-/// the code; a right one starts her 30-day session and goes to her home (303).
+/// the code; a right one starts her 30-day session and goes to her home (303). L-0107, D-7402:
+/// Verify checks the same [`UsPhone`] that finds her contact; a number that is not a US one is a
+/// wrong try.
 async fn check(
     State(state): State<Portal>,
     Extension(ClientIp(ip)): Extension<ClientIp>,
@@ -409,10 +408,11 @@ async fn check(
     let now = state.clock.now();
     let parts = state.hooks.as_deref().zip(state.verify.as_deref());
     let admitted = passed(admit_code_try(&state.pool, (ip, None), now).await);
-    let Some((hooks, verify)) = parts.filter(|_| admitted) else {
+    let phone = UsPhone::parse(&form.phone).ok();
+    let Some(((hooks, verify), phone)) = parts.filter(|_| admitted).zip(phone) else {
         return code_page(&jar, &form.phone, true);
     };
-    let typed = (jar.clone(), form.phone.as_str(), form.code.as_str());
+    let typed = (jar.clone(), &phone, form.code.as_str());
     match finish_sign_in(&state.pool, (&hooks.vault, verify), typed, now).await {
         Ok(jar) => {
             let to = HeaderValue::from_static(HOMEOWNER_HOME_ROUTE);

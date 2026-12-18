@@ -26,7 +26,7 @@ use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
 use askhava_messaging::api::{RevokeChannel, suppress, texts_on};
 use askhava_picks::api::rules::parse_code;
 use askhava_privacy::api::{
-    Field, HomeownerSessionProof, Vault, VaultError, find_by_phone, read_own_contact,
+    Field, HomeownerSessionProof, UsPhone, Vault, VaultError, find_by_phone, read_own_contact,
 };
 use axum_extra::extract::cookie::CookieJar;
 use jiff::{SignedDuration, Timestamp};
@@ -115,14 +115,14 @@ pub enum HomeownerError {
     Database,
 }
 
-/// The contact holding `phone`: `None` when none does or it is not a US number; a failed read is
-/// logged once, without the number, and is [`HomeownerError::Database`] (R5).
+/// The contact holding `phone`: `None` when none does; a failed read is logged once, without the
+/// number, and is [`HomeownerError::Database`] (R5).
 async fn contact_of(
     db: &mut PgConnection,
     vault: &Vault,
-    phone: &str,
+    phone: &UsPhone,
 ) -> Result<Option<Uuid>, HomeownerError> {
-    match find_by_phone(db, vault, phone).await {
+    match find_by_phone(db, vault, phone.e164()).await {
         Ok(contact) => Ok(contact),
         Err(VaultError::BadPhone) => Ok(None),
         Err(error) => {
@@ -136,7 +136,7 @@ async fn contact_of(
 async fn contact_on_file(
     pool: &PgPool,
     vault: &Vault,
-    phone: &str,
+    phone: &UsPhone,
 ) -> Result<Option<Uuid>, HomeownerError> {
     let mut db = pool.acquire().await.map_err(|_| HomeownerError::Database)?;
     contact_of(&mut db, vault, phone).await
@@ -146,13 +146,15 @@ async fn contact_on_file(
 /// number not on file gets nothing and the same answer, so the page never says whether it is on
 /// file. The sign-in challenge of her contact is opened or reused and committed first
 /// ([`open_challenge`]); the send key is that challenge. No connection is held across Verify.
+/// L-0107, D-7402: `phone` is read once ([`UsPhone`]), so the number that finds her contact is
+/// the one Verify texts.
 ///
 /// # Errors
 /// [`HomeownerError::Verify`] or [`HomeownerError::Database`].
 pub async fn send_sign_in_code<V: VerifyAdapter>(
     pool: &PgPool,
     (vault, verify, key): (&Vault, &V, &SecretString),
-    phone: &str,
+    phone: &UsPhone,
     now: Timestamp,
 ) -> Result<(), HomeownerError> {
     let Some(contact) = contact_on_file(pool, vault, phone).await? else {
@@ -165,7 +167,7 @@ pub async fn send_sign_in_code<V: VerifyAdapter>(
     let ids = [contact.to_string(), challenge.to_string()];
     let idem = IdempotencyKey::derive(key, "verify.homeowner_signin", &[&ids[0], &ids[1]]);
     verify
-        .send_code(&idem, phone, CodeChannel::Sms)
+        .send_code(&idem, phone.e164(), CodeChannel::Sms)
         .await
         .map(|_| ())
         .map_err(|_| HomeownerError::Verify)
@@ -176,14 +178,15 @@ pub async fn send_sign_in_code<V: VerifyAdapter>(
 /// called) and Verify says `code` is the one sent to `phone`; the challenge is used in the
 /// session's transaction, so two right checks start one session. Anything else is
 /// [`HomeownerError::Refused`], logged as an `auth_failed` event with the contact's ID (never the
-/// phone) when the number is on file. No connection is held across Verify.
+/// phone) when the number is on file. No connection is held across Verify. L-0107, D-7402: Verify
+/// checks the same [`UsPhone`] that found her contact.
 ///
 /// # Errors
 /// [`HomeownerError`].
 pub async fn finish_sign_in<V: VerifyAdapter>(
     pool: &PgPool,
     (vault, verify): (&Vault, &V),
-    (jar, phone, code): (CookieJar, &str, &str),
+    (jar, phone, code): (CookieJar, &UsPhone, &str),
     now: Timestamp,
 ) -> Result<CookieJar, HomeownerError> {
     let Some(contact) = contact_on_file(pool, vault, phone).await? else {
@@ -197,7 +200,7 @@ pub async fn finish_sign_in<V: VerifyAdapter>(
     let Some(challenge) = reserved.map_err(|_| HomeownerError::Database)? else {
         return Err(refuse(pool, contact, now).await);
     };
-    match verify.check_code(phone, code.digits()).await {
+    match verify.check_code(phone.e164(), code.digits()).await {
         Ok(true) => start(pool, (jar, contact, challenge), now).await,
         Ok(false) => Err(refuse(pool, contact, now).await),
         Err(_) => Err(HomeownerError::Verify),
@@ -395,7 +398,7 @@ mod tests {
     //! and the code-gated sign-in. Fake data only.
 
     use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-    use askhava_privacy::api::{NewContact, Vault, store_contact};
+    use askhava_privacy::api::{NewContact, UsPhone, Vault, store_contact};
     use axum_extra::extract::cookie::CookieJar;
     use jiff::Timestamp;
     use secrecy::SecretString;
@@ -565,13 +568,15 @@ mod tests {
         let now = Timestamp::from_second(1_800_000_000).expect("time");
         let parts = (&vault, &FakeVerify);
         let key = SecretString::from("fake-key-for-tests".to_owned());
-        let send = send_sign_in_code(&pool, (&vault, &FakeVerify, &key), PHONE, now).await;
+        let her = UsPhone::parse(PHONE).expect("fake US number");
+        let send = send_sign_in_code(&pool, (&vault, &FakeVerify, &key), &her, now).await;
         assert_eq!(send, Ok(()));
         for (phone, code) in [(PHONE, "654321"), (PHONE, "12"), ("+19285550199", "123456")] {
-            let refused = finish_sign_in(&pool, parts, (CookieJar::new(), phone, code), now);
+            let phone = UsPhone::parse(phone).expect("fake US number");
+            let refused = finish_sign_in(&pool, parts, (CookieJar::new(), &phone, code), now);
             assert_eq!(refused.await.err(), Some(HomeownerError::Refused));
         }
-        let signed = finish_sign_in(&pool, parts, (CookieJar::new(), PHONE, "123456"), now);
+        let signed = finish_sign_in(&pool, parts, (CookieJar::new(), &her, "123456"), now);
         let jar = signed.await.expect("signed in");
         let session = current_session(&mut db, &jar, now).await.expect("db");
         assert_eq!(session.map(|s| s.realm()), Some(Realm::Homeowner));

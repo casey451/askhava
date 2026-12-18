@@ -3960,3 +3960,8 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Found in the security review (L-1477): when a homeowner picked a business on an EMERGENCY job, the business's first pick email was silently skipped, so it heard only from the 30-minute reminder and lost half its hour. That email now goes at once with "Accept by" 60 minutes later.
 - Also fixed: if the database hiccups at the moment a pick email is sent, the email is now tried again instead of being lost for good.
 - Nothing for you to do.
+## A homeowner's typed phone number now reaches the code texter the same way it finds her (D-7402, December 18)
+
+- A security review found that when a homeowner typed her number with spaces, brackets or dots to sign in (or in the web chat), Laftly found her record but asked the code service to text the number exactly as typed, so no code arrived. A few US area codes typed with a bare "+" could even have sent the code to a number in another country.
+- Now the number is read once into the standard +1 form, and that same form both finds her record and gets the code. The texting service connector also refuses any number not in that form, so this mistake can't come back quietly.
+- Nothing you need to do. Nothing changes for businesses.
