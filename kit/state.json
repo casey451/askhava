@@ -61998,7 +61998,8 @@
     "T881",
     "T889",
     "T887",
-    "T888"
+    "T888",
+    "T1020"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -171099,6 +171100,28 @@
     "tests/test_failure_drills.py",
     "tests/test_runner_gate_deps.py"
    ]
+  },
+  {
+   "id": "T1019",
+   "deps": [
+    "T1018"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "hermes-intake-checks",
+   "type": "harness",
+   "stage": "checkpoint"
+  },
+  {
+   "id": "T1020",
+   "deps": [
+    "T1019"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "hermes-intake-cycle",
+   "type": "harness",
+   "stage": "checkpoint"
   }
  ],
  "owner_waits": [],
@@ -182408,7 +182431,7 @@
    }
   }
  },
- "updated_at": "2026-12-18T19:26:09Z",
+ "updated_at": "2026-12-18T20:13:11Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
