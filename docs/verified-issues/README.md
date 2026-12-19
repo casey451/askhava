@@ -8,17 +8,21 @@ This folder is reserved for documentation only. No application code or tests are
 | --- | ---: | ---: | ---: | ---: | ---: |
 | VALID | 3 | 74 | 76 | 0 | 153 |
 | ALREADY_FIXED | 9 | 49 | 8 | 0 | 66 |
-| NOT_A_BUG | 0 | 28 | 218 | 0 | 246 |
-| DUPLICATE | 1 | 35 | 39 | 0 | 75 |
+| NOT_A_BUG | 0 | 28 | 228 | 0 | 256 |
+| DUPLICATE | 1 | 35 | 41 | 0 | 77 |
 | UNSURE | 5 | 190 | 62 | 0 | 257 |
 
-- Last L-ID checked: L-1059
-- Checkpoint (UTC): 2026-12-19T22:04:56Z
+- Last L-ID checked: L-1110
+- Checkpoint (UTC): 2026-12-19T22:06:07Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1059
+## Checkpoint through L-1110
 
-797 logged. Ordinary priorities 1087–1100 compared batch 044 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. Next ordinary priority 1101, subject to current exclusions.
+809 logged. Ordinary priorities 1101–1112 compared batch 045 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. Next ordinary priority 1113, subject to current exclusions.
+
+## Prior checkpoint through L-1059
+
+797 logged. Ordinary priorities 1087–1100 compared batch 044 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only.
 
 ## Prior checkpoint through L-1009
 
