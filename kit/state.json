@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T299",
+ "current": "T1021",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -171432,12 +171432,12 @@
    "deps": [
     "T1019"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "hermes-intake-test-region",
    "type": "harness",
    "stage": "checkpoint",
-   "attempt_started_at": "2026-12-19T04:16:33Z",
+   "attempt_started_at": "2026-12-19T22:56:45Z",
    "decision_ids": [
     7441,
     7442,
@@ -171496,7 +171496,7 @@
      }
     }
    ],
-   "lane": "2",
+   "lane": "1",
    "reason": null,
    "requeues": [
     {
@@ -171559,7 +171559,7 @@
    "cache_read_input_tokens": 5758639,
    "cache_creation_input_tokens": 332127
   },
-  "source": "session_reading 2026-12-19T16:30:25Z (week)",
+  "source": "session_reading 2026-12-19T22:46:30Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -182818,8 +182818,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T1021": {
-    "estimated_bytes": 77663,
-    "estimated_tokens": 225556,
+    "estimated_bytes": 80524,
+    "estimated_tokens": 233865,
     "usage_counting": "message_id",
     "input_tokens": 102,
     "cache_creation_input_tokens": 183883,
@@ -182850,7 +182850,7 @@
    }
   }
  },
- "updated_at": "2026-12-19T22:47:48Z",
+ "updated_at": "2026-12-19T22:57:04Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -182948,16 +182948,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c350a31dd0dbe0781706ec253e4493e57ed06c46",
+ "runner_sha": "123740d86f20221bd54c848b90c57d7df2f490d2",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "c87719117c31ea85d4aa801d4a6ef3760afe2cc1",
-   "ok": true,
-   "at": "2026-12-16T06:34:22Z",
-   "why": "start routine (pre-session, ancestor of f6db0d814f50)",
-   "seconds": 1477
-  },
   {
    "sha": "f6db0d814f50399f31fe2f207a073c9818762984",
    "ok": true,
@@ -183103,24 +183096,32 @@
    "why": "start routine (ancestry reuse of c350a31dd0db, 2026-12-19T19:31:51Z)",
    "reused": "2026-12-19T19:31:51Z",
    "base": "c350a31dd0dbe0781706ec253e4493e57ed06c46"
+  },
+  {
+   "sha": "123740d86f20221bd54c848b90c57d7df2f490d2",
+   "ok": true,
+   "at": "2026-12-19T22:56:45Z",
+   "why": "start routine (ancestry reuse of c350a31dd0db, 2026-12-19T19:31:51Z)",
+   "reused": "2026-12-19T19:31:51Z",
+   "base": "c350a31dd0dbe0781706ec253e4493e57ed06c46"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T299 estimated 1.5M tokens (calibrated); week has 82.0M left (no five-hour budget, D-3056) (session_reading 2026-12-19T16:30:25Z (week)); claimed",
-  "at": "2026-12-19T19:32:16Z",
+  "last": "T1021 estimated 234k tokens (calibrated); week has 76.0M left (no five-hour budget, D-3056) (session_reading 2026-12-19T22:46:30Z (week)); claimed",
+  "at": "2026-12-19T22:56:45Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 112000000,
+    "used": 118000000,
     "budget": 194000000,
-    "left": 81999999,
+    "left": 76000000,
     "resets_at": "2026-12-24T17:00:00Z"
    }
   },
-  "remaining_estimate": 399005047,
-  "projected_finish": "2027-01-03T05:04:04Z"
+  "remaining_estimate": 399081647,
+  "projected_finish": "2027-01-03T08:32:32Z"
  },
  "main_red_history": [
   {

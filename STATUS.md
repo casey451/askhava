@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-19T22:47:48Z by runner c350a31dd0db (actions).
+Updated 2026-12-19T22:57:04Z by runner 123740d86f20 (actions).
 
-**Idle since 22:42Z; 896 of 1002 done; week 59% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Building: T1021 in progress since 22:56Z; 896 of 1002 done; week 59% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 896 of 1002 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 22:42Z (no task in progress)
-- **Week:** 59% used, 82.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:47Z, 0 min before this update
+- **Lane:** lane 1: T1021 claimed 22:56Z, lease until 01:56Z
+- **Week:** 59% used, 76.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
+- **Last run:** 22:48Z, 8 min before this update
 - **Keeper:** last ran 22:47Z, next wake 23:07Z
 
 ## Needs attention
@@ -47,7 +47,7 @@ error: test failed, to rerun pass `-p askhava-integration --test browser_tamper`
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 8 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -90,7 +90,7 @@ error: test failed, to rerun pass `-p askhava-integration --test browser_tamper`
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-19T16:30:25Z (week)): week: 112.0M used, 82.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-03T05:04:04Z.
+- Pacing (session_reading 2026-12-19T22:46:30Z (week)): week: 118.0M used, 76.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-03T08:32:32Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -105,7 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T1021 (lease until 2026-12-20T01:56:45Z)
 
 ## Last usage reading
 - {"task": "T299", "at": "2026-12-19T22:42:45Z", "input_tokens": 248, "output_tokens": 44117, "cache_read_input_tokens": 5758639, "cache_creation_input_tokens": 332127}
