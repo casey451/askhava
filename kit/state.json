@@ -171470,6 +171470,11 @@
      "at": "2026-12-19T23:13:48Z",
      "attempt": 3,
      "note": "reading T1021 diff of runner/hermes_intake.py"
+    },
+    {
+     "at": "2026-12-19T23:18:25Z",
+     "attempt": 3,
+     "note": "checking HX review prompt carries the no-weakening check"
     }
    ],
    "last_failure": "PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md\nWhitespace inside an attribute slips past rule 6e(i) (`# [ignore]`, `#[ ignore]`, `#[cfg (any())]`, `cfg! (test)`). Section 7 line 80 matches exact strings with no whitespace allowance, so code alone cannot fix it without contradicting the doc. Fix needs a section 7 amendment (match 6d/6e against the line with whitespace removed) plus a decisions entry; the design doc is read-only for T1021 (kit/prompts/T1021.md:40-42). Reviewer confirmed (kit/prompts/T1021.md:35-45,86; docs/reviews/hermes-intake-design.md:77,80).\nre-queued after plan fix D-7446: D-7446 (#2216): section 7 squeezed-line matching; attempt back (D-677)",
@@ -182880,7 +182885,7 @@
    }
   }
  },
- "updated_at": "2026-12-19T23:17:46Z",
+ "updated_at": "2026-12-19T23:18:26Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -182978,8 +182983,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "123740d86f20221bd54c848b90c57d7df2f490d2",
- "starter": "manual",
+ "runner_sha": "bfd4083442666780d84ec637d7595f096d21f111",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "f6db0d814f50399f31fe2f207a073c9818762984",
