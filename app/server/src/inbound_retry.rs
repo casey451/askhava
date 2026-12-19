@@ -96,8 +96,8 @@ where
 }
 
 /// TXT-012, TXT-020, CON-008, CON-018, QH-001, D-801, D-2307: one try of the retry of the task's
-/// inbox row (see the module comment). Safe to run twice: every step it runs is keyed per inbox
-/// row or MessageSid, and the next try's and the held run's dedupe keys queue each once.
+/// inbox row (see the module comment), its time read after the newer-row reads (Hermes L-0139).
+/// Safe to run twice: each step is keyed per inbox row or MessageSid; the next try and held run once.
 ///
 /// # Errors
 ///
@@ -120,9 +120,9 @@ pub async fn run_retry<R: SmsBodyRead + Sync>(
     let MessageBody::Body(message) = read.map_err(|_| VENDOR_FAILED)? else {
         return Ok(());
     };
-    let now = keys.clock.now();
     let found = (inbox, received_at, message.from.as_str());
     let newer = newer_processed(&mut conn, reader, found).await?;
+    let now = keys.clock.now();
     let held = night(&message.from, now);
     let fields = Fields {
         from: Some(&message.from),
