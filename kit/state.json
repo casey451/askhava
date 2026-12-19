@@ -44294,7 +44294,7 @@
     "T976",
     "T977"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 7,
    "slug": "ai-intake-wiring",
    "type": "build",
@@ -44323,8 +44323,8 @@
      "lane": "2"
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 branch (the cited doc comment moves to 883 because T299's reviewed changes add one line above it; T915's goal text at kit/tasks.json:64573 names :882 too). scripts/validate_tasks.py fails prehandin with only that error. kit/tasks.json is not owned by T299. ai_wiring passed 17/17. Fix: change T915's cite (and goal mention) from :882 to :883.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T299 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 branch (the cited doc comment moves to 883 because T299's reviewed changes add one line above it; T915's goal text at kit/tasks.json:64573 names :882 too). scripts/validate_tasks.py fails prehandin with only that error. kit/tasks.json is not owned by T299. ai_wiring passed 17/17. Fix: change T915's cite (and goal mention) from :882 to :883.",
+   "reason": null,
+   "last_failure": "PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 branch (the cited doc comment moves to 883 because T299's reviewed changes add one line above it; T915's goal text at kit/tasks.json:64573 names :882 too). scripts/validate_tasks.py fails prehandin with only that error. kit/tasks.json is not owned by T299. ai_wiring passed 17/17. Fix: change T915's cite (and goal mention) from :882 to :883.\nre-queued after plan fix D-7436: D-7436 (#2212): T299 lists D-7434 (T915 cite :883); continue origin/claude/task/T299-ai-intake-wiring",
    "history": [
     {
      "attempt": 1,
@@ -44573,6 +44573,19 @@
      "plan_head": "c2c02ebdb6d714015e1553740c9af96836f12058",
      "plan_then": "143cd451ff00beac5fffc0b890e2b39f9eb6e2bf9da0e4640410d4fd30706418",
      "plan_now": "6f95c19922fe0233f8a9bceb59b7eb3d9e38cbc539734a25e7b1896f62b18d9d"
+    },
+    {
+     "at": "2026-12-19T18:16:43Z",
+     "reason": "D-7436 (#2212): T299 lists D-7434 (T915 cite :883); continue origin/claude/task/T299-ai-intake-wiring",
+     "by": "manual-df0970dd5c59",
+     "was": "plan gap reported: PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 branch (the cited doc comment moves to 883 because T299's reviewed changes add one line above it; T915's goal text at kit/tasks.json:64573 names :882 too). scripts/validate_tasks.py fails prehandin with only that error. kit/tasks.json is not owned by T299. ai_wiring passed 17/17. Fix: change T915's cite (and goal mention) from :882 to :883.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T299 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 7,
+     "plan_fix": "D-7436",
+     "plan_since": "2026-12-18T21:08:11Z",
+     "plan_base": "c2c02ebdb6d714015e1553740c9af96836f12058",
+     "plan_head": "c350a31dd0dbe0781706ec253e4493e57ed06c46",
+     "plan_then": "6f95c19922fe0233f8a9bceb59b7eb3d9e38cbc539734a25e7b1896f62b18d9d",
+     "plan_now": "2c308874fd979d6076645ba197dcd0b43d5fec83cff13316954f75fa8db95a66"
     }
    ],
    "wip_used": true,
@@ -182782,7 +182795,7 @@
    }
   }
  },
- "updated_at": "2026-12-19T16:31:45Z",
+ "updated_at": "2026-12-19T18:16:43Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -182880,8 +182893,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "551538530349e8fe748754548842e4ca2b7a7c0c",
- "starter": "actions",
+ "runner_sha": "c350a31dd0dbe0781706ec253e4493e57ed06c46",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "aa1607d832fd5bac16ad932f5bb91db3430772e9",

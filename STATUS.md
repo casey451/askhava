@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-19T16:31:45Z by runner 551538530349 (actions).
+Updated 2026-12-19T18:16:43Z by runner c350a31dd0db (manual).
 
 **Idle since 04:26Z; 896 of 1002 done; week 56% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,11 +8,11 @@ Updated 2026-12-19T16:31:45Z by runner 551538530349 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 04:26Z (no task in progress)
 - **Week:** 56% used, 98.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:31Z, 0 min before this update
+- **Last run:** 16:32Z, 104 min before this update
 - **Keeper:** last ran 16:31Z, next wake 22:11Z
+- **WARNING:** no runner cycle logged for over 90 minutes before this update
 
 ## Needs attention
-- BLOCKED T299: plan gap reported: PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 branch (the cited doc comment moves to 883 because T299's reviewed changes add one line above it; T915's goal text at kit/tasks.json:64573 names :882 too). scripts/validate_tasks.py fails prehandin with only that error. kit/tasks.json is not owned by T299. ai_wiring passed 17/17. Fix: change T915's cite (and goal mention) from :882 to :883.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T299 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - BLOCKED T1021: plan gap reported: PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md
 Whitespace inside an attribute slips past rule 6e(i) (`# [ignore]`, `#[ ignore]`, `#[cfg (any())]`, `cfg! (test)`). Section 7 line 80 matches exact strings with no whitespace allowance, so code alone cannot fix it without contradicting the doc. Fix needs a section 7 amendment (match 6d/6e against the line with whitespace removed) plus a decisions entry; the design doc is read-only for T1021 (kit/prompts/T1021.md:40-42). Reviewer confirmed (kit/prompts/T1021.md:35-45,86; docs/reviews/hermes-intake-design.md:77,80).; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1021 --plan-fix D-### --reason "..."` (D-2859)
@@ -36,30 +36,30 @@ Whitespace inside an attribute slips past rule 6e(i) (`# [ignore]`, `#[ ignore]`
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 493 of 736 (67.0%) · partial 238 · unstarted 5
+**Requirements verified:** 476 of 736 (64.7%) · partial 255 · unstarted 5
 **Tasks merged (throughput only):** 896 of 1002
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 32 | 3 | 0 | 35 |
+| accessibility | 31 | 4 | 0 | 35 |
 | ai | 15 | 13 | 1 | 29 |
-| businesses | 41 | 16 | 1 | 58 |
+| businesses | 39 | 18 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
+| consent | 25 | 10 | 0 | 35 |
 | fees | 23 | 29 | 0 | 52 |
-| intake | 23 | 21 | 0 | 44 |
+| intake | 19 | 25 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 32 | 13 | 0 | 45 |
+| messaging | 28 | 17 | 0 | 45 |
 | ops-recovery | 32 | 21 | 1 | 54 |
 | privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 32 | 24 | 0 | 56 |
+| quotes-pick | 30 | 26 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 27 | 26 | 2 | 55 |
 | terms | 35 | 0 | 0 | 35 |
-| website | 30 | 0 | 0 | 30 |
+| website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
