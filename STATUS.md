@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-19T21:11:39Z by runner 9d9c97fe31a9 (actions).
+Updated 2026-12-19T21:18:23Z by runner 123740d86f20 (actions).
 
 **Building: T299 in progress since 19:32Z; 896 of 1002 done; week 58% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-19T21:11:39Z by runner 9d9c97fe31a9 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T299 claimed 19:32Z, lease until 00:11Z
 - **Week:** 58% used, 82.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:53Z, 18 min before this update
+- **Last run:** 21:18Z, 0 min before this update
 - **Keeper:** last ran 20:52Z, next wake 23:50Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-19T21:11:39Z by runner 9d9c97fe31a9 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 8 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -24,7 +24,6 @@ Updated 2026-12-19T21:11:39Z by runner 9d9c97fe31a9 (actions).
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | BLOCKED | 2 | 9 min | 04:26Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | QUEUED | 1 | 17 min | 02:44Z |  |
 | T1019 | runner (harness): Hermes intake checks, signer file, switch  | done | 1 | 70 min | 22:41Z |  |
-| T299 | server and intake: the AI client built once per process and  | BLOCKED | 7 | 10 min | 21:18Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
 
 ### Plan and harness merges on main
 - none
