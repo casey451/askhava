@@ -24,4 +24,5 @@ mod test_control;
 #[cfg(test)]
 mod tests;
 mod text_fold;
+mod web_host;
 mod webhooks;
