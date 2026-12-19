@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 74 | 69 | 0 | 146 |
+| VALID | 3 | 74 | 71 | 0 | 148 |
 | ALREADY_FIXED | 9 | 49 | 8 | 0 | 66 |
-| NOT_A_BUG | 0 | 28 | 185 | 0 | 213 |
-| DUPLICATE | 1 | 35 | 33 | 0 | 69 |
-| UNSURE | 5 | 190 | 58 | 0 | 253 |
+| NOT_A_BUG | 0 | 28 | 190 | 0 | 218 |
+| DUPLICATE | 1 | 35 | 34 | 0 | 70 |
+| UNSURE | 5 | 190 | 61 | 0 | 256 |
 
-- Last L-ID checked: L-0626
-- Checkpoint (UTC): 2026-12-19T21:59:13Z
+- Last L-ID checked: L-0780
+- Checkpoint (UTC): 2026-12-19T22:00:54Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-0626
+## Checkpoint through L-0780
 
-747 logged. Ordinary priorities 1038–1050 compared batch 042 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-0595](low/L-0595.md) (VALID), [L-0601](low/L-0601.md) (VALID), [L-0616](low/L-0616.md) (VALID), [L-0626](low/L-0626.md) (VALID). Next ordinary priority 1051, subject to current exclusions.
+758 logged. Ordinary priorities 1051–1061 compared batch 043 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-0669](low/L-0669.md) (UNSURE), [L-0687](low/L-0687.md) (UNSURE), [L-0689](low/L-0689.md) (UNSURE), [L-0772](low/L-0772.md) (VALID), [L-0774](low/L-0774.md) (VALID). Next ordinary priority 1062, subject to current exclusions.
+
+## Prior checkpoint through L-0626
+
+747 logged. Ordinary priorities 1038–1050 compared batch 042 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-0595](low/L-0595.md) (VALID), [L-0601](low/L-0601.md) (VALID), [L-0616](low/L-0616.md) (VALID), [L-0626](low/L-0626.md) (VALID).
 
 ## Prior checkpoint through L-0585
 
