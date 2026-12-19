@@ -7,18 +7,22 @@ This folder is reserved for documentation only. No application code or tests are
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | VALID | 1 | 34 | 13 | 0 | 48 |
-| ALREADY_FIXED | 8 | 34 | 0 | 0 | 42 |
-| NOT_A_BUG | 0 | 28 | 38 | 0 | 66 |
-| DUPLICATE | 0 | 17 | 5 | 0 | 22 |
-| UNSURE | 4 | 25 | 1 | 0 | 30 |
+| ALREADY_FIXED | 8 | 37 | 0 | 0 | 45 |
+| NOT_A_BUG | 0 | 28 | 39 | 0 | 67 |
+| DUPLICATE | 0 | 18 | 5 | 0 | 23 |
+| UNSURE | 4 | 28 | 1 | 0 | 33 |
 
-- Last L-ID checked: L-0360
-- Checkpoint (UTC): 2026-12-19T20:48:20Z
+- Last L-ID checked: L-0559
+- Checkpoint (UTC): 2026-12-19T20:49:38Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-0360
+## Checkpoint through L-0559
 
-208 logged. Ordinary priorities 383–392 compared batch 016 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `cdda6e001a2c120c5b2d0966be75e5f6400d31f8`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-0213](medium/L-0213.md) (VALID), [L-0233](medium/L-0233.md) (UNSURE), [L-0336](medium/L-0336.md) (VALID), [L-0352](low/L-0352.md) (VALID), [L-0360](medium/L-0360.md) (VALID). Next ordinary priority 393, subject to current exclusions.
+216 logged. Ordinary priorities 393–400 compared batch 016 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `cdda6e001a2c120c5b2d0966be75e5f6400d31f8`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-0369](medium/L-0369.md) (UNSURE), [L-0549](medium/L-0549.md) (UNSURE), [L-0550](medium/L-0550.md) (UNSURE). Next ordinary priority 401, subject to current exclusions.
+
+## Prior checkpoint through L-0360
+
+208 logged. Ordinary priorities 383–392 compared batch 016 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `cdda6e001a2c120c5b2d0966be75e5f6400d31f8`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-0213](medium/L-0213.md) (VALID), [L-0233](medium/L-0233.md) (UNSURE), [L-0336](medium/L-0336.md) (VALID), [L-0352](low/L-0352.md) (VALID), [L-0360](medium/L-0360.md) (VALID).
 
 ## Prior checkpoint through L-2128
 
