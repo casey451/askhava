@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 1 | 23 | 10 | 0 | 34 |
+| VALID | 1 | 26 | 10 | 0 | 37 |
 | ALREADY_FIXED | 6 | 27 | 0 | 0 | 33 |
-| NOT_A_BUG | 0 | 28 | 32 | 0 | 60 |
-| DUPLICATE | 0 | 13 | 4 | 0 | 17 |
-| UNSURE | 3 | 19 | 0 | 0 | 22 |
+| NOT_A_BUG | 0 | 28 | 33 | 0 | 61 |
+| DUPLICATE | 0 | 14 | 4 | 0 | 18 |
+| UNSURE | 3 | 20 | 0 | 0 | 23 |
 
-- Last L-ID checked: L-1625
-- Checkpoint (UTC): 2026-12-19T20:38:31Z
+- Last L-ID checked: L-1869
+- Checkpoint (UTC): 2026-12-19T20:41:23Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1625
+## Checkpoint through L-1869
 
-166 logged. Ordinary priorities 345–350 compared batch 014 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1482](medium/L-1482.md) (VALID), [L-1543](medium/L-1543.md) (UNSURE). Next ordinary priority 351, subject to current exclusions.
+172 logged. Ordinary priorities 351–356 compared batch 015 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `cdda6e001a2c120c5b2d0966be75e5f6400d31f8`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1787](medium/L-1787.md) (UNSURE), [L-1823](medium/L-1823.md) (VALID), [L-1865](medium/L-1865.md) (VALID), [L-1869](medium/L-1869.md) (VALID). Next ordinary priority 357, subject to current exclusions.
+
+## Prior checkpoint through L-1625
+
+166 logged. Ordinary priorities 345–350 compared batch 014 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1482](medium/L-1482.md) (VALID), [L-1543](medium/L-1543.md) (UNSURE).
 
 ## Prior checkpoint through L-0779
 
