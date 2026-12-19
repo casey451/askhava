@@ -171450,6 +171450,11 @@
      "at": "2026-12-19T23:00:10Z",
      "attempt": 3,
      "note": "design; done: read prompt, design doc, code; next: implement rules 6a-6e; tests: not run; turns: 8"
+    },
+    {
+     "at": "2026-12-19T23:04:18Z",
+     "attempt": 3,
+     "note": "review; done: rules 6a-6e, tiers, prompt check, tests 138 pass; next: self-review, decisions entry, commit; tests: 138 pass; turns: 20"
     }
    ],
    "last_failure": "PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md\nWhitespace inside an attribute slips past rule 6e(i) (`# [ignore]`, `#[ ignore]`, `#[cfg (any())]`, `cfg! (test)`). Section 7 line 80 matches exact strings with no whitespace allowance, so code alone cannot fix it without contradicting the doc. Fix needs a section 7 amendment (match 6d/6e against the line with whitespace removed) plus a decisions entry; the design doc is read-only for T1021 (kit/prompts/T1021.md:40-42). Reviewer confirmed (kit/prompts/T1021.md:35-45,86; docs/reviews/hermes-intake-design.md:77,80).\nre-queued after plan fix D-7446: D-7446 (#2216): section 7 squeezed-line matching; attempt back (D-677)",
@@ -182860,7 +182865,7 @@
    }
   }
  },
- "updated_at": "2026-12-19T23:00:10Z",
+ "updated_at": "2026-12-19T23:04:18Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
