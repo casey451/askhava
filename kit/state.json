@@ -171383,7 +171383,7 @@
    "deps": [
     "T1019"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "hermes-intake-test-region",
    "type": "harness",
@@ -171397,7 +171397,7 @@
     7445
    ],
    "progress": [],
-   "last_failure": "PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md\nWhitespace inside an attribute slips past rule 6e(i) (`# [ignore]`, `#[ ignore]`, `#[cfg (any())]`, `cfg! (test)`). Section 7 line 80 matches exact strings with no whitespace allowance, so code alone cannot fix it without contradicting the doc. Fix needs a section 7 amendment (match 6d/6e against the line with whitespace removed) plus a decisions entry; the design doc is read-only for T1021 (kit/prompts/T1021.md:40-42). Reviewer confirmed (kit/prompts/T1021.md:35-45,86; docs/reviews/hermes-intake-design.md:77,80).",
+   "last_failure": "PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md\nWhitespace inside an attribute slips past rule 6e(i) (`# [ignore]`, `#[ ignore]`, `#[cfg (any())]`, `cfg! (test)`). Section 7 line 80 matches exact strings with no whitespace allowance, so code alone cannot fix it without contradicting the doc. Fix needs a section 7 amendment (match 6d/6e against the line with whitespace removed) plus a decisions entry; the design doc is read-only for T1021 (kit/prompts/T1021.md:40-42). Reviewer confirmed (kit/prompts/T1021.md:35-45,86; docs/reviews/hermes-intake-design.md:77,80).\nre-queued after plan fix D-7446: D-7446 (#2216): section 7 squeezed-line matching; attempt back (D-677)",
    "history": [
     {
      "attempt": 1,
@@ -171448,16 +171448,22 @@
     }
    ],
    "lane": "2",
-   "reason": "plan gap reported: PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md\nWhitespace inside an attribute slips past rule 6e(i) (`# [ignore]`, `#[ ignore]`, `#[cfg (any())]`, `cfg! (test)`). Section 7 line 80 matches exact strings with no whitespace allowance, so code alone cannot fix it without contradicting the doc. Fix needs a section 7 amendment (match 6d/6e against the line with whitespace removed) plus a decisions entry; the design doc is read-only for T1021 (kit/prompts/T1021.md:40-42). Reviewer confirmed (kit/prompts/T1021.md:35-45,86; docs/reviews/hermes-intake-design.md:77,80).; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1021 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "plan_gap": {
-    "at": "2026-12-19T04:26:04Z",
-    "problems": [
-     "outside ownership: docs/reviews/hermes-intake-design.md"
-    ],
-    "paths": [
-     "docs/reviews/hermes-intake-design.md"
-    ]
-   }
+   "reason": null,
+   "requeues": [
+    {
+     "at": "2026-12-19T19:25:52Z",
+     "reason": "D-7446 (#2216): section 7 squeezed-line matching; attempt back (D-677)",
+     "by": "manual-0a7273fe369f",
+     "was": "plan gap reported: PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md\nWhitespace inside an attribute slips past rule 6e(i) (`# [ignore]`, `#[ ignore]`, `#[cfg (any())]`, `cfg! (test)`). Section 7 line 80 matches exact strings with no whitespace allowance, so code alone cannot fix it without contradicting the doc. Fix needs a section 7 amendment (match 6d/6e against the line with whitespace removed) plus a decisions entry; the design doc is read-only for T1021 (kit/prompts/T1021.md:40-42). Reviewer confirmed (kit/prompts/T1021.md:35-45,86; docs/reviews/hermes-intake-design.md:77,80).; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1021 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 2,
+     "plan_fix": "D-7446",
+     "plan_since": "2026-12-19T04:16:33Z",
+     "plan_base": "179c60d8355b36067be48cc163a36f167b590782",
+     "plan_head": "b493d96794f172ccc0124067cf0ec479e40fc71c",
+     "plan_then": "0808c73a0b1f5965e7e23093a3e83f4733ece110d4a6966525c9c8529135057f",
+     "plan_now": "07a14804cdedfe9e97a1820bdf70074cbce1f716c43bc7d5c9d69b50ddd28a2e"
+    }
+   ]
   }
  ],
  "owner_waits": [],
@@ -182795,7 +182801,7 @@
    }
   }
  },
- "updated_at": "2026-12-19T18:16:43Z",
+ "updated_at": "2026-12-19T19:25:52Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -182893,7 +182899,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c350a31dd0dbe0781706ec253e4493e57ed06c46",
+ "runner_sha": "b493d96794f172ccc0124067cf0ec479e40fc71c",
  "starter": "manual",
  "smoke_runs": [
   {

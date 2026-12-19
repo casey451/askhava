@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-19T18:16:43Z by runner c350a31dd0db (manual).
+Updated 2026-12-19T19:25:52Z by runner b493d96794f1 (manual).
 
 **Idle since 04:26Z; 896 of 1002 done; week 56% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,19 +8,15 @@ Updated 2026-12-19T18:16:43Z by runner c350a31dd0db (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 04:26Z (no task in progress)
 - **Week:** 56% used, 98.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:32Z, 104 min before this update
+- **Last run:** 18:16Z, 68 min before this update
 - **Keeper:** last ran 16:31Z, next wake 22:11Z
-- **WARNING:** no runner cycle logged for over 90 minutes before this update
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
-- BLOCKED T1021: plan gap reported: PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md
-Whitespace inside an attribute slips past rule 6e(i) (`# [ignore]`, `#[ ignore]`, `#[cfg (any())]`, `cfg! (test)`). Section 7 line 80 matches exact strings with no whitespace allowance, so code alone cannot fix it without contradicting the doc. Fix needs a section 7 amendment (match 6d/6e against the line with whitespace removed) plus a decisions entry; the design doc is read-only for T1021 (kit/prompts/T1021.md:40-42). Reviewer confirmed (kit/prompts/T1021.md:35-45,86; docs/reviews/hermes-intake-design.md:77,80).; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1021 --plan-fix D-### --reason "..."` (D-2859)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T1021 (since 2026-12-19T04:26:04Z, no attempt used; a plan change fixes it): outside ownership: docs/reviews/hermes-intake-design.md
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 8 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -29,37 +25,36 @@ Whitespace inside an attribute slips past rule 6e(i) (`# [ignore]`, `#[ ignore]`
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | QUEUED | 1 | 17 min | 02:44Z |  |
 | T1019 | runner (harness): Hermes intake checks, signer file, switch  | done | 1 | 70 min | 22:41Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 7 | 10 min | 21:18Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
-| T299 | server and intake: the AI client built once per process and  | BLOCKED | 6 | 2 min | 18:24Z |  |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 476 of 736 (64.7%) · partial 255 · unstarted 5
+**Requirements verified:** 446 of 736 (60.6%) · partial 285 · unstarted 5
 **Tasks merged (throughput only):** 896 of 1002
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 31 | 4 | 0 | 35 |
-| ai | 15 | 13 | 1 | 29 |
-| businesses | 39 | 18 | 1 | 58 |
+| accessibility | 27 | 8 | 0 | 35 |
+| ai | 11 | 17 | 1 | 29 |
+| businesses | 36 | 21 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 25 | 10 | 0 | 35 |
-| fees | 23 | 29 | 0 | 52 |
-| intake | 19 | 25 | 0 | 44 |
+| consent | 24 | 11 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 18 | 26 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 28 | 17 | 0 | 45 |
-| ops-recovery | 32 | 21 | 1 | 54 |
-| privacy | 10 | 21 | 0 | 31 |
+| messaging | 27 | 18 | 0 | 45 |
+| ops-recovery | 29 | 24 | 1 | 54 |
+| privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 30 | 26 | 0 | 56 |
+| quotes-pick | 27 | 29 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 27 | 26 | 2 | 55 |
-| terms | 35 | 0 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
+| security | 24 | 29 | 2 | 55 |
+| terms | 34 | 1 | 0 | 35 |
+| website | 26 | 4 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
