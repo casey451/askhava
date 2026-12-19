@@ -2,15 +2,16 @@
 //! D-431, D-436, D-492).
 //!
 //! [`BankRun`] walks one `docs/catalog/question_bank.yaml` set in its order (step 8 of the INT-043
-//! table): it applies each `ask_if` on an earlier answer, never asks more than [`MAX_ASKED`], adds
-//! "Not sure" ("No sé") to every numbered list and stores each answer for the card
-//! ([`BankRun::card_answers`]). With AI off it asks the fixed template and skips a question only
-//! when exactly one option's words (two or more) appear in her request ([`keyword_answer`]). With
-//! AI on (AI-008) the reworded text passes `ai::api::accept_question` or the template is asked, the
-//! options stay the bank's, one follow-up is allowed only from the set's `kb_trade`, and a
-//! question is skipped only when the reading's confidence reaches [`BankSettings::skip_threshold`],
-//! which is unset until a recorded real-model run (AI-027) sets it, so nothing is skipped. A
-//! numbered answer naming a smell of no stated kind is followed by [`SMELL_EN`]; its answers 1 and 2
+//! table): it applies each `ask_if` on an earlier answer, never asks more than [`MAX_ASKED`] (the
+//! smell question aside, D-7440), adds "Not sure" ("No sé") to every numbered list and stores each
+//! answer for the card ([`BankRun::card_answers`]). With AI off it asks the fixed template and
+//! skips a question only when exactly one option's words (two or more) appear in her request
+//! ([`keyword_answer`]). With AI on (AI-008) the reworded text passes `ai::api::accept_question`
+//! or the template is asked, the options stay the bank's, one follow-up is allowed only from the
+//! set's `kb_trade`, and a question is skipped only when the reading's confidence reaches
+//! [`BankSettings::skip_threshold`], which is unset until a recorded real-model run (AI-027) sets
+//! it, so nothing is skipped. A numbered answer naming a smell of no stated kind is followed at
+//! once by the set's own smell list where it applies, else by [`SMELL_EN`]; its answers 1 and 2
 //! give [`Heard::Safety911`], the caller's INT-004 text and hold; a smell answer and the smell
 //! list are never skipped, so that check always runs. Nothing here sends or stores.
 
@@ -21,7 +22,8 @@ use askhava_core::api::brand;
 use crate::reply_words;
 use crate::rules::fold;
 
-/// The most questions one request is asked, follow-ups included (INT-039).
+/// The most questions one request is asked, follow-ups included, the smell question that a smell
+/// answer to the last one brings excepted (INT-039, D-7440).
 pub const MAX_ASKED: usize = 8;
 /// The answer added to every numbered list, English and Spanish (INT-039).
 pub const NOT_SURE: [&str; 2] = ["Not sure", "No sé"];
@@ -249,10 +251,13 @@ impl<'a> BankRun<'a> {
     /// is stored and passed over: by [`keyword_answer`] with AI off, by the reading at or above a
     /// set skip threshold with AI on.
     pub fn next(&mut self, words: &str, ai: &AiTurn<'_>, sources: &WriteSources<'_>) -> Next {
+        if let Some(p) = self.smell_prompt(sources) {
+            return self.ask(p);
+        }
         if self.asked >= MAX_ASKED {
             return Next::Done;
         }
-        if let Some(p) = self.smell_prompt().or_else(|| self.follow_up(ai, sources)) {
+        if let Some(p) = self.follow_up(ai, sources) {
             return self.ask(p);
         }
         while let Some(q) = self.set.questions.get(self.next_index) {
@@ -283,8 +288,19 @@ impl<'a> BankRun<'a> {
                 *id == c.question && matches!(g, Given::Option(n) if c.answers.contains(n))
             })
         });
-        let smell_done = is_smell(q) && self.answers.iter().any(|(id, _)| id == SMELL_ID);
-        shown && (!self.emergency || q.emergency) && !smell_done
+        shown && (!self.emergency || q.emergency) && !(is_smell(q) && self.smell_heard())
+    }
+
+    /// The smell question, the set's own smell list or [`SMELL_EN`], has been answered.
+    fn smell_heard(&self) -> bool {
+        self.answers.iter().any(|(id, _)| {
+            id == SMELL_ID
+                || self
+                    .set
+                    .questions
+                    .iter()
+                    .any(|q| q.id == *id && is_smell(q))
+        })
     }
 
     /// The answer a skip would store, never for the smell list or an answer that asks the smell
@@ -339,9 +355,19 @@ impl<'a> BankRun<'a> {
         }
     }
 
-    fn smell_prompt(&mut self) -> Option<Prompt> {
+    /// INT-039, INT-004, D-7440: the smell question right after a smell answer, past the cap if
+    /// need be: the set's own smell list when it applies (its template), else [`SMELL_EN`].
+    fn smell_prompt(&mut self, sources: &WriteSources<'_>) -> Option<Prompt> {
         if !std::mem::take(&mut self.smell_due) {
             return None;
+        }
+        let own = self
+            .set
+            .questions
+            .iter()
+            .find(|q| is_smell(q) && self.applies(q));
+        if let Some(q) = own {
+            return Some(self.bank_prompt(q, &AiTurn::default(), sources));
         }
         let lang = usize::from(self.spanish);
         Some(Prompt {
@@ -413,10 +439,8 @@ impl<'a> BankRun<'a> {
                 _ => None,
             });
         if let Some((options, n)) = option_en {
-            let has_list = self.set.questions.iter().any(is_smell);
-            let asked = self.answers.iter().any(|(id, _)| id == SMELL_ID);
             self.smell_due =
-                !has_list && !asked && options.get(n - 1).is_some_and(|o| asks_smell_kind(o));
+                !self.smell_heard() && options.get(n - 1).is_some_and(|o| asks_smell_kind(o));
         }
         Heard::Stored(given)
     }

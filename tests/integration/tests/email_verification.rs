@@ -10,7 +10,7 @@ use askhava_businesses::api::{
     IDENTITY_CODE_TRIES, RecordContacts, RecordSeen, Returned, Step, business, check_code,
     confirm_mailbox, create, episode_letter_code, letter_code, mark_returned, may_get_cards,
     may_get_notices, number_is_old, record_match, request_welcome, resume_on_new_record, send_code,
-    send_code_seen, start_signup_check, welcome_sent,
+    send_code_pooled, send_code_seen, start_signup_check, welcome_sent,
 };
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
@@ -450,4 +450,49 @@ async fn td_biz_40_parallel_guesses_keep_the_try_cap(pool: PgPool) {
     assert_eq!(tries, IDENTITY_CODE_TRIES);
     let right = check_code(&mut db, (&v, &s), id, &rec, (CODE, at(0))).await;
     assert!(!right.expect("checked"), "no try is left");
+}
+
+/// A Verify stand-in that takes a connection from the caller's own pool inside the send, as a
+/// second request would.
+struct PoolVerify(PgPool);
+
+impl VerifyAdapter for PoolVerify {
+    async fn send_code(
+        &self,
+        _: &IdempotencyKey,
+        _: &str,
+        _: CodeChannel,
+    ) -> Result<String, AdapterError> {
+        let held = self.0.acquire().await;
+        held.map(|_| "VEfake".to_owned())
+            .map_err(|_| AdapterError::OutcomeUnknown)
+    }
+    async fn check_code(&self, _: &str, code: &str) -> Result<bool, AdapterError> {
+        Ok(code == CODE)
+    }
+}
+
+/// L-0054 (BIZ-002, AVAIL-01, D-2349, D-3041): the sign-up route's identity code send holds no
+/// pooled connection while Verify sends, so on a pool of one connection the text step is sent and
+/// recorded.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn an_identity_code_send_holds_no_connection_across_verify(pool: PgPool) {
+    let id = signed_up(&mut pool.acquire().await.expect("db")).await;
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("pool");
+    let (v, s, rec) = (
+        PoolVerify(one.clone()),
+        secret(),
+        record(Some(PHONE), EMAIL),
+    );
+    let seen = RecordSeen {
+        contacts: &rec,
+        address: None,
+    };
+    let step = send_code_pooled(&one, (&v, &s), id, seen, at(0)).await;
+    assert_eq!(step.expect("sent"), Some(Step::Text));
 }

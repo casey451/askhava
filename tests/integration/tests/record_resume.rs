@@ -8,7 +8,7 @@
 
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 
 use askhava_adapters::api::{
     AdapterError, CodeChannel, IdempotencyKey, LicenseLists, LicenseRecords, VerifyAdapter,
@@ -18,10 +18,10 @@ use askhava_businesses::api::{
     number_is_old, resume_batch, run_record_resume, run_resume_one, schedule_record_resume,
     signup_record, waiting_on_record,
 };
-use askhava_core::api::{Claimed, MIGRATOR};
+use askhava_core::api::{Claimed, MIGRATOR, ManualClock};
 use askhava_licensing::api::{DailyListSettings, RECORD_HEADER, check_license, import_roc_list};
-use jiff::Timestamp;
 use jiff::civil::date;
+use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -34,11 +34,14 @@ const NEW_MAIL: &str = "new@example.test";
 const OLD_STREET: &str = "100 Sample Way";
 const NEW_STREET: &str = "200 Fake Road";
 
-/// The fake record source: `file://` fixtures through `LicenseLists`, with every read counted.
+/// The fake record source: `file://` fixtures through `LicenseLists`, with every read counted;
+/// each read moves the worker's clock on by `slow` seconds (a slow lookup, 0 by default).
 struct Records {
     dir: PathBuf,
     lists: LicenseLists,
     reads: AtomicUsize,
+    clock: ManualClock,
+    slow: AtomicI64,
 }
 
 impl Records {
@@ -47,7 +50,14 @@ impl Records {
         std::fs::create_dir_all(dir.join("record").join("roc")).expect("fixture dir");
         let lists = LicenseLists::new(&format!("file://{}", dir.display())).expect("source");
         let reads = AtomicUsize::new(0);
-        Self { dir, lists, reads }
+        let (clock, slow) = (ManualClock::new(Timestamp::UNIX_EPOCH), AtomicI64::new(0));
+        Self {
+            dir,
+            lists,
+            reads,
+            clock,
+            slow,
+        }
     }
 
     fn write(&self, number: &str, (phone, mail, street): (&str, &str, &str)) {
@@ -74,6 +84,8 @@ impl LicenseRecords for Records {
         number: &str,
     ) -> impl Future<Output = Result<Vec<u8>, AdapterError>> + Send {
         self.reads.fetch_add(1, Ordering::SeqCst);
+        let slow = self.slow.load(Ordering::SeqCst);
+        self.clock.advance(SignedDuration::from_secs(slow));
         self.lists.lookup_record(list, number)
     }
 }
@@ -197,7 +209,8 @@ async fn drain(pool: &PgPool, records: &Records, verify: &FakeVerify, now: Times
             payload,
             attempts: 1,
         };
-        let ran = run_resume_one(pool, &task, (records, verify, &s), now).await;
+        records.clock.set(now);
+        let ran = run_resume_one(pool, &task, (records, verify, &s), &records.clock).await;
         ran.expect("handler");
         sqlx::query("UPDATE core.task SET done_at = $2::timestamptz WHERE id = $1")
             .bind(id)
@@ -544,4 +557,28 @@ async fn td_biz_56_a_seed_before_the_run_keeps_the_batch_and_turn(pool: PgPool) 
     let runs = chain(&pool).await;
     assert_eq!(runs.len(), 3);
     assert_eq!(runs[2].1, "11-22 13:30", "today's run, not tomorrow's");
+}
+
+/// QH-001, BIZ-026 (Hermes L-2861): a lookup that runs past 8 p.m. Arizona sends no code and
+/// resumes nothing: the time is read again after the lookup and the task is held for 8 a.m.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_biz_56_a_lookup_past_eight_pm_holds_the_code(pool: PgPool) {
+    let (records, verify) = (Records::new(), FakeVerify::default());
+    let ids = parked(&pool, &records, 1).await;
+    records.write(&number(0), (NEW_PHONE, OLD_MAIL, OLD_STREET));
+    let mut conn = pool.acquire().await.expect("connection");
+    import(&mut conn, 20, 1).await;
+    let before_eight = at("2026-11-21T02:59:00Z");
+    assert_eq!(queue(&pool, before_eight).await, 1);
+    records.slow.store(120, Ordering::SeqCst);
+    drain(&pool, &records, &verify, before_eight).await;
+    assert_eq!(verify.sent(), Vec::new(), "no code after 8 p.m.");
+    assert!(waiting(&pool, ids[0]).await, "nothing resumed");
+    let next_eight = at("2026-11-21T15:00:00Z");
+    let key = format!(
+        "{RESUME_ONE_KIND}.held.{}.2026-11-20.{}",
+        ids[0],
+        next_eight.as_second()
+    );
+    assert_eq!(held_keys(&pool).await, vec![(key, "15:00".to_owned())]);
 }
