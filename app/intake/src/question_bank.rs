@@ -3,7 +3,7 @@
 //!
 //! [`BankRun`] walks one `docs/catalog/question_bank.yaml` set in its order (step 8 of the INT-043
 //! table): it applies each `ask_if` on an earlier answer, never asks more than [`MAX_ASKED`] (the
-//! smell question aside, D-7431), adds "Not sure" ("No sé") to every numbered list and stores each
+//! smell question aside, D-7440), adds "Not sure" ("No sé") to every numbered list and stores each
 //! answer for the card ([`BankRun::card_answers`]). With AI off it asks the fixed template and
 //! skips a question only when exactly one option's words (two or more) appear in her request
 //! ([`keyword_answer`]). With AI on (AI-008) the reworded text passes `ai::api::accept_question`
@@ -23,7 +23,7 @@ use crate::reply_words;
 use crate::rules::fold;
 
 /// The most questions one request is asked, follow-ups included, the smell question that a smell
-/// answer to the last one brings excepted (INT-039, D-7431).
+/// answer to the last one brings excepted (INT-039, D-7440).
 pub const MAX_ASKED: usize = 8;
 /// The answer added to every numbered list, English and Spanish (INT-039).
 pub const NOT_SURE: [&str; 2] = ["Not sure", "No sé"];
@@ -355,7 +355,7 @@ impl<'a> BankRun<'a> {
         }
     }
 
-    /// INT-039, INT-004, D-7431: the smell question right after a smell answer, past the cap if
+    /// INT-039, INT-004, D-7440: the smell question right after a smell answer, past the cap if
     /// need be: the set's own smell list when it applies (its template), else [`SMELL_EN`].
     fn smell_prompt(&mut self, sources: &WriteSources<'_>) -> Option<Prompt> {
         if !std::mem::take(&mut self.smell_due) {

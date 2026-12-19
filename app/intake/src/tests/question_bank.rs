@@ -471,7 +471,7 @@ fn td_int_18_a_smell_list_this_answer_does_not_unlock_still_asks() {
     assert_eq!(run.hear("1"), Heard::Safety911);
 }
 
-/// INT-039, INT-004 (Hermes L-1833, D-7431): a smell answer to the 8th question still gets the
+/// INT-039, INT-004 (Hermes L-1833, D-7440): a smell answer to the 8th question still gets the
 /// smell question; the follow-up is the one question past the cap.
 #[test]
 fn td_int_18_a_smell_answer_to_the_last_question_still_asks() {
