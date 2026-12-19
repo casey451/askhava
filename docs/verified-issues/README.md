@@ -7,14 +7,14 @@ This folder is reserved for documentation only. No application code or tests are
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | VALID | 0 | 0 | 0 | 0 | 0 |
-| ALREADY_FIXED | 0 | 0 | 0 | 0 | 0 |
-| NOT_A_BUG | 0 | 0 | 0 | 0 | 0 |
+| ALREADY_FIXED | 0 | 1 | 0 | 0 | 1 |
+| NOT_A_BUG | 0 | 1 | 0 | 0 | 1 |
 | DUPLICATE | 0 | 0 | 0 | 0 | 0 |
-| UNSURE | 0 | 0 | 0 | 0 | 0 |
+| UNSURE | 0 | 1 | 0 | 0 | 1 |
 
-- Last L-ID checked: none
-- Last completed batch push: none
-- Status: documentation setup only; no findings have been adjudicated.
+- Last L-ID checked: L-0651
+- Last completed batch push: 2026-12-19T19:40:14.976Z (checkpoint time, UTC)
+- Status: first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
 ## Fix-ready report template
 

@@ -1,0 +1,4 @@
+l_id,severity,verdict,duplicate_of,main_commit,checked_at,one_line_reason
+"L-0496","medium","ALREADY_FIXED","","b493d96794f172ccc0124067cf0ec479e40fc71c","2026-12-19T19:40:14.976Z","Current pick flow derives acceptance language from job_language instead of hard-coding English; original always-English claim is fixed (source inspection only)."
+"L-0647","medium","NOT_A_BUG","","b493d96794f172ccc0124067cf0ec479e40fc71c","2026-12-19T19:40:14.976Z","Empty input is outside the documented contract; three production callers use stored job facts whose writer and database constraint require a nonempty candidate set."
+"L-0651","medium","UNSURE","","b493d96794f172ccc0124067cf0ec479e40fc71c","2026-12-19T19:40:14.976Z","Inconsistent waiver records are handled ambiguously but normal creation writes the paired records atomically; reachable inconsistent state and charge impact not established."
