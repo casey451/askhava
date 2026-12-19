@@ -10,15 +10,19 @@ This folder is reserved for documentation only. No application code or tests are
 | ALREADY_FIXED | 9 | 48 | 0 | 0 | 57 |
 | NOT_A_BUG | 0 | 28 | 81 | 0 | 109 |
 | DUPLICATE | 0 | 28 | 17 | 0 | 45 |
-| UNSURE | 5 | 124 | 19 | 0 | 148 |
+| UNSURE | 5 | 146 | 20 | 0 | 171 |
 
-- Last L-ID checked: L-1175
-- Checkpoint (UTC): 2026-12-19T21:21:40Z
+- Last L-ID checked: L-1613
+- Checkpoint (UTC): 2026-12-19T21:22:52Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1175
+## Checkpoint through L-1613
 
-455 logged. Security priorities 76–100 in batch 004. 25 unconfirmed human referrals. Reviewed defensive documentation on main `123740d86f20221bd54c848b90c57d7df2f490d2` against the control topics cited by Hermes. No security tests or application tests run. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Next ordinary priority 836, subject to current exclusions.
+478 logged. Security priorities 101–125 in batch 005. 23 unconfirmed human referrals. Reviewed defensive documentation on main `123740d86f20221bd54c848b90c57d7df2f490d2` against the control topics cited by Hermes. No security tests or application tests run. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Excluded as logged or reserved — L-1621, L-1638. Next ordinary priority 836, subject to current exclusions.
+
+## Prior checkpoint through L-1175
+
+455 logged. Security priorities 76–100 in batch 004. 25 unconfirmed human referrals. Reviewed defensive documentation on main `123740d86f20221bd54c848b90c57d7df2f490d2` against the control topics cited by Hermes. No security tests or application tests run. Board `33ad5d057be92a367f4c0822479003bc6d95b883`.
 
 ## Prior checkpoint through L-0849
 
