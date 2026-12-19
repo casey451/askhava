@@ -714,7 +714,17 @@ pub fn call_back_due(requested_at: Timestamp, urgent: bool, days: i64) -> Timest
     if urgent {
         requested_at + HEAR_BACK_WITHIN
     } else {
-        requested_at + SignedDuration::from_hours(24 * days)
+        let clamped_days = days.max(0);
+        match 24_i64.checked_mul(clamped_days) {
+            Some(hours) => {
+                let duration = SignedDuration::from_hours(hours);
+                // Use saturating add to prevent timestamp overflow panic
+                requested_at
+                    .saturating_add(duration)
+                    .unwrap_or(requested_at)
+            }
+            None => requested_at, // multiplication overflow: return requested_at as safe fallback
+        }
     }
 }
 
