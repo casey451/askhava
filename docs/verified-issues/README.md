@@ -6,19 +6,26 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 0 | 1 | 1 | 0 | 2 |
-| ALREADY_FIXED | 0 | 2 | 0 | 0 | 2 |
-| NOT_A_BUG | 0 | 1 | 1 | 0 | 2 |
+| VALID | 0 | 2 | 1 | 0 | 3 |
+| ALREADY_FIXED | 0 | 4 | 0 | 0 | 4 |
+| NOT_A_BUG | 0 | 1 | 2 | 0 | 3 |
 | DUPLICATE | 0 | 1 | 0 | 0 | 1 |
-| UNSURE | 3 | 1 | 0 | 0 | 4 |
+| UNSURE | 3 | 2 | 0 | 0 | 5 |
 
-- Last L-ID checked: L-1429
-- Checkpoint (UTC): 2026-12-19T19:51:45Z
+- Last L-ID checked: L-1763
+- Checkpoint (UTC): 2026-12-19T19:53:42Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1429
+## Checkpoint through L-1763
 
-11 logged of 2,950, including three unconfirmed high-impact referrals. Ordinary review resumes at priority 196 (L-1477), subject to a fresh board check. Medium security referrals remain pending from priority 4.
+16 logged of 2,950. Five remain unconfirmed, including three security referrals. Next ordinary priority is 201 (L-1778, batch 009), subject to board and log checks. Medium security referrals remain pending from priority 4.
+
+- [L-1670](medium/L-1670.md) is confirmed at the call eligibility decision. [L-1637](medium/L-1637.md) is unconfirmed.
+- Ordinary priorities 196–200 compared batch 008 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board checked at `6179e86e7540a7ba793dde212e31610fc251d537`. No tests executed.
+
+## Prior checkpoint through L-1429
+
+11 logged of 2,950, including three unconfirmed high-impact referrals. Medium security referrals remain pending from priority 4.
 
 - [L-0711](medium/L-0711.md) and [L-1395](low/L-1395.md) are confirmed within their stated scope.
 - [L-1847](high/L-1847.md), [L-1507](high/L-1507.md) and [L-2781](high/L-2781.md) require human security review. Referral records alone do not establish a defect.
