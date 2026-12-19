@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-19T19:25:52Z by runner b493d96794f1 (manual).
+Updated 2026-12-19T19:32:40Z by runner c350a31dd0db (actions).
 
-**Idle since 04:26Z; 896 of 1002 done; week 56% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Building: T299 in progress since 19:32Z; 896 of 1002 done; week 56% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 896 of 1002 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 04:26Z (no task in progress)
-- **Week:** 56% used, 98.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:16Z, 68 min before this update
+- **Lane:** lane 1: T299 claimed 19:32Z, lease until 22:32Z
+- **Week:** 56% used, 82.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
+- **Last run:** 19:26Z, 6 min before this update
 - **Keeper:** last ran 16:31Z, next wake 22:11Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-19T19:25:52Z by runner b493d96794f1 (manual).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -31,36 +31,36 @@ Updated 2026-12-19T19:25:52Z by runner b493d96794f1 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 446 of 736 (60.6%) · partial 285 · unstarted 5
+**Requirements verified:** 493 of 736 (67.0%) · partial 238 · unstarted 5
 **Tasks merged (throughput only):** 896 of 1002
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 27 | 8 | 0 | 35 |
-| ai | 11 | 17 | 1 | 29 |
-| businesses | 36 | 21 | 1 | 58 |
+| accessibility | 32 | 3 | 0 | 35 |
+| ai | 15 | 13 | 1 | 29 |
+| businesses | 41 | 16 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 24 | 11 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 18 | 26 | 0 | 44 |
+| consent | 28 | 7 | 0 | 35 |
+| fees | 23 | 29 | 0 | 52 |
+| intake | 23 | 21 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 27 | 18 | 0 | 45 |
-| ops-recovery | 29 | 24 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
+| messaging | 32 | 13 | 0 | 45 |
+| ops-recovery | 32 | 21 | 1 | 54 |
+| privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 27 | 29 | 0 | 56 |
+| quotes-pick | 32 | 24 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 29 | 2 | 55 |
-| terms | 34 | 1 | 0 | 35 |
-| website | 26 | 4 | 0 | 30 |
+| security | 27 | 26 | 2 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 30 | 0 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-19T02:55:18Z (week)): week: 96.0M used, 98.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-02T13:27:42Z.
+- Pacing (session_reading 2026-12-19T16:30:25Z (week)): week: 112.0M used, 82.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-03T05:04:04Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -75,7 +75,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T299 (lease until 2026-12-19T22:32:16Z)
 
 ## Last usage reading
 - {"task": "T1021", "at": "2026-12-19T04:26:04Z", "cache_read_input_tokens": 268220, "output_tokens": 6443, "cache_creation_input_tokens": 53561, "input_tokens": 24}

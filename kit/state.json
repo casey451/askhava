@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T1021",
+ "current": "T299",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -44294,12 +44294,12 @@
     "T976",
     "T977"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 7,
    "slug": "ai-intake-wiring",
    "type": "build",
    "stage": "6",
-   "attempt_started_at": "2026-12-18T21:08:11Z",
+   "attempt_started_at": "2026-12-19T19:32:16Z",
    "lane": "1",
    "decision_ids": [
     7272,
@@ -44308,13 +44308,7 @@
     7275,
     7276
    ],
-   "progress": [
-    {
-     "at": "2026-12-18T21:15:45Z",
-     "attempt": 7,
-     "note": "prehandin; done: ai_wiring green on attempt-7 branch, no edits; next: prehandin both modes; tests: ai_wiring 17 pass 0 fail; turns: 6"
-    }
-   ],
+   "progress": [],
    "stale_leases": [
     {
      "task": "T299",
@@ -171510,7 +171504,7 @@
    "cache_creation_input_tokens": 53561,
    "input_tokens": 24
   },
-  "source": "session_reading 2026-12-19T02:55:18Z (week)",
+  "source": "session_reading 2026-12-19T16:30:25Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -182573,8 +182567,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T299": {
-    "estimated_bytes": 525203,
-    "estimated_tokens": 1521300,
+    "estimated_bytes": 527189,
+    "estimated_tokens": 1531113,
     "usage_counting": "message_id",
     "input_tokens": 1201,
     "cache_creation_input_tokens": 1406540,
@@ -182801,7 +182795,7 @@
    }
   }
  },
- "updated_at": "2026-12-19T19:25:52Z",
+ "updated_at": "2026-12-19T19:32:40Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -182899,24 +182893,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b493d96794f172ccc0124067cf0ec479e40fc71c",
- "starter": "manual",
+ "runner_sha": "c350a31dd0dbe0781706ec253e4493e57ed06c46",
+ "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "aa1607d832fd5bac16ad932f5bb91db3430772e9",
-   "ok": true,
-   "at": "2026-12-16T00:45:40Z",
-   "why": "start routine (background)",
-   "seconds": 1419
-  },
-  {
-   "sha": "e523b0d79c4d7cf0d492e3492240c06c88200c2e",
-   "ok": true,
-   "at": "2026-12-16T03:30:42Z",
-   "why": "start routine (ancestry reuse of aa1607d832fd, 2026-12-16T00:45:40Z)",
-   "reused": "2026-12-16T00:45:40Z",
-   "base": "aa1607d832fd5bac16ad932f5bb91db3430772e9"
-  },
   {
    "sha": "c87719117c31ea85d4aa801d4a6ef3760afe2cc1",
    "ok": true,
@@ -183054,24 +183033,39 @@
    "at": "2026-12-19T04:16:33Z",
    "why": "start routine (background)",
    "seconds": 2185
+  },
+  {
+   "sha": "c350a31dd0dbe0781706ec253e4493e57ed06c46",
+   "ok": true,
+   "at": "2026-12-19T19:31:51Z",
+   "why": "start routine (pre-session, ancestor of b493d96794f1)",
+   "seconds": 2747
+  },
+  {
+   "sha": "b493d96794f172ccc0124067cf0ec479e40fc71c",
+   "ok": true,
+   "at": "2026-12-19T19:32:16Z",
+   "why": "start routine (ancestry reuse of c350a31dd0db, 2026-12-19T19:31:51Z)",
+   "reused": "2026-12-19T19:31:51Z",
+   "base": "c350a31dd0dbe0781706ec253e4493e57ed06c46"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T1021 estimated 226k tokens (calibrated); week has 98.0M left (no five-hour budget, D-3056) (session_reading 2026-12-19T02:55:18Z (week)); claimed",
-  "at": "2026-12-19T04:16:33Z",
+  "last": "T299 estimated 1.5M tokens (calibrated); week has 82.0M left (no five-hour budget, D-3056) (session_reading 2026-12-19T16:30:25Z (week)); claimed",
+  "at": "2026-12-19T19:32:16Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 96000000,
+    "used": 112000000,
     "budget": 194000000,
-    "left": 98000000,
+    "left": 81999999,
     "resets_at": "2026-12-24T17:00:00Z"
    }
   },
-  "remaining_estimate": 398607429,
-  "projected_finish": "2027-01-02T13:27:42Z"
+  "remaining_estimate": 399005047,
+  "projected_finish": "2027-01-03T05:04:04Z"
  },
  "main_red_history": [
   {
