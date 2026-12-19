@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 69 | 51 | 0 | 123 |
-| ALREADY_FIXED | 9 | 49 | 3 | 0 | 61 |
-| NOT_A_BUG | 0 | 28 | 136 | 0 | 164 |
-| DUPLICATE | 1 | 35 | 25 | 0 | 61 |
-| UNSURE | 5 | 187 | 46 | 0 | 238 |
+| VALID | 3 | 69 | 53 | 0 | 125 |
+| ALREADY_FIXED | 9 | 49 | 4 | 0 | 62 |
+| NOT_A_BUG | 0 | 28 | 143 | 0 | 171 |
+| DUPLICATE | 1 | 35 | 26 | 0 | 62 |
+| UNSURE | 5 | 188 | 46 | 0 | 239 |
 
-- Last L-ID checked: L-2361
-- Checkpoint (UTC): 2026-12-19T21:44:16Z
+- Last L-ID checked: L-2786
+- Checkpoint (UTC): 2026-12-19T21:45:42Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-2361
+## Checkpoint through L-2786
 
-647 logged. Ordinary priorities 938–950 compared batch 038 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-2287](medium/L-2287.md) (VALID), [L-2296](low/L-2296.md) (UNSURE), [L-2311](low/L-2311.md) (UNSURE). Next ordinary priority 951, subject to current exclusions.
+659 logged. Ordinary priorities 951–962 compared batch 039 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-2366](low/L-2366.md) (VALID), [L-2706](medium/L-2706.md) (UNSURE), [L-2774](low/L-2774.md) (VALID). Next ordinary priority 963, subject to current exclusions.
+
+## Prior checkpoint through L-2361
+
+647 logged. Ordinary priorities 938–950 compared batch 038 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-2287](medium/L-2287.md) (VALID), [L-2296](low/L-2296.md) (UNSURE), [L-2311](low/L-2311.md) (UNSURE).
 
 ## Prior checkpoint through L-2153
 
