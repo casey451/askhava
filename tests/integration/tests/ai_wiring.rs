@@ -18,6 +18,9 @@ use std::time::Duration;
 use askhava_core::api::{Claimed, Environment, ManualClock, Settings};
 use askhava_intake::api::rules::Settings as IntakeSettings;
 use askhava_intake::api::{AI_TURN_KIND, SharedAi, run_ai_turn_at};
+use askhava_messaging::api::{
+    SpanishChange, SpanishRecords, spanish_template_versions, turn_spanish_on,
+};
 use askhava_privacy::api::Vault;
 use axum::body::{Body, Bytes};
 use axum::extract::State;
@@ -32,6 +35,7 @@ use jiff::SignedDuration;
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::postgres::PgPoolOptions;
+use sqlx::types::Uuid;
 use sqlx::{PgPool, Row};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::watch;
@@ -53,6 +57,8 @@ const ID_SECRET: &str = "test-only-id-secret-not-a-real-key";
 const ZIP: &str = "86403";
 const NO_TRADE: &str = "hello there";
 const PAINT: &str = "please paint the wall";
+/// A Spanish first text naming no trade (fake).
+const SPANISH: &str = "Hola, necesito ayuda por favor";
 /// The fake key sentinel (D-7285): fixed words, no provider key shape.
 const KEY_SENTINEL: &str = "laftly-fake-ai-key-canary-zelda";
 /// The stated-name and phone sentinels (D-7285).
@@ -937,5 +943,50 @@ async fn td_ai_25_a_text_turn_sends_and_logs_no_name_phone_or_key(pool: PgPool) 
     assert!(
         !logged.contains("max_tokens") && !logged.contains("output_config"),
         "no body logged"
+    );
+}
+
+/// The Spanish switch turned on with a fake review of every Spanish template (TXT-039).
+async fn spanish_on(pool: &PgPool) {
+    let records = SpanishRecords {
+        reviewed_on: Some("2026-11-01".parse().expect("date")),
+        reviewer: "FAKE-T299-REVIEWER".to_owned(),
+        reviewed: spanish_template_versions().expect("versions"),
+        note_on: Some("2026-11-01".parse().expect("date")),
+        note_reference: "FAKE-T299-CAMPAIGN".to_owned(),
+        sample: "FAKE-T299-SAMPLE Hola, recibimos su solicitud.".to_owned(),
+    };
+    let mut db = pool.acquire().await.expect("db");
+    let at = "2026-11-02T16:00:00Z".parse().expect("instant");
+    let on = turn_spanish_on(&mut db, Uuid::from_u128(0x299), &records, at).await;
+    assert_eq!(on, Ok(SpanishChange::Changed), "switch on");
+}
+
+/// The languages of the queued `template` texts, sorted.
+async fn languages(pool: &PgPool, template: &str) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT language FROM messaging.outbox WHERE template_id = $1 ORDER BY language",
+    )
+    .bind(template)
+    .fetch_all(pool)
+    .await
+    .expect("languages")
+}
+
+/// TXT-003, TXT-039, TXT-043 (T299, D-7276): with the Spanish switch on, a Spanish request's
+/// step-5 text taken by the route's AI turn after the commit goes out in Spanish, as the consent
+/// text did inside the delivery: the turn reads the stored switch, not the route's defaults.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_ai_24_the_turn_after_the_commit_follows_the_spanish_switch(pool: PgPool) {
+    catalog(&pool).await;
+    spanish_on(&pool).await;
+    let app = route(&pool, Environment::Test, None);
+    assert_eq!(text(&app, 1, SPANISH).await, StatusCode::OK);
+    assert_eq!(languages(&pool, "consent").await, ["es"], "Spanish consent");
+    assert_eq!(text(&app, 2, ZIP).await, StatusCode::OK);
+    assert_eq!(
+        languages(&pool, "trade_ask").await,
+        ["es"],
+        "the step-5 text in Spanish"
     );
 }

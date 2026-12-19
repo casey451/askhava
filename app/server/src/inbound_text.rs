@@ -1395,17 +1395,20 @@ fn variant(e: &impl std::fmt::Debug) -> String {
 /// AI-029, AI-023, AI-008, INT-021 (T299, D-2065): an inbound text's delivery with the AI step
 /// handed off (`intake::api::handing_off`), then, once the transaction committed, the AI turn
 /// (`intake::api::run_ai_turn`) off it, over the process's one AI client from the router's
-/// `Extension` (none: the AI-off path, no request made) and the route's environment. No
-/// connection is held while the AI answers; a failed turn is logged (no value) and left to its
-/// queued backstop.
+/// `Extension` (none: the AI-off path, no request made) and the route's environment, with the
+/// stored switches read again ([`turn_settings`]). No connection is held while the AI answers; a
+/// failed turn is logged (no value) and left to its queued backstop.
 async fn text_turn(h: &Webhooks, hook: &VerifiedWebhook, ai: Option<SharedAi>) -> Step<()> {
     let (done, hand) = handing_off(in_transaction(h, hook, Kind::Text)).await;
     if let Some(hand) = hand.filter(|_| !matches!(done, Err(Halt::Database))) {
         let ai = (ai.as_deref(), h.environment);
-        if run_ai_turn(&h.pool, &h.id_secret, ai, hand, h.intake)
-            .await
-            .is_err()
-        {
+        let failed = match turn_settings(h).await {
+            Ok(settings) => run_ai_turn(&h.pool, &h.id_secret, ai, hand, settings)
+                .await
+                .is_err(),
+            Err(_) => true,
+        };
+        if failed {
             tracing::warn!(
                 step = "ai_turn",
                 "the AI turn failed; its backstop takes the step"
@@ -1413,4 +1416,18 @@ async fn text_turn(h: &Webhooks, hook: &VerifiedWebhook, ai: Option<SharedAi>) -
         }
     }
     done
+}
+
+/// TXT-003, TXT-039, TXT-043, CALL-022 (T299, D-7276): the intake settings for the AI turn after
+/// the commit, read from the stored switches as [`switched`] reads them inside the delivery, so
+/// the step it takes speaks Spanish when the Spanish switch is on and the request is Spanish. A
+/// failed read leaves the step to its backstop, which reads the Spanish switch itself.
+async fn turn_settings(h: &Webhooks) -> Result<IntakeSettings, Halt> {
+    let mut db = h.pool.acquire().await.map_err(|_| Halt::Database)?;
+    let safety = safety_switch(&mut db).await.map_err(|_| Halt::Database)?;
+    let spanish = spanish_switch(&mut db).await.map_err(|_| Halt::Database)?;
+    Ok(IntakeSettings {
+        safety_call_on: safety.is_on(),
+        spanish_conversations_on: spanish.is_on(),
+    })
 }
