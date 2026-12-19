@@ -171370,8 +171370,8 @@
    "deps": [
     "T1019"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "hermes-intake-test-region",
    "type": "harness",
    "stage": "checkpoint",
@@ -171383,10 +171383,6 @@
     7444,
     7445
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-19T02:30:43Z",
@@ -171412,6 +171408,33 @@
      "at": "2026-12-19T02:43:27Z",
      "attempt": 1,
      "note": "T1021 review: writing report"
+    }
+   ],
+   "last_failure": "Reviewer (head 0d30537577e42776ea3e97128c8c3e9192367534) FINDINGS: whitespace inside an attribute slips past rule 6e(i). Added lines such as `# [ignore]`, `#[ ignore]`, `#[cfg (any())]` or `cfg! (test)` inside an existing test module return None from rule_tests and are accepted; only `#[ignore]` exact is refused. Code matches docs/reviews/hermes-intake-design.md section 7 as written, so this is a plan gap: the fix is a section 7 amendment plus a docs/decisions.md entry (match rules 6d and 6e against the line with all whitespace removed, e.g. re.sub(r\"\\s+\", \"\", line), with a test per form; optionally refuse added `#[rustfmt::skip`). Everything else in rules 6a-6e, main_diff, tier lines and handoff_prompt checked correct; 112 intake tests pass.",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 51,
+     "head_sha": "0d30537577e42776ea3e97128c8c3e9192367534",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-19T02:27:34Z",
+     "ended_at": "2026-12-19T02:44:54Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 2061881,
+       "turns": 29
+      },
+      "reviewer": {
+       "tokens": 416170,
+       "turns": 12
+      }
+     },
+     "wip_skipped": "0d30537577e4 changes a protected or locked path: runner/hermes_intake.py"
     }
    ]
   }
@@ -171453,12 +171476,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T1019",
-   "at": "2026-12-18T22:41:11Z",
-   "cache_read_input_tokens": 5000130,
-   "input_tokens": 131,
-   "output_tokens": 64940,
-   "cache_creation_input_tokens": 169474
+   "task": "T1021",
+   "at": "2026-12-19T02:44:54Z",
+   "input_tokens": 78,
+   "cache_creation_input_tokens": 130322,
+   "output_tokens": 52374,
+   "cache_read_input_tokens": 2295277
   },
   "source": "session_reading 2026-12-19T00:30:46Z (week)",
   "by_task": {
@@ -182720,17 +182743,27 @@
    },
    "T1021": {
     "estimated_bytes": 77663,
-    "estimated_tokens": 225556
+    "estimated_tokens": 225556,
+    "usage_counting": "message_id",
+    "input_tokens": 78,
+    "cache_creation_input_tokens": 130322,
+    "output_tokens": 52374,
+    "cache_read_input_tokens": 2295277,
+    "worker_tokens": 2061881,
+    "worker_turns": 29,
+    "reviewer_tokens": 416170,
+    "reviewer_turns": 12,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-18T18:24:37Z",
-    "tokens": 870948
+    "start": "2026-12-19T02:44:54Z",
+    "tokens": 412301
    },
    "week": {
     "start": "2026-12-18T18:24:37Z",
-    "tokens": 870948
+    "tokens": 1283249
    }
   },
   "session_reading": {
@@ -182741,7 +182774,7 @@
    }
   }
  },
- "updated_at": "2026-12-19T02:45:37Z",
+ "updated_at": "2026-12-19T02:45:47Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -182839,7 +182872,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "930ee131602f57bcb064511659014ee5d91f37ca",
+ "runner_sha": "0d30537577e42776ea3e97128c8c3e9192367534",
  "starter": "actions",
  "smoke_runs": [
   {
