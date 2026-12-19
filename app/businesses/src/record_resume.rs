@@ -22,7 +22,9 @@
 //! Nothing from the record is stored or logged (PRIV-001, D-1699).
 
 use askhava_adapters::api::{LicenseRecords, VerifyAdapter};
-use askhava_core::api::{Claimed, HandlerError, NewTask, SettingsError, due_or_running, enqueue};
+use askhava_core::api::{
+    Claimed, Clock, HandlerError, NewTask, SettingsError, due_or_running, enqueue,
+};
 use askhava_licensing::api::{DailyListSettings, next_slot, roc_lists};
 use askhava_messaging::api::{AreaCodes, SendWindow, window};
 use jiff::tz::{TimeZone, offset};
@@ -35,7 +37,7 @@ use sqlx::{Connection, PgConnection, PgPool};
 use crate::identity::{RecordContacts, Step, next_step, send_code_seen};
 use crate::models::{self, BusinessesError, db};
 use crate::signup::{SignupError, resume_on_new_record, waiting_on_record};
-use crate::signup_record::{SignupRecord, signup_record};
+use crate::signup_record::{RecordFound, SignupRecord, signup_record};
 
 /// The `core.task` kind of the daily resume run (BIZ-026).
 pub const RESUME_KIND: &str = "businesses.record_resume";
@@ -189,7 +191,9 @@ pub type ResumeParts<'a, S, V> = (&'a S, &'a V, &'a SecretString);
 
 /// The [`RESUME_ONE_KIND`] handler (BIZ-026, BIZ-002, QH-001, LIC-008): outside 8 a.m. to 8 p.m.
 /// Arizona it re-queues itself for 8 a.m. with no lookup; otherwise one lookup and, on a changed
-/// record contact, the resume and the next code in one transaction (the module doc).
+/// record contact, the resume and the next code in one transaction (the module doc). The time is
+/// read from `clock` again after the lookup, so a lookup that runs past 8 p.m. holds the code too
+/// (Hermes L-2861).
 ///
 /// # Errors
 /// A fixed [`HandlerError`]: the task retries; a resume is kept only with its code sent.
@@ -197,13 +201,13 @@ pub async fn run_resume_one<S: LicenseRecords, V: VerifyAdapter>(
     pool: &PgPool,
     task: &Claimed,
     parts: ResumeParts<'_, S, V>,
-    now: Timestamp,
+    clock: &(impl Clock + ?Sized),
 ) -> Result<(), HandlerError> {
     let business = task.payload.get("business").and_then(|v| v.as_str());
     let business = business.and_then(|v| v.parse::<Uuid>().ok());
     let business = business.ok_or(BAD_PAYLOAD)?;
     let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
-    if let Some(until) = arizona_hold(now) {
+    if let Some(until) = arizona_hold(clock.now()) {
         return hold(&mut conn, business, until).await;
     }
     if !waiting_on_record(&mut conn, business)
@@ -216,8 +220,23 @@ pub async fn run_resume_one<S: LicenseRecords, V: VerifyAdapter>(
     let SignupRecord::Read(found) = read.map_err(|_| FAILED)? else {
         return Ok(());
     };
+    let now = clock.now();
+    if let Some(until) = arizona_hold(now) {
+        return hold(&mut conn, business, until).await;
+    }
+    resume_and_send(&mut conn, business, (&found, (parts.1, parts.2)), now).await
+}
+
+/// The resume on `found`'s new contact and its next code in one transaction, held when the
+/// step's text is outside the record phone's window at `now` (QH-001).
+async fn resume_and_send<V: VerifyAdapter>(
+    conn: &mut PgConnection,
+    business: Uuid,
+    (found, verify): (&RecordFound, (&V, &SecretString)),
+    now: Timestamp,
+) -> Result<(), HandlerError> {
     let mut tx = conn.begin().await.map_err(|_| FAILED)?;
-    let resumed = resume_on_new_record(&mut tx, parts.2, (business, found.seen())).await;
+    let resumed = resume_on_new_record(&mut tx, verify.1, (business, found.seen())).await;
     if !resumed.map_err(|_| FAILED)? {
         return Ok(());
     }
@@ -226,10 +245,9 @@ pub async fn run_resume_one<S: LicenseRecords, V: VerifyAdapter>(
         Gate::Wait => return Ok(()),
         Gate::Hold(until) => {
             drop(tx);
-            return hold(&mut conn, business, until).await;
+            return hold(conn, business, until).await;
         }
     }
-    let verify = (parts.1, parts.2);
     match send_code_seen(&mut tx, verify, business, found.seen(), now).await {
         Ok(_) => tx.commit().await.map_err(|_| FAILED),
         Err(SignupError::Verify) => Err(NOT_SENT),

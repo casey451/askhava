@@ -373,3 +373,69 @@ async fn p05_stale_record_waits_until_next_bucket(pool: PgPool) {
     assert_eq!(calls(&verify).0, before.0 + 1, "a new code went");
     assert!(!fresh(&pool, &b, next).await);
 }
+
+/// SEC-038, D-6255 (Hermes L-0557): a record made before the member's last pass stays stale when
+/// that pass is this session's own, so once its freshness ends the session never reuses the old
+/// record (Sent with no code, or tries on a code Verify already approved); it gets a new code.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn p05_own_later_pass_keeps_an_older_record_stale(pool: PgPool) {
+    let verify = FakeVerify::default();
+    let start = bucket_middle() - SignedDuration::from_secs(60);
+    let (y, x) = principals(&pool, start, false).await;
+    let codes = codes(&verify);
+    let late = start + SignedDuration::from_secs(280);
+    assert_eq!(
+        sent(&pool, &codes, &y, late).await,
+        BusinessStepUpScreen::Sent
+    );
+    pass(&pool, &codes, &x, start + SignedDuration::from_secs(290)).await;
+    let own_pass = start + SignedDuration::from_secs(310);
+    pass(&pool, &codes, &y, own_pass).await;
+    let after = own_pass + SignedDuration::from_secs(301);
+    assert!(!fresh(&pool, &y, after).await);
+    let before = calls(&verify);
+    assert_eq!(
+        sent(&pool, &codes, &y, after).await,
+        BusinessStepUpScreen::Sent
+    );
+    assert_eq!(
+        calls(&verify).0,
+        before.0 + 1,
+        "a new code went, not the old record"
+    );
+}
+
+/// SEC-038, D-5665 (Hermes L-0558): a pass is ordered after every record of the member it can
+/// see, so a record another session made while this check's Verify call ran (its request clock
+/// later than the pass's) is stale: the session waits and reaches no Verify.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn p05_send_racing_another_sessions_pass_is_stale(pool: PgPool) {
+    let verify = FakeVerify::default();
+    let at = bucket_middle();
+    let (a, b) = principals(&pool, at, false).await;
+    let codes = codes(&verify);
+    assert_eq!(
+        sent(&pool, &codes, &b, at).await,
+        BusinessStepUpScreen::Sent
+    );
+    let racing = at + SignedDuration::from_secs(1);
+    assert_eq!(
+        sent(&pool, &codes, &a, racing).await,
+        BusinessStepUpScreen::Sent
+    );
+    assert_eq!(
+        checked(&pool, &codes, (&b, RIGHT), at).await,
+        BusinessStepUpScreen::Done,
+        "B's check began before A's send"
+    );
+    let next = at + SignedDuration::from_secs(2);
+    let before = calls(&verify);
+    assert_eq!(
+        sent(&pool, &codes, &a, next).await,
+        BusinessStepUpScreen::Wait
+    );
+    let wait = checked(&pool, &codes, (&a, RIGHT), next).await;
+    assert_eq!(wait, BusinessStepUpScreen::Wait);
+    assert_eq!(calls(&verify), before, "a stale record reaches no Verify");
+    assert!(fresh(&pool, &b, next).await, "B's pass stands");
+}
