@@ -8,17 +8,21 @@ This folder is reserved for documentation only. No application code or tests are
 | --- | ---: | ---: | ---: | ---: | ---: |
 | VALID | 3 | 105 | 227 | 0 | 335 |
 | ALREADY_FIXED | 9 | 49 | 22 | 0 | 80 |
-| NOT_A_BUG | 0 | 28 | 632 | 9 | 669 |
-| DUPLICATE | 1 | 52 | 135 | 0 | 188 |
-| UNSURE | 5 | 195 | 175 | 0 | 375 |
+| NOT_A_BUG | 0 | 28 | 655 | 9 | 692 |
+| DUPLICATE | 1 | 53 | 135 | 0 | 189 |
+| UNSURE | 5 | 195 | 176 | 0 | 376 |
 
-- Last L-ID checked: L-0981
-- Checkpoint (UTC): 2026-12-19T23:21:03Z
+- Last L-ID checked: L-1199
+- Checkpoint (UTC): 2026-12-19T23:21:52Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-0981
+## Checkpoint through L-1199
 
-1647 logged. Ordinary priorities 1926–1950 compared batch 078 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0854](low/L-0854.md) (UNSURE), [L-0863](low/L-0863.md) (VALID), [L-0864](medium/L-0864.md) (VALID), [L-0923](low/L-0923.md) (VALID), [L-0933](low/L-0933.md) (VALID), [L-0956](low/L-0956.md) (VALID), [L-0960](low/L-0960.md) (VALID), [L-0967](low/L-0967.md) (VALID), [L-0973](low/L-0973.md) (UNSURE). Next ordinary priority 1951, subject to current exclusions.
+1672 logged. Ordinary priorities 1951–1975 compared batch 079 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-1185](low/L-1185.md) (UNSURE). Next ordinary priority 1976, subject to current exclusions.
+
+## Prior checkpoint through L-0981
+
+1647 logged. Ordinary priorities 1926–1950 compared batch 078 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0854](low/L-0854.md) (UNSURE), [L-0863](low/L-0863.md) (VALID), [L-0864](medium/L-0864.md) (VALID), [L-0923](low/L-0923.md) (VALID), [L-0933](low/L-0933.md) (VALID), [L-0956](low/L-0956.md) (VALID), [L-0960](low/L-0960.md) (VALID), [L-0967](low/L-0967.md) (VALID), [L-0973](low/L-0973.md) (UNSURE).
 
 ## Prior checkpoint through L-0833
 
