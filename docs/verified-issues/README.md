@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 1 | 20 | 10 | 0 | 31 |
-| ALREADY_FIXED | 6 | 24 | 0 | 0 | 30 |
-| NOT_A_BUG | 0 | 24 | 29 | 0 | 53 |
+| VALID | 1 | 22 | 10 | 0 | 33 |
+| ALREADY_FIXED | 6 | 25 | 0 | 0 | 31 |
+| NOT_A_BUG | 0 | 24 | 31 | 0 | 55 |
 | DUPLICATE | 0 | 12 | 3 | 0 | 15 |
-| UNSURE | 3 | 16 | 0 | 0 | 19 |
+| UNSURE | 3 | 17 | 0 | 0 | 20 |
 
-- Last L-ID checked: L-0027
-- Checkpoint (UTC): 2026-12-19T20:33:20Z
+- Last L-ID checked: L-0569
+- Checkpoint (UTC): 2026-12-19T20:35:20Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-0027
+## Checkpoint through L-0569
 
-148 logged. Ordinary priorities 326–332 compared batch 014 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0019](low/L-0019.md) (VALID), [L-0027](medium/L-0027.md) (UNSURE). Next ordinary priority 333, subject to current exclusions.
+154 logged. Ordinary priorities 333–338 compared batch 014 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-0057](medium/L-0057.md) (VALID), [L-0157](medium/L-0157.md) (UNSURE), [L-0569](medium/L-0569.md) (VALID). Next ordinary priority 339, subject to current exclusions.
+
+## Prior checkpoint through L-0027
+
+148 logged. Ordinary priorities 326–332 compared batch 014 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0019](low/L-0019.md) (VALID), [L-0027](medium/L-0027.md) (UNSURE).
 
 ## Prior checkpoint through L-2820
 
