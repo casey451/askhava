@@ -9,16 +9,20 @@ This folder is reserved for documentation only. No application code or tests are
 | VALID | 3 | 63 | 30 | 0 | 96 |
 | ALREADY_FIXED | 9 | 49 | 0 | 0 | 58 |
 | NOT_A_BUG | 0 | 28 | 81 | 0 | 109 |
-| DUPLICATE | 1 | 31 | 17 | 0 | 49 |
-| UNSURE | 5 | 179 | 24 | 0 | 208 |
+| DUPLICATE | 1 | 32 | 18 | 0 | 51 |
+| UNSURE | 5 | 184 | 29 | 0 | 218 |
 
-- Last L-ID checked: L-2647
-- Checkpoint (UTC): 2026-12-19T21:25:17Z
+- Last L-ID checked: L-2822
+- Checkpoint (UTC): 2026-12-19T21:25:56Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-2647
+## Checkpoint through L-2822
 
-520 logged. Security priorities 151–175 in batch 007. 21 unconfirmed human referrals. 3 duplicates. 1 already fixed. Reviewed defensive documentation on main `123740d86f20221bd54c848b90c57d7df2f490d2` against the control topics cited by Hermes. No security tests or application tests run. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Next ordinary priority 836, subject to current exclusions.
+532 logged. Security priorities 176–187 in batch 008. 10 unconfirmed human referrals. 2 duplicates. 0 already fixed. Reviewed defensive documentation on main `123740d86f20221bd54c848b90c57d7df2f490d2` against the control topics cited by Hermes. No security tests or application tests run. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. All 551 high and medium candidates reconciled at this checkpoint. 532 logged and 19 reserved by Hermes. Next ordinary priority 836, subject to current exclusions.
+
+## Prior checkpoint through L-2647
+
+520 logged. Security priorities 151–175 in batch 007. 21 unconfirmed human referrals. 3 duplicates. 1 already fixed. Reviewed defensive documentation on main `123740d86f20221bd54c848b90c57d7df2f490d2` against the control topics cited by Hermes. No security tests or application tests run. Board `33ad5d057be92a367f4c0822479003bc6d95b883`.
 
 ## Prior checkpoint through L-2391
 
