@@ -8,15 +8,19 @@ This folder is reserved for documentation only. No application code or tests are
 | --- | ---: | ---: | ---: | ---: | ---: |
 | VALID | 0 | 9 | 7 | 0 | 16 |
 | ALREADY_FIXED | 0 | 12 | 0 | 0 | 12 |
-| NOT_A_BUG | 0 | 19 | 16 | 0 | 35 |
-| DUPLICATE | 0 | 7 | 1 | 0 | 8 |
-| UNSURE | 3 | 10 | 0 | 0 | 13 |
+| NOT_A_BUG | 0 | 20 | 20 | 0 | 40 |
+| DUPLICATE | 0 | 7 | 2 | 0 | 9 |
+| UNSURE | 3 | 11 | 0 | 0 | 14 |
 
-- Last L-ID checked: L-1100
-- Checkpoint (UTC): 2026-12-19T20:13:35Z
+- Last L-ID checked: L-1186
+- Checkpoint (UTC): 2026-12-19T20:15:43Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1100
+## Checkpoint through L-1186
+
+91 logged. Ordinary priorities 269–275 compared batch 011 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1133](medium/L-1133.md) (UNSURE). Next ordinary priority 276, subject to current exclusions.
+
+## Prior checkpoint through L-1100
 
 84 logged. Ordinary priorities 264–268 compared batch 011 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. Next ordinary priority 269, subject to current exclusions.
 
