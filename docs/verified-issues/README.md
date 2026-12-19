@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 101 | 178 | 0 | 282 |
+| VALID | 3 | 101 | 179 | 0 | 283 |
 | ALREADY_FIXED | 9 | 49 | 18 | 0 | 76 |
-| NOT_A_BUG | 0 | 28 | 447 | 9 | 484 |
-| DUPLICATE | 1 | 42 | 95 | 0 | 138 |
-| UNSURE | 5 | 195 | 142 | 0 | 342 |
+| NOT_A_BUG | 0 | 28 | 468 | 9 | 505 |
+| DUPLICATE | 1 | 43 | 96 | 0 | 140 |
+| UNSURE | 5 | 195 | 143 | 0 | 343 |
 
-- Last L-ID checked: L-1153
-- Checkpoint (UTC): 2026-12-19T23:03:08Z
+- Last L-ID checked: L-1351
+- Checkpoint (UTC): 2026-12-19T23:04:03Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1153
+## Checkpoint through L-1351
 
-1322 logged. Ordinary priorities 1601–1625 compared batch 065 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0978](low/L-0978.md) (UNSURE), [L-1050](low/L-1050.md) (UNSURE), [L-1089](medium/L-1089.md) (VALID). Next ordinary priority 1626, subject to current exclusions.
+1347 logged. Ordinary priorities 1626–1650 compared batch 066 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-1221](low/L-1221.md) (UNSURE), [L-1277](low/L-1277.md) (VALID). Next ordinary priority 1651, subject to current exclusions.
+
+## Prior checkpoint through L-1153
+
+1322 logged. Ordinary priorities 1601–1625 compared batch 065 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0978](low/L-0978.md) (UNSURE), [L-1050](low/L-1050.md) (UNSURE), [L-1089](medium/L-1089.md) (VALID).
 
 ## Prior checkpoint through L-0943
 
