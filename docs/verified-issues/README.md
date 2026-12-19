@@ -8,17 +8,21 @@ This folder is reserved for documentation only. No application code or tests are
 | --- | ---: | ---: | ---: | ---: | ---: |
 | VALID | 0 | 2 | 1 | 0 | 3 |
 | ALREADY_FIXED | 0 | 4 | 0 | 0 | 4 |
-| NOT_A_BUG | 0 | 1 | 2 | 0 | 3 |
+| NOT_A_BUG | 0 | 2 | 4 | 0 | 6 |
 | DUPLICATE | 0 | 1 | 0 | 0 | 1 |
-| UNSURE | 3 | 2 | 0 | 0 | 5 |
+| UNSURE | 3 | 4 | 0 | 0 | 7 |
 
-- Last L-ID checked: L-1763
-- Checkpoint (UTC): 2026-12-19T19:53:42Z
+- Last L-ID checked: L-1945
+- Checkpoint (UTC): 2026-12-19T19:57:49Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1763
+## Checkpoint through L-1945
 
-16 logged of 2,950. Five remain unconfirmed, including three security referrals. Next ordinary priority is 201 (L-1778, batch 009), subject to board and log checks. Medium security referrals remain pending from priority 4.
+21 logged. Ordinary priorities 201–205 compared batch 009 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1778](medium/L-1778.md) and [L-1928](medium/L-1928.md) remain unconfirmed. Next ordinary priority 206, subject to current exclusions.
+
+## Prior checkpoint through L-1763
+
+16 logged of 2,950. Five remain unconfirmed, including three security referrals. Medium security referrals remain pending from priority 4.
 
 - [L-1670](medium/L-1670.md) is confirmed at the call eligibility decision. [L-1637](medium/L-1637.md) is unconfirmed.
 - Ordinary priorities 196–200 compared batch 008 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board checked at `6179e86e7540a7ba793dde212e31610fc251d537`. No tests executed.
