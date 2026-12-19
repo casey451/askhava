@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 70 | 53 | 0 | 126 |
-| ALREADY_FIXED | 9 | 49 | 4 | 0 | 62 |
-| NOT_A_BUG | 0 | 28 | 153 | 0 | 181 |
-| DUPLICATE | 1 | 35 | 26 | 0 | 62 |
-| UNSURE | 5 | 188 | 48 | 0 | 241 |
+| VALID | 3 | 73 | 53 | 0 | 129 |
+| ALREADY_FIXED | 9 | 49 | 5 | 0 | 63 |
+| NOT_A_BUG | 0 | 28 | 157 | 0 | 185 |
+| DUPLICATE | 1 | 35 | 27 | 0 | 63 |
+| UNSURE | 5 | 189 | 50 | 0 | 244 |
 
-- Last L-ID checked: L-1205
-- Checkpoint (UTC): 2026-12-19T21:47:18Z
+- Last L-ID checked: L-2282
+- Checkpoint (UTC): 2026-12-19T21:48:53Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1205
+## Checkpoint through L-2282
 
-672 logged. Ordinary priorities 963–975 compared batch 039 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-2912](medium/L-2912.md) (VALID), [L-2944](low/L-2944.md) (UNSURE), [L-0546](low/L-0546.md) (UNSURE). Next ordinary priority 976, subject to current exclusions.
+684 logged. Ordinary priorities 976–987 compared batch 040 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1381](low/L-1381.md) (UNSURE), [L-1611](medium/L-1611.md) (VALID), [L-1746](low/L-1746.md) (UNSURE), [L-2050](medium/L-2050.md) (UNSURE), [L-2214](medium/L-2214.md) (VALID), [L-2282](medium/L-2282.md) (VALID). Next ordinary priority 988, subject to current exclusions.
+
+## Prior checkpoint through L-1205
+
+672 logged. Ordinary priorities 963–975 compared batch 039 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-2912](medium/L-2912.md) (VALID), [L-2944](low/L-2944.md) (UNSURE), [L-0546](low/L-0546.md) (UNSURE).
 
 ## Prior checkpoint through L-2786
 
