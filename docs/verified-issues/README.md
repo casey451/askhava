@@ -6,17 +6,21 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 0 | 2 | 2 | 0 | 4 |
-| ALREADY_FIXED | 0 | 5 | 0 | 0 | 5 |
-| NOT_A_BUG | 0 | 2 | 8 | 0 | 10 |
-| DUPLICATE | 0 | 2 | 0 | 0 | 2 |
-| UNSURE | 3 | 7 | 0 | 0 | 10 |
+| VALID | 0 | 3 | 2 | 0 | 5 |
+| ALREADY_FIXED | 0 | 6 | 0 | 0 | 6 |
+| NOT_A_BUG | 0 | 3 | 8 | 0 | 11 |
+| DUPLICATE | 0 | 3 | 0 | 0 | 3 |
+| UNSURE | 3 | 8 | 0 | 0 | 11 |
 
-- Last L-ID checked: L-2845
-- Checkpoint (UTC): 2026-12-19T20:01:07Z
+- Last L-ID checked: L-1587
+- Checkpoint (UTC): 2026-12-19T20:02:30Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-2845
+## Checkpoint through L-1587
+
+36 logged. Ordinary priorities 216–220 compared batch 009 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1431](medium/L-1431.md) (VALID), [L-1587](medium/L-1587.md) (UNSURE). Next ordinary priority 221, subject to current exclusions.
+
+## Prior checkpoint through L-2845
 
 31 logged. Ordinary priorities 211–215 compared batch 009 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-2723](medium/L-2723.md) (UNSURE), [L-2844](medium/L-2844.md) (UNSURE). Next ordinary priority 216, subject to current exclusions.
 
