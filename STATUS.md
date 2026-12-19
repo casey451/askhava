@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-19T04:25:47Z by runner 930ee131602f (actions).
+Updated 2026-12-19T04:26:05Z by runner 179c60d8355b (actions).
 
-**Building: T1021 in progress since 04:16Z; 896 of 1002 done; week 52% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 04:26Z; 896 of 1002 done; week 52% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 896 of 1002 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T1021 claimed 04:16Z, lease until 07:25Z
+- **Lane:** idle since 04:26Z (no task in progress)
 - **Week:** 52% used, 98.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
 - **Last run:** 04:25Z, 0 min before this update
 - **Keeper:** last ran 04:24Z, next wake 07:18Z
@@ -14,15 +14,19 @@ Updated 2026-12-19T04:25:47Z by runner 930ee131602f (actions).
 ## Needs attention
 - BLOCKED T299: plan gap reported: PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 branch (the cited doc comment moves to 883 because T299's reviewed changes add one line above it; T915's goal text at kit/tasks.json:64573 names :882 too). scripts/validate_tasks.py fails prehandin with only that error. kit/tasks.json is not owned by T299. ai_wiring passed 17/17. Fix: change T915's cite (and goal mention) from :882 to :883.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T299 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
+- BLOCKED T1021: plan gap reported: PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md
+Whitespace inside an attribute slips past rule 6e(i) (`# [ignore]`, `#[ ignore]`, `#[cfg (any())]`, `cfg! (test)`). Section 7 line 80 matches exact strings with no whitespace allowance, so code alone cannot fix it without contradicting the doc. Fix needs a section 7 amendment (match 6d/6e against the line with whitespace removed) plus a decisions entry; the design doc is read-only for T1021 (kit/prompts/T1021.md:40-42). Reviewer confirmed (kit/prompts/T1021.md:35-45,86; docs/reviews/hermes-intake-design.md:77,80).; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1021 --plan-fix D-### --reason "..."` (D-2859)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T1021 (since 2026-12-19T04:26:04Z, no attempt used; a plan change fixes it): outside ownership: docs/reviews/hermes-intake-design.md
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
 - Strict plan check red: 8 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1021 | runner (harness): Hermes intake rule 6 counts only the test  | QUEUED | 1 | 17 min | 02:44Z | Reviewer (head 0d30537577e42776ea3e97128c8c3e9192367534) FINDINGS: whitespace inside an attribute slips past rule 6e(i). |
+| T1021 | runner (harness): Hermes intake rule 6 counts only the test  | BLOCKED | 2 | 9 min | 04:26Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
+| T1021 | runner (harness): Hermes intake rule 6 counts only the test  | QUEUED | 1 | 17 min | 02:44Z |  |
 | T1019 | runner (harness): Hermes intake checks, signer file, switch  | done | 1 | 70 min | 22:41Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 7 | 10 min | 21:18Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 6 | 2 min | 18:24Z |  |
@@ -77,7 +81,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T1021 (lease until 2026-12-19T07:25:09Z)
 
 ## Last usage reading
-- {"task": "T1021", "at": "2026-12-19T02:44:54Z", "input_tokens": 78, "cache_creation_input_tokens": 130322, "output_tokens": 52374, "cache_read_input_tokens": 2295277}
+- {"task": "T1021", "at": "2026-12-19T04:26:04Z", "cache_read_input_tokens": 268220, "output_tokens": 6443, "cache_creation_input_tokens": 53561, "input_tokens": 24}
