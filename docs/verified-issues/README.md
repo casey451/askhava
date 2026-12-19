@@ -8,15 +8,19 @@ This folder is reserved for documentation only. No application code or tests are
 | --- | ---: | ---: | ---: | ---: | ---: |
 | VALID | 0 | 9 | 7 | 0 | 16 |
 | ALREADY_FIXED | 0 | 12 | 0 | 0 | 12 |
-| NOT_A_BUG | 0 | 20 | 20 | 0 | 40 |
+| NOT_A_BUG | 0 | 21 | 22 | 0 | 43 |
 | DUPLICATE | 0 | 7 | 2 | 0 | 9 |
-| UNSURE | 3 | 11 | 0 | 0 | 14 |
+| UNSURE | 3 | 12 | 0 | 0 | 15 |
 
-- Last L-ID checked: L-1186
-- Checkpoint (UTC): 2026-12-19T20:15:43Z
+- Last L-ID checked: L-1483
+- Checkpoint (UTC): 2026-12-19T20:17:12Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1186
+## Checkpoint through L-1483
+
+95 logged. Ordinary priorities 276–279 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1289](medium/L-1289.md) (UNSURE). Next ordinary priority 280, subject to current exclusions.
+
+## Prior checkpoint through L-1186
 
 91 logged. Ordinary priorities 269–275 compared batch 011 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1133](medium/L-1133.md) (UNSURE). Next ordinary priority 276, subject to current exclusions.
 
