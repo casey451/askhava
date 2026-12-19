@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 104 | 217 | 0 | 324 |
+| VALID | 3 | 104 | 221 | 0 | 328 |
 | ALREADY_FIXED | 9 | 49 | 22 | 0 | 80 |
-| NOT_A_BUG | 0 | 28 | 606 | 9 | 643 |
-| DUPLICATE | 1 | 50 | 127 | 0 | 178 |
-| UNSURE | 5 | 195 | 172 | 0 | 372 |
+| NOT_A_BUG | 0 | 28 | 620 | 9 | 657 |
+| DUPLICATE | 1 | 50 | 133 | 0 | 184 |
+| UNSURE | 5 | 195 | 173 | 0 | 373 |
 
-- Last L-ID checked: L-0632
-- Checkpoint (UTC): 2026-12-19T23:17:12Z
+- Last L-ID checked: L-0833
+- Checkpoint (UTC): 2026-12-19T23:18:34Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-0632
+## Checkpoint through L-0833
 
-1597 logged. Ordinary priorities 1876–1900 compared batch 076 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0414](low/L-0414.md) (VALID), [L-0415](low/L-0415.md) (VALID), [L-0533](low/L-0533.md) (VALID), [L-0590](low/L-0590.md) (VALID). Next ordinary priority 1901, subject to current exclusions.
+1622 logged. Ordinary priorities 1901–1925 compared batch 077 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0662](low/L-0662.md) (VALID), [L-0663](low/L-0663.md) (VALID), [L-0697](low/L-0697.md) (UNSURE), [L-0789](low/L-0789.md) (VALID), [L-0828](low/L-0828.md) (VALID). Next ordinary priority 1926, subject to current exclusions.
+
+## Prior checkpoint through L-0632
+
+1597 logged. Ordinary priorities 1876–1900 compared batch 076 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0414](low/L-0414.md) (VALID), [L-0415](low/L-0415.md) (VALID), [L-0533](low/L-0533.md) (VALID), [L-0590](low/L-0590.md) (VALID).
 
 ## Prior checkpoint through L-0409
 
