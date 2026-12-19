@@ -6,17 +6,21 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 0 | 9 | 7 | 0 | 16 |
+| VALID | 0 | 10 | 7 | 0 | 17 |
 | ALREADY_FIXED | 0 | 12 | 0 | 0 | 12 |
 | NOT_A_BUG | 0 | 21 | 22 | 0 | 43 |
 | DUPLICATE | 0 | 7 | 2 | 0 | 9 |
-| UNSURE | 3 | 12 | 0 | 0 | 15 |
+| UNSURE | 3 | 14 | 0 | 0 | 17 |
 
-- Last L-ID checked: L-1483
-- Checkpoint (UTC): 2026-12-19T20:17:12Z
+- Last L-ID checked: L-1580
+- Checkpoint (UTC): 2026-12-19T20:18:50Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1483
+## Checkpoint through L-1580
+
+98 logged. Ordinary priorities 280–282 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1510](medium/L-1510.md) (UNSURE), [L-1557](medium/L-1557.md) (UNSURE), [L-1580](medium/L-1580.md) (VALID). Next ordinary priority 283, subject to current exclusions.
+
+## Prior checkpoint through L-1483
 
 95 logged. Ordinary priorities 276–279 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1289](medium/L-1289.md) (UNSURE). Next ordinary priority 280, subject to current exclusions.
 
