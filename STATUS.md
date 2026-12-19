@@ -1,17 +1,48 @@
 # Ask Hava build status
 
-Updated 2026-12-19T22:45:10Z by runner 771e3b70c0bf (actions).
+Updated 2026-12-19T22:45:20Z by runner 771e3b70c0bf (actions).
 
-**Building: T299 in progress since 19:32Z; 896 of 1002 done; week 59% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 22:42Z; 896 of 1002 done; week 59% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 896 of 1002 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T299 claimed 19:32Z, lease until 01:40Z
+- **Lane:** idle since 22:42Z (no task in progress)
 - **Week:** 59% used, 82.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
 - **Last run:** 22:44Z, 1 min before this update
 - **Keeper:** last ran 22:43Z, next wake 01:43Z
 
 ## Needs attention
+- BLOCKED T299: runner smoke red on 771e3b70c0bf (bash scripts/smoke.sh, D-3530):
+test td_sec_14_other_kinds_state_forbidden ... ok
+test td_sec_14_other_kinds_foreign_unknown_and_expired ... ok
+test td_sec_14_own_pick_state_forbids_the_step ... ok
+test td_sec_14_photo_link_expired_and_another_persons ... ok
+test td_sec_14_payment_method_cells ... ok
+test td_sec_14_pick_urls_other_unknown_malformed ... ok
+test td_sec_14_quote_link_unknown_and_log_redaction ... ok
+test td_sec_14_press_is_a_nonce_not_a_capability ... ok
+test td_sec_14_quote_pick_fields_and_state_forbidden ... ok
+test td_sec_14_quote_pick_forged_package ... ok
+test td_sec_14_signin_used_and_unknown_token ... ok
+test td_sec_14_update_links_foreign_unknown_used_and_expired ... ok
+
+failures:
+
+---- sec_033_planted_sentinels_appear_only_on_their_one_page stdout ----
+
+thread 'sec_033_planted_sentinels_appear_only_on_their_one_page' (513683) panicked at tests/integration/tests/browser_tamper.rs:2982:9:
+assertion `left == right` failed: sentinel leaked
+  left: ["log@418945"]
+ right: []
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    sec_033_planted_sentinels_appear_only_on_their_one_page
+
+test result: FAILED. 69 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.53s
+
+error: test failed, to rerun pass `-p askhava-integration --test browser_tamper`
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
@@ -21,6 +52,7 @@ Updated 2026-12-19T22:45:10Z by runner 771e3b70c0bf (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T299 | server and intake: the AI client built once per process and  | BLOCKED | 8 | 3 h 10 min | 22:42Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | BLOCKED | 2 | 9 min | 04:26Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | QUEUED | 1 | 17 min | 02:44Z |  |
 
@@ -73,7 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T299 (lease until 2026-12-20T01:40:45Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T1021", "at": "2026-12-19T04:26:04Z", "cache_read_input_tokens": 268220, "output_tokens": 6443, "cache_creation_input_tokens": 53561, "input_tokens": 24}
+- {"task": "T299", "at": "2026-12-19T22:42:45Z", "input_tokens": 248, "output_tokens": 44117, "cache_read_input_tokens": 5758639, "cache_creation_input_tokens": 332127}
