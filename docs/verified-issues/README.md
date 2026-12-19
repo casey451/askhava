@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 74 | 81 | 0 | 158 |
+| VALID | 3 | 80 | 81 | 0 | 164 |
 | ALREADY_FIXED | 9 | 49 | 8 | 0 | 66 |
 | NOT_A_BUG | 0 | 28 | 254 | 0 | 282 |
 | DUPLICATE | 1 | 35 | 45 | 0 | 81 |
-| UNSURE | 5 | 190 | 74 | 0 | 269 |
+| UNSURE | 5 | 191 | 74 | 0 | 270 |
 
-- Last L-ID checked: L-1582
-- Checkpoint (UTC): 2026-12-19T22:11:58Z
+- Last L-ID checked: L-1615
+- Checkpoint (UTC): 2026-12-19T22:14:17Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1582
+## Checkpoint through L-1615
 
-856 logged. Ordinary priorities 1151–1159 compared batch 047 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1560](low/L-1560.md) (UNSURE), [L-1561](low/L-1561.md) (UNSURE), [L-1581](low/L-1581.md) (UNSURE). Next ordinary priority 1160, subject to current exclusions.
+863 logged. Ordinary priorities 1160–1166 compared batch 047 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1592](medium/L-1592.md) (VALID), [L-1593](medium/L-1593.md) (VALID), [L-1594](medium/L-1594.md) (VALID), [L-1595](medium/L-1595.md) (UNSURE), [L-1600](medium/L-1600.md) (VALID), [L-1604](medium/L-1604.md) (VALID), [L-1615](medium/L-1615.md) (VALID). Next ordinary priority 1167, subject to current exclusions.
+
+## Prior checkpoint through L-1582
+
+856 logged. Ordinary priorities 1151–1159 compared batch 047 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1560](low/L-1560.md) (UNSURE), [L-1561](low/L-1561.md) (UNSURE), [L-1581](low/L-1581.md) (UNSURE).
 
 ## Prior checkpoint through L-1505
 
