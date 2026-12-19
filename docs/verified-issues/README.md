@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 98 | 173 | 0 | 274 |
+| VALID | 3 | 100 | 177 | 0 | 280 |
 | ALREADY_FIXED | 9 | 49 | 17 | 0 | 75 |
-| NOT_A_BUG | 0 | 28 | 397 | 9 | 434 |
-| DUPLICATE | 1 | 41 | 87 | 0 | 129 |
+| NOT_A_BUG | 0 | 28 | 414 | 9 | 451 |
+| DUPLICATE | 1 | 41 | 89 | 0 | 131 |
 | UNSURE | 5 | 195 | 135 | 0 | 335 |
 
-- Last L-ID checked: L-0629
-- Checkpoint (UTC): 2026-12-19T22:59:17Z
+- Last L-ID checked: L-0770
+- Checkpoint (UTC): 2026-12-19T23:00:39Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-0629
+## Checkpoint through L-0770
 
-1247 logged. Ordinary priorities 1526–1550 compared batch 062 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0388](low/L-0388.md) (UNSURE), [L-0394](low/L-0394.md) (UNSURE), [L-0433](low/L-0433.md) (UNSURE), [L-0436](low/L-0436.md) (UNSURE), [L-0491](low/L-0491.md) (UNSURE), [L-0547](low/L-0547.md) (UNSURE), [L-0553](low/L-0553.md) (VALID), [L-0578](low/L-0578.md) (UNSURE), [L-0581](low/L-0581.md) (UNSURE), [L-0620](low/L-0620.md) (VALID), [L-0629](low/L-0629.md) (UNSURE). Next ordinary priority 1551, subject to current exclusions.
+1272 logged. Ordinary priorities 1551–1575 compared batch 063 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0656](low/L-0656.md) (VALID), [L-0674](medium/L-0674.md) (VALID), [L-0680](low/L-0680.md) (VALID), [L-0681](low/L-0681.md) (VALID), [L-0709](low/L-0709.md) (VALID), [L-0739](medium/L-0739.md) (VALID). Next ordinary priority 1576, subject to current exclusions.
+
+## Prior checkpoint through L-0629
+
+1247 logged. Ordinary priorities 1526–1550 compared batch 062 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0388](low/L-0388.md) (UNSURE), [L-0394](low/L-0394.md) (UNSURE), [L-0433](low/L-0433.md) (UNSURE), [L-0436](low/L-0436.md) (UNSURE), [L-0491](low/L-0491.md) (UNSURE), [L-0547](low/L-0547.md) (UNSURE), [L-0553](low/L-0553.md) (VALID), [L-0578](low/L-0578.md) (UNSURE), [L-0581](low/L-0581.md) (UNSURE), [L-0620](low/L-0620.md) (VALID), [L-0629](low/L-0629.md) (UNSURE).
 
 ## Prior checkpoint through L-0313
 
