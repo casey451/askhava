@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 1 | 26 | 10 | 0 | 37 |
-| ALREADY_FIXED | 6 | 27 | 0 | 0 | 33 |
+| VALID | 1 | 28 | 11 | 0 | 40 |
+| ALREADY_FIXED | 6 | 30 | 0 | 0 | 36 |
 | NOT_A_BUG | 0 | 28 | 33 | 0 | 61 |
-| DUPLICATE | 0 | 14 | 4 | 0 | 18 |
-| UNSURE | 3 | 20 | 0 | 0 | 23 |
+| DUPLICATE | 0 | 14 | 5 | 0 | 19 |
+| UNSURE | 3 | 21 | 1 | 0 | 25 |
 
-- Last L-ID checked: L-1869
-- Checkpoint (UTC): 2026-12-19T20:41:23Z
+- Last L-ID checked: L-2837
+- Checkpoint (UTC): 2026-12-19T20:43:21Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1869
+## Checkpoint through L-2837
 
-172 logged. Ordinary priorities 351–356 compared batch 015 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `cdda6e001a2c120c5b2d0966be75e5f6400d31f8`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1787](medium/L-1787.md) (UNSURE), [L-1823](medium/L-1823.md) (VALID), [L-1865](medium/L-1865.md) (VALID), [L-1869](medium/L-1869.md) (VALID). Next ordinary priority 357, subject to current exclusions.
+181 logged. Ordinary priorities 357–365 compared batch 015 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `cdda6e001a2c120c5b2d0966be75e5f6400d31f8`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-2227](medium/L-2227.md) (VALID), [L-2419](low/L-2419.md) (UNSURE), [L-2425](medium/L-2425.md) (VALID), [L-2736](low/L-2736.md) (VALID), [L-2832](medium/L-2832.md) (UNSURE). Next ordinary priority 366, subject to current exclusions.
+
+## Prior checkpoint through L-1869
+
+172 logged. Ordinary priorities 351–356 compared batch 015 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `cdda6e001a2c120c5b2d0966be75e5f6400d31f8`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1787](medium/L-1787.md) (UNSURE), [L-1823](medium/L-1823.md) (VALID), [L-1865](medium/L-1865.md) (VALID), [L-1869](medium/L-1869.md) (VALID).
 
 ## Prior checkpoint through L-1625
 
