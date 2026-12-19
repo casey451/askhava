@@ -171370,12 +171370,12 @@
    "deps": [
     "T1019"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "hermes-intake-test-region",
    "type": "harness",
    "stage": "checkpoint",
-   "attempt_started_at": "2026-12-19T02:27:34Z",
+   "attempt_started_at": "2026-12-19T04:16:33Z",
    "decision_ids": [
     7441,
     7442,
@@ -171383,33 +171383,7 @@
     7444,
     7445
    ],
-   "progress": [
-    {
-     "at": "2026-12-19T02:30:43Z",
-     "attempt": 1,
-     "note": "read; done: read prompt, design s7, intake code and tests; next: implement rules 6a-6e and tier lines; tests: not run; turns: 8"
-    },
-    {
-     "at": "2026-12-19T02:34:49Z",
-     "attempt": 1,
-     "note": "implement; done: rules 6a-6e, tier lines, prompt check, tests; next: decision entry, checks, commit; tests: 115 pass intake; turns: 22"
-    },
-    {
-     "at": "2026-12-19T02:37:42Z",
-     "attempt": 1,
-     "note": "hand-in; done: committed 0d30537577, prehandin and --ally green; next: report; tests: 328 pass; turns: 30"
-    },
-    {
-     "at": "2026-12-19T02:38:51Z",
-     "attempt": 1,
-     "note": "worker returned; done: T1021 committed; next: suites then review; tests: worker reports pass; turns: 1"
-    },
-    {
-     "at": "2026-12-19T02:43:27Z",
-     "attempt": 1,
-     "note": "T1021 review: writing report"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer (head 0d30537577e42776ea3e97128c8c3e9192367534) FINDINGS: whitespace inside an attribute slips past rule 6e(i). Added lines such as `# [ignore]`, `#[ ignore]`, `#[cfg (any())]` or `cfg! (test)` inside an existing test module return None from rule_tests and are accepted; only `#[ignore]` exact is refused. Code matches docs/reviews/hermes-intake-design.md section 7 as written, so this is a plan gap: the fix is a section 7 amendment plus a docs/decisions.md entry (match rules 6d and 6e against the line with all whitespace removed, e.g. re.sub(r\"\\s+\", \"\", line), with a test per form; optionally refuse added `#[rustfmt::skip`). Everything else in rules 6a-6e, main_diff, tier lines and handoff_prompt checked correct; 112 intake tests pass.",
    "history": [
     {
@@ -171436,7 +171410,8 @@
      },
      "wip_skipped": "0d30537577e4 changes a protected or locked path: runner/hermes_intake.py"
     }
-   ]
+   ],
+   "lane": "2"
   }
  ],
  "owner_waits": [],
@@ -171483,7 +171458,7 @@
    "output_tokens": 52374,
    "cache_read_input_tokens": 2295277
   },
-  "source": "session_reading 2026-12-19T00:30:46Z (week)",
+  "source": "session_reading 2026-12-19T02:55:18Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -182774,7 +182749,7 @@
    }
   }
  },
- "updated_at": "2026-12-19T03:22:55Z",
+ "updated_at": "2026-12-19T04:22:42Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -182872,17 +182847,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "179c60d8355b36067be48cc163a36f167b590782",
- "starter": "manual",
+ "runner_sha": "930ee131602f57bcb064511659014ee5d91f37ca",
+ "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "9decae0b699a0520b35befb6528eb05cb7eb27e8",
-   "ok": false,
-   "at": "2026-12-15T23:39:24Z",
-   "why": "start routine (pre-session)",
-   "seconds": 2100,
-   "timed_out": true
-  },
   {
    "sha": "aa1607d832fd5bac16ad932f5bb91db3430772e9",
    "ok": true,
@@ -183028,24 +182995,31 @@
    "why": "start routine (pre-session)",
    "seconds": 3000,
    "timed_out": true
+  },
+  {
+   "sha": "179c60d8355b36067be48cc163a36f167b590782",
+   "ok": true,
+   "at": "2026-12-19T04:16:33Z",
+   "why": "start routine (background)",
+   "seconds": 2185
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T1021 estimated 226k tokens (calibrated); week has 110.0M left (no five-hour budget, D-3056) (session_reading 2026-12-19T00:30:46Z (week)); claimed",
-  "at": "2026-12-19T02:27:34Z",
+  "last": "T1021 estimated 226k tokens (calibrated); week has 98.0M left (no five-hour budget, D-3056) (session_reading 2026-12-19T02:55:18Z (week)); claimed",
+  "at": "2026-12-19T04:16:33Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 84000000,
+    "used": 96000000,
     "budget": 194000000,
-    "left": 110000000,
+    "left": 98000000,
     "resets_at": "2026-12-24T17:00:00Z"
    }
   },
   "remaining_estimate": 398607429,
-  "projected_finish": "2027-01-02T11:38:43Z"
+  "projected_finish": "2027-01-02T13:27:42Z"
  },
  "main_red_history": [
   {
