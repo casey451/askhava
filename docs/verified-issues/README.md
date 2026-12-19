@@ -6,15 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 0 | 0 | 0 | 0 | 0 |
-| ALREADY_FIXED | 0 | 1 | 0 | 0 | 1 |
-| NOT_A_BUG | 0 | 1 | 0 | 0 | 1 |
-| DUPLICATE | 0 | 0 | 0 | 0 | 0 |
-| UNSURE | 0 | 1 | 0 | 0 | 1 |
+| VALID | 0 | 1 | 1 | 0 | 2 |
+| ALREADY_FIXED | 0 | 2 | 0 | 0 | 2 |
+| NOT_A_BUG | 0 | 1 | 1 | 0 | 2 |
+| DUPLICATE | 0 | 1 | 0 | 0 | 1 |
+| UNSURE | 3 | 1 | 0 | 0 | 4 |
 
-- Last L-ID checked: L-0651
-- Last completed batch push: 2026-12-19T19:40:14.976Z (checkpoint time, UTC)
-- Status: first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
+- Last L-ID checked: L-1429
+- Checkpoint (UTC): 2026-12-19T19:51:45Z
+- Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
+
+## Checkpoint through L-1429
+
+11 logged of 2,950, including three unconfirmed high-impact referrals. Ordinary review resumes at priority 196 (L-1477), subject to a fresh board check. Medium security referrals remain pending from priority 4.
+
+- [L-0711](medium/L-0711.md) and [L-1395](low/L-1395.md) are confirmed within their stated scope.
+- [L-1847](high/L-1847.md), [L-1507](high/L-1507.md) and [L-2781](high/L-2781.md) require human security review. Referral records alone do not establish a defect.
+- Ordinary priorities 191–195 compared batch 008 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Source references in these reports use that main revision. Board checked at `6179e86e7540a7ba793dde212e31610fc251d537`. No tests executed.
 
 ## Fix-ready report template
 
