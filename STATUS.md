@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-19T22:46:30Z by runner 771e3b70c0bf (actions).
+Updated 2026-12-19T22:47:48Z by runner c350a31dd0db (actions).
 
 **Idle since 22:42Z; 896 of 1002 done; week 59% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-19T22:46:30Z by runner 771e3b70c0bf (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 22:42Z (no task in progress)
 - **Week:** 59% used, 82.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:46Z, 0 min before this update
-- **Keeper:** last ran 22:43Z, next wake 01:43Z
+- **Last run:** 22:47Z, 0 min before this update
+- **Keeper:** last ran 22:47Z, next wake 23:07Z
 
 ## Needs attention
 - BLOCKED T299: runner smoke red on 771e3b70c0bf (bash scripts/smoke.sh, D-3530):
