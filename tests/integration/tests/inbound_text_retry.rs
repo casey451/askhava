@@ -15,7 +15,9 @@ use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{TwilioConfig, TwilioMessageReader};
+use askhava_adapters::api::{
+    AdapterError, MessageBody, SmsBodyRead, TwilioConfig, TwilioMessageReader,
+};
 use askhava_core::api::{
     Clock, Environment, Lease, ManualClock, Registry, Settings, WorkerId, claim,
 };
@@ -115,7 +117,12 @@ async fn stand_in_call(port: u16, head: &str, body: &str) -> serde_json::Value {
 
 /// She texts `words` to the stand-in; the webhook fields Twilio would post.
 async fn sms(port: u16, words: &str) -> Vec<(String, String)> {
-    let body = json!({ "from": HER, "to": ASK_HAVA, "body": words }).to_string();
+    sms_from(port, HER, words).await
+}
+
+/// `from` texts `words` to the stand-in; the webhook fields Twilio would post.
+async fn sms_from(port: u16, from: &str, words: &str) -> Vec<(String, String)> {
+    let body = json!({ "from": from, "to": ASK_HAVA, "body": words }).to_string();
     let parsed = stand_in_call(port, "POST /_stand_in/twilio/inbound", &body).await;
     let names = ["MessageSid", "From", "To", "Body", "OptOutType"];
     names
@@ -160,8 +167,31 @@ fn hooks(pool: &PgPool, clock: &Arc<ManualClock>, seal: u8) -> Arc<Webhooks> {
     })
 }
 
+/// The stand-in reader; each `From` read moves the worker's clock on by `slow` (a slow read).
+struct SlowReader {
+    inner: TwilioMessageReader,
+    clock: Arc<ManualClock>,
+    slow: SignedDuration,
+}
+
+impl SmsBodyRead for SlowReader {
+    async fn fetch_message_body(&self, sid: &str) -> Result<MessageBody, AdapterError> {
+        self.inner.fetch_message_body(sid).await
+    }
+
+    async fn fetch_message_from(&self, sid: &str) -> Result<Option<String>, AdapterError> {
+        self.clock.advance(self.slow);
+        self.inner.fetch_message_from(sid).await
+    }
+}
+
 /// The worker's registry with the retry handler over the stand-in, its vault sealed with `seal`.
 fn worker(port: u16, clock: &Arc<ManualClock>, seal: u8) -> Registry {
+    slow_worker(port, clock, seal, SignedDuration::ZERO)
+}
+
+/// As [`worker`], each `From` read taking `slow`.
+fn slow_worker(port: u16, clock: &Arc<ManualClock>, seal: u8, slow: SignedDuration) -> Registry {
     let base = format!("http://127.0.0.1:{port}/twilio");
     let pairs: Vec<(String, String)> = [
         ("ASKHAVA_APP_ENV", "ci"),
@@ -185,7 +215,13 @@ fn worker(port: u16, clock: &Arc<ManualClock>, seal: u8) -> Registry {
     .collect();
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");
     let config = TwilioConfig::from_settings(&settings, pairs).expect("twilio config");
-    let reader = TwilioMessageReader::new(&config).expect("reader");
+    let inner = TwilioMessageReader::new(&config).expect("reader");
+    let clock_of_reads = Arc::clone(clock);
+    let reader = SlowReader {
+        inner,
+        clock: clock_of_reads,
+        slow,
+    };
     let keys = RetryKeys {
         id_secret: secret(),
         vault: vault(seal),
@@ -790,6 +826,35 @@ async fn td_txt_35_an_emergency_retried_at_night_runs_every_step(pool: PgPool) {
     let tasks = retries(&pool).await;
     assert!(
         tasks.iter().all(|t| t.3 && !t.0.ends_with(":held")),
+        "{tasks:?}"
+    );
+}
+
+/// QH-001, TXT-020 (Hermes L-0139): the retry reads the time again after its newer-row reads, so
+/// a retry whose reads run past 8 p.m. Arizona queues nothing and is held for 8 a.m.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_txt_35_a_retry_whose_reads_cross_8_p_m_waits_for_8_a_m(pool: PgPool) {
+    let (server, clock) = (stand_in(), clock_at("2026-11-13T02:54:50Z"));
+    let route = hooks(&pool, &clock, SEAL);
+    let sid = deliver_unreadable_sender(&route, server.1, "my tap drips").await;
+    let id = inbox(&pool, &sid).await;
+    clock.advance(SignedDuration::from_mins(1));
+    let other = sms_from(server.1, "+19285550182", "my fence leans").await;
+    assert_eq!(post(&route, &other).await, StatusCode::OK);
+    let before = outbox_rows(&pool).await;
+    clock.set("2026-11-13T02:59:50Z".parse().expect("19:59:50 Arizona"));
+    let slow = SignedDuration::from_secs(20);
+    run_due(&pool, &slow_worker(server.1, &clock, SEAL, slow), &clock).await;
+    assert_eq!(
+        outbox_rows(&pool).await,
+        before,
+        "nothing queued past 8 p.m."
+    );
+    let eight: Timestamp = "2026-11-13T15:00:00Z".parse().expect("08:00 Arizona");
+    let held = format!("{RETRY_KIND}:{id}:held");
+    let tasks = retries(&pool).await;
+    assert!(
+        tasks.iter().any(|t| t.0 == held && t.2 == eight && !t.3),
         "{tasks:?}"
     );
 }
