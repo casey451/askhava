@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 101 | 179 | 0 | 283 |
+| VALID | 3 | 102 | 183 | 0 | 288 |
 | ALREADY_FIXED | 9 | 49 | 18 | 0 | 76 |
-| NOT_A_BUG | 0 | 28 | 468 | 9 | 505 |
-| DUPLICATE | 1 | 43 | 96 | 0 | 140 |
-| UNSURE | 5 | 195 | 143 | 0 | 343 |
+| NOT_A_BUG | 0 | 28 | 482 | 9 | 519 |
+| DUPLICATE | 1 | 45 | 97 | 0 | 143 |
+| UNSURE | 5 | 195 | 146 | 0 | 346 |
 
-- Last L-ID checked: L-1351
-- Checkpoint (UTC): 2026-12-19T23:04:03Z
+- Last L-ID checked: L-1552
+- Checkpoint (UTC): 2026-12-19T23:05:34Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1351
+## Checkpoint through L-1552
 
-1347 logged. Ordinary priorities 1626–1650 compared batch 066 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-1221](low/L-1221.md) (UNSURE), [L-1277](low/L-1277.md) (VALID). Next ordinary priority 1651, subject to current exclusions.
+1372 logged. Ordinary priorities 1651–1675 compared batch 067 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-1387](low/L-1387.md) (UNSURE), [L-1436](low/L-1436.md) (VALID), [L-1469](low/L-1469.md) (VALID), [L-1472](medium/L-1472.md) (VALID), [L-1495](low/L-1495.md) (VALID), [L-1508](low/L-1508.md) (UNSURE), [L-1532](low/L-1532.md) (UNSURE), [L-1540](low/L-1540.md) (VALID). Next ordinary priority 1676, subject to current exclusions.
+
+## Prior checkpoint through L-1351
+
+1347 logged. Ordinary priorities 1626–1650 compared batch 066 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-1221](low/L-1221.md) (UNSURE), [L-1277](low/L-1277.md) (VALID).
 
 ## Prior checkpoint through L-1153
 
