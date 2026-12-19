@@ -1514,12 +1514,12 @@ fn register_record_resume(
     });
     let clock = Arc::clone(clock);
     registry.register(RESUME_ONE_KIND, move |pool, task| {
-        let (parts, now) = (Arc::clone(&parts), clock.now());
+        let (parts, clock) = (Arc::clone(&parts), Arc::clone(&clock));
         async move {
             let Some(((source, verify), secret)) = parts.as_ref() else {
                 return Ok(());
             };
-            run_resume_one(&pool, &task, (source, verify, secret), now).await
+            run_resume_one(&pool, &task, (source, verify, secret), &*clock).await
         }
     });
     Ok(())
