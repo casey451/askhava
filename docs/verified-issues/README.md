@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 69 | 53 | 0 | 125 |
+| VALID | 3 | 70 | 53 | 0 | 126 |
 | ALREADY_FIXED | 9 | 49 | 4 | 0 | 62 |
-| NOT_A_BUG | 0 | 28 | 143 | 0 | 171 |
+| NOT_A_BUG | 0 | 28 | 153 | 0 | 181 |
 | DUPLICATE | 1 | 35 | 26 | 0 | 62 |
-| UNSURE | 5 | 188 | 46 | 0 | 239 |
+| UNSURE | 5 | 188 | 48 | 0 | 241 |
 
-- Last L-ID checked: L-2786
-- Checkpoint (UTC): 2026-12-19T21:45:42Z
+- Last L-ID checked: L-1205
+- Checkpoint (UTC): 2026-12-19T21:47:18Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-2786
+## Checkpoint through L-1205
 
-659 logged. Ordinary priorities 951–962 compared batch 039 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-2366](low/L-2366.md) (VALID), [L-2706](medium/L-2706.md) (UNSURE), [L-2774](low/L-2774.md) (VALID). Next ordinary priority 963, subject to current exclusions.
+672 logged. Ordinary priorities 963–975 compared batch 039 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-2912](medium/L-2912.md) (VALID), [L-2944](low/L-2944.md) (UNSURE), [L-0546](low/L-0546.md) (UNSURE). Next ordinary priority 976, subject to current exclusions.
+
+## Prior checkpoint through L-2786
+
+659 logged. Ordinary priorities 951–962 compared batch 039 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-2366](low/L-2366.md) (VALID), [L-2706](medium/L-2706.md) (UNSURE), [L-2774](low/L-2774.md) (VALID).
 
 ## Prior checkpoint through L-2361
 
