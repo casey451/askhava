@@ -6,17 +6,21 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 1 | 12 | 7 | 0 | 20 |
+| VALID | 1 | 13 | 7 | 0 | 21 |
 | ALREADY_FIXED | 4 | 15 | 0 | 0 | 19 |
-| NOT_A_BUG | 0 | 21 | 23 | 0 | 44 |
+| NOT_A_BUG | 0 | 21 | 24 | 0 | 45 |
 | DUPLICATE | 0 | 8 | 2 | 0 | 10 |
 | UNSURE | 3 | 14 | 0 | 0 | 17 |
 
-- Last L-ID checked: L-1677
-- Checkpoint (UTC): 2026-12-19T20:21:42Z
+- Last L-ID checked: L-1712
+- Checkpoint (UTC): 2026-12-19T20:22:46Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1677
+## Checkpoint through L-1712
+
+112 logged. Ordinary priorities 295–296 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1712](medium/L-1712.md) (VALID). Next ordinary priority 297, subject to current exclusions.
+
+## Prior checkpoint through L-1677
 
 110 logged. Ordinary priorities 286–294 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1672](medium/L-1672.md) (VALID), [L-1673](high/L-1673.md) (VALID). Next ordinary priority 295, subject to current exclusions.
 
