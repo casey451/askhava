@@ -9,10 +9,11 @@
 //! field below (D-493).
 
 use std::collections::{BTreeSet, HashMap};
-use std::net::{Ipv4Addr, Ipv6Addr};
 
 use secrecy::{ExposeSecret, SecretString};
 use thiserror::Error;
+
+use crate::web_host::web_host;
 
 const PREFIX: &str = "ASKHAVA_";
 const APP_ENV: &str = "ASKHAVA_APP_ENV";
@@ -870,14 +871,14 @@ impl Settings {
 
 /// Checks a vendor base URL for its environment (SEC-002, SEC-032; TD-SEC-13):
 /// live accepts only `https://` to a non-local host; elsewhere `http://`,
-/// `https://` and a `file://` stand-in directory are allowed (D-493). The host
-/// is read after any `user:pass@`, lower-cased, and an IPv4 or bracketed IPv6
-/// loopback or unspecified address counts as local (D-690).
+/// `https://` and a `file://` stand-in directory are allowed (D-493). In live the
+/// host is read as the HTTP client's WHATWG parser reads it (`web_host`), so a
+/// local host in any spelling counts as local (D-690, Hermes L-2649).
 ///
 /// # Errors
 ///
 /// [`SettingsError::StandInInLive`] for a stand-in or local URL in live, and
-/// [`SettingsError::Invalid`] for any other scheme.
+/// [`SettingsError::Invalid`] for any other scheme or, in live, a host no client reads.
 pub fn check_base_url(
     environment: Environment,
     key: &'static str,
@@ -887,7 +888,11 @@ pub fn check_base_url(
     if !matches!(scheme, "https" | "http" | "file") {
         return Err(SettingsError::Invalid(key));
     }
-    if environment == Environment::Live && (scheme != "https" || is_local_host(&url_host(rest))) {
+    if environment != Environment::Live {
+        return Ok(());
+    }
+    let host = web_host(rest).ok_or(SettingsError::Invalid(key))?;
+    if scheme != "https" || host.is_local() {
         return Err(SettingsError::StandInInLive(key));
     }
     Ok(())
@@ -905,25 +910,6 @@ fn url_host(rest: &str) -> String {
         None => host_port.split(':').next().unwrap_or_default(),
     };
     host.trim_end_matches('.').to_ascii_lowercase()
-}
-
-/// Whether a host is where a stand-in runs (SEC-032): `localhost` or a
-/// subdomain of it, any `127.` address, or a loopback, unspecified or
-/// IPv4-mapped loopback address.
-fn is_local_host(host: &str) -> bool {
-    if host == "localhost" || host.ends_with(".localhost") || host.starts_with("127.") {
-        return true;
-    }
-    if let Ok(ip) = host.parse::<Ipv4Addr>() {
-        return ip.is_loopback() || ip.is_unspecified();
-    }
-    host.parse::<Ipv6Addr>().is_ok_and(|ip| {
-        ip.is_loopback()
-            || ip.is_unspecified()
-            || ip
-                .to_ipv4_mapped()
-                .is_some_and(|v4| v4.is_loopback() || v4.is_unspecified())
-    })
 }
 
 /// The license-lookup base URL, when set, passes [`check_base_url`].
