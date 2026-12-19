@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 107 | 242 | 0 | 352 |
+| VALID | 3 | 107 | 243 | 0 | 353 |
 | ALREADY_FIXED | 9 | 49 | 26 | 0 | 84 |
-| NOT_A_BUG | 0 | 28 | 788 | 9 | 825 |
-| DUPLICATE | 1 | 55 | 188 | 0 | 244 |
-| UNSURE | 5 | 197 | 190 | 0 | 392 |
+| NOT_A_BUG | 0 | 28 | 804 | 9 | 841 |
+| DUPLICATE | 1 | 56 | 191 | 0 | 248 |
+| UNSURE | 5 | 197 | 194 | 0 | 396 |
 
-- Last L-ID checked: L-2231
-- Checkpoint (UTC): 2026-12-19T23:33:49Z
+- Last L-ID checked: L-2338
+- Checkpoint (UTC): 2026-12-19T23:35:05Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-2231
+## Checkpoint through L-2338
 
-1897 logged. Ordinary priorities 2176–2200 compared batch 088 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-2137](low/L-2137.md) (VALID), [L-2141](medium/L-2141.md) (VALID), [L-2230](low/L-2230.md) (VALID). Next ordinary priority 2201, subject to current exclusions.
+1922 logged. Ordinary priorities 2201–2225 compared batch 089 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-2260](low/L-2260.md) (VALID), [L-2274](low/L-2274.md) (UNSURE), [L-2292](low/L-2292.md) (UNSURE), [L-2299](low/L-2299.md) (UNSURE), [L-2324](low/L-2324.md) (UNSURE), [L-2327](low/L-2327.md) (UNSURE), [L-1481](low/L-1481.md) (previous UNSURE linked to L-1482). Next ordinary priority 2226, subject to current exclusions.
+
+## Prior checkpoint through L-2231
+
+1897 logged. Ordinary priorities 2176–2200 compared batch 088 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-2137](low/L-2137.md) (VALID), [L-2141](medium/L-2141.md) (VALID), [L-2230](low/L-2230.md) (VALID).
 
 ## Prior checkpoint through L-2106
 
