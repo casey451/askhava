@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 110 | 281 | 0 | 394 |
+| VALID | 3 | 110 | 291 | 0 | 404 |
 | ALREADY_FIXED | 9 | 49 | 28 | 0 | 86 |
-| NOT_A_BUG | 0 | 28 | 892 | 9 | 929 |
-| DUPLICATE | 1 | 63 | 227 | 0 | 291 |
-| UNSURE | 5 | 197 | 220 | 0 | 422 |
+| NOT_A_BUG | 0 | 28 | 895 | 9 | 932 |
+| DUPLICATE | 1 | 63 | 234 | 0 | 298 |
+| UNSURE | 5 | 197 | 225 | 0 | 427 |
 
-- Last L-ID checked: L-2383
-- Checkpoint (UTC): 2026-12-19T23:44:57Z
+- Last L-ID checked: L-0298
+- Checkpoint (UTC): 2026-12-19T23:46:05Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-2383
+## Checkpoint through L-0298
 
-2122 logged. Ordinary priorities 2401–2425 compared batch 097 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-1606](low/L-1606.md) (UNSURE), [L-1626](low/L-1626.md) (VALID), [L-1630](low/L-1630.md) (VALID), [L-1659](low/L-1659.md) (UNSURE), [L-1680](low/L-1680.md) (VALID), [L-1721](low/L-1721.md) (VALID), [L-1786](low/L-1786.md) (VALID), [L-1880](low/L-1880.md) (UNSURE), [L-1948](low/L-1948.md) (VALID), [L-2014](low/L-2014.md) (VALID), [L-2021](low/L-2021.md) (VALID), [L-2026](low/L-2026.md) (VALID), [L-2032](low/L-2032.md) (VALID), [L-2239](low/L-2239.md) (VALID), [L-2383](low/L-2383.md) (VALID), L-1416 (previous NOT_A_BUG consolidated under L-2021 after confirming redundant transfer, with no latency claim), L-2000 (previous NOT_A_BUG consolidated under L-2032 after confirming redundant transfer, with no latency claim). Next ordinary priority 2426, subject to current exclusions.
+2147 logged. Ordinary priorities 2426–2450 compared batch 098 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-2387](low/L-2387.md) (UNSURE), [L-2428](low/L-2428.md) (VALID), [L-2488](low/L-2488.md) (VALID), [L-2492](low/L-2492.md) (VALID), [L-2557](low/L-2557.md) (VALID), [L-2598](low/L-2598.md) (VALID), [L-2812](low/L-2812.md) (UNSURE), [L-2858](low/L-2858.md) (VALID), [L-0050](low/L-0050.md) (UNSURE), [L-0056](low/L-0056.md) (VALID), [L-0311](low/L-0311.md) (VALID), [L-0443](low/L-0443.md) (VALID), [L-0545](low/L-0545.md) (VALID), [L-0277](low/L-0277.md) (UNSURE), [L-0298](low/L-0298.md) (UNSURE). Next ordinary priority 2451, subject to current exclusions.
+
+## Prior checkpoint through L-2383
+
+2122 logged. Ordinary priorities 2401–2425 compared batch 097 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-1606](low/L-1606.md) (UNSURE), [L-1626](low/L-1626.md) (VALID), [L-1630](low/L-1630.md) (VALID), [L-1659](low/L-1659.md) (UNSURE), [L-1680](low/L-1680.md) (VALID), [L-1721](low/L-1721.md) (VALID), [L-1786](low/L-1786.md) (VALID), [L-1880](low/L-1880.md) (UNSURE), [L-1948](low/L-1948.md) (VALID), [L-2014](low/L-2014.md) (VALID), [L-2021](low/L-2021.md) (VALID), [L-2026](low/L-2026.md) (VALID), [L-2032](low/L-2032.md) (VALID), [L-2239](low/L-2239.md) (VALID), [L-2383](low/L-2383.md) (VALID), L-1416 (previous NOT_A_BUG consolidated under L-2021 after confirming redundant transfer, with no latency claim), L-2000 (previous NOT_A_BUG consolidated under L-2032 after confirming redundant transfer, with no latency claim).
 
 ## Prior checkpoint through L-1541
 
