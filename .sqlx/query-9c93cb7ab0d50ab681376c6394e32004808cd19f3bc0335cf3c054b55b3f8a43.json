@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT max(l.expires_at) AS \"ends\"\n           FROM portals.session s\n           CROSS JOIN unnest($3::bigint[]) AS b(n)\n           JOIN portals.login_link l ON l.token_sha256 = sha256(convert_to(\n               'step_up:' || $1::uuid::text || ':' || s.id::text || ':' || b.n::text, 'UTF8'))\n           WHERE s.realm = 'business' AND s.actor_id = $1 AND l.member_id = $1\n             AND l.expires_at > $2 AND l.used_at IS NULL AND l.token_sha256 <> $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ends",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Int8Array",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "9c93cb7ab0d50ab681376c6394e32004808cd19f3bc0335cf3c054b55b3f8a43"
+}
