@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-19T02:55:19Z by runner 930ee131602f (actions).
+Updated 2026-12-19T02:56:29Z by runner 930ee131602f (actions).
 
 **Idle since 02:44Z; 896 of 1002 done; week 48% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-19T02:55:19Z by runner 930ee131602f (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 02:44Z (no task in progress)
 - **Week:** 48% used, 110.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:55Z, 0 min before this update
-- **Keeper:** last ran 02:47Z, next wake 03:07Z
+- **Last run:** 02:56Z, 0 min before this update
+- **Keeper:** last ran 02:56Z, next wake 03:16Z
 
 ## Needs attention
 - BLOCKED T299: plan gap reported: PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 branch (the cited doc comment moves to 883 because T299's reviewed changes add one line above it; T915's goal text at kit/tasks.json:64573 names :882 too). scripts/validate_tasks.py fails prehandin with only that error. kit/tasks.json is not owned by T299. ai_wiring passed 17/17. Fix: change T915's cite (and goal mention) from :882 to :883.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T299 --plan-fix D-### --reason "..."` (D-2859)
