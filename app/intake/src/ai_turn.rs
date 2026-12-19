@@ -159,14 +159,14 @@ pub async fn handing_off<F: Future>(work: F) -> (F::Output, Option<HandOff>) {
     .await
 }
 
-/// The trade the AI read for the step being applied, if any (AI-010).
+/// The trade the AI read for the step being applied, if any (AI-010). No read happens here:
+/// `try_with` fails only outside an AI turn's scope, where no trade was read (D-7412).
 pub(crate) fn read_trade() -> Option<String> {
     TURN.try_with(|turn| match turn {
         Turn::Read(trade) => trade.clone(),
         Turn::Hand(_) => None,
     })
-    .ok()
-    .flatten()
+    .unwrap_or_default()
 }
 
 fn marker(message: Uuid) -> String {
