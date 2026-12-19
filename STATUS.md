@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-19T22:40:45Z by runner 771e3b70c0bf (actions).
+Updated 2026-12-19T22:41:24Z by runner 123740d86f20 (actions).
 
 **Building: T299 in progress since 19:32Z; 896 of 1002 done; week 59% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -16,14 +16,13 @@ Updated 2026-12-19T22:40:45Z by runner 771e3b70c0bf (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 8 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | BLOCKED | 2 | 9 min | 04:26Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | QUEUED | 1 | 17 min | 02:44Z |  |
-| T1019 | runner (harness): Hermes intake checks, signer file, switch  | done | 1 | 70 min | 22:41Z |  |
 
 ### Plan and harness merges on main
 - none
