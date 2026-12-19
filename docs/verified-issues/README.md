@@ -6,111 +6,115 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 1 | 20 | 9 | 0 | 30 |
-| ALREADY_FIXED | 6 | 22 | 0 | 0 | 28 |
-| NOT_A_BUG | 0 | 23 | 29 | 0 | 52 |
-| DUPLICATE | 0 | 10 | 3 | 0 | 13 |
-| UNSURE | 3 | 15 | 0 | 0 | 18 |
+| VALID | 1 | 20 | 10 | 0 | 31 |
+| ALREADY_FIXED | 6 | 24 | 0 | 0 | 30 |
+| NOT_A_BUG | 0 | 24 | 29 | 0 | 53 |
+| DUPLICATE | 0 | 12 | 3 | 0 | 15 |
+| UNSURE | 3 | 16 | 0 | 0 | 19 |
 
-- Last L-ID checked: L-2820
-- Checkpoint (UTC): 2026-12-19T20:31:46Z
+- Last L-ID checked: L-0027
+- Checkpoint (UTC): 2026-12-19T20:33:20Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-2820
+## Checkpoint through L-0027
 
-141 logged. Ordinary priorities 319–325 compared batch 013 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-2773](medium/L-2773.md) (VALID), [L-2820](low/L-2820.md) (VALID). Next ordinary priority 326, subject to current exclusions.
+148 logged. Ordinary priorities 326–332 compared batch 014 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0019](low/L-0019.md) (VALID), [L-0027](medium/L-0027.md) (UNSURE). Next ordinary priority 333, subject to current exclusions.
+
+## Prior checkpoint through L-2820
+
+141 logged. Ordinary priorities 319–325 compared batch 013 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-2773](medium/L-2773.md) (VALID), [L-2820](low/L-2820.md) (VALID).
 
 ## Prior checkpoint through L-2730
 
-134 logged. Ordinary priorities 314–318 compared batch 013 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-2189](medium/L-2189.md) (UNSURE), [L-2445](medium/L-2445.md) (VALID). Next ordinary priority 319, subject to current exclusions.
+134 logged. Ordinary priorities 314–318 compared batch 013 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-2189](medium/L-2189.md) (UNSURE), [L-2445](medium/L-2445.md) (VALID).
 
 ## Prior checkpoint through L-2119
 
-129 logged. Ordinary priorities 308–313 compared batch 013 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1888](medium/L-1888.md) (VALID), [L-1985](medium/L-1985.md) (VALID), [L-2119](medium/L-2119.md) (VALID). Next ordinary priority 314, subject to current exclusions.
+129 logged. Ordinary priorities 308–313 compared batch 013 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1888](medium/L-1888.md) (VALID), [L-1985](medium/L-1985.md) (VALID), [L-2119](medium/L-2119.md) (VALID).
 
 ## Prior checkpoint through L-1875
 
-123 logged. Ordinary priorities 301–307 compared batch 013 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1875](low/L-1875.md) (VALID). Next ordinary priority 308, subject to current exclusions.
+123 logged. Ordinary priorities 301–307 compared batch 013 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1875](low/L-1875.md) (VALID).
 
 ## Prior checkpoint through L-1792
 
-116 logged. Ordinary priorities 297–300 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1784](medium/L-1784.md) (VALID), [L-1792](medium/L-1792.md) (VALID). Next ordinary priority 301, subject to current exclusions.
+116 logged. Ordinary priorities 297–300 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1784](medium/L-1784.md) (VALID), [L-1792](medium/L-1792.md) (VALID).
 
 ## Prior checkpoint through L-1712
 
-112 logged. Ordinary priorities 295–296 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1712](medium/L-1712.md) (VALID). Next ordinary priority 297, subject to current exclusions.
+112 logged. Ordinary priorities 295–296 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1712](medium/L-1712.md) (VALID).
 
 ## Prior checkpoint through L-1677
 
-110 logged. Ordinary priorities 286–294 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1672](medium/L-1672.md) (VALID), [L-1673](high/L-1673.md) (VALID). Next ordinary priority 295, subject to current exclusions.
+110 logged. Ordinary priorities 286–294 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1672](medium/L-1672.md) (VALID), [L-1673](high/L-1673.md) (VALID).
 
 ## Prior checkpoint through L-1635
 
-101 logged. Ordinary priorities 283–285 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1635](medium/L-1635.md) (VALID). Next ordinary priority 286, subject to current exclusions.
+101 logged. Ordinary priorities 283–285 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1635](medium/L-1635.md) (VALID).
 
 ## Prior checkpoint through L-1580
 
-98 logged. Ordinary priorities 280–282 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1510](medium/L-1510.md) (UNSURE), [L-1557](medium/L-1557.md) (UNSURE), [L-1580](medium/L-1580.md) (VALID). Next ordinary priority 283, subject to current exclusions.
+98 logged. Ordinary priorities 280–282 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1510](medium/L-1510.md) (UNSURE), [L-1557](medium/L-1557.md) (UNSURE), [L-1580](medium/L-1580.md) (VALID).
 
 ## Prior checkpoint through L-1483
 
-95 logged. Ordinary priorities 276–279 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1289](medium/L-1289.md) (UNSURE). Next ordinary priority 280, subject to current exclusions.
+95 logged. Ordinary priorities 276–279 compared batch 012 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1289](medium/L-1289.md) (UNSURE).
 
 ## Prior checkpoint through L-1186
 
-91 logged. Ordinary priorities 269–275 compared batch 011 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1133](medium/L-1133.md) (UNSURE). Next ordinary priority 276, subject to current exclusions.
+91 logged. Ordinary priorities 269–275 compared batch 011 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1133](medium/L-1133.md) (UNSURE).
 
 ## Prior checkpoint through L-1100
 
-84 logged. Ordinary priorities 264–268 compared batch 011 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. Next ordinary priority 269, subject to current exclusions.
+84 logged. Ordinary priorities 264–268 compared batch 011 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only.
 
 ## Prior checkpoint through L-1041
 
-79 logged. Ordinary priorities 257–263 compared batch 011 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0942](medium/L-0942.md) (VALID). Next ordinary priority 264, subject to current exclusions.
+79 logged. Ordinary priorities 257–263 compared batch 011 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0942](medium/L-0942.md) (VALID).
 
 ## Prior checkpoint through L-0793
 
-72 logged. Ordinary priorities 251–256 compared batch 011 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0738](medium/L-0738.md) (UNSURE). Next ordinary priority 257, subject to current exclusions.
+72 logged. Ordinary priorities 251–256 compared batch 011 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0738](medium/L-0738.md) (UNSURE).
 
 ## Prior checkpoint through L-0725
 
-66 logged. Ordinary priorities 246–250 compared batch 010 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0658](medium/L-0658.md) (VALID). Next ordinary priority 251, subject to current exclusions.
+66 logged. Ordinary priorities 246–250 compared batch 010 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0658](medium/L-0658.md) (VALID).
 
 ## Prior checkpoint through L-0650
 
-61 logged. Ordinary priorities 241–245 compared batch 010 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0634](medium/L-0634.md) (VALID), [L-0638](low/L-0638.md) (VALID). Next ordinary priority 246, subject to current exclusions.
+61 logged. Ordinary priorities 241–245 compared batch 010 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0634](medium/L-0634.md) (VALID), [L-0638](low/L-0638.md) (VALID).
 
 ## Prior checkpoint through L-0582
 
-56 logged. Ordinary priorities 236–240 compared batch 010 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0521](low/L-0521.md) (VALID), [L-0557](medium/L-0557.md) (UNSURE). Next ordinary priority 241, subject to current exclusions.
+56 logged. Ordinary priorities 236–240 compared batch 010 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0521](low/L-0521.md) (VALID), [L-0557](medium/L-0557.md) (UNSURE).
 
 ## Prior checkpoint through L-0381
 
-51 logged. Ordinary priorities 231–235 compared batch 010 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0249](low/L-0249.md) (VALID), [L-0381](medium/L-0381.md) (VALID). Next ordinary priority 236, subject to current exclusions.
+51 logged. Ordinary priorities 231–235 compared batch 010 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-0249](low/L-0249.md) (VALID), [L-0381](medium/L-0381.md) (VALID).
 
 ## Prior checkpoint through L-0748
 
-46 logged. Ordinary priorities 226–230 compared batch 010 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-2168](medium/L-2168.md) (VALID), [L-2819](low/L-2819.md) (VALID), [L-0748](medium/L-0748.md) (VALID). Next ordinary priority 231, subject to current exclusions.
+46 logged. Ordinary priorities 226–230 compared batch 010 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-2168](medium/L-2168.md) (VALID), [L-2819](low/L-2819.md) (VALID), [L-0748](medium/L-0748.md) (VALID).
 
 ## Prior checkpoint through L-1904
 
-41 logged. Ordinary priorities 221–225 compared batch 009 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1904](low/L-1904.md) (VALID). Next ordinary priority 226, subject to current exclusions.
+41 logged. Ordinary priorities 221–225 compared batch 009 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1904](low/L-1904.md) (VALID).
 
 ## Prior checkpoint through L-1587
 
-36 logged. Ordinary priorities 216–220 compared batch 009 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1431](medium/L-1431.md) (VALID), [L-1587](medium/L-1587.md) (UNSURE). Next ordinary priority 221, subject to current exclusions.
+36 logged. Ordinary priorities 216–220 compared batch 009 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1431](medium/L-1431.md) (VALID), [L-1587](medium/L-1587.md) (UNSURE).
 
 ## Prior checkpoint through L-2845
 
-31 logged. Ordinary priorities 211–215 compared batch 009 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-2723](medium/L-2723.md) (UNSURE), [L-2844](medium/L-2844.md) (UNSURE). Next ordinary priority 216, subject to current exclusions.
+31 logged. Ordinary priorities 211–215 compared batch 009 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-2723](medium/L-2723.md) (UNSURE), [L-2844](medium/L-2844.md) (UNSURE).
 
 ## Prior checkpoint through L-2371
 
-26 logged. Ordinary priorities 206–210 compared batch 009 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1973](low/L-1973.md) (VALID), [L-2033](medium/L-2033.md) (UNSURE). Next ordinary priority 211, subject to current exclusions.
+26 logged. Ordinary priorities 206–210 compared batch 009 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1973](low/L-1973.md) (VALID), [L-2033](medium/L-2033.md) (UNSURE).
 
 ## Prior checkpoint through L-1945
 
-21 logged. Ordinary priorities 201–205 compared batch 009 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1778](medium/L-1778.md) and [L-1928](medium/L-1928.md) remain unconfirmed. Next ordinary priority 206, subject to current exclusions.
+21 logged. Ordinary priorities 201–205 compared batch 009 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `b493d96794f172ccc0124067cf0ec479e40fc71c`. Board `6179e86e7540a7ba793dde212e31610fc251d537`. Source and test inspection only. [L-1778](medium/L-1778.md) and [L-1928](medium/L-1928.md) remain unconfirmed.
 
 ## Prior checkpoint through L-1763
 
