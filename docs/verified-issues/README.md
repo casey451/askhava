@@ -8,17 +8,21 @@ This folder is reserved for documentation only. No application code or tests are
 | --- | ---: | ---: | ---: | ---: | ---: |
 | VALID | 3 | 74 | 81 | 0 | 158 |
 | ALREADY_FIXED | 9 | 49 | 8 | 0 | 66 |
-| NOT_A_BUG | 0 | 28 | 250 | 0 | 278 |
-| DUPLICATE | 1 | 35 | 43 | 0 | 79 |
-| UNSURE | 5 | 190 | 71 | 0 | 266 |
+| NOT_A_BUG | 0 | 28 | 254 | 0 | 282 |
+| DUPLICATE | 1 | 35 | 45 | 0 | 81 |
+| UNSURE | 5 | 190 | 74 | 0 | 269 |
 
-- Last L-ID checked: L-1505
-- Checkpoint (UTC): 2026-12-19T22:10:59Z
+- Last L-ID checked: L-1582
+- Checkpoint (UTC): 2026-12-19T22:11:58Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1505
+## Checkpoint through L-1582
 
-847 logged. Ordinary priorities 1137–1150 compared batch 046 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1396](low/L-1396.md) (UNSURE), [L-1417](low/L-1417.md) (UNSURE), [L-1440](low/L-1440.md) (VALID), [L-1442](low/L-1442.md) (VALID), [L-1445](low/L-1445.md) (VALID), [L-1467](low/L-1467.md) (UNSURE), [L-1480](low/L-1480.md) (UNSURE), [L-1505](low/L-1505.md) (VALID). Next ordinary priority 1151, subject to current exclusions.
+856 logged. Ordinary priorities 1151–1159 compared batch 047 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1560](low/L-1560.md) (UNSURE), [L-1561](low/L-1561.md) (UNSURE), [L-1581](low/L-1581.md) (UNSURE). Next ordinary priority 1160, subject to current exclusions.
+
+## Prior checkpoint through L-1505
+
+847 logged. Ordinary priorities 1137–1150 compared batch 046 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `123740d86f20221bd54c848b90c57d7df2f490d2`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1396](low/L-1396.md) (UNSURE), [L-1417](low/L-1417.md) (UNSURE), [L-1440](low/L-1440.md) (VALID), [L-1442](low/L-1442.md) (VALID), [L-1445](low/L-1445.md) (VALID), [L-1467](low/L-1467.md) (UNSURE), [L-1480](low/L-1480.md) (UNSURE), [L-1505](low/L-1505.md) (VALID).
 
 ## Prior checkpoint through L-1375
 
