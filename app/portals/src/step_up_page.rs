@@ -14,8 +14,8 @@
 //! a session has at most one record per bucket, it lives [`CODE_LIFE`] and its `created_at` is
 //! backdated by `LINK_LIFE`, as action links are, so it never counts toward the sign-in link
 //! limits. A send shows Fresh only when `has_fresh_step_up` holds for this session; a record minted
-//! before another session's later pass is stale (that pass took the member's one fresh slot and
-//! Verify's pending code, D-5665: newest wins); a send reuses a live unused fresh record of this
+//! before the member's later pass in any session is stale (it took Verify's pending code, D-5665;
+//! a pass is ordered after every record it sees); a send reuses a live unused fresh record of this
 //! bucket or the two before it (its tries continue); a live record used up by [`CODE_TRIES`] wrong
 //! tries (no `right` try row) refuses until it expires (Verify still holds that code, D-2348); a
 //! session that already has this bucket's record but nothing usable (stale, or displaced after its
@@ -33,8 +33,8 @@ use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
-use sqlx::PgPool;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 use crate::business_auth::{
     BusinessPrincipal, CODE_TRIES, CodeAddress, CodeFuture, CodeTo, LINK_LIFE,
@@ -213,7 +213,7 @@ fn digest(token: &str) -> Vec<u8> {
 }
 
 /// SEC-038, D-5314, D-6246: whether `who`'s own session is fresh (`has_fresh_step_up`), and when
-/// another session (or none) of the member last passed a code.
+/// the member last passed a code in any session, this one included (Hermes L-0557).
 async fn standing(
     pool: &PgPool,
     who: &BusinessPrincipal,
@@ -226,14 +226,14 @@ async fn standing(
     };
     let fresh = has_fresh_step_up(&mut conn, by, who.session, now).await;
     let fresh = fresh.map_err(|_| PortalsError::Database)?;
-    let (at, session) = step_up_record(&mut conn, by)
+    let (at, _) = step_up_record(&mut conn, by)
         .await
         .map_err(|_| PortalsError::Database)?;
-    Ok((fresh, at.filter(|_| session != Some(who.session))))
+    Ok((fresh, at))
 }
 
 /// D-3744 (a), D-6246: `who`'s session's live records of this bucket and the two before it,
-/// newest first, each marked stale when made before `other` (another session's last pass).
+/// newest first, each marked stale when made before `other` (the member's last pass, any session).
 async fn records(
     pool: &PgPool,
     who: &BusinessPrincipal,
@@ -485,11 +485,45 @@ async fn confirm(
         business: who.business,
         member: who.member,
     };
-    record_session_step_up(&mut tx, by, who.session, now)
+    let at = pass_time(&mut tx, who, record_bucket, now).await?;
+    record_session_step_up(&mut tx, by, who.session, at)
         .await
         .map_err(|_| PortalsError::Database)?;
     db(tx.commit().await)?;
     Ok(BusinessStepUpScreen::Done)
+}
+
+/// D-5665, D-6255 (Hermes L-0558): the pass's time: `now`, or just after the newest other live
+/// unused step-up record of the member (any of its business sessions, this bucket or the two before)
+/// that this transaction sees, so a record made before the pass commits is stale even when its
+/// request's clock ran ahead of this check's.
+async fn pass_time(
+    tx: &mut PgConnection,
+    who: &BusinessPrincipal,
+    used: i64,
+    now: Timestamp,
+) -> Result<Timestamp, PortalsError> {
+    let current = bucket(now);
+    let ends = db(sqlx::query_scalar!(
+        r#"SELECT max(l.expires_at) AS "ends"
+           FROM portals.session s
+           CROSS JOIN unnest($3::bigint[]) AS b(n)
+           JOIN portals.login_link l ON l.token_sha256 = sha256(convert_to(
+               'step_up:' || $1::uuid::text || ':' || s.id::text || ':' || b.n::text, 'UTF8'))
+           WHERE s.realm = 'business' AND s.actor_id = $1 AND l.member_id = $1
+             AND l.expires_at > $2 AND l.used_at IS NULL AND l.token_sha256 <> $4"#,
+        who.member,
+        now.to_sqlx(),
+        &[current, current - 1, current - 2][..],
+        digest(&token(who, used)),
+    )
+    .fetch_one(&mut *tx)
+    .await)?;
+    let after = ends
+        .map(|e| e.to_jiff())
+        .and_then(|e| e.checked_sub(CODE_LIFE).ok())
+        .and_then(|made| made.checked_add(SignedDuration::from_micros(1)).ok());
+    Ok(after.filter(|made| *made > now).unwrap_or(now))
 }
 
 #[cfg(test)]

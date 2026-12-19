@@ -15,7 +15,7 @@
 
 use std::time::Duration;
 
-use askhava_adapters::api::{FetchError, FetchPolicy, fetch_untrusted};
+use askhava_adapters::api::{FetchError, FetchPolicy, WebLink, fetch_untrusted};
 use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -307,9 +307,10 @@ pub(crate) const fn opened(fetched: &Result<Vec<u8>, FetchError>) -> bool {
     matches!(fetched, Ok(_) | Err(FetchError::TooLarge))
 }
 
-/// BIZ-052, D-3037: whether `url` is an `https` link, with no user name, password, port, backslash
-/// or whitespace, of one of `site`'s [`ReviewSite::shapes`], with no phone number and no link
-/// inside it, and at most [`LINK_MAX`] characters.
+/// BIZ-052, D-3037: whether `url` is an `https` link, with no user name, password, port or
+/// whitespace, of one of `site`'s [`ReviewSite::shapes`] both as written and as the browser
+/// reads it (dot segments, `%2e` and backslashes resolved; Hermes L-2813), with no phone number
+/// and no link inside it, and at most [`LINK_MAX`] characters.
 #[must_use]
 pub fn on_site(site: ReviewSite, url: &str) -> bool {
     let Some(after) = url.strip_prefix("https://") else {
@@ -319,14 +320,12 @@ pub fn on_site(site: ReviewSite, url: &str) -> bool {
     let (host, rest) = after.split_at(cut);
     let host = host.to_ascii_lowercase();
     let clean = !host.contains(['@', ':', '\\']) && !url.chars().any(char::is_whitespace);
-    let shaped = site.shapes().iter().any(|(h, prefix)| {
-        host == *h
-            && rest.starts_with(prefix)
-            && (!prefix.ends_with('/') || rest.len() > prefix.len())
-    });
+    let read = WebLink::read(url).filter(|r| r.is_plain_https() && r.host() == host);
+    let resolved = read.is_some_and(|r| shaped(site, r.host(), r.rest()));
     let inner = decoded(rest).to_ascii_lowercase();
     let nested = inner.contains("://") || inner.contains("http:") || inner.contains("https:");
-    clean && shaped && !nested && !holds_phone(&inner) && url.chars().count() <= LINK_MAX
+    let fits = !nested && !holds_phone(&inner) && url.chars().count() <= LINK_MAX;
+    clean && shaped(site, &host, rest) && resolved && fits
 }
 
 /// `text` with `%XX` escapes decoded and `+` read as a space, as a browser reads a query.
@@ -424,10 +423,11 @@ async fn checked(
     if !on_site(site, url) {
         return Err(LinkRefusal::WrongSite(site));
     }
-    if !opener.opens(site, url).await {
+    let href = WebLink::read(url).map_or_else(|| url.to_owned(), |r| r.href().to_owned());
+    if !opener.opens(site, &href).await {
         return Err(LinkRefusal::DoesNotOpen(site));
     }
-    Ok(Some(url.to_owned()))
+    Ok(Some(href))
 }
 
 /// BIZ-052, SEC-041, D-439: checks the optional Google and Yelp links; a blank one is none.
@@ -498,6 +498,16 @@ pub async fn review_links(
 /// Pure checks (BIZ-052, SEC-041, BIZ-022; D-3034, D-3037): the Business Profile and Yelp page
 /// shapes, the phone and nested-link refusals, the guarded opener's mapping of a fetch result and
 /// the city license number screen. Fake links and numbers only; no network.
+/// `host` and `rest` (path, query, fragment) match one of `site`'s shapes; a prefix ending in `/`
+/// needs more after it (D-3037).
+fn shaped(site: ReviewSite, host: &str, rest: &str) -> bool {
+    site.shapes().iter().any(|(h, prefix)| {
+        host == *h
+            && rest.starts_with(prefix)
+            && (!prefix.ends_with('/') || rest.len() > prefix.len())
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use askhava_adapters::api::FetchError;
@@ -569,6 +579,52 @@ mod tests {
         }
         let yelp = "https://www.yelp.com/biz/sample-plumbing-928-555-0100";
         assert!(!on_site(ReviewSite::Yelp, yelp));
+    }
+
+    /// BIZ-052 (Hermes L-2813, L-2811): a path that the browser resolves off the profile shape
+    /// (dot segments, `%2e`, backslashes) is refused; the shapes themselves still pass.
+    #[test]
+    fn td_biz_32_a_path_that_resolves_off_the_shape_is_refused() {
+        let google = [
+            "https://www.google.com/maps/../search?q=x",
+            "https://www.google.com/maps/%2e%2e/search?q=x",
+            "https://www.google.com/maps/./../search?q=x",
+            "https://www.google.com/maps/%2E%2e/search?q=x",
+            "https://www.google.com/maps\\..\\search?q=x",
+            "https://maps.google.com/maps/x/../../url?q=x",
+            "https://g.co/kgs/../search?q=x",
+        ];
+        for url in google {
+            assert!(!on_site(ReviewSite::Google, url), "{url}");
+        }
+        for url in [
+            "https://www.yelp.com/biz/../search?find_desc=x",
+            "https://www.yelp.com/biz/x\\..\\..\\search?find_desc=x",
+            "https://yelp.com/biz/%2e%2e/search",
+        ] {
+            assert!(!on_site(ReviewSite::Yelp, url), "{url}");
+        }
+    }
+
+    /// Class guard (BIZ-052): no accepted link changes its path or host when the browser reads it,
+    /// over the accepted shapes and the refused tables' spellings.
+    #[test]
+    fn an_accepted_link_reads_the_same_in_the_browser() {
+        let tails = [
+            "", "x", "x/./y", "x/../y", "%2e%2e/y", "x\\y", "a%2Fb", "?q=1", "x#f",
+        ];
+        let sites = [ReviewSite::Google, ReviewSite::Yelp];
+        let shapes = sites
+            .iter()
+            .flat_map(|s| s.shapes().iter().map(move |shape| (*s, shape)));
+        for ((site, (host, prefix)), tail) in shapes.flat_map(|s| tails.map(|t| (s, t))) {
+            let url = format!("https://{host}{prefix}{tail}");
+            if on_site(site, &url) {
+                let read = askhava_adapters::api::WebLink::read(&url).expect("reads");
+                assert_eq!(read.host(), *host, "{url}");
+                assert!(read.rest().starts_with(prefix), "{url}: {}", read.rest());
+            }
+        }
     }
 
     /// SEC-041, D-3034: a normal answer or a body over the cap opens; every other failure does not.

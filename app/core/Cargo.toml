@@ -32,6 +32,8 @@ test-control = ["dep:reqwest"]
 
 [dev-dependencies]
 proptest = { workspace = true }
+# The HTTP client's own URL parser, the reference for `settings`' host check (D-690, L-2649).
+reqwest = { workspace = true }
 tower = { workspace = true }
 tower-http = { workspace = true }
 
