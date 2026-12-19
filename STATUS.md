@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-19T00:31:53Z by runner 0b1cf0e1a44f (actions).
+Updated 2026-12-19T01:44:11Z by runner 930ee131602f (actions).
 
-**Idle since 22:41Z; 895 of 1002 done; week 42% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 01:37Z; 896 of 1002 done; week 42% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 895 of 1002 build tasks (owner gates not counted)
+- **Tasks done:** 896 of 1002 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 22:41Z (no task in progress)
+- **Lane:** idle since 01:37Z (no task in progress)
 - **Week:** 42% used, 122.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:31Z, 0 min before this update
+- **Last run:** 00:32Z, 71 min before this update
 - **Keeper:** last ran 00:31Z, next wake 06:11Z
 
 ## Needs attention
@@ -17,12 +17,12 @@ Updated 2026-12-19T00:31:53Z by runner 0b1cf0e1a44f (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+122 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1019 | runner (harness): Hermes intake checks, signer file, switch  | MERGE_PENDING | 1 | 70 min | 22:41Z |  |
+| T1019 | runner (harness): Hermes intake checks, signer file, switch  | done | 1 | 70 min | 22:41Z |  |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 7 | 10 min | 21:18Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 6 | 2 min | 18:24Z |  |
 
@@ -32,7 +32,7 @@ Updated 2026-12-19T00:31:53Z by runner 0b1cf0e1a44f (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 493 of 736 (67.0%) · partial 238 · unstarted 5
-**Tasks merged (throughput only):** 895 of 1002
+**Tasks merged (throughput only):** 896 of 1002
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 5: 510 of 510 done
 - stage 6: 18 of 127 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 10 of 14 done
+- stage checkpoint: 11 of 14 done
 - stage kit: 14 of 15 done
 
 ## Running
