@@ -9,7 +9,7 @@ use askhava_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
 use crate::api::rules::{Check, check};
 use crate::api::{
     AiTurn, BankRun, BankSettings, Decision, Given, Heard, MAX_ASKED, Next, Prompt, Reading,
-    Scored, decide, keyword_answer, keyword_reading, starts_now,
+    Scored, asks_smell_kind, decide, keyword_answer, keyword_reading, starts_now,
 };
 use crate::question_bank::read_choice;
 
@@ -448,6 +448,105 @@ fn td_int_18_smell_question_is_asked_once() {
     let smells = asked.iter().filter(|id| *id == "smell_kind").count();
     assert_eq!(asked[1], "smell_kind");
     assert_eq!(smells, 1, "{asked:?}");
+}
+
+/// INT-039, INT-004 (Hermes L-1832): a smell answer whose set holds a smell list that this answer
+/// does not unlock still gets the smell question next, and 1 gives the 911 text.
+#[test]
+fn td_int_18_a_smell_list_this_answer_does_not_unlock_still_asks() {
+    let mut set: QuestionSet = bank().sets["hvac_repair"].clone();
+    let list = set.questions.iter_mut().find(|q| q.id == "smell_kind");
+    let condition = list
+        .and_then(|q| q.ask_if.as_mut())
+        .expect("the hvac smell list");
+    condition.question = "system_type".into();
+    condition.answers = vec![99];
+    let mut run = BankRun::new(&set, false, false, BankSettings::default());
+    for (id, reply) in [("system_type", "1"), ("symptom", "5")] {
+        assert_eq!(ask(&mut run, "", &AiTurn::default()).expect("asked").id, id);
+        assert!(matches!(run.hear(reply), Heard::Stored(_)), "{id}");
+    }
+    let smell = ask(&mut run, "", &AiTurn::default()).expect("the smell question");
+    assert_eq!(smell.id, "smell_kind");
+    assert_eq!(run.hear("1"), Heard::Safety911);
+}
+
+/// INT-039, INT-004 (Hermes L-1833, D-7440): a smell answer to the 8th question still gets the
+/// smell question; the follow-up is the one question past the cap.
+#[test]
+fn td_int_18_a_smell_answer_to_the_last_question_still_asks() {
+    let mut set: QuestionSet = bank().sets["hvac_repair"].clone();
+    let base = set.questions[3].clone();
+    set.questions = (0..MAX_ASKED)
+        .map(|i| {
+            let mut q = base.clone();
+            q.id = format!("q{i}");
+            q
+        })
+        .collect();
+    set.questions[MAX_ASKED - 1].options_en =
+        Some(vec!["Strange noise or smell".into(), "Other".into()]);
+    let mut run = BankRun::new(&set, false, false, BankSettings::default());
+    for i in 0..MAX_ASKED {
+        assert_eq!(
+            ask(&mut run, "", &AiTurn::default()).expect("asked").id,
+            format!("q{i}")
+        );
+        assert!(matches!(run.hear("1"), Heard::Stored(_)));
+    }
+    let smell = ask(&mut run, "", &AiTurn::default()).expect("the smell question past the cap");
+    assert_eq!(smell.id, "smell_kind");
+    assert_eq!(run.hear("1"), Heard::Safety911);
+    assert!(
+        ask(&mut run, "", &AiTurn::default()).is_none(),
+        "nothing after it"
+    );
+}
+
+/// The answers of the reachable path to `target`: "Not sure" everywhere else, `smell` on it.
+fn smell_walk(run: &mut BankRun<'_>, target: &str, smell: usize) -> Option<Prompt> {
+    while let Some(p) = ask(run, "", &AiTurn::default()) {
+        if p.id == target {
+            assert!(matches!(run.hear(&smell.to_string()), Heard::Stored(_)));
+            return ask(run, "", &AiTurn::default());
+        }
+        run.hear(if p.options.is_empty() {
+            "fake words"
+        } else {
+            "not sure"
+        });
+    }
+    None
+}
+
+/// Class guard (INT-039, INT-004): in every shipped set, in either language and on an emergency
+/// job too, every numbered answer that names a smell of no stated kind is followed by a smell
+/// list whose answer 1 gives the 911 text.
+#[test]
+fn every_shipped_smell_answer_is_followed_by_the_smell_question() {
+    let bank = bank();
+    let smell_answers = bank.sets.iter().flat_map(|(code, set)| {
+        set.questions.iter().flat_map(move |q| {
+            let options = q.options_en.iter().flatten().enumerate();
+            options
+                .filter(|(_, o)| asks_smell_kind(o))
+                .map(move |(at, _)| (code, set, q.id.as_str(), at + 1))
+        })
+    });
+    let ways = [(false, false), (true, false), (false, true)];
+    let mut seen = 0;
+    for ((code, set, id, n), (spanish, emergency)) in
+        smell_answers.flat_map(|a| ways.map(|w| (a, w)))
+    {
+        let mut run = BankRun::new(set, spanish, emergency, BankSettings::default());
+        let Some(next) = smell_walk(&mut run, id, n) else {
+            continue;
+        };
+        assert_eq!(next.options.len(), 3, "{code}: {id} smell list");
+        assert_eq!(run.hear("1"), Heard::Safety911, "{code}: {id}");
+        seen += 1;
+    }
+    assert!(seen > 0, "the shipped bank has a smell answer");
 }
 
 /// TD-INT-24: a boat "Fuel smell" answer sends nothing extra; "I smell gas" still matches INT-002.
