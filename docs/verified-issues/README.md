@@ -9,16 +9,20 @@ This folder is reserved for documentation only. No application code or tests are
 | VALID | 3 | 63 | 30 | 0 | 96 |
 | ALREADY_FIXED | 9 | 48 | 0 | 0 | 57 |
 | NOT_A_BUG | 0 | 28 | 81 | 0 | 109 |
-| DUPLICATE | 0 | 28 | 17 | 0 | 45 |
-| UNSURE | 5 | 146 | 20 | 0 | 171 |
+| DUPLICATE | 1 | 28 | 17 | 0 | 46 |
+| UNSURE | 5 | 160 | 22 | 0 | 187 |
 
-- Last L-ID checked: L-1613
-- Checkpoint (UTC): 2026-12-19T21:22:52Z
+- Last L-ID checked: L-2391
+- Checkpoint (UTC): 2026-12-19T21:23:54Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1613
+## Checkpoint through L-2391
 
-478 logged. Security priorities 101–125 in batch 005. 23 unconfirmed human referrals. Reviewed defensive documentation on main `123740d86f20221bd54c848b90c57d7df2f490d2` against the control topics cited by Hermes. No security tests or application tests run. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Excluded as logged or reserved — L-1621, L-1638. Next ordinary priority 836, subject to current exclusions.
+495 logged. Security priorities 126–150 in batch 006. 16 unconfirmed human referrals. 1 duplicates of earlier reviews. Reviewed defensive documentation on main `123740d86f20221bd54c848b90c57d7df2f490d2` against the control topics cited by Hermes. No security tests or application tests run. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Excluded as logged or reserved — L-1643, L-1713, L-1833, L-1840, L-1905, L-1916, L-1917, L-1935. Next ordinary priority 836, subject to current exclusions.
+
+## Prior checkpoint through L-1613
+
+478 logged. Security priorities 101–125 in batch 005. 23 unconfirmed human referrals. Reviewed defensive documentation on main `123740d86f20221bd54c848b90c57d7df2f490d2` against the control topics cited by Hermes. No security tests or application tests run. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Excluded as logged or reserved — L-1621, L-1638.
 
 ## Prior checkpoint through L-1175
 
