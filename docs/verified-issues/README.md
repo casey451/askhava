@@ -6,19 +6,23 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 1 | 45 | 23 | 0 | 69 |
+| VALID | 1 | 47 | 23 | 0 | 71 |
 | ALREADY_FIXED | 9 | 41 | 0 | 0 | 50 |
-| NOT_A_BUG | 0 | 28 | 64 | 0 | 92 |
+| NOT_A_BUG | 0 | 28 | 65 | 0 | 93 |
 | DUPLICATE | 0 | 22 | 11 | 0 | 33 |
-| UNSURE | 5 | 36 | 2 | 0 | 43 |
+| UNSURE | 5 | 37 | 2 | 0 | 44 |
 
-- Last L-ID checked: L-1716
-- Checkpoint (UTC): 2026-12-19T21:01:04Z
+- Last L-ID checked: L-1988
+- Checkpoint (UTC): 2026-12-19T21:02:02Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-1716
+## Checkpoint through L-1988
 
-287 logged. Ordinary priorities 462–471 compared batch 019 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `cdda6e001a2c120c5b2d0966be75e5f6400d31f8`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1588](low/L-1588.md) (VALID), [L-1699](low/L-1699.md) (VALID), [L-1714](low/L-1714.md) (UNSURE). Next ordinary priority 472, subject to current exclusions.
+291 logged. Ordinary priorities 472–475 compared batch 019 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `cdda6e001a2c120c5b2d0966be75e5f6400d31f8`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1743](medium/L-1743.md) (UNSURE), [L-1862](medium/L-1862.md) (VALID), [L-1988](medium/L-1988.md) (VALID). Next ordinary priority 476, subject to current exclusions.
+
+## Prior checkpoint through L-1716
+
+287 logged. Ordinary priorities 462–471 compared batch 019 at `c689622aa5174f7c5047997243ecd85ce1d98c15` with main `cdda6e001a2c120c5b2d0966be75e5f6400d31f8`. Board `33ad5d057be92a367f4c0822479003bc6d95b883`. Source and test inspection only. [L-1588](low/L-1588.md) (VALID), [L-1699](low/L-1699.md) (VALID), [L-1714](low/L-1714.md) (UNSURE).
 
 ## Prior checkpoint through L-1574
 
