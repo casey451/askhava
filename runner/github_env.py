@@ -520,16 +520,77 @@ def _plan_half_line(base: str, head: str, paths: list[str], code: int, last: str
             f"{shown}); plan half: exit {code}; {last}; {seconds} s")
 
 
+SMOKE_RED_CAP = 8000  # a red smoke's kept output in all: its cargo failure lines, then the tail (D-7447)
+CARGO_PANIC = re.compile(r"panicked at ")  # a panic's first line; its message follows up to `left:`/`right:`
+CARGO_FAILED_TEST = re.compile(r"^test \S.* \.\.\. FAILED\b|^---- \S.* std(out|err) ----$")  # a failing test's name
+CARGO_RERUN = re.compile(r"^error: test failed, to rerun pass ")  # names the failing test binary
+PANIC_LINES = 20  # at most this many message lines kept after one `panicked at` line
+
+
+def _panic_end(rows: list[str], i: int) -> int:
+    """The index just past the panic message starting at `rows[i]`: its lines up to and including a `right:` line,
+    ending early at a blank line, a `note:` line, another panic or after PANIC_LINES lines (D-7447)."""
+    end = i + 1
+    while end < len(rows) and end <= i + PANIC_LINES:
+        row = rows[end].strip()
+        if not row or row.startswith("note:") or CARGO_PANIC.search(row):
+            break
+        end += 1
+        if row.startswith("right:"):
+            break
+    return end
+
+
+def _failures_end(rows: list[str], i: int) -> int:
+    """The index just past the `failures:` block starting at `rows[i]`: the blank lines right after it and the
+    indented test names that follow, up to the next blank or unindented line (D-7447)."""
+    end = i + 1
+    while end < len(rows) and not rows[end].strip():
+        end += 1
+    while end < len(rows) and rows[end].strip() and rows[end][:1].isspace():
+        end += 1
+    return end
+
+
+def _cargo_failure_rows(rows: list[str]) -> list[int]:
+    """The indexes of `rows` a red smoke keeps whatever their place (D-7447): each panic message, each failing
+    test's name, each `failures:` block and each `error: test failed, to rerun pass ...` line, in log order."""
+    kept: list[int] = []
+    i = 0
+    while i < len(rows):
+        row = rows[i]
+        if CARGO_PANIC.search(row):
+            end = _panic_end(rows, i)
+        elif row.strip() == "failures:":
+            end = _failures_end(rows, i)
+        else:
+            end = i + 1 if CARGO_FAILED_TEST.search(row) or CARGO_RERUN.search(row) else i
+        kept.extend(range(i, end))
+        i = max(end, i + 1)
+    return kept
+
+
 def _smoke_tail(pre: dict[str, Any]) -> str:
     """A finished background smoke's output for `after_smoke` (D-3530): SMOKE_PRE_LOG's last PREHANDIN_LINES rows,
     each redacted (`_redact_gate_row`) and cut to EXCERPT_WIDTH, at most PREHANDIN_CAP characters (the end kept);
-    the result's `last` line when the log is gone."""
+    the result's `last` line when the log is gone. A red smoke (exit not 0) also keeps, before that tail, every
+    cargo failure line the tail does not already show (`_cargo_failure_rows`), redacted and cut the same way, the
+    whole at most SMOKE_RED_CAP characters with the oldest kept lines dropped first (D-7447)."""
     try:
         rows = (smoke_target_dir().parent / SMOKE_PRE_LOG).read_text(encoding="utf-8", errors="replace").strip().splitlines()
     except OSError:
         rows = []
-    rows = [_redact_gate_row(r)[:EXCERPT_WIDTH] for r in rows] or [_redact_gate_row(str(pre.get("last") or ""))[:EXCERPT_WIDTH]]
-    return "\n".join(rows[-PREHANDIN_LINES:])[-PREHANDIN_CAP:]
+    shown = [_redact_gate_row(r)[:EXCERPT_WIDTH] for r in rows] or [_redact_gate_row(str(pre.get("last") or ""))[:EXCERPT_WIDTH]]
+    joined = "\n".join(shown[-PREHANDIN_LINES:])
+    tail = joined[-PREHANDIN_CAP:]
+    if pre.get("exit") in (0, "0", None):
+        return tail
+    whole = len(shown) - tail.count("\n") - (tail == joined)  # the first row the tail shows whole
+    kept = [shown[i] for i in _cargo_failure_rows(rows) if i < whole]
+    room = SMOKE_RED_CAP - len(tail)
+    while kept and sum(len(k) + 1 for k in kept) > room:
+        kept.pop(0)
+    return "\n".join([*kept, tail])
 
 
 def warm_commands(tree: Path) -> list[list[str]]:
