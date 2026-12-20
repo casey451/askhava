@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-20T10:01:26Z by runner 9c918922ca34 (actions).
+Updated 2026-12-20T10:02:14Z by runner 9c918922ca34 (actions).
 
-**Building: T1006 in progress since 07:46Z; 899 of 1004 done; week 74% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 10:01Z; 899 of 1004 done; week 74% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 899 of 1004 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1006 claimed 07:46Z, lease until 12:07Z
+- **Lane:** idle since 10:01Z (no task in progress)
 - **Week:** 74% used, 46.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:08Z, 52 min before this update
+- **Last run:** 09:08Z, 53 min before this update
 - **Keeper:** last ran 08:02Z, next wake 11:02Z
 
 ## Needs attention
@@ -21,7 +21,8 @@ Updated 2026-12-20T10:01:26Z by runner 9c918922ca34 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1006 | intake: the AI turn's hand-off covers the web chat's page si | QUEUED | 2 | 87 min | 07:35Z | runner smoke red on 1f52055fb1be (bash scripts/smoke.sh, D-3530): / .................................................... |
+| T1006 | intake: the AI turn's hand-off covers the web chat's page si | MERGE_PENDING | 3 | 2 h 15 min | 10:01Z | runner smoke red on 1f52055fb1be (bash scripts/smoke.sh, D-3530): / .................................................... |
+| T1006 | intake: the AI turn's hand-off covers the web chat's page si | QUEUED | 2 | 87 min | 07:35Z |  |
 | T1006 | intake: the AI turn's hand-off covers the web chat's page si | QUEUED | 1 | 8 min | 06:00Z |  |
 | T299 | server and intake: the AI client built once per process and  | done | 9 | 77 min | 04:33Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
 | T1020 | runner (harness): claim, branch and finish Hermes HX tasks i | BLOCKED | 1 | 3 min | 02:18Z | PLAN GAP: outside ownership: runner/hermes_intake.py / T1020 needs git write methods push_task_branch and delete_ready o |
@@ -78,7 +79,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1006 (lease until 2026-12-20T12:07:55Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T1006", "at": "2026-12-20T07:35:43Z", "output_tokens": 78385, "cache_read_input_tokens": 10807455, "cache_creation_input_tokens": 302522, "input_tokens": 271}
+- {"task": "T1006", "at": "2026-12-20T10:01:24Z", "output_tokens": 100893, "cache_read_input_tokens": 16732277, "cache_creation_input_tokens": 381190, "input_tokens": 323}
