@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-20T02:18:18Z by runner 771ce5946537 (actions).
+Updated 2026-12-20T02:18:31Z by runner 96a52a5b760a (actions).
 
 **Building: T1020 in progress since 02:15Z; 897 of 1003 done; week 64% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-20T02:18:18Z by runner 771ce5946537 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 5: T1020 claimed 02:15Z, lease until 05:18Z
 - **Week:** 64% used, 66.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:17Z, 0 min before this update
-- **Keeper:** last ran 02:15Z, next wake 02:35Z
+- **Last run:** 02:18Z, 0 min before this update
+- **Keeper:** last ran 02:17Z, next wake 05:17Z
 
 ## Needs attention
 - BLOCKED T299: runner smoke red on 771e3b70c0bf (bash scripts/smoke.sh, D-3530):
