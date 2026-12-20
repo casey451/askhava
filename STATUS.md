@@ -1,13 +1,13 @@
 # Ask Hava build status
 
-Updated 2026-12-20T02:15:13Z by runner 4e91baf3388e (actions).
+Updated 2026-12-20T02:16:07Z by runner 96a52a5b760a (actions).
 
-**Idle since 02:09Z; 897 of 1003 done; week 64% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Building: T1020 in progress since 02:15Z; 897 of 1003 done; week 64% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 897 of 1003 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 02:09Z (no task in progress)
-- **Week:** 64% used, 74.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
+- **Lane:** lane 5: T1020 claimed 02:15Z, lease until 05:15Z
+- **Week:** 64% used, 66.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
 - **Last run:** 02:15Z, 0 min before this update
 - **Keeper:** last ran 00:18Z, next wake 00:38Z
 
@@ -92,7 +92,7 @@ error: test failed, to rerun pass `-p askhava-integration --test browser_tamper`
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-20T00:16:43Z (week)): week: 120.0M used, 74.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-03T10:58:32Z.
+- Pacing (session_reading 2026-12-20T02:14:01Z (week)): week: 128.0M used, 66.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-03T13:26:04Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -108,6 +108,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 5: T1020 (lease until 2026-12-20T05:15:16Z)
 
 ## Last usage reading
 - {"task": "T1022", "at": "2026-12-20T02:09:14Z", "cache_read_input_tokens": 3687051, "cache_creation_input_tokens": 198701, "output_tokens": 60587, "input_tokens": 167}
