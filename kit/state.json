@@ -168804,6 +168804,11 @@
      "at": "2026-12-20T13:46:35Z",
      "attempt": 2,
      "note": "worker done; done: T1000 committed in 3 commits; next: suites then reviewer; tests: ai_wiring_chat 53 pass, prehandin green; turns: n/a"
+    },
+    {
+     "at": "2026-12-20T13:51:09Z",
+     "attempt": 2,
+     "note": "reviewer: code and tests read, checking docs"
     }
    ],
    "last_failure": "Second reviewer (head 4b26d2516c01ead0b21899acb00c58c3ec0f01a6) FINDINGS: tests/integration/tests/ai_wiring_chat.rs:507 `assert!(count(&pool, HANDYMAN).await <= 1, \"no second apply\")` cannot fail: a second apply_page reuses the existing job so count stays 1, and it passes at 0. Fix: assert == 1 and assert exactly one `taken` marker, e.g. SELECT count(*) FROM intake.intake_answer WHERE question_id LIKE 'ai_turn.%' AND choice = 'taken' equals 1. Nit: app/server/NOTES.md:84-110 moved lines end with \"More: (never N) in NOTES.md.\" pointing to itself. Everything else verified correct; ai_wiring_chat 13 passed.",
@@ -183715,7 +183720,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T13:49:20Z",
+ "updated_at": "2026-12-20T13:51:09Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
