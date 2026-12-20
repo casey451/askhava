@@ -111,14 +111,27 @@ const BATTERY_WORDS: &[&str] = &[
 /// the fire features INT-002 names and a fire extinguisher (D-982).
 const NOT_SMOKE: &[&str] = &[
     "smoke detector",
+    "smoke detectors",
     "smoke alarm",
+    "smoke alarms",
     "detector de humo",
+    "detector de humos",
+    "detectores de humo",
+    "detectores de humos",
     "alarma de humo",
+    "alarma de humos",
+    "alarmas de humo",
+    "alarmas de humos",
     "fire alarm",
+    "fire alarms",
     "fire pit",
+    "fire pits",
     "fire table",
+    "fire tables",
     "fire sprinkler",
+    "fire sprinklers",
     "fire extinguisher",
+    "fire extinguishers",
 ];
 /// Words beginning with a smoke stem that name no smoke (D-982).
 const NOT_SMOKE_WORDS: &[&str] = &["smoker", "smokers", "smokeless", "nonsmoker"];
@@ -200,16 +213,20 @@ const ELECTRIC_PARTS: &[&str] = &[
     "interruptor",
 ];
 /// Parts that are not an electrical hazard however they are described (D-982).
-const NOT_ELECTRIC: &[&str] = &["spark plug"];
+const NOT_ELECTRIC: &[&str] = &["spark plug", "spark plugs"];
 const ELECTRIC_STEMS: &[&str] = &["spark", "smok", "chispa", "quema"];
 /// Burning as a whole word, so a stove "burner" is not burning (D-982).
 const BURNING: &[&str] = &["burn", "burns", "burning", "burned", "burnt"];
 /// Alarms that are never a CO or smoke alarm going off (D-982).
 const NOT_HOME_ALARM: &[&str] = &[
     "car alarm",
+    "car alarms",
     "burglar alarm",
+    "burglar alarms",
     "security alarm",
+    "security alarms",
     "alarm clock",
+    "alarm clocks",
 ];
 const POWER_LINE: &[&str] = &[
     "power line down",
@@ -252,8 +269,11 @@ const NOT_POWER_LINE: &[&str] = &[
     "telephone line",
     "telephone lines",
     "internet line",
+    "internet lines",
     "fiber line",
+    "fiber lines",
     "phone wire",
+    "phone wires",
 ];
 /// Street suffixes whose name before them is removed before matching (D-165).
 const STREET_SUFFIXES: &[&str] = &[
@@ -616,11 +636,25 @@ impl Folded {
         list.iter().any(|p| self.0.contains(&format!(" {p}")))
     }
 
-    /// The text with every phrase of `list` removed.
+    /// INT-002, CALL-022: exclude whole phrases only. "fire alarming" still reports fire.
+    /// The folded text ends in a space, so the same boundary check works at the end and
+    /// between adjacent devices ("fire alarm fire alarm").
     fn without(&self, list: &[&str]) -> String {
-        list.iter().fold(self.0.clone(), |text, p| {
-            text.replace(&format!(" {p}"), " ")
-        })
+        let mut rest = self.0.trim_start();
+        let mut kept = String::with_capacity(rest.len());
+        while let Some((word, tail)) = rest.split_once(' ') {
+            if let Some(after) = list
+                .iter()
+                .find_map(|p| rest.strip_prefix(*p)?.strip_prefix(' '))
+            {
+                rest = after;
+            } else {
+                kept.push_str(word);
+                kept.push(' ');
+                rest = tail;
+            }
+        }
+        kept
     }
 }
 
@@ -766,7 +800,11 @@ const DAY_NAMES: &[&str] = &[
 /// The reply folded with its negated answers removed, and its first word (an option number counts
 /// only as the first word, so "by 12/1" is not answer 1).
 fn answer_text(words: &str) -> (Folded, String) {
-    let text = Folded::new(&Folded::new(words).without(NEGATED));
+    // The urgency options match stems, so their negations must too ("not urgently").
+    let answer = NEGATED.iter().fold(Folded::new(words).0, |text, p| {
+        text.replace(&format!(" {p}"), " ")
+    });
+    let text = Folded::new(&answer);
     let first = text.words().next().unwrap_or_default().to_owned();
     (text, first)
 }
@@ -929,7 +967,12 @@ const SHOCK_WORDS: &[&str] = &["shock", "shocks", "shocked", "descarga", "descar
 /// The electric words a shock word needs (the 911 list's parts plus these).
 const ELECTRIC_WORDS: &[&str] = &["electric", "electrica", "electrico", "corriente", "wire"];
 /// Phrases that name none of them.
-const NOT_CALL: &[&str] = &["spark plug", "shock absorber"];
+const NOT_CALL: &[&str] = &[
+    "spark plug",
+    "spark plugs",
+    "shock absorber",
+    "shock absorbers",
+];
 /// The CO words a going-off alarm needs before it calls (CALL-022: never a bare alarm).
 const CO_WORDS: &[&str] = &["carbon monoxide", "monoxido", "smoke", "humo", "fire alarm"];
 

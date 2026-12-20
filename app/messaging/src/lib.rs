@@ -62,6 +62,7 @@ mod signin_mail;
 mod spanish_switch;
 mod status;
 mod suppression_backlog;
+mod suppression_recovery;
 mod suppression_rekey;
 mod suppression_versions;
 mod templates;
