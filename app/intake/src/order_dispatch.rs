@@ -3,7 +3,7 @@
 //! `replies::reply_in` calls it last, inside the reply's transaction, only for a text that nothing
 //! earlier ended and that moves on (no 911 text or alarm question opened, INT-004, INT-037).
 //! Under `models::lock_homeowner` it reads where the request is from stored rows only ([`Place`]:
-//! the `zip` asked rows, the property stored since the request opened, the `trade_reading` rows,
+//! the `zip` asked rows, the property's `zip_property` link, the `trade_reading` rows,
 //! the `trade_check` marker, the request's first job and a 911 text waiting for SAFE), and calls
 //! the existing step functions; it never re-implements a step's rule.
 //!
@@ -210,7 +210,9 @@ struct Place {
     job_trades: Vec<String>,
 }
 
-/// Reads [`Place`] for `conversation`; `None` for an unknown request.
+/// Reads [`Place`] for `conversation`; `None` for an unknown request. INT-049: a property
+/// timestamp alone cannot establish ZIP completion. For requests predating the property
+/// link, keep the old lookup only when this request already reached the trade check.
 async fn place(db: &mut PgConnection, conversation: Uuid) -> Result<Option<Place>, IntakeError> {
     sqlx::query_as!(
         Place,
@@ -229,8 +231,15 @@ async fn place(db: &mut PgConnection, conversation: Uuid) -> Result<Option<Place
                WHERE a.conversation_id = c.id AND a.question_id LIKE 'job.%')
                AS "job_trades!: Vec<String>"
            FROM intake.conversation c
+           LEFT JOIN LATERAL (SELECT a.choice::uuid AS property_id FROM intake.intake_answer a
+             WHERE a.conversation_id = c.id AND a.question_id = 'zip_property'
+             ORDER BY a.answered_at DESC, a.id DESC LIMIT 1) z ON true
            LEFT JOIN LATERAL (SELECT q.town, q.zip FROM intake.property q
-             WHERE q.homeowner_id = c.homeowner_id AND q.created_at >= c.opened_at
+             WHERE q.homeowner_id = c.homeowner_id AND
+               (q.id = z.property_id OR (z.property_id IS NULL AND q.created_at >= c.opened_at
+                 AND EXISTS (SELECT 1 FROM intake.intake_answer a WHERE a.conversation_id = c.id
+                   AND (a.question_id IN ($3, 'trade_ask', 'which_fits')
+                     OR a.question_id LIKE 'ai_turn.%'))))
              ORDER BY q.created_at DESC, q.id DESC LIMIT 1) p ON true
            WHERE c.id = $1"#,
         conversation,

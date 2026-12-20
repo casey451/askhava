@@ -17,8 +17,8 @@ use std::sync::Mutex;
 
 use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use askhava_payments::api::{
-    CHARGE_FAILED_ALERT, OPEN_CHARGE_ALERT, REFUND_FAILED_ALERT, ReconcileReport, ReconcileStripe,
-    StripeCharge, StripeRefund, reconcile,
+    CHARGE_FAILED_ALERT, MISMATCH_ALERT, OPEN_CHARGE_ALERT, REFUND_FAILED_ALERT, ReconcileReport,
+    ReconcileStripe, StripeCharge, StripeRefund, reconcile,
 };
 use jiff::Timestamp;
 use secrecy::SecretString;
@@ -244,6 +244,10 @@ async fn td_fee_49_a_failed_append_is_stored_and_settled_the_next_night(pool: Pg
     sqlx::query(block).execute(&pool).await.expect("block");
     let report = run(&pool, &stripe, 1).await;
     assert_eq!((report.failed, report.open), (1, 1), "{report:?}");
+    assert_eq!(report.stripe, report.ledger);
+    assert_eq!(report.malformed, 0);
+    assert!(!report.matched(), "{report:?}");
+    assert_eq!(alerts(&pool, MISMATCH_ALERT).await, 0);
     assert_eq!(alerts(&pool, CHARGE_FAILED_ALERT).await, 1);
     assert_eq!(entries(&pool, "charge").await, 0);
     assert_eq!(

@@ -136,6 +136,10 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 - Emergency screening (L-1673, INT-002, CALL-022) removes whole equipment phrases in English and Spanish before checking for hazards. A device name at the start of a longer word cannot hide a report of fire.
 - Opt-out recovery (L-2219, L-2506, CON-035, CON-036) belongs to messaging. A carrier refusal ends the send. If the normal opt-out write fails, the help form and carrier handler can store a blind-index hold and enqueue its request ID together. The send gate respects the hold while the worker records the event. A later START preserves the earlier evidence and prevents replay from listing the number again. If neither write succeeds, the service raises an alert. The help receipt always gives STOP instructions without asserting that suppression succeeded.
 
+- Verified fixes (L-1996, L-0711, L-1778, L-2723, D-7473). Intake records which property completed each request’s ZIP step. Licensing checks the request text separately from candidate labels. Businesses record applied class losses once per list date while rechecking offer eligibility. Payments report unresolved writes separately from differences in totals.
+- Verified fixes (L-1431, L-2168, L-0748, L-0658, D-7474). A payment-return task identifies the waiting job version and timer. Jobs checks older tasks through the core task key after the waiting pick is locked. Payments check refund attempts and timer deadlines again after provider calls. Messaging retains one safety-call allowance across a suspension until switch-on.
+- Safety call screening (D-7476) distinguishes CO compounds before folding punctuation. Locations and battery clues require whole phrases. The emergency text screen continues to check hazard stems.
+
 ## 3. Modules, what each owns, and its tables
 
 Each module owns its files and its tables, and no module reaches into another's tables (`BUILD_BRIEF.md:126`). Each module's tables live in a Postgres schema named after it (D-091). "Calls" lists the lower crates whose `api` it may use, which are exactly the path dependencies in its `Cargo.toml`; `core` is always allowed and is not repeated.

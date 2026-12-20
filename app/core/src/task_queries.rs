@@ -30,3 +30,19 @@ pub async fn unfinished(
     .await
     .map_err(|_| TaskError::Db)
 }
+
+/// JOB-006: verify the exact dedupe key of a claimed task whose older payload
+/// omitted its timer counters. A different task with the right key cannot match.
+///
+/// # Errors
+/// [`TaskError::Db`] when the read fails.
+pub async fn task_has_key(db: &mut PgConnection, id: i64, key: &str) -> Result<bool, TaskError> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM core.task WHERE id = $1 AND dedupe_key = $2) AS "matches!""#,
+        id,
+        key,
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| TaskError::Db)
+}

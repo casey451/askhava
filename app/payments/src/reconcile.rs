@@ -240,9 +240,15 @@ pub struct ReconcileReport {
 }
 
 impl ReconcileReport {
-    /// FEE-030: the ledger matches Stripe to the cent and every listed charge was well formed.
+    /// FEE-030, D-5255: the totals for charges naming known picks agree to the cent,
+    /// every listed charge was well formed and no charge write failed.
     #[must_use]
     pub fn matched(&self) -> bool {
+        self.cents_matched() && self.failed == 0
+    }
+
+    /// D-5255: failed writes have their own alerts and are excluded from both totals.
+    fn cents_matched(&self) -> bool {
         self.stripe == self.ledger && self.malformed == 0
     }
 }
@@ -306,10 +312,10 @@ pub async fn reconcile(
     retry_open(pool, stripe, id_secret, (now, &mut report, &mut known)).await?;
     add_totals(pool, &known, &mut report).await?;
     report.open = alert_open(pool, now).await?;
-    if !report.matched() {
+    if !report.cents_matched() {
         alert(&mut *db(pool.acquire().await)?, MISMATCH_ALERT, None).await?;
     } else {
-        // OPS-023, D-220, D-3877: a matched run clears every open ledger alert; nothing else does.
+        // OPS-023, D-3877, D-5255: only a cents match clears the open ledger alerts.
         let mut conn = db(pool.acquire().await)?;
         askhava_ops::api::acknowledge_cleared(&mut conn, MISMATCH_ALERT, now)
             .await

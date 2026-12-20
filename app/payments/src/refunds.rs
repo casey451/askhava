@@ -185,12 +185,7 @@ async fn claim(
 ) -> Result<(RefundStep, Charged, (bool, bool)), MoneyEventError> {
     let mut tx = db(pool.begin().await)?;
     let charged = charged_of(&mut tx, pick).await?;
-    let row = db(sqlx::query!(
-        "SELECT status, tries, stripe_refund_id FROM payments.refund WHERE pick_id = $1",
-        pick,
-    )
-    .fetch_optional(&mut *tx)
-    .await)?;
+    let row = stored_refund(&mut tx, pick).await?;
     let disputed = is_disputed(&mut tx, pick).await?;
     // A refund `refund_failed` reopened keeps its `re_…` until the next send, so that send never
     // replays the key whose success Stripe later failed (D-1545).
@@ -235,6 +230,26 @@ async fn charged_of(conn: &mut PgConnection, pick: Uuid) -> Result<Charged, Mone
     .fetch_optional(conn)
     .await)?
     .ok_or(MoneyEventError::NothingCharged)
+}
+
+struct StoredRefund {
+    status: String,
+    tries: i32,
+    stripe_refund_id: Option<String>,
+}
+
+/// Read after `charged_of` locks the pick, the lock shared by every refund writer.
+async fn stored_refund(
+    conn: &mut PgConnection,
+    pick: Uuid,
+) -> Result<Option<StoredRefund>, MoneyEventError> {
+    db(sqlx::query_as!(
+        StoredRefund,
+        "SELECT status, tries, stripe_refund_id FROM payments.refund WHERE pick_id = $1",
+        pick,
+    )
+    .fetch_optional(conn)
+    .await)
 }
 
 async fn is_disputed(conn: &mut PgConnection, pick: Uuid) -> Result<bool, MoneyEventError> {
@@ -366,6 +381,20 @@ async fn record_answer(
         failed(conn, pick, sending, RefundStatus::Failed, now).await?;
         return Ok(RefundOutcome::Failed);
     };
+    // D-5255, L-0748: a retry or dispute can overtake the Stripe call. Under finish's
+    // pick lock, check the originating attempt before booking, alerting or scheduling a poll.
+    if matches!(
+        refund.state,
+        RefundState::Succeeded | RefundState::Pending | RefundState::RequiresAction
+    ) {
+        let row = stored_refund(conn, pick)
+            .await?
+            .ok_or(MoneyEventError::Database)?;
+        let status = RefundStatus::from_stored(&row.status).ok_or(MoneyEventError::Database)?;
+        if let Some(outcome) = status.stale_answer(row.tries, try_no) {
+            return Ok(outcome);
+        }
+    }
     match refund.state {
         RefundState::Succeeded => {
             if succeeded(conn, pick, charged, &refund, now).await? {

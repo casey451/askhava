@@ -84,6 +84,34 @@ fn td_int_01_the_911_list_matches_by_stem() {
     assert_eq!(check("smoke alarm beeps every minute", false), Check::Clear);
 }
 
+/// INT-037: distinguish a location from a battery clue. A real alarm takes precedence.
+#[test]
+fn beeping_alarm_requires_a_whole_battery_clue() {
+    for words in [
+        "smoke alarm beeping on the lower floor",
+        "smoke alarm beeping upstairs",
+        "CO alarm beeping by the lowest stair",
+    ] {
+        assert_eq!(check(words, false), Check::BeepQuestion, "{words}");
+    }
+    for words in [
+        "CO alarm beeping, display reads LOW!",
+        "smoke alarm beeping once a minute downstairs",
+        "smoke alarm beeping, battery's dead",
+        "smoke alarm beeping, battery’s dead",
+        "smoke detector beeping, changed batteries",
+        "la alarma de humo pita, batería baja",
+        "el detector de humo está pitando, cambié las baterías",
+        "la alarma de humo pita cada minuto",
+    ] {
+        assert_eq!(check(words, false), Check::Clear, "{words}");
+    }
+    assert_eq!(
+        check("smoke alarm beeping, low battery, now going off", false),
+        Check::Match(Hazard::CoAlarm)
+    );
+}
+
 /// TD-INT-01 (INT-002, D-165): street names never match: not in the name-and-address answer, and
 /// not as an address pattern inside another message, while a real hazard beside one still does.
 #[test]

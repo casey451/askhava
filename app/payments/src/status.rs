@@ -10,7 +10,7 @@
 
 use jiff::Timestamp;
 
-use crate::models::{ChargeOutcome, RefundStep};
+use crate::models::{ChargeOutcome, RefundOutcome, RefundStep};
 use crate::refund_state::PickRefundState;
 
 /// Where one charge attempt stands (FEE-016). Stored as [`AttemptStatus::code`].
@@ -270,6 +270,18 @@ impl RefundStatus {
             return Some(Self::Pending);
         }
         Self::from_code(code)
+    }
+
+    /// FEE-026, L-0748: only the current sending attempt can accept a send reply.
+    /// Otherwise return the outcome of the stored state without applying the late reply.
+    #[must_use]
+    pub(crate) const fn stale_answer(self, tries: i32, try_no: i32) -> Option<RefundOutcome> {
+        match self {
+            Self::Sending if tries == try_no => None,
+            Self::Sending | Self::Succeeded => Some(RefundOutcome::Unchanged),
+            Self::Blocked => Some(RefundOutcome::Blocked),
+            Self::Pending | Self::Failed | Self::Canceled => Some(RefundOutcome::Failed),
+        }
     }
 
     /// FEE-026: the next step for a pick whose refund stands at `current` (status and tries so

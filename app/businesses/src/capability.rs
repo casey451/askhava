@@ -32,7 +32,7 @@ use askhava_licensing::api::{
     CityListStanding, ClassMap, Eligibility, HolderParts, Job, JobRequest, LicenseKind,
     eligibility_for_request,
 };
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use askhava_ops::api::{Actor, AuditEntry, Change, audit, audit_once};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
@@ -623,6 +623,7 @@ fn change_in(
 /// of `catalog` switched on in the stored catalog are offered (LIC-002, D-3101). OPS-006, D-4052:
 /// a removal from an active business reports the towns and trades it served before and serves
 /// now through `service::report_edit`, before any pause, so a trade it dropped is counted at once.
+/// Class losses apply once per business and list. Retries still check for new offers (L-2723).
 ///
 /// # Errors
 ///
@@ -640,6 +641,9 @@ pub async fn reapply_license(
     let stored = stored_enabled(&mut tx).await?;
     let on = |c: &str| stored.contains(c) && catalog.categories.iter().any(|d| d.id == c);
     let mut change = change_in(map, on, &ticks, classes);
+    if !claim_class_loss(&mut tx, id, list, classes).await? {
+        change.removed.clear();
+    }
     if !change.removed.is_empty() {
         let active = models::read(&mut tx, id)
             .await?
@@ -670,6 +674,31 @@ pub async fn reapply_license(
     }
     db(tx.commit().await)?;
     Ok(change)
+}
+
+/// BIZ-050, L-2723: a retry must never remove a tick saved after a later list restored a class.
+/// Claim even a loss with no current ticks under the business lock, in the same transaction as
+/// any removals, pause and notice. A retry may still offer a newly enabled category (LIC-002).
+/// Each ROC list has a unique date, so the business and date identify this application even if
+/// a late import changes which classes precede it.
+async fn claim_class_loss(
+    tx: &mut PgConnection,
+    id: Uuid,
+    list: Date,
+    (old, new): (&[&str], &[&str]),
+) -> Result<bool, BusinessesError> {
+    let kept: BTreeSet<String> = new.iter().map(|c| class_norm(c)).collect();
+    if old.iter().all(|c| kept.contains(&class_norm(c))) {
+        return Ok(true);
+    }
+    let digest = Sha256::digest(format!("{id}.{list}"));
+    let mut bytes = [0_u8; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    let subject = ("businesses.license_application", Uuid::from_bytes(bytes));
+    let entry = AuditEntry::system_action("businesses.class_loss_applied", subject);
+    audit_once(tx, &entry)
+        .await
+        .map_err(|_| BusinessesError::Audit)
 }
 
 /// D-393, BIZ-050: pauses an active (or self-paused) business for `NoCoveredJobType`; one in any

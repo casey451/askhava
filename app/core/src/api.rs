@@ -45,7 +45,7 @@ pub use crate::settings::{
     DEFAULT_GOLDEN_TARGET_PERCENT, DEFAULT_SPOT_CHECK_EVERY_DAYS, Environment, OwnerFlagLimits,
     Settings, SettingsError, Vendor, check_base_url,
 };
-pub use crate::task_queries::unfinished;
+pub use crate::task_queries::{task_has_key, unfinished};
 pub use crate::tasks::{
     ClaimTick, Claimed, DEFAULT_MAX_ATTEMPTS, HandlerError, HandlerFuture, LEASE_EXPIRED, Lease,
     NO_HANDLER, NewTask, Outcome, REAP_EVERY, Ran, Registry, TIMED_OUT, TaskError,

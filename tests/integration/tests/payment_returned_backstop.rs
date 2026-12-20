@@ -202,3 +202,27 @@ async fn a_dead_wait_task_of_a_job_that_moved_on_is_left_alone(pool: PgPool) {
     assert_eq!(backstop(&pool, &clock).await, Backstop::default());
     assert_eq!(waits(&pool, id).await, [true], "still dead");
 }
+
+/// JOB-006, L-1431: the original job-only payload survives a deployment and dead-letter
+/// revival. Its persisted dedupe key still identifies the exact current wait.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_revived_legacy_wait_can_still_expire_its_own_job(pool: PgPool) {
+    let (clock, registry) = setup();
+    let id = payment_pending_job(&pool, &clock).await;
+    timer_runs_out(&pool, &clock).await;
+    let legacy = sqlx::query(
+        "UPDATE core.task SET payload = payload - 'version' - 'timer' \
+         WHERE kind = $1 AND payload->>'job' = $2::text",
+    )
+    .bind(PAYMENT_RETURNED_KIND)
+    .bind(id)
+    .execute(&pool)
+    .await
+    .expect("legacy payload");
+    assert_eq!(legacy.rows_affected(), 1);
+    kill_wait(&pool, id).await;
+    assert_eq!(backstop(&pool, &clock).await, ONE);
+    run_due(&pool, &registry, &clock).await;
+    let ready = JobStatus::QuotesReady.code();
+    assert_eq!(count(&pool, STATUS, id, ready).await, 1);
+}

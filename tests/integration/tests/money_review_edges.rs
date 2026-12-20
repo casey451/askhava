@@ -225,6 +225,7 @@ enum Change {
     End,
     Paid,
     Unavailable,
+    ResumedWhileUnavailable,
 }
 
 struct DuringFetch {
@@ -274,7 +275,21 @@ impl DuringFetch {
                 sqlx::query("INSERT INTO payments.charge_attempt (pick_id, try_no, press_id, status, started_at, decided_at) SELECT pick_id, 2, $2, 'succeeded', started_at, $3 FROM payments.charge_attempt WHERE pick_id = $1 AND try_no = 1 AND status = 'declined'")
                     .bind(self.pick).bind(Uuid::from_u128(0x896002)).bind(jiff_sqlx::Timestamp::from(self.due)).execute(&mut *db).await.expect("paid fixture");
             }
+            ResumedWhileUnavailable => self.pause_and_resume(&mut db).await,
             None | Unavailable => {}
+        }
+    }
+
+    /// FEE-038: exercise the normal timer rewrite while the old task is still waiting.
+    async fn pause_and_resume(&self, db: &mut sqlx::PgConnection) {
+        let owner = Actor::Owner(Uuid::from_u128(0x896));
+        for (paused, at) in [(true, self.due), (false, az(3, 10, 20))] {
+            set_switch(db, Switch::Charging, paused, owner)
+                .await
+                .expect("charging switch");
+            askhava_payments::api::sync_pause(&self.pool, at)
+                .await
+                .expect("sync timers");
         }
     }
 }
@@ -294,7 +309,7 @@ impl PaymentsAdapter for DuringFetch {
         self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.change().await;
         match self.change {
-            Change::Unavailable => Err(AdapterError::NotSent),
+            Change::Unavailable | Change::ResumedWhileUnavailable => Err(AdapterError::NotSent),
             _ => intent("requires_payment_method"),
         }
     }
@@ -447,11 +462,46 @@ async fn unchanged_card_fix_ends_once(pool: PgPool) {
 async fn unavailable_card_fix_retimes(pool: PgPool) {
     let (f, payload) = setup(&pool, Change::Unavailable, "requires_payment_method").await;
     run(&pool, &f, &payload).await;
+    run(&pool, &f, &payload).await;
     check(&pool, &f, false).await;
     assert_eq!(
         timer(&pool, &f).await.0,
         f.due.checked_add(SignedDuration::from_mins(5)).ok()
     );
+    let timers = tasks(&pool, askhava_payments::api::TIMER_KIND).await;
+    assert_eq!(timers.len(), 2);
+    assert_eq!(timers[1].1, az(3, 10, 5));
+}
+
+/// The database retains fractions of a second, while the task carries whole seconds.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn unavailable_card_fix_matches_fractional_due(pool: PgPool) {
+    let (f, payload) = setup(&pool, Change::Unavailable, "requires_payment_method").await;
+    sqlx::query("UPDATE payments.pay_timer SET due_at = due_at + interval '750 milliseconds' WHERE pick_id = $1 AND kind = 'card-fix'")
+        .bind(f.pick).execute(&pool).await.expect("fractional due");
+    run(&pool, &f, &payload).await;
+    check(&pool, &f, false).await;
+    assert_eq!(timer(&pool, &f).await.0, Some(az(3, 10, 5)));
+}
+
+/// FEE-019, FEE-038, L-0658: the timer expired at 10:00. While Stripe was being
+/// asked, a charging pause moved it to 10:20. The stale fetch must not queue 10:05.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn unavailable_card_fix_preserves_resumed_deadline(pool: PgPool) {
+    let (f, payload) = setup(
+        &pool,
+        Change::ResumedWhileUnavailable,
+        "requires_payment_method",
+    )
+    .await;
+    run(&pool, &f, &payload).await;
+    check(&pool, &f, false).await;
+    let resumed = az(3, 10, 20);
+    assert_eq!(timer(&pool, &f).await, (Some(resumed), None, false));
+    let timers = tasks(&pool, askhava_payments::api::TIMER_KIND).await;
+    assert_eq!(timers.len(), 2);
+    assert_eq!(timers[1].1, resumed);
+    assert_eq!(timers[1].0["due"], resumed.as_second());
 }
 
 /// The append-only ledger uses a database clock; seed only the input rows at exact instants.

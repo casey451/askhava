@@ -361,6 +361,36 @@ async fn td_txt_09_switched_off_and_restored_waiting_for_casey(db: PgPool) {
     assert_eq!(tally(&mut db).await, (1, 1));
 }
 
+/// TD-TXT-09, L-2168: a second suspension before switch-on requires a fresh restore,
+/// but the same homeowner gets another safety call only after texting actually resumed.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_txt_09_repeat_suspension_keeps_the_call_limit_until_switch_on(db: PgPool) {
+    let mut db = db.acquire().await.expect("connection");
+    let mut line = suspended();
+    let gas = |minute| case("I smell gas", minute, false, true);
+    let first = handle(&mut db, &line, gas(1), Uuid::from_u128(1)).await;
+    assert!(first.is_some_and(|r| r.alert.is_some() && r.voice_call));
+
+    line.state = line.state.provider_restored().suspend(at(2));
+    assert_eq!(line.state, NumberState::Suspended { since: at(0) });
+    assert_eq!(line.state.switch_on(), Err(ModeError::NotRestored));
+    let second = handle(&mut db, &line, gas(3), Uuid::from_u128(2)).await;
+    assert!(second.is_some_and(|r| r.alert.is_some() && !r.voice_call));
+    assert_eq!(tally(&mut db).await, (1, 2));
+
+    line.state = line
+        .state
+        .provider_restored()
+        .switch_on()
+        .expect("restored");
+    assert!(line.sender().is_some());
+    line.state = line.state.suspend(at(4));
+    assert_eq!(line.state, NumberState::Suspended { since: at(4) });
+    let third = handle(&mut db, &line, gas(5), Uuid::from_u128(3)).await;
+    assert!(third.is_some_and(|r| r.alert.is_some() && r.voice_call));
+    assert_eq!(tally(&mut db).await, (2, 3));
+}
+
 /// TD-TXT-12 (TXT-024, CON-017, D-210, D-1808): with an email on file the email and exactly one
 /// call; from an opted-out number no call and no second alert: its critical alert is optout's
 /// `messaging.opted_out_emergency` on the same inbox row (`optout_flow.rs`, CON-017).

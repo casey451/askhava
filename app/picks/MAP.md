@@ -13,7 +13,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/confirm.rs`: The business's Confirm window, the license re-checks at the pick and at Confirm, the recurring fee line and the reply to a business's YES or CONFIRM text.
 - `src/confirm_refused.rs`: The refused-at-Confirm ending and the public Confirm deadline.
 - `src/confirm_reminders.rs`: Confirm by email alone: the reminders, the window's extensions and the lapse.
-- `src/connect.rs`: A confirmed pick's job moves.
+- `src/connect.rs`: Moves confirmed picks and checks payment timeout handoffs before restarting or ending a wait.
 - `src/contact_choice.rs`: How the homeowner chose to be reached at the page pick.
 - `src/digest_counts.rs`: The weekly digest's no-shows.
 - `src/dispute_steps.rs`: The `picks.dispute_opened` handler that judges FEE-050's auto-submit condition for a bank dispute and marks it through T191's `dispute_auto_submit`.
