@@ -10,13 +10,17 @@ This folder is reserved for documentation only. No application code or tests are
 | ALREADY_FIXED | 9 | 49 | 29 | 0 | 87 |
 | NOT_A_BUG | 0 | 28 | 1059 | 9 | 1096 |
 | DUPLICATE | 1 | 63 | 336 | 0 | 400 |
-| UNSURE | 5 | 197 | 531 | 1 | 734 |
+| UNSURE | 5 | 197 | 531 | 12 | 745 |
 
-- Last L-ID checked: L-0462
-- Checkpoint (UTC): 2026-12-20T00:15:09Z
+- Last L-ID checked: L-0040
+- Checkpoint (UTC): 2026-12-20T00:15:42Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-0462
+## Checkpoint through L-0040
+
+2817 logged. Defensive referrals for priorities 2826–2836 from batch 114 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `96a52a5b760a1a9e1c0393aad98321a47f13a1bd`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Documentation only. Unverified security claims require human review. No testing. [L-0614](info/L-0614.md) (UNSURE), [L-0695](info/L-0695.md) (UNSURE), [L-1296](info/L-1296.md) (UNSURE), [L-1450](info/L-1450.md) (UNSURE), [L-0075](info/L-0075.md) (UNSURE), [L-0076](info/L-0076.md) (UNSURE), [L-0169](info/L-0169.md) (UNSURE), [L-0240](info/L-0240.md) (UNSURE), [L-0242](info/L-0242.md) (UNSURE), [L-1409](info/L-1409.md) (UNSURE), [L-0040](info/L-0040.md) (UNSURE).
+
+## Prior checkpoint through L-0462
 
 2806 logged. Defensive referrals for priorities 2825–2825 from batch 113 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `96a52a5b760a1a9e1c0393aad98321a47f13a1bd`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Documentation only. Unverified security claims require human review. No testing. [L-0462](info/L-0462.md) (UNSURE).
 
