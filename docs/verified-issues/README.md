@@ -6,17 +6,21 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 114 | 375 | 7 | 499 |
+| VALID | 3 | 114 | 375 | 12 | 504 |
 | ALREADY_FIXED | 9 | 49 | 29 | 0 | 87 |
-| NOT_A_BUG | 0 | 28 | 1059 | 29 | 1116 |
+| NOT_A_BUG | 0 | 28 | 1059 | 43 | 1130 |
 | DUPLICATE | 1 | 63 | 343 | 0 | 407 |
-| UNSURE | 5 | 197 | 531 | 14 | 747 |
+| UNSURE | 5 | 197 | 531 | 20 | 753 |
 
-- Last L-ID checked: L-0068
-- Checkpoint (UTC): 2026-12-20T00:17:18Z
+- Last L-ID checked: L-2074
+- Checkpoint (UTC): 2026-12-20T00:20:08Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-0068
+## Checkpoint through L-2074
+
+2881 logged. Ordinary priorities 2876–2900 from batch 116 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `96a52a5b760a1a9e1c0393aad98321a47f13a1bd`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0071](info/L-0071.md) (VALID), [L-0221](info/L-0221.md) (UNSURE), [L-0767](info/L-0767.md) (VALID), [L-1531](info/L-1531.md) (UNSURE), [L-1537](info/L-1537.md) (UNSURE), [L-2098](info/L-2098.md) (VALID), [L-2329](info/L-2329.md) (UNSURE), [L-0231](info/L-0231.md) (UNSURE), [L-0344](info/L-0344.md) (VALID), [L-0580](info/L-0580.md) (UNSURE), [L-0969](info/L-0969.md) (VALID).
+
+## Prior checkpoint through L-0068
 
 2856 logged. Ordinary priorities 2851–2875 from batch 115 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `96a52a5b760a1a9e1c0393aad98321a47f13a1bd`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0519](low/L-0519.md) (VALID), [L-0150](low/L-0150.md) (VALID), [L-1997](info/L-1997.md) (VALID), [L-0042](info/L-0042.md) (VALID), [L-0522](info/L-0522.md) (VALID), [L-1608](info/L-1608.md) (VALID), [L-1754](info/L-1754.md) (VALID), [L-1892](info/L-1892.md) (VALID), [L-2900](info/L-2900.md) (VALID).
 
