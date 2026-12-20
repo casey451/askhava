@@ -9,14 +9,18 @@ This folder is reserved for documentation only. No application code or tests are
 | VALID | 3 | 114 | 372 | 0 | 489 |
 | ALREADY_FIXED | 9 | 49 | 29 | 0 | 87 |
 | NOT_A_BUG | 0 | 28 | 1059 | 9 | 1096 |
-| DUPLICATE | 1 | 63 | 334 | 0 | 398 |
-| UNSURE | 5 | 197 | 523 | 0 | 725 |
+| DUPLICATE | 1 | 63 | 336 | 0 | 400 |
+| UNSURE | 5 | 197 | 531 | 0 | 733 |
 
-- Last L-ID checked: L-2809
-- Checkpoint (UTC): 2026-12-20T00:13:35Z
+- Last L-ID checked: L-0055
+- Checkpoint (UTC): 2026-12-20T00:13:59Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-2809
+## Checkpoint through L-0055
+
+2805 logged. Defensive referrals for priorities 826–835 from batch 034 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `b71881052be3087309490d10e1d6148c281634a7`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Documentation only. Unverified security claims require human review. No testing. [L-2810](low/L-2810.md) (UNSURE), [L-2811](low/L-2811.md) (UNSURE), [L-2815](low/L-2815.md) (UNSURE), [L-2817](low/L-2817.md) (UNSURE), [L-2818](low/L-2818.md) (UNSURE), [L-2934](low/L-2934.md) (UNSURE), [L-2937](low/L-2937.md) (UNSURE), [L-0055](low/L-0055.md) (UNSURE).
+
+## Prior checkpoint through L-2809
 
 2795 logged. Defensive referrals for priorities 801–825 from batch 033 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `b71881052be3087309490d10e1d6148c281634a7`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Documentation only. Unverified security claims require human review. No testing. [L-2594](low/L-2594.md) (UNSURE), [L-2613](low/L-2613.md) (UNSURE), [L-2614](low/L-2614.md) (UNSURE), [L-2619](low/L-2619.md) (UNSURE), [L-2621](low/L-2621.md) (UNSURE), [L-2632](low/L-2632.md) (UNSURE), [L-2633](low/L-2633.md) (UNSURE), [L-2636](low/L-2636.md) (UNSURE), [L-2637](low/L-2637.md) (UNSURE), [L-2651](low/L-2651.md) (UNSURE), [L-2659](low/L-2659.md) (UNSURE), [L-2672](low/L-2672.md) (UNSURE), [L-2676](low/L-2676.md) (UNSURE), [L-2678](low/L-2678.md) (UNSURE), [L-2679](low/L-2679.md) (UNSURE), [L-2685](low/L-2685.md) (UNSURE), [L-2687](low/L-2687.md) (UNSURE), [L-2688](low/L-2688.md) (UNSURE), [L-2701](low/L-2701.md) (UNSURE), [L-2703](low/L-2703.md) (UNSURE), [L-2750](low/L-2750.md) (UNSURE), [L-2809](low/L-2809.md) (UNSURE).
 
