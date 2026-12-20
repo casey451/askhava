@@ -41,6 +41,9 @@ use crate::sender_pending::sender_line;
 use crate::service::{self, NewText, Relation, To};
 use crate::templates::{Language, Registry};
 
+/// Evidence label for a carrier refusal (CON-014). The sender keeps the claim
+/// until the block is durable. Only the suppression write can be retried.
+const CARRIER_REFUSAL: &str = "carrier:21610";
 /// The alert kind raised for a possible emergency from an opted-out number (CON-017).
 const EMERGENCY_ALERT: &str = "messaging.opted_out_emergency";
 
@@ -642,8 +645,6 @@ pub async fn send_checked(
     }
     Err(OutboxError::Blocked)
 }
-
-const CARRIER_REFUSAL: &str = "carrier:21610";
 
 /// CON-014: either both writes commit, or the caller can defer suppression separately.
 async fn block_and_list(

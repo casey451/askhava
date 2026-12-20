@@ -542,10 +542,7 @@ async fn fail_carrier_event(pool: &PgPool, recovery_available: bool) -> Uuid {
         .fetch_one(pool)
         .await
         .expect("outbox state");
-    let alerts = "SELECT count(*) FROM ops.alert
-                  WHERE kind = 'messaging.carrier_opt_out_failed' AND severity = 'high'
-                    AND subject_kind IS NULL AND subject_id IS NULL AND resolved_at IS NULL";
-    assert_eq!(count(pool, alerts).await, i64::from(!recovery_available));
+    assert_carrier_alert(pool, recovery_available).await;
     if recovery_available {
         assert_eq!(result, Err(OutboxError::Blocked));
         assert_eq!(status, "blocked");
@@ -561,6 +558,13 @@ async fn fail_carrier_event(pool: &PgPool, recovery_available: bool) -> Uuid {
     assert_eq!(again, Ok(None));
     assert_eq!(carrier.calls(), 1);
     her
+}
+
+async fn assert_carrier_alert(pool: &PgPool, recovery_available: bool) {
+    let alerts = "SELECT count(*) FROM ops.alert
+                  WHERE kind = 'messaging.carrier_opt_out_failed' AND severity = 'high'
+                    AND subject_kind IS NULL AND subject_id IS NULL AND resolved_at IS NULL";
+    assert_eq!(count(pool, alerts).await, i64::from(!recovery_available));
 }
 
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
