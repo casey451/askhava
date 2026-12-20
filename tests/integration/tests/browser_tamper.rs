@@ -2726,8 +2726,21 @@ fn leak_context(
 }
 
 /// The window `(lo, hi)` of `text` grown so that no copy of any of `values` crosses its edges,
-/// letting [`leak_context`] mask each one whole.
-fn widen(text: &str, (mut lo, mut hi): (usize, usize), values: &[&str]) -> (usize, usize) {
+/// letting [`leak_context`] mask each one whole; repeated until stable, so adjacent copies at an
+/// edge are all taken in.
+fn widen(text: &str, window: (usize, usize), values: &[&str]) -> (usize, usize) {
+    let mut now = window;
+    loop {
+        let next = widen_once(text, now, values);
+        if next == now {
+            return now;
+        }
+        now = next;
+    }
+}
+
+/// One pass of [`widen`] over `values`.
+fn widen_once(text: &str, (mut lo, mut hi): (usize, usize), values: &[&str]) -> (usize, usize) {
     for value in values {
         for at in copies(value, text) {
             let end = at + value.len();
@@ -3161,6 +3174,14 @@ fn a_leak_message_names_its_sentinel_and_masks_its_context() {
     let late = leak_context(("WRONG_CODE", WRONG_CODE), &[edge], &cut_page, &[ID_SECRET]);
     let whole = "\"<sentinel> sent <sentinel> to <sentinel>\"";
     assert!(late.ends_with(whole), "edges widen: {late}");
+    let split = format!("{}{WRONG_CODE}, {}", "aé".repeat(30), "aé".repeat(30));
+    let split_page = vec![("/p".to_owned(), split.clone())];
+    let bare = (0, split.find(WRONG_CODE).unwrap_or(usize::MAX));
+    let mid = leak_context(("WRONG_CODE", WRONG_CODE), &[bare], &split_page, &[]);
+    assert!(
+        mid.contains("<sentinel>") && !mid.contains(WRONG_CODE),
+        "edges inside an é: {mid}"
+    );
     assert_eq!(
         leak_context(("WRONG_CODE", WRONG_CODE), &[], &pages, &masked),
         ""
