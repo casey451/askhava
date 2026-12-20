@@ -183473,7 +183473,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T08:02:26Z",
+ "updated_at": "2026-12-20T08:14:26Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -183572,7 +183572,7 @@
   ]
  },
  "runner_sha": "1fd51c82af79cfd23177cb865e9ff09e30898cde",
- "starter": "actions",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "a19f31872869169a1241a3df4a3d6c202456164a",
@@ -183861,7 +183861,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 7464,
+ "next_decision": 7465,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
@@ -188359,6 +188359,12 @@
    "at": "2026-12-20T02:54:44Z",
    "reason": "T1020 plan gap: own runner/hermes_intake.py (+ its test) for HermesGit/CliGit push_task_branch and delete_ready (D-7430)",
    "session": "manual-45cf6b2f5edb"
+  },
+  {
+   "number": 7464,
+   "at": "2026-12-20T08:14:25Z",
+   "reason": "plan: harness task fixes flaky tests/test_ci_proven.py:393 (uppercase name equals valid name when main[:12] is all digits); T1006 a2 lost to it",
+   "session": "manual-51374940bb1d"
   }
  ],
  "lanes_fallback_history": [
