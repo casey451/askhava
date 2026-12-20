@@ -184,21 +184,34 @@ impl<S: StorageAdapter + Send + Sync> OffDbStream<S> {
             .await
             .map_err(|_| HandlerError(DB))?;
         let checked = verify_audit_chain(&mut conn, &self.storage, now).await;
-        match checked {
-            Err(ChainError::Database) => return Err(HandlerError(DB)),
-            Err(ChainError::Storage) => return Err(HandlerError(STORAGE)),
-            _ => {}
-        }
-        if let Some(root) = &self.purge_root {
-            purge_request_log(root, now).map_err(|_| HandlerError("request log purge failed"))?;
-        }
-        if checked.is_err() {
-            raise_kind_once(&mut conn, CHAIN_ALERT, Severity::High)
-                .await
-                .map_err(|_| HandlerError(DB))?;
-        }
-        Ok(())
+        finish_verify(&mut conn, self.purge_root.as_deref(), now, checked).await
     }
+}
+
+/// PRIV-029, L-1506: only a confirmed break raises an alert. Keep D-737's
+/// cleanup-before-alert order but defer any purge failure until the alert has
+/// been attempted. Both failures leave the nightly task eligible for retry.
+pub(crate) async fn finish_verify(
+    conn: &mut PgConnection,
+    root: Option<&Path>,
+    now: Timestamp,
+    checked: Result<u64, ChainError>,
+) -> Result<(), HandlerError> {
+    let broken = match checked {
+        Ok(_) => false,
+        Err(ChainError::Broken(_)) => true,
+        Err(ChainError::Database) => return Err(HandlerError(DB)),
+        Err(ChainError::Storage) => return Err(HandlerError(STORAGE)),
+    };
+    let purge = root.map(|path| purge_request_log(path, now)).transpose();
+    if broken {
+        raise_kind_once(conn, CHAIN_ALERT, Severity::High)
+            .await
+            .map_err(|_| HandlerError(DB))?;
+    }
+    purge
+        .map(drop)
+        .map_err(|_| HandlerError("request log purge failed"))
 }
 
 const DB: &str = "the database could not be reached";
@@ -349,16 +362,17 @@ fn stored_object(read: Result<Vec<u8>, AdapterError>) -> Result<Option<Vec<u8>>,
 ///
 /// # Errors
 ///
-/// A file-system error while listing or removing.
+/// Errors opening, listing or removing entries. A missing request directory is empty.
 pub fn purge_request_log(root: &Path, now: Timestamp) -> std::io::Result<usize> {
     let today = now.to_zoned(jiff::tz::TimeZone::UTC).date();
     let cutoff = today.checked_sub(REQUEST_LOG_DAYS.days()).unwrap_or(today);
-    let dir = root.join("request");
-    if !dir.exists() {
-        return Ok(0);
-    }
+    let entries = match std::fs::read_dir(root.join("request")) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(error),
+    };
     let mut removed = 0;
-    for entry in std::fs::read_dir(dir)? {
+    for entry in entries {
         let path = entry?.path();
         let day = path
             .file_name()

@@ -266,8 +266,8 @@ fn text_key(
 /// normally `queued`), [`OutboxError::NotFound`], [`OutboxError::Recipient`],
 /// [`OutboxError::Blocked`] (21610, never retried), [`OutboxError::Carrier`] (another refusal:
 /// `queued` again for the TXT-014 retries), [`OutboxError::RateLimited`] (a carrier rate limit:
-/// `queued` again, with no counted retry), [`OutboxError::OutcomeUnknown`] (the carrier may have
-/// taken it: the row stays `sending` and is never resent blind) or [`OutboxError::Database`].
+/// queued without a counted retry), [`OutboxError::Database`], [`OutboxError::OutcomeUnknown`]
+/// or [`OutboxError::ReceiptConflict`] (lost claim after acceptance, never resend blind).
 pub async fn send(
     db: &mut PgConnection,
     keys: (&SecretString, &impl SmsAdapter),
@@ -333,7 +333,7 @@ pub(crate) async fn send_at(
         .await
     {
         Ok(sent) => {
-            crate::handlers::link_sent(db, id, &sent.sid).await?;
+            crate::handlers::link_sent(db, attempt, &sent.sid).await?;
             Ok(Attempt::Done(Some(sent)))
         }
         // CON-014: keep the claim until the caller blocks it. The checked sender also

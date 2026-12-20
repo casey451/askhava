@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE messaging.email_outbox SET status = 'sending', attempts = attempts + 1,\n             claimed_at = CASE WHEN date_trunc('day', claimed_at, 'UTC') =\n               date_trunc('day', $3::timestamptz, 'UTC') THEN claimed_at ELSE $3 END\n           WHERE id = $1 AND status IN ('queued', 'sending') AND recipient_kind = $2\n             AND not_before <= $3 AND NOT (class = 'bulk' AND $4)\n           RETURNING claimed_at AS \"lease_start!\", template_id, recipient_id,\n             subject_ids, subject, html, plain",
+  "query": "UPDATE messaging.email_outbox SET status = 'sending', attempts = attempts + 1,\n             claimed_at = CASE WHEN date_trunc('day', claimed_at, 'UTC') =\n               date_trunc('day', $3::timestamptz, 'UTC') THEN claimed_at ELSE $3 END\n           WHERE id = $1 AND status = 'queued' AND recipient_kind = $2\n             AND not_before <= $3 AND NOT (class = 'bulk' AND $4)\n           RETURNING claimed_at AS \"lease_start!\", template_id, recipient_id,\n             subject_ids, subject, html, plain",
   "describe": {
     "columns": [
       {
@@ -99,5 +99,5 @@
       true
     ]
   },
-  "hash": "9562203e0f360ffb4b1a62e7d3348ec04934a3e5bf49acdc5568c4ceebb6cd7a"
+  "hash": "ed06be0fae64786171f3bed1bedb41829731f47edc37e9137364afdcb19bbd73"
 }

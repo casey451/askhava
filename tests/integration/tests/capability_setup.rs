@@ -295,7 +295,7 @@ fn td_biz_29_guided_flow_gives_the_same_answers() {
     ];
     one_page.extend(rest.iter().map(|(n, v)| ((*n).to_owned(), (*v).to_owned())));
     let expected = CapabilityValues::from_pairs(&one_page)
-        .answers()
+        .answers(&towns())
         .expect("complete");
     let jobs: Vec<(&str, &str)> = one_page[..5]
         .iter()
@@ -319,7 +319,7 @@ fn td_biz_29_guided_flow_gives_the_same_answers() {
         assert_eq!(html.matches("<h1>").count(), 1);
         v = post(step, &v, &own);
     }
-    assert_eq!(v.answers(), Ok(expected));
+    assert_eq!(v.answers(&towns()), Ok(expected));
     assert_eq!(expected_largest(&v), Some(250_000));
     assert_check_screen(&offer, &v);
 }
@@ -336,7 +336,7 @@ fn assert_check_screen(offer: &[TradeOffer], v: &CapabilityValues) {
 }
 
 fn expected_largest(v: &CapabilityValues) -> Option<u64> {
-    v.answers().ok()?.capability.largest.cents()
+    v.answers(&towns()).ok()?.capability.largest.cents()
 }
 
 /// TD-BIZ-29 (BIZ-049, A11Y-030): missing answers give an "Error: " title and the summary; the
@@ -348,7 +348,7 @@ fn td_biz_29_missing_answers_are_listed() {
         ("largest".into(), "typed".into()),
         ("largest_amount".into(), "lots".into()),
     ]);
-    let problems = v.answers().expect_err("incomplete");
+    let problems = v.answers(&towns()).expect_err("incomplete");
     assert_eq!(problems.len(), 4);
     let towns = towns();
     let p = CapabilityPage {
@@ -384,6 +384,35 @@ fn td_biz_29_incomplete_check_screen_offers_no_save() {
     assert!(!html.contains(r#"id="largest-error""#));
     assert!(html.contains(r#"<fieldset id="after_hours""#));
     assert!(html.contains("Check your answers</button>"));
+}
+
+/// L-0229: the town list may change between a guided selection and review.
+#[test]
+fn check_rejects_a_removed_town_even_with_an_offered_one() {
+    let offer = r11_offer();
+    for keep in [false, true] {
+        let mut values = CapabilityValues::fresh(&offer);
+        values.towns.insert("former_town".to_owned());
+        if keep {
+            values.towns.insert(TOWN.to_owned());
+        }
+        let rest = [
+            ("largest", "none"),
+            ("recurring", "no"),
+            ("after_hours", "no"),
+        ];
+        let carried = post(CapabilityStep::AfterHours, &values, &rest);
+        let html = page(CapabilityStep::Check, &offer, &carried);
+        assert!(html.contains(r#"id="towns-error""#));
+        assert!(!html.contains("former_town"));
+        assert!(!html.contains("Save and continue"));
+        assert!(!html.contains(r#"id="capability-summary""#));
+        assert_eq!(html.contains(r#"value="lake_havasu_city" checked"#), keep);
+        let fixed = post(CapabilityStep::Towns, &carried, &[("town", TOWN)]);
+        let check = page(CapabilityStep::Check, &offer, &fixed);
+        assert!(check.contains("Towns: Lake Havasu City"));
+        assert!(check.contains("Save and continue"));
+    }
 }
 
 /// TD-BIZ-29 (BIZ-049): "(no license needed)" is on a trade's legend only when no row needs a

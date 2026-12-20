@@ -123,11 +123,11 @@ pub fn finished_call(
         return None;
     }
     let status = get("CallStatus")?;
-    let finals = ["completed", "busy", "no-answer", "failed", "canceled"];
-    if !finals.contains(&status) {
+    if !["completed", "busy", "no-answer", "failed", "canceled"].contains(&status) {
         return None;
     }
-    let seconds: u32 = get("CallDuration").map_or(Some(0), |d| d.parse().ok())?;
+    let missing = (status != "completed").then_some(0);
+    let seconds = get("CallDuration").map_or(missing, |d| d.parse().ok())?;
     Some(FinishedCall {
         line,
         call_sid: sid.to_owned(),

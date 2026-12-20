@@ -3107,7 +3107,7 @@ fn register_business_handlers(
         let welcome = Arc::new(account_mailer(p, directory(), clock));
         (
             welcome,
-            Arc::new(account_mailer(p, PortalNoticeParts(directory()), clock)),
+            Arc::new(account_mailer(p, notice_directory(directory()), clock)),
         )
     });
     let (welcome, notices) = account.unzip();
@@ -3366,6 +3366,23 @@ impl askhava_businesses::api::NoticeParts for PortalNoticeParts {
         let route = askhava_portals::api::EMERGENCY_SWITCH_ROUTE;
         format!("https://{}{route}", askhava_core::api::brand().domain())
     }
+    async fn retain_old_mailbox(
+        &self,
+        db: &mut sqlx::PgConnection,
+        mailbox: Uuid,
+        now: jiff::Timestamp,
+    ) -> Result<(), askhava_core::api::HandlerError> {
+        askhava_privacy::api::retain_old_mailbox(db, mailbox, now)
+            .await
+            .map_err(|_| askhava_core::api::HandlerError("old mailbox retention failed"))
+    }
+}
+
+/// SEC-024: use the same mailbox directory for notice delivery and retention.
+pub fn notice_directory(
+    directory: account_directory::VaultAccountDirectory,
+) -> impl askhava_businesses::api::NoticeParts {
+    PortalNoticeParts(directory)
 }
 
 /// `intake`'s accepted-quote email after a Confirm (PICK-042, T388, T490, D-3882), its sender

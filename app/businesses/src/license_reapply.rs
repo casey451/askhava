@@ -31,7 +31,9 @@ use askhava_core::api::{HandlerError, NewTask, enqueue};
 use askhava_licensing::api::{
     ClassMap, HolderParts, RocList, bound_businesses, class_changes, latest_check_active, roc_lists,
 };
-use askhava_ops::api::{Actor, AuditEntry, Change, audit, audit_once, audited, field_changed_last};
+use askhava_ops::api::{
+    Actor, AuditEntry, Change, audit, audit_once, audited_ids, field_changed_last,
+};
 use jiff::Timestamp;
 use jiff::tz::{TimeZone, offset};
 use serde_json::json;
@@ -129,15 +131,13 @@ pub async fn apply_lists(
     let lists = roc_lists(conn)
         .await
         .map_err(|_| BusinessesError::Database)?;
-    let mut done = Vec::with_capacity(lists.len());
-    for list in &lists {
-        let applied = audited(conn, LIST_APPLIED, (LIST_SUBJECT, list.id)).await;
-        done.push(applied.map_err(|_| BusinessesError::Database)?);
-    }
-    let newest_done = done.iter().rposition(|d| *d);
+    // Read every batch before replay. A marker in a later batch also
+    // suppresses stale changes in earlier batches (D-3356).
+    let done = applied_ids(conn, &lists).await?;
+    let newest_done = lists.iter().rposition(|list| done.contains(&list.id));
     let mut marked = 0;
     for (i, list) in lists.into_iter().enumerate() {
-        if done[i] {
+        if done.contains(&list.id) {
             continue;
         }
         if i > 0 && newest_done.is_none_or(|n| n < i) {
@@ -323,4 +323,19 @@ async fn set_reason(
         .await
         .map(|_| ())
         .map_err(|_| BusinessesError::Audit)
+}
+
+/// BIZ-050: check audit membership in bounded groups, including on idle days.
+async fn applied_ids(
+    conn: &mut PgConnection,
+    lists: &[RocList],
+) -> Result<BTreeSet<Uuid>, BusinessesError> {
+    let mut done = BTreeSet::new();
+    let width = usize::try_from(BATCH).map_err(|_| BusinessesError::Database)?;
+    for chunk in lists.chunks(width) {
+        let ids: Vec<_> = chunk.iter().map(|list| list.id).collect();
+        let seen = audited_ids(conn, LIST_APPLIED, (LIST_SUBJECT, &ids)).await;
+        done.extend(seen.map_err(|_| BusinessesError::Database)?);
+    }
+    Ok(done)
 }

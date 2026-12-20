@@ -1,6 +1,5 @@
-//! The owner money view page, its expense entry and its monthly CSV (FEE-046, FEE-028; T434,
-//! D-410, D-444, D-492, D-3445, D-3744, D-3890).
-//!
+//! Owner money view, expense entry and monthly CSV (FEE-046, FEE-028; T434, D-410, D-444, D-492,
+//! D-3445, D-3744, D-3890).
 //! [`money_view_page`] renders `templates/money_view.html` from T210's
 //! `payments::api::owner_money_view` only: the ledger lines (T067's `MoneyView`) beside the four
 //! lines collected, set aside (sales tax), expenses and left, and the month's expenses. It computes
@@ -8,7 +7,6 @@
 //! ([`parse_expense`]) and stores it with `payments::api::add_owner_expense`, which never writes a ledger
 //! row (FEE-028); a bad field re-renders the page with that field's error and the values kept.
 //! The route (T305) supplies the set-aside rate, CSRF token and authenticated owner.
-//! [`month_start`] reads the month on fixed owner routes (D-3890).
 
 use askama::Template;
 use askhava_core::api::arizona;
@@ -37,9 +35,11 @@ pub struct MonthQuery {
     pub month: Option<String>,
 }
 
-/// The expense entry form's body (FEE-046); the CSRF field is read by `server`'s `CsrfForm`.
+/// The expense entry form (FEE-046). `server` checks CSRF.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct ExpenseForm {
+    /// The displayed month, used only to redisplay an invalid entry.
+    pub viewed_month: Option<String>,
     /// A11Y-031: one ID per rendered form, retained on validation errors.
     pub submission_id: String,
     /// The date spent, `YYYY-MM-DD`.
@@ -220,7 +220,6 @@ pub async fn post_expense(
         Ok(expense) => add_owner_expense(pool, (owner, key), &expense, now).await,
         Err(e) => Err(e),
     };
-    let today = now.to_zoned(arizona()).date().first_of_month();
     match added {
         Ok(None) => Err(OwnerToolError::Refused),
         Ok(Some(_)) => {
@@ -232,7 +231,10 @@ pub async fn post_expense(
         }
         Err(ExpenseError::Database | ExpenseError::Month) => Err(OwnerToolError::Database),
         Err(e) => {
-            let page = render(pool, (today, basis_points), (csrf, form), Some(problem(e))).await?;
+            let first = month_start(form.viewed_month.as_deref(), now)
+                .filter(|date| Month::new(date.year(), date.month()).is_ok())
+                .unwrap_or_else(|| now.to_zoned(arizona()).date().first_of_month());
+            let page = render(pool, (first, basis_points), (csrf, form), Some(problem(e))).await?;
             Ok(ExpenseAnswer::Refused(page))
         }
     }

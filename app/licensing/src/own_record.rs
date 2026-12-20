@@ -10,7 +10,7 @@
 //! Arizona day, when a read fails or misreads (a misread never counts, LIC-008).
 //! [`city_match_number`] finds the city license number a no-license or pest business's record is
 //! read under, and [`bound_roc_number`] the ROC number `check_license` bound at the license match.
-//! LIC-011's comparison is copied here from `rules.rs` (T347's), never edited there (D-3094).
+//! Names and city numbers share LIC-011's comparison with `rules.rs` (D-856).
 
 use askhava_adapters::api::{AdapterError, LicenseRecords};
 use askhava_ops::api::{Severity, raise_alert_once_a_day};
@@ -19,7 +19,7 @@ use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::imports::{ImportError, normalise_license_number, split};
-use crate::rules::compared;
+use crate::rules::{city_number_key, compared};
 
 /// The one-row record format a record read answers in (D-2954). `phone_kind` is `mobile`,
 /// `landline` or empty; any field but the number and the business name may be empty.
@@ -262,7 +262,7 @@ pub async fn city_match_number(
             .flatten()
             .any(|n| own.contains(&compared(n)))
         })
-        .map(|r| r.license_number.filter(|n| !n.trim().is_empty()))
+        .map(|r| r.license_number)
         .collect();
     Ok(pick_number(&matching, entered))
 }
@@ -270,24 +270,23 @@ pub async fn city_match_number(
 /// The number [`city_match_number`] gives from the matching rows' numbers.
 fn pick_number(matching: &[Option<String>], entered: Option<&str>) -> Option<String> {
     if let Some(entered) = entered {
-        let want = compared(entered);
+        let want = city_number_key(entered)?;
         return matching
             .iter()
             .flatten()
             .find(|n| compared(n) == want)
             .cloned();
     }
-    let mut numbers: Vec<&String> = Vec::new();
-    for number in matching {
-        let number = number.as_ref()?;
-        if !numbers.iter().any(|n| compared(n) == compared(number)) {
-            numbers.push(number);
+    // Without an entered number every matching row must supply the same usable key.
+    let (first, rest) = matching.split_first()?;
+    let number = first.as_ref()?;
+    let key = city_number_key(number)?;
+    for other in rest {
+        if compared(other.as_ref()?) != key {
+            return None;
         }
     }
-    match numbers.as_slice() {
-        [one] => Some((*one).clone()),
-        _ => None,
-    }
+    Some(number.clone())
 }
 
 /// BIZ-016, D-2954: the ROC number bound at the license match: the number of `business`'s latest
@@ -340,4 +339,29 @@ async fn lookup(
         Err(AdapterError::Vendor { status: 404, .. }) => Some(RecordRead::NotFound),
         Err(_) => None,
     }
+}
+
+/// LIC-039: one page of [`bound_roc_number`] results in request order.
+/// Skip businesses without a recorded check, irrespective of page position.
+///
+/// # Errors
+/// [`ImportError::Database`] when the check history cannot be read.
+pub async fn bound_roc_numbers(
+    conn: &mut PgConnection,
+    businesses: &[Uuid],
+) -> Result<Vec<(Uuid, String)>, ImportError> {
+    let rows = sqlx::query!(
+        r#"SELECT wanted.id AS "business!", latest.license_number AS "number!"
+           FROM unnest($1::uuid[]) WITH ORDINALITY AS wanted (id, position)
+           CROSS JOIN LATERAL (
+               SELECT license_number FROM licensing.license_check WHERE business_id = wanted.id
+               ORDER BY checked_at DESC, id DESC LIMIT 1
+           ) latest
+           ORDER BY wanted.position"#,
+        businesses
+    )
+    .fetch_all(conn)
+    .await
+    .map_err(|_| ImportError::Database)?;
+    Ok(rows.into_iter().map(|r| (r.business, r.number)).collect())
 }

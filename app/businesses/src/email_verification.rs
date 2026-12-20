@@ -617,7 +617,10 @@ pub async fn mark_returned(
     if turned {
         let payload = json!({"business": business, "mailbox": mailbox});
         let mut task = NewTask::new(RETURNED_KIND, payload, at);
-        task.dedupe_key = Some(format!("{RETURNED_KIND}.{mailbox}.{}", at.as_second()));
+        task.dedupe_key = Some(format!(
+            "{RETURNED_KIND}.{business}.{mailbox}.{}",
+            at.as_second()
+        ));
         enqueue(&mut tx, &task)
             .await
             .map_err(|_| EmailCheckError::Database)?;

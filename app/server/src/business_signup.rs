@@ -13,7 +13,7 @@
 //! `POST` [`SIGNUP_FORM_ROUTE`] (T459) runs, in order: `admit_sign_up` (D-1951); the cross-site
 //! and CSRF refusal, a `csrf_rejected` security event (SEC-048); the consent from `ChannelPost`
 //! only when its seal verifies, the wording always `consent_wording` (CON-019); the names screened
-//! (D-2943); the mailbox minted by `mailbox_for` (D-3262); `submit_signup` (BIZ-001); the names,
+//! (D-2943); the mailbox minted by `mailbox_for` (D-3262); `submit_stored_signup` (BIZ-001); the names,
 //! the pest attestation and agency license (D-2711, D-2712); the ROC number bound once by
 //! `check_license`; then `signup_record` read in this request decides the match and flag
 //! (`record_match`, BIZ-016) and the screen: the masked contact, the saved-sign-up screen for
@@ -62,7 +62,7 @@
 //! T916 (BIZ-052, SEC-041, D-6165, D-6167): after `checked_form` and before the mailbox is minted,
 //! `Form::links` passes the typed Google and Yelp links through `businesses::api::check_links`; a
 //! refusal is the form again on `google_link` or `yelp_link` with every entry kept, nothing stored.
-//! `submit_signup` saves a non-blank checked pair (`save_checked_links`, field-only audit) and
+//! `submit_stored_signup` saves a non-blank checked pair (`save_checked_links`, field-only audit) and
 //! opens the email check in the sign-up's one transaction; a save error is the bare failure with
 //! no cookie and nothing stored (D-7423, L-0052). `SignupOpener` is `GuardedOpener` except
 //! in a test-control build in dev or CI, where only the two fixture links open.
@@ -89,9 +89,9 @@ use askhava_businesses::api::{
 use askhava_businesses::api::{
     ConsentChannel, ContactKind, Flag, MaskedContact, NameRefusal, RecordFound, SignUpForm,
     SignupError, SignupRecord, SignupSettings, Step, business as stored_business, check_code,
-    next_step, number_is_old, record_match, save_business_name, screen_names, send_code_pooled,
-    signup_progress, signup_record, stored_category_list, stored_enabled, waiting_on_record,
-    waitlisted,
+    check_stored_signup, next_step, number_is_old, record_match, save_business_name, screen_names,
+    send_code_pooled, signup_progress, signup_record, stored_category_list, stored_enabled,
+    waiting_on_record,
 };
 use askhava_businesses::api::{
     GuardedOpener, LinkOpener, LinkRefusal, ReviewLinks, ReviewSite, check_links,
@@ -116,7 +116,7 @@ use askhava_portals::api::{
     SIGNUP_ROUTE, Screen, SecurityEvent, SecurityEventKind, SignupConsent, SignupRefusal,
     admit_security_event, admit_sign_up, csrf_matches, csrf_token, ensure_pre_session, fee_numbers,
     is_cross_site, record_security_event, refusal_problem, sealed_signup_page,
-    security_event_client, send_sign_in_link_pooled, submit_signup,
+    security_event_client, send_sign_in_link_pooled, submit_stored_signup,
 };
 use askhava_portals::api::{
     CAPABILITY_ROUTE, CapabilityPage, CapabilityProblem, CapabilityStep, CapabilityValues,
@@ -168,7 +168,7 @@ pub const SIGNUP_EMAIL_CODES_PER_BUSINESS: Limit =
 /// What the form `POST` calls besides the pool (T459), each built from settings by
 /// [`ServedSignUp::from_settings`].
 pub struct StartAdapters {
-    /// `ASKHAVA_ID_SECRET` as text: `submit_signup`'s idempotency key input (SEC-018).
+    /// `ASKHAVA_ID_SECRET` as text: `submit_stored_signup`'s idempotency key input (SEC-018).
     pub id_secret: SecretString,
     /// The vault for the sign-up mailbox (D-3262) and the text phone's link (`ContactDirectory`);
     /// `None` in dev and CI without keys, where the form `POST` stores nothing.
@@ -334,7 +334,7 @@ fn link_problem(refused: LinkRefusal, language: PageLanguage) -> (&'static str, 
 /// steps; T462: the inbox check behind the business session).
 ///
 /// Review links (BIZ-052, T916, D-439, D-7423): the form `POST` checks the typed Google and Yelp
-/// links before anything is stored (`Form::links`); `submit_signup` saves a non-blank checked
+/// links before anything is stored (`Form::links`); `submit_stored_signup` saves a non-blank checked
 /// pair with `save_checked_links` (one row, one field-only audit) and opens the sign-up email's
 /// check in the sign-up's one transaction, so a save or check error stores no business and the
 /// post answers the bare failure with no binding cookie (L-0052). A retry then starts clean,
@@ -771,7 +771,7 @@ impl Form {
     /// with `CONSENT_AGAIN`), the names screened (else the form again with the reason), the box
     /// ticked (else `CONSENT_MISSING`, nothing minted), the text phone, categories and source
     /// code checked (`checked_form`, nothing minted), the mailbox minted from the typed address,
-    /// then `submit_signup`.
+    /// then `submit_stored_signup`.
     async fn submit(&self, posted: &Posted<'_>, csrf: Asked<'_>, now: Timestamp) -> Response {
         let channels = ChannelPost::parse(posted.0, csrf.texting_on, (&self.secret, csrf.csrf));
         let (mut entered, ticks) = (channels.entered(), posted.all("category"));
@@ -794,7 +794,7 @@ impl Form {
             return failure("vault or class map");
         };
         let has_phone = channels.text_phone.is_some();
-        let mut form = match checked_form(posted, map, &chosen, has_phone) {
+        let mut form = match checked_form(posted, (&self.pool, map), &chosen, has_phone).await {
             Ok(form) => form,
             Err(refusal) => return self.refused(&refusal, entered, csrf).await,
         };
@@ -802,7 +802,7 @@ impl Form {
             Ok(links) => links,
             Err(again) => return *again,
         };
-        let Some(mailbox_id) = self.mailbox(vault, posted.get("email")).await else {
+        let Some((tx, mailbox_id)) = self.mailbox(vault, posted.get("email")).await else {
             return failure("mailbox");
         };
         form.mailbox_id = mailbox_id;
@@ -816,7 +816,8 @@ impl Form {
             &self.start.id_secret,
             map,
         );
-        match submit_signup(&self.pool, keys, (&form, &links), consent, now).await {
+        match submit_stored_signup((&self.pool, tx), keys, (&form, &links), consent, now).await {
+            Ok(up) if up.waitlist => self.waitlist(up.business, csrf).await,
             Ok(up) => self.stored(up.business, posted, csrf, now).await,
             Err(refusal) => self.refused(&refusal, entered, csrf).await,
         }
@@ -845,13 +846,12 @@ impl Form {
         }
     }
 
-    /// D-3262: the mailbox `mailbox_for` mints for `address`; `Some(None)` for an address that
-    /// is not one (the sign-up then refuses `NoEmail`), `None` when the vault failed.
-    async fn mailbox(&self, vault: &Vault, address: &str) -> Option<Option<Uuid>> {
-        let mut db = self.pool.acquire().await.ok()?;
-        match mailbox_for(&mut db, vault, address).await {
-            Ok(id) => Some(Some(id)),
-            Err(BusinessContactError::BadAddress) => Some(None),
+    /// D-3262: mint inside the sign-up transaction so a switch change rolls back the mailbox.
+    async fn mailbox(&self, vault: &Vault, address: &str) -> Option<SignupMailbox> {
+        let mut tx = self.pool.begin().await.ok()?;
+        match mailbox_for(&mut tx, vault, address).await {
+            Ok(id) => Some((tx, Some(id))),
+            Err(BusinessContactError::BadAddress) => Some((tx, None)),
             Err(_) => None,
         }
     }
@@ -903,7 +903,7 @@ impl Form {
 
     /// SEC-019, D-3641, D-7423: after the sign-up is stored, the steps that need it committed.
     ///
-    /// `submit_signup` has already stored, in one transaction, the business, its owner, a chosen
+    /// `submit_stored_signup` has already stored, in one transaction, the business, its owner, a chosen
     /// text phone, the consent rows, the checked review links (BIZ-052, T916) and the sign-up
     /// email's check, opened unsent so activation waits for it (BIZ-040, D-1846; its code is
     /// dropped and the email step opens a new one). A failure there stored nothing and never
@@ -1371,7 +1371,7 @@ impl Form {
         let Ok(mut db) = self.pool.acquire().await else {
             return failure("database");
         };
-        let Some(facts) = done(&mut db, business).await else {
+        let Some(facts) = done(&mut db, business, false).await else {
             return failure("done facts");
         };
         let mut response = shown(self.page(Screen::Done(&facts), csrf));
@@ -1384,13 +1384,13 @@ impl Form {
     }
 }
 
-/// BIZ-031: the done screen's facts for an active business, in its first sign-up trade by the
+/// BIZ-031: the done screen's facts for an active or waiting business, in its first sign-up trade by the
 /// catalog's name; `None` when a read fails.
-async fn done(db: &mut PgConnection, business: Uuid) -> Option<DoneFacts> {
+async fn done(db: &mut PgConnection, business: Uuid, waiting: bool) -> Option<DoneFacts> {
     let joined = join_facts(db, business).await.ok()??;
     let code = joined.trades().first()?.clone();
     let name = catalog_category(db, &code).await.ok()??.name;
-    done_facts(db, business, (&code, &name), (false, true))
+    done_facts(db, business, (&code, &name), (waiting, !waiting))
         .await
         .ok()
 }
@@ -1473,13 +1473,13 @@ async fn licenses(
     }
 }
 
-/// CON-019, BIZ-001, BIZ-019, BIZ-053, D-3725: the form's refusals that `submit_signup` would give
+/// CON-019, BIZ-001, BIZ-019, BIZ-053, D-3725: the form's refusals that `submit_stored_signup` would give
 /// after the mailbox is minted (no channel, a text box with no phone, a category or source code
-/// `waitlisted` refuses), checked first so a refused form leaves no `privacy.business_mailbox`
+/// `check_stored_signup` refuses), checked first so a refused form leaves no `privacy.business_mailbox`
 /// row behind. The mailbox is checked with a placeholder; the caller sets the minted one.
-fn checked_form(
+async fn checked_form(
     posted: &Posted<'_>,
-    map: &ClassMap,
+    (pool, map): (&PgPool, &ClassMap),
     chosen: &[ConsentChannel],
     has_phone: bool,
 ) -> Result<SignUpForm, SignupRefusal> {
@@ -1496,14 +1496,14 @@ fn checked_form(
         heard_from: None,
         g_code: None,
     };
-    waitlisted(map, &form).map_err(SignupRefusal::Signup)?;
+    let checked = check_stored_signup(pool, map, &form).await;
+    checked.map_err(SignupRefusal::Signup)?;
     Ok(form)
 }
 
 impl<'a> Posted<'a> {
-    /// A11Y-012, CON-019, D-4052: the typed email and text phone, the ticked `categories`, and the
-    /// pest attestation and E-SIGN box as ticked in this post alone (never from anything stored),
-    /// kept on the form again; placed here so the lines other prompts cite do not move.
+    /// A11Y-012, CON-019, D-4052: keep email, phone, categories, pest attestation and E-SIGN
+    /// box from this post alone on the form again, never from anything stored.
     fn keep<'b>(&self, entered: &mut Entered<'b>, categories: &'b [&'b str])
     where
         'a: 'b,
@@ -1933,7 +1933,7 @@ fn capability_shown(
         problems,
         csrf,
     };
-    let read_back = step == CapabilityStep::Check && values.answers().is_ok();
+    let read_back = step == CapabilityStep::Check && values.answers(&list.towns).is_ok();
     let check = format!("?step={}\"", CapabilityStep::Check.slug());
     let html = match capability_page(&page) {
         Ok(html) if read_back => html
@@ -1995,7 +1995,7 @@ async fn capability_post(
         let step = step_of(query.step.as_deref());
         return capability_shown(&list, (step, &values, &[]), &csrf);
     }
-    let answers = match values.answers() {
+    let answers = match values.answers(&list.towns) {
         Ok(answers) => answers,
         Err(found) => {
             return capability_shown(&list, (CapabilityStep::All, &values, &found), &csrf);
@@ -2173,6 +2173,21 @@ impl Form {
             Err(BusinessesError::MovedOn) => Ok(not_now("order")),
             Err(error) => Err(error),
         }
+    }
+}
+
+type SignupMailbox = (sqlx::Transaction<'static, sqlx::Postgres>, Option<Uuid>);
+
+impl Form {
+    /// BIZ-021, BIZ-031: the waitlist finishes here, before licenses and identity codes.
+    async fn waitlist(&self, business: Uuid, csrf: Asked<'_>) -> Response {
+        let Ok(mut db) = self.pool.acquire().await else {
+            return failure("database");
+        };
+        let Some(facts) = done(&mut db, business, true).await else {
+            return failure("waitlist facts");
+        };
+        shown(self.page(Screen::Done(&facts), csrf))
     }
 }
 

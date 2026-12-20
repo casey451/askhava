@@ -369,3 +369,31 @@ pub mod feedback {
             .map_err(|_| JobsError::Database)
     }
 }
+
+/// JOB-001, BIZ-031: read current statuses in input order, including repeated IDs.
+/// A missing job fails the batch just as an individual [`current`] read would.
+///
+/// # Errors
+/// [`JobsError::NotFound`] for a missing job, [`JobsError::Database`] for a failed read.
+pub async fn current_statuses(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<Vec<JobStatus>, JobsError> {
+    let codes = sqlx::query_scalar!(
+        r#"SELECT j.status AS "status?"
+           FROM unnest($1::uuid[]) WITH ORDINALITY AS wanted (id, ord)
+           LEFT JOIN jobs.job j ON j.id = wanted.id
+           ORDER BY wanted.ord"#,
+        ids
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| JobsError::Database)?;
+    codes
+        .into_iter()
+        .map(|code| {
+            let code = code.ok_or(JobsError::NotFound)?;
+            JobStatus::from_code(&code).ok_or(JobsError::Database)
+        })
+        .collect()
+}

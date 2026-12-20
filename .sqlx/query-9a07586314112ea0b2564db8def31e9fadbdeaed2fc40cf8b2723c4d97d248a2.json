@@ -1,16 +1,16 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT template_id FROM messaging.outbox WHERE recipient_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1",
+  "query": "SELECT town FROM intake.property WHERE id = $1",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "template_id",
+        "name": "town",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "messaging.outbox",
-            "name": "template_id"
+            "table": "intake.property",
+            "name": "town"
           }
         }
       }
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "835120ded8c36a9a0790cb50a4e3147cd9b05e849baf5d3fbb790635217d4a10"
+  "hash": "9a07586314112ea0b2564db8def31e9fadbdeaed2fc40cf8b2723c4d97d248a2"
 }

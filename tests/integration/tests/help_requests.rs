@@ -912,3 +912,101 @@ async fn help_releases_the_only_connection_during_delivery(pool: PgPool) {
     let (_, subject, text) = &sent[0];
     assert_eq!(first_leak(&cut_owner_link(text, request), subject), None);
 }
+
+/// Queue newer, unrelated messages too, including a business recipient with the same UUID.
+async fn queue_help_history_emails(db: &mut PgConnection, contact: Uuid) {
+    sqlx::query(
+        "INSERT INTO messaging.email_outbox
+         (idempotency_key, template_id, recipient_id, recipient_kind, subject_ids,
+          class, subject, html, plain, not_before, queued_at)
+         SELECT repeat(k, 64), template, recipient, kind, '{}', 'notice',
+                'private', 'private', 'private', now(), timestamptz '2026-11-10 07:00Z' +
+                CASE WHEN k = 'a' THEN interval '0' ELSE interval '3 hours' END FROM (VALUES
+            ('a', 'first_email', $1::uuid, 'homeowner'),
+            ('b', 'other_person', $2::uuid, 'homeowner'),
+            ('c', 'staff', $1, 'business')) AS e(k, template, recipient, kind)",
+    )
+    .bind(contact)
+    .bind(Uuid::from_u128(0xf102))
+    .execute(db)
+    .await
+    .expect("emails");
+}
+
+async fn queue_help_history_texts(db: &mut PgConnection, contact: Uuid) {
+    sqlx::query(
+        "INSERT INTO messaging.outbox
+         (idempotency_key, template_id, recipient_id, recipient_kind, subject_ids, body, created_at)
+         VALUES (repeat('d', 64), 'later_text', $1, 'homeowner', '{}', 'private', '2026-11-10 07:00Z'),
+                (repeat('e', 64), 'staff_text', $1, 'business', '{}', 'private', '2026-11-10 08:30Z')",
+    )
+    .bind(contact)
+    .execute(db)
+    .await
+    .expect("text");
+}
+
+/// OPS-036, D-4276, L-2153: only template metadata for this contact reaches HELP.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn last_queued_template_across_text_and_email(pool: PgPool) {
+    use askhava_messaging::api::last_text;
+    use askhava_ops::api::Asker;
+
+    let mut db = pool.acquire().await.expect("conn");
+    let contact = Uuid::from_u128(0xf101);
+    let who = Asker::Homeowner(contact);
+    assert_eq!(last_text(&mut db, who).await.expect("empty"), None);
+    queue_help_history_emails(&mut db, contact).await;
+    assert_eq!(
+        last_text(&mut db, who).await.expect("email").as_deref(),
+        Some("first_email")
+    );
+    assert_eq!(
+        last_text(&mut db, Asker::Business(contact))
+            .await
+            .expect("business"),
+        None
+    );
+    queue_help_history_texts(&mut db, contact).await;
+    assert_eq!(
+        last_text(&mut db, who).await.expect("tie").as_deref(),
+        Some("later_text")
+    );
+    sqlx::query("UPDATE messaging.outbox SET created_at = created_at + interval '5 minutes'")
+        .execute(&mut *db)
+        .await
+        .expect("later text");
+    assert_eq!(
+        last_text(&mut db, who)
+            .await
+            .expect("newer text")
+            .as_deref(),
+        Some("later_text")
+    );
+    sqlx::query("UPDATE messaging.email_outbox SET queued_at = queued_at + interval '1 hour'")
+        .execute(&mut *db)
+        .await
+        .expect("newer emails");
+    assert_help_history(&mut db, contact).await;
+}
+
+async fn assert_help_history(db: &mut PgConnection, contact: Uuid) {
+    help_follow_up(
+        db,
+        (Uuid::from_u128(0xf103), contact),
+        &words("still stuck"),
+        az(2, 5),
+    )
+    .await
+    .expect("help");
+    let payload = notices(db).await.pop().expect("notification");
+    assert!(!payload.to_string().contains("private"));
+    let notice: HelpNotice = serde_json::from_value(payload).expect("notice");
+    assert_eq!(notice.last_text.as_deref(), Some("first_email"));
+    assert!(
+        help_lines(&notice)
+            .1
+            .iter()
+            .any(|line| line == "Last text or email queued (template): first email")
+    );
+}

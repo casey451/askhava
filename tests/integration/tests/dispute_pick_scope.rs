@@ -361,3 +361,48 @@ async fn interrupted_submission_recovers_from_stripe_state(pool: PgPool) {
         ]
     );
 }
+
+/// FEE-027, L-0638: the fee-inclusive total must fit the ledger before any write.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn dispute_fee_must_fit_before_booking(pool: PgPool) {
+    use askhava_payments::api::{LedgerError, MoneyEventError};
+
+    let (_, intent) = charged(&pool, "Boundary").await;
+    let largest = i64::MAX - DISPUTE_FEE_CENTS;
+    let mut event = DisputeOpened {
+        dispute: "dp_FakeBoundary",
+        payment_intent: &intent,
+        amount_cents: largest + 1,
+        due_at: at(10 * DAY),
+    };
+    let counts = || {
+        sqlx::query_as::<_, (i64, i64, i64, i64, i64)>(
+            "SELECT (SELECT count(*) FROM payments.dispute),
+                    (SELECT count(*) FROM payments.ledger_entry),
+                    (SELECT count(*) FROM ops.audit_log),
+                    (SELECT count(*) FROM ops.alert),
+                    (SELECT count(*) FROM core.task)",
+        )
+        .fetch_one(&pool)
+    };
+    let before = counts().await.expect("initial counts");
+    assert_eq!(
+        record_dispute(&pool, &event, at(0)).await,
+        Err(MoneyEventError::Ledger(LedgerError::Amount))
+    );
+    assert_eq!(counts().await.expect("after rejected amount"), before);
+
+    event.amount_cents = largest;
+    assert_eq!(record_dispute(&pool, &event, at(0)).await, Ok(true));
+    let booked = counts().await.expect("after booking");
+    assert_eq!(record_dispute(&pool, &event, at(1)).await, Ok(false));
+    assert_eq!(counts().await.expect("after replay"), booked);
+    let amount: i64 = sqlx::query_scalar(
+        "SELECT amount_cents FROM payments.ledger_entry WHERE kind = 'dispute' AND stripe_id = $1",
+    )
+    .bind(event.dispute)
+    .fetch_one(&pool)
+    .await
+    .expect("ledger entry");
+    assert_eq!(amount, i64::MAX);
+}

@@ -3327,7 +3327,7 @@ async fn questions<S: TimingSink>(
         return open_question_again(tx, sink, request, &active, settings).await;
     }
     let state = models::release_state(tx, conversation).await?;
-    if !starts_now(state.emergency, state.consented && state.area_done) {
+    if !starts_now(state.emergency, state.consented && state.property.is_some()) {
         return Ok(Vec::new());
     }
     let secondary = active.job != place.job;

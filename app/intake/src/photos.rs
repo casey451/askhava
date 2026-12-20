@@ -402,11 +402,11 @@ async fn pressed(
             models::insert_plain(db, conversation, (PHOTO_OK, &code), at).await?;
             Ok(PhotoPress::Confirmed)
         }
-        HomeownerAnswer::Removed => {
-            let gone = delete_photo(db, (job, photo), at).await;
-            gone.map_err(|_| IntakeError::Database)?;
-            Ok(PhotoPress::Removed)
-        }
+        HomeownerAnswer::Removed => match delete_photo(db, (job, photo), at).await {
+            Ok(true) => Ok(PhotoPress::Removed),
+            Ok(false) => Ok(PhotoPress::Nothing),
+            Err(_) => Err(IntakeError::Database),
+        },
         HomeownerAnswer::NotConfirmed => Ok(PhotoPress::Nothing),
     }
 }

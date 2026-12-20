@@ -140,7 +140,7 @@ fn lockstep(
                 }
             }
         };
-        write_once_observed(&path, &bytes, observe)
+        write_once_observed(&path, &bytes, true, observe)
     })
 }
 
@@ -213,10 +213,10 @@ fn late_writer(case: &str, first: &[u8], late: Vec<u8>) -> Outcome {
             Step::Written => assert_eq!(std::fs::read(&late_path).unwrap(), published),
             Step::Linked | Step::Removed => {}
         };
-        write_once_observed(&late_path, &late, observe)
+        write_once_observed(&late_path, &late, true, observe)
     });
     at_created.recv().unwrap();
-    write_once_observed(&path, first, &mut |_, _| {}).unwrap();
+    write_once_observed(&path, first, true, &mut |_, _| {}).unwrap();
     go.send(()).unwrap();
     let outcome = attempt.join().unwrap();
     stop.store(true, Ordering::SeqCst);
@@ -361,4 +361,89 @@ async fn message_body_delete_redacts_at_the_stand_in() {
     assert_eq!(sms.delete_message_body(&purge, &missing).await, Err(gone));
     let bad = sms.delete_message_body(&purge, "SM../x").await;
     assert_eq!(bad, Err(AdapterError::InvalidId));
+}
+
+/// Set a test staging file's age without waiting for a real daily sweep.
+fn age_staging(path: &Path) {
+    std::fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(std::time::UNIX_EPOCH + Duration::from_secs(1))
+        .unwrap();
+}
+
+/// L-2547: both interrupted writes and leftovers after a link are reclaimable.
+#[tokio::test]
+async fn photo_sweep_removes_only_abandoned_staging_files() {
+    let dir = fresh_dir("staging");
+    let store = LocalStorage::new(&format!("file://{}", dir.display())).unwrap();
+    let photos = dir.join("photos");
+    std::fs::create_dir(&photos).unwrap();
+    let old = photos.join(".pic.bin.0123456789abcdef0123456789abcdef.part");
+    let linked = photos.join(".live.0123456789abcdef0123456789abcdef.part");
+    let fresh = photos.join(".new.0123456789abcdef0123456789abcdef.part");
+    let other = photos.join(".pic.bin.0f.part");
+    let outside = dir.join(".export.0123456789abcdef0123456789abcdef.part");
+    for path in [&old, &linked, &other, &outside] {
+        std::fs::write(path, b"sealed").unwrap();
+        age_staging(path);
+    }
+    std::fs::hard_link(&linked, photos.join("live")).unwrap();
+    std::fs::write(&fresh, b"partial").unwrap();
+    assert_eq!(
+        store.list_objects("photos/").await.unwrap(),
+        ["photos/live"]
+    );
+    assert!(old.exists() && linked.exists());
+    let cutoff = std::time::UNIX_EPOCH + Duration::from_secs(2);
+    for _ in 0..2 {
+        assert_eq!(swept(&store, cutoff).await, ["photos/live"]);
+    }
+    assert!(!old.exists() && !linked.exists());
+    assert!(fresh.exists() && other.exists() && outside.exists());
+    assert_eq!(store.read_object("photos/live").await.unwrap(), b"sealed");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A write whose file is old enough for cleanup is protected until publication.
+#[tokio::test]
+async fn photo_sweep_skips_a_writer_before_the_link() {
+    let dir = fresh_dir("active-staging");
+    let store = LocalStorage::new(&format!("file://{}", dir.display())).unwrap();
+    let path = dir.join("photos/live");
+    let (ready, wait) = mpsc::channel();
+    let (resume, paused) = mpsc::channel();
+    let writer = std::thread::spawn(move || {
+        write_once_observed(&path, b"sealed", true, &mut |step, temporary| {
+            if step == Step::Written {
+                age_staging(temporary);
+                ready.send(()).unwrap();
+                paused.recv_timeout(PATIENCE).unwrap();
+            }
+        })
+    });
+    wait.recv_timeout(PATIENCE).unwrap();
+    let cutoff = std::time::UNIX_EPOCH + Duration::from_secs(2);
+    assert!(swept(&store, cutoff).await.is_empty());
+    resume.send(()).unwrap();
+    writer.join().unwrap().unwrap();
+    assert_eq!(store.read_object("photos/live").await.unwrap(), b"sealed");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Collect the small staging fixtures and check the photo page bound.
+async fn swept(store: &LocalStorage, cutoff: std::time::SystemTime) -> Vec<String> {
+    let (pages, mut read) = tokio::sync::mpsc::channel::<Vec<String>>(1);
+    let collect = async {
+        let mut names = Vec::new();
+        while let Some(page) = read.recv().await {
+            assert!(page.len() <= crate::api::PHOTO_PAGE_SIZE);
+            names.extend(page);
+        }
+        names
+    };
+    let (listed, names) = tokio::join!(store.sweep_photos(cutoff, pages), collect);
+    listed.expect("sweep");
+    names
 }

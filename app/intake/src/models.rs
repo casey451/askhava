@@ -669,42 +669,42 @@ pub(crate) fn asked_since_answer(asked: Option<Timestamp>, answered: Option<Time
     asked.is_some_and(|asked| answered.is_none_or(|answered| asked > answered))
 }
 
-/// What the release of an emergency job waits on (INT-029): consent recorded, no 911 text still
-/// waiting for SAFE, the emergency choice, and the ZIP and area check (a property in a town).
+/// INT-029: consent, SAFE, the emergency choice and the property's area check.
 pub(crate) struct ReleaseState {
     pub(crate) consented: bool,
     pub(crate) waiting_safe: bool,
     pub(crate) emergency: bool,
-    pub(crate) area_done: bool,
+    pub(crate) property: Option<Uuid>,
 }
 
-/// The release state of `conversation` (INT-005, INT-029).
+/// INT-005, INT-029, L-1904: all gates and this request's linked or legacy property together.
 pub(crate) async fn release_state(
     db: &mut PgConnection,
     conversation: Uuid,
 ) -> Result<ReleaseState, IntakeError> {
-    let r = sqlx::query!(
-        "SELECT EXISTS (SELECT 1 FROM intake.consent_record WHERE conversation_id = c.id) \
-         AS \"consented!\", \
-         EXISTS (SELECT 1 FROM intake.emergency_event WHERE conversation_id = c.id \
-         AND text_queued_at IS NOT NULL AND safe_at IS NULL) AS \"waiting!\", \
-         COALESCE((SELECT choice = 'emergency' FROM intake.intake_answer \
-         WHERE conversation_id = c.id AND question_id = 'emergency_choice' \
-         ORDER BY answered_at DESC, id DESC LIMIT 1), false) AS \"emergency!\", \
-         EXISTS (SELECT 1 FROM intake.property WHERE homeowner_id = c.homeowner_id) AS \"area!\" \
-         FROM intake.conversation c WHERE c.id = $1",
+    sqlx::query_as!(
+        ReleaseState,
+        r#"SELECT EXISTS (SELECT 1 FROM intake.consent_record WHERE conversation_id = c.id) AS "consented!",
+             EXISTS (SELECT 1 FROM intake.emergency_event WHERE conversation_id = c.id
+               AND text_queued_at IS NOT NULL AND safe_at IS NULL) AS "waiting_safe!",
+             COALESCE((SELECT choice = 'emergency' FROM intake.intake_answer WHERE conversation_id = c.id
+               AND question_id = 'emergency_choice' ORDER BY answered_at DESC, id DESC LIMIT 1), false) AS "emergency!",
+             (SELECT p.id FROM intake.property p WHERE p.homeowner_id = c.homeowner_id
+               AND (p.id = z.property_id OR (z.property_id IS NULL AND p.created_at >= c.opened_at
+                 AND (c.closed_at IS NULL OR p.created_at <= c.closed_at)
+                 AND (p.zip IS NULL OR NOT EXISTS (SELECT 1 FROM intake.intake_answer a
+                   WHERE a.conversation_id <> c.id AND a.question_id = 'zip_property'
+                     AND a.choice = replace(p.id::text, '-', '')))))
+               ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS "property?"
+           FROM intake.conversation c LEFT JOIN LATERAL (SELECT choice::uuid AS property_id
+             FROM intake.intake_answer WHERE conversation_id = c.id AND question_id = 'zip_property'
+             ORDER BY answered_at DESC, id DESC LIMIT 1) z ON true WHERE c.id = $1"#,
         conversation
     )
     .fetch_optional(db)
     .await
     .map_err(|_| IntakeError::Database)?
-    .ok_or(IntakeError::UnknownRequest)?;
-    Ok(ReleaseState {
-        consented: r.consented,
-        waiting_safe: r.waiting,
-        emergency: r.emergency,
-        area_done: r.area,
-    })
+    .ok_or(IntakeError::UnknownRequest)
 }
 
 /// Locks the homeowner row until the transaction ends, so two messages at once open one job
@@ -1143,19 +1143,13 @@ pub(crate) async fn insert_property(
     .map_err(|_| IntakeError::Database)
 }
 
-/// INT-049, CARD-001: the town of the newest property of request `conversation`'s homeowner,
-/// the job's own town for its cards; `None` before the ZIP and area check.
+/// INT-049, CARD-001: read the town of the exact property selected by [`release_state`].
 pub(crate) async fn property_town(
     db: &mut PgConnection,
-    conversation: Uuid,
+    property: Uuid,
 ) -> Result<Option<String>, IntakeError> {
-    sqlx::query_scalar!(
-        "SELECT p.town FROM intake.property p JOIN intake.conversation c \
-         ON c.homeowner_id = p.homeowner_id WHERE c.id = $1 \
-         ORDER BY p.created_at DESC, p.id DESC LIMIT 1",
-        conversation
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| IntakeError::Database)
+    sqlx::query_scalar!("SELECT town FROM intake.property WHERE id = $1", property)
+        .fetch_optional(db)
+        .await
+        .map_err(|_| IntakeError::Database)
 }

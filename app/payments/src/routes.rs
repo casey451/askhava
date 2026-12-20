@@ -29,7 +29,7 @@
 //! last write the event row in the transaction of their effect; the release and the refund and
 //! dispute handlers commit their own transaction (each is idempotent by its own row or key) and
 //! the event row is written right after, so a crash between the two is a resend they absorb
-//! (D-2071). A database error, or a Stripe that could not be asked, answers 500 so Stripe sends
+//! (D-2071). Storage, Stripe access or release sink errors answer 500 so Stripe sends
 //! the event again. An event for an unknown object answers 200: a refund no row holds still gets
 //! its event row (its handler changed nothing), a dispute on a charge no pick made writes nothing;
 //! an early fraud warning whose PaymentIntent no pick made commits its event row with one High
@@ -390,10 +390,9 @@ async fn alerted(
     pick: Uuid,
     refused: ReleaseError,
 ) -> Result<(), ReleaseError> {
-    let Some(kind) = refused_alert(&refused) else {
-        return Err(refused);
-    };
-    if names_own_intent(pool, event, pick).await? {
+    if let Some(kind) = refused_alert(&refused)
+        && names_own_intent(pool, event, pick).await?
+    {
         let mut conn = pool.acquire().await.map_err(|_| ReleaseError::Database)?;
         raise_alert_once(&mut conn, kind, Severity::High, (PICK_SUBJECT, pick))
             .await
@@ -402,9 +401,7 @@ async fn alerted(
     Err(refused)
 }
 
-/// A success through [`paid_release`] to the [`ReleaseSink`] as T224 built it: only `Stripe` and
-/// `Database` failures are resent, every other refusal is final (PICK-022, SEC-049). A refusal
-/// by `paid_release` goes through [`alerted`]; a refusal by the sink raises no alert.
+/// PICK-022, SEC-049: retry all sink failures. Only proof refusals go through [`alerted`].
 async fn release<S, R>(
     h: &StripeWebhook<S, R>,
     hook: &VerifiedWebhook,
@@ -418,11 +415,14 @@ where
     let Ok(event) = VerifiedStripeEvent::from_webhook(hook) else {
         return Acted::Unknown;
     };
-    let done = match paid_release(&h.pool, &h.stripe, &h.account, &event, pick, now).await {
-        Ok(cleared) => h.sink.release(cleared).await,
-        Err(refused) => alerted(&h.pool, &event, pick, refused).await,
+    let refused = match paid_release(&h.pool, &h.stripe, &h.account, &event, pick, now).await {
+        Ok(cleared) => {
+            let result = h.sink.release(cleared).await;
+            return result.map_or(Acted::Retry, |()| Acted::Done);
+        }
+        Err(refused) => refused,
     };
-    match done {
+    match alerted(&h.pool, &event, pick, refused).await {
         Ok(()) => Acted::Done,
         Err(ReleaseError::Stripe | ReleaseError::Database) => Acted::Retry,
         Err(other) => {

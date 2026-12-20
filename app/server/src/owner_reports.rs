@@ -145,8 +145,8 @@ struct MinutesBody {
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct ExpenseBody {
-    /// Checked by CsrfForm.
     csrf: String,
+    viewed_month: Option<String>,
     /// One ID per form, shared by concurrent requests and lost-response retries.
     submission_id: String,
     /// Arizona purchase date. The portal parses the remaining fields together.
@@ -389,6 +389,7 @@ async fn expense(
         return failed("csrf token");
     };
     let form = ExpenseForm {
+        viewed_month: body.viewed_month,
         submission_id: body.submission_id,
         spent_on: body.spent_on,
         vendor: body.vendor,

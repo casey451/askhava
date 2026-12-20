@@ -106,8 +106,8 @@ proptest! {
                 prop_assert!(plan.lines.is_empty(), "a charge naming no pick enters no ledger");
             }
         }
-        let view = MoneyView::from_entries(ledger.iter().copied());
-        prop_assert_eq!(view.gross(), MoneyTotals::of_stripe(known.iter()));
+        let view = MoneyView::from_entries(ledger.iter().copied()).expect("ledger totals");
+        prop_assert_eq!(Ok(view.gross()), MoneyTotals::of_stripe(known.iter()));
         let fees: i64 = known.iter().map(|c| c.fee_cents).sum();
         prop_assert_eq!(view.processing_fees, fees);
     }
@@ -130,14 +130,15 @@ fn the_money_view_shows_each_fee_as_its_own_line() {
         (EntryKind::RepeatCustomer, 0),
         (EntryKind::FeeFreeJobType, 0),
         (EntryKind::Payout, 4000),
-    ]);
+    ])
+    .expect("ledger totals");
     assert_eq!(view.charges, 10_000);
     assert_eq!(view.disputes, 7500);
     assert_eq!(view.dispute_fees, DISPUTE_FEE_CENTS);
     assert_eq!(view.processing_fees, 248);
     assert_eq!(view.payouts, 4000);
     assert_eq!(
-        view.net(),
+        view.net().expect("net"),
         10_000 - 2500 - 100 - 7500 - DISPUTE_FEE_CENTS - 248
     );
 }
@@ -195,4 +196,49 @@ fn a_malformed_charge_is_not_well_formed() {
     ]
     .map(RefundWhy::code);
     assert_eq!(codes, ["no-pick", "closed-job", "second-charge"]);
+}
+
+/// L-0675: exact signed limits are valid. Neither a charge fold nor a page
+/// merge can wrap a subtotal into a plausible reconciliation.
+#[test]
+fn stripe_totals_check_each_signed_boundary() {
+    use crate::api::LedgerError;
+
+    let charge = |n: i64| StripeCharge {
+        id: format!("ch_Fake{n}"),
+        payment_intent: format!("pi_Fake{n}"),
+        balance_transaction: format!("txn_Fake{n}"),
+        pick: None,
+        amount_cents: n,
+        refunded_cents: n,
+        dispute: Some((format!("dp_Fake{n}"), n)),
+        fee_cents: 0,
+    };
+    let charges = [charge(i64::MAX - 1), charge(1)];
+    let max = MoneyTotals {
+        charged: i64::MAX,
+        refunded: i64::MAX,
+        disputed: i64::MAX,
+    };
+    assert_eq!(MoneyTotals::of_stripe(&charges), Ok(max));
+    let extra = charge(2);
+    assert_eq!(
+        MoneyTotals::of_stripe([&charges[0], &extra]),
+        Err(LedgerError::Amount)
+    );
+    let one = MoneyTotals::of_stripe([&charges[1]]).expect("one cent each");
+    for (charged, refunded, disputed) in [(1, 0, 0), (0, 1, 0), (0, 0, 1)] {
+        let more = MoneyTotals {
+            charged,
+            refunded,
+            disputed,
+        };
+        assert_eq!(max.checked_add(more), Err(LedgerError::Amount));
+    }
+    assert_eq!(
+        MoneyTotals::of_stripe([&charges[0]])
+            .expect("first page")
+            .checked_add(one),
+        Ok(max)
+    );
 }

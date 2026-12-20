@@ -15,7 +15,7 @@ use sqlx::types::Uuid;
 use crate::handlers::{EndReason, charges_paused, end_pick};
 use crate::models::ChargeError;
 use crate::pick_fee::pick_fee;
-use crate::release_proof::no_fee_release;
+use crate::release_proof::{ReleaseError, no_fee_release};
 use jiff::Timestamp;
 
 /// What `payments` holds for a pick (JOB-014, FEE-020, FEE-038, PICK-022).
@@ -80,15 +80,15 @@ pub async fn payment_held(conn: &mut PgConnection, pick: Uuid) -> Result<Payment
 /// Whether the ledger holds the $0 decision for pick `pick`'s own business and job, through
 /// `no_fee_release`'s check (FEE-010, FEE-013, FEE-045, D-1871).
 async fn free_decided(conn: &mut PgConnection, pick: Uuid) -> Result<bool, ChargeError> {
-    let Some(fee) = pick_fee(conn, pick)
-        .await
-        .map_err(|_| ChargeError::Database)?
-    else {
+    let fee = pick_fee(conn, pick).await;
+    let Some(fee) = fee.map_err(|_| ChargeError::Database)? else {
         return Ok(false);
     };
-    Ok(no_fee_release(conn, pick, (fee.business.0, fee.job))
-        .await
-        .is_ok())
+    match no_fee_release(conn, pick, (fee.business.0, fee.job)).await {
+        Ok(_) => Ok(true),
+        Err(ReleaseError::NoFeeDecision) => Ok(false),
+        Err(_) => Err(ChargeError::Database),
+    }
 }
 
 /// OPS-024, FEE-038, D-4349: whether a Confirm press may charge now: false while charges are

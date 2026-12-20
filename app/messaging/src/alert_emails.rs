@@ -149,17 +149,16 @@ impl<E: EmailAdapter + Send + Sync> AlertEmailSender<E> {
     }
 }
 
-/// OPS-004: emails sent this provider day (from midnight UTC) and this UTC month, up to `now`.
+/// OPS-004: emails sent this provider day (from midnight UTC) and this UTC month, excluding `now`.
 async fn email_use(db: &mut PgConnection, now: Timestamp) -> Result<(i64, i64), EmailError> {
-    let end = now + SignedDuration::from_secs(1);
     let day = next_reset(now) - SignedDuration::from_hours(24);
     let month = now
         .to_zoned(TimeZone::UTC)
         .first_of_month()
         .and_then(|d| d.start_of_day())
         .map_or(day, |d| d.timestamp());
-    let today = emails_sent(db, day, end).await?;
-    Ok((today, emails_sent(db, month, end).await?))
+    let today = emails_sent(db, day, now).await?;
+    Ok((today, emails_sent(db, month, now).await?))
 }
 
 /// OPS-004, OPS-029, D-381, D-4000: raises the [`EMAIL_LIMIT_ALERT`] (Normal, so it never starts

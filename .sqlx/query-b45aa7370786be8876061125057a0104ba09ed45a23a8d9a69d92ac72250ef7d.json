@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT c.closed_at IS NULL AS \"open!\", now() AS \"now!\",\n             GREATEST(c.opened_at, (SELECT max(a.answered_at) FROM intake.intake_answer a\n               WHERE a.conversation_id = c.id)) AS \"last!\"\n           FROM intake.conversation c WHERE c.id = $1",
+  "query": "SELECT c.closed_at IS NULL AS \"open!\", clock_timestamp() AS \"now!\",\n             GREATEST(c.opened_at, (SELECT max(a.answered_at) FROM intake.intake_answer a\n               WHERE a.conversation_id = c.id)) AS \"last!\"\n           FROM intake.conversation c WHERE c.id = $1",
   "describe": {
     "columns": [
       {
@@ -33,5 +33,5 @@
       null
     ]
   },
-  "hash": "28208de526c5ac220eda9221be91d13d28fa0eef3affda679ed5de0a3e7940f1"
+  "hash": "b45aa7370786be8876061125057a0104ba09ed45a23a8d9a69d92ac72250ef7d"
 }

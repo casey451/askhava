@@ -1169,9 +1169,39 @@ pub(crate) async fn prepare_email(
     to: EmailTo<'_>,
     now: Timestamp,
 ) -> Result<EmailPlan, EmailError> {
+    prepare_attempt(db, secret, limit, id, to, (now, None)).await
+}
+
+/// A drain may admit only its own queued lease. Producers have no prior
+/// lease and must wait for a competing claim even when bulk capacity is full.
+pub(crate) async fn prepare_attempt(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    limit: DailyLimit,
+    id: Uuid,
+    to: EmailTo<'_>,
+    (now, lease): (Timestamp, Option<Timestamp>),
+) -> Result<EmailPlan, EmailError> {
     let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
     let (sent, pending) =
         models::email_capacity(&mut tx, id, (day_start(now), next_reset(now))).await?;
+    let (status, claimed, matching) = models::locked_email(&mut tx, id, lease).await?;
+    if lease.is_some() {
+        if !matching || status != "queued" {
+            return Err(EmailError::Provider);
+        }
+    } else if let Some(start) = claimed {
+        let retry = start + crate::email_due::STALE_AFTER;
+        if retry > now {
+            return Ok(EmailPlan::Done(EmailSent::Waiting(retry)));
+        }
+        // A crashed attempt may already have reached the provider. Retain
+        // its uncertainty and issue a distinct timestamp for the new attempt.
+        if status == "sending" {
+            models::mark_unsure(&mut tx, id, start).await?;
+        }
+        models::release_producer(&mut tx, id, start).await?;
+    }
     let hold = limit.holds_bulk(sent + pending);
     let Some(claim) = models::claim_email(&mut tx, id, (send_kind(to), hold), now).await? else {
         let result = waiting_or_sent(&mut tx, id, hold, now).await?;
@@ -1182,7 +1212,11 @@ pub(crate) async fn prepare_email(
     let address = match email_address(db, to, &claim).await {
         Ok(address) => address,
         Err(error) => {
-            models::cancel_admission(db, id, claim.lease_start).await?;
+            if lease.is_some() {
+                models::cancel_admission(db, id, claim.lease_start).await?;
+            } else {
+                models::release_producer(db, id, claim.lease_start).await?;
+            }
             return Err(error);
         }
     };
@@ -1227,8 +1261,23 @@ impl PreparedEmail {
 impl EmailReply {
     /// D-4327: apply the answer to the original row using the original lease time.
     pub(crate) async fn record(self, db: &mut PgConnection) -> Result<EmailSent, EmailError> {
+        let (id, start) = (self.attempt.id, self.attempt.lease_start);
+        let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
+        let (status, _, matching) = models::locked_email(&mut tx, id, Some(start)).await?;
+        if status == "sent" {
+            return Ok(EmailSent::AlreadySent);
+        }
+        if !matching || status != "sending" {
+            return Err(EmailError::Provider);
+        }
         let mut pending = None;
-        let result = self.record_before_alert(db, &mut pending).await;
+        let result = self.record_before_alert(&mut tx, &mut pending).await;
+        match result {
+            Err(EmailError::Provider) => models::release_producer(&mut tx, id, start).await?,
+            Err(EmailError::Refused) | Ok(_) => {}
+            Err(error) => return Err(error),
+        }
+        tx.commit().await.map_err(|_| EmailError::Database)?;
         if let Some(alert) = pending {
             alert.raise(db).await?;
         }

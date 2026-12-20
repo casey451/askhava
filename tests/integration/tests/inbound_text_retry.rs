@@ -953,3 +953,44 @@ async fn retry_keeps_the_inbox_receipt_across_quiet_hours(pool: PgPool) {
     assert_eq!(count(&pool, original, id).await, 1, "unchanged on replay");
     assert_eq!(template_rows(&pool, "consent").await, 1);
 }
+
+/// L-0963, TD-TXT-35: an oversized provider copy is an unreadable response,
+/// not a redaction. Retry without persisting or logging the provider text.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn oversized_message_copy_keeps_the_retry_pending(pool: PgPool) {
+    let lines = Lines::default();
+    let _guard = tracing::subscriber::set_default(lines.clone());
+    let (server, clock) = (stand_in(), clock_at(MORNING));
+    let marker = "oversizekumquat";
+    let mut fields = sms(server.1, &marker.repeat(5000)).await;
+    // Keep the original webhook small and trigger the ordinary sender retry.
+    for (name, value) in &mut fields {
+        match name.as_str() {
+            "Body" => "my tap drips".clone_into(value),
+            "From" => NOT_US.clone_into(value),
+            _ => {}
+        }
+    }
+    assert_eq!(
+        post(&hooks(&pool, &clock, SEAL), &fields).await,
+        StatusCode::OK
+    );
+    let id = inbox(&pool, &sid_of(&fields)).await;
+    clock.advance(SignedDuration::from_mins(5));
+    run_due(&pool, &worker(server.1, &clock, SEAL), &clock).await;
+    let tasks = retries(&pool).await;
+    assert_eq!(tasks.len(), 1);
+    assert!(!tasks[0].3);
+    assert!(tasks[0].2 > clock.now());
+    assert_eq!(tasks[0].1, json!({"inbox": id}));
+    assert_eq!(handled(&pool, id).await, 0);
+    assert!(rows_holding(&pool, marker).await.is_empty());
+    assert!(
+        !lines
+            .0
+            .lock()
+            .expect("lines")
+            .iter()
+            .any(|l| l.contains(marker))
+    );
+}

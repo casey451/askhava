@@ -282,9 +282,9 @@ async fn alert(
 /// only then moves the checkpoint to `now`.
 ///
 /// # Errors
-/// [`MoneyEventError::Stripe`] when a page cannot be read or Stripe repeats a cursor, else
-/// `Database` when an alert, a stored charge, the match or the checkpoint cannot be read or
-/// written. Any error leaves the checkpoint where it was.
+/// [`MoneyEventError::Stripe`] for an unreadable page or repeated cursor,
+/// [`MoneyEventError::Ledger`] for totals outside signed cents, `Database` for storage errors.
+/// Any error leaves the checkpoint where it was.
 pub async fn reconcile(
     pool: &PgPool,
     stripe: &impl ReconcileStripe,
@@ -408,15 +408,15 @@ async fn add_totals(
     if known.is_empty() {
         return Ok(());
     }
-    let sum = |a: MoneyTotals, b: MoneyTotals| MoneyTotals {
-        charged: a.charged + b.charged,
-        refunded: a.refunded + b.refunded,
-        disputed: a.disputed + b.disputed,
-    };
     let (ledger, won) = ledger_totals(pool, known).await?;
     let open: Vec<StripeCharge> = known.iter().map(|c| without_won(c, &won)).collect();
-    report.stripe = sum(report.stripe, MoneyTotals::of_stripe(&open));
-    report.ledger = sum(report.ledger, ledger);
+    let page = MoneyTotals::of_stripe(&open)?;
+    // Check both sums before publishing either half of the match.
+    let stripe = report.stripe.checked_add(page)?;
+    let ledger = report.ledger.checked_add(ledger)?;
+
+    report.stripe = stripe;
+    report.ledger = ledger;
     Ok(())
 }
 
@@ -500,7 +500,7 @@ async fn one_charge(
 /// (`record_dispute`) and stay in the run-wide FEE-030 match only (D-1872).
 async fn ledger_agrees(pool: &PgPool, held: &StripeCharge) -> Result<bool, MoneyEventError> {
     let (ledger, _) = ledger_totals(pool, std::slice::from_ref(held)).await?;
-    let stripe = MoneyTotals::of_stripe([held]);
+    let stripe = MoneyTotals::of_stripe([held])?;
     Ok(ledger.charged == stripe.charged && ledger.refunded == stripe.refunded)
 }
 
@@ -915,7 +915,7 @@ async fn ledger_totals(
         .iter()
         .filter(|r| r.stripe_id.as_ref().is_none_or(|id| !won.contains(id)))
         .filter_map(|r| fold(&r.kind, r.amount_cents));
-    Ok((MoneyView::from_entries(entries).gross(), won))
+    Ok((MoneyView::from_entries(entries)?.gross(), won))
 }
 
 /// The charge as Stripe's side of the FEE-030 match counts it: without its dispute when the
@@ -994,7 +994,7 @@ pub struct Statement {
 /// FEE-030, FEE-046, FEE-051: the owner money view over `[from, to)`, from the ledger only.
 ///
 /// # Errors
-/// [`MoneyEventError::Database`].
+/// [`MoneyEventError::Database`] on read failure or [`MoneyEventError::Ledger`] on overflow.
 pub async fn money_view(
     pool: &PgPool,
     (from, to): (Timestamp, Timestamp),
@@ -1008,13 +1008,13 @@ pub async fn money_view(
     .fetch_all(pool)
     .await)?;
     let entries = rows.iter().filter_map(|r| fold(&r.kind, r.amount_cents));
-    Ok(MoneyView::from_entries(entries))
+    MoneyView::from_entries(entries).map_err(Into::into)
 }
 
 /// FEE-030: one business's statement over `[from, to)`, from the ledger only.
 ///
 /// # Errors
-/// [`MoneyEventError::Database`].
+/// [`MoneyEventError::Database`] on read failure or [`MoneyEventError::Ledger`] on overflow.
 pub async fn business_statement(
     pool: &PgPool,
     business: Uuid,
@@ -1041,7 +1041,7 @@ pub async fn business_statement(
             })
         })
         .collect();
-    let totals = MoneyView::from_entries(lines.iter().map(|l| (l.kind, l.amount_cents)));
+    let totals = MoneyView::from_entries(lines.iter().map(|l| (l.kind, l.amount_cents)))?;
     Ok(Statement { lines, totals })
 }
 

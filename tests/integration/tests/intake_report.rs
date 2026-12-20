@@ -324,6 +324,7 @@ fn the_golden_target_is_a_typed_setting() {
 
 fn form(amount: &str) -> ExpenseForm {
     ExpenseForm {
+        viewed_month: None,
         submission_id: Uuid::new_v4().to_string(),
         spent_on: "2026-11-04".to_owned(),
         vendor: "Fake Hosting Co".to_owned(),
@@ -447,4 +448,55 @@ async fn fee_046_rejects_malformed_grouping_before_storing_an_expense(pool: PgPo
         .await
         .expect("stored cents");
     assert_eq!(amount, 100_000_000);
+}
+
+/// L-0403: the displayed ledger month is independent of the date being entered.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn expense_validation_keeps_the_selected_month_until_success(pool: PgPool) {
+    let owner = Uuid::from_u128(988);
+    let basis = (860, "fake-csrf");
+    let mut prior = form("9");
+    prior.spent_on = "2026-10-03".to_owned();
+    prior.vendor = "Fake October Vendor".to_owned();
+    post_expense(&pool, owner, &prior, basis, now())
+        .await
+        .expect("seed");
+    let mut entry = form("1.234");
+    entry.viewed_month = Some("2026-10".to_owned());
+    let answer = post_expense(&pool, owner, &entry, basis, now())
+        .await
+        .expect("bad amount");
+    let ExpenseAnswer::Refused(html) = answer else {
+        panic!("invalid amount accepted");
+    };
+    assert!(html.contains("Money, October 2026"));
+    assert!(html.contains("<td>Fake October Vendor</td>"));
+    assert!(html.contains(r#"name="viewed_month" value="2026-10""#));
+    assert!(html.contains(r#"value="2026-11-04""#));
+    assert!(html.contains(r#"value="1.234""#));
+    assert!(html.contains(&entry.submission_id));
+    assert_eq!(expenses(&pool).await, 1);
+    entry.amount = "1.23".to_owned();
+    let answer = post_expense(&pool, owner, &entry, basis, now())
+        .await
+        .expect("corrected");
+    assert_eq!(
+        answer,
+        ExpenseAnswer::Added(format!("{OWNER_MONEY_ROUTE}?month=2026-11"))
+    );
+    assert_eq!(expenses(&pool).await, 2);
+}
+
+/// Legacy or unreadable month selectors use the current Arizona month on refusal.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn expense_validation_falls_back_for_an_unusable_month(pool: PgPool) {
+    for month in [None, Some("bad"), Some("1999-12")] {
+        let mut bad = form("abc");
+        bad.viewed_month = month.map(str::to_owned);
+        let answer = post_expense(&pool, Uuid::from_u128(988), &bad, (860, "t"), now())
+            .await
+            .expect("bad amount");
+        assert!(matches!(answer, ExpenseAnswer::Refused(h) if h.contains("Money, November 2026")));
+    }
+    assert_eq!(expenses(&pool).await, 0);
 }

@@ -110,7 +110,7 @@ pub use crate::identity::{
 pub use crate::join_date::{JoinFacts, join_facts};
 pub use crate::leaving::{
     AskedBy, LeaveReason, OTHER_MAX, PAUSE_ASK_AFTER_DAYS, ReasonAnswer, leave, pause_ask_due,
-    reason_asked, record_reason,
+    reason_asked, record_pause_reason, record_reason,
 };
 pub use crate::license_reapply::{
     BATCH as REAPPLY_BATCH, LIST_APPLIED, REAPPLY_KIND, RUN_HOUR, apply_lists, run_reapply,
@@ -354,31 +354,42 @@ pub async fn active_license_numbers(
     after: Option<Uuid>,
     limit: u32,
 ) -> Result<Vec<(Uuid, String)>, BusinessesError> {
-    let ids = sqlx::query_scalar!(
-        "SELECT id FROM businesses.business WHERE status = $1 AND ($2::uuid IS NULL OR id > $2) \
-         ORDER BY id",
-        AccountStatus::Active.code(),
-        after as Option<Uuid>,
-    )
-    .fetch_all(&mut *conn)
-    .await
-    .map_err(|_| BusinessesError::Database)?;
+    const PAGE: i64 = 128;
+    let mut cursor = after;
     let limit = usize::try_from(limit).unwrap_or(usize::MAX);
     let mut found = Vec::new();
-    for id in ids {
-        if found.len() >= limit {
+    while found.len() < limit {
+        let ids = sqlx::query_scalar!(
+            "SELECT id FROM businesses.business WHERE status = $1 AND ($2::uuid IS NULL OR id > $2) \
+             ORDER BY id LIMIT $3",
+            AccountStatus::Active.code(),
+            cursor as Option<Uuid>,
+            PAGE,
+        )
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(|_| BusinessesError::Database)?;
+        let Some(&last) = ids.last() else {
             break;
-        }
-        let number = askhava_licensing::api::bound_roc_number(conn, id).await;
-        if let Some(number) = number.map_err(|_| BusinessesError::Database)? {
-            found.push((id, number));
+        };
+        // Even an entirely unchecked page advances this scan. Callers resume
+        // from the last returned match, including when we stop mid-page.
+        cursor = Some(last);
+        let numbers = askhava_licensing::api::bound_roc_numbers(conn, &ids)
+            .await
+            .map_err(|_| BusinessesError::Database)?;
+        found.extend(numbers.into_iter().take(limit - found.len()));
+        if i64::try_from(ids.len()).is_ok_and(|count| count < PAGE) {
+            break;
         }
     }
     Ok(found)
 }
 
 /// L-0223, D-7423: the sign-up's stores on a caller's transaction, and the Stripe step after it.
-pub use crate::signup::{RecordedSignUp, record_sign_up, with_customer};
+pub use crate::signup::{
+    RecordedSignUp, check_stored_signup, record_sign_up, record_stored_signup, with_customer,
+};
 
 /// The pure status and checklist rules, for the rules bridge and other crates' property tests.
 pub mod rules {

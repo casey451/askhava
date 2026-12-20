@@ -728,3 +728,46 @@ async fn owner_calls_without_a_known_main_number_dial_nothing(pool: PgPool) {
     assert_eq!(run_due(&pool, &registry, &clock).await, vec![false, false]);
     assert!(calls(fake.1).await.is_empty());
 }
+
+/// L-0477, PICK-048: the settings page and filing action reject the same dates
+/// before storage, leaving the active decision and its audit trail unchanged.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn stripe_answer_requires_a_storable_calendar_year(pool: PgPool) {
+    use askhava_portals::api::{OWNER_STRIPE_ANSWER_ACTION, SettingsError, SettingsField};
+
+    let mut db = pool.acquire().await.expect("conn");
+    let jar = signed_in(&mut db).await;
+    let owner = principal(&mut db, &jar, 60).await;
+    let form = |date: &str, allows: &str| StripeAnswerForm {
+        answered_on: date.to_owned(),
+        reference: "FAKE-DATE".to_owned(),
+        allows: allows.to_owned(),
+    };
+    for date in ["0001-01-01", " 9999-12-31 "] {
+        let valid = form(date, "no");
+        assert_eq!(
+            owner_file_stripe_answer(&mut db, &owner, &valid, at(60)).await,
+            Ok(SettingsNotice::StripeAnswerFiled)
+        );
+    }
+    for date in ["0000-01-01", "-000001-12-31", "2026-02-29"] {
+        let invalid = form(date, "yes");
+        assert_eq!(
+            owner_file_stripe_answer(&mut db, &owner, &invalid, at(61)).await,
+            Err(OwnerToolError::Refused)
+        );
+        assert_eq!(
+            SettingsError::stripe(&invalid).field(),
+            SettingsField::StripeDate
+        );
+    }
+    let rows = "SELECT count(*) FROM quotes.stripe_written_answer";
+    assert_eq!(count(&mut db, rows).await, 2);
+    assert_eq!(stripe_answer_filed(&mut db).await, Ok(false));
+    let audits: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE action = $1")
+        .bind(OWNER_STRIPE_ANSWER_ACTION)
+        .fetch_one(&mut *db)
+        .await
+        .expect("audit count");
+    assert_eq!(audits, 2);
+}

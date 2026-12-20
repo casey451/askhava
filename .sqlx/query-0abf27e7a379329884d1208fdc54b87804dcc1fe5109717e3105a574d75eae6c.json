@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM messaging.outbox WHERE recipient_kind = 'homeowner' AND status IN ('queued', 'sending') AND id <> $1 AND template_id = ANY($2::text[]) AND $3 = ANY(subject_ids)) AS \"pending!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pending!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0abf27e7a379329884d1208fdc54b87804dcc1fe5109717e3105a574d75eae6c"
+}

@@ -600,7 +600,14 @@ pub(crate) async fn load(
     token: &LinkToken,
     asked: Asked,
 ) -> Result<Option<ShownPage>, PageError> {
-    let mut db = page.pool.acquire().await.map_err(|_| PageError::Read)?;
+    // L-0521: the pick controls, shown numbers and accepted quote must all
+    // describe one snapshot even when a Confirm settles partway through.
+    // A missing page dependency can raise an ops alert on this connection.
+    let mut db = page
+        .pool
+        .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ")
+        .await
+        .map_err(|_| PageError::Read)?;
     let Some((job, status)) = open_job(&mut db, page, token).await? else {
         return Ok(None);
     };
@@ -635,6 +642,7 @@ pub(crate) async fn load(
         quotes,
     };
     let accepted_quote = accepted(&mut db, job).await?;
+    db.commit().await.map_err(|_| PageError::Read)?;
     Ok(Some(ShownPage {
         page: view,
         accepted_quote,

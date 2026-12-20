@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE messaging.outbox SET status = 'sent', provider_sid = $2, sent_at = now(), body = NULL WHERE id = $1 AND status = 'sending' RETURNING sent_at AS \"at!\"",
+  "query": "UPDATE messaging.outbox SET status = 'sent', provider_sid = $2, sent_at = now(), body = NULL WHERE id = $1 AND status = 'sending' AND attempts = $3 RETURNING sent_at AS \"at!\"",
   "describe": {
     "columns": [
       {
@@ -18,12 +18,13 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Text"
+        "Text",
+        "Int4"
       ]
     },
     "nullable": [
       true
     ]
   },
-  "hash": "4878054183c1f812ba17d8fe2f33b4e17d33fdad14e6872801681989f14cd124"
+  "hash": "6021f81422e1fc240c3b4d59856e3981892f77b7dbe00fd365eb6ba587348bab"
 }

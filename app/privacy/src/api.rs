@@ -22,8 +22,8 @@ use crate::vault;
 
 pub use crate::business_contacts::{
     BusinessContactError, BusinessPurpose, MAX_ADDRESS_LEN, forget_unused, mailbox_for,
-    mailboxes_of, read_business_mailbox, read_staff_phone, rotate_business_batch,
-    store_staff_phone,
+    mailboxes_of, read_business_mailbox, read_staff_phone, retain_old_mailbox,
+    rotate_business_batch, store_staff_phone,
 };
 pub use crate::consent_phone::{CONSENT_PHONE_CLEARED, PhoneClear, clear_consent_phone};
 pub use crate::contact_fields::{CONTACT_FIELDS_SET, set_name_address};

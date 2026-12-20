@@ -114,7 +114,9 @@ function write(form: HTMLFormElement, reply: PressReply): void {
   const press = field(form, "press");
   if (typeof reply.next_press === "string" && press !== null) press.value = reply.next_press;
   if (typeof reply.link === "string") {
-    sayWithLink(reply.message, reply.link, reply.link_label);
+    // The code request renders this form at /confirm/code. Review the fee at the form's GET.
+    const href = reply.link === "./confirm" ? form.action : reply.link;
+    sayWithLink(reply.message, href, reply.link_label);
     return;
   }
   say(reply.state === "declined" ? "confirm-error" : "confirm-status", reply.message);

@@ -388,10 +388,10 @@ fn project() -> ProjectFile {
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_28_concept_images_off_makes_no_call(pool: PgPool) {
     let kit = kit("off");
-    let mut conn = app(&pool).await;
+    let pool = concept_pool(&pool).await;
     let maker = StandInImages(Mutex::new(Vec::new()));
     let deps = ((&kit.seal, &kit.storage, &kit.secret), &maker);
-    let made = make_concept(&mut conn, deps, (JOB, 0, false), &project(), at()).await;
+    let made = make_concept(&pool, deps, (JOB, || (0, false)), &project(), at()).await;
     assert_eq!(made, Ok(Concept::Off));
     assert!(maker.0.lock().expect("requests").is_empty());
     assert_eq!(concept_step("SKIP", 0), ConceptStep::Skip);
@@ -406,14 +406,14 @@ async fn td_int_28_concept_images_off_makes_no_call(pool: PgPool) {
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_28_concept_image_from_the_project_file_only_three_rounds(pool: PgPool) {
     let kit = kit("on");
-    let mut conn = app(&pool).await;
+    let pool = concept_pool(&pool).await;
     let maker = StandInImages(Mutex::new(Vec::new()));
     let deps = ((&kit.seal, &kit.storage, &kit.secret), &maker);
     for changes in 0..=3 {
-        let made = make_concept(&mut conn, deps, (JOB, changes, true), &project(), at()).await;
+        let made = make_concept(&pool, deps, (JOB, || (changes, true)), &project(), at()).await;
         assert!(matches!(made, Ok(Concept::Made(_))), "{made:?}");
     }
-    let fourth = make_concept(&mut conn, deps, (JOB, 4, true), &project(), at()).await;
+    let fourth = make_concept(&pool, deps, (JOB, || (4, true)), &project(), at()).await;
     assert_eq!(fourth, Ok(Concept::RoundsUsed));
     let requests = maker.0.lock().expect("requests").clone();
     assert_eq!(requests.len(), 4);
@@ -547,12 +547,14 @@ async fn td_int_27_refusals_and_failures_keep_nothing(pool: PgPool) {
     let url = "https://api.twilio.com/fail-delete";
     let texted = take_picture_text(&mut conn, keys, &media, (JOB, url), (320, at())).await;
     assert_eq!(texted.expect("taken").media, MediaState::DeletePending);
+    drop(conn);
+    let pool = concept_pool(&pool).await;
     for maker in [
         BrokenImages(None),
         BrokenImages(Some(b"not an image".to_vec())),
     ] {
         let deps = (keys, &maker);
-        let made = make_concept(&mut conn, deps, (JOB, 0, true), &project(), at()).await;
+        let made = make_concept(&pool, deps, (JOB, || (0, true)), &project(), at()).await;
         assert_eq!(made, Ok(Concept::Failed));
     }
     let common = CommonWords::default();
@@ -563,4 +565,142 @@ async fn td_int_27_refusals_and_failures_keep_nothing(pool: PgPool) {
     let blank = scrub("   ", &known, &mut NameMemory::default());
     assert_eq!(ProjectFile::from_scrubbed(&blank), None);
     assert!(format!("{:?}", project()).starts_with("ProjectFile("));
+}
+
+/// Run concept storage as the application with just one available checkout.
+async fn concept_pool(pool: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .after_connect(|conn, _| Box::pin(set_app_role(conn)))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("concept pool")
+}
+
+/// Generation cannot finish until an unrelated read obtains the sole checkout.
+struct WaitingImages<'a> {
+    pool: &'a PgPool,
+    current: Mutex<(u8, bool)>,
+    next: (u8, bool),
+}
+
+impl ConceptImageAdapter for WaitingImages<'_> {
+    async fn make_image(
+        &self,
+        _: &IdempotencyKey,
+        request: &serde_json::Value,
+    ) -> Result<Vec<u8>, AdapterError> {
+        assert_eq!(request["project_file"], project().as_str());
+        assert_eq!(request["label"], CONCEPT_LABEL);
+        sqlx::query("SELECT 1")
+            .execute(self.pool)
+            .await
+            .expect("connection available during generation");
+        *self.current.lock().expect("round") = self.next;
+        Ok(png(400, 400))
+    }
+}
+
+/// INT-046, L-0841: acquire only after generation and cleaning. Recheck the switch
+/// and round before storing the image, including when the next round still fits.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn concept_generation_leaves_the_only_slot_free_and_rechecks_the_round(pool: PgPool) {
+    let pool = concept_pool(&pool).await;
+    let kit = kit("slot");
+    let keys = (&kit.seal, &kit.storage, &kit.secret);
+    for (next, refused) in [
+        ((1, false), Some(Concept::Off)),
+        ((4, true), Some(Concept::RoundsUsed)),
+        ((2, true), Some(Concept::Failed)),
+        ((1, true), None),
+    ] {
+        let maker = WaitingImages {
+            pool: &pool,
+            current: Mutex::new((1, true)),
+            next,
+        };
+        let current = || *maker.current.lock().expect("current");
+        let result = make_concept(&pool, (keys, &maker), (JOB, current), &project(), at())
+            .await
+            .expect("generation");
+        if let Some(skip) = refused {
+            assert_eq!(result, skip);
+        } else {
+            assert!(matches!(result, Concept::Made(_)));
+        }
+        let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM privacy.photo WHERE job_id = $1")
+            .bind(JOB)
+            .fetch_one(&pool)
+            .await
+            .expect("stored photos");
+        assert_eq!(rows, i64::from(refused.is_none()));
+    }
+}
+
+/// L-1801: the other deletion is invisible to the preview's membership
+/// check. Commit only after the preview's own DELETE is waiting on it.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn removal_losing_the_delete_race_reports_nothing(pool: PgPool) {
+    use askhava_intake::api::{PhotoPress, press_photo};
+    use askhava_privacy::api::{PHOTO_DELETE_KIND, delete_photo, job_photos};
+    use std::time::Duration;
+
+    let kit = kit("press_race");
+    let mut db = pool.acquire().await.expect("db");
+    let msg = text_in("my kitchen sink is leaking under the cabinet");
+    let handled = receive_text(&mut db, &kit.secret, &msg, Settings::default()).await;
+    let id = handled.expect("open").conversation.expect("request");
+    sqlx::query("UPDATE intake.conversation SET job_id = $2 WHERE id = $1")
+        .bind(id)
+        .bind(JOB)
+        .execute(&mut *db)
+        .await
+        .expect("job");
+    let keys = (&kit.seal, &kit.storage, &kit.secret);
+    let upload = take_upload(&mut db, keys, (JOB, png(320, 640)), 320, at()).await;
+    let PhotoTaken::Stored(photo) = upload.expect("upload") else {
+        panic!("stored preview");
+    };
+    let waiter: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("backend");
+    let mut tx = pool.begin().await.expect("competing deletion");
+    let pair = (JOB, photo);
+    assert!(delete_photo(&mut tx, pair, at()).await.expect("removed"));
+    let winner = release_removed_photo(tx, waiter);
+    let press = press_photo(&mut db, pair, HomeownerAnswer::Removed, at());
+    let (result, ()) = tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::join!(press, winner)
+    })
+    .await
+    .expect("press waited for competing deletion");
+    assert_eq!(result.expect("press"), PhotoPress::Nothing);
+    assert!(job_photos(&mut db, JOB).await.expect("photos").is_empty());
+    let deletes: i64 = sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind = $1")
+        .bind(PHOTO_DELETE_KIND)
+        .fetch_one(&mut *db)
+        .await
+        .expect("cleanup tasks");
+    assert_eq!(deletes, 1);
+}
+
+/// Commit the winning transaction after the press reaches the same photo.
+async fn release_removed_photo(mut tx: sqlx::Transaction<'_, sqlx::Postgres>, waiter: i32) {
+    use std::time::Duration;
+
+    loop {
+        let waiting: bool =
+            sqlx::query_scalar("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))")
+                .bind(waiter)
+                .fetch_one(&mut *tx)
+                .await
+                .expect("blocked press");
+        if waiting {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    tx.commit().await.expect("first delete");
 }

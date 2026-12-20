@@ -446,6 +446,56 @@ fn each_handyman_job_is_judged_only_by_its_own_price() {
     );
 }
 
+/// TD-LIC-09, D-7425, L-1999: fold the catalog, request and candidates alike
+/// before testing whole words. An accent inside a word never splits it.
+#[test]
+fn equivalent_spellings_keep_handyman_exclusions_and_word_boundaries() {
+    let phrases = parse_gas("decision: D-157\nen: []\nes: [PÍLOTO]\n").expect("keyword");
+    assert_eq!(phrases, vec![vec!["piloto".to_owned()]]);
+    for (text, expected) in [
+        ("piloto", Some(NeverHandyman::Gas)),
+        ("PÍLOTO", Some(NeverHandyman::Gas)),
+        ("pi\u{301}loto", Some(NeverHandyman::Gas)),
+        ("won’t light", Some(NeverHandyman::Gas)),
+        (
+            "ＳＭＯＫＥ‑ＤＥＴＥＣＴＯＲ",
+            Some(NeverHandyman::SmokeAlarm),
+        ),
+        ("gas\u{301}ket", None),
+        ("gásket", None),
+        ("lawn sprinkler", None),
+    ] {
+        assert_eq!(never_handyman(&request(text, &[])), expected, "{text}");
+        let candidate = [text.to_owned()];
+        assert_eq!(never_handyman(&request("", &candidate)), expected, "{text}");
+    }
+    for adjective in ["eléctrico", "ele\u{301}ctrico", "electrico"] {
+        let text = format!("El calentador de agua {adjective} necesita reemplazo");
+        assert_eq!(
+            never_handyman(&request(&text, &[])),
+            Some(NeverHandyman::PermitType),
+            "{text}"
+        );
+    }
+}
+
+/// D-7416, L-1999: keep both readings of an invisible word boundary.
+#[test]
+fn invisible_separators_preserve_joined_and_spaced_exclusions() {
+    for mark in ['\u{ad}', '\u{200b}'] {
+        for (text, reason) in [
+            (format!("gas{mark}line"), NeverHandyman::Gas),
+            (format!("ga{mark}s"), NeverHandyman::Gas),
+            (format!("fire{mark}sprinkler"), NeverHandyman::Sprinkler),
+            (format!("smoke{mark}alarm"), NeverHandyman::SmokeAlarm),
+            (format!("panel{mark}upgrade"), NeverHandyman::PermitType),
+        ] {
+            assert_eq!(never_handyman(&request(&text, &[])), Some(reason));
+            assert_eq!(never_handyman(&request("", &[text])), Some(reason));
+        }
+    }
+}
+
 /// LIC-022: installation history alone does not turn a repair into a new installation.
 #[test]
 fn distinguish_previous_installations_and_unrelated_units_from_new_work() {

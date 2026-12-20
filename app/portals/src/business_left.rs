@@ -5,20 +5,20 @@
 //! while the business was never asked (`businesses::api::reason_asked`), and one button; the
 //! pause screen asks the same question once a pause passed 14 days; the left screen ends it.
 //! [`leave`] is the button, for the owner only after a fresh code (SEC-038, as a saved-card
-//! change): in one transaction it stores the reason (or none), moves the business to `removed`,
+//! change): in one transaction it moves the business to `removed`, stores the reason (or none),
 //! ends each waiting pick and moves it to the homeowner's backup (`picks::api::end_for_leaving`,
 //! PICK-047), withdraws its open quotes (`quotes::api::withdraw_for_leaving`, PICK-051), marks its
 //! saved cards removed (`payments::api::remove_saved_cards`), uses up every unused sign-in link
 //! and ends every session of the business. It queues one recovery task per card in the same
 //! transaction. After the commit it attempts to detach each card at Stripe
 //! through the caller's [`CardDetach`]. The ledger and prior audit rows stay. [`pause_reason`]
-//! stores the pause answer. The routes are not served yet (D-3045).
+//! stores the pause answer under the business lock. Routes are served by the server (D-5929).
 
 use askama::Template;
 use askhava_adapters::api::AdapterError;
 use askhava_businesses::api::{
-    AskedBy, BusinessesError, LeaveReason, PAUSE_ASK_AFTER_DAYS, ReasonAnswer, leave as leave_now,
-    pause_ask_due, record_reason,
+    AskedBy, BusinessesError, LeaveReason, ReasonAnswer, leave as leave_now, record_pause_reason,
+    record_reason,
 };
 use askhava_core::api::{HandlerError, NewTask, enqueue};
 use askhava_intake::api::paused_by_homeowner;
@@ -32,11 +32,11 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::business_auth::{BusinessPrincipal, Need};
-use crate::business_portal::{SensitiveChange, require_step_up};
+use crate::business_portal::{SensitiveChange, StepUpError, require_step_up};
 
-/// The leave page's route (not served yet, D-3045).
+/// The leave page's route (D-5929).
 pub const LEAVE_ROUTE: &str = "/b/leave";
-/// The pause question's route (not served yet, D-3045).
+/// The pause question's route (D-5929).
 pub const PAUSE_REASON_ROUTE: &str = "/b/pause-reason";
 
 /// Which screen [`leave_page`] shows.
@@ -150,9 +150,9 @@ pub async fn leave<D: CardDetach + Sync>(
         return Err(LeaveError::NotOwner);
     }
     let step = (SensitiveChange::SavedCard, LEAVE_ROUTE);
-    require_step_up(db, principal, step, now)
-        .await
-        .map_err(|_| LeaveError::NeedsCode)?;
+    // Only a recorded refusal should prompt for a code. A failed lookup
+    // or refusal write must reach the route as a service failure (L-0212).
+    require_step_up(db, principal, step, now).await?;
     let (mut left, cards) = leave_in_one(db, principal.business, answer, now).await?;
     for card in &cards {
         if detach.detach(card).await.is_err() {
@@ -179,14 +179,14 @@ async fn leave_in_one(
     now: Timestamp,
 ) -> Result<(Left, Vec<String>), LeaveError> {
     let mut tx = db.begin().await.map_err(db_err)?;
+    if let Err(error) = leave_now(&mut tx, business, now).await {
+        // Release the failed attempt before classifying a concurrent departure.
+        tx.rollback().await.map_err(db_err)?;
+        return Err(leave_failure(db, business, error).await);
+    }
     record_reason(&mut tx, business, (AskedBy::Left, answer), now)
         .await
         .map_err(db_err)?;
-    match leave_now(&mut tx, business, now).await {
-        Ok(_) => {}
-        Err(BusinessesError::Refused) => return Err(LeaveError::AlreadyLeft),
-        Err(_) => return Err(LeaveError::Database),
-    }
     let picks = end_picks(&mut tx, business, now).await?;
     let quotes = withdraw_for_leaving(&mut tx, business, now)
         .await
@@ -349,13 +349,37 @@ pub async fn pause_reason(
     if !principal.may(business, Need::ConfirmAndBilling) {
         return Ok(false);
     }
-    if !pause_ask_due(db, business, PAUSE_ASK_AFTER_DAYS, now)
-        .await
-        .map_err(db_err)?
-    {
-        return Ok(false);
-    }
-    record_reason(db, business, (AskedBy::Paused, answer), now)
+    record_pause_reason(db, business, answer, now)
         .await
         .map_err(db_err)
+}
+
+impl From<StepUpError> for LeaveError {
+    fn from(error: StepUpError) -> Self {
+        match error {
+            StepUpError::NeedsCode => Self::NeedsCode,
+            StepUpError::Database => Self::Database,
+        }
+    }
+}
+
+/// BIZ-051, L-0215: a status race is a repeat only if the winner removed the
+/// account. A missing business or failed read cannot confirm a departure.
+async fn leave_failure(
+    db: &mut PgConnection,
+    business: Uuid,
+    error: BusinessesError,
+) -> LeaveError {
+    match error {
+        BusinessesError::Refused => LeaveError::AlreadyLeft,
+        BusinessesError::MovedOn => {
+            if let Ok(true) = askhava_businesses::api::locked_business_has_left(db, business).await
+            {
+                LeaveError::AlreadyLeft
+            } else {
+                LeaveError::Database
+            }
+        }
+        _ => LeaveError::Database,
+    }
 }

@@ -144,6 +144,31 @@ pub async fn untold_first_quote_email(
     .map_err(|_| OutboxError::Database)
 }
 
+/// TXT-016, TXT-042, SEC-037: is another of these job texts still waiting for
+/// dispatch or carrier settlement? Only IDs and state are inspected.
+///
+/// # Errors
+///
+/// [`OutboxError::Database`] if the outbox cannot be read.
+pub async fn pending_job_text(
+    db: &mut PgConnection,
+    job: Uuid,
+    except: Uuid,
+    templates: &[&str],
+) -> Result<bool, OutboxError> {
+    sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM messaging.outbox WHERE recipient_kind = 'homeowner' \
+         AND status IN ('queued', 'sending') AND id <> $1 AND template_id = ANY($2::text[]) \
+         AND $3 = ANY(subject_ids)) AS \"pending!\"",
+        except,
+        templates as &[&str],
+        job
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| OutboxError::Database)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

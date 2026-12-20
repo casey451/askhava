@@ -9,6 +9,8 @@
 //! in the window, those whose job and business have a refund or dispute entry recorded by now, so
 //! no rate passes 100% and a recent window's rate can still rise.
 
+use std::collections::{HashMap, HashSet};
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
@@ -166,25 +168,77 @@ pub async fn free_share(
     from: Timestamp,
     to: Timestamp,
 ) -> Result<Option<Share>, MoneyEventError> {
-    let r = sqlx::query!(
-        "WITH intro AS (SELECT kind, job_id, recorded_at, row_number() OVER \
-           (PARTITION BY business_id ORDER BY recorded_at, seq) AS nth \
-           FROM payments.ledger_entry WHERE kind IN \
-           ('charge', 'free-first-win', 'repeat-customer', 'fee-free-job-type')) \
-         SELECT count(*) FILTER (WHERE kind <> 'charge') AS \"part!\", count(*) AS \"whole!\" \
-         FROM intro WHERE nth > 1 AND job_id = ANY($1) AND recorded_at >= $2 \
-           AND recorded_at < $3",
+    let shares = free_shares(db, jobs, (from, from), to).await?;
+    Ok(shares.for_jobs(jobs)[0])
+}
+
+/// OPS-039, D-458: post-first-win counts by job for the week and pilot, respectively.
+pub struct FreeShares(HashMap<Uuid, [Share; 2]>);
+
+impl FreeShares {
+    /// The two free shares for a scope, counting each job once as SQL `ANY` does.
+    /// A window without any eligible introductions gives `None`.
+    #[must_use]
+    pub fn for_jobs(&self, jobs: &[Uuid]) -> [Option<Share>; 2] {
+        let mut totals = [Share { part: 0, whole: 0 }; 2];
+        let mut seen = HashSet::new();
+        for id in jobs.iter().filter(|id| seen.insert(**id)) {
+            let Some(counts) = self.0.get(id) else {
+                continue;
+            };
+            for (total, count) in totals.iter_mut().zip(counts) {
+                total.part += count.part;
+                total.whole += count.whole;
+            }
+        }
+        totals.map(|s| (s.whole > 0).then_some(s))
+    }
+}
+
+/// OPS-039, D-458: rank all lifetime introductions once before filtering by job or
+/// start time. Both windows exclude `to` and include their respective starts.
+///
+/// # Errors
+/// [`MoneyEventError::Database`] if the read fails.
+pub async fn free_shares(
+    db: &mut PgConnection,
+    jobs: &[Uuid],
+    (week, pilot): (Timestamp, Timestamp),
+    to: Timestamp,
+) -> Result<FreeShares, MoneyEventError> {
+    let rows = sqlx::query!(
+        r#"WITH intro AS (SELECT kind, job_id, recorded_at, row_number() OVER
+           (PARTITION BY business_id ORDER BY recorded_at, seq) AS nth
+           FROM payments.ledger_entry WHERE kind IN
+           ('charge', 'free-first-win', 'repeat-customer', 'fee-free-job-type'))
+         SELECT job_id AS "job!",
+           count(*) FILTER (WHERE recorded_at >= $2 AND kind <> 'charge') AS "week_free!",
+           count(*) FILTER (WHERE recorded_at >= $2) AS "week_all!",
+           count(*) FILTER (WHERE recorded_at >= $3 AND kind <> 'charge') AS "pilot_free!",
+           count(*) FILTER (WHERE recorded_at >= $3) AS "pilot_all!"
+         FROM intro WHERE nth > 1 AND job_id = ANY($1)
+           AND recorded_at >= LEAST($2, $3) AND recorded_at < $4 GROUP BY job_id"#,
         jobs,
-        from.to_sqlx(),
+        week.to_sqlx(),
+        pilot.to_sqlx(),
         to.to_sqlx()
     )
-    .fetch_one(db)
+    .fetch_all(db)
     .await
     .map_err(|_| DB)?;
-    Ok((r.whole > 0).then_some(Share {
-        part: r.part,
-        whole: r.whole,
-    }))
+    let mut counts = HashMap::with_capacity(rows.len());
+    for r in rows {
+        let week = Share {
+            part: r.week_free,
+            whole: r.week_all,
+        };
+        let pilot = Share {
+            part: r.pilot_free,
+            whole: r.pilot_all,
+        };
+        counts.insert(r.job, [week, pilot]);
+    }
+    Ok(FreeShares(counts))
 }
 
 /// OPS-047, D-490: refund requests of `jobs` asked in the window, counted by reason (the

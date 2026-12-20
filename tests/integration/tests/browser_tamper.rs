@@ -3267,7 +3267,7 @@ async fn sec_033_planted_sentinels_appear_only_on_their_one_page(pool: PgPool) {
     no_leaks(&all, &planted, &token, &confirm_page);
 }
 
-/// INT-044, CARD-013, L-0136. Pause the real decoder at its blocking thread's start.
+/// INT-044, CARD-013, L-0134, L-0136. Pause the decoder at its blocking thread's start.
 /// A current-thread runtime runs the request itself on its caller, so this hook waits
 /// only for blocking work. Build the request and warm the database pool beforehand.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
@@ -3304,6 +3304,8 @@ async fn homeowner_decode_releases_the_only_slot_and_rechecks_the_card(pool: PgP
     decoder.unpark();
     assert_eq!(upload.await.expect("upload response"), 409);
     assert!(photo_ids(&pool, job).await.is_empty());
+    let mut entries = std::fs::read_dir(&folder.0).expect("photo storage");
+    assert!(entries.next().is_none(), "rejected upload wrote to storage");
     one.close().await;
 }
 

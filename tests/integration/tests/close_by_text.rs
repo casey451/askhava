@@ -129,7 +129,12 @@ fn templates(handled: &Handled) -> Vec<&'static str> {
 /// audit row and texts `job_closed`; so does "please cancel my request" with one open job.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_job_05_close_number_and_intent_close_by_text(mut db: Db) {
-    for (contact, words) in [(0xa001, None), (0xa002, Some("please cancel my request"))] {
+    for (contact, words) in [
+        (0xa001, None),
+        (0xa002, Some("please cancel my request")),
+        (0xa003, Some("Cancel, please")),
+        (0xa004, Some("Por favor, cancele")),
+    ] {
         let (_, jobs) = request(&mut db, contact, &["plumbing"]).await;
         let (job, number) = jobs[0];
         let before = audits(&mut db, job).await;

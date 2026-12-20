@@ -263,8 +263,8 @@ enum After {
     /// Nothing more.
     Nothing,
     /// A 911-list first text opened a new request with no open request before (not a START that
-    /// resubscribed her): [`count_emergency`] counts it.
-    CountEmergency,
+    /// resubscribed her). [`count_emergency`] uses its real admission instant (D-5836).
+    CountEmergency(Timestamp),
 }
 
 async fn inbound(
@@ -362,8 +362,8 @@ async fn in_transaction(h: &Webhooks, hook: &VerifiedWebhook, kind: Kind) -> Ste
     }
     tx.commit().await.map_err(|_| Halt::Database)?;
     drop(conn);
-    if matches!(done, Ok(After::CountEmergency)) {
-        count_emergency(h, now).await;
+    if let Ok(After::CountEmergency(real)) = done {
+        count_emergency(h, real).await;
     }
     done.map(|_| ())
 }
@@ -822,7 +822,7 @@ async fn intake_steps(
     let replied = picture_reply(h, db, heard, (picture, open.is_some())).await?;
     let first = open.is_none() && msg.emergency && !resubscribed;
     Ok(if first && opened(&replied) {
-        After::CountEmergency
+        After::CountEmergency(real)
     } else {
         After::Nothing
     })

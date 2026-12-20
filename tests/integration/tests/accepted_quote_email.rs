@@ -511,3 +511,55 @@ async fn accepted_quote_keeps_its_number_after_late_confirmation(pool: PgPool) {
         assert!(!part.contains("Inspect the fan motor"));
     }
 }
+
+/// L-0521, PICK-012, PICK-042: pause the first quote read after the page
+/// reads Awaiting confirm. Commit the pick before the accepted-quote lookup.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn quote_page_keeps_one_snapshot_across_settlement(pool: PgPool) {
+    let (job, pick, business) = pick_at(&pool, (None, false), true).await;
+    let at = now() + SignedDuration::from_mins(3);
+    let clock = Arc::new(ManualClock::new(at));
+    let secret =
+        IdSecret::new(1, SecretString::from("fake-id-secret-for-tests-00000388")).expect("secret");
+    let mut db = pool.acquire().await.expect("token connection");
+    let token = issue(&mut db, &secret, job, at).await.expect("token");
+    drop(db);
+    let mut tx = pool.begin().await.expect("settlement");
+    let cleared = no_fee_release(&mut tx, pick, (business, job))
+        .await
+        .expect("cleared");
+    assert_eq!(settle(&mut tx, &cleared).await, Ok(Settled::Moved(job)));
+    sqlx::query("LOCK TABLE quotes.quote IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *tx)
+        .await
+        .expect("gate quote reads");
+    let release = async {
+        let waiting = "SELECT EXISTS (SELECT FROM pg_locks
+            WHERE relation = 'quotes.quote'::regclass AND NOT granted
+            AND mode = 'AccessShareLock' AND database = (SELECT oid FROM pg_database
+            WHERE datname = current_database()))";
+        while !sqlx::query_scalar::<_, bool>(waiting)
+            .fetch_one(&mut *tx)
+            .await
+            .expect("quote read waiting")
+        {
+            tokio::task::yield_now().await;
+        }
+        tx.commit().await.expect("commit settlement");
+    };
+    let ((), (status, before)) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(release, page(&pool, &clock, &token))
+    })
+    .await
+    .expect("page reached quote read");
+    assert_eq!(status, StatusCode::OK);
+    assert!(before.contains("Pick #2"));
+    assert!(!before.contains("You picked quote"));
+    let (status, after) = page(&pool, &clock, &token).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(after.contains("You picked quote #2"));
+    assert!(!after.contains("Pick #"));
+    for html in [&before, &after] {
+        assert!(html.contains("Quote #1") && html.contains("Quote #2"));
+    }
+}

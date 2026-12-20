@@ -560,6 +560,12 @@ async fn after_error<C, G, P>(
         OutboxError::Carrier => refused(db, s, row, now).await,
         OutboxError::RateLimited => rate_limited(db, row, now).await,
         OutboxError::OutcomeUnknown => settle_unknown(db, s, (row.id, None), now).await,
+        OutboxError::ReceiptConflict => {
+            // The unknown-outcome alert and sent-log replay own reconciliation.
+            // Do not touch the settled row or a newer worker's claim.
+            tracing::warn!(outbox_id = %row.id, "late text receipt needs sent-log reconciliation");
+            Ok(())
+        }
         OutboxError::Database => Err(OutboxError::Database),
         _ => Ok(()),
     }

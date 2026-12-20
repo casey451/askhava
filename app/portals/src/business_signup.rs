@@ -85,7 +85,7 @@ use askhava_businesses::api::{
     ContactKind, FeeNumbers, MaskedContact, NUMBER_OLD_BUTTON, SOMEONE_ELSE_LINE, STOP_FIX_BUTTON,
     fee_summary, fix_record_lines, record_sign_up, trade_count, with_customer,
 };
-use askhava_businesses::api::{REPEAT_FREE_DAYS, save_review_links, whole_dollars};
+use askhava_businesses::api::{REPEAT_FREE_DAYS, save_review_links, waitlist_line, whole_dollars};
 use askhava_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
 use askhava_licensing::api::ClassMap;
 use askhava_payments::api::Tier;
@@ -233,7 +233,7 @@ pub fn done_lines(f: &DoneFacts) -> (Vec<String>, Vec<(String, String)>) {
         let line = format!(
             "You're on the waitlist for {t}, {who}. We'll email you once when it opens; your join date is kept."
         );
-        return (vec![line], Vec::new());
+        return (vec![line, waitlist_line()], Vec::new());
     }
     let one_of = if n == 1 {
         format!("You're the first {t} business so far.")
@@ -704,8 +704,8 @@ pub enum SignupRefusal {
 ///
 /// # Errors
 /// [`SignupRefusal`].
-pub async fn submit_signup<L: SenderLink>(
-    pool: &PgPool,
+async fn submit_signup_on<L: SenderLink>(
+    source: SignupSource<'_>,
     (stripe, id_secret, map): (&impl PaymentsAdapter, &SecretString, &ClassMap),
     (form, links): (&SignUpForm, &ReviewLinks),
     consent: SignupConsent<'_, L>,
@@ -719,8 +719,8 @@ pub async fn submit_signup<L: SenderLink>(
         return Err(SignupRefusal::NoTextPhone);
     }
     let db = |_| SignupRefusal::Team(TeamError::Database);
-    let mut tx = pool.begin().await.map_err(db)?;
-    let recorded = record_sign_up(&mut tx, map, form, now)
+    let (pool, mut tx, recorded) = source
+        .record(map, form, now)
         .await
         .map_err(SignupRefusal::Signup)?;
     let mailbox = form
@@ -1319,7 +1319,8 @@ fn es_done_lines(f: &DoneFacts) -> (Vec<String>, Vec<(String, String)>) {
         let line = format!(
             "Está en la lista de espera de {t}, {who}. Le enviaremos un solo correo cuando abramos {t}. Guardamos la fecha en que se anotó."
         );
-        return (vec![line], Vec::new());
+        let why = "Los servicios que eligió aún no están disponibles. Nadie tiene prioridad. Avisamos al mismo tiempo a todos los que esperan.";
+        return (vec![line, why.to_owned()], Vec::new());
     }
     let one_of = if n == 1 {
         format!("Es el primer negocio de {t} hasta ahora.")
@@ -1444,7 +1445,7 @@ impl CapabilityStep {
 /// BIZ-049: a missing or bad capability answer, with its field and message (A11Y-030).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CapabilityProblem {
-    /// No town chosen.
+    /// No town chosen or a selected town is no longer offered.
     Towns,
     /// No largest-job choice, or a typed amount that is not money.
     Largest,
@@ -1573,11 +1574,15 @@ impl CapabilityValues {
         typed.map(|(n, v)| (n, v.clone())).collect()
     }
 
-    /// BIZ-049: the answers, or every problem in page order.
+    /// BIZ-049, A11Y-012: validate every selected town against the current checklist
+    /// before reading back or saving the answers. Report problems in page order.
     ///
     /// # Errors
     /// The [`CapabilityProblem`]s found.
-    pub fn answers(&self) -> Result<CapabilityAnswers, Vec<CapabilityProblem>> {
+    pub fn answers(
+        &self,
+        towns: &[(String, String)],
+    ) -> Result<CapabilityAnswers, Vec<CapabilityProblem>> {
         let yes_no = |s: &str| match s {
             "yes" => Some(true),
             "no" => Some(false),
@@ -1585,8 +1590,15 @@ impl CapabilityValues {
         };
         let largest = LargestJob::parse(&self.largest, &self.amount);
         let (recurring, after_hours) = (yes_no(&self.recurring), yes_no(&self.after_hours));
+        let unavailable = self
+            .towns
+            .iter()
+            .any(|selected| !towns.iter().any(|(code, _)| code == selected));
         let problems: Vec<CapabilityProblem> = [
-            (self.towns.is_empty(), CapabilityProblem::Towns),
+            (
+                self.towns.is_empty() || unavailable,
+                CapabilityProblem::Towns,
+            ),
             (largest.is_none(), CapabilityProblem::Largest),
             (recurring.is_none(), CapabilityProblem::Recurring),
             (after_hours.is_none(), CapabilityProblem::AfterHours),
@@ -1727,7 +1739,7 @@ fn check_summary(page: &CapabilityPage<'_>, answers: &CapabilityAnswers) -> Vec<
 /// The template's render error.
 pub fn capability_page(page: &CapabilityPage<'_>) -> Result<String, askama::Error> {
     use CapabilityStep as S;
-    let answers = page.values.answers();
+    let answers = page.values.answers(page.towns);
     let mut problems = page.problems.to_vec();
     let step = match (page.step, &answers) {
         (S::Check, Err(found)) => {
@@ -1771,4 +1783,71 @@ pub fn capability_page(page: &CapabilityPage<'_>) -> Result<String, askama::Erro
         button,
     }
     .render()
+}
+
+type SignupTx = sqlx::Transaction<'static, sqlx::Postgres>;
+
+/// The served route brings the transaction containing the mailbox mint. File-based
+/// callers bring a prepared mailbox ID and start a transaction here.
+enum SignupSource<'a> {
+    File(&'a PgPool),
+    Served(&'a PgPool, SignupTx),
+}
+
+impl<'a> SignupSource<'a> {
+    async fn record(
+        self,
+        map: &ClassMap,
+        form: &SignUpForm,
+        now: Timestamp,
+    ) -> Result<
+        (
+            &'a PgPool,
+            SignupTx,
+            askhava_businesses::api::RecordedSignUp,
+        ),
+        SignupError,
+    > {
+        match self {
+            Self::File(pool) => {
+                let mut tx = pool.begin().await.map_err(|_| BusinessesError::Database)?;
+                let up = record_sign_up(&mut tx, map, form, now).await?;
+                Ok((pool, tx, up))
+            }
+            Self::Served(pool, mut tx) => {
+                let up =
+                    askhava_businesses::api::record_stored_signup(&mut tx, map, form, now).await?;
+                Ok((pool, tx, up))
+            }
+        }
+    }
+}
+
+/// BIZ-021: submit a file-based sign-up with a previously issued mailbox ID.
+///
+/// # Errors
+/// [`SignupRefusal`] if any check or write fails.
+pub async fn submit_signup<L: SenderLink>(
+    pool: &PgPool,
+    keys: (&impl PaymentsAdapter, &SecretString, &ClassMap),
+    fields: (&SignUpForm, &ReviewLinks),
+    consent: SignupConsent<'_, L>,
+    now: Timestamp,
+) -> Result<SignedUp, SignupRefusal> {
+    submit_signup_on(SignupSource::File(pool), keys, fields, consent, now).await
+}
+
+/// BIZ-021, LIC-002: recheck the posted switches in the transaction holding the new
+/// mailbox. Commit all sign-up writes together before contacting Stripe.
+///
+/// # Errors
+/// [`SignupRefusal`] if any check or write fails.
+pub async fn submit_stored_signup<L: SenderLink>(
+    (pool, tx): (&PgPool, SignupTx),
+    keys: (&impl PaymentsAdapter, &SecretString, &ClassMap),
+    fields: (&SignUpForm, &ReviewLinks),
+    consent: SignupConsent<'_, L>,
+    now: Timestamp,
+) -> Result<SignedUp, SignupRefusal> {
+    submit_signup_on(SignupSource::Served(pool, tx), keys, fields, consent, now).await
 }

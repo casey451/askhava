@@ -351,9 +351,13 @@ pub async fn record_quote_minutes(
     Ok(done.rows_affected() == 1)
 }
 
-/// BIZ-031, CARD-018, D-462 (T193): the jobs `business` holds a card for that are still waiting for
-/// quotes (Open or No quotes yet, `JobStatus::takes_late_cards`), oldest card first, for the
-/// sign-up done screen's "<k> open <trade> jobs you can quote now".
+/// BIZ-031, CARD-018, D-462 (T193): jobs whose cards `business` can still quote
+/// (Open or No quotes yet), oldest card first, for the sign-up done screen.
+///
+/// Read card IDs once in a stable order, breaking ties by job ID.
+/// Fetch each batch of statuses on the same connection. This bounds the
+/// additional memory and avoids rescanning card history for every page.
+/// Compact eligible jobs in place and release unused capacity.
 ///
 /// # Errors
 ///
@@ -362,21 +366,17 @@ pub async fn open_card_jobs(
     db: &mut sqlx::PgConnection,
     business: Uuid,
 ) -> Result<Vec<Uuid>, QuotesError> {
-    let jobs = sqlx::query_scalar!(
+    let mut jobs = sqlx::query_scalar!(
         "SELECT job_id FROM quotes.job_card WHERE business_id = $1 ORDER BY sent_at, job_id",
         business
     )
     .fetch_all(&mut *db)
     .await
     .map_err(|_| QuotesError::Database)?;
-    let mut open = Vec::new();
-    for job in jobs {
-        let row = askhava_jobs::api::current(db, job).await;
-        if row.map_err(|_| QuotesError::Job)?.status.takes_late_cards() {
-            open.push(job);
-        }
-    }
-    Ok(open)
+    let kept = retain_quotable(db, &mut jobs).await?;
+    jobs.truncate(kept);
+    jobs.shrink_to_fit();
+    Ok(jobs)
 }
 
 /// JOB-015 (T278, D-1842): the start of `business`'s quote's earliest visit date on `job`, in
@@ -593,4 +593,27 @@ pub mod rules {
         card_for, card_for_in_reach, card_under, coverage, coverage_in_reach, match_job,
         match_job_held, match_job_held_in_reach, recipients,
     };
+}
+
+/// BIZ-031, L-2909: keep the eligible prefix in card order. Each write is at
+/// or before its source, so unexamined jobs remain untouched.
+async fn retain_quotable(
+    db: &mut sqlx::PgConnection,
+    jobs: &mut [Uuid],
+) -> Result<usize, QuotesError> {
+    const BATCH: usize = 256;
+    let mut kept = 0;
+    for start in (0..jobs.len()).step_by(BATCH) {
+        let end = (start + BATCH).min(jobs.len());
+        let statuses = askhava_jobs::api::current_statuses(db, &jobs[start..end])
+            .await
+            .map_err(|_| QuotesError::Job)?;
+        for (offset, status) in statuses.into_iter().enumerate() {
+            if status.takes_late_cards() {
+                jobs[kept] = jobs[start + offset];
+                kept += 1;
+            }
+        }
+    }
+    Ok(kept)
 }

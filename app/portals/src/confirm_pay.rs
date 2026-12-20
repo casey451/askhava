@@ -496,6 +496,8 @@ pub enum CodeSent {
     Limited,
     /// Verify did not take it.
     Failed,
+    /// The live challenge has no tries left. No new code was sent.
+    Exhausted,
 }
 
 impl CodeSent {
@@ -503,6 +505,7 @@ impl CodeSent {
     #[must_use]
     pub const fn line(self) -> &'static str {
         match self {
+            Self::Exhausted => "No tries left. Wait 10 minutes before asking for a new code.",
             Self::Sent => "We texted a code to your phone. Type it below.",
             Self::Emailed => "We emailed a code to your sign-in address. Type it below.",
             Self::NoPhone => {
@@ -516,10 +519,11 @@ impl CodeSent {
     }
 }
 
-/// SEC-027, SEC-014, TXT-038: texts `person` a fresh Confirm code for `pick` through Verify, to
+/// SEC-027, SEC-014, TXT-038: texts `person` a Confirm code for `pick` through Verify, to
 /// their own phone only, after `admit_code_send` (per IP, 5 a day per person, the global
 /// `threshold`) admits it. The phone is looked up first, so an email-only person (`NoPhone`)
 /// spends no send. No connection is held across Verify (PT-04).
+/// A live challenge without tries returns [`CodeSent::Exhausted`] before Verify.
 ///
 /// # Errors
 /// [`PortalsError::Database`] when a limit or the phone lookup fails.
@@ -532,16 +536,12 @@ pub async fn send_confirm_code<V: VerifyAdapter + Send + Sync>(
     let Some(phone) = codes.phone(pool, person).await? else {
         return Ok(CodeSent::NoPhone);
     };
-    let admitted = admit_code_send(pool, (ip, Some(person)), (now, threshold)).await;
-    if matches!(
-        admitted.map_err(|_| PortalsError::Database)?,
-        Admission::Refused(_)
-    ) {
-        return Ok(CodeSent::Limited);
+    let request = (ip, person, pick);
+    if let Some(stop) =
+        confirm_send_stop(pool, Purpose::ConfirmPress, request, (now, threshold)).await?
+    {
+        return Ok(stop);
     }
-    open_confirm_challenge(pool, Purpose::ConfirmPress, (pick, person), now)
-        .await
-        .map_err(|_| PortalsError::Database)?;
     let parts = [pick.to_string(), person.to_string(), now.to_string()];
     let key = IdempotencyKey::derive(
         &codes.key,
@@ -647,6 +647,10 @@ fn link_address(to: &CodeTo) -> &str {
 /// admit it, as for a text. The address is dropped after the send; no connection is held
 /// across Verify (PT-04).
 ///
+/// SEC-055: the same challenge applies to both channels for this pick and person.
+/// A resend keeps its original expiry and try count. Once those tries are spent,
+/// [`CodeSent::Exhausted`] tells the person to wait before requesting a new code.
+///
 /// # Errors
 /// [`PortalsError::Database`] when a limit, the address or the shared-inbox lookup fails.
 pub async fn send_link_code<V: VerifyAdapter + Send + Sync>(
@@ -658,16 +662,12 @@ pub async fn send_link_code<V: VerifyAdapter + Send + Sync>(
     let Some(to) = codes.link_to(pool, person).await? else {
         return Ok(CodeSent::NoPhone);
     };
-    let admitted = admit_code_send(pool, (ip, Some(person)), (now, threshold)).await;
-    if matches!(
-        admitted.map_err(|_| PortalsError::Database)?,
-        Admission::Refused(_)
-    ) {
-        return Ok(CodeSent::Limited);
+    let request = (ip, person, pick);
+    if let Some(stop) =
+        confirm_send_stop(pool, Purpose::ConfirmLink, request, (now, threshold)).await?
+    {
+        return Ok(stop);
     }
-    open_confirm_challenge(pool, Purpose::ConfirmLink, (pick, person), now)
-        .await
-        .map_err(|_| PortalsError::Database)?;
     let parts = [pick.to_string(), person.to_string(), now.to_string()];
     let key = IdempotencyKey::derive(
         &codes.key,
@@ -1586,21 +1586,19 @@ fn press_of<'a>(mine: &Mine, card: &'a str, id: Uuid, emergency: bool) -> Option
 }
 
 /// The Confirm form's fields (FEE-016, SEC-042); an unknown field is a 422 (SEC-010).
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
 struct PressForm {
-    #[serde(default)]
     csrf: String,
-    #[serde(default)]
     press: String,
-    #[serde(default)]
     payment_method: String,
-    #[serde(default)]
     code: String,
-    #[serde(default)]
     save_card: String,
-    #[serde(default)]
     terms_hash: String,
+    /// The $0 form sets this flag so that a saved card is never used to pay
+    /// after the fee changes. It can only stop a charge. The amount and
+    /// eligibility still come from the server on every submission.
+    free_preview: bool,
 }
 
 /// "Text me a code"'s one field (SEC-042); an unknown field is a 422 (SEC-010).
@@ -1625,6 +1623,8 @@ struct Attempt<'a> {
     id: Uuid,
     card: &'a str,
     save: bool,
+    /// The page offered a no-fee confirmation.
+    free_preview: bool,
     now: Timestamp,
     /// The business has a Stripe customer (asked before the press's transaction, D-4349).
     customer: bool,
@@ -1682,6 +1682,7 @@ where
         id,
         card,
         save: form.save_card == "yes",
+        free_preview: form.free_preview,
         now,
         customer,
         code_passed,
@@ -1871,8 +1872,7 @@ where
 /// when it answers `NewAuthorizationNeeded` does the press record, in its own transaction, the
 /// acceptance of the [`AUTHORIZATION_TEXT`] this page renders above its button, at the version
 /// of the terms in force and the press time (`accept_authorization`), then check again; a
-/// refusal after accepting is [`ConfirmError::Database`] (an error, never a charge).
-/// `FeeModeChanged` is answered first, unchanged.
+/// refusal after accepting is [`ConfirmError::Database`]. `FeeModeChanged` is answered first.
 async fn authorized(
     tx: &mut PgConnection,
     mine: &Mine,
@@ -1987,10 +1987,10 @@ where
     let decided = decide_at_confirm(&mut tx, &settings.secret, pick, Some(settings.launch)).await;
     let paid = match decided {
         Ok(ConfirmFee::NoFee(_)) => None,
+        // A card entered to save on a $0 page is not a paid confirmation.
+        Ok(ConfirmFee::Charge) if attempt.free_preview => return Ok(review_fee()),
         Ok(ConfirmFee::Charge) => Some((attempt.card, attempt.customer)),
-        Err(ConfirmWaiverError::FreeWin(FreeWinError::Race)) => {
-            return Ok(stopped(Stop::NoCustomer));
-        }
+        Err(ConfirmWaiverError::FreeWin(FreeWinError::Race)) => return Ok(review_fee()),
         Err(_) => return Err(()),
     };
     if paid.is_none() && !intent_ended(&mut tx, mine.pick, attempt.now).await? {
@@ -2410,6 +2410,37 @@ impl From<ConfirmTerms<'static, &'static str>> for PageTerms {
     }
 }
 
+/// FEE-010, FEE-011, L-0249: reload this pick to see the current decision.
+fn review_fee() -> PressReply {
+    let message = "Nothing was charged. Check the introduction fee again before confirming.";
+    PressReply {
+        next_press: Some(Uuid::new_v4()),
+        link_label: Some("Review the fee"),
+        ..said("try_later", message, Some("./confirm"))
+    }
+}
+
+/// Both Confirm flows enforce the same send limits before opening a challenge.
+/// A refused request never creates a row, and a spent challenge keeps its expiry.
+async fn confirm_send_stop(
+    pool: &PgPool,
+    purpose: Purpose,
+    (ip, person, pick): (IpAddr, Uuid, Uuid),
+    (now, threshold): (Timestamp, i32),
+) -> Result<Option<CodeSent>, PortalsError> {
+    let admitted = admit_code_send(pool, (ip, Some(person)), (now, threshold)).await;
+    if matches!(
+        admitted.map_err(|_| PortalsError::Database)?,
+        Admission::Refused(_)
+    ) {
+        return Ok(Some(CodeSent::Limited));
+    }
+    let available = open_confirm_challenge(pool, purpose, (pick, person), now)
+        .await
+        .map_err(|_| PortalsError::Database)?;
+    Ok((!available).then_some(CodeSent::Exhausted))
+}
+
 #[cfg(test)]
 mod tests {
     //! TD-FEE-25, TD-FEE-37, TD-FEE-40 and TD-PICK-08 page cases (fake data only).
@@ -2417,6 +2448,23 @@ mod tests {
     use sqlx::types::Uuid;
 
     use super::*;
+
+    /// L-0249: a waiver conflict requires review, not an outage warning.
+    #[test]
+    fn a_lost_waiver_rechecks_the_fee_without_claiming_an_outage() {
+        let retry = review_fee();
+        let outage = stopped(Stop::NoCustomer);
+        assert_eq!(retry.state, "try_later");
+        assert!(retry.next_press.is_some());
+        assert_eq!(retry.client_secret, None);
+        assert_eq!(retry.link, Some("./confirm"));
+        assert_eq!(retry.link_label, Some("Review the fee"));
+        assert!(retry.message.contains("Nothing was charged"));
+        assert!(retry.message.contains("Check the introduction fee again"));
+        assert!(!retry.message.contains("minutes"));
+        assert!(outage.message.contains("can't take payments"));
+        assert_eq!(outage.link, None);
+    }
 
     /// L-0252: Stripe's answer is the press's outcome even when the reconcile of a pick ended
     /// during the press fails after it: a bank approval keeps its approve reply (and so its

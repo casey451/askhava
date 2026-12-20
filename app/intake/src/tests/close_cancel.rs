@@ -243,3 +243,27 @@ fn td_job_05_conditional_si_is_not_an_affirmative() {
         assert_eq!(close_reading(words, &[]), CloseReading::Intent, "{words}");
     }
 }
+
+/// L-1881, JOB-019, JOB-020, JOB-023: only one polite command may span a comma.
+#[test]
+fn polite_cancel_across_a_comma() {
+    for words in [
+        "Cancel, please.",
+        "Please, cancel!",
+        "Cancelar, por favor",
+        "Por favor, cancele.",
+    ] {
+        assert_eq!(close_reading(words, &[]), CloseReading::Intent, "{words}");
+    }
+    for words in [
+        "CANCEL",
+        "Cancel, please send quotes",
+        "Please, the plumber had to cancel",
+        "Por favor, no quiero cancelar",
+        "Cancel? Please.",
+        "Please, can you? Cancel",
+        "Cancel, 1042 please",
+    ] {
+        assert_eq!(close_reading(words, &[]), CloseReading::Mention, "{words}");
+    }
+}

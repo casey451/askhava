@@ -1146,3 +1146,87 @@ async fn no_copy_for_an_absent_address_or_a_business(pool: PgPool) {
     .expect("address reads");
     assert_eq!(reads, [contact]);
 }
+
+/// Hold the carrier's successful answer until another worker changes the
+/// sending row. The real worker performs the stale settlement.
+struct LateReceipt<'a> {
+    worker: &'a World,
+    carrier: &'a Fake,
+    replacement: Option<Uuid>,
+}
+
+impl SmsAdapter for LateReceipt<'_> {
+    async fn send_text(
+        &self,
+        key: &IdempotencyKey,
+        to: &str,
+        from: &str,
+        body: &str,
+    ) -> Result<SentText, AdapterError> {
+        let sent = self.carrier.send_text(key, to, from, body).await?;
+        if let Some(id) = self.replacement {
+            // Model another attempt that is already sending when the old receipt returns.
+            sqlx::query("UPDATE messaging.outbox SET attempts = attempts + 1 WHERE id = $1")
+                .bind(id)
+                .execute(&self.worker.app)
+                .await
+                .expect("next claim");
+        } else {
+            self.worker.clock.advance(SignedDuration::from_mins(6));
+            run_due(self.worker).await;
+        }
+        Ok(sent)
+    }
+}
+
+async fn late_acceptance(w: &World, carrier: &Fake, replace: bool) -> Uuid {
+    use askhava_messaging::api::{OutboxError, To, send_checked};
+
+    let now = w.clock.now();
+    let id = queue(w, "first_quote", 2185, now).await;
+    let late = LateReceipt {
+        worker: w,
+        carrier,
+        replacement: replace.then_some(id),
+    };
+    let keys = (&secret(), &late, &vault());
+    let to = To::Homeowner {
+        vault: keys.2,
+        relation: Relation::OpenRequest,
+    };
+    let mut db = w.app.acquire().await.expect("sender");
+    let answer = send_checked(&mut db, keys, id, (to, FROM), now).await;
+    assert_eq!(answer, Err(OutboxError::ReceiptConflict));
+    id
+}
+
+/// TXT-011, L-2185: a stale send's recovery remains authoritative. Its
+/// unknown-outcome alert stays available for sent-log reconciliation.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn late_receipt_after_unknown_neither_reports_success_nor_resends(pool: PgPool) {
+    let carrier = fake(Mode::Accept);
+    let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
+    let id = late_acceptance(&w, &carrier, false).await;
+    w.clock.advance(SignedDuration::from_mins(1));
+    run_due(&w).await;
+    assert_eq!(status(&w, id).await, "unknown");
+    let cleared = "SELECT count(*) FROM messaging.outbox WHERE body IS NULL
+                   AND provider_sid IS NULL AND sent_at IS NULL AND attempts = 1";
+    assert_eq!(count(&w, cleared).await, 1);
+    let alerts = "SELECT count(*) FROM ops.alert WHERE kind = 'messaging.send_outcome_unknown'";
+    assert_eq!(count(&w, alerts).await, 1);
+    assert_eq!(carrier.calls(), 1);
+}
+
+/// TXT-011, L-2185: status alone cannot identify the attempt that sent the text.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn late_receipt_cannot_finish_a_replacement_claim(pool: PgPool) {
+    let carrier = fake(Mode::Accept);
+    let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
+    let id = late_acceptance(&w, &carrier, true).await;
+    assert_eq!(status(&w, id).await, "sending");
+    let intact = "SELECT count(*) FROM messaging.outbox WHERE attempts = 2
+                  AND provider_sid IS NULL AND sent_at IS NULL AND body IS NOT NULL";
+    assert_eq!(count(&w, intact).await, 1);
+    assert_eq!(carrier.calls(), 1);
+}

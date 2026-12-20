@@ -1758,6 +1758,29 @@ async fn signup_checkout_failure_keeps_the_committed_binding(pool: PgPool) {
     assert!(html.contains("Your sign-up is saved"));
 }
 
+/// L-0229, BIZ-049: a stale town invalidates review and direct save. Keep
+/// offered ticks and send the corrected form back through the check screen.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn unavailable_town_requires_correction_before_capability_save(pool: PgPool) {
+    store_lists(&pool).await;
+    let (records, verify, mail) = (Records::new(), FakeVerify::default(), FakeMail::default());
+    let app = app_mailing(&pool, &records, &verify, &mail);
+    let (id, _, link) = activated(&pool, &app, &mail).await;
+    let session = signed_in(&pool, &link).await;
+    let fields = answered(&session, &[("town", "former_town")]);
+    for step in ["check", "save"] {
+        let path = format!("{CAPABILITY_ROUTE}?step={step}");
+        let at = (path.as_str(), session.as_str());
+        let (status, _, _, html) = post_to(&app, at, &fields, "same-origin").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains(r#"id="towns-error""#));
+        assert!(html.contains(r#"value="lake_havasu_city" checked"#));
+        assert!(html.contains(&format!(r#"action="{CAPABILITY_ROUTE}?step=check""#)));
+        assert!(!html.contains("former_town") && !html.contains("Save and continue"));
+        assert_eq!(saved_step(&pool, id).await, None);
+    }
+}
+
 /// TD-BIZ-49, BIZ-049, L-2713: reject malformed typed limits before writing the step.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn malformed_largest_job_keeps_the_amount_and_saves_nothing(pool: PgPool) {
@@ -1781,4 +1804,50 @@ async fn malformed_largest_job_keeps_the_amount_and_saves_nothing(pool: PgPool) 
         assert!(html.contains(&format!("value=\"{amount}\"")));
         assert_eq!(saved_step(&pool, id).await, None);
     }
+}
+
+/// LIC-002, BIZ-021, L-1403: a stale checkbox cannot mint a mailbox. A trade the
+/// owner enables despite its file default can join the waitlist without a license.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn signup_uses_current_category_switches(pool: PgPool) {
+    use askhava_catalog::api::set_category_enabled;
+    use askhava_ops::api::Actor;
+
+    store_lists(&pool).await;
+    let app = app(&pool);
+    let b = browser(&app).await;
+    let owner = Actor::Owner(Uuid::from_u128(17));
+    let mut db = pool.acquire().await.expect("db");
+    assert_eq!(
+        set_category_enabled(&mut db, "plumbing_repair", false, owner).await,
+        Ok(true)
+    );
+    let (status, cookies, _, html) = post(&app, &b, &typed(&b, &[], &[]), "same-origin").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!html.contains("value=\"plumbing_repair\""));
+    assert_eq!(signed_up(&cookies), None);
+    assert!(mailboxes(&pool, "owner@example.test").await.is_empty());
+
+    assert_eq!(
+        set_category_enabled(&mut db, "junk_removal", true, owner).await,
+        Ok(true)
+    );
+    let (_, _, _, html) = open(&app).await;
+    assert!(html.contains("value=\"junk_removal\""));
+    let fields = typed(
+        &b,
+        &[("category", "junk_removal")],
+        &["category", "roc_number"],
+    );
+    let (status, _, _, html) = post(&app, &b, &fields, "same-origin").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("on the waitlist for Junk removal"));
+    assert!(html.contains("everyone waiting is told at once"));
+    let mailbox = mailboxes(&pool, "owner@example.test").await[0];
+    let businesses = businesses_of_mailbox(&mut db, mailbox)
+        .await
+        .expect("owner");
+    assert_eq!(businesses.len(), 1);
+    let account = business(&mut db, businesses[0]).await.expect("business");
+    assert_eq!(account.status.code(), "waitlist");
 }

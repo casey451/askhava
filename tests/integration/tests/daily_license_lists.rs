@@ -791,3 +791,67 @@ async fn fallback_checks(pool: &PgPool) -> Vec<Uuid> {
                 WHERE list_date = '2026-11-04' AND status = 'inactive' ORDER BY business_id";
     sqlx::query_scalar(seen).fetch_all(pool).await.expect("IDs")
 }
+
+/// L-2694: count active ID and check-history reads on this connection.
+async fn page_reads(db: &mut PgConnection) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COALESCE(sum(generic_plans + custom_plans), 0)::bigint
+         FROM pg_prepared_statements WHERE statement LIKE $1 OR statement LIKE $2",
+    )
+    .bind("SELECT id FROM businesses.business WHERE status%ORDER BY id LIMIT%")
+    .bind("SELECT wanted.id%FROM licensing.license_check%")
+    .fetch_one(db)
+    .await
+    .expect("page reads")
+}
+
+/// LIC-039, L-2694: the middle 128 active businesses have never been checked.
+/// The caller stops between two matches on the same final page.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn sparse_active_checks_resume_from_the_last_match(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let ids: Vec<_> = (1..=260).map(Uuid::from_u128).collect();
+    sqlx::query(
+        "INSERT INTO businesses.business (id, status, created_at, status_changed_at)
+         SELECT id, CASE WHEN id = $2 THEN 'pending' ELSE 'active' END, now(), now()
+         FROM unnest($1::uuid[]) AS businesses(id)",
+    )
+    .bind(&ids)
+    .bind(ids[1])
+    .execute(&mut *db)
+    .await
+    .expect("sparse businesses");
+    sqlx::query(
+        "INSERT INTO licensing.license_check
+            (id, business_id, source, license_number, list_date, status, checked_at)
+         SELECT check_id, business_id, 'roc', number, CURRENT_DATE, 'inactive', now()
+         FROM unnest($1::uuid[], $2::uuid[], $3::text[]) AS checks(check_id, business_id, number)",
+    )
+    .bind(&ids[..5])
+    .bind(&[ids[0], ids[1], ids[257], ids[257], ids[259]][..])
+    .bind(&[ACTIVE[0], PENDING, "older", ACTIVE[1], ACTIVE[2]][..])
+    .execute(&mut *db)
+    .await
+    .expect("tied check times");
+    let empty = active_license_numbers(&mut db, None, 0)
+        .await
+        .expect("empty");
+    assert!(empty.is_empty());
+    assert_eq!(page_reads(&mut db).await, 0);
+    let first = active_license_numbers(&mut db, None, 2)
+        .await
+        .expect("first");
+    assert_eq!(
+        first,
+        [
+            (ids[0], ACTIVE[0].to_owned()),
+            (ids[257], ACTIVE[1].to_owned())
+        ]
+    );
+    assert_eq!(page_reads(&mut db).await, 6, "two reads per 128 IDs");
+    let next = active_license_numbers(&mut db, Some(ids[257]), 2)
+        .await
+        .expect("next");
+    assert_eq!(next, [(ids[259], ACTIVE[2].to_owned())]);
+    assert_eq!(page_reads(&mut db).await, 8);
+}

@@ -237,7 +237,7 @@ pub enum JobTextSkip {
 pub enum JobTextStep {
     /// The text was queued.
     Queued(Queued),
-    /// Quiet hours: the event was queued again for this instant (QH-006).
+    /// Quiet hours or a prior linked text: the event was queued again for this instant.
     Held(Timestamp),
     /// Nothing was sent.
     Skipped(JobTextSkip),
@@ -387,10 +387,8 @@ pub(crate) async fn text_gate(
     })
 }
 
-/// TXT-018, TXT-034, SEC-037, D-5639, D-5640: renders the update as [`queue`] does and stores it
-/// only as her update email (`messaging::api::queue_update_email`), in one transaction with its
-/// link token; never a text row. No email stored gives [`JobTextSkip::NoUpdateEmail`] and one
-/// already stored [`JobTextSkip::AlreadyQueued`] (the new token rolls back).
+/// TXT-018, TXT-034, SEC-037, D-5639: queue only her email and token together.
+/// A duplicate or pending linked text rolls the replacement back.
 async fn email_update(
     db: &mut PgConnection,
     keys: &JobTextKeys,
@@ -412,19 +410,21 @@ async fn email_update(
         body: &body,
     };
     let queued = queue_update_email(&mut tx, &keys.outbox, &new).await;
-    let skip = match queued.map_err(|_| IntakeError::Outbox)? {
-        None => JobTextSkip::NoUpdateEmail,
-        Some((_, false)) => JobTextSkip::AlreadyQueued,
-        Some((outbox_id, true)) => {
-            tx.commit().await.map_err(|_| IntakeError::Database)?;
-            let template = text.template;
-            return Ok(JobTextStep::Queued(Queued {
-                outbox_id,
-                template,
-            }));
-        }
+    let outbox_id = match queued.map_err(|_| IntakeError::Outbox)? {
+        None => return Ok(JobTextStep::Skipped(JobTextSkip::NoUpdateEmail)),
+        Some((_, false)) => return Ok(JobTextStep::Skipped(JobTextSkip::AlreadyQueued)),
+        Some((id, true)) => id,
     };
-    Ok(JobTextStep::Skipped(skip))
+    if linked_text_waiting(&mut tx, text, outbox_id).await? {
+        tx.rollback().await.map_err(|_| IntakeError::Database)?;
+        return defer_link(db, text, now).await;
+    }
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    let template = text.template;
+    Ok(JobTextStep::Queued(Queued {
+        outbox_id,
+        template,
+    }))
 }
 
 /// TXT-016, TXT-018, CON-021, CON-028, QH-001, QH-004, D-5639, D-5640: the first-quote text of
@@ -765,6 +765,10 @@ async fn queue(
     if !created {
         return Ok(JobTextStep::Skipped(JobTextSkip::AlreadyQueued));
     }
+    if linked_text_waiting(&mut tx, text, outbox_id).await? {
+        tx.rollback().await.map_err(|_| IntakeError::Database)?;
+        return defer_link(db, text, now).await;
+    }
     record_lapse_terms(&mut tx, text, (outbox_id, &body), (language, now)).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     let template = text.template;
@@ -1008,4 +1012,44 @@ async fn done_by_email(
         tx.commit().await.map_err(|_| IntakeError::Database)?;
     }
     Ok(())
+}
+
+/// SEC-037, L-1735: check after issuance and deduplication, before committing.
+/// The single-live-token index serializes concurrent replacements or rejects
+/// the losing issuer. A fresh read now sees the winning issuer's outbox row.
+/// Roll back both the replacement and its outbox rows while the prior text waits.
+async fn linked_text_waiting(
+    tx: &mut PgConnection,
+    text: &JobText,
+    outbox: Uuid,
+) -> Result<bool, IntakeError> {
+    let linked = LINKED_TEMPLATES.map(|(template, _)| template);
+    if !linked.contains(&text.template) {
+        return Ok(false);
+    }
+    askhava_messaging::api::pending_job_text(tx, text.job, outbox, &linked)
+        .await
+        .map_err(|_| IntakeError::Outbox)
+}
+
+/// Retry the event through its usual version, consent and quiet-hours gates.
+/// Eight waits reach the hourly backoff cap. A persistent stall then goes to
+/// normal task retry and dead-letter handling instead of spawning holds forever.
+async fn defer_link(
+    db: &mut PgConnection,
+    text: &JobText,
+    now: Timestamp,
+) -> Result<JobTextStep, IntakeError> {
+    let mut next = text.clone();
+    let values = next.values.as_object_mut().ok_or(IntakeError::Template)?;
+    let waits = values
+        .get("link_waits")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    if waits >= 8 {
+        return Err(IntakeError::Outbox);
+    }
+    let attempt = i32::try_from(waits + 1).map_err(|_| IntakeError::Template)?;
+    values.insert("link_waits".to_owned(), json!(attempt));
+    hold(db, &next, now + askhava_core::api::backoff(attempt)).await
 }

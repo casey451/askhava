@@ -378,8 +378,8 @@ pub async fn record_alert_answer(
     db(tx.commit().await)
 }
 
-/// BIZ-042, D-362: clears every Yes older than `life`, queues the re-test email and records it as
-/// the test sent; the business stops counting until a new Yes, its tick waiting. Returns how many; safe to run twice.
+/// BIZ-042, D-362, D-5008: clear each expired Yes. Only current confirming members
+/// get a re-test and a new sent time. Returns the number queued, safe to run twice.
 ///
 /// # Errors
 /// [`SwitchError::Database`].
@@ -390,13 +390,25 @@ pub async fn queue_emergency_retests(
 ) -> Result<usize, SwitchError> {
     let before = now.checked_sub(life).map_err(|_| SwitchError::Database)?;
     let mut tx = db(conn.begin().await)?;
+    // Hold each due seat through enqueue. A pending removal or change of roles
+    // must settle before we decide whether to send, even though every Yes expires.
     let q = sqlx::query!(
-        "UPDATE businesses.emergency_switch SET yes_at = NULL, test_sent_at = $2 \
-         WHERE switch_on AND yes_at <= $1 RETURNING member_id, business_id",
+        "WITH seats AS (SELECT m.id, m.business_id, \
+            m.removed_at IS NULL AND m.confirm_and_billing AS eligible \
+         FROM businesses.team_member m JOIN businesses.emergency_switch e \
+            ON m.id = e.member_id AND m.business_id = e.business_id \
+         WHERE e.switch_on AND e.yes_at <= $1 \
+         ORDER BY m.business_id, m.is_owner DESC, m.id FOR SHARE OF m) \
+         UPDATE businesses.emergency_switch s SET yes_at = NULL, \
+            test_sent_at = CASE WHEN m.eligible THEN $2 ELSE s.test_sent_at END \
+         FROM seats m WHERE m.id = s.member_id AND m.business_id = s.business_id \
+         AND s.switch_on AND s.yes_at <= $1 \
+         RETURNING s.member_id, s.business_id, m.eligible AS \"eligible!\"",
         before.to_sqlx() as _,
         now.to_sqlx() as _
     );
-    let due = db(q.fetch_all(&mut *tx).await)?;
+    let mut due = db(q.fetch_all(&mut *tx).await)?;
+    due.retain(|r| r.eligible);
     for r in &due {
         queue(
             &mut tx,

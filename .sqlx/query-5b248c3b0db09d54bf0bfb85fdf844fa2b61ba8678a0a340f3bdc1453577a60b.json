@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH seats AS (SELECT m.id, m.business_id, m.removed_at IS NULL AND m.confirm_and_billing AS eligible FROM businesses.team_member m JOIN businesses.emergency_switch e ON m.id = e.member_id AND m.business_id = e.business_id WHERE e.switch_on AND e.yes_at <= $1 ORDER BY m.business_id, m.is_owner DESC, m.id FOR SHARE OF m) UPDATE businesses.emergency_switch s SET yes_at = NULL, test_sent_at = CASE WHEN m.eligible THEN $2 ELSE s.test_sent_at END FROM seats m WHERE m.id = s.member_id AND m.business_id = s.business_id AND s.switch_on AND s.yes_at <= $1 RETURNING s.member_id, s.business_id, m.eligible AS \"eligible!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "member_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "businesses.emergency_switch",
+            "name": "member_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "business_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "businesses.emergency_switch",
+            "name": "business_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "eligible!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "5b248c3b0db09d54bf0bfb85fdf844fa2b61ba8678a0a340f3bdc1453577a60b"
+}

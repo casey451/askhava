@@ -890,3 +890,44 @@ async fn hourly_checks_recover_without_restart(pool: PgPool) {
     .expect("silent");
     assert_eq!(silent, 1, "the recovered hourly check ran");
 }
+
+async fn check_usage_window(pool: PgPool, limits: EmailLimits, below: i32) {
+    let reset: Timestamp = "2027-01-01T00:00:00Z".parse().expect("UTC reset");
+    let tick = SignedDuration::from_micros(1);
+    sent_emails(&pool, below, reset - MIN, "before").await;
+    sent_emails(&pool, 1, reset - tick, "last").await;
+    sent_emails(&pool, below, reset, "start").await;
+    sent_emails(&pool, 1, reset + tick, "after").await;
+    let mut conn = pool.acquire().await.expect("conn");
+    for observation in [reset - tick, reset, reset + tick] {
+        assert_eq!(
+            check_email_use(&mut conn, limits, observation)
+                .await
+                .expect("usage"),
+            None,
+            "count only rows since the UTC reset and strictly before {observation}"
+        );
+    }
+    assert!(
+        check_email_use(&mut conn, limits, reset + 2 * tick)
+            .await
+            .expect("threshold")
+            .is_some()
+    );
+    assert_eq!(
+        check_email_use(&mut conn, limits, reset + MIN)
+            .await
+            .expect("same day"),
+        None
+    );
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn daily_usage_stops_at_the_observation(pool: PgPool) {
+    check_usage_window(pool, EmailLimits::new(10, 100).expect("limits"), 6).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn monthly_usage_stops_at_the_observation(pool: PgPool) {
+    check_usage_window(pool, EmailLimits::new(100, 10).expect("limits"), 7).await;
+}

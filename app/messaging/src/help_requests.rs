@@ -81,23 +81,23 @@ pub async fn queue_help_notice(
     enqueue(db, &task).await.map(drop)
 }
 
-/// OPS-036: the template ID of the newest text or email queued to `recipient`, if any.
+/// OPS-036, D-4276: the newest text or email template queued to this asker, if known.
 ///
 /// # Errors
 ///
 /// [`EmailError::Database`].
 pub async fn last_text(
     db: &mut PgConnection,
-    recipient: Uuid,
+    asker: askhava_ops::api::Asker,
 ) -> Result<Option<String>, EmailError> {
-    sqlx::query_scalar!(
-        "SELECT template_id FROM messaging.outbox WHERE recipient_id = $1 \
-         ORDER BY created_at DESC, id DESC LIMIT 1",
-        recipient
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| EmailError::Database)
+    use askhava_ops::api::Asker;
+    match asker {
+        Asker::Homeowner(contact) => latest_queued(db, contact).await,
+        // A business ID is neither its staff phone ID nor a member mailbox.
+        // Without a specific recipient, never guess which person's history
+        // belongs to the asker, even if the IDs happen to match.
+        Asker::Business(_) | Asker::Email => Ok(None),
+    }
 }
 
 /// OPS-036, WORD-021: the subject ("<brand> HELP: <homeowner or business> <number>, reply by
@@ -132,7 +132,7 @@ pub fn help_lines(notice: &HelpNotice) -> (String, Vec<String>) {
         ),
         format!("Message: {}", notice.message),
         format!(
-            "Last text or email we sent (template): {}",
+            "Last text or email queued (template): {}",
             plain(&notice.last_text)
         ),
         format!("Reply by: {due}"),
@@ -260,4 +260,25 @@ pub async fn send_help_notice<E: EmailAdapter + Send + Sync>(
     now: Timestamp,
 ) -> Result<Ran, EmailError> {
     send_help_notice_on(EmailConnection::Borrowed(db), sender, notice, now).await
+}
+
+/// L-2153: only the template, with text first for identical queue times and
+/// the largest row ID breaking ties within a channel.
+async fn latest_queued(db: &mut PgConnection, contact: Uuid) -> Result<Option<String>, EmailError> {
+    sqlx::query_scalar!(
+        r#"SELECT template_id AS "template_id!" FROM (
+               SELECT template_id, created_at AS queued_at, true AS is_text, id
+               FROM messaging.outbox
+               WHERE recipient_kind = 'homeowner' AND recipient_id = $1
+               UNION ALL
+               SELECT template_id, queued_at, false, id
+               FROM messaging.email_outbox
+               WHERE recipient_kind = 'homeowner' AND recipient_id = $1
+           ) AS history
+           ORDER BY queued_at DESC, is_text DESC, id DESC LIMIT 1"#,
+        contact
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| EmailError::Database)
 }

@@ -382,13 +382,12 @@ async fn td_priv_20_an_orphan_over_a_day_old_goes_and_a_younger_one_stays(pool: 
         inner: dir.1.clone(),
         fail: AtomicBool::new(true),
     };
-    let mut conn = app(&pool).await;
     assert!(
-        sweep_orphans(&mut conn, &flaky, clock.now()).await.is_err(),
+        sweep_orphans(&app_pool, &flaky, clock.now()).await.is_err(),
         "a failed list fails the task"
     );
     assert_eq!(
-        sweep_orphans(&mut conn, &flaky, clock.now()).await,
+        sweep_orphans(&app_pool, &flaky, clock.now()).await,
         Ok(0),
         "the young one is queued once"
     );
@@ -764,4 +763,72 @@ async fn photo_alert_migration_preserves_historical_alerts(pool: PgPool) {
     .await
     .expect("marks");
     assert_eq!(marked, [true, false, false, false]);
+}
+
+/// PRIV-009, L-0862: two full pages and one partial page, two missing rows. The
+/// delete handler must spare the object whose row arrives during the grace day.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn orphan_pages_keep_live_and_late_photos_with_one_connection(pool: PgPool) {
+    use askhava_adapters::api::PHOTO_PAGE_SIZE;
+
+    let dir = store("pages");
+    let names: Vec<_> = (0..2 * PHOTO_PAGE_SIZE + 1)
+        .map(|n| format!("photos/fake-row-{n}"))
+        .collect();
+    std::fs::create_dir_all(dir.0.join("photos")).expect("folder");
+    for name in &names {
+        std::fs::write(dir.0.join(name), b"fake sealed bytes").expect("fixture");
+    }
+    sqlx::query(
+        "INSERT INTO privacy.photo (id, job_id, key_version, storage_key, stored_at)
+         SELECT gen_random_uuid(), $1, 1, name, now() FROM unnest($2::text[]) AS t(name)",
+    )
+    .bind(JOB)
+    .bind(&names)
+    .execute(&pool)
+    .await
+    .expect("live rows");
+    let (orphan, landed) = ("photos/missing", "photos/late");
+    put(&dir.1, orphan).await;
+    put(&dir.1, landed).await;
+    let (pages, mut read) = tokio::sync::mpsc::channel::<Vec<String>>(1);
+    let lengths = async {
+        let mut lengths = Vec::new();
+        while let Some(page) = read.recv().await {
+            lengths.push(page.len());
+        }
+        lengths
+    };
+    let start = Timestamp::now();
+    let listing = dir.1.sweep_photos((start - DAY).into(), pages);
+    let (listed_pages, sizes) = tokio::join!(listing, lengths);
+    listed_pages.expect("listing");
+    assert_eq!(sizes, [PHOTO_PAGE_SIZE, PHOTO_PAGE_SIZE, 3]);
+
+    let one = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .after_connect(|conn, _| Box::pin(set_app_role(conn)))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("one checkout");
+    let clock = Arc::new(ManualClock::new(start));
+    let mut registry = Registry::new();
+    register_photo_deletes(
+        &mut registry,
+        Arc::new(dir.1.clone()),
+        secret(),
+        clock.clone(),
+    );
+    assert_eq!(sweep_orphans(&one, &dir.1, start).await, Ok(2));
+    assert_eq!(sweep_orphans(&one, &dir.1, start).await, Ok(0));
+    run_due(&one, &registry, &clock).await;
+    assert_eq!(listed(&dir.1).await.len(), names.len() + 2);
+    add_row(&one, JOB, landed).await;
+    clock.advance(DAY);
+    run_due(&one, &registry, &clock).await;
+    let remaining = listed(&dir.1).await;
+    assert_eq!(remaining.len(), names.len() + 1);
+    assert!(remaining.iter().any(|s| s == landed));
+    assert!(remaining.iter().all(|s| s != orphan));
 }

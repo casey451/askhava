@@ -1748,6 +1748,18 @@ pub struct StripeAnswerForm {
     pub allows: String,
 }
 
+impl StripeAnswerForm {
+    /// PICK-048: the filing stores YYYY-MM-DD as a PostgreSQL date. Jiff also
+    /// accepts astronomical years at or below zero, which need a different representation.
+    fn answer_date(&self) -> Option<jiff::civil::Date> {
+        self.answered_on
+            .trim()
+            .parse::<jiff::civil::Date>()
+            .ok()
+            .filter(|day| day.year() > 0)
+    }
+}
+
 /// PICK-048, SEC-043, SEC-006, D-2783, D-3753, D-4727: after the fresh factor, files Stripe's
 /// written answer once through `quotes::api::file_stripe_answer` at `now` and writes one
 /// [`OWNER_STRIPE_ANSWER_ACTION`] audit row naming the new row's ID only, in one transaction; the
@@ -1765,8 +1777,7 @@ pub async fn owner_file_stripe_answer(
 ) -> Result<SettingsNotice, OwnerToolError> {
     let route = (OwnerAction::StripeAnswer, OWNER_STRIPE_ANSWER_ROUTE);
     fresh_factor(conn, principal, route, now).await?;
-    let day = form.answered_on.trim().parse::<jiff::civil::Date>();
-    let day = day.map_err(|_| OwnerToolError::Refused)?;
+    let day = form.answer_date().ok_or(OwnerToolError::Refused)?;
     let allows = match form.allows.as_str() {
         "yes" => true,
         "no" => false,
@@ -1863,12 +1874,7 @@ impl SettingsError {
     /// [`owner_file_stripe_answer`] checks them: the date, the choice, then the reference.
     #[must_use]
     pub fn stripe(form: &StripeAnswerForm) -> Self {
-        let field = if form
-            .answered_on
-            .trim()
-            .parse::<jiff::civil::Date>()
-            .is_err()
-        {
+        let field = if form.answer_date().is_none() {
             SettingsField::StripeDate
         } else if !matches!(form.allows.as_str(), "yes" | "no") {
             SettingsField::StripeChoice

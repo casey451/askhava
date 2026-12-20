@@ -264,3 +264,50 @@ for (const setup of ["missing", "mount-failed"] as const) {
     expect(body.has("save_card")).toBe(false);
   });
 }
+
+test("FEE-011: review a changed waiver from the code page without reposting", async ({ page }) => {
+  const posted = await standIn(page, [{
+    state: "try_later", message: "Nothing was charged. Check the introduction fee again before confirming.",
+    next_press: "press-2", link: "./confirm", link_label: "Review the fee",
+  }], false);
+  await page.evaluate((path) => { history.replaceState(null, "", path); }, CONFIRM + "/code");
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  await page.getByRole("link", { name: "Review the fee" }).click();
+  await expect(page).toHaveURL(CONFIRM);
+  expect(posted).toHaveLength(1);
+});
+
+test("L-0575: a failed retry removes the previous link as soon as the press starts", async ({ page }) => {
+  const posted = await standIn(page, [
+    { state: "try_later", message: "Review the fee before confirming.", next_press: "press-2", link: "./confirm" },
+    { status: 503, body: "" },
+  ]);
+  const button = page.locator("#confirm-button");
+  const status = page.getByRole("status");
+  await button.click();
+  await expect(status.getByRole("link")).toBeVisible();
+  await page.evaluate(() => {
+    const held = window as unknown as { cardHeld: Promise<void>; releaseCard: () => void };
+    held.cardHeld = new Promise((release) => { held.releaseCard = release; });
+  });
+  await button.click();
+  await expect(status).toContainText("Sending your confirmation");
+  await expect(status.locator("a")).toHaveCount(0);
+  await page.evaluate(() => { (window as unknown as { releaseCard: () => void }).releaseCard(); });
+  await expect(page.getByRole("alert")).toContainText("press the button again");
+  await expect(status).toBeEmpty();
+  expect(posted).toHaveLength(2);
+  expect(posted[1]).toContain("press=press-2");
+});
+
+test("L-0575: a card error replaces the previous waiting message without a second POST", async ({ page }) => {
+  const posted = await standIn(page, [{ state: "waiting", message: "Checking the job." }], false, "missing");
+  const button = page.locator("#confirm-button");
+  await button.click();
+  await expect(page.getByRole("status")).toHaveText("Checking the job.");
+  await page.locator("#save-card").check();
+  await button.click();
+  await expect(page.getByRole("alert")).toContainText("Reload this page to try again");
+  await expect(page.getByRole("status")).toBeEmpty();
+  expect(posted).toHaveLength(1);
+});

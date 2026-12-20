@@ -796,8 +796,8 @@ impl Settings {
         self.owner_flags
     }
 
-    /// OPS-009's spot-check cadence (`ASKHAVA_SPOT_CHECK_EVERY_DAYS`, a whole number of days above
-    /// 0, default [`DEFAULT_SPOT_CHECK_EVERY_DAYS`]) for the owner health page (T476, D-4625).
+    /// OPS-009's spot-check cadence (`ASKHAVA_SPOT_CHECK_EVERY_DAYS`), 1 through
+    /// [`MAX_SPOT_CHECK_EVERY_DAYS`], default [`DEFAULT_SPOT_CHECK_EVERY_DAYS`] (D-4625).
     #[must_use]
     pub fn spot_check_every_days(&self) -> u32 {
         self.owner_reports.0
@@ -1190,10 +1190,18 @@ fn set_aside(raw: Option<String>) -> Result<u16, SettingsError> {
     }
 }
 
+/// OPS-009, L-0352: days from PostgreSQL's earliest timestamp (Julian day 0)
+/// to the Unix epoch (Julian day 2,440,588). Any later report date supports
+/// this full lookback in both PostgreSQL and Jiff.
+pub const MAX_SPOT_CHECK_EVERY_DAYS: u32 = 2_440_588;
+
 /// OPS-009's spot-check cadence (days above 0) and OPS-040's golden-set target (a whole percent
 /// from 1 to 100), each its default when unset (D-4280, D-3890).
 fn owner_reports(raw: &mut HashMap<&'static str, String>) -> Result<(u32, u32), SettingsError> {
     let days = above_zero(raw, SPOT_CHECK_EVERY_DAYS, DEFAULT_SPOT_CHECK_EVERY_DAYS)?;
+    if days > MAX_SPOT_CHECK_EVERY_DAYS {
+        return Err(SettingsError::Invalid(SPOT_CHECK_EVERY_DAYS));
+    }
     match above_zero(raw, GOLDEN_TARGET, DEFAULT_GOLDEN_TARGET_PERCENT)? {
         n @ 1..=100 => Ok((days, n)),
         _ => Err(SettingsError::Invalid(GOLDEN_TARGET)),

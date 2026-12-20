@@ -223,16 +223,15 @@ async fn lock_sid(tx: &mut PgConnection, sid: &str) -> Result<(), InboxError> {
 /// final under the same lock as the callback, outside all carrier I/O.
 pub(crate) async fn link_sent(
     db: &mut PgConnection,
-    id: Uuid,
+    claim: crate::send_cleanup::Key,
     sid: &str,
 ) -> Result<(), OutboxError> {
     let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
     lock_sid(&mut tx, sid)
         .await
         .map_err(|_| OutboxError::Database)?;
-    if let Some(at) = models::mark_sent(&mut tx, id, sid).await? {
-        catch_up(&mut tx, id, sid, at).await;
-    }
+    let at = models::mark_sent(&mut tx, claim, sid).await?;
+    catch_up(&mut tx, claim.0, sid, at).await;
     tx.commit().await.map_err(|_| OutboxError::Database)
 }
 

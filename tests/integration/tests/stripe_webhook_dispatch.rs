@@ -11,8 +11,7 @@
 //! `metadata.pick_id` is missing, empty or not a UUID is recorded with one High unreadable alert
 //! and releases nothing. TD-FEE-54 (FEE-052, D-2289): an early fraud warning before its pick's
 //! evidence row answers 500 with one alert for the pick however often it is resent, then is acted
-//! on once the row exists; one matching no pick commits its event row with one alert. All IDs are
-//! fake.
+//! on once the row exists. A missing pick records the event and one alert. All IDs are fake.
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
@@ -97,12 +96,13 @@ impl PaymentsAdapter for FakeStripe {
     }
 }
 
-/// Every pick the route released.
+/// Every completed release and an optional error to return on the next attempt.
 #[derive(Default, Clone)]
-struct Sink(Arc<Mutex<Vec<Uuid>>>);
+struct Sink(Arc<Mutex<Vec<Uuid>>>, Arc<Mutex<Option<ReleaseError>>>);
 
 impl ReleaseSink for Sink {
     async fn release(&self, cleared: Releasable) -> Result<(), ReleaseError> {
+        self.1.lock().expect("lock").take().map_or(Ok(()), Err)?;
         self.0.lock().expect("lock").push(cleared.pick());
         Ok(())
     }
@@ -706,4 +706,32 @@ async fn missing_event_objects_are_recorded_once_without_payment_effects(pool: P
             .all(|r| r.starts_with("events ") || r.starts_with("alert ")),
         "{rows:?}"
     );
+}
+
+/// PICK-022, L-0757: even a sink failure with a proof refusal's name needs a retry.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_sink_is_retried_before_recording_the_event(pool: PgPool) {
+    charged(&pool, 8, None).await;
+    let sink = Sink::default();
+    *sink.1.lock().expect("lock") = Some(ReleaseError::WrongPick);
+    let hooks = hooks(pool.clone(), &[], sink.clone());
+    let object = json!({"id": "pi_Fake8", "metadata": {"pick_id": pick_of(8).to_string()}});
+    let deliver = || {
+        send(
+            &hooks,
+            "evt_FakeSink",
+            "payment_intent.succeeded",
+            object.clone(),
+        )
+    };
+    assert_eq!(deliver().await, StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(sink.0.lock().expect("lock").is_empty());
+    assert!(has(&snapshot(&pool).await, "events 0"));
+    assert!(alerts(&pool).await.is_empty(), "proof was valid");
+    assert_eq!(deliver().await, StatusCode::OK);
+    let completed = snapshot(&pool).await;
+    assert!(has(&completed, "events 1"));
+    assert_eq!(deliver().await, StatusCode::OK);
+    assert_eq!(snapshot(&pool).await, completed);
+    assert_eq!(*sink.0.lock().expect("lock"), vec![pick_of(8)]);
 }

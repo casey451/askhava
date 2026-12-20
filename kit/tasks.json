@@ -42712,6 +42712,60 @@
    "acceptance": "Done means every scan prints zero findings in the task report (`cargo tree` with `check_crates.py`, `check_duplicates.py --strict`, `check_rust_rules.py`, `check_code_docs.py`, the commented-out-code grep) and the stage's exit test in `docs/build-readiness.md` section 3 is recorded as passed with its evidence; `python3 scripts/check_decision_digest.py` passes with no number pending, `python3 scripts/check_doc_budgets.py` reports nothing over a failing limit, and `python3 scripts/check_doc_compaction.py --map docs/reviews/doc-maps/T142.json` passes when the task changed a line a map must cover (D-6762)."
   },
   {
+   "id": "T1024",
+   "slug": "leave-reason-integrity",
+   "title": "Verify the optional business leaving reason constraint",
+   "goal": "D-7504, L-1210, BIZ-054. Check the deployed shape of the optional answer on a disposable migrated test database. Migration 0256 requires a positive Other choice before storing words, with no change to skipped answers, existing rows or grants. If the migration and regression are already on main, verify them and hand in no changes under D-551. Never edit an applied migration, add a duplicate migration or alter historical answers. Report any mismatch.",
+   "type": "cleanup",
+   "phase": 2,
+   "stage": "6",
+   "module": "businesses",
+   "deps": [
+    "T142"
+   ],
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy"
+   ],
+   "owns": [
+    "migrations/0256_businesses_leave_reason_choice.sql"
+   ],
+   "reads": [
+    "migrations/0161_businesses_leaving.sql",
+    "app/businesses/src/leaving.rs",
+    "docs/brains/postgres-operations.md",
+    "docs/spec/businesses.md",
+    "tests/integration/tests/leave_reason_constraint.rs"
+   ],
+   "requirements": [
+    "BIZ-054"
+   ],
+   "tests": [
+    "TD-BIZ-32"
+   ],
+   "decisions": [
+    "D-491",
+    "D-551",
+    "D-7504"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 1,
+    "lines": 80,
+    "context_pct": 4
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1024-leave-reason-integrity",
+   "prompt": "kit/prompts/T1024.md",
+   "acceptance": "On fake data only, verify that a skipped answer and a choice without words succeed, only Other can have words, and blank and overlength words fail. Preserve the first answer and all historical rows. Run cargo test -p askhava-integration --test leave_reason_constraint. The regression is read-only."
+  },
+  {
    "id": "T143",
    "slug": "finished",
    "title": "Send 'Finished: ready for your review'",
@@ -42722,7 +42776,8 @@
    "module": null,
    "deps": [
     "T142",
-    "T761"
+    "T761",
+    "T1024"
    ],
    "model": null,
    "effort": null,

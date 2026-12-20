@@ -905,3 +905,71 @@ async fn t801_existing_sms_request_rejects_web_attachment(pool: sqlx::PgPool) {
         Checked::Stopped("web_existing_text_request", _)
     ));
 }
+
+/// SEC-014, L-1936: a second verified browser can join both below and at the
+/// five-request ceiling. An actual new request still consumes the final slot.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn sec_014_only_new_web_requests_spend_quota(pool: sqlx::PgPool) {
+    use askhava_intake::api::Admission;
+
+    let mut db = pool.acquire().await.expect("connection");
+    let fake = FakeVerify::default();
+    let s = chat(Settings::default(), Language::En);
+    let Checked::Verified(first, _) = verify(&mut db, &fake, 71, RIGHT, s).await else {
+        panic!("first request");
+    };
+    let contact: Uuid = sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session")
+        .fetch_one(&mut *db)
+        .await
+        .expect("one contact");
+    for _ in 0..3 {
+        let result = admit_new_request(&mut *db, (contact, None), at(4)).await;
+        assert_eq!(result.expect("admission"), Admission::Admitted);
+    }
+    let attached = verify_same_contact(&mut db, &fake, 72, 5).await;
+    assert_eq!(attached, Checked::Verified(first, vec![]));
+    let records = consent_records(&mut db, first).await.expect("consent");
+    assert_eq!(records.len(), 2);
+    close(&mut db, first).await;
+    let Checked::Verified(last, _) = verify_same_contact(&mut db, &fake, 73, 10).await else {
+        panic!("the fifth request should still fit");
+    };
+    assert_ne!(first, last);
+    let attached = verify_same_contact(&mut db, &fake, 74, 15).await;
+    assert_eq!(attached, Checked::Verified(last, vec![]));
+    close(&mut db, last).await;
+    let refused = verify_same_contact(&mut db, &fake, 75, 20).await;
+    assert_eq!(refused, Checked::Refused);
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM intake.conversation").await,
+        2
+    );
+}
+
+/// Another browser verifies the same test contact, using its own chat session.
+async fn verify_same_contact(
+    db: &mut PgConnection,
+    fake: &FakeVerify,
+    k: u8,
+    minute: i64,
+) -> Checked {
+    let (vault, key, number) = (vault(), key(k), number(&phone(71)));
+    let s = chat(Settings::default(), Language::En);
+    start_chat(db, &key, None, at(minute)).await.expect("start");
+    let first = said(u128::from(k), "my sink leaks", minute);
+    chat_message(db, &secret(), &key, &first, s.settings)
+        .await
+        .expect("message");
+    send_code(db, (&vault, fake), &key, &number, at(minute + 1))
+        .await
+        .expect("send");
+    check_code(
+        db,
+        (&secret(), &vault, fake),
+        &key,
+        (&number, RIGHT),
+        (s, at(minute + 2)),
+    )
+    .await
+    .expect("verify")
+}

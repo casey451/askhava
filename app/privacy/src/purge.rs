@@ -279,31 +279,31 @@ pub async fn run_photo_delete<S: StorageDelete + Sync>(
 /// # Errors
 /// A fixed [`HandlerError`] for a storage or database failure.
 pub async fn sweep_orphans<S: StorageDelete + Sync>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     storage: &S,
     now: Timestamp,
 ) -> Result<u64, HandlerError> {
-    let names = storage
-        .list_objects(PHOTO_PREFIX)
-        .await
-        .map_err(|_| STORE_FAILED)?;
-    let rowed = sqlx::query_scalar!(
-        "SELECT storage_key FROM privacy.photo WHERE storage_key = ANY($1)",
-        &names
-    )
-    .fetch_all(&mut *db)
-    .await
-    .map_err(|_| DB_FAILED)?;
-    let mut queued = 0;
-    for name in names.iter().filter(|name| !rowed.contains(name)) {
-        let at = now + ORPHAN_MIN_AGE;
-        if queue_object_delete(db, name, "orphan", at)
+    // One buffered page gives the local traversal backpressure. Stop both sides
+    // on failure; a retry deduplicates deletes already enqueued for earlier pages.
+    let (pages, mut names) = tokio::sync::mpsc::channel(1);
+    let list = async {
+        storage
+            .sweep_photos((now - ORPHAN_MIN_AGE).into(), pages)
             .await
-            .map_err(|_| DB_FAILED)?
-        {
-            queued += 1;
+            .map_err(|_| STORE_FAILED)
+    };
+    let check = async {
+        let mut queued = 0;
+        while let Some(page) = names.recv().await {
+            // Bound SQL parameters even if another provider returns a larger page.
+            for chunk in page.chunks(askhava_adapters::api::PHOTO_PAGE_SIZE) {
+                let mut db = pool.acquire().await.map_err(|_| DB_FAILED)?;
+                queued += queue_orphans(&mut db, chunk, now).await?;
+            }
         }
-    }
+        Ok(queued)
+    };
+    let ((), queued) = tokio::try_join!(list, check)?;
     Ok(queued)
 }
 
@@ -351,10 +351,10 @@ pub fn register_photo_deletes<S>(
         let (store, now) = (Arc::clone(&storage), clock.now());
         async move {
             let mut conn = pool.acquire().await.map_err(|_| DB_FAILED)?;
-            schedule_orphan_sweep(&mut conn, now)
-                .await
-                .map_err(|_| DB_FAILED)?;
-            sweep_orphans(&mut conn, &*store, now).await.map(drop)
+            let scheduled = schedule_orphan_sweep(&mut conn, now).await;
+            drop(conn);
+            scheduled.map_err(|_| DB_FAILED)?;
+            sweep_orphans(&pool, &*store, now).await.map(drop)
         }
     });
 }
@@ -511,4 +511,32 @@ pub async fn recover_photo_delete_alerts(db: &mut PgConnection) -> Result<(), Ha
         store_delete_alert(db, id).await?;
     }
     Ok(())
+}
+
+/// PRIV-009: one bounded lookup per page, then expected constant-time membership
+/// for each name. Live rows are checked again by the delete handler.
+async fn queue_orphans(
+    db: &mut PgConnection,
+    names: &[String],
+    now: Timestamp,
+) -> Result<u64, HandlerError> {
+    let rowed = sqlx::query_scalar!(
+        "SELECT storage_key FROM privacy.photo WHERE storage_key = ANY($1)",
+        names
+    )
+    .fetch_all(&mut *db)
+    .await
+    .map_err(|_| DB_FAILED)?;
+    let live: std::collections::HashSet<_> = rowed.into_iter().collect();
+    let at = now + ORPHAN_MIN_AGE;
+    let mut queued = 0;
+    for name in names.iter().filter(|name| !live.contains(*name)) {
+        if queue_object_delete(db, name, "orphan", at)
+            .await
+            .map_err(|_| DB_FAILED)?
+        {
+            queued += 1;
+        }
+    }
+    Ok(queued)
 }

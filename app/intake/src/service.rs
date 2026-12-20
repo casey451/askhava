@@ -1283,7 +1283,7 @@ pub async fn release_emergency(
     at: Timestamp,
 ) -> Result<bool, IntakeError> {
     let s = models::release_state(db, conversation).await?;
-    if !(s.consented && !s.waiting_safe && s.emergency && s.area_done) {
+    if !(s.consented && !s.waiting_safe && s.emergency && s.property.is_some()) {
         return Ok(false);
     }
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;

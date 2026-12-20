@@ -144,7 +144,7 @@ pub fn texting_window(at: Timestamp) -> Timestamp {
         .map_or(at, |z| z.timestamp())
 }
 
-/// Queues job `job`'s reminder and close, counted from its current `timer_from`, if it is still in
+/// Atomically queues the reminder and close from `job`'s current `timer_from` if it is still in
 /// Intake (INT-019). Safe to run twice: the dedupe key names job, step, start and run time.
 pub(crate) async fn schedule_no_reply(
     db: &mut PgConnection,
@@ -154,24 +154,24 @@ pub(crate) async fn schedule_no_reply(
     if row.status.code() != "intake" {
         return Ok(());
     }
-    let remind = Wait {
+    let mut wait = Wait {
         job,
         conversation,
         step: NoReply::Remind,
         from: row.timer_from,
     };
-    queue_step(db, &remind, texting_window(row.timer_from + REMIND_AFTER)).await?;
-    let close = Wait {
-        step: NoReply::Close,
-        ..remind
-    };
-    queue_step(db, &close, row.timer_from + CLOSE_AFTER).await
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let reminder = texting_window(row.timer_from + REMIND_AFTER);
+    queue_step(&mut tx, &wait, reminder).await?;
+    wait.step = NoReply::Close;
+    queue_step(&mut tx, &wait, row.timer_from + CLOSE_AFTER).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)
 }
 
 /// Restarts job `job`'s Intake wait at the homeowner's reply `at` and queues its new pair
 /// (INT-019, D-807); a job no longer in Intake is left alone.
 pub(crate) async fn restart_no_reply(
-    db: &mut PgConnection,
+    db: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     (job, conversation): (Uuid, Uuid),
     at: Timestamp,
 ) -> Result<(), IntakeError> {
@@ -927,10 +927,7 @@ async fn open_help(
     else {
         return Ok(opened);
     };
-    let last = match help.asker {
-        Asker::Homeowner(id) | Asker::Business(id) => last_text(db, id).await,
-        Asker::Email => Ok(None),
-    };
+    let last = last_text(db, help.asker).await;
     let f = help.fields;
     let notice = HelpNotice {
         request,

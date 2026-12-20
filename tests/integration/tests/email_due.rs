@@ -1488,3 +1488,100 @@ async fn failed_alert_does_not_reopen_a_refusal_or_mark_setup_unsure(pool: PgPoo
     assert_eq!(status(&mut db, refused).await, "dropped");
     assert_eq!(f.mail.calls().len(), 3);
 }
+
+/// L-2200: a deferred self-sending notice can be retried by its task and the drain.
+async fn held_welcome(db: &mut PgConnection, vault: &Vault) -> (Uuid, Uuid, Uuid) {
+    let (business, _, _, mailbox, _) = team(db, vault).await;
+    let id = row(
+        db,
+        (WELCOME_EMAIL, "business", mailbox, &[business]),
+        ("notice", "Fake"),
+        0,
+    )
+    .await;
+    exec(db, "UPDATE messaging.email_outbox SET waiting_for = 'provider_limit', not_before = to_timestamp($2) WHERE id = $1", id, 1).await;
+    (id, business, mailbox)
+}
+
+/// L-2200, D-4196: both a queued batch lease and an in-flight send exclude the producer.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn producer_waits_for_a_drain_owned_welcome(pool: PgPool) {
+    let (f, gate) = paused_drain(&pool);
+    let mut db = f.db().await;
+    let (id, business, mailbox) = held_welcome(&mut db, &f.vault).await;
+    let other = card(&mut db, mailbox, business, 0).await;
+    let producer = Rec::default();
+    producer.plant([vendor(429)]);
+    let during = async {
+        gate.0.notified().await;
+        let mut statuses = Vec::new();
+        for target in [id, other] {
+            let before = state(&mut db, target).await;
+            let keys = (&secret("fake-id-secret-for-tests"), &producer, limit());
+            let result = send_email(&mut db, keys, target, EmailTo::Business(OWNER), at(2)).await;
+            assert_eq!(result, Ok(EmailSent::Waiting(at(1 + mins(5)))));
+            assert_eq!(before, state(&mut db, target).await);
+            statuses.push(before.0);
+        }
+        statuses.sort_unstable();
+        assert_eq!(statuses, ["queued", "sending"]);
+        assert!(producer.calls().is_empty());
+        gate.1.notify_one();
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(f.run_at(1), during);
+    })
+    .await
+    .expect("drain delivered");
+    assert_eq!(status(&mut db, id).await, "sent");
+    assert_eq!(status(&mut db, other).await, "sent");
+    assert_eq!(f.mail.calls().len(), 2);
+}
+
+/// L-2200, L-2201: an old producer cannot hold or drop a replacement drain's live claim.
+async fn superseded_producer(pool: PgPool, answer: u16) {
+    let (first, old) = paused_drain(&pool);
+    let (second, fresh) = paused_drain(&pool);
+    let mut db = first.db().await;
+    let (id, _, _) = held_welcome(&mut db, &first.vault).await;
+    first.mail.plant([vendor(answer)]);
+    let replacement = async {
+        old.0.notified().await;
+        second.run_at(mins(6)).await;
+    };
+    let delayed = async {
+        let release = async {
+            fresh.0.notified().await;
+            old.1.notify_one();
+        };
+        let keys = (&secret("fake-id-secret-for-tests"), &first.mail, limit());
+        let send = send_email(&mut db, keys, id, EmailTo::Business(OWNER), at(1));
+        let (result, ()) = tokio::join!(send, release);
+        assert_eq!(result, Err(askhava_messaging::api::EmailError::Provider));
+        let s = state(&mut db, id).await;
+        assert_eq!(
+            (s.0.as_str(), s.2, s.4),
+            ("sending", Some(1), Some(mins(6)))
+        );
+        assert!(has_bodies(&mut db, id).await);
+        assert_eq!(alerts(&mut db, REFUSED_ALERT).await, 0);
+        fresh.1.notify_one();
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(delayed, replacement);
+    })
+    .await
+    .expect("replacement delivered");
+    assert_eq!(status(&mut db, id).await, "sent");
+    assert_eq!(first.mail.calls()[0].0, second.mail.calls()[0].0);
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn producer_hold_cannot_clear_the_replacement_lease(pool: PgPool) {
+    superseded_producer(pool, 429).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn producer_refusal_cannot_drop_the_replacement_lease(pool: PgPool) {
+    superseded_producer(pool, 422).await;
+}

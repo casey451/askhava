@@ -33,7 +33,7 @@ pub use crate::sms::{
     TwilioMessageReader, TwilioSms,
 };
 pub use crate::sms_list::{SENT_LOG_MAX_PAGES, SENT_LOG_PAGE_SIZE, SentMessage, SmsSentLog};
-pub use crate::storage::{LocalStorage, StorageAdapter, StorageDelete};
+pub use crate::storage::{LocalStorage, PHOTO_PAGE_SIZE, StorageAdapter, StorageDelete};
 pub use crate::verify::{CodeChannel, TwilioVerify, VerifyAdapter};
 pub use crate::voice::{CALL_EVENTS, CallPlan, CallState, MAX_TWIML, TwilioVoice, VoiceAdapter};
 pub use crate::web_link::WebLink;

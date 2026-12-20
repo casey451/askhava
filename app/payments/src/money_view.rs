@@ -37,7 +37,7 @@ pub enum ExpenseError {
     /// The vendor is empty, over 120 characters or holds a control character.
     #[error("the vendor is empty or too long")]
     Vendor,
-    /// The amount is not between 1 cent and $1,000,000.
+    /// The entered amount is outside 1 cent to $1,000,000, or a report exceeds signed cents.
     #[error("the amount is out of range")]
     Amount,
     /// The category is empty, over 60 characters or holds a control character.
@@ -203,19 +203,29 @@ pub(crate) fn assemble(
     ledger: MoneyView,
     expenses: Vec<Expense>,
     basis_points: u16,
-) -> OwnerMoneyView {
-    let collected = ledger.charges - ledger.refunds - ledger.credits - ledger.disputes;
+) -> Result<OwnerMoneyView, ExpenseError> {
+    let collected = i128::from(ledger.charges)
+        - i128::from(ledger.refunds)
+        - i128::from(ledger.credits)
+        - i128::from(ledger.disputes);
+    let collected = i64::try_from(collected).map_err(|_| ExpenseError::Amount)?;
     let set_aside = set_aside_cents(collected, basis_points);
-    let expenses_total = expenses.iter().map(|e| e.amount_cents).sum::<i64>();
-    OwnerMoneyView {
+    let expenses_total = expenses
+        .iter()
+        .try_fold(0_i64, |total, e| total.checked_add(e.amount_cents))
+        .ok_or(ExpenseError::Amount)?;
+    let left = (collected - set_aside)
+        .checked_sub(expenses_total)
+        .ok_or(ExpenseError::Amount)?;
+    Ok(OwnerMoneyView {
         month,
         ledger,
         collected,
         set_aside,
         expenses,
         expenses_total,
-        left: collected - set_aside - expenses_total,
-    }
+        left,
+    })
 }
 
 /// FEE-046, FEE-028: unkeyed fixture helper. Owner forms must use [`add_owner_expense`].
@@ -274,7 +284,7 @@ async fn expenses_in(pool: &PgPool, month: Month) -> Result<Vec<Expense>, Expens
 /// (the caller passes `Settings::sales_tax_set_aside_basis_points`, D-3844).
 ///
 /// # Errors
-/// [`ExpenseError::Month`] for a month with no Arizona window; [`ExpenseError::Database`].
+/// [`ExpenseError::Month`] for no Arizona window, [`ExpenseError::Amount`] on overflow, or [`ExpenseError::Database`].
 pub async fn owner_money_view(
     pool: &PgPool,
     month: Month,
@@ -282,9 +292,14 @@ pub async fn owner_money_view(
 ) -> Result<OwnerMoneyView, ExpenseError> {
     let ledger = money_view(pool, month.window()?)
         .await
-        .map_err(|_| ExpenseError::Database)?;
+        .map_err(|err| match err {
+            crate::models::MoneyEventError::Ledger(crate::ledger::LedgerError::Amount) => {
+                ExpenseError::Amount
+            }
+            _ => ExpenseError::Database,
+        })?;
     let expenses = expenses_in(pool, month).await?;
-    Ok(assemble(month, ledger, expenses, basis_points))
+    assemble(month, ledger, expenses, basis_points)
 }
 
 /// FEE-046: the monthly CSV ([`CSV_HEADER`]) of [`owner_money_view`].

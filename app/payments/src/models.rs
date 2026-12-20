@@ -803,12 +803,42 @@ pub struct MoneyTotals {
 
 impl MoneyTotals {
     /// Stripe's side of the match, over the charges given (FEE-030).
-    #[must_use]
-    pub fn of_stripe<'a>(charges: impl IntoIterator<Item = &'a StripeCharge>) -> Self {
-        charges.into_iter().fold(Self::default(), |t, c| Self {
-            charged: t.charged + c.amount_cents,
-            refunded: t.refunded + c.refunded_cents,
-            disputed: t.disputed + c.dispute.as_ref().map_or(0, |(_, a)| *a),
+    ///
+    /// # Errors
+    /// [`LedgerError::Amount`] if a subtotal cannot be represented in cents.
+    pub fn of_stripe<'a>(
+        charges: impl IntoIterator<Item = &'a StripeCharge>,
+    ) -> Result<Self, LedgerError> {
+        let add = |sum: i128, cents: i64| {
+            sum.checked_add(i128::from(cents))
+                .ok_or(LedgerError::Amount)
+        };
+        let (mut charged, mut refunded, mut disputed) = (0, 0, 0);
+        for charge in charges {
+            charged = add(charged, charge.amount_cents)?;
+            refunded = add(refunded, charge.refunded_cents)?;
+            if let Some((_, amount)) = &charge.dispute {
+                disputed = add(disputed, *amount)?;
+            }
+        }
+        let narrow = |sum| i64::try_from(sum).map_err(|_| LedgerError::Amount);
+        Ok(Self {
+            charged: narrow(charged)?,
+            refunded: narrow(refunded)?,
+            disputed: narrow(disputed)?,
+        })
+    }
+
+    /// FEE-030: combine two pages without wrapping a partial report.
+    ///
+    /// # Errors
+    /// [`LedgerError::Amount`] if any combined subtotal is outside signed cents.
+    pub(crate) fn checked_add(self, page: Self) -> Result<Self, LedgerError> {
+        let add = |a: i64, b| a.checked_add(b).ok_or(LedgerError::Amount);
+        Ok(Self {
+            charged: add(self.charged, page.charged)?,
+            refunded: add(self.refunded, page.refunded)?,
+            disputed: add(self.disputed, page.disputed)?,
         })
     }
 }
@@ -839,28 +869,50 @@ pub struct MoneyView {
 
 impl MoneyView {
     /// Folds ledger entries (kind and cents) into the view; $0 kinds add nothing.
-    #[must_use]
-    pub fn from_entries(entries: impl IntoIterator<Item = (EntryKind, i64)>) -> Self {
-        let mut v = Self::default();
+    /// Reversals can bring a subtotal back into range, so narrow only after the last line.
+    ///
+    /// # Errors
+    /// [`LedgerError::Amount`] if a subtotal or net cannot be represented in signed cents.
+    pub fn from_entries(
+        entries: impl IntoIterator<Item = (EntryKind, i64)>,
+    ) -> Result<Self, LedgerError> {
+        let (mut charges, mut refunds, mut credits, mut disputes) = (0, 0, 0, 0);
+        let (mut dispute_fees, mut processing_fees, mut payouts) = (0, 0, 0);
+        let add = |total: &mut i128, amount| {
+            *total = total.checked_add(amount).ok_or(LedgerError::Amount)?;
+            Ok::<_, LedgerError>(())
+        };
         for (kind, cents) in entries {
+            let cents = i128::from(cents);
             match kind {
-                EntryKind::Charge => v.charges += cents,
-                EntryKind::Refund => v.refunds += cents,
-                EntryKind::Credit => v.credits += cents,
+                EntryKind::Charge => add(&mut charges, cents)?,
+                EntryKind::Refund => add(&mut refunds, cents)?,
+                EntryKind::Credit => add(&mut credits, cents)?,
                 EntryKind::Dispute => {
-                    let fee = cents.clamp(0, DISPUTE_FEE_CENTS);
-                    v.disputes += cents - fee;
-                    v.dispute_fees += fee;
+                    let fee = cents.clamp(0, i128::from(DISPUTE_FEE_CENTS));
+                    add(&mut disputes, cents - fee)?;
+                    add(&mut dispute_fees, fee)?;
                 }
-                EntryKind::CounteringFee => v.dispute_fees += cents,
-                EntryKind::CounteringFeeReturn => v.dispute_fees -= cents,
-                EntryKind::ProcessingFee => v.processing_fees += cents,
-                EntryKind::Payout => v.payouts += cents,
+                EntryKind::CounteringFee => add(&mut dispute_fees, cents)?,
+                EntryKind::CounteringFeeReturn => add(&mut dispute_fees, -cents)?,
+                EntryKind::ProcessingFee => add(&mut processing_fees, cents)?,
+                EntryKind::Payout => add(&mut payouts, cents)?,
                 EntryKind::FreeFirstWin | EntryKind::RepeatCustomer | EntryKind::FeeFreeJobType => {
                 }
             }
         }
-        v
+        let narrow = |n: i128| i64::try_from(n).map_err(|_| LedgerError::Amount);
+        let view = Self {
+            charges: narrow(charges)?,
+            refunds: narrow(refunds)?,
+            credits: narrow(credits)?,
+            disputes: narrow(disputes)?,
+            dispute_fees: narrow(dispute_fees)?,
+            processing_fees: narrow(processing_fees)?,
+            payouts: narrow(payouts)?,
+        };
+        view.net()?;
+        Ok(view)
     }
 
     /// The ledger's side of the FEE-030 match.
@@ -874,14 +926,17 @@ impl MoneyView {
     }
 
     /// What the service kept: charges less refunds, credits, disputes and every Stripe fee.
-    #[must_use]
-    pub const fn net(&self) -> i64 {
-        self.charges
-            - self.refunds
-            - self.credits
-            - self.disputes
-            - self.dispute_fees
-            - self.processing_fees
+    ///
+    /// # Errors
+    /// [`LedgerError::Amount`] if the net is outside signed cents.
+    pub fn net(&self) -> Result<i64, LedgerError> {
+        let cents = i128::from(self.charges)
+            - i128::from(self.refunds)
+            - i128::from(self.credits)
+            - i128::from(self.disputes)
+            - i128::from(self.dispute_fees)
+            - i128::from(self.processing_fees);
+        i64::try_from(cents).map_err(|_| LedgerError::Amount)
     }
 }
 

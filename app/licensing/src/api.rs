@@ -96,7 +96,7 @@ pub use crate::models::{
 };
 pub use crate::own_record::{
     OwnRecord, RECORD_HEADER, RECORD_UNREADABLE_ALERT, RecordList, RecordRead, bound_roc_number,
-    city_match_number, names_agree, read_own_record, read_own_record_pooled,
+    bound_roc_numbers, city_match_number, names_agree, read_own_record, read_own_record_pooled,
 };
 pub use crate::pest_report::{
     PEST_LICENSE_REPORTED_ALERT, PestReplacement, PestReport, replace_pest_number,

@@ -137,9 +137,18 @@ pub(crate) async fn record_target(
     conn: &mut PgConnection,
     business: Uuid,
 ) -> Result<RecordTarget, BusinessesError> {
+    // L-1423: a license check can exist for a business with no sign-up.
+    let trades = sqlx::query_scalar!(
+        "SELECT trades FROM businesses.signup WHERE business_id = $1",
+        business,
+    )
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db)?
+    .ok_or(BusinessesError::UnknownBusiness)?;
     let names = business_names(conn, business).await?;
     let bound = bound_roc_number(conn, business).await.map_err(db)?;
-    let (list, number) = if bound.is_some() || is_roc_business(conn, business).await? {
+    let (list, number) = if bound.is_some() || is_roc_business(conn, &trades).await? {
         (RecordList::Roc, bound)
     } else {
         (RecordList::City, city_number(conn, names.as_ref()).await?)
@@ -194,17 +203,12 @@ fn db<E>(_: E) -> BusinessesError {
 }
 
 /// Whether any category the business chose at sign-up is licensed by an ROC class.
-async fn is_roc_business(conn: &mut PgConnection, business: Uuid) -> Result<bool, BusinessesError> {
-    let trades = sqlx::query_scalar!(
-        "SELECT trades FROM businesses.signup WHERE business_id = $1",
-        business,
-    )
-    .fetch_optional(&mut *conn)
-    .await
-    .map_err(db)?
-    .ok_or(BusinessesError::UnknownBusiness)?;
+async fn is_roc_business(
+    conn: &mut PgConnection,
+    trades: &[String],
+) -> Result<bool, BusinessesError> {
     for code in trades {
-        let kind = category(conn, &code).await.map_err(db)?;
+        let kind = category(conn, code).await.map_err(db)?;
         if kind.is_some_and(|c| ROC_KINDS.contains(&c.license_kind.as_str())) {
             return Ok(true);
         }

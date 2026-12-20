@@ -32,7 +32,7 @@ use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
-use crate::ledger::{EntryKind, LedgerEntry, NewEntry, ledger_append};
+use crate::ledger::{EntryKind, LedgerEntry, LedgerError, NewEntry, ledger_append};
 use crate::models::{DisputeOpened, DisputeView, EvidencePack, MoneyEventError, OwnerSubmission};
 
 /// FEE-027, FEE-050: Stripe's dispute fee, recorded with the disputed amount, and the countering
@@ -82,18 +82,18 @@ fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, MoneyEventError> {
 /// Both `dp_` and `du_` dispute IDs are accepted, as in the dispute table.
 ///
 /// # Errors
-/// [`MoneyEventError::UnknownCharge`] for a bad ID or amount, or a PaymentIntent no pick holds;
-/// [`MoneyEventError::NoEvidence`] for one with no evidence row yet; else `Ledger` or `Database`.
+/// [`MoneyEventError::UnknownCharge`] for a bad ID, nonpositive amount or unmatched intent.
+/// [`MoneyEventError::NoEvidence`] for a pick without an evidence row.
+/// [`MoneyEventError::Ledger`] for an invalid entry, including [`LedgerError::Amount`] when
+/// the fee would overflow the ledger amount. This check precedes any write transaction.
+/// [`MoneyEventError::Database`] for a failed database operation.
 pub async fn record_dispute(
     pool: &PgPool,
     opened: &DisputeOpened<'_>,
     now: Timestamp,
 ) -> Result<bool, MoneyEventError> {
-    let ids_ok =
-        vendor_id(opened.dispute, &["dp_", "du_"]) && vendor_id(opened.payment_intent, &["pi_"]);
-    if !ids_ok || opened.amount_cents <= 0 {
-        return Err(MoneyEventError::UnknownCharge);
-    }
+    let amount_cents = dispute_ledger_amount(opened)?;
+
     let mut tx = db(pool.begin().await)?;
     let (pick, business, job) = disputed_charge(&mut tx, opened.payment_intent).await?;
     let inserted = db(sqlx::query_scalar!(
@@ -115,7 +115,7 @@ pub async fn record_dispute(
         kind: EntryKind::Dispute,
         business: Some(business),
         job: Some(job),
-        amount_cents: opened.amount_cents + DISPUTE_FEE_CENTS,
+        amount_cents,
         stripe_id: Some(opened.dispute),
         idempotency_key: &key,
     })?;
@@ -589,4 +589,17 @@ pub async fn disputes_of(
             fee_at_stake_cents: DISPUTE_FEE_CENTS,
         })
         .collect())
+}
+
+/// FEE-027: validate the dispute fields and compute the exact fee-inclusive amount.
+fn dispute_ledger_amount(opened: &DisputeOpened<'_>) -> Result<i64, MoneyEventError> {
+    let ids_ok =
+        vendor_id(opened.dispute, &["dp_", "du_"]) && vendor_id(opened.payment_intent, &["pi_"]);
+    if !ids_ok || opened.amount_cents <= 0 {
+        return Err(MoneyEventError::UnknownCharge);
+    }
+    opened
+        .amount_cents
+        .checked_add(DISPUTE_FEE_CENTS)
+        .ok_or(MoneyEventError::Ledger(LedgerError::Amount))
 }

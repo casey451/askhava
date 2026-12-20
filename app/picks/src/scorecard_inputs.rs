@@ -1,10 +1,12 @@
-//! The pilot scorecard's pick inputs (OPS-039; D-458, D-468, D-3753, D-3877, D-3920), read-only,
+//! The pilot scorecard's pick inputs (OPS-039, OPS-047; D-458, D-468, D-3753, D-3877, D-3920), read-only,
 //! from `picks.pick` only.
 //!
 //! No `picks` table stores a trade or a quote fact, so each reader takes job IDs from a `quotes`
 //! reader: the trade's jobs (`quotes::api::jobs_by_trade`), the requests with 1 or with 2 or more
 //! quotes (`quotes::api::requests_with_quotes`, windowed on the request's own first card), or the
-//! diagnostic-visit quotes (`quotes::api::diagnostic_quotes`). Shares only; `None` when empty.
+//! diagnostic-visit quotes (`quotes::api::diagnostic_quotes`). Shares are `None` when empty.
+
+use std::collections::HashMap;
 
 use askhava_payments::api::Share;
 use jiff::Timestamp;
@@ -107,4 +109,28 @@ pub async fn diagnostic_share(
         part: r.part,
         whole: r.whole,
     }))
+}
+
+/// OPS-047: count every pick on the trade's jobs in the half-open window by business,
+/// including expired and repeated picks. Businesses with no picks have no entry.
+///
+/// # Errors
+///
+/// [`PicksError::Database`] if the read fails.
+pub async fn picks_per_business(
+    db: &mut PgConnection,
+    jobs: &[Uuid],
+    (from, to): (Timestamp, Timestamp),
+) -> Result<HashMap<Uuid, i64>, PicksError> {
+    let rows = sqlx::query!(
+        "SELECT business_id, count(*) AS \"n!\" FROM picks.pick WHERE job_id = ANY($1) \
+         AND picked_at >= $2 AND picked_at < $3 GROUP BY business_id",
+        jobs,
+        from.to_sqlx(),
+        to.to_sqlx()
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| PicksError::Database)?;
+    Ok(rows.into_iter().map(|r| (r.business_id, r.n)).collect())
 }

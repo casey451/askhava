@@ -686,3 +686,192 @@ async fn departure_before_first_quote_refuses_the_save(pool: PgPool) {
     let all = "SELECT count(*) FROM quotes.quote WHERE job_id = $1";
     assert_eq!(count(&mut db, all, job).await, 0);
 }
+
+/// BIZ-051, SEC-038, L-0212: a failed freshness read cannot tell the owner
+/// to verify again. Roll back the simulated outage before checking state.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn leave_step_up_read_failure_is_a_database_error(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (who, jar, principal) = signed_in(&mut db, 0x212).await;
+    record_session_step_up(&mut db, who, principal.session(), at(10))
+        .await
+        .expect("code");
+    let stripe = FakeDetach::default();
+    let mut outage = pool.begin().await.expect("transaction");
+    sqlx::query("ALTER TABLE businesses.team_member RENAME COLUMN step_up_session TO unavailable")
+        .execute(&mut *outage)
+        .await
+        .expect("fail the step-up lookup");
+    let result = leave(&mut outage, &principal, (None, &stripe), at(11)).await;
+    assert_eq!(result, Err(LeaveError::Database));
+    outage.rollback().await.expect("restore lookup");
+    assert!(stripe.0.lock().expect("detaches").is_empty());
+    assert!(!reason_asked(&mut db, who.business).await.expect("reason"));
+    assert!(
+        business_principal(&mut db, &jar, at(11))
+            .await
+            .expect("session")
+            .is_some()
+    );
+}
+
+/// Wait for the other backend to block on our transaction before committing.
+async fn commit_when_waiting(mut tx: sqlx::Transaction<'_, sqlx::Postgres>, waiter: i32) {
+    let blocked = async {
+        loop {
+            let waiting: bool =
+                sqlx::query_scalar("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))")
+                    .bind(waiter)
+                    .fetch_one(&mut *tx)
+                    .await
+                    .expect("lock wait");
+            if waiting {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), blocked)
+        .await
+        .expect("the other operation waited for the business lock");
+    tx.commit().await.expect("commit first operation");
+}
+
+/// BIZ-054, L-0701: the first writer on the business row determines whether
+/// the pause is still eligible when its one answer is recorded.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn pause_answer_serializes_with_resume(pool: PgPool) {
+    use askhava_businesses::api::{AccountStatus, resume_self};
+
+    let mut db = pool.acquire().await.expect("connection");
+    let waiter = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("backend");
+    let now = at(15 * 24 * 60);
+    let answer = ReasonAnswer::parse("busy", "");
+    for (owner, resume_first) in [(0x7011, true), (0x7012, false)] {
+        let (who, _, principal) = signed_in(&mut db, owner).await;
+        let id = who.business;
+        sqlx::query("UPDATE businesses.business SET status = $2 WHERE id = $1")
+            .bind(id)
+            .bind(AccountStatus::Active.code())
+            .execute(&mut *db)
+            .await
+            .expect("active");
+        pause_self(&mut db, id, at(0)).await.expect("paused");
+        let mut tx = pool.begin().await.expect("first writer");
+        if resume_first {
+            resume_self(&mut tx, id, now).await.expect("resume");
+            let (saved, ()) = tokio::join!(
+                pause_reason(&mut db, &principal, answer.as_ref(), now),
+                commit_when_waiting(tx, waiter)
+            );
+            assert_eq!(saved, Ok(false));
+        } else {
+            let saved = pause_reason(&mut tx, &principal, answer.as_ref(), now).await;
+            assert_eq!(saved, Ok(true));
+            let (resumed, ()) = tokio::join!(
+                resume_self(&mut db, id, now),
+                commit_when_waiting(tx, waiter)
+            );
+            resumed.expect("resume after answer");
+        }
+        assert_eq!(reason_asked(&mut db, id).await, Ok(!resume_first));
+    }
+}
+
+async fn writer_pid(db: &mut PgConnection) -> i32 {
+    sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(db)
+        .await
+        .expect("writer pid")
+}
+
+/// Hold both writers after reading the original status, then let one win.
+async fn release_both(mut gate: sqlx::Transaction<'_, sqlx::Postgres>, writers: [i32; 2]) {
+    let blocked = "SELECT cardinality(pg_blocking_pids($1)) > 0
+                   AND cardinality(pg_blocking_pids($2)) > 0";
+    while !sqlx::query_scalar::<_, bool>(blocked)
+        .bind(writers[0])
+        .bind(writers[1])
+        .fetch_one(&mut *gate)
+        .await
+        .expect("observe both waiters")
+    {
+        tokio::task::yield_now().await;
+    }
+    gate.commit().await.expect("release writers");
+}
+
+/// L-0215, BIZ-051: simultaneous clicks after the pause question was already
+/// answered give one removal and one repeat, with one detach per card.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn concurrent_leave_reports_already_left(pool: PgPool) {
+    use askhava_businesses::api::{AskedBy, record_reason};
+
+    let mut a = pool.acquire().await.expect("first");
+    let mut b = pool.acquire().await.expect("second");
+    let (who, _, principal) = signed_in(&mut a, 0x215).await;
+    let job = quoted(&mut a, who.business).await;
+    money_and_links(&mut a, who, job).await;
+    record_reason(&mut a, who.business, (AskedBy::Paused, None), at(9))
+        .await
+        .expect("pause question");
+    record_session_step_up(&mut a, who, principal.session(), at(10))
+        .await
+        .expect("code");
+    let writers = [writer_pid(&mut a).await, writer_pid(&mut b).await];
+    let mut gate = pool.begin().await.expect("gate");
+    sqlx::query("SELECT id FROM businesses.business WHERE id = $1 FOR UPDATE")
+        .bind(who.business)
+        .fetch_one(&mut *gate)
+        .await
+        .expect("business lock");
+    let stripe = FakeDetach::default();
+    let (one, two, ()) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(
+            leave(&mut a, &principal, (None, &stripe), at(11)),
+            leave(&mut b, &principal, (None, &stripe), at(11)),
+            release_both(gate, writers)
+        )
+    })
+    .await
+    .expect("both attempts completed");
+    let left = match (one, two) {
+        (Ok(left), Err(LeaveError::AlreadyLeft)) | (Err(LeaveError::AlreadyLeft), Ok(left)) => left,
+        other => panic!("expected one removal and one repeat: {other:?}"),
+    };
+    assert_eq!(left.cards, 2);
+    assert_eq!(
+        *stripe.0.lock().expect("lock"),
+        CARDS.map(str::to_owned).to_vec()
+    );
+    assert_eq!(detach_tasks(&mut a).await.len(), 2);
+}
+
+/// L-0215: a pause can win the same status race without removing the account.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn concurrent_leave_does_not_report_a_pause_as_removal(pool: PgPool) {
+    use askhava_businesses::api::AccountStatus;
+
+    let mut db = pool.acquire().await.expect("connection");
+    let (who, _, principal) = signed_in(&mut db, 0x215a).await;
+    sqlx::query("UPDATE businesses.business SET status = $2 WHERE id = $1")
+        .bind(who.business)
+        .bind(AccountStatus::Active.code())
+        .execute(&mut *db)
+        .await
+        .expect("active");
+    record_session_step_up(&mut db, who, principal.session(), at(10))
+        .await
+        .expect("code");
+    let mut tx = pool.begin().await.expect("pause");
+    pause_self(&mut tx, who.business, at(11))
+        .await
+        .expect("paused");
+    let stripe = FakeDetach::default();
+    let result = overlap(tx, leave(&mut db, &principal, (None, &stripe), at(11))).await;
+    assert_eq!(result, Err(LeaveError::Database));
+    assert_eq!(reason_asked(&mut db, who.business).await, Ok(false));
+}

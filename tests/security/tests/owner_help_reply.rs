@@ -197,13 +197,15 @@ async fn td_ops_23_a_300_character_reply_goes_once_and_waits_for_8_am(pool: PgPo
     let text = format!("{}.", "help ".repeat(60).trim_end());
     assert_eq!(text.chars().count(), 300);
     let press = Uuid::new_v4();
-    for _ in 0..2 {
-        let (status, page) = reply(&app, &jar, (request, Some(press)), &text).await;
-        assert!(
-            status == 200 && page.contains("Reply saved."),
-            "{status} {page}"
-        );
-    }
+    let (status, page) = reply(&app, &jar, (request, Some(press)), &text).await;
+    assert!(status == 200 && page.contains("Reply saved."), "{page}");
+    let (status, page) = reply(&app, &jar, (request, Some(press)), &text).await;
+    assert!(
+        status == 200 && page.contains("This form was already used."),
+        "{page}"
+    );
+    assert!(!page.contains("Reply saved."));
+    assert_eq!(count(&pool, OUTBOX).await, 1);
     let (body, template, to, exempt): (String, String, Uuid, bool) = sqlx::query_as(
         "SELECT body, template_id, recipient_id, quiet_exempt_until IS NOT NULL \
          FROM messaging.outbox",
@@ -281,4 +283,44 @@ async fn td_ops_23_a_long_or_unscreened_reply_and_an_email_asker_send_nothing(po
     );
     let kept = "SELECT count(*) FROM privacy.message_body";
     assert_eq!(count(&pool, kept).await, 4);
+}
+
+/// L-0500: the owner edits an old form. Only a deliberate second press
+/// with the new form saves and queues those changes.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn an_edited_repeat_keeps_the_draft_under_a_new_press(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let contact = Uuid::new_v4();
+    let request = asked(&mut db, Asker::Homeowner(contact), Some(contact)).await;
+    let jar = signed_in(&mut db).await;
+    let app = served(&pool, true);
+    let press = Uuid::new_v4();
+    let old = (request, Some(press));
+    let (status, page) = reply(&app, &jar, old, "We can help.").await;
+    assert!(status == 200 && page.contains("Reply saved."), "{page}");
+    let edit = "We can help tomorrow.";
+    let (status, page) = reply(&app, &jar, old, edit).await;
+    assert!(
+        status == 200 && page.contains("This form was already used."),
+        "{page}"
+    );
+    assert!(!page.contains("Reply saved."));
+    assert!(page.contains(&format!(">{edit}</textarea>")));
+    assert_eq!(count(&pool, REPLIES).await, 1);
+    assert_eq!(count(&pool, OUTBOX).await, 1);
+    let (_, input) = page.split_once(r#"name="press" value=""#).expect("press");
+    let (id, _) = input.split_once('"').expect("value");
+    let fresh = Uuid::parse_str(id).expect("fresh press");
+    assert_ne!(fresh, press);
+    let (status, page) = reply(&app, &jar, (request, Some(fresh)), edit).await;
+    assert!(status == 200 && page.contains("Reply saved."), "{page}");
+    assert!(!page.contains(&format!(">{edit}</textarea>")));
+    assert_eq!(count(&pool, REPLIES).await, 2);
+    assert_eq!(count(&pool, OUTBOX).await, 2);
+    let bodies: Vec<String> = sqlx::query_scalar("SELECT body FROM messaging.outbox")
+        .fetch_all(&pool)
+        .await
+        .expect("messages");
+    assert!(bodies.contains(&reply_body(Language::En, "We can help.")));
+    assert!(bodies.contains(&reply_body(Language::En, edit)));
 }
