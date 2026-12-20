@@ -1354,16 +1354,20 @@ fn es_done_lines(f: &DoneFacts) -> (Vec<String>, Vec<(String, String)>) {
 fn es_fee_lines(n: &FeeNumbers) -> Vec<String> {
     let [s, m, l] = n.tier_cents.map(whole_dollars);
     let (h, min) = (n.confirm_minutes / 60, n.confirm_minutes % 60);
+    let hour = if h == 1 { "hora" } else { "horas" };
+    let minutes = |m: i64| if m == 1 { "minuto" } else { "minutos" };
+    let minute = minutes(i64::from(min));
     let window = match (h, min) {
-        (_, 0) => format!("{h} horas"),
-        (0, _) => format!("{min} minutos"),
-        _ => format!("{h} horas y {min} minutos"),
+        (_, 0) => format!("{h} {hour}"),
+        (0, _) => format!("{min} {minute}"),
+        _ => format!("{h} {hour} y {min} {minute}"),
     };
+    let emergency_unit = minutes(n.emergency_minutes);
     let brand = askhava_core::api::brand();
     let brand = brand.es();
     vec![
         format!("Registrarse es gratis. Pague solo cuando confirme que un propietario lo eligió: {s} / {m} / {l} según el tamaño del trabajo. Reembolso si no logra comunicarse con el propietario."),
-        format!("Cuando un propietario lo elige, tiene {window} para confirmar. Solo cuentan las horas de 8 a.m. a 8 p.m., todos los días. Para un trabajo de emergencia tiene {} minutos. ¿Revisa su correo solo una o dos veces al día? Agregue también el correo de alguien que lo revise más seguido.", n.emergency_minutes),
+        format!("Cuando un propietario lo elige, tiene {window} para confirmar. Solo cuentan las horas de 8 a.m. a 8 p.m., todos los días. Para un trabajo de emergencia tiene {} {emergency_unit}. ¿Revisa su correo solo una o dos veces al día? Agregue también el correo de alguien que lo revise más seguido.", n.emergency_minutes),
         "Es una tarifa de presentación por un propietario que lo eligió a usted.".to_owned(),
         format!("Usted paga una sola tarifa fija cuando confirma que un propietario lo eligió: {s}, {m} o {l} según el tamaño del trabajo. No es un porcentaje del trabajo. ¿Llamó dos veces en el horario del propietario y no le contestó? Le devolvemos la tarifa sin que tenga que pedirlo."),
         "Es una tarifa de presentación fija, nunca un porcentaje del trabajo, y no depende de que el trabajo se haga o se pague.".to_owned(),
