@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T1020",
+ "current": "T1000",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -168770,17 +168770,20 @@
     "T299",
     "T1006"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 0,
    "slug": "ai-web-chat-wiring",
    "type": "build",
    "stage": "6",
-   "plan_gap": {
-    "at": "2026-12-20T11:10:01Z",
-    "problems": [
-     "T1000: dependency T1006 is DONE but its owned file tests/integration/tests/ai_page_handoff.rs is not on main"
-    ]
-   }
+   "attempt_started_at": "2026-12-20T11:18:16Z",
+   "lane": "2",
+   "decision_ids": [
+    7466,
+    7467,
+    7468,
+    7469,
+    7470
+   ]
   },
   {
    "id": "T1001",
@@ -172312,7 +172315,7 @@
    "input_tokens": 62,
    "cache_creation_input_tokens": 117690
   },
-  "source": "session_reading 2026-12-20T10:17:08Z (week)",
+  "source": "session_reading 2026-12-20T11:17:13Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -183625,6 +183628,10 @@
     "reviewer_tokens": 5371851,
     "reviewer_turns": 100,
     "last_model": "claude-opus-5-5"
+   },
+   "T1000": {
+    "estimated_bytes": 509367,
+    "estimated_tokens": 1483419
    }
   },
   "windows": {
@@ -183645,7 +183652,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T11:17:14Z",
+ "updated_at": "2026-12-20T11:18:31Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -183746,13 +183753,6 @@
  "runner_sha": "ea9c6fc45a5d39260678102b5e280183082092ec",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "76a7041d3a73e78503a7b6b37b927130c23e97b6",
-   "ok": true,
-   "at": "2026-12-16T11:02:12Z",
-   "why": "start routine (background)",
-   "seconds": 1553
-  },
   {
    "sha": "6903a3a0508052f1d77dcaae0c3ac4ddac63bb01",
    "ok": true,
@@ -183897,12 +183897,20 @@
    "why": "start routine (ancestry reuse of d0265e3b6dde, 2026-12-20T11:09:28Z)",
    "reused": "2026-12-20T11:09:28Z",
    "base": "d0265e3b6dde3a65de23bc01e14d6c33b377017e"
+  },
+  {
+   "sha": "ea9c6fc45a5d39260678102b5e280183082092ec",
+   "ok": true,
+   "at": "2026-12-20T11:18:16Z",
+   "why": "start routine (ancestry reuse of d0265e3b6dde, 2026-12-20T11:09:28Z)",
+   "reused": "2026-12-20T11:09:28Z",
+   "base": "d0265e3b6dde3a65de23bc01e14d6c33b377017e"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T1020 estimated 997k tokens (calibrated); week has 44.0M left (no five-hour budget, D-3056) (session_reading 2026-12-20T10:17:08Z (week)); claimed",
-  "at": "2026-12-20T11:10:01Z",
+  "last": "T1000 estimated 1.5M tokens (calibrated); week has 44.0M left (no five-hour budget, D-3056) (session_reading 2026-12-20T11:17:13Z (week)); claimed",
+  "at": "2026-12-20T11:18:16Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
@@ -183913,8 +183921,8 @@
     "resets_at": "2026-12-24T17:00:00Z"
    }
   },
-  "remaining_estimate": 398784882,
-  "projected_finish": "2027-01-03T20:30:23Z"
+  "remaining_estimate": 399436268,
+  "projected_finish": "2027-01-03T21:12:29Z"
  },
  "main_red_history": [
   {
@@ -184032,7 +184040,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 7466,
+ "next_decision": 7471,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",

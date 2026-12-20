@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-20T11:17:14Z by runner ea9c6fc45a5d (actions).
+Updated 2026-12-20T11:18:31Z by runner ea9c6fc45a5d (actions).
 
-**Idle since 11:15Z; 900 of 1004 done; week 75% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Building: T1000 in progress since 11:18Z; 900 of 1004 done; week 75% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 900 of 1004 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 11:15Z (no task in progress)
+- **Lane:** lane 2: T1000 claimed 11:18Z, lease until 14:18Z
 - **Week:** 75% used, 44.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:16Z, 0 min before this update
+- **Last run:** 11:18Z, 0 min before this update
 - **Keeper:** last ran 10:18Z, next wake 15:58Z
 
 ## Needs attention
@@ -16,7 +16,6 @@ Updated 2026-12-20T11:17:14Z by runner ea9c6fc45a5d (actions).
 - BLOCKED T1020: plan gap reported: PLAN GAP: tests/test_runner_hermes_intake.py:175 owned by T1019/T1021, not T1020, asserts hermes_switch(kit/runner.json) is False. T1020 Goal item (4) sets kit/runner.json hermes_intake to true and requires existing runner tests to pass unchanged; both cannot hold. Reviewer confirmed (kit/prompts/T1020.md:9, kit/runner.json:161, tests/test_runner_hermes_intake.py:174-175; D-7458 says that test stays unowned and unchanged). Smallest fix: give T1020 ownership of tests/test_runner_hermes_intake.py only to change line 175 to is True and rename the test. Worker also noted: cycle.Config cannot gain ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1020 --plan-fix D-### --reason "..."` (D-2859)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T1000 (since 2026-12-20T11:10:01Z, no attempt used; a plan change fixes it): T1000: dependency T1006 is DONE but its owned file tests/integration/tests/ai_page_handoff.rs is not on main
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
 - Strict plan check red: 6 problem(s) on tasks still to run (+117 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
@@ -67,7 +66,7 @@ Updated 2026-12-20T11:17:14Z by runner ea9c6fc45a5d (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-20T10:17:08Z (week)): week: 150.0M used, 44.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-03T20:30:23Z.
+- Pacing (session_reading 2026-12-20T11:17:13Z (week)): week: 150.0M used, 44.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-03T21:12:29Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -83,6 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T1000 (lease until 2026-12-20T14:18:16Z)
 
 ## Last usage reading
 - {"task": "T1020", "at": "2026-12-20T11:15:59Z", "output_tokens": 14435, "cache_read_input_tokens": 1766844, "input_tokens": 62, "cache_creation_input_tokens": 117690}
