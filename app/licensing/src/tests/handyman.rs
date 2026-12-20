@@ -445,3 +445,40 @@ fn each_handyman_job_is_judged_only_by_its_own_price() {
         Err(QuoteRefusal::OverHandymanLimit)
     );
 }
+
+/// LIC-022: installation history alone does not turn a repair into a new installation.
+#[test]
+fn distinguish_previous_installations_and_unrelated_units_from_new_work() {
+    let repair = ["door repair".to_owned()];
+    for text in [
+        "Water heater installed last summer is leaking",
+        "Water heater replaced yesterday needs inspection",
+        "Water heater installed previously needs service",
+        "Water heater replaced two years ago is leaking",
+        "Fix a water heater installed by the previous owner",
+        "Service the water heater replaced under warranty",
+        "Flush a water heater installed by my plumber",
+        "New water heater repair",
+        "New water heater flush",
+        "Replace the water filter",
+        "Cambiar el calentador de piscina",
+        "Reparar el calentador en casa",
+        "Water heater",
+    ] {
+        assert_eq!(never_handyman(&request(text, &repair)), None, "{text}");
+    }
+    for text in [
+        "Water heaters need replacing",
+        "Need a water heater installed",
+        "I want a new water heater",
+        "Quiero un nuevo calentador de agua",
+        "Necesito calentadores de agua nuevos",
+        "Door repair and water heater installation",
+    ] {
+        assert_eq!(
+            never_handyman(&request(text, &repair)),
+            Some(NeverHandyman::PermitType),
+            "{text}"
+        );
+    }
+}
