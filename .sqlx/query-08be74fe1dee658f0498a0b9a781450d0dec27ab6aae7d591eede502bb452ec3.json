@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at)\n           SELECT DISTINCT w.conversation_id, w.question_id, $3, $4::timestamptz\n             FROM intake.intake_answer w\n            WHERE w.conversation_id = $1 AND w.question_id LIKE 'ai_turn.%' AND w.choice = $2\n              AND NOT EXISTS (SELECT 1 FROM intake.intake_answer t\n                WHERE t.conversation_id = $1 AND t.question_id = w.question_id\n                  AND t.choice = $3)\n           RETURNING question_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "question_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "intake.intake_answer",
+            "name": "question_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "08be74fe1dee658f0498a0b9a781450d0dec27ab6aae7d591eede502bb452ec3"
+}

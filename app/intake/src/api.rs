@@ -31,6 +31,11 @@ pub use crate::address_wait::{
     ADDRESS_IN_KIND, AskedAgain, ask_again, run_address_needed, run_address_needed_at,
 };
 pub use crate::ai_on::ai_on;
+pub use crate::ai_turn::{
+    AI_TURN_KIND, AiReader, BACKSTOP_AFTER, HandOff, ReadingFuture, SharedAi, TurnClient,
+    apply_page, handing_off, page_handing_off, read_page, register_ai_turn, run_ai_turn,
+    run_ai_turn_at,
+};
 pub use crate::cards_out::{
     CARDS_OUT_TEMPLATE, CARDS_OUT_WEB_TEMPLATE, CardsOutKeys, CardsSent, HOLD_RECHECK,
     run_cards_approved, run_cards_approved_at, run_emergency_released, run_emergency_released_at,

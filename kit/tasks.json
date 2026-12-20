@@ -70699,6 +70699,51 @@
    ]
   },
   {
+   "id": "T1023",
+   "slug": "ci-proven-train-name-flake",
+   "title": "tests (harness): test_ci_proven's malformed train name can never equal the valid one (D-7464)",
+   "goal": "Plan change D-7464. `tests/test_ci_proven.py` `test_another_tasks_train_tip_and_a_malformed_name_are_ignored` (about `:390-397`) is flaky: its malformed name `f\"claude/train/T640-{repo.main[:12].upper()}\"` equals the valid name `name(repo)` (`:366-367`) whenever `repo.main[:12]` holds no letter a-f (about 1 run in 280), because `scripts/ci_proven.py:64` `TRAIN_REF` accepts only `[0-9a-f]{12}`; that tip then counts as this task's train and the case wrongly ends `proven=`. It went red in T1006 attempt 2's and T1018 attempt 2's hand-in smokes. Change only `tests/test_ci_proven.py`: build that malformed name as `f\"claude/train/T640-A{repo.main[1:12].upper()}\"` (12 characters of uppercase hex with at least one letter, so it never matches `TRAIN_REF` and never equals the valid name), and keep every other name in the case, its expected verdict and every other test exactly as they are. Add one deterministic, pure test (no git repo, no network) that pushes an all-digit 12-character prefix (such as `123456789012`) and a mixed one through the same name-building expression (one shared helper the flaky case also calls, not a copy) and shows the malformed name differs from the valid name and does not match `ci_proven.TRAIN_REF` for both; any direct check against `TRAIN_REF` uses the full ref with the `refs/heads/` prefix (`TRAIN_REF` is anchored on it) and also asserts that the valid name built the same way does match, so the check can fail. `scripts/ci_proven.py` stays unchanged. This is the logged spec change of a test (CLAUDE.md rule 6, `BUILD_BRIEF.md:69`): the case's intent (a malformed name is ignored) is unchanged and nothing is weakened. Run `python3 -m pytest tests/test_ci_proven.py -q` (green), `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`. If any other file must change, report a plan gap.",
+   "deps": [
+    "T638",
+    "T640"
+   ],
+   "owns": [
+    "tests/test_ci_proven.py"
+   ],
+   "reads": [
+    "scripts/ci_proven.py"
+   ],
+   "budget": {
+    "files": 1,
+    "lines": 40,
+    "context_pct": 8
+   },
+   "branch": "claude/task/T1023-ci-proven-train-name-flake",
+   "prompt": "kit/prompts/T1023.md",
+   "acceptance": "The malformed train name in `test_another_tasks_train_tip_and_a_malformed_name_are_ignored` is built by a shared helper as `T640-A` plus `repo.main[1:12].upper()`; a new pure test shows, for an all-digit 12-character prefix and a mixed one, that the helper's name differs from the valid name and does not match `ci_proven.TRAIN_REF`, checked on the full `refs/heads/` ref, while the valid name built the same way does match it; every other name, verdict and test in `tests/test_ci_proven.py` is unchanged; `scripts/ci_proven.py` is unchanged; `python3 -m pytest tests/test_ci_proven.py -q` passes. Reviewer checks that no assertion was weakened or removed and that only this file changed.",
+   "type": "harness",
+   "phase": 0,
+   "stage": "checkpoint",
+   "module": null,
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "requirements": [],
+   "tests": [],
+   "cites": [],
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "decisions": [
+    "D-7464"
+   ]
+  },
+  {
    "id": "T1006",
    "slug": "ai-page-handoff",
    "title": "intake: the AI turn's hand-off covers the web chat's page sink (split from T1000, D-7308)",

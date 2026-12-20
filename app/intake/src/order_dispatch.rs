@@ -303,6 +303,8 @@ impl Templated for PageReply {
 trait Seam {
     type Out: Templated;
     const PAGE: bool;
+    /// The web chat session of the page sink; `None` for texts (the AI hand-off's scope, D-7308).
+    fn page_session(&self) -> Option<Uuid>;
     async fn zip_question(
         &self,
         tx: &mut PgConnection,
@@ -348,6 +350,9 @@ struct PageSink(Uuid);
 impl Seam for TextSink<'_> {
     type Out = Queued;
     const PAGE: bool = false;
+    fn page_session(&self) -> Option<Uuid> {
+        None
+    }
     async fn zip_question(
         &self,
         tx: &mut PgConnection,
@@ -414,6 +419,9 @@ impl Seam for TextSink<'_> {
 impl Seam for PageSink {
     type Out = PageReply;
     const PAGE: bool = true;
+    fn page_session(&self) -> Option<Uuid> {
+        Some(self.0)
+    }
     async fn zip_question(
         &self,
         tx: &mut PgConnection,
@@ -843,6 +851,96 @@ pub(crate) async fn reply_step(
     }
     crate::request_wait::schedule(tx, conversation).await?;
     Ok(texts)
+}
+
+/// AI-029, INT-005, INT-043, INT-021, CON-009 (T299, D-2065): the handed-off reading step of
+/// `msg` in request `conversation`, run by `ai_turn` after the webhook committed, with the trade
+/// `ai_turn::read_trade` gives (the AI's) or the keyword reading. Like every entry outside the
+/// webhook's transaction, after taking the lock it queues nothing, leaves the hand-off
+/// unclaimed and schedules the wait while a 911 text waits for SAFE or T856's guard refuses the
+/// request (as [`reply_step`]; after SAFE [`open_question_again`] asks it, D-7288); `None` when it took nothing (also when the hand-off was taken or
+/// superseded), else the texts queued: step 5 when no trade is read yet and her town is stored,
+/// then the open step as [`reply_step`] asks it.
+///
+/// # Errors
+///
+/// The step functions' errors or [`IntakeError::Database`].
+pub(crate) async fn ai_answer(
+    tx: &mut PgConnection,
+    secret: &SecretString,
+    msg: &TextIn<'_>,
+    conversation: Uuid,
+    settings: Settings,
+) -> Result<Option<Vec<Queued>>, IntakeError> {
+    let Some(place) = locked(tx, conversation).await? else {
+        return Ok(None);
+    };
+    if place.waiting_safe || !may_queue(tx, conversation, TextKind::Request).await? {
+        crate::request_wait::schedule(tx, conversation).await?;
+        return Ok(None);
+    }
+    if !crate::ai_turn::claim(tx, conversation, msg).await? {
+        return Ok(None);
+    }
+    let request = (msg, conversation);
+    let mut texts = match place.town.as_deref() {
+        Some(town) if !place.told && place.trades.is_empty() => {
+            let reached = (town, place.zip.as_deref());
+            trade_check(tx, &TextSink(secret), request, (&place, reached), settings).await?
+        }
+        _ => Vec::new(),
+    };
+    if !place.told
+        && !offered_now(tx, request).await?
+        && let Some(now) = locked(tx, conversation).await?.filter(|p| p.told)
+    {
+        texts.extend(ask_step(tx, &TextSink(secret), request, &now, settings).await?);
+    }
+    crate::request_wait::schedule(tx, conversation).await?;
+    Ok(Some(texts))
+}
+
+/// AI-029, INT-005, INT-038, INT-043, INT-021 (T1006, D-7308): [`ai_answer`] for a page hand-off
+/// of chat `session`, run by `ai_turn::apply_page` on the caller's connection: after the
+/// homeowner lock it shows nothing new (`None`, the hand-off left unclaimed) while a 911 text
+/// waits for SAFE or when `ai_turn::page_stopped` says the session is age-stopped or opted out,
+/// nothing when the hand-off is taken or superseded, else claims it and shows step 5 for the page
+/// with the trade `ai_turn::read_trade` gives, then the open step as `page_steps` asks it.
+///
+/// # Errors
+///
+/// The step functions' errors, [`IntakeError::Vault`] or [`IntakeError::Database`].
+pub(crate) async fn ai_page_answer(
+    tx: &mut PgConnection,
+    (session, vault): (Uuid, &askhava_privacy::api::Vault),
+    msg: &TextIn<'_>,
+    conversation: Uuid,
+    settings: Settings,
+) -> Result<Option<Vec<PageReply>>, IntakeError> {
+    let Some(place) = locked(tx, conversation).await? else {
+        return Ok(None);
+    };
+    if place.waiting_safe
+        || crate::ai_turn::page_stopped(tx, (session, vault), msg, conversation).await?
+        || !crate::ai_turn::claim(tx, conversation, msg).await?
+    {
+        return Ok(None);
+    }
+    let (sink, request) = (PageSink(session), (msg, conversation));
+    let mut replies = match place.town.as_deref() {
+        Some(town) if !place.told && place.trades.is_empty() => {
+            let reached = (town, place.zip.as_deref());
+            trade_check(tx, &sink, request, (&place, reached), settings).await?
+        }
+        _ => Vec::new(),
+    };
+    if !place.told
+        && !offered_now(tx, request).await?
+        && let Some(now) = locked(tx, conversation).await?.filter(|p| p.told)
+    {
+        replies.extend(ask_step(tx, &sink, request, &now, settings).await?);
+    }
+    Ok(Some(replies))
 }
 
 /// INT-032, D-1020, INT-027, D-4441: whether this reply's turn sent a SPLIT offer (its
@@ -1663,6 +1761,11 @@ async fn trade_check<S: Seam>(
                 keep_held_words(tx, (conversation, job), at).await?,
             )
         }
+        (None, _)
+            if crate::ai_turn::hand_off(tx, msg, conversation, sink.page_session()).await? =>
+        {
+            return Ok(Vec::new());
+        }
         (None, _) => match trade_answer(tx, msg, (place.homeowner, conversation)).await? {
             Some((trade, job)) => (trade, job, msg.inbound.words.to_owned()),
             None => return ask_trade(tx, sink, (msg, conversation), settings).await,
@@ -2031,9 +2134,11 @@ async fn kept_words(tx: &mut PgConnection, job: Uuid) -> Result<String, IntakeEr
     Ok(kept.map(|d| d.text()).unwrap_or_default())
 }
 
-/// INT-014, INT-015, D-4441: the open step-5 question again with no row written: `trade_ask` once
-/// asked while no trade is read, else "Which fits best?" while asked and not answered; else
-/// nothing.
+/// INT-014, INT-015, D-4441, INT-005 (D-7288): the open step-5 question again with no row
+/// written: `trade_ask` once asked while no trade is read, else "Which fits best?" while asked and
+/// not answered; else nothing. An AI-turn hand-off a 911 hold kept pending is claimed here (no
+/// later turn or backstop sends it) and stands for the trade question: never asked, it is asked
+/// as [`ask_trade`] asks it.
 async fn open_question_again<S: Seam>(
     tx: &mut PgConnection,
     sink: &S,
@@ -2043,7 +2148,12 @@ async fn open_question_again<S: Seam>(
 ) -> Result<Vec<S::Out>, IntakeError> {
     let conversation = request.1;
     let Some(trade) = place.trades.first() else {
+        let pending =
+            crate::ai_turn::claim_pending(tx, conversation, request.0.received_at).await?;
         if asked(tx, conversation, TRADE_ASK).await? == 0 {
+            if pending {
+                return ask_trade(tx, sink, request, settings).await;
+            }
             return Ok(Vec::new());
         }
         return Ok(vec![send_trade_ask(tx, sink, request, settings).await?]);
@@ -2494,7 +2604,8 @@ async fn trade_answer(
     (homeowner, conversation): (Uuid, Uuid),
 ) -> Result<Option<(String, Uuid)>, IntakeError> {
     let reading = keyword_reading(msg.inbound.words);
-    let Some(trade) = reading.trades.first().copied() else {
+    let ai = crate::ai_turn::read_trade();
+    let Some(trade) = ai.as_deref().or_else(|| reading.trades.first().copied()) else {
         return Ok(None);
     };
     let at = msg.received_at;
