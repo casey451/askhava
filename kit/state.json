@@ -169109,12 +169109,12 @@
    "deps": [
     "T299"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "ai-page-handoff",
    "type": "build",
    "stage": "6",
-   "attempt_started_at": "2026-12-20T06:07:57Z",
+   "attempt_started_at": "2026-12-20T07:46:21Z",
    "lane": "1",
    "decision_ids": [
     7459,
@@ -169123,38 +169123,7 @@
     7462,
     7463
    ],
-   "progress": [
-    {
-     "at": "2026-12-20T06:51:05Z",
-     "attempt": 2,
-     "note": "Reviewer: read the T1006 diff and the opt-out check; now running the new page hand-off tests."
-    },
-    {
-     "at": "2026-12-20T07:00:09Z",
-     "attempt": 2,
-     "note": "fix round; done: added SAFE purge test, mutation verified; next: commit, prehandin; tests: running; turns: 8"
-    },
-    {
-     "at": "2026-12-20T07:09:08Z",
-     "attempt": 2,
-     "note": "fix round done; done: test added; next: suites then reviewer 2; tests: worker green; turns: 2"
-    },
-    {
-     "at": "2026-12-20T07:13:42Z",
-     "attempt": 2,
-     "note": "T1006 review: claim_pending purge test verified to fail without the purge; running regression suites"
-    },
-    {
-     "at": "2026-12-20T07:31:08Z",
-     "attempt": 2,
-     "note": "smoke_red on test_ci_proven; done: reviewed approved; next: fix worker 5a; tests: smoke 1 failed; turns: 3"
-    },
-    {
-     "at": "2026-12-20T07:32:50Z",
-     "attempt": 2,
-     "note": "diagnose T1006 smoke red; done: found flaky hash-prefix case in tests/test_ci_proven.py; next: report; tests: 73 pass; turns: 4"
-    }
-   ],
+   "progress": [],
    "last_failure": "runner smoke red on 1f52055fb1be (bash scripts/smoke.sh, D-3530):\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n....................................                                     [100%]\n=================================== FAILURES ===================================\n________ test_another_tasks_train_tip_and_a_malformed_name_are_ignored _________\n\ntmp_path = PosixPath('/tmp/pytest-of-runner/pytest-0/test_another_tasks_train_tip_a0')\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3c57775f40>\n\n    def test_another_tasks_train_tip_and_a_malformed_name_are_ignored(tmp_path: Path,\n                                                                      monkeypatch: pytest.MonkeyPatch) -> None:\n        repo = make(tmp_path)\n        xs = [train(tmp_path, repo, ref) for ref in (name(repo, \"T641\"), name(repo, \"T64\"), name(repo) + \"0\",\n                                                     f\"claude/train/T640-{repo.main[:12].upper()}\", \"claude/train/T640-x\")]\n        api = by_sha({repo.c: [run(repo.c)], **{x: [run(x, id=12)] for x in xs}}, {11: [job(\"Checks\", \"failure\")],\n                                                                                  12: [job(\"Checks\")]})\n>       assert decide(tmp_path, monkeypatch, api, env=train_env(tmp_path)) == \"unproven: Checks on C is completed/failure\"\nE       AssertionError: assert 'proven=e907d...a7e3ea1d32fdb' == 'unproven: Ch...leted/failure'\nE         \nE         - unproven: Checks on C is completed/failure\nE         + proven=e907d8170bd3d81ab6febba42d7a7e3ea1d32fdb\n\n/home/runner/work/_temp/askhava-smoke/tests/test_ci_proven.py:397: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_ci_proven.py::test_another_tasks_train_tip_and_a_malformed_name_are_ignored - AssertionError: assert 'proven=e907d...a7e3ea1d32fdb' == 'unproven: Ch...leted/failure'\n  \n  - unproven: Checks on C is completed/failure\n  + proven=e907d8170bd3d81ab6febba42d7a7e3ea1d32fdb\n1 failed, 7144 passed, 19 skipped in 403.33s (0:06:43)",
    "history": [
     {
@@ -172156,7 +172125,7 @@
    "cache_creation_input_tokens": 302522,
    "input_tokens": 271
   },
-  "source": "session_reading 2026-12-20T06:01:28Z (week)",
+  "source": "session_reading 2026-12-20T07:37:06Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -183489,7 +183458,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T07:38:22Z",
+ "updated_at": "2026-12-20T07:46:39Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -183590,14 +183559,6 @@
  "runner_sha": "1fd51c82af79cfd23177cb865e9ff09e30898cde",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "a19f31872869169a1241a3df4a3d6c202456164a",
-   "ok": true,
-   "at": "2026-12-16T09:39:52Z",
-   "why": "start routine (ancestry reuse of c87719117c31, 2026-12-16T06:34:22Z)",
-   "reused": "2026-12-16T06:34:22Z",
-   "base": "c87719117c31ea85d4aa801d4a6ef3760afe2cc1"
-  },
   {
    "sha": "a19f31872869169a1241a3df4a3d6c202456164a",
    "ok": true,
@@ -183742,12 +183703,20 @@
    "why": "start routine (ancestry reuse of 771ce5946537, 2026-12-20T02:15:16Z)",
    "reused": "2026-12-20T02:15:16Z",
    "base": "771ce5946537d953b701625d9695b9ac05b1d8b3"
+  },
+  {
+   "sha": "1fd51c82af79cfd23177cb865e9ff09e30898cde",
+   "ok": true,
+   "at": "2026-12-20T07:46:21Z",
+   "why": "start routine (ancestry reuse of 771ce5946537, 2026-12-20T02:15:16Z)",
+   "reused": "2026-12-20T02:15:16Z",
+   "base": "771ce5946537d953b701625d9695b9ac05b1d8b3"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T1006 estimated 913k tokens (calibrated); week has 46.0M left (no five-hour budget, D-3056) (session_reading 2026-12-20T06:01:28Z (week)); claimed",
-  "at": "2026-12-20T06:07:57Z",
+  "last": "T1006 estimated 913k tokens (calibrated); week has 46.0M left (no five-hour budget, D-3056) (session_reading 2026-12-20T07:37:06Z (week)); claimed",
+  "at": "2026-12-20T07:46:21Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
@@ -183759,7 +183728,7 @@
    }
   },
   "remaining_estimate": 399498553,
-  "projected_finish": "2027-01-03T16:05:24Z"
+  "projected_finish": "2027-01-03T17:43:48Z"
  },
  "main_red_history": [
   {
