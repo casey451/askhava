@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-20T01:11:49Z by runner 4e91baf3388e (actions).
+Updated 2026-12-20T01:28:34Z by runner 96a52a5b760a (actions).
 
-**Building: T1022 in progress since 00:26Z; 896 of 1003 done; week 60% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Building: T1022 in progress since 00:26Z; 897 of 1003 done; week 60% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 896 of 1003 build tasks (owner gates not counted)
+- **Tasks done:** 897 of 1003 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 2: T1022 claimed 00:26Z, lease until 04:11Z
 - **Week:** 60% used, 74.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:10Z, 1 min before this update
+- **Last run:** 01:12Z, 15 min before this update
 - **Keeper:** last ran 00:18Z, next wake 00:38Z
 
 ## Needs attention
@@ -52,7 +52,7 @@ error: test failed, to rerun pass `-p askhava-integration --test browser_tamper`
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1021 | runner (harness): Hermes intake rule 6 counts only the test  | MERGE_PENDING | 3 | 64 min | 00:01Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
+| T1021 | runner (harness): Hermes intake rule 6 counts only the test  | done | 3 | 64 min | 00:01Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 8 | 3 h 10 min | 22:42Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | BLOCKED | 2 | 9 min | 04:26Z |  |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | QUEUED | 1 | 17 min | 02:44Z |  |
@@ -63,7 +63,7 @@ error: test failed, to rerun pass `-p askhava-integration --test browser_tamper`
 ## Progress (requirements verified)
 
 **Requirements verified:** 493 of 736 (67.0%) · partial 238 · unstarted 5
-**Tasks merged (throughput only):** 896 of 1003
+**Tasks merged (throughput only):** 897 of 1003
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -102,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 5: 510 of 510 done
 - stage 6: 18 of 127 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 11 of 15 done
+- stage checkpoint: 12 of 15 done
 - stage kit: 14 of 15 done
 
 ## Running
