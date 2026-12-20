@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-20T02:54:44Z by runner 771ce5946537 (manual).
+Updated 2026-12-20T03:09:22Z by runner 5a5af017fa6b (actions).
 
-**Idle since 02:18Z; 897 of 1003 done; week 66% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 03:02Z; 898 of 1003 done; week 66% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 897 of 1003 build tasks (owner gates not counted)
+- **Tasks done:** 898 of 1003 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 02:18Z (no task in progress)
+- **Lane:** idle since 03:02Z (no task in progress)
 - **Week:** 66% used, 66.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:37Z, 16 min before this update
+- **Last run:** 02:54Z, 14 min before this update
 - **Keeper:** last ran 02:37Z, next wake 08:17Z
 
 ## Needs attention
@@ -56,7 +56,7 @@ T1020 needs git write methods push_task_branch and delete_ready on HermesGit (ru
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T1020 | runner (harness): claim, branch and finish Hermes HX tasks i | BLOCKED | 1 | 3 min | 02:18Z | PLAN GAP: outside ownership: runner/hermes_intake.py / T1020 needs git write methods push_task_branch and delete_ready o |
-| T1022 | runner and tests (harness): a red smoke keeps every panic an | MERGE_PENDING | 1 | 102 min | 02:09Z |  |
+| T1022 | runner and tests (harness): a red smoke keeps every panic an | done | 1 | 102 min | 02:09Z |  |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | done | 3 | 64 min | 00:01Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 8 | 3 h 10 min | 22:42Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | BLOCKED | 2 | 9 min | 04:26Z |  |
@@ -66,31 +66,31 @@ T1020 needs git write methods push_task_branch and delete_ready on HermesGit (ru
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 447 of 736 (60.7%) · partial 284 · unstarted 5
-**Tasks merged (throughput only):** 897 of 1003
+**Requirements verified:** 493 of 736 (67.0%) · partial 238 · unstarted 5
+**Tasks merged (throughput only):** 898 of 1003
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
+| accessibility | 32 | 3 | 0 | 35 |
 | ai | 15 | 13 | 1 | 29 |
-| businesses | 38 | 19 | 1 | 58 |
-| calls | 18 | 7 | 0 | 25 |
-| consent | 24 | 11 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 11 | 33 | 0 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
-| licensing | 24 | 24 | 0 | 48 |
-| lifecycle | 26 | 2 | 0 | 28 |
-| messaging | 25 | 20 | 0 | 45 |
-| ops-recovery | 31 | 22 | 1 | 54 |
-| privacy | 8 | 23 | 0 | 31 |
+| businesses | 41 | 16 | 1 | 58 |
+| calls | 19 | 6 | 0 | 25 |
+| consent | 28 | 7 | 0 | 35 |
+| fees | 23 | 29 | 0 | 52 |
+| intake | 23 | 21 | 0 | 44 |
+| job-cards | 17 | 7 | 0 | 24 |
+| licensing | 25 | 23 | 0 | 48 |
+| lifecycle | 27 | 1 | 0 | 28 |
+| messaging | 32 | 13 | 0 | 45 |
+| ops-recovery | 32 | 21 | 1 | 54 |
+| privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 28 | 28 | 0 | 56 |
+| quotes-pick | 32 | 24 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 29 | 2 | 55 |
+| security | 27 | 26 | 2 | 55 |
 | terms | 35 | 0 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 29 | 3 | 0 | 32 |
+| website | 30 | 0 | 0 | 30 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -106,7 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 5: 510 of 510 done
 - stage 6: 18 of 127 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 12 of 15 done
+- stage checkpoint: 13 of 15 done
 - stage kit: 14 of 15 done
 
 ## Running
