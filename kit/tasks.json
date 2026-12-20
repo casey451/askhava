@@ -71351,7 +71351,7 @@
    "id": "T1020",
    "slug": "hermes-intake-cycle",
    "title": "runner (harness): claim, branch and finish Hermes HX tasks in the cycle; switch on (D-7427, part 2)",
-   "goal": "Plan change D-7427, part 2 of 2. With T1019's `runner/hermes_intake.py` in place and T1021's amendment to it (D-7435) done, wire the intake into the cycle as `docs/reviews/hermes-intake-design.md` sections 3 to 5 assign to T1020, and only that: (1) claiming (section 4): `runner/cycle.py` drops HX ids from `st.eligible`'s list and adds one back only under the section 4 policy, with the entry's stage set to the open stage of the tasks in flight and the claim made only through `lanes.compatible_ids` and `lanes.exclusive_ids`; FIX-MAIN keeps its priority and plan tasks their order; (2) branch (section 3): before `prepare_branch`, push the runner-authored patch commit to `claude/task/HX####-hermes-l-####` so `base_sha` is that commit; when `prepare_branch` would start a fresh `-a<n>` branch from `main`, the HX task is BLOCKED with the reason and never handed to a worker; the hand-off uses T1019's `handoff_prompt`; attempts and worker model follow the usual harness rule; (3) outcome (section 5): DONE keeps `finding` and `merged_sha`; DONE or final BLOCKED deletes the ready branch with `--force-with-lease` on the intake tip kept in state; a BLOCKED L-ID is never taken in again and its outbox note names it; `runner/status.py` gives HX tasks their own short block in `STATUS.md`; (4) `kit/runner.json` `hermes_intake` becomes `true`. If an unowned file must change, report a plan gap. Tests in new `tests/test_runner_hermes_cycle.py` with fake Envs, a fake git interface and fixture graphs (fake data only): a valid tip with no plan task eligible is claimed on a compatible lane with the patch commit as `base_sha`; a plan task eligible, red `main`, `build_hold`, a stage gate, the switch off, or another HX in flight each mean no HX claim; a QUEUED HX entry never reaches the normal claim path; an `-a<n>` fresh branch blocks the HX task; DONE records the L-ID and deletes the branch with the lease, and a newer tip survives; a BLOCKED L-ID is not taken in again. Existing runner tests (`tests/test_runner_logic.py`, `tests/test_failure_drills.py` and the other `tests/test_runner_*.py`) pass unchanged. Run `python3 -m pytest tests/test_runner_hermes_cycle.py tests/test_runner_hermes_intake.py tests/test_runner_logic.py tests/test_failure_drills.py -q`, `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
+   "goal": "Plan change D-7427, part 2 of 2. With T1019's `runner/hermes_intake.py` in place and T1021's amendment to it (D-7435) done, wire the intake into the cycle as `docs/reviews/hermes-intake-design.md` sections 3 to 5 assign to T1020, and only that: (1) claiming (section 4): `runner/cycle.py` drops HX ids from `st.eligible`'s list and adds one back only under the section 4 policy, with the entry's stage set to the open stage of the tasks in flight and the claim made only through `lanes.compatible_ids` and `lanes.exclusive_ids`; FIX-MAIN keeps its priority and plan tasks their order; (2) branch (section 3): before `prepare_branch`, push the runner-authored patch commit to `claude/task/HX####-hermes-l-####` so `base_sha` is that commit; when `prepare_branch` would start a fresh `-a<n>` branch from `main`, the HX task is BLOCKED with the reason and never handed to a worker; the hand-off uses T1019's `handoff_prompt`; attempts and worker model follow the usual harness rule; (3) outcome (section 5): DONE keeps `finding` and `merged_sha`; DONE or final BLOCKED deletes the ready branch with `--force-with-lease` on the intake tip kept in state; a BLOCKED L-ID is never taken in again and its outbox note names it; `runner/status.py` gives HX tasks their own short block in `STATUS.md`; (4) `kit/runner.json` `hermes_intake` becomes `true`. Plan change D-7458: T1020 also owns `runner/hermes_intake.py`, only to add the interface's two write methods that D-7430 left to it, to `HermesGit` and to `CliGit`, and nothing else in that file (T1019's and T1021's rules, `handoff_prompt` and the hand-in check stay as they are): `push_task_branch` builds the runner-authored patch commit (current `main` with the base-to-tip patch applied, its message naming the L-ID and the intake tip, section 3) and pushes it to origin `claude/task/HX####-hermes-l-####` only when origin has no such branch, never force-pushing, returning the commit or None on any git failure; `delete_ready` deletes `hermes/ready/L-####` with `git push --force-with-lease=refs/heads/hermes/ready/L-####:<intake tip>` (section 5), returning whether it was deleted, so a newer tip survives. Test both in `tests/test_runner_hermes_cycle.py` against a temporary bare origin and clone (as T1019's `CliGit` tests do, fake data only): the pushed commit's parent is main, its tree is main plus the patch and its message names the L-ID and tip; an existing task branch is not overwritten; a patch that does not apply pushes nothing; `delete_ready` removes the ready branch at the kept tip and leaves it when Hermes has pushed a newer tip. If an unowned file must change, report a plan gap. Tests in new `tests/test_runner_hermes_cycle.py` with fake Envs, a fake git interface and fixture graphs (fake data only): a valid tip with no plan task eligible is claimed on a compatible lane with the patch commit as `base_sha`; a plan task eligible, red `main`, `build_hold`, a stage gate, the switch off, or another HX in flight each mean no HX claim; a QUEUED HX entry never reaches the normal claim path; an `-a<n>` fresh branch blocks the HX task; DONE records the L-ID and deletes the branch with the lease, and a newer tip survives; a BLOCKED L-ID is not taken in again. Existing runner tests (`tests/test_runner_logic.py`, `tests/test_failure_drills.py` and the other `tests/test_runner_*.py`) pass unchanged. Run `python3 -m pytest tests/test_runner_hermes_cycle.py tests/test_runner_hermes_intake.py tests/test_runner_logic.py tests/test_failure_drills.py -q`, `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
    "deps": [
     "T1019",
     "T1021"
@@ -71359,6 +71359,7 @@
    "owns": [
     "runner/cycle.py",
     "runner/status.py",
+    "runner/hermes_intake.py",
     "kit/runner.json",
     "tests/test_runner_hermes_cycle.py"
    ],
@@ -71367,13 +71368,13 @@
     "docs/code-docs.md"
    ],
    "budget": {
-    "files": 4,
-    "lines": 600,
-    "context_pct": 38
+    "files": 5,
+    "lines": 700,
+    "context_pct": 43
    },
    "branch": "claude/task/T1020-hermes-intake-cycle",
    "prompt": "kit/prompts/T1020.md",
-   "acceptance": "An HX task is claimed only under the design's section 4 policy on a compatible lane, starts from the pushed patch commit, is blocked rather than handed over without it, records the L-ID on DONE and deletes the ready branch only with the lease; the switch is true; no existing runner test changed. Reviewer checks that plan tasks keep their order and no HX task bypasses the review proof, Ci, Twin, Ally or verify.py.",
+   "acceptance": "An HX task is claimed only under the design's section 4 policy on a compatible lane, starts from the pushed patch commit, is blocked rather than handed over without it, records the L-ID on DONE and deletes the ready branch only with the lease; `CliGit.push_task_branch` and `CliGit.delete_ready` behave as D-7458 says, each tested against a temporary git origin, and nothing else in `runner/hermes_intake.py` changes; the switch is true; no existing runner test changed. Reviewer checks that plan tasks keep their order and no HX task bypasses the review proof, Ci, Twin, Ally or verify.py.",
    "type": "harness",
    "phase": 0,
    "stage": "checkpoint",
@@ -71388,7 +71389,8 @@
    "requirements": [],
    "tests": [],
    "decisions": [
-    "D-7427"
+    "D-7427",
+    "D-7458"
    ],
    "cites": [],
    "checks": [
