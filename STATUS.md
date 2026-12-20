@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-20T00:01:20Z by runner bfd408344266 (actions).
+Updated 2026-12-20T00:02:13Z by runner bfd408344266 (actions).
 
-**Building: T1021 in progress since 22:56Z; 896 of 1002 done; week 59% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 00:01Z; 896 of 1002 done; week 59% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 896 of 1002 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1021 claimed 22:56Z, lease until 02:18Z
+- **Lane:** idle since 00:01Z (no task in progress)
 - **Week:** 59% used, 76.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:19Z, 42 min before this update
+- **Last run:** 23:19Z, 43 min before this update
 - **Keeper:** last ran 22:47Z, next wake 23:07Z
 
 ## Needs attention
@@ -52,8 +52,9 @@ error: test failed, to rerun pass `-p askhava-integration --test browser_tamper`
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1021 | runner (harness): Hermes intake rule 6 counts only the test  | MERGE_PENDING | 3 | 64 min | 00:01Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 8 | 3 h 10 min | 22:42Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
-| T1021 | runner (harness): Hermes intake rule 6 counts only the test  | BLOCKED | 2 | 9 min | 04:26Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
+| T1021 | runner (harness): Hermes intake rule 6 counts only the test  | BLOCKED | 2 | 9 min | 04:26Z |  |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | QUEUED | 1 | 17 min | 02:44Z |  |
 
 ### Plan and harness merges on main
@@ -105,7 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1021 (lease until 2026-12-20T02:18:25Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T299", "at": "2026-12-19T22:42:45Z", "input_tokens": 248, "output_tokens": 44117, "cache_read_input_tokens": 5758639, "cache_creation_input_tokens": 332127}
+- {"task": "T1021", "at": "2026-12-20T00:01:19Z", "cache_read_input_tokens": 3774122, "input_tokens": 107, "cache_creation_input_tokens": 172999, "output_tokens": 70467}
