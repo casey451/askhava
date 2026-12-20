@@ -44292,7 +44292,8 @@
     "T922",
     "T975",
     "T976",
-    "T977"
+    "T977",
+    "T1022"
    ],
    "status": "BLOCKED",
    "attempts": 8,
@@ -171594,6 +171595,18 @@
    ],
    "update_waiting_since": null,
    "update_push_failures": null
+  },
+  {
+   "id": "T1022",
+   "deps": [
+    "T1005",
+    "T598"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "smoke-log-sentinel-context",
+   "type": "harness",
+   "stage": "checkpoint"
   }
  ],
  "owner_waits": [],
@@ -182931,7 +182944,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T00:15:39Z",
+ "updated_at": "2026-12-20T00:16:17Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
