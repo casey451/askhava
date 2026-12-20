@@ -1441,7 +1441,13 @@ async fn receive_locked(
     now: Timestamp,
 ) -> Result<Option<Uuid>, InboxError> {
     if let Some(from) = field(hook, "From") {
-        askhava_messaging::api::lock_inbound_sender(db, &h.vault, from).await?;
+        askhava_messaging::api::lock_inbound_sender(
+            db,
+            &h.vault,
+            askhava_messaging::api::InboundDelivery::Webhook,
+            from,
+        )
+        .await?;
     }
     receive_inbound(db, hook, now).await
 }

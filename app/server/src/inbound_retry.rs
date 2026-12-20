@@ -233,9 +233,14 @@ async fn admit<R: SmsBodyRead + Sync>(
     let mut found = Newer::None;
     loop {
         let mut tx = pool.begin().await.map_err(|_| DB_FAILED)?;
-        askhava_messaging::api::lock_inbound_sender(&mut tx, vault, from)
-            .await
-            .map_err(|_| DB_FAILED)?;
+        askhava_messaging::api::lock_inbound_sender(
+            &mut tx,
+            vault,
+            askhava_messaging::api::InboundDelivery::Retry,
+            from,
+        )
+        .await
+        .map_err(|_| DB_FAILED)?;
         if found == Newer::Processed {
             return Ok((tx, found));
         }

@@ -388,7 +388,16 @@ pub async fn unsent_business_mailboxes(
 
 pub use crate::purge::recover_body_delete_alerts;
 
-/// TXT-012, D-2307, L-0142: serialize a webhook and retries for its sender
+/// TXT-012, TD-TXT-32: live texts share admission while retries require exclusive access.
+#[derive(Clone, Copy)]
+pub enum InboundDelivery {
+    /// An inbound webhook, which may race another first delivery.
+    Webhook,
+    /// A retry that must recheck newer committed messages before applying intake.
+    Retry,
+}
+
+/// TXT-012, D-2307, L-0142: serialize retries with webhooks for the sender
 /// through the caller's transaction. Use every active blind index in stable
 /// order and a separate namespace from opt-out locks. Invalid senders continue
 /// to the normal refusal path so the inbox and retry evidence are preserved.
@@ -398,6 +407,7 @@ pub use crate::purge::recover_body_delete_alerts;
 pub async fn lock_inbound_sender(
     db: &mut sqlx::PgConnection,
     vault: &askhava_privacy::api::Vault,
+    delivery: InboundDelivery,
     from: &str,
 ) -> Result<(), InboxError> {
     let digests = match crate::optout::digests(vault, from) {
@@ -409,12 +419,20 @@ pub async fn lock_inbound_sender(
     keys.sort_unstable();
     keys.dedup();
     for key in keys {
-        sqlx::query!(
-            "SELECT pg_advisory_xact_lock(hashtextextended(encode($1::bytea, 'hex'), 14142))",
-            &key[..]
-        )
-        .execute(&mut *db)
-        .await
+        match delivery {
+            InboundDelivery::Webhook => sqlx::query!(
+                    "SELECT pg_advisory_xact_lock_shared(hashtextextended(encode($1::bytea, 'hex'), 14142))",
+                    &key[..]
+                )
+                .execute(&mut *db)
+                .await,
+            InboundDelivery::Retry => sqlx::query!(
+                    "SELECT pg_advisory_xact_lock(hashtextextended(encode($1::bytea, 'hex'), 14142))",
+                    &key[..]
+                )
+                .execute(&mut *db)
+                .await,
+        }
         .map_err(|_| InboxError::Database)?;
     }
     Ok(())
