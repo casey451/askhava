@@ -2,7 +2,7 @@
 
 [Log](log.csv) · [Low and informational review](fable-followup.md) · [Medium review](fable-medium.md)
 
-237 unresolved findings. Each report preserves earlier evidence. Security-sensitive referrals require qualified defensive review.
+153 unresolved findings. Each report preserves earlier evidence. Security-sensitive referrals require qualified defensive review.
 
 ## medium (15)
 
@@ -24,7 +24,7 @@
 | [L-0549](medium/L-0549.md) | reliability | fees.md:24 requires in-page approval. D-944 allows Stripe.js. Obtain the applicable provider frame policy and evidence of which integration is deployed. |
 | [L-2050](medium/L-2050.md) | bug | D-765 requires all applicable zones. PL-383 was summarized indirectly. Obtain current dated 458 Mountain exchange evidence independent of the 541 footprint. |
 
-## low (205)
+## low (135)
 
 | Finding | Hermes category | Evidence and open question |
 | --- | --- | --- |
@@ -137,121 +137,37 @@
 | [L-2045](low/L-2045.md) | bug | CRTC 2023-319 supports the 879 overlay. Confirm current Labrador assignments or an explicit footprint-only D-765 rule for Goose Bay clock display. |
 | [L-2046](low/L-2046.md) | bug | Obtain Canadian numbering records for Lloydminster and a decision on its local clock exception. See D-765. |
 | [L-2047](low/L-2047.md) | bug | The 448 overlay footprint includes both clocks. Obtain Central exchange allocation or an explicit geographic rule before changing D-1193 displays. No send violation established. See D-765, app/messaging/src/tests/quiet_hours.rs:144-147. |
-| [L-2186](low/L-2186.md) | bug | models.rs:263,372–381 timestamps claims. Migration 0182:17 permits missing times. outbox_sender.rs:289 bounds recovery. Legacy priority between creation and claim is unspecified. |
-| [L-2320](low/L-2320.md) | bug | TXT-013 docs/spec/messaging.md:17 and status.rs:29–40 cover ordinary results. handlers.rs:88 and outbox_end_states.rs:202–205 cover internal states. Partial delivery support unverified. |
-| [L-2334](low/L-2334.md) | bug | templates.rs:310–335 totals units. template_registry.rs:189–194 tests boundaries. TXT-044 docs/spec/messaging.md:48 omits multi-unit splitting. |
-| [L-2745](low/L-2745.md) | bug | businesses/NOTES.md:295 D-3552 lists both cutoffs. contact_ids.rs:28–35,67–72 recognizes either for business_contacts.rs:87. Integration :158–196 covers backups. Later removal extension unclear. |
-| [L-2885](low/L-2885.md) | bug | capability.rs:406–407 calls service.rs:478–505,514–543 logging replacements. business_edit_lock.rs:30–49 covers concurrency. Unchanged normalization audit semantics unspecified. |
-| [L-2928](low/L-2928.md) | bug | card_pool.rs:207–225,278–297 resolves pairs separately from fee lookup. cards_out.rs:621 consumes it. categories.yaml:270,702 lists distinct free names. card_lines.rs:241–269 tests categories. Conflicting free pairs unverified. |
-| [L-0028](low/L-0028.md) | bug | SEC-010 docs/spec/security.md:14 and server/NOTES.md:316 D-5246 require 422 on invalid changes. Repeated-token parity unclear. |
-| [L-0119](low/L-0119.md) | reliability | D-1936–1939 and server/NOTES.md:291,406 define single-use confirmation and independent GET with 500 on failure. Fulfillment timing for PRIV-031 unspecified. |
-| [L-0120](low/L-0120.md) | reliability | portals/NOTES.md:153–154 and server/NOTES.md:291,344 cover reservations and homeowner_portal_route.rs. Outage guidance unspecified. |
-| [L-0121](low/L-0121.md) | reliability | portals/NOTES.md:146 requires uniform feedback. server/NOTES.md:291 omits separate check storage failures. Internal counting policy unclear. |
-| [L-0164](low/L-0164.md) | reliability | SEC-043 and portals/NOTES.md:142,443 require session termination. server/NOTES.md:233–234 names owner_signin_route.rs. Cleanup after successful revocation unclear. |
-| [L-0170](low/L-0170.md) | reliability | server/NOTES.md:63–65,249 and D-1870 cover bounded webhook logging. SEC-048 interrupted response durability unspecified. |
-| [L-1282](low/L-1282.md) | reliability | intake/NOTES.md:243,485,518–519,531 covers age markers and expiry. PRIV-007 and PRIV-008 do not specify inactive session retention. |
-| [L-1527](low/L-1527.md) | reliability | OPS-008 docs/spec/ops-recovery.md:12 requires separate indicators. server/NOTES.md:312–313 D-5128 acknowledges limited validation. Intended distinction between acceptance and matching unclear. |
-| [L-2538](low/L-2538.md) | reliability | D-1288 docs/decisions-current.md:679 and adapters/NOTES.md:18,48,68 define nightly comparison. Invalid representation handling unverified. |
-| [L-0125](low/L-0125.md) | reliability | server/NOTES.md:302,319 D-5410 and photo_upload_route.rs cover repeated parts. Interrupted multipart handling unverified. |
-| [L-0251](low/L-0251.md) | reliability | confirm_moves.rs:185–188 commits before confirm_pay.rs:2002–2006,2033–2034,2165–2178 reads optional state. portals/NOTES.md:380–382 covers zero-dollar fallback. saved_card.rs:707,770 covers read errors. Paid continuation unspecified. |
-| [L-0388](low/L-0388.md) | reliability | portals/NOTES.md:118–119 requires short transactions. signin_admission.rs:345,549 covers waits. Whether refusal has another network await before connection reuse remains unverified. |
-| [L-0394](low/L-0394.md) | reliability | D-4519 section 3 docs/decisions.md:2442 supersedes D-1919. The table ceiling is separate from address admission and expiry. Concurrent issuance within the approved limits remains unverified. L-0395 covers the earlier global admission design. |
-| [L-0433](low/L-0433.md) | reliability | SEC-007 and portals/NOTES.md:141,268 specify one-time recovery. Code consumption if session creation fails remains unsettled. |
-| [L-0436](low/L-0436.md) | reliability | portals/NOTES.md:45–47,141 and SEC-007 require registered factors. Readiness for unreadable stored records unclear. |
-| [L-0491](low/L-0491.md) | reliability | D-3032 portals/NOTES.md:94–99 separates provisional and binding choices under PICK-049. Abandoned retention unclear. |
-| [L-0578](low/L-0578.md) | reliability | D-1919 portals/NOTES.md:46,141 requires single use. Overlapping ceremony ownership unspecified. |
-| [L-0581](low/L-0581.md) | reliability | portals/NOTES.md:180 and A11Y-030 address server refusal. Empty browser result support unverified. |
-| [L-0873](low/L-0873.md) | reliability | CON-035 and privacy/NOTES.md:67,79,190 D-802 assume provider envelope. Plain-text representation guarantee unknown. |
-| [L-0874](low/L-0874.md) | reliability | SEC-002 SEC-051 and privacy/NOTES.md:67,190 require validation and refusal. Operator distinction between bad configuration and refusal unclear. |
-| [L-0880](low/L-0880.md) | reliability | privacy/NOTES.md:39–40 and picks/NOTES.md:84–85 require Removed after purge. Concurrent cutoff unclear. |
-| [L-0913](low/L-0913.md) | reliability | PRIV-024 and privacy/NOTES.md:34 require OS randomness. Failure handling contract unknown. |
-| [L-0978](low/L-0978.md) | reliability | adapters/NOTES.md:89–90 documents 1000 requested messages per page and 200 pages. recovery/NOTES.md:11 covers aggregation. OPS-017 sets no byte budget. |
-| [L-1387](low/L-1387.md) | reliability | D-5699 docs/decisions.md:2916 and businesses/NOTES.md:358–359 require session-bound freshness. business_step_up_route.rs:213,261 covers subsequent freshness. Concurrent membership outcome remains unverified. |
-| [L-2024](low/L-2024.md) | reliability | D-2954 docs/decisions.md:1670 specifies one fixed-format row. licensing/own_record.rs:169–178 and imports.rs:198–204 parse physical lines. signup_own_record.rs:232–277 covers quoted fields. Embedded newline support unverified. |
-| [L-2072](low/L-2072.md) | reliability | messaging/business_eligibility.rs:123–136 parses date text. core/db.rs:158–160 delegates options to SQLx. business_eligibility.rs:96–118 covers normal round trip. Supported non-ISO sessions unverified. |
-| [L-2251](low/L-2251.md) | reliability | D-4005 docs/decisions.md:2281 requires supplied sender numbers. recovery/replay.rs:253–278 uses only those. replay_ids.rs:230–257 covers ambiguous entries. Historical number continuity across backups unverified. |
-| [L-2325](low/L-2325.md) | reliability | D-4513 and D-5013 cover startup and retirement. Configured version maximum relative to database format unclear. |
-| [L-2395](low/L-2395.md) | reliability | calls/NOTES.md:36,74 and pin_routing.rs:323 require one High alert. D-6365 covers counting. Alert failure recovery unclear. |
-| [L-2539](low/L-2539.md) | reliability | adapters/NOTES.md:34–35,58,66 covers value-free refusals and webhook_forgery.rs. Configuration failure diagnostics unclear. |
-| [L-2645](low/L-2645.md) | reliability | D-688 and D-690 cover environment checks and account trimming. Secret whitespace handling unspecified. |
-| [L-2648](low/L-2648.md) | reliability | SEC-032 and core/NOTES.md:131 cover destination restrictions and url_host tests. Full host parsing at startup unverified. |
-| [L-2650](low/L-2650.md) | reliability | core/NOTES.md:112 and D-4707 require validated export recipients. Consumer parser agreement unverified. |
-| [L-0192](low/L-0192.md) | reliability | D-3040 records failed sends. D-3039 distinguishes abandoned checks and wrong codes. Required diagnostic categories unspecified. |
-| [L-0278](low/L-0278.md) | reliability | D-3039 counts pending checks. D-3040 permits retry for failures and stale reservations. Provider recovery after approved but unrecorded outcomes unverified. |
-| [L-0282](low/L-0282.md) | reliability | SEC-048 requires request ID, route and actor. portals/NOTES.md:450 and step_up.rs identify the denial. Served request correlation unverified. |
-| [L-0302](low/L-0302.md) | reliability | portals/NOTES.md:475 D-6265 records fingerprint before saving. payments/NOTES.md:416 covers association. Failed save retention unspecified. |
-| [L-0389](low/L-0389.md) | reliability | portals/NOTES.md:239–241 covers stale reservation recovery under TD-SEC-38. Separate diagnostic rule unspecified. |
-| [L-0697](low/L-0697.md) | reliability | payments/NOTES.md:215–216 covers TD-INT-39. docs/architecture.md:181 omits generated-tree and link policies. |
-| [L-0854](low/L-0854.md) | reliability | privacy/NOTES.md:87,108–112 covers rotation. rust-production.md:280 forbids explicit unwrap outside startup. Library failure contract unverified. |
-| [L-0973](low/L-0973.md) | reliability | portals/NOTES.md:107 handles provider 4xx as terminal in Confirm. adapters/NOTES.md:16,32,51 does not establish universal semantics. |
-| [L-1241](low/L-1241.md) | reliability | SEC-055 and portals/NOTES.md:48,305–306 describe challenge metadata and lifetime. Deletion deadline unspecified. |
-| [L-1298](low/L-1298.md) | reliability | messaging/optout.rs:223–226,721–751 and intake/consent_purge.rs:115–123 serialize keyed writes. A keyless sweep can purge. Whether active contacts lack complete keys during rotation is unclear. See consent_purge.rs:290,652. |
-| [L-1394](low/L-1394.md) | reliability | businesses/NOTES.md:112,221–222 requires five checks and 30-minute carryover. email_verification.rs:381 covers resends. Whether recorded submissions must also stop is unclear. |
-| [L-1441](low/L-1441.md) | reliability | docs/architecture/harness-runner.md:11,18,25 covers leases and expiry. test_runner_lanes.py:150–169 covers ordinary structures. Malformed versus vacant policy unclear. |
-| [L-1443](low/L-1443.md) | reliability | docs/architecture/harness-runner.md:11 and test_runner_lanes.py:150–169 describe supported task records. Malformed review-record validation responsibility unclear. |
-| [L-1641](low/L-1641.md) | reliability | intake/NOTES.md:52,418,564 describes D-7424 suppression and D-7405 latest-ask ordering. A delayed re-ask predating an answer remains unverified. |
-| [L-2274](low/L-2274.md) | reliability | messaging/NOTES.md:89–93 requires early read and address-free queue. privacy/NOTES.md:59 permits removal. Callback eligibility after removal unclear. |
-| [L-2327](low/L-2327.md) | reliability | docs/architecture/08-contact-vault.md:65–66 requires active counterpart before retirement. privacy/NOTES.md:149 covers subsequent writes. Commit-time guarantee unverified. |
-| [L-2397](low/L-2397.md) | reliability | calls/NOTES.md:127–129 requires vault-only recovery. docs/spec/calls.md:12 mandates finished-call logging. Dual-role recovery ambiguous. |
-| [L-2403](low/L-2403.md) | reliability | server/NOTES.md:58–59 reserves 500 for database errors. privacy/NOTES.md:122 covers erasure. docs/spec/calls.md:13 sets closure conditions. Open line surviving contact removal unverified. |
-| [L-2407](low/L-2407.md) | reliability | calls/routing.rs:320–326,341–344 escapes markup. twiml_escape.rs:58–82 covers URLs and markup. Accepted XML character inventory unclear. |
-| [L-2556](low/L-2556.md) | reliability | adapters/storage.rs:311–324 propagates type errors to privacy/purge.rs:286–289. tests/storage.rs:247–265 covers missing prefixes. Supported filesystem metadata behavior unclear. |
-| [L-2562](low/L-2562.md) | reliability | calls/owner_calls.rs:101–126 assumes one call per alert. adapters/voice.rs:151–161 forwards the key. test_twilio_voice_contract.py does not establish provider deduplication on uncertain creation. |
-| [L-2665](low/L-2665.md) | reliability | core/tasks.rs:486,615,629,668–675,700–701 drops join results and logs returned outcomes. core/NOTES.md:71,108 covers reclaim. Task-specific panic event requirement unclear. |
-| [L-2702](low/L-2702.md) | reliability | D-5301 covers rejection at request and confirmation. D-1988 requires membership. Address addition before delivery unsettled. |
-| [L-2704](low/L-2704.md) | reliability | D-1988 sets five checks in 30 minutes. businesses/NOTES.md:236 sets separate freshness. Submission counting after exhaustion unspecified. |
-| [L-2707](low/L-2707.md) | reliability | BIZ-043 D-1987 requires one notice per change. Separate removal after re-addition not documented. |
-| [L-2772](low/L-2772.md) | reliability | businesses/NOTES.md:373 documents after_hours_cover.rs serialization. D-4072 covers inbox membership. Removal ordering against emergency preferences unverified. |
-| [L-2784](low/L-2784.md) | reliability | D-4072 makes confirmation and settlement atomic. businesses/NOTES.md:372 covers guarded completion. Provider recovery after failed settlement unspecified. |
-| [L-2834](low/L-2834.md) | reliability | D-4072 specifies returned-address filtering. D-6345 preserves membership checks. BIZ-040 requires old-address notification. Suppression precedence unclear. |
-| [L-0258](low/L-0258.md) | performance | picks/NOTES.md:50 defines six normalized digits. server/NOTES.md:291 covers admission. Fourth-audit dispositions:14 identifies body limit. Field-specific resource budget unspecified. |
-| [L-0195](low/L-0195.md) | performance | D-1726 portals/NOTES.md:112,246 requires membership each request. Team size and query cost unavailable. |
-| [L-0427](low/L-0427.md) | performance | SEC-043 portals/NOTES.md:269,443 requires offline screening and owner_auth.rs cases. Approved list size and attributable cost unknown. |
-| [L-1057](low/L-1057.md) | performance | portals/NOTES.md:10–11,476 describes bounded sweeps and session_sweep.rs. SEC-043 omits lookup budgets. Active volume unknown. |
-| [L-2812](low/L-2812.md) | performance | businesses/NOTES.md:97–99 specifies 500 characters and separate retrieval limits. BIZ-052 and business_links.rs at :262–263 cover validation. Earlier allocation budget unspecified. |
-| [L-0277](low/L-0277.md) | performance | SEC-010 permits dedicated parser. portals/NOTES.md:33 requires repeated fields count as absent. Processing cost at supported limits unknown. |
-| [L-0361](low/L-0361.md) | performance | portals/NOTES.md:351,466 identifies served caller. messaging/NOTES.md:325 describes linear matching. Effective size and total processing budget unverified. |
-| [L-2281](low/L-2281.md) | performance | messaging/NOTES.md:325 D-5384 documents linear pass per phrase and optout_words coverage. Allocation impact unknown. |
-| [L-2323](low/L-2323.md) | performance | messaging/NOTES.md:264,284 and server/NOTES.md:326 cover capped passes and suppression_rekey.rs. Repeated skipped-row workload unverified. |
-| [L-2399](low/L-2399.md) | performance | calls/NOTES.md:33,157 specifies exact-match routing. CALL-017 fixes pool size without bounding active lines. call_turn_binding.rs covers retries. Cost unknown. |
-| [L-0172](low/L-0172.md) | quality | R5 requires sanitized diagnostics. server/NOTES.md:63–65,249 specifies capped refusal logging and security_event_cap.rs. Database-error categorization unclear. |
-| [L-1577](low/L-1577.md) | quality | CALL-022 docs/spec/calls.md:26 requires logging key presses. calls/NOTES.md:60 and server/NOTES.md:238 specify processing. Absent-response semantics unclear. |
-| [L-1177](low/L-1177.md) | quality | calls/NOTES.md:17,36,68 D-2092 and pin_routing.rs describe daily counters and append-only deduplication. Retention unspecified. |
-| [L-1373](low/L-1373.md) | quality | core/NOTES.md:85–88 D-1953 and portals/NOTES.md:189 cover alerts. PRIV-016 limits logs. Shared storage-failure telemetry unverified. |
-| [L-2522](low/L-2522.md) | quality | adapters/NOTES.md:94 D-5670 requires key-free Debug and names card_detach tests and business_leave_route.rs. Fixture alignment unverified. |
-| [L-2652](low/L-2652.md) | quality | core/NOTES.md:5,69,77 D-1309 requires HTTP(S) origin. Settings coverage of origin restrictions unverified. |
-| [L-2697](low/L-2697.md) | quality | businesses/NOTES.md:83,236 D-329 and SEC-048 require refusal auditing. Storage versus actor denial classification unknown. |
-| [L-0308](low/L-0308.md) | quality | portals/NOTES.md:460 D-5806 requires five masked sections. server/NOTES.md:376 names data_download_contents.rs. Individual assertion coverage unclear. |
-| [L-0309](low/L-0309.md) | quality | portals/NOTES.md:187,305–307,456–457 D-5750 requires email-only confirmation for listed numbers. TD-SEC-60 and data_request_opted cover separate flows. No-action case unverified. |
-| [L-0600](low/L-0600.md) | quality | catalog/NOTES.md:48 and server/NOTES.md:275–276 D-4644 cover category codes and job_types_route.rs. Unique HTML ID guarantee unclear. |
-| [L-0797](low/L-0797.md) | quality | privacy/NOTES.md:37,83,174,202 documents phone exclusion and realm_tests. Exact assertions unverified. |
-| [L-0812](low/L-0812.md) | quality | privacy/NOTES.md:24–27 specifies contact and column binding under TD-PRIV-30. L-0815 documents reads elsewhere. Fixture equivalence unclear. |
-| [L-0813](low/L-0813.md) | quality | privacy/NOTES.md:24–27 requires column binding. TD-PRIV-30 does not enumerate independent column coverage. |
-| [L-0925](low/L-0925.md) | quality | privacy/NOTES.md:28–33 identifies shared_email_tests TD-PICK-52. Synthetic fixture and assertion correspondence unverified. |
-| [L-0949](low/L-0949.md) | quality | messaging/NOTES.md:227 D-3217 requires one row per link. business_signin_route.rs distinct issuance coverage unclear. |
-| [L-0962](low/L-0962.md) | quality | adapters/NOTES.md:95–96 covers configured retrieval. server/NOTES.md:391 names picture_media tests. Lower-level byte assertion unverified. |
-| [L-0966](low/L-0966.md) | quality | adapters/NOTES.md:95–96 documents redirect refusal and sms::tests. Distinction from later retrieval error unverified. |
-| [L-2396](low/L-2396.md) | quality | CALL-025 and calls/NOTES.md:17 define versioned daily records. Maximum version versus storage capacity unverified. |
-| [L-2871](low/L-2871.md) | quality | BIZ-033 and businesses/NOTES.md:296,337 distinguish owner and member links. Member action actor unspecified. |
+| [L-2320](low/L-2320.md) | bug | TXT-013 and status.rs:32–41 define accepted names. Obtain the provider contract for single-recipient status events. |
+| [L-2334](low/L-2334.md) | bug | templates.rs:326–335 totals units. Obtain provider split semantics for multi-unit characters and a sanitized boundary count before inferring billing differences. See TXT-044, docs/spec/messaging.md:48, UCS-2, app/messaging/src/templates.rs:310-337. |
+| [L-0028](low/L-0028.md) | bug | SEC-010 requires repeated-key refusal. Confirm the affected form’s decoder contract and its own wire-format coverage before merging any route-specific changes. |
+| [L-0164](low/L-0164.md) | reliability | D-3962 prescribes a redirect and cookie clearing. Confirm the partial-failure contract for sign-out. See SEC-043, portals/NOTES.md:142, docs/spec/security.md:47, app/portals/NOTES.md:142. |
+| [L-0170](low/L-0170.md) | reliability | Establish the server cancellation contract and persistence requirement for interrupted event writes. See SEC-048, D-1870, docs/spec/security.md:52, app/server/NOTES.md:63–64. |
+| [L-1282](low/L-1282.md) | reliability | Migration 0211 grants deletion. Decide the expiry and cleanup policy for inactive chat sessions. See PRIV-007, PRIV-008, migrations/0211_intake_web_chat_language.sql:3–4, migrations/0191_intake_request_source.sql:13–27. |
+| [L-0251](low/L-0251.md) | reliability | Define paid-flow recovery after save-plan failure independently of the zero-dollar fallback. See portals/NOTES.md:382, D-4710, app/portals/NOTES.md:380–382, docs/decisions.md:2541. |
+| [L-0394](low/L-0394.md) | reliability | D-4519(3) supersedes the old limit. Establish concurrent enforcement of the new 10,000-row ceiling. |
+| [L-0436](low/L-0436.md) | reliability | Determine the supported recovery path for unreadable stored factors and whether the state occurs in supported deployments. See SEC-010, SEC-007, portals/NOTES.md:141, docs/spec/security.md:11. |
+| [L-0880](low/L-0880.md) | reliability | D-1893 requires no cleared-contact read audit. Obtain reviewed ordering evidence for simultaneous purge. |
+| [L-2251](low/L-2251.md) | reliability | Reconcile D-4005 current sender rules with historical replay following a number change. |
+| [L-2395](low/L-2395.md) | reliability | calls/NOTES.md:36 requires one High alert. Establish the approved retry obligation after an alert-write failure. See app/calls/NOTES.md:36, D-6365, docs/decisions.md:3262, app/calls/src/pins.rs:334-360. |
+| [L-2645](low/L-2645.md) | reliability | D-688/690 leave surrounding whitespace unspecified. Determine the supported configuration input contract. |
+| [L-0282](low/L-0282.md) | reliability | SEC-048 requires request attribution. Obtain a sanitized denial-event record for this route. |
+| [L-0854](low/L-0854.md) | reliability | Confirm the pinned library’s documented error contract. The attachment supplies no evidence of the claimed failure mode. See app/privacy/src/photos.rs:377, Cargo.toml:85, photos.rs:311-326, app/privacy/src/vault.rs:128-136. |
+| [L-0973](low/L-0973.md) | reliability | D-2769/2771/5676 schedule typed provider outcomes. Obtain current T382 coverage distinguishing those outcomes from generic responses. See app/portals/NOTES.md:107, app/adapters/src/verify.rs:107-115, app/adapters/src/base.rs:304-321, stand_ins/twilio.py:418-433. |
+| [L-1241](low/L-1241.md) | reliability | Distinguish the ten-minute challenge lifetime from the date its stored record must be deleted. See SEC-055, D-3294, PRIV-007, docs/spec/security.md:59. |
+| [L-1298](low/L-1298.md) | reliability | D-4387 acknowledges later inbound activity. Clarify CON-022 ordering for arrivals committed after the purge. L-0940 concerns separate records. |
+| [L-2274](low/L-2274.md) | reliability | Clarify whether TXT-014/015 require callback fallback when an address disappears after queueing. |
+| [L-2562](low/L-2562.md) | reliability | Obtain the provider’s written call-creation retry guarantee. Sending an idempotency key alone does not establish its effect. See SEC-018, docs/spec/security.md:22, docs/decisions-current.md:549, D-847. |
+| [L-2784](low/L-2784.md) | reliability | D-4072 specifies mailbox confirmation. Establish the supported recovery path after settlement failure given persisted completion state. |
+| [L-0277](low/L-0277.md) | performance | SEC-010(c) and D-3028 specify results. Establish cost and workload within supported request limits. |
+| [L-1177](low/L-1177.md) | quality | Set retention, purge authority and clock for PIN call and attempt records. See D-2092, PRIV-007, PRIV-009, migrations/0151_calls_pins_attempts.sql:16–17. |
+| [L-2652](low/L-2652.md) | quality | D-1309 specifies an origin. Obtain approved evidence of public URL configuration compliance. |
+| [L-0308](low/L-0308.md) | quality | D-5806 requires five masked sections. Obtain coverage mapping for the remaining sections before concluding assertions are absent. See app/portals/NOTES.md:460, D-5399, D-5805, D-5806. |
+| [L-0309](low/L-0309.md) | quality | D-5750 requires link-only confirmation. Establish equivalent negative coverage across existing suites. No runtime defect demonstrated. See D-5748, D-5750, app/portals/NOTES.md:456–457, docs/decisions.md:2937. |
 
-## info (17)
+## info (3)
 
 | Finding | Hermes category | Evidence and open question |
 | --- | --- | --- |
-| [L-0462](info/L-0462.md) | security | docs/decisions-current.md:651 D-3890 prescribes fixed owner paths. docs/architecture.md:418–420 lists parameterized refund routes. Exception unclear. |
-| [L-0695](info/L-0695.md) | security | payments/NOTES.md:33,215 specifies caller scan. docs/architecture.md:181 sets lexer precedent. Literal handling unverified. |
-| [L-1450](info/L-1450.md) | security | server/NOTES.md:367 documents withdrawal results. docs/spec/security.md:15 requires escaping. Notice provenance unclear. |
-| [L-0075](info/L-0075.md) | security | docs/spec/security.md:6 and core/NOTES.md:31 require validated settings. Duplicate-source precedence unspecified. |
-| [L-0076](info/L-0076.md) | security | server/NOTES.md:320–321 and businesses/NOTES.md:220 require authorized pending changes. Input limits unspecified. |
-| [L-0169](info/L-0169.md) | security | portals/NOTES.md:468 and server/NOTES.md:385 require current line and version in text_consent_route.rs. Concurrent transfer unsettled. |
-| [L-0242](info/L-0242.md) | security | docs/spec/security.md:52 and docs/architecture.md:198 require request IDs without provenance. |
-| [L-1409](info/L-1409.md) | security | businesses/NOTES.md:100 specifies keyed digests under BIZ-026. Historical compatibility approval unknown. |
-| [L-0040](info/L-0040.md) | security | docs/spec/security.md:14 requires repeated-key rejection for manual forms. portals/NOTES.md:165,191 covers CsrfForm and cookies_csrf.rs. Route coverage unclear. |
-| [L-0123](info/L-0123.md) | reliability | PRIV-031 D-1936–1939 and portals/NOTES.md:147–148,307 require receipt tracking and resend. Resuming the same receipt after failure unverified. |
-| [L-2393](info/L-2393.md) | reliability | CALL-003 requires four digits. calls/NOTES.md:17,33 documents uniqueness and serialized allocation. Incompatible stored assignments unverified. |
-| [L-0221](info/L-0221.md) | quality | D-1914 restricts complaint replies to the member business. portals/NOTES.md:137,354 lists business_portal coverage without confirming a distinct-business fixture. |
-| [L-1531](info/L-1531.md) | quality | SEC-010 server/NOTES.md:319 D-5410 and D-5444 require strict parsing. Submitted form encoding coverage unclear. |
-| [L-1537](info/L-1537.md) | quality | D-6232 server/NOTES.md:391 names authenticated fixture fetch and deletion. Exact opaque value comparison unverified. |
-| [L-2329](info/L-2329.md) | quality | D-4418 messaging/NOTES.md:249,310 requires refusal on unavailable versions. Hermes describes a hypothetical conversion. Supported storage domain unclear. |
-| [L-0231](info/L-0231.md) | quality | portals/NOTES.md:202,219 assigns refusal and no-store coverage to checkin tests, checkin.spec.ts and auth_matrix.rs. Served assertion mapping unclear. |
-| [L-2622](info/L-2622.md) | quality | T291.md:9 and core/NOTES.md:53 require lowercase hostname and sender alignment. Numeric labels and address literals unspecified. |
+| [L-0040](info/L-0040.md) | security | SEC-010 requires repeated-key refusal. Confirm the affected form’s decoder contract and its own wire-format coverage before merging any route-specific changes. |
+| [L-0123](info/L-0123.md) | reliability | Decide what the acknowledgement must say when the request is recorded but delivery fails. See D-1936, docs/decisions.md:1358, app/portals/NOTES.md:147-148, D-1937. |
+| [L-1531](info/L-1531.md) | quality | D-5410/5444 require strict processing. Obtain route-level wire-format assertion coverage before calling the shared helper inadequate. See SEC-010, docs/spec/security.md:14, app/server/NOTES.md:319, docs/decisions.md:2783. |
