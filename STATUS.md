@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-20T04:36:38Z by runner 5a5af017fa6b (actions).
+Updated 2026-12-20T04:48:54Z by runner 52ce8a361691 (manual).
 
 **Idle since 04:33Z; 898 of 1003 done; week 74% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,16 +8,13 @@ Updated 2026-12-20T04:36:38Z by runner 5a5af017fa6b (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 04:33Z (no task in progress)
 - **Week:** 74% used, 62.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:36Z, 0 min before this update
+- **Last run:** 04:37Z, 11 min before this update
 - **Keeper:** last ran 04:36Z, next wake 04:56Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
-- BLOCKED T1020: plan gap reported: PLAN GAP: outside ownership: runner/hermes_intake.py
-T1020 needs git write methods push_task_branch and delete_ready on HermesGit (runner/hermes_intake.py ~95-121) and CliGit (~531-589); the file is owned by T1019/T1021, not T1020. D-7430 (docs/decisions.md:3868) says they come with T1020. grep shows neither method exists in runner/, tests/ or scripts/. Existing Env methods (push_branch, delete_train_ref, delete_wip_ref) cannot build the patch commit or delete with --force-with-lease. Smallest fix: add runner/hermes_intake.py (and possibly tests/test_runner_hermes_intake.py) to T1020's owned p; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1020 --plan-fix D-### --reason "..."` (D-2859)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T1020 (since 2026-12-20T02:18:58Z, no attempt used; a plan change fixes it): outside ownership: runner/hermes_intake.py
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
 - Strict plan check red: 7 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
@@ -35,31 +32,31 @@ T1020 needs git write methods push_task_branch and delete_ready on HermesGit (ru
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 493 of 736 (67.0%) · partial 238 · unstarted 5
+**Requirements verified:** 420 of 736 (57.1%) · partial 311 · unstarted 5
 **Tasks merged (throughput only):** 898 of 1003
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 32 | 3 | 0 | 35 |
-| ai | 15 | 13 | 1 | 29 |
-| businesses | 41 | 16 | 1 | 58 |
-| calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
-| fees | 23 | 29 | 0 | 52 |
-| intake | 23 | 21 | 0 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
-| licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 32 | 13 | 0 | 45 |
-| ops-recovery | 32 | 21 | 1 | 54 |
-| privacy | 10 | 21 | 0 | 31 |
+| accessibility | 26 | 9 | 0 | 35 |
+| ai | 11 | 17 | 1 | 29 |
+| businesses | 36 | 21 | 1 | 58 |
+| calls | 18 | 7 | 0 | 25 |
+| consent | 24 | 11 | 0 | 35 |
+| fees | 19 | 33 | 0 | 52 |
+| intake | 10 | 34 | 0 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
+| licensing | 24 | 24 | 0 | 48 |
+| lifecycle | 26 | 2 | 0 | 28 |
+| messaging | 24 | 21 | 0 | 45 |
+| ops-recovery | 28 | 25 | 1 | 54 |
+| privacy | 7 | 24 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 32 | 24 | 0 | 56 |
+| quotes-pick | 25 | 31 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 27 | 26 | 2 | 55 |
-| terms | 35 | 0 | 0 | 35 |
-| website | 30 | 0 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| security | 22 | 31 | 2 | 55 |
+| terms | 34 | 1 | 0 | 35 |
+| website | 26 | 4 | 0 | 30 |
+| wording | 29 | 3 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 

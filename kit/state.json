@@ -171470,7 +171470,7 @@
     "T1019",
     "T1021"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "hermes-intake-cycle",
    "type": "harness",
@@ -171484,17 +171484,8 @@
     7456,
     7457
    ],
-   "reason": "plan gap reported: PLAN GAP: outside ownership: runner/hermes_intake.py\nT1020 needs git write methods push_task_branch and delete_ready on HermesGit (runner/hermes_intake.py ~95-121) and CliGit (~531-589); the file is owned by T1019/T1021, not T1020. D-7430 (docs/decisions.md:3868) says they come with T1020. grep shows neither method exists in runner/, tests/ or scripts/. Existing Env methods (push_branch, delete_train_ref, delete_wip_ref) cannot build the patch commit or delete with --force-with-lease. Smallest fix: add runner/hermes_intake.py (and possibly tests/test_runner_hermes_intake.py) to T1020's owned p; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1020 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: outside ownership: runner/hermes_intake.py\nT1020 needs git write methods push_task_branch and delete_ready on HermesGit (runner/hermes_intake.py ~95-121) and CliGit (~531-589); the file is owned by T1019/T1021, not T1020. D-7430 (docs/decisions.md:3868) says they come with T1020. grep shows neither method exists in runner/, tests/ or scripts/. Existing Env methods (push_branch, delete_train_ref, delete_wip_ref) cannot build the patch commit or delete with --force-with-lease. Smallest fix: add runner/hermes_intake.py (and possibly tests/test_runner_hermes_intake.py) to T1020's owned paths. Reviewer confirmed.",
-   "plan_gap": {
-    "at": "2026-12-20T02:18:58Z",
-    "problems": [
-     "outside ownership: runner/hermes_intake.py"
-    ],
-    "paths": [
-     "runner/hermes_intake.py"
-    ]
-   },
+   "reason": null,
+   "last_failure": "PLAN GAP: outside ownership: runner/hermes_intake.py\nT1020 needs git write methods push_task_branch and delete_ready on HermesGit (runner/hermes_intake.py ~95-121) and CliGit (~531-589); the file is owned by T1019/T1021, not T1020. D-7430 (docs/decisions.md:3868) says they come with T1020. grep shows neither method exists in runner/, tests/ or scripts/. Existing Env methods (push_branch, delete_train_ref, delete_wip_ref) cannot build the patch commit or delete with --force-with-lease. Smallest fix: add runner/hermes_intake.py (and possibly tests/test_runner_hermes_intake.py) to T1020's owned paths. Reviewer confirmed.\nre-queued after plan fix D-7458: D-7458 (#2227): T1020 owns runner/hermes_intake.py for push_task_branch and delete_ready",
    "history": [
     {
      "attempt": 1,
@@ -171518,6 +171509,21 @@
        "turns": 8
       }
      }
+    }
+   ],
+   "requeues": [
+    {
+     "at": "2026-12-20T04:48:54Z",
+     "reason": "D-7458 (#2227): T1020 owns runner/hermes_intake.py for push_task_branch and delete_ready",
+     "by": "manual-2b659eddcbb6",
+     "was": "plan gap reported: PLAN GAP: outside ownership: runner/hermes_intake.py\nT1020 needs git write methods push_task_branch and delete_ready on HermesGit (runner/hermes_intake.py ~95-121) and CliGit (~531-589); the file is owned by T1019/T1021, not T1020. D-7430 (docs/decisions.md:3868) says they come with T1020. grep shows neither method exists in runner/, tests/ or scripts/. Existing Env methods (push_branch, delete_train_ref, delete_wip_ref) cannot build the patch commit or delete with --force-with-lease. Smallest fix: add runner/hermes_intake.py (and possibly tests/test_runner_hermes_intake.py) to T1020's owned p; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1020 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-7458",
+     "plan_since": "2026-12-20T02:15:16Z",
+     "plan_base": "771ce5946537d953b701625d9695b9ac05b1d8b3",
+     "plan_head": "52ce8a3616910f585a05da16897ea08bf3b5bb99",
+     "plan_then": "32cebffef04338696099a2701d8ffce2e7ad151f3b57f73c8fbb19fc3b5d48d7",
+     "plan_now": "e66249aa14c7837b5f2a246bc1c2257e0899a80aa8b181dd38656943bc3065bb"
     }
    ]
   },
@@ -183296,7 +183302,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T04:36:38Z",
+ "updated_at": "2026-12-20T04:48:54Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -183394,8 +183400,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "5a5af017fa6b9db0a524eed0c0d9e9356651bddb",
- "starter": "actions",
+ "runner_sha": "52ce8a3616910f585a05da16897ea08bf3b5bb99",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "5e3c659bd6845164de81567deaabb322d1728bfa",
