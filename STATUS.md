@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-20T04:35:27Z by runner 66f90c15ba14 (actions).
+Updated 2026-12-20T04:36:38Z by runner 5a5af017fa6b (actions).
 
 **Idle since 04:33Z; 898 of 1003 done; week 74% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-20T04:35:27Z by runner 66f90c15ba14 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 04:33Z (no task in progress)
 - **Week:** 74% used, 62.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:35Z, 0 min before this update
-- **Keeper:** last ran 03:38Z, next wake 06:37Z
+- **Last run:** 04:36Z, 0 min before this update
+- **Keeper:** last ran 04:36Z, next wake 04:56Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
@@ -19,7 +19,7 @@ T1020 needs git write methods push_task_branch and delete_ready on HermesGit (ru
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1020 (since 2026-12-20T02:18:58Z, no attempt used; a plan change fixes it): outside ownership: runner/hermes_intake.py
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 8 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
