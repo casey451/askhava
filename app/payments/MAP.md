@@ -11,7 +11,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/fee_facts.rs`: The job facts the introduction fee by job size needs at the pick, resolved from the catalog.
 - `src/flags.rs`: The just-under-a-tier flag for Casey's monthly review.
 - `src/free_wins.rs`: Free first wins and repeat customers: the $0 introductions.
-- `src/handlers.rs`: What each charge answer starts, the payment timers and the `payments` events.
+- `src/handlers.rs`: Handles charge answers, payment events and deadline checks when rescheduling payment timers.
 - `src/health_figures.rs`: The payment-error figures of the owner health page.
 - `src/intent_http.rs`: [`IntentStripe`] over the one HTTP Stripe client, `StripePayments`.
 - `src/late.rs`: A payment that succeeds after its job moved on is refunded automatically, exactly once, and Casey is told.
@@ -30,7 +30,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/refund_rules.rs`: Automatic refund rules for an introduced pick, judged from the call log.
 - `src/refund_state.rs`: Where a pick's refund stands, read from the authoritative `payments.refund` row and the pick's disputes.
 - `src/refund_stripe.rs`: A Stripe refund as Stripe reports it: pending, requires action, succeeded, failed or canceled, never "done" on a 200.
-- `src/refunds.rs`: Each automatic refund happens exactly once, a failed one is retried hourly with an alert, and a refund on a disputed charge is blocked and flagged.
+- `src/refunds.rs`: Processes automatic refunds, checks send attempts before recording replies and handles disputes, polling and retries.
 - `src/release_proof.rs`: The release minter: the only code that turns a payment into a [`ReleaseProof`].
 - `src/routes.rs`: The Stripe webhook route.
 - `src/rules.rs`: Introduction fee by job size for a chosen quote.

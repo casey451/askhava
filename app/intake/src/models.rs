@@ -1109,25 +1109,24 @@ pub(crate) async fn golden_rows(
 }
 
 /// INT-049, PRIV-028: stores the homeowner's property with the vault contact, the town and the
-/// 5-digit ZIP; never an address.
+/// 5-digit ZIP; never an address. Returns the property ID for the request's area check.
 pub(crate) async fn insert_property(
     db: &mut PgConnection,
     (homeowner, contact): (Uuid, Uuid),
     (town, zip): (&str, &str),
     at: Timestamp,
-) -> Result<(), IntakeError> {
-    sqlx::query!(
+) -> Result<Uuid, IntakeError> {
+    sqlx::query_scalar!(
         "INSERT INTO intake.property (homeowner_id, contact_id, town, zip, created_at) \
-         VALUES ($1, $2, $3, $4, $5)",
+         VALUES ($1, $2, $3, $4, $5) RETURNING id",
         homeowner,
         contact,
         town,
         zip,
         at.to_sqlx() as _
     )
-    .execute(db)
+    .fetch_one(db)
     .await
-    .map(|_| ())
     .map_err(|_| IntakeError::Database)
 }
 

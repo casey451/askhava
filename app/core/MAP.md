@@ -14,7 +14,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/queue_health.rs`: The worker's health as the task queue shows it, for `/healthz`.
 - `src/rate_limit.rs`: Rate-limit counters and the client IP they are keyed on.
 - `src/settings.rs`: Validated settings, parsed once at startup from `ASKHAVA_*` pairs.
-- `src/task_queries.rs`: Read-only questions about the task queue that other modules ask before they decide.
+- `src/task_queries.rs`: Checks unfinished tasks by key prefix and verifies an exact key for a task ID.
 - `src/tasks.rs`: The database task queue: every timer and event a worker runs.
 - `src/test_control.rs`: The test-control router: clock advance and delivered-message reads, for e2e runs only.
 - `src/text_fold.rs`: One normalization for every text screen, so a screen reads what a reader sees.

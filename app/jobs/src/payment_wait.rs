@@ -5,7 +5,7 @@
 //! not change, but `jobs`' timer no longer moves the job: `payments` holds the pick while a card
 //! fix, a Stripe-down release, an attempt in flight or a charge pause lasts, and only `picks`
 //! may ask it (`jobs` may not call `picks` or `payments`, D-491). So a live Payment pending timer
-//! queues one [`PAYMENT_RETURNED_KIND`] task `{job}` on the timer's connection, and `server` runs
+//! queues one [`PAYMENT_RETURNED_KIND`] task `{job, version, timer}` on the timer's connection, and `server` runs
 //! `picks::api::run_payment_returned` on it, which restarts the wait while the pick is held and
 //! otherwise ends the pick and returns the job to Quotes ready. The dedupe key names the job, its
 //! version and its timer version, so each live timer queues one task and a restarted wait's next
@@ -15,7 +15,7 @@
 //! entered Payment pending at or after an instant. `picks`' lapse uses it so a pick whose
 //! business pressed Confirm is never recorded `expired` (OPS-034); T670 uses it too.
 
-use askhava_core::api::{NewTask, enqueue};
+use askhava_core::api::{Claimed, NewTask, enqueue, task_has_key};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use serde_json::json;
@@ -41,8 +41,9 @@ pub async fn queue_payment_returned(
     (version, timer): (i32, i32),
     at: Timestamp,
 ) -> Result<bool, JobsError> {
-    let mut task = NewTask::new(PAYMENT_RETURNED_KIND, json!({ "job": job }), at);
-    task.dedupe_key = Some(format!("{PAYMENT_RETURNED_KIND}.{job}.{version}.{timer}"));
+    let payload = json!({"job": job, "version": version, "timer": timer});
+    let mut task = NewTask::new(PAYMENT_RETURNED_KIND, payload, at);
+    task.dedupe_key = Some(payment_returned_key(job, version, timer));
     enqueue(db, &task)
         .await
         .map(|id| id.is_some())
@@ -70,4 +71,35 @@ pub async fn entered_payment_pending_since(
     .fetch_one(db)
     .await
     .map_err(|_| JobsError::Database)
+}
+
+/// JOB-006: the same identity for enqueue, backstop revival and legacy delivery.
+pub(crate) fn payment_returned_key(job: Uuid, version: i32, timer: i32) -> String {
+    format!("{PAYMENT_RETURNED_KIND}.{job}.{version}.{timer}")
+}
+
+/// JOB-006, JOB-014: lock the job after the waiting pick, then compare both
+/// counters. Keep the transaction open until the pick ends or the wait restarts.
+/// A job-only payload from before L-1431 must own this exact wait's dedupe key.
+///
+/// # Errors
+/// [`JobsError::NotFound`] or [`JobsError::Database`] on a missing job or failed read.
+pub async fn lock_payment_wait(
+    tx: &mut PgConnection,
+    job: Uuid,
+    task: &Claimed,
+) -> Result<bool, JobsError> {
+    let status = crate::api::lock_for_quote_change(tx, job).await?;
+    if !status.timer_defers_to_payments() {
+        return Ok(false);
+    }
+    let row = crate::models::load(tx, job).await?;
+    let payload = &task.payload;
+    if payload.get("version").is_none() && payload.get("timer").is_none() {
+        let key = payment_returned_key(job, row.version, row.timer_version);
+        return task_has_key(tx, task.id, &key)
+            .await
+            .map_err(|_| JobsError::Database);
+    }
+    Ok(payload["version"] == row.version && payload["timer"] == row.timer_version)
 }

@@ -185,17 +185,12 @@ async fn claim(
 ) -> Result<(RefundStep, Charged, (bool, bool)), MoneyEventError> {
     let mut tx = db(pool.begin().await)?;
     let charged = charged_of(&mut tx, pick).await?;
-    let row = db(sqlx::query!(
-        "SELECT status, tries, stripe_refund_id FROM payments.refund WHERE pick_id = $1",
-        pick,
-    )
-    .fetch_optional(&mut *tx)
-    .await)?;
+    let row = stored_refund(&mut tx, pick).await?;
     let disputed = is_disputed(&mut tx, pick).await?;
     // A refund `refund_failed` reopened keeps its `re_…` until the next send, so that send never
     // replays the key whose success Stripe later failed (D-1545).
     let replay = row.as_ref().is_some_and(|r| r.stripe_refund_id.is_none());
-    let current = row.and_then(|r| RefundStatus::from_stored(&r.status).map(|s| (s, r.tries)));
+    let current = row.map(|r| (r.status, r.tries));
     let pending = current.is_some_and(|(s, _)| s.is_pending());
     let step = RefundStatus::next(current, disputed, retry_of);
     let (status, tries) = match step {
@@ -235,6 +230,26 @@ async fn charged_of(conn: &mut PgConnection, pick: Uuid) -> Result<Charged, Mone
     .fetch_optional(conn)
     .await)?
     .ok_or(MoneyEventError::NothingCharged)
+}
+
+struct StoredRefund {
+    status: RefundStatus,
+    tries: i32,
+    stripe_refund_id: Option<String>,
+}
+
+async fn stored_refund(
+    conn: &mut PgConnection,
+    pick: Uuid,
+) -> Result<Option<StoredRefund>, MoneyEventError> {
+    db(sqlx::query!(
+        "SELECT status, tries, stripe_refund_id FROM payments.refund WHERE pick_id = $1",
+        pick,
+    )
+    .fetch_optional(conn)
+    .await)?
+    .map(|r| StoredRefund::decode(&r.status, r.tries, r.stripe_refund_id))
+    .transpose()
 }
 
 async fn is_disputed(conn: &mut PgConnection, pick: Uuid) -> Result<bool, MoneyEventError> {
@@ -366,6 +381,20 @@ async fn record_answer(
         failed(conn, pick, sending, RefundStatus::Failed, now).await?;
         return Ok(RefundOutcome::Failed);
     };
+    // D-5255, L-0748: a retry or dispute can overtake the Stripe call. Under finish's
+    // pick lock, check the originating attempt before booking, alerting or scheduling a poll.
+    if matches!(
+        refund.state,
+        RefundState::Succeeded | RefundState::Pending | RefundState::RequiresAction
+    ) {
+        let row = stored_refund(conn, pick)
+            .await?
+            .ok_or(MoneyEventError::Database)?;
+        let status = row.status;
+        if let Some(outcome) = status.stale_answer(row.tries, try_no) {
+            return Ok(outcome);
+        }
+    }
     match refund.state {
         RefundState::Succeeded => {
             if succeeded(conn, pick, charged, &refund, now).await? {
@@ -807,4 +836,19 @@ pub async fn run_refund_check(
             .map_err(|_| failed)?;
     }
     Ok(())
+}
+
+impl StoredRefund {
+    /// Every writer reads under the pick lock. Invalid data must never start another send.
+    fn decode(
+        code: &str,
+        tries: i32,
+        stripe_refund_id: Option<String>,
+    ) -> Result<Self, MoneyEventError> {
+        Ok(Self {
+            status: RefundStatus::from_stored(code).ok_or(MoneyEventError::Database)?,
+            tries,
+            stripe_refund_id,
+        })
+    }
 }

@@ -24,7 +24,7 @@
 //! pick's row lock before the job's (D-3979). `picks` never reads safe mode (D-4726).
 
 use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
-use askhava_jobs::api::{JobStatus, current, move_to, restart_timer};
+use askhava_jobs::api::{JobStatus, current, lock_payment_wait, move_to, restart_timer};
 use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit_once, raise_alert};
 use askhava_payments::api::{PaymentHold, end_pick_intent, payment_held};
 use jiff::{SignedDuration, Timestamp};
@@ -298,6 +298,24 @@ pub async fn run_payment_returned(
         .and_then(|j| Uuid::parse_str(j).ok())
         .ok_or(HandlerError("payment-returned task has no job"))?;
     let mut tx = pool.begin().await.map_err(|_| RETURN_FAILED)?;
+    // D-3979: take the pick lock before the job lock even on a redelivery.
+    // If it changed while we waited, let the queue retry against fresh state.
+    if let Some((pick, _, _)) = models::waiting_pick(&mut tx, job)
+        .await
+        .map_err(|_| RETURN_FAILED)?
+        && lock_waiting_on(&mut tx, pick, job)
+            .await
+            .map_err(|_| RETURN_FAILED)?
+            .is_none()
+    {
+        return Err(RETURN_FAILED);
+    }
+    if !lock_payment_wait(&mut tx, job, &task)
+        .await
+        .map_err(|_| RETURN_FAILED)?
+    {
+        return Ok(());
+    }
     payment_returned(&mut tx, job, now)
         .await
         .map_err(|_| RETURN_FAILED)?;

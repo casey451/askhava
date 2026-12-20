@@ -24,7 +24,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/lib.rs`: Messaging (`askhava-messaging`, layer 3): the text templates, quiet hours and the outbox, so far.
 - `src/mailbox_code_mail.rs`: The business mailbox code email.
 - `src/missed_cards.rs`: The monthly missed-cards account email's rule.
-- `src/mode.rs`: Web-and-email mode, number suspension and the one configured number per audience.
+- `src/mode.rs`: Controls texting availability and the per-homeowner safety call limit during a suspension.
 - `src/mode_state.rs`: The stored texting mode of each audience's line and the paused-emergency follow-up.
 - `src/models.rs`: The outbox, sender-directory, inbox, delivery-event, opt-out event and suppression rows and their queries, all in the `messaging` schema.
 - `src/open_cards_digest.rs`: When the daily open-cards email goes, and to whom.

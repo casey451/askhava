@@ -1077,3 +1077,66 @@ async fn td_job_18_a_clearing_for_an_unknown_or_other_status_pick_moves_nothing(
     assert_eq!(status(&pool, job).await, "payment_pending");
     assert!(!released(&pool, unknown).await);
 }
+
+/// Run the job's Payment pending timer and take the handoff it actually queued.
+async fn payment_handoff(pool: &PgPool, job: Uuid) -> Claimed {
+    let timers = of(&tasks(pool).await, TIMER_KIND, ("job", job));
+    let timer = timers
+        .into_iter()
+        .find(|t| t.payload["status"] == "payment_pending")
+        .expect("payment timer");
+    run_timer(pool.clone(), timer.clone()).await.expect("timer");
+    let mut asked = of(&tasks(pool).await, PAYMENT_RETURNED_KIND, ("job", job));
+    assert_eq!(asked.len(), 1);
+    let task = asked.remove(0);
+    assert_eq!(task.payload["version"], timer.payload["version"]);
+    assert_eq!(task.payload["timer"], timer.payload["timer"]);
+    task
+}
+
+/// JOB-006, JOB-014, L-1431: a worker can lose its lease after committing the restart.
+/// Neither a second restart nor a premature end is allowed, even for a pre-upgrade task.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn payment_handoff_replay_cannot_change_a_restarted_wait(pool: PgPool) {
+    let ids @ (_, job, pick) = picked(&pool).await;
+    assert_eq!(confirmed(&pool, (pick, job)).await, ConfirmMove::Moved);
+    plant(&pool, ids, Hold::CardFix).await;
+    let task = payment_handoff(&pool, job).await;
+    run_payment_returned(pool.clone(), task.clone(), hours(2))
+        .await
+        .expect("restart");
+    let mut db = pool.acquire().await.expect("db");
+    let restarted = current(&mut db, job).await.expect("job");
+    assert_eq!(restarted.timer_from, hours(2));
+    let mut old_version = task.clone();
+    old_version.payload["timer"] = json!(restarted.timer_version);
+    old_version.payload["version"] = json!(restarted.version - 1);
+    let mut legacy = task.clone();
+    legacy.payload = json!({"job": job});
+    for clear in [false, true] {
+        if clear {
+            sqlx::query("UPDATE payments.pay_timer SET ended_at = now() WHERE pick_id = $1")
+                .bind(pick)
+                .execute(&mut *db)
+                .await
+                .expect("hold cleared");
+        }
+        for replay in [&task, &legacy, &old_version] {
+            run_payment_returned(
+                pool.clone(),
+                replay.clone(),
+                hours(2) + SignedDuration::from_mins(1),
+            )
+            .await
+            .expect("redelivery");
+            assert_eq!(current(&mut db, job).await.expect("job"), restarted);
+            assert_eq!(ends(&pool, pick).await.0, "awaiting_confirm");
+        }
+    }
+    let next = payment_handoff(&pool, job).await;
+    run_payment_returned(pool.clone(), next, hours(3))
+        .await
+        .expect("new expiry");
+    assert_eq!(ends(&pool, pick).await, ("payment_failed".to_owned(), true));
+    assert_eq!(status(&pool, job).await, "quotes_ready");
+}

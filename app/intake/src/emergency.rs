@@ -98,10 +98,13 @@ const GOING_OFF: &[&str] = &[
 ];
 const CHIRP_WORDS: &[&str] = &["chirp"];
 const BEEP_WORDS: &[&str] = &["beep", "pita", "pitando"];
-const BATTERY_WORDS: &[&str] = &[
+/// INT-037: only complete clues clear a beep. "Lower floor" gives a location.
+const BATTERY_CLUES: &[&str] = &[
     "battery",
-    "batteri",
+    "batterys", // Folded drops the apostrophe in "battery's dead".
+    "batteries",
     "bateria",
+    "baterias",
     "low",
     "every minute",
     "once a minute",
@@ -333,7 +336,7 @@ pub(crate) const WORD_LISTS: &[&[&str]] = &[
     GOING_OFF,
     CHIRP_WORDS,
     BEEP_WORDS,
-    BATTERY_WORDS,
+    BATTERY_CLUES,
     NOT_SMOKE,
     NOT_SMOKE_WORDS,
     FIRE_PHRASES,
@@ -373,7 +376,7 @@ pub fn check(words: &str, address_answer: bool) -> Check {
         return Check::Match(hazard);
     }
     let beeps = text.any_stem(BEEP_WORDS) && text.any_stem(ALARM_WORDS);
-    if beeps && !text.any_stem(CHIRP_WORDS) && !text.any_phrase(BATTERY_WORDS) {
+    if beeps && !text.any_stem(CHIRP_WORDS) && !text.any_whole_phrase(BATTERY_CLUES) {
         Check::BeepQuestion
     } else {
         Check::Clear
@@ -634,6 +637,11 @@ impl Folded {
     /// A run of whole words from `list` (a phrase may also be the start of the last word).
     fn any_phrase(&self, list: &[&str]) -> bool {
         list.iter().any(|p| self.0.contains(&format!(" {p}")))
+    }
+
+    /// Require both word boundaries, including after the last word.
+    fn any_whole_phrase(&self, list: &[&str]) -> bool {
+        list.iter().any(|p| self.0.contains(&format!(" {p} ")))
     }
 
     /// INT-002, CALL-022: exclude whole phrases only. "fire alarming" still reports fire.
@@ -973,8 +981,35 @@ const NOT_CALL: &[&str] = &[
     "shock absorber",
     "shock absorbers",
 ];
-/// The CO words a going-off alarm needs before it calls (CALL-022: never a bare alarm).
-const CO_WORDS: &[&str] = &["carbon monoxide", "monoxido", "smoke", "humo", "fire alarm"];
+/// CALL-022, L-1670: keep compounds together before folding turns "co-op" into "co op".
+/// A hyphen may join CO to the device itself in either language.
+fn names_co(words: &str) -> bool {
+    // Sentence dashes separate reports, as in "going off—CO detected".
+    let hyphen = |c: char| matches!(c, '-' | '\u{2010}' | '\u{2011}' | '\u{fe63}' | '\u{ff0d}');
+    let boundary = |c: char| !c.is_alphanumeric() && !hyphen(c) && c != '_';
+    let device = |name: &str| {
+        matches!(
+            name,
+            "alarm" | "alarms" | "alarma" | "alarmas" | "detector" | "detectors" | "detectores"
+        )
+    };
+    words.to_lowercase().split(boundary).any(|word| {
+        let word = word.trim_matches(hyphen);
+        match word.split_once(hyphen) {
+            Some(("co", name) | (name, "co")) => device(name),
+            _ => word == "co",
+        }
+    })
+}
+
+/// CALL-022: voice qualifiers use complete words even when the text screen accepts stems.
+fn alarm_qualifies(words: &str, text: &Folded) -> bool {
+    text.any_word(&["monoxido", "smoke", "humo", "humos"])
+        || text.0.contains(" carbon monoxide ")
+        || text.0.contains(" fire alarm ")
+        || text.0.contains(" fire alarms ")
+        || names_co(words)
+}
 
 /// CALL-022, D-384, D-1705, D-7414: whether `words` may trigger the safety voice call. Only a
 /// 911-list match ([`check`] gives `Match`, so the INT-004 text and Casey's critical alert exist)
@@ -986,12 +1021,12 @@ const CO_WORDS: &[&str] = &["carbon monoxide", "monoxido", "smoke", "humo", "fir
 /// never a street name (D-165).
 #[must_use]
 pub fn safety_call_trigger(words: &str) -> bool {
-    let text = Folded::new(&strip_addresses(words));
-    let co = text.any_word(&["co"]) || text.any_phrase(CO_WORDS);
+    let stripped = strip_addresses(words);
+    let text = Folded::new(&stripped);
     let found: Vec<Hazard> = hazards(&text).collect();
     let always = found.iter().any(|entry| match entry {
         Hazard::Gas | Hazard::SmokeFire | Hazard::Electrical => true,
-        Hazard::CoAlarm => co,
+        Hazard::CoAlarm => alarm_qualifies(&stripped, &text),
         Hazard::PowerLine => false,
     });
     let own = Folded::new(&text.without(NOT_CALL));

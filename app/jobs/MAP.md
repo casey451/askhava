@@ -16,7 +16,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/lib.rs`: Jobs (`askhava-jobs`, layer 4): the job lifecycle state machine.
 - `src/line_close.rs`: The masked call line's close after a job ends early: one queued task per move.
 - `src/models.rs`: The `jobs` rows and their queries, all in the `jobs` schema.
-- `src/payment_wait.rs`: The Payment pending wait's end, handed to `picks`.
+- `src/payment_wait.rs`: Hands the versioned Payment pending timeout to `picks` and checks the current wait under lock.
 - `src/purge_events.rs`: The retention purge's start: each closed job's close date handed to `privacy` as `core.task` events.
 - `src/quote_token.rs`: Quote-page link tokens: issue, re-issue, revoke and resolve.
 - `src/report_facts.rs`: Each listed job's category and job types for the monthly intake accuracy report.
@@ -25,5 +25,5 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/scorecard_inputs.rs`: The pilot scorecard's request inputs from `jobs`.
 - `src/service.rs`: Job lifecycle orchestration: create a job, move it along an arrow, and run its timers.
 - `src/status.rs`: The twelve job statuses and the arrows between them.
-- `src/timer_backstop.rs`: The daily job timer backstop.
+- `src/timer_backstop.rs`: Revives dead job timers and Payment pending handoffs using the original queue keys.
 - `src/tests/`: in-crate tests (4 files).

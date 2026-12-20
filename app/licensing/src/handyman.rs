@@ -224,7 +224,8 @@ pub fn never_handyman(request: &JobRequest<'_>) -> Option<NeverHandyman> {
     let in_text = PERMIT_PHRASES
         .iter()
         .any(|p| contains(&texts[0], &words(p)))
-        || wall_removal(&texts[0]);
+        || wall_removal(&texts[0])
+        || water_heater_replacement(&texts[0]);
     let permit = in_text
         || request.candidates.iter().any(|c| {
             let c = words(c).join(" ");
@@ -316,6 +317,132 @@ fn words(text: &str) -> Vec<String> {
         .filter(|word| !word.is_empty())
         .map(str::to_owned)
         .collect()
+}
+
+/// LIC-022, D-2637: a replacement or installation can be in the request alone. Read the
+/// action next to the unit in either order, never across a repair or another job.
+fn water_heater_replacement(text: &[String]) -> bool {
+    text.iter().enumerate().any(|(i, word)| {
+        let rest = &text[i + 1..];
+        let after = match (word.as_str(), rest) {
+            ("water", [unit, tail @ ..]) if matches!(unit.as_str(), "heater" | "heaters") => tail,
+            ("calentador" | "calentadores", [de, agua, tail @ ..])
+                if de == "de" && agua == "agua" =>
+            {
+                tail
+            }
+            _ => return false,
+        };
+        heater_action(&text[..i], after)
+    })
+}
+
+/// A part after "water heater" or "water heater replacement" names a part job (LIC-022).
+const HEATER_PARTS: &[&str] = &[
+    "element",
+    "elements",
+    "heating",
+    "thermostat",
+    "valve",
+    "anode",
+    "pan",
+    "hose",
+    "part",
+    "parts",
+    "filter",
+    "resistencia",
+    "termostato",
+    "válvula",
+    "valvula",
+];
+/// Articles and modifiers between a replacement verb and the unit (LIC-022).
+const HEATER_MODIFIERS: &[&str] = &[
+    "a", "an", "the", "my", "our", "old", "broken", "leaking", "hot", "electric", "tankless", "el",
+    "un", "mi", "de", "del",
+];
+/// English and Spanish actions before the unit (LIC-022).
+const HEATER_ACTIONS: &[&str] = &[
+    "replace",
+    "replacing",
+    "install",
+    "installing",
+    "replacement",
+    "reemplazar",
+    "cambiar",
+    "instalar",
+    "reemplazo",
+    "cambio",
+];
+
+/// Linking words between the unit and a requested action (LIC-022).
+const HEATER_LINKS: &[&str] = &[
+    "needs",
+    "need",
+    "to",
+    "be",
+    "must",
+    "eléctrico",
+    "electrico",
+    "necesita",
+    "necesitan",
+    "un",
+];
+
+/// Whole-unit replacement or installation after the unit name (LIC-022).
+const HEATER_OUTCOMES: &[&str] = &[
+    "replaced",
+    "replacing",
+    "replacement",
+    "installed",
+    "installation",
+    "reemplazo",
+    "cambio",
+];
+
+/// LIC-022: "replace my water heater" and "water heater needs replacing" name the unit.
+/// "Replace my water heater thermostat" and "water heater replacement parts" do not.
+fn heater_action(before: &[String], after: &[String]) -> bool {
+    if after
+        .first()
+        .is_some_and(|w| HEATER_PARTS.contains(&w.as_str()))
+    {
+        return false;
+    }
+    let mut prior = before
+        .iter()
+        .rev()
+        .take(6)
+        .map(String::as_str)
+        .filter(|w| !HEATER_MODIFIERS.contains(w));
+    // "Inspect my new water heater" describes its age, not an installation.
+    let first = prior.next();
+    let new_unit = matches!(first, Some("new" | "nuevo"));
+    let lead = if new_unit { prior.next() } else { first };
+    if lead.is_some_and(|w| HEATER_ACTIONS.contains(&w)) {
+        return true;
+    }
+    let mut tail = after
+        .iter()
+        .take(6)
+        .map(String::as_str)
+        .skip_while(|w| HEATER_LINKS.contains(w));
+    let next = tail.next();
+    let following = tail.next();
+    // A past installation can describe the appliance that needs a repair today.
+    if matches!(next, Some("installed" | "replaced"))
+        && (matches!(
+            lead,
+            Some("repair" | "inspect" | "flush" | "fix" | "service")
+        ) || matches!(following, Some("last" | "yesterday" | "previously"))
+            || after.iter().take(6).any(|w| w == "ago"))
+    {
+        return false;
+    }
+    let wants_new = matches!(lead, None | Some("need" | "want" | "necesito" | "quiero"))
+        && (new_unit || matches!(next, Some("nuevo" | "nuevos")))
+        && !matches!(next, Some("repair" | "inspection" | "flush"));
+    (wants_new || next.is_some_and(|w| HEATER_OUTCOMES.contains(&w)))
+        && !following.is_some_and(|w| HEATER_PARTS.contains(&w))
 }
 
 /// Whether request words `text` remove a wall (LIC-022, D-7416): a [`WALL_REMOVAL_VERBS`] verb,

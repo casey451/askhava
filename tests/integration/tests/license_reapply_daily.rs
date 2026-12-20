@@ -6,8 +6,8 @@
 use askhava_businesses::api::{
     BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, Known, LICENSE_CHANGE_KIND,
     LargestJob, NewComplaint, REAPPLY_KIND, apply_lists, business, checklist_offer, create,
-    job_types, pause_self, pre_ticked, record_complaint, run_reapply, save_capability,
-    save_job_types, schedule_reapply,
+    job_types, pause_self, pre_ticked, reapply_license, record_complaint, run_reapply,
+    save_capability, save_job_types, schedule_reapply,
 };
 use askhava_catalog::api::{Catalog, parse, set_category_enabled};
 use askhava_licensing::api::{
@@ -231,6 +231,80 @@ async fn td_biz_48_lists_missed_are_applied_in_order(pool: sqlx::PgPool) {
     assert_eq!(apply(&mut db).await, 2);
     assert!(job_types(&mut db, id).await.expect("read").is_empty());
     assert_eq!(standing(&mut db, id).await, paused("no_covered_job_type"));
+}
+
+/// TD-BIZ-48 (BIZ-050, L-2723): day two stopped after one business committed, before the
+/// list was marked. Day three restored electrical and the owner selected it before the retry.
+/// R-11 covers exactly the selectable electrical rows, so the restored class has nothing
+/// left to offer. R-37 also covers two jobs outside the checklist, causing a fresh notice.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_48_partial_retry_keeps_restored_choices(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    store_catalog(&mut db).await;
+    let both = [(NUMBER, "R-11"), (NUMBER, "R-37")];
+    record(&mut db, 1, &both).await;
+    let electrical = covered(&["R-11"], "electrical");
+    let id = bound(&mut db, NUMBER, electrical.clone()).await;
+    assert_eq!(apply(&mut db).await, 1);
+
+    record(&mut db, 2, &[(NUMBER, "R-37")]).await;
+    let maps = (map(), &catalog());
+    let classes: (&[&str], &[&str]) = (&["R-11", "R-37"], &["R-37"]);
+    let change = reapply_license(&mut db, id, maps, classes, (day(2), now())).await;
+    assert!(change.expect("first removal").paused);
+    assert_eq!(notices(&mut db).await.len(), 1);
+
+    record(&mut db, 3, &both).await;
+    let at = (Actor::Business(id), now());
+    let saved = save_job_types(&mut db, id, Known::default(), maps, &electrical, at).await;
+    assert_eq!(saved.expect("saved").code(), "active");
+    let restored = job_types(&mut db, id).await.expect("read");
+    assert!(!restored.is_empty());
+
+    assert_eq!(apply(&mut db).await, 2);
+    assert_eq!(job_types(&mut db, id).await.expect("read"), restored);
+    assert_eq!(standing(&mut db, id).await, ("active".to_owned(), None));
+    assert_eq!(notices(&mut db).await.len(), 1);
+    assert_eq!(apply(&mut db).await, 0);
+}
+
+/// TD-BIZ-48 (BIZ-050, LIC-002, L-2723): a mixed change with no electrical ticks and
+/// plumbing disabled has no first notice. Retrying can offer plumbing once it is enabled.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_48_retry_still_offers_newly_enabled_trade(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    store_catalog(&mut db).await;
+    let id = create(&mut db, false, now()).await.expect("business");
+    let maps = (map(), &catalog());
+    let classes: (&[&str], &[&str]) = (&["R-11"], &["R-37"]);
+    let when = (day(2), now());
+    set_category_enabled(&mut db, "plumbing_repair", false, Actor::Owner(OWNER))
+        .await
+        .expect("disabled");
+    reapply_license(&mut db, id, maps, classes, when)
+        .await
+        .expect("first pass");
+    assert!(notices(&mut db).await.is_empty());
+
+    set_category_enabled(&mut db, "plumbing_repair", true, Actor::Owner(OWNER))
+        .await
+        .expect("enabled");
+    for _ in 0..2 {
+        let change = reapply_license(&mut db, id, maps, classes, when)
+            .await
+            .expect("retry");
+        assert!(change.removed.is_empty() && !change.paused);
+        assert!(
+            change
+                .offered
+                .iter()
+                .any(|c| c.category == "plumbing_repair")
+        );
+    }
+    let tasks = notices(&mut db).await;
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0]["offered"][0][0], "plumbing_repair");
+    assert!(job_types(&mut db, id).await.expect("read").is_empty());
 }
 
 /// TD-BIZ-48 (BIZ-050, D-3355): a number missing from one list and back with fewer classes on a

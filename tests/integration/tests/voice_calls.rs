@@ -19,7 +19,7 @@ use askhava_calls::api::{
     safety_call_answered, safety_call_key, safety_script, safety_twiml,
 };
 use askhava_core::api::{Settings, brand};
-use askhava_intake::api::rules::safety_call_trigger;
+use askhava_intake::api::rules::{Check, Hazard, check, safety_call_trigger};
 use askhava_intake::api::{SafetyCallAsk, enqueue_safety_call};
 use askhava_ops::api::{ALERT_ACKNOWLEDGED_ACTION, NewAlert, Severity, raise_alert};
 use askhava_privacy::api::{NewContact, Vault, store_contact};
@@ -342,6 +342,39 @@ fn td_call_09_only_danger_words_trigger_the_safety_call() {
         "me dio una descarga el enchufe",
     ] {
         assert!(!safety_call_trigger(no), "{no}");
+    }
+}
+
+/// TD-CALL-09 (CALL-022, INT-002, L-1670): an unrelated compound does not turn a
+/// generic alarm into a CO report. The emergency text still applies to both.
+#[test]
+fn td_call_09_a_compound_is_not_a_co_alarm() {
+    for words in [
+        "the alarm is going off",
+        "the alarm is going off at the co-op",
+        "my co‑worker says the alarm is going off",
+        "the alarm is going off beside the smoker",
+        "la alarma esta sonando en la co-op",
+    ] {
+        assert_eq!(
+            check(words, false),
+            Check::Match(Hazard::CoAlarm),
+            "{words}"
+        );
+        assert!(!safety_call_trigger(words), "{words}");
+    }
+    for words in [
+        "the (CO) alarm is going off at the co-op",
+        "the co-detector is going off",
+        "The alarm is going off—CO detected",
+        "CO–the alarm is going off",
+        "the carbon monoxide alarm is going off",
+        "la alarma de monóxido de carbono esta sonando",
+        "el detector de CO esta sonando",
+        "the smoke alarm is going off at the co-op",
+        "the alarm is going off at the co-op and I smell gas",
+    ] {
+        assert!(safety_call_trigger(words), "{words}");
     }
 }
 

@@ -109,12 +109,13 @@ pub enum NumberState {
 }
 
 impl NumberState {
-    /// TXT-022: a suspension at `at`; one already running keeps its start.
+    /// TXT-022, TXT-024: another suspension while waiting for switch-on cancels the
+    /// restoration but keeps the same safety-call allowance (D-1808).
     #[must_use]
     pub fn suspend(self, at: Timestamp) -> Self {
         match self {
-            Self::Suspended { since } => Self::Suspended { since },
-            Self::Working | Self::Restored { .. } => Self::Suspended { since: at },
+            Self::Working => Self::Suspended { since: at },
+            Self::Suspended { since } | Self::Restored { since } => Self::Suspended { since },
         }
     }
 

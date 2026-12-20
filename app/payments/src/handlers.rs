@@ -521,7 +521,7 @@ pub async fn run_pay_timer(
     }
     if verdict == Verdict::Retime {
         let mut tx = pool.begin().await.map_err(|_| DB_FAILED)?;
-        retime(&mut tx, pick, kind, now).await?;
+        retime(&mut tx, pick, kind, due, now).await?;
         return tx.commit().await.map_err(|_| DB_FAILED);
     }
     end_due_timer(pool, pick, kind, due, reason, now).await
@@ -566,20 +566,24 @@ async fn end_due_timer(
     tx.commit().await.map_err(|_| DB_FAILED)
 }
 
-/// Moves running timer `kind` to [`RECHECK_AFTER`] from `now` and queues it there.
+/// FEE-019, FEE-038: move and queue only the deadline checked before the Stripe call.
+/// Match the task's whole seconds (`Timestamp::as_second`) in the update itself so a
+/// concurrent pause and resume cannot lose the replacement deadline.
 async fn retime(
     tx: &mut PgConnection,
     pick: Uuid,
     kind: Option<&str>,
+    expected_due: i64,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
     let due = now.saturating_add(RECHECK_AFTER).unwrap_or(now);
     let moved = sqlx::query!(
         "UPDATE payments.pay_timer SET due_at = $3 WHERE pick_id = $1 AND kind = $2
-         AND ended_at IS NULL AND due_at IS NOT NULL",
+         AND ended_at IS NULL AND trunc(extract(epoch FROM due_at))::bigint = $4",
         pick,
         kind,
         due.to_sqlx() as _,
+        expected_due,
     )
     .execute(&mut *tx)
     .await

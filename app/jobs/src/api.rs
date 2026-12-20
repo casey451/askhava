@@ -43,7 +43,7 @@ pub use crate::job_lookup::job_by_number;
 pub use crate::line_close::{LINE_CLOSE_KIND, LineCloseReason, queue_line_close};
 pub use crate::models::{JobRow, JobsError};
 pub use crate::payment_wait::{
-    PAYMENT_RETURNED_KIND, entered_payment_pending_since, queue_payment_returned,
+    PAYMENT_RETURNED_KIND, entered_payment_pending_since, lock_payment_wait, queue_payment_returned,
 };
 pub use crate::purge_events::{
     PURGE_DUE_KIND, PURGE_STAGES, SWEEP_KIND, SWEEP_PAGE, enqueue_purge, final_jobs_page,

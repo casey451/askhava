@@ -262,7 +262,8 @@ async fn answer_zip_with<S: Sink>(
     }
 }
 
-/// Stores the property under the homeowner lock, in one transaction.
+/// INT-049, PRIV-028: store the property and link only its ID to this request under the
+/// homeowner lock. A prior request's ZIP can arrive while this one waits for verification.
 async fn store(
     db: &mut PgConnection,
     (msg, conversation): (&TextIn<'_>, Uuid),
@@ -274,7 +275,10 @@ async fn store(
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     models::lock_homeowner(&mut tx, homeowner).await?;
     let ids = (homeowner, msg.contact);
-    models::insert_property(&mut tx, ids, (town, zip), msg.received_at).await?;
+    let at = msg.received_at;
+    let property = models::insert_property(&mut tx, ids, (town, zip), at).await?;
+    let id = property.simple().to_string();
+    models::insert_plain(&mut tx, conversation, ("zip_property", &id), at).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)
 }
 

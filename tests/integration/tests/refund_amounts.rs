@@ -18,10 +18,10 @@ use askhava_jobs::api::{JobStatus, current, move_to};
 use askhava_messaging::api::Language;
 use askhava_ops::api::Actor;
 use askhava_payments::api::{
-    CallRecord, Contact, EmailCheck, MoneyEventError, REFUND_MISMATCH_ALERT,
+    CallRecord, Contact, EmailCheck, MoneyEventError, REFUND_CHECK_KIND, REFUND_MISMATCH_ALERT,
     REFUND_UNCONFIRMED_ALERT, Refund, RefundAmount, RefundDecision, RefundOutcome, RefundReason,
     RefundTrigger, StripeRefund, UnreachableFacts, refund_failed, refund_in_full, refund_succeeded,
-    request_refund,
+    request_refund, run_refund_retry,
 };
 use askhava_picks::api::{AtNinetySix, PicksError, ReleasedPick, call_record, decide_at_96_hours};
 use jiff::civil::date;
@@ -30,6 +30,7 @@ use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
+use tokio::sync::Notify;
 
 const BUSINESS: Uuid = Uuid::from_u128(0xb333_0001);
 const HOMEOWNER: Uuid = Uuid::from_u128(0xc333_0001);
@@ -45,13 +46,22 @@ const FULL: (Option<i64>, Option<&str>) = (Some(7500), Some("usd"));
 struct FakeStripe {
     sent: Mutex<VecDeque<StripeRefund>>,
     reads: Mutex<VecDeque<Result<StripeRefund, AdapterError>>>,
+    delay: Option<(Notify, Notify)>,
 }
 
 impl FakeStripe {
+    fn delayed(reply: StripeRefund) -> Self {
+        Self {
+            delay: Some((Notify::new(), Notify::new())),
+            ..Self::new(&[reply], vec![])
+        }
+    }
+
     fn new(sent: &[StripeRefund], reads: Vec<Result<StripeRefund, AdapterError>>) -> Self {
         Self {
             sent: Mutex::new(sent.iter().cloned().collect()),
             reads: Mutex::new(reads.into()),
+            delay: None,
         }
     }
 }
@@ -74,6 +84,10 @@ impl PaymentsAdapter for FakeStripe {
         panic!("the typed refund is used")
     }
     async fn send_refund(&self, _: &IdempotencyKey, _: &str) -> Result<StripeRefund, AdapterError> {
+        if let Some((started, release)) = &self.delay {
+            started.notify_one();
+            release.notified().await;
+        }
         let next = self.sent.lock().expect("lock").pop_front();
         next.ok_or(AdapterError::Vendor {
             status: 400,
@@ -370,6 +384,98 @@ async fn td_fee_59_eur_records_the_charge_and_sends_no_notice(pool: PgPool) {
     assert_eq!(refund_in_full(&pool, &stripe, case.pick).await, Ok(false));
 }
 
+async fn polls(pool: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind = $1")
+        .bind(REFUND_CHECK_KIND)
+        .fetch_one(pool)
+        .await
+        .expect("refund checks")
+}
+
+/// D-5255, L-0748: hold try one's reply until the hourly retry has booked a full refund.
+/// Neither a late pending answer nor a stale partial success can alter that decision.
+async fn late_reply(pool: PgPool, status: &str) {
+    let intent = "pi_FakeLate";
+    let case = seeded(&pool, intent).await;
+    let late = refund(("re_FakeOld", intent), status, (Some(2500), Some("usd")));
+    let first = FakeStripe::delayed(late);
+    let (started, release) = first.delay.as_ref().expect("delayed reply");
+    let retry = FakeStripe::new(&[ok(("re_FakeNew", intent), FULL)], vec![]);
+    let payload = serde_json::json!({"pick": case.pick, "try": 1});
+    let finish_retry = async {
+        started.notified().await;
+        run_refund_retry(&pool, &retry, &secret(), &payload, az(9, 10))
+            .await
+            .expect("retry");
+        release.notify_one();
+    };
+    let both = async { tokio::join!(requested(&pool, &first, case.pick), finish_retry) };
+    let (result, ()) = tokio::time::timeout(std::time::Duration::from_secs(30), both)
+        .await
+        .expect("refund replies");
+    assert_eq!(result, RefundOutcome::Unchanged);
+    let row: (String, i32, String) = sqlx::query_as(
+        "SELECT status, tries, stripe_refund_id FROM payments.refund WHERE pick_id = $1",
+    )
+    .bind(case.pick)
+    .fetch_one(&pool)
+    .await
+    .expect("refund");
+    assert_eq!(row, ("succeeded".into(), 2, "re_FakeNew".into()));
+    assert_eq!(polls(&pool).await, 0);
+    assert_eq!(booked(&pool, "refund", case.job).await, [7500]);
+    assert_eq!(alerts(&pool, REFUND_MISMATCH_ALERT, case.pick).await, 0);
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn late_pending_preserves_retry(pool: PgPool) {
+    late_reply(pool, "pending").await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn late_requires_action_preserves_retry(pool: PgPool) {
+    late_reply(pool, "requires_action").await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn late_success_preserves_retry(pool: PgPool) {
+    late_reply(pool, "succeeded").await;
+}
+
+/// L-0748: the status is still sending when try one answers, but try two owns the row.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn late_pending_cannot_take_over_a_sending_retry(pool: PgPool) {
+    let intent = "pi_FakeSending";
+    let case = seeded(&pool, intent).await;
+    let first = FakeStripe::delayed(refund(("re_FakeOld", intent), "pending", FULL));
+    let second = FakeStripe::delayed(ok(("re_FakeNew", intent), FULL));
+    let (started, release) = first.delay.as_ref().expect("first");
+    let (retrying, finish) = second.delay.as_ref().expect("second");
+    let old = async {
+        let result = requested(&pool, &first, case.pick).await;
+        assert_eq!(result, RefundOutcome::Unchanged);
+        assert_eq!(polls(&pool).await, 0);
+        finish.notify_one();
+    };
+    let retry = async {
+        started.notified().await;
+        let payload = serde_json::json!({"pick": case.pick, "try": 1});
+        run_refund_retry(&pool, &second, &secret(), &payload, az(9, 10))
+            .await
+            .expect("retry");
+    };
+    let after_claim = async {
+        retrying.notified().await;
+        release.notify_one();
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        tokio::join!(old, retry, after_claim)
+    })
+    .await
+    .expect("refund replies");
+    assert_eq!(booked(&pool, "refund", case.job).await, [7500]);
+}
+
 /// TD-FEE-59, D-3018: the webhook's `succeeded` for $25 of $75, delivered twice, books $25 once
 /// with one mismatch alert, as the request path does; a later `refund.failed` reverses the $25.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
@@ -381,6 +487,7 @@ async fn td_fee_59_the_same_event_twice_records_once(pool: PgPool) {
         requested(&pool, &stripe, case.pick).await,
         RefundOutcome::Failed
     );
+    assert_eq!(polls(&pool).await, 1);
     let read = ok(ids, (Some(2500), Some("usd")));
     let read = Refund::checked(read, None).expect("refund");
     let other = Refund {
