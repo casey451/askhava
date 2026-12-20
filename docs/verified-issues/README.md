@@ -8,17 +8,17 @@ This folder is reserved for documentation only. No application code or tests are
 | --- | ---: | ---: | ---: | ---: | ---: |
 | VALID | 3 | 119 | 406 | 14 | 542 |
 | ALREADY_FIXED | 11 | 64 | 45 | 1 | 121 |
-| NOT_A_BUG | 1 | 81 | 1209 | 82 | 1373 |
+| NOT_A_BUG | 1 | 81 | 1210 | 90 | 1382 |
 | DUPLICATE | 3 | 66 | 348 | 2 | 419 |
-| UNSURE | 2 | 136 | 332 | 25 | 495 |
+| UNSURE | 2 | 136 | 331 | 17 | 486 |
 
-- Last L-ID checked: L-1410
-- Checkpoint (UTC): 2026-12-20T01:02:37Z
+- Last L-ID checked: L-2622
+- Checkpoint (UTC): 2026-12-20T01:02:54Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
 ## Second pass progress
 
-746 of 774 original UNSURE findings reassessed. The [original log](https://github.com/casey451/askhava/blob/cc3ae04677c1c948f530adae32799a9c8b735acf/docs/verified-issues/log.csv) preserves first-pass verdicts. The current log keeps one row per finding. Earlier reports remain available beneath each new assessment. Security conclusions rely on documented controls and recorded changes, without independent security testing.
+774 of 774 original UNSURE findings reassessed. The [original log](https://github.com/casey451/askhava/blob/cc3ae04677c1c948f530adae32799a9c8b735acf/docs/verified-issues/log.csv) preserves first-pass verdicts. The current log keeps one row per finding. Earlier reports remain available beneath each new assessment. Security conclusions rely on documented controls and recorded changes, without independent security testing.
 
 ## Queue reconciliation
 
@@ -164,7 +164,7 @@ Start with VALID reports for proposed fixes and regression objectives. These inc
 
 [L-2867](medium/L-2867.md) · [L-2913](medium/L-2913.md) · [L-2917](medium/L-2917.md) · [L-2922](medium/L-2922.md)
 
-### UNSURE · low (332)
+### UNSURE · low (331)
 
 [L-0013](low/L-0013.md) · [L-0015](low/L-0015.md) · [L-0017](low/L-0017.md) · [L-0028](low/L-0028.md) · [L-0029](low/L-0029.md) · [L-0033](low/L-0033.md) · [L-0050](low/L-0050.md) · [L-0055](low/L-0055.md) · [L-0078](low/L-0078.md) · [L-0099](low/L-0099.md) · [L-0102](low/L-0102.md) · [L-0104](low/L-0104.md)
 
@@ -206,29 +206,33 @@ Start with VALID reports for proposed fixes and regression objectives. These inc
 
 [L-2193](low/L-2193.md) · [L-2211](low/L-2211.md) · [L-2212](low/L-2212.md) · [L-2251](low/L-2251.md) · [L-2274](low/L-2274.md) · [L-2275](low/L-2275.md) · [L-2281](low/L-2281.md) · [L-2289](low/L-2289.md) · [L-2298](low/L-2298.md) · [L-2312](low/L-2312.md) · [L-2320](low/L-2320.md) · [L-2323](low/L-2323.md)
 
-[L-2325](low/L-2325.md) · [L-2327](low/L-2327.md) · [L-2334](low/L-2334.md) · [L-2342](low/L-2342.md) · [L-2347](low/L-2347.md) · [L-2368](low/L-2368.md) · [L-2382](low/L-2382.md) · [L-2390](low/L-2390.md) · [L-2394](low/L-2394.md) · [L-2395](low/L-2395.md) · [L-2396](low/L-2396.md) · [L-2397](low/L-2397.md)
+[L-2325](low/L-2325.md) · [L-2327](low/L-2327.md) · [L-2334](low/L-2334.md) · [L-2342](low/L-2342.md) · [L-2368](low/L-2368.md) · [L-2382](low/L-2382.md) · [L-2390](low/L-2390.md) · [L-2394](low/L-2394.md) · [L-2395](low/L-2395.md) · [L-2396](low/L-2396.md) · [L-2397](low/L-2397.md) · [L-2399](low/L-2399.md)
 
-[L-2399](low/L-2399.md) · [L-2403](low/L-2403.md) · [L-2407](low/L-2407.md) · [L-2408](low/L-2408.md) · [L-2419](low/L-2419.md) · [L-2451](low/L-2451.md) · [L-2452](low/L-2452.md) · [L-2463](low/L-2463.md) · [L-2467](low/L-2467.md) · [L-2503](low/L-2503.md) · [L-2508](low/L-2508.md) · [L-2516](low/L-2516.md)
+[L-2403](low/L-2403.md) · [L-2407](low/L-2407.md) · [L-2408](low/L-2408.md) · [L-2419](low/L-2419.md) · [L-2451](low/L-2451.md) · [L-2452](low/L-2452.md) · [L-2463](low/L-2463.md) · [L-2467](low/L-2467.md) · [L-2503](low/L-2503.md) · [L-2508](low/L-2508.md) · [L-2516](low/L-2516.md) · [L-2517](low/L-2517.md)
 
-[L-2517](low/L-2517.md) · [L-2522](low/L-2522.md) · [L-2534](low/L-2534.md) · [L-2538](low/L-2538.md) · [L-2539](low/L-2539.md) · [L-2549](low/L-2549.md) · [L-2554](low/L-2554.md) · [L-2556](low/L-2556.md) · [L-2561](low/L-2561.md) · [L-2562](low/L-2562.md) · [L-2582](low/L-2582.md) · [L-2583](low/L-2583.md)
+[L-2522](low/L-2522.md) · [L-2534](low/L-2534.md) · [L-2538](low/L-2538.md) · [L-2539](low/L-2539.md) · [L-2549](low/L-2549.md) · [L-2554](low/L-2554.md) · [L-2556](low/L-2556.md) · [L-2561](low/L-2561.md) · [L-2562](low/L-2562.md) · [L-2582](low/L-2582.md) · [L-2583](low/L-2583.md) · [L-2592](low/L-2592.md)
 
-[L-2592](low/L-2592.md) · [L-2594](low/L-2594.md) · [L-2613](low/L-2613.md) · [L-2614](low/L-2614.md) · [L-2619](low/L-2619.md) · [L-2621](low/L-2621.md) · [L-2633](low/L-2633.md) · [L-2634](low/L-2634.md) · [L-2635](low/L-2635.md) · [L-2636](low/L-2636.md) · [L-2637](low/L-2637.md) · [L-2638](low/L-2638.md)
+[L-2594](low/L-2594.md) · [L-2613](low/L-2613.md) · [L-2614](low/L-2614.md) · [L-2619](low/L-2619.md) · [L-2621](low/L-2621.md) · [L-2633](low/L-2633.md) · [L-2634](low/L-2634.md) · [L-2635](low/L-2635.md) · [L-2636](low/L-2636.md) · [L-2637](low/L-2637.md) · [L-2638](low/L-2638.md) · [L-2645](low/L-2645.md)
 
-[L-2645](low/L-2645.md) · [L-2648](low/L-2648.md) · [L-2650](low/L-2650.md) · [L-2651](low/L-2651.md) · [L-2652](low/L-2652.md) · [L-2665](low/L-2665.md) · [L-2670](low/L-2670.md) · [L-2674](low/L-2674.md) · [L-2676](low/L-2676.md) · [L-2678](low/L-2678.md) · [L-2679](low/L-2679.md) · [L-2685](low/L-2685.md)
+[L-2648](low/L-2648.md) · [L-2650](low/L-2650.md) · [L-2651](low/L-2651.md) · [L-2652](low/L-2652.md) · [L-2665](low/L-2665.md) · [L-2670](low/L-2670.md) · [L-2674](low/L-2674.md) · [L-2676](low/L-2676.md) · [L-2678](low/L-2678.md) · [L-2679](low/L-2679.md) · [L-2685](low/L-2685.md) · [L-2697](low/L-2697.md)
 
-[L-2697](low/L-2697.md) · [L-2700](low/L-2700.md) · [L-2701](low/L-2701.md) · [L-2702](low/L-2702.md) · [L-2703](low/L-2703.md) · [L-2704](low/L-2704.md) · [L-2705](low/L-2705.md) · [L-2707](low/L-2707.md) · [L-2709](low/L-2709.md) · [L-2737](low/L-2737.md) · [L-2739](low/L-2739.md) · [L-2741](low/L-2741.md)
+[L-2700](low/L-2700.md) · [L-2701](low/L-2701.md) · [L-2702](low/L-2702.md) · [L-2703](low/L-2703.md) · [L-2704](low/L-2704.md) · [L-2705](low/L-2705.md) · [L-2707](low/L-2707.md) · [L-2709](low/L-2709.md) · [L-2737](low/L-2737.md) · [L-2739](low/L-2739.md) · [L-2741](low/L-2741.md) · [L-2745](low/L-2745.md)
 
-[L-2745](low/L-2745.md) · [L-2756](low/L-2756.md) · [L-2758](low/L-2758.md) · [L-2767](low/L-2767.md) · [L-2772](low/L-2772.md) · [L-2784](low/L-2784.md) · [L-2785](low/L-2785.md) · [L-2787](low/L-2787.md) · [L-2788](low/L-2788.md) · [L-2805](low/L-2805.md) · [L-2810](low/L-2810.md) · [L-2812](low/L-2812.md)
+[L-2756](low/L-2756.md) · [L-2758](low/L-2758.md) · [L-2767](low/L-2767.md) · [L-2772](low/L-2772.md) · [L-2784](low/L-2784.md) · [L-2785](low/L-2785.md) · [L-2787](low/L-2787.md) · [L-2788](low/L-2788.md) · [L-2805](low/L-2805.md) · [L-2810](low/L-2810.md) · [L-2812](low/L-2812.md) · [L-2815](low/L-2815.md)
 
-[L-2815](low/L-2815.md) · [L-2817](low/L-2817.md) · [L-2834](low/L-2834.md) · [L-2871](low/L-2871.md) · [L-2885](low/L-2885.md) · [L-2928](low/L-2928.md) · [L-2937](low/L-2937.md) · [L-2938](low/L-2938.md)
+[L-2817](low/L-2817.md) · [L-2834](low/L-2834.md) · [L-2871](low/L-2871.md) · [L-2885](low/L-2885.md) · [L-2928](low/L-2928.md) · [L-2937](low/L-2937.md) · [L-2938](low/L-2938.md)
 
-### UNSURE · info (25)
+### UNSURE · info (17)
 
-[L-0040](info/L-0040.md) · [L-0075](info/L-0075.md) · [L-0076](info/L-0076.md) · [L-0123](info/L-0123.md) · [L-0169](info/L-0169.md) · [L-0221](info/L-0221.md) · [L-0231](info/L-0231.md) · [L-0240](info/L-0240.md) · [L-0242](info/L-0242.md) · [L-0462](info/L-0462.md) · [L-0580](info/L-0580.md) · [L-0614](info/L-0614.md)
+[L-0040](info/L-0040.md) · [L-0075](info/L-0075.md) · [L-0076](info/L-0076.md) · [L-0123](info/L-0123.md) · [L-0169](info/L-0169.md) · [L-0221](info/L-0221.md) · [L-0231](info/L-0231.md) · [L-0242](info/L-0242.md) · [L-0462](info/L-0462.md) · [L-0695](info/L-0695.md) · [L-1409](info/L-1409.md) · [L-1450](info/L-1450.md)
 
-[L-0695](info/L-0695.md) · [L-1188](info/L-1188.md) · [L-1296](info/L-1296.md) · [L-1409](info/L-1409.md) · [L-1450](info/L-1450.md) · [L-1531](info/L-1531.md) · [L-1533](info/L-1533.md) · [L-1537](info/L-1537.md) · [L-2151](info/L-2151.md) · [L-2329](info/L-2329.md) · [L-2376](info/L-2376.md) · [L-2393](info/L-2393.md)
+[L-1531](info/L-1531.md) · [L-1537](info/L-1537.md) · [L-2329](info/L-2329.md) · [L-2393](info/L-2393.md) · [L-2622](info/L-2622.md)
 
-[L-2622](info/L-2622.md)
+## Reassessment through L-2622 · 2026-12-20T01:02:54Z
+
+28 checked at 96a52a5b760a1a9e1c0393aad98321a47f13a1bd. 0 VALID, 9 NOT_A_BUG, 0 ALREADY_FIXED, 0 DUPLICATE, 19 UNSURE.
+
+[L-2347](low/L-2347.md) · [L-2396](low/L-2396.md) · [L-2871](low/L-2871.md) · [L-0462](info/L-0462.md) · [L-0614](info/L-0614.md) · [L-0695](info/L-0695.md) · [L-1296](info/L-1296.md) · [L-1450](info/L-1450.md) · [L-0075](info/L-0075.md) · [L-0076](info/L-0076.md) · [L-0169](info/L-0169.md) · [L-0240](info/L-0240.md) · [L-0242](info/L-0242.md) · [L-1409](info/L-1409.md) · [L-0040](info/L-0040.md) · [L-0123](info/L-0123.md) · [L-2393](info/L-2393.md) · [L-0221](info/L-0221.md) · [L-1531](info/L-1531.md) · [L-1537](info/L-1537.md) · [L-2329](info/L-2329.md) · [L-0231](info/L-0231.md) · [L-0580](info/L-0580.md) · [L-1188](info/L-1188.md) · [L-1533](info/L-1533.md) · [L-2151](info/L-2151.md) · [L-2376](info/L-2376.md) · [L-2622](info/L-2622.md)
 
 ## Reassessment through L-1410 · 2026-12-20T01:02:37Z
 
