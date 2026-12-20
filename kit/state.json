@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T1020",
+ "current": "T299",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -44295,12 +44295,12 @@
     "T977",
     "T1022"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 8,
    "slug": "ai-intake-wiring",
    "type": "build",
    "stage": "6",
-   "attempt_started_at": "2026-12-19T19:32:16Z",
+   "attempt_started_at": "2026-12-20T03:15:41Z",
    "lane": "1",
    "decision_ids": [
     7272,
@@ -44309,38 +44309,7 @@
     7275,
     7276
    ],
-   "progress": [
-    {
-     "at": "2026-12-19T20:47:33Z",
-     "attempt": 8,
-     "note": "T299 review: fix verified by reading; running a mutation check on the new Spanish test"
-    },
-    {
-     "at": "2026-12-19T21:11:39Z",
-     "attempt": 8,
-     "note": "hand-in; done: reviewed head approved; next: --after smoke pending; tests: ai_wiring 18/18; turns: 10"
-    },
-    {
-     "at": "2026-12-19T21:36:59Z",
-     "attempt": 8,
-     "note": "hand-in; done: head approved; next: --after smoke still running; tests: ai_wiring 18/18; turns: 12"
-    },
-    {
-     "at": "2026-12-19T21:56:16Z",
-     "attempt": 8,
-     "note": "fix round 7; done: ai_turn read_trade no ok-flatten, committed 771e3b70c0; next: prehandin --ally; tests: fmt/clippy ok, intake ok, read_errors_not_absence 2/2, ai_wiring 18/18, prehandin green; turns"
-    },
-    {
-     "at": "2026-12-19T22:15:30Z",
-     "attempt": 8,
-     "note": "hand-in; done: fix head 771e3b70c0 approved; next: --after smoke pending; tests: ai_wiring 18/18; turns: 16"
-    },
-    {
-     "at": "2026-12-19T22:40:45Z",
-     "attempt": 8,
-     "note": "hand-in; done: head 771e3b70c0 approved; next: --after smoke pending; tests: ai_wiring 18/18; turns: 18"
-    }
-   ],
+   "progress": [],
    "stale_leases": [
     {
      "task": "T299",
@@ -171942,7 +171911,7 @@
    "cache_read_input_tokens": 649252,
    "output_tokens": 8795
   },
-  "source": "session_reading 2026-12-20T02:14:01Z (week)",
+  "source": "session_reading 2026-12-20T02:36:16Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -183005,8 +182974,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T299": {
-    "estimated_bytes": 527189,
-    "estimated_tokens": 1531113,
+    "estimated_bytes": 528660,
+    "estimated_tokens": 1535386,
     "usage_counting": "message_id",
     "input_tokens": 1449,
     "cache_creation_input_tokens": 1738667,
@@ -183261,7 +183230,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T03:12:02Z",
+ "updated_at": "2026-12-20T03:16:02Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -183360,16 +183329,8 @@
   ]
  },
  "runner_sha": "5a5af017fa6b9db0a524eed0c0d9e9356651bddb",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "5e3c659bd6845164de81567deaabb322d1728bfa",
-   "ok": true,
-   "at": "2026-12-16T07:31:50Z",
-   "why": "start routine (ancestry reuse of c87719117c31, 2026-12-16T06:34:22Z)",
-   "reused": "2026-12-16T06:34:22Z",
-   "base": "c87719117c31ea85d4aa801d4a6ef3760afe2cc1"
-  },
   {
    "sha": "5e3c659bd6845164de81567deaabb322d1728bfa",
    "ok": true,
@@ -183514,24 +183475,32 @@
    "at": "2026-12-20T02:15:16Z",
    "why": "start routine (background)",
    "seconds": 2480
+  },
+  {
+   "sha": "5a5af017fa6b9db0a524eed0c0d9e9356651bddb",
+   "ok": true,
+   "at": "2026-12-20T03:15:41Z",
+   "why": "start routine (ancestry reuse of 771ce5946537, 2026-12-20T02:15:16Z)",
+   "reused": "2026-12-20T02:15:16Z",
+   "base": "771ce5946537d953b701625d9695b9ac05b1d8b3"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T1020 estimated 902k tokens (calibrated); week has 66.0M left (no five-hour budget, D-3056) (session_reading 2026-12-20T02:14:01Z (week)); claimed",
-  "at": "2026-12-20T02:15:16Z",
+  "last": "T299 estimated 1.5M tokens (calibrated); week has 62.0M left (no five-hour budget, D-3056) (session_reading 2026-12-20T02:36:16Z (week)); claimed",
+  "at": "2026-12-20T03:15:41Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 128000000,
+    "used": 132000000,
     "budget": 194000000,
-    "left": 66000000,
+    "left": 62000000,
     "resets_at": "2026-12-24T17:00:00Z"
    }
   },
-  "remaining_estimate": 400910135,
-  "projected_finish": "2027-01-03T13:26:04Z"
+  "remaining_estimate": 399021241,
+  "projected_finish": "2027-01-03T12:48:20Z"
  },
  "main_red_history": [
   {

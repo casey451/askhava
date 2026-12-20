@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-20T03:12:02Z by runner 5a5af017fa6b (manual).
+Updated 2026-12-20T03:16:02Z by runner 5a5af017fa6b (actions).
 
-**Idle since 03:02Z; 898 of 1003 done; week 66% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Building: T299 in progress since 03:15Z; 898 of 1003 done; week 66% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 898 of 1003 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 03:02Z (no task in progress)
-- **Week:** 66% used, 66.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:10Z, 1 min before this update
+- **Lane:** lane 1: T299 claimed 03:15Z, lease until 06:15Z
+- **Week:** 66% used, 62.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
+- **Last run:** 03:12Z, 3 min before this update
 - **Keeper:** last ran 02:37Z, next wake 08:17Z
 
 ## Needs attention
@@ -35,36 +35,36 @@ T1020 needs git write methods push_task_branch and delete_ready on HermesGit (ru
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 447 of 736 (60.7%) · partial 284 · unstarted 5
+**Requirements verified:** 493 of 736 (67.0%) · partial 238 · unstarted 5
 **Tasks merged (throughput only):** 898 of 1003
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
+| accessibility | 32 | 3 | 0 | 35 |
 | ai | 15 | 13 | 1 | 29 |
-| businesses | 38 | 19 | 1 | 58 |
-| calls | 18 | 7 | 0 | 25 |
-| consent | 24 | 11 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 11 | 33 | 0 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
-| licensing | 24 | 24 | 0 | 48 |
-| lifecycle | 26 | 2 | 0 | 28 |
-| messaging | 25 | 20 | 0 | 45 |
-| ops-recovery | 31 | 22 | 1 | 54 |
-| privacy | 8 | 23 | 0 | 31 |
+| businesses | 41 | 16 | 1 | 58 |
+| calls | 19 | 6 | 0 | 25 |
+| consent | 28 | 7 | 0 | 35 |
+| fees | 23 | 29 | 0 | 52 |
+| intake | 23 | 21 | 0 | 44 |
+| job-cards | 17 | 7 | 0 | 24 |
+| licensing | 25 | 23 | 0 | 48 |
+| lifecycle | 27 | 1 | 0 | 28 |
+| messaging | 32 | 13 | 0 | 45 |
+| ops-recovery | 32 | 21 | 1 | 54 |
+| privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 28 | 28 | 0 | 56 |
+| quotes-pick | 32 | 24 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 29 | 2 | 55 |
+| security | 27 | 26 | 2 | 55 |
 | terms | 35 | 0 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 29 | 3 | 0 | 32 |
+| website | 30 | 0 | 0 | 30 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-20T02:14:01Z (week)): week: 128.0M used, 66.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-03T13:26:04Z.
+- Pacing (session_reading 2026-12-20T02:36:16Z (week)): week: 132.0M used, 62.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-03T12:48:20Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -79,7 +79,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T299 (lease until 2026-12-20T06:15:41Z)
 
 ## Last usage reading
 - {"task": "T1020", "at": "2026-12-20T02:18:58Z", "input_tokens": 39, "cache_creation_input_tokens": 74787, "cache_read_input_tokens": 649252, "output_tokens": 8795}
