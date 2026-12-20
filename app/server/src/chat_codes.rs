@@ -31,13 +31,14 @@ use askhava_adapters::api::{
     twilio_clients,
 };
 use askhava_businesses::api::{homeowner_texting_number, public_names};
-use askhava_core::api::{Clock, IdSecret, Settings, SystemClock};
+use askhava_core::api::{Clock, Environment, IdSecret, Settings, SystemClock};
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{
-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, PagePhotoAction,
-    PagePhotoPost, PageReply, PageUpload, RawReply, TextIn, WebTurn, chat_contact,
-    chat_raw_message, check_code, check_code_replay, hides_as_address, list_ask, lock_chat_page,
-    name_address_open, open_request_jobs, send_code_pooled, web_dispatch_rendered_with_number,
+    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff, IntakeError,
+    PagePhotoAction, PagePhotoPost, PageReply, PageRetry, PageUpload, RawReply, SharedAi, TextIn,
+    WebTurn, apply_page, chat_contact, chat_raw_message, check_code, check_code_replay,
+    hides_as_address, list_ask, lock_chat_page, name_address_open, open_request_jobs,
+    page_handing_off, page_retry, read_page, send_code_pooled, web_dispatch_rendered_with_number,
     web_dispatch_with_secret, web_photo_turn,
 };
 use askhava_messaging::api::{SendingNumber, detect_opt_out};
@@ -129,6 +130,11 @@ pub struct ChatParts {
     texting: Texting,
     /// D-6925: the clock the chat stamps its turns on; system time unless [`Self::with_clock`].
     clock: Arc<dyn Clock>,
+    /// T1000, D-2065: the process's one AI client ([`Self::with_ai`]); `None` runs every page
+    /// turn on the AI-off path as before.
+    ai: Option<SharedAi>,
+    /// AI-008: the environment the AI switch is read in ([`Self::with_environment`]).
+    environment: Environment,
 }
 
 impl ChatParts {
@@ -141,6 +147,26 @@ impl ChatParts {
     #[must_use]
     pub(crate) fn with_clock(self, clock: Arc<dyn Clock>) -> Self {
         Self { clock, ..self }
+    }
+
+    /// AI-021, AI-029, D-2065 (T1000): these parts with the web process's one AI client, built
+    /// once at start-up (`crate::ai_client::ai_from_settings`) and shared by reference; the
+    /// verified page turn then hands its reading step off to it.
+    #[must_use]
+    pub fn with_ai(self, ai: SharedAi) -> Self {
+        Self {
+            ai: Some(ai),
+            ..self
+        }
+    }
+
+    /// AI-008 (T1000): these parts reading the AI switch in `environment` (the router's).
+    #[must_use]
+    pub(crate) fn with_environment(self, environment: Environment) -> Self {
+        Self {
+            environment,
+            ..self
+        }
     }
 }
 
@@ -160,6 +186,8 @@ pub fn with_live_texting(
         photos: None,
         texting: (None, None),
         clock: Arc::new(SystemClock),
+        ai: None,
+        environment: Environment::Dev,
     });
     if let Some(code) = &mut parts.code {
         code.texting = texting.clone();
@@ -273,55 +301,63 @@ impl ChatKeys for ChatParts {
     }
 
     /// INT-041, CON-025: authorize before the vault scrub, then render inside the request lock.
+    /// AI-029, AI-021, AI-028, AI-008, INT-021 (T1000, D-7271, D-7308): with the process's AI
+    /// client the step that reads the request is handed off: this phase commits and releases its
+    /// connection, the reading is awaited with none held, then [`Self::applied_page`] re-locks the
+    /// page and applies it, and the page shows both phases' replies. A retried `POST` whose
+    /// hand-off waits re-renders the committed page with no call, apply or step.
     async fn rendered_turn(
         &self,
-        db: &mut PgConnection,
+        pool: &PgPool,
         key: &SecretString,
         (id, raw): (Uuid, &SecretString),
         intake: IntakeSettings,
-        render: impl FnOnce(&str, &WebTurn) -> Result<String, IntakeError> + Send,
+        mut render: impl FnMut(&str, &WebTurn) -> Result<String, IntakeError> + Send,
     ) -> Result<Option<String>, ChatError> {
         if detect_opt_out(raw.expose_secret()).is_some() {
             return Ok(None);
         }
-        let number = self.live_number(db).await?;
+        let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+        let number = self.live_number(&mut db).await?;
         let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-        let (session, request, contact) = match lock_chat_page(&mut tx, key).await {
-            Ok(Some(ids)) => ids,
-            Ok(None) => return Ok(None),
-            Err(error) => return Err(error),
+        let Some((session, request, contact)) = lock_chat_page(&mut tx, key).await? else {
+            return Ok(None);
         };
         let vault = self.vault()?;
         let read = read_bound(&mut tx, vault, contact, raw).await?;
         if !read.go_on || read.words.trim().is_empty() {
             return Err(ChatError::Vault);
         }
-        let now = self.clock.now();
-        let msg = TextIn {
-            inbox_id: id,
-            contact,
-            inbound: Inbound {
-                words: &read.words,
-                opt_out: false,
-                help: false,
-                emergency: false,
-                ai_spanish: None,
-            },
-            received_at: now,
-        };
+        let retry = page_retry(&mut tx, request, id).await?;
+        if retry == PageRetry::Waiting {
+            return Ok(Some(render(&read.words, &committed(request))?));
+        }
+        let msg = page_message(id, contact, &read.words, self.clock.now());
         let input = (&msg, RawReply { raw, vault }, &self.secret);
         let render_page = |page: &WebTurn| Ok((render(&read.words, page)?, self.clock.now()));
-        let (_, html) = web_dispatch_rendered_with_number(
+        let turn = web_dispatch_rendered_with_number(
             &mut tx,
             (session, request),
             input,
             intake,
             number.as_deref(),
             render_page,
-        )
-        .await?;
+        );
+        let ai = self.ai.as_ref().filter(|_| retry == PageRetry::New);
+        let (done, hand) = match ai {
+            Some(_) => page_handing_off(turn).await,
+            None => (turn.await, None),
+        };
+        let (mut page, html) = done?;
         tx.commit().await.map_err(|_| IntakeError::Database)?;
-        Ok(Some(html))
+        drop(db);
+        let (Some(ai), Some(hand)) = (ai, hand) else {
+            return Ok(Some(html));
+        };
+        let trade = self.reading(pool, ai, session, &hand).await;
+        let applied = self.applied_page(pool, key, (session, &hand, trade), intake);
+        page.replies.extend(applied.await?.unwrap_or_default());
+        Ok(Some(render(&read.words, &page)?))
     }
 
     async fn turn(
@@ -336,6 +372,75 @@ impl ChatKeys for ChatParts {
         let raw = RawReply { raw, vault };
         let said = (msg, (raw, names.as_slice()));
         chat_raw_message(db, (&self.secret, key), said, intake).await
+    }
+}
+
+impl ChatParts {
+    /// AI-004, AI-021, AI-028, AI-029, AI-023 (T1000): T1006's page reading of `hand`, awaited
+    /// with no connection held (`read_page` takes its own short ones); `None`, the fixed bank
+    /// question (INT-021), when it comes back stale, refused or failed.
+    async fn reading(
+        &self,
+        pool: &PgPool,
+        ai: &SharedAi,
+        session: Uuid,
+        hand: &HandOff,
+    ) -> Option<String> {
+        read_page(pool, (&**ai, self.environment), session, hand)
+            .await
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "web-chat AI reading failed");
+                None
+            })
+    }
+
+    /// INT-005, INT-038, CON-009, AI-029 (T1000, D-7308): the second phase on a new connection:
+    /// `lock_chat_page` re-checks the age stop, the session and the texting handoff, then
+    /// T1006's `apply_page` claims the marker once and re-checks the 911 hold and the opt-out.
+    /// `None` when nothing new shows; committed before the page renders, so a failed render
+    /// keeps the turn for the next load.
+    async fn applied_page(
+        &self,
+        pool: &PgPool,
+        key: &SecretString,
+        (session, hand, trade): (Uuid, &HandOff, Option<String>),
+        intake: IntakeSettings,
+    ) -> Result<Option<Vec<PageReply>>, ChatError> {
+        let mut tx = pool.begin().await.map_err(|_| IntakeError::Database)?;
+        match lock_chat_page(&mut tx, key).await? {
+            Some((locked, _, _)) if locked == session => {}
+            _ => return Ok(None),
+        }
+        let replies = apply_page(&mut tx, (session, self.vault()?), hand, (trade, intake)).await?;
+        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        Ok(replies)
+    }
+}
+
+/// D-7308: the page a retried `POST` gets while its hand-off waits: her words and nothing new,
+/// as the committed first phase showed them (the handed-off step shows nothing).
+fn committed(conversation: Uuid) -> WebTurn {
+    WebTurn {
+        conversation,
+        replies: Vec::new(),
+        photo: None,
+    }
+}
+
+/// Her scrubbed page message `words` under message ID `id` from `contact` at `now`, with no
+/// keyword flags (the page reads them itself).
+fn page_message(id: Uuid, contact: Uuid, words: &str, now: Timestamp) -> TextIn<'_> {
+    TextIn {
+        inbox_id: id,
+        contact,
+        inbound: Inbound {
+            words,
+            opt_out: false,
+            help: false,
+            emergency: false,
+            ai_spanish: None,
+        },
+        received_at: now,
     }
 }
 
@@ -389,6 +494,8 @@ pub fn photo_fixture_parts(
         photos: Some(photos),
         texting: (None, None),
         clock: Arc::new(SystemClock),
+        ai: None,
+        environment: Environment::Dev,
     };
     chat_photo_fixture(pool, intake, scrubbed, keys)
 }
@@ -532,6 +639,8 @@ where
         photos,
         texting: (None, None),
         clock: Arc::new(SystemClock),
+        ai: None,
+        environment: Environment::Dev,
     }))
 }
 

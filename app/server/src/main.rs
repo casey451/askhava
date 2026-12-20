@@ -72,7 +72,7 @@ async fn main() -> io::Result<()> {
     let statics = askhava_server::static_files::StaticRoot::from_settings(&settings);
     let parts = business_parts(&settings, &pool, vault, (hooks, limit, statics).into())?;
     let watch = askhava_server::liveness::watch_web(pool.clone(), liveness_limit()?);
-    let ai = shared_ai(&settings, &pool).await?;
+    let (parts, ai) = shared_ai(&settings, &pool, parts).await?;
     let app = askhava_server::build_router_with_clock(pool, control.router(), parts, clock);
     let app = ai
         .into_iter()
@@ -88,13 +88,19 @@ async fn main() -> io::Result<()> {
     }
 }
 
-/// The one AI client of this process, built once and shared by the routes (T299, D-2065).
+/// The one AI client of this process, built once and shared by the routes (T299, D-2065), and
+/// `parts` with it given to the web chat's keys (T1000, AI-029).
 async fn shared_ai(
     settings: &askhava_core::api::Settings,
     pool: &sqlx::PgPool,
-) -> io::Result<Option<askhava_intake::api::SharedAi>> {
+    parts: askhava_server::RouterParts,
+) -> io::Result<(
+    askhava_server::RouterParts,
+    Option<askhava_intake::api::SharedAi>,
+)> {
     let pairs: Vec<(String, String)> = std::env::vars().collect();
-    askhava_server::ai_client::ai_from_settings(settings, pool, &pairs).await
+    let ai = askhava_server::ai_client::ai_from_settings(settings, pool, &pairs).await?;
+    Ok((parts.with_chat_ai(ai.clone()), ai))
 }
 
 /// The webhooks, voice hooks, pick code keys and Stripe hooks, the webhooks and Stripe hooks on

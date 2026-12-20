@@ -140,15 +140,15 @@ pub trait ChatKeys: Send + Sync + 'static {
         }
     }
 
-    /// INT-041, CON-025: render a verified turn before committing its card and notice effects.
-    /// `None` leaves pre-code, stale-close and STOP handling to the regular page path.
+    /// INT-041, CON-025, AI-029 (T1000): render a verified turn before committing its effects, on
+    /// connections from `pool` per phase (`render` once each). `None`: the regular page path.
     fn rendered_turn(
         &self,
-        _db: &mut PgConnection,
+        _pool: &PgPool,
         _key: &SecretString,
         _input: (Uuid, &SecretString),
         _settings: IntakeSettings,
-        _render: impl FnOnce(&str, &WebTurn) -> Result<String, IntakeError> + Send,
+        _render: impl FnMut(&str, &WebTurn) -> Result<String, IntakeError> + Send,
     ) -> impl Future<Output = Result<Option<String>, ChatError>> + Send {
         async { Ok(None) }
     }
@@ -853,7 +853,9 @@ impl<C: ChatKeys> Chat<C> {
     }
 
     /// INT-041: prepare the actual page before taking the request locks; return precisely the HTML
-    /// whose successful render allows the card/notice commit, not a second later render.
+    /// whose successful render allows the card/notice commit, not a second later render. AI-029
+    /// (T1000): no connection is held here while the keys' turn runs; it takes its own from the
+    /// pool, so an AI reading inside it never waits holding one.
     async fn try_rendered(&self, turn: &Turn, form: &Posted, id: Uuid) -> Option<Response> {
         let keys = self.keys.as_ref().filter(|keys| keys.has_codes())?;
         if matches!(form.step.as_str(), "number" | "code") || form.words.trim().is_empty() {
@@ -877,20 +879,18 @@ impl<C: ChatKeys> Chat<C> {
             Ok(page) => page,
             Err(_) => return Some(StatusCode::INTERNAL_SERVER_ERROR.into_response()),
         };
-        let mut db = match self.pool.acquire().await {
-            Ok(db) => db,
-            Err(_) => return Some(StatusCode::SERVICE_UNAVAILABLE.into_response()),
-        };
         let raw = SecretString::from(form.words.clone());
         let render = move |words: &str, web: &WebTurn| {
+            let base = page.turn.clone();
             page.turn.add(false, words);
             page.turn.show_page(web);
-            page.render().map_err(|_| IntakeError::Template)
+            let html = page.render().map_err(|_| IntakeError::Template);
+            page.turn = base;
+            html
         };
         let result = keys
-            .rendered_turn(&mut db, &turn.key(), (id, &raw), self.intake, render)
+            .rendered_turn(&self.pool, &turn.key(), (id, &raw), self.intake, render)
             .await;
-        drop(db);
         self.rendered_response(turn, form, result).await
     }
 
