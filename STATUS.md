@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-20T02:10:21Z by runner 4e91baf3388e (actions).
+Updated 2026-12-20T02:10:34Z by runner 4e91baf3388e (actions).
 
-**Building: T1022 in progress since 00:26Z; 897 of 1003 done; week 60% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 02:09Z; 897 of 1003 done; week 60% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 897 of 1003 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T1022 claimed 00:26Z, lease until 04:47Z
+- **Lane:** idle since 02:09Z (no task in progress)
 - **Week:** 60% used, 74.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
 - **Last run:** 02:10Z, 0 min before this update
 - **Keeper:** last ran 00:18Z, next wake 00:38Z
@@ -52,6 +52,7 @@ error: test failed, to rerun pass `-p askhava-integration --test browser_tamper`
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1022 | runner and tests (harness): a red smoke keeps every panic an | MERGE_PENDING | 1 | 102 min | 02:09Z |  |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | done | 3 | 64 min | 00:01Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 8 | 3 h 10 min | 22:42Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | BLOCKED | 2 | 9 min | 04:26Z |  |
@@ -107,7 +108,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T1022 (lease until 2026-12-20T04:47:43Z)
 
 ## Last usage reading
-- {"task": "T1021", "at": "2026-12-20T00:01:19Z", "cache_read_input_tokens": 3774122, "input_tokens": 107, "cache_creation_input_tokens": 172999, "output_tokens": 70467}
+- {"task": "T1022", "at": "2026-12-20T02:09:14Z", "cache_read_input_tokens": 3687051, "cache_creation_input_tokens": 198701, "output_tokens": 60587, "input_tokens": 167}
