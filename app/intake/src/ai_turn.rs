@@ -527,7 +527,8 @@ pub async fn apply_page(
 
 /// AI-029, AI-023, AI-028, AI-008, INT-021, INT-043 (D-2065): the AI turn of a handed-off text,
 /// run by the route after its transaction committed: the reading through `ai` (none: the AI-off
-/// path, no request made), then the step it leads to. Returns the texts queued.
+/// path, no request made), then the step it leads to. Returns the texts queued. A page hand-off
+/// (D-7308, D-7460) is refused: no call, nothing queued; its backstop purges the words.
 ///
 /// # Errors
 ///
@@ -539,6 +540,9 @@ pub async fn run_ai_turn(
     hand: HandOff,
     settings: Settings,
 ) -> Result<Vec<Queued>, IntakeError> {
+    if hand.session.is_some() {
+        return Ok(Vec::new());
+    }
     let trade = match ai {
         Some(ai) => read(pool, (ai, environment), &hand).await?,
         None => None,

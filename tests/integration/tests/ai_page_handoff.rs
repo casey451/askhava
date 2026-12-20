@@ -15,9 +15,9 @@ use std::time::Duration;
 use askhava_core::api::{Claimed, Environment, Settings};
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{
-    AI_TURN_KIND, ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff, PageReply, SharedAi,
-    TextIn, apply_page, chat_message, check_code_replay, lock_chat_page, page_handing_off,
-    read_page, run_ai_turn_at, send_code, start_chat, web_dispatch,
+    AI_TURN_KIND, AiReader, ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff, PageReply,
+    SharedAi, TextIn, apply_page, chat_message, check_code_replay, handing_off, lock_chat_page,
+    page_handing_off, read_page, run_ai_turn, run_ai_turn_at, send_code, start_chat, web_dispatch,
 };
 use askhava_messaging::api::Language;
 use askhava_privacy::api::Vault;
@@ -629,4 +629,57 @@ async fn outside_the_scope_the_page_step_runs_inline(pool: PgPool) {
         (0, 0, 0)
     );
     assert_eq!(p.relay.calls(), 0);
+}
+
+/// (5), D-7460: inside the text route's scope (`handing_off`) the page ZIP answer still runs
+/// inline: the bank question shows and no hand-off, marker, held words or backstop is written.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_text_scope_never_hands_off_a_page_step(pool: PgPool) {
+    let p = page(pool).await;
+    let mut db = p.pool.acquire().await.expect("db");
+    let msg = p.msg(ZIP_TURN, 5);
+    let turn = web_dispatch(&mut db, (p.session, p.request), &msg, OFF);
+    let (turn, hand) = handing_off(turn).await;
+    drop(db);
+    let replies = turn.expect("page turn").replies;
+    assert_eq!(hand, None, "a page step is no text hand-off");
+    assert_eq!(asks(&replies), 1, "{:?}", templates(&replies));
+    let tasks: i64 = sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind = $1")
+        .bind(AI_TURN_KIND)
+        .fetch_one(&p.pool)
+        .await
+        .expect("tasks");
+    assert_eq!(
+        (p.count(WAITING).await, p.count(HELD).await, tasks),
+        (0, 0, 0)
+    );
+    assert_eq!(p.relay.calls(), 0);
+}
+
+/// D-7460: a page hand-off given to the text turn (`run_ai_turn`) or to another session's
+/// `read_page` and `apply_page` makes no call and shows or queues nothing; the apply purges the
+/// words and leaves the marker waiting.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_page_hand_off_runs_only_for_its_own_session(pool: PgPool) {
+    let p = page(pool).await;
+    let hand = handed(&p).await;
+    let outbox = p.count(OUTBOX).await;
+    let ai: Option<&dyn AiReader> = Some(&*p.ai);
+    let texts = run_ai_turn(&p.pool, &secret(), (ai, Environment::Test), hand, OFF)
+        .await
+        .expect("text turn");
+    assert!(texts.is_empty(), "the text turn refuses a page hand-off");
+    assert_eq!((p.count(OUTBOX).await, p.relay.calls()), (outbox, 0));
+    let other = Uuid::from_u128(0x1006_0be7);
+    let read = read_page(&p.pool, (&*p.ai, Environment::Test), other, &hand);
+    assert_eq!(read.await.expect("read"), None);
+    assert_eq!(p.relay.calls(), 0, "no call for another session");
+    let mut tx = p.pool.begin().await.expect("tx");
+    let replies = apply_page(&mut tx, (other, &vault()), &hand, (None, OFF))
+        .await
+        .expect("apply");
+    tx.commit().await.expect("commit");
+    assert_eq!(replies, None, "nothing for another session");
+    assert_eq!((p.count(WAITING).await, p.count(HELD).await), (1, 0));
+    assert_eq!(p.count(OUTBOX).await, outbox);
 }
