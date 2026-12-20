@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-20T12:39:47Z by runner 4b26d2516c01 (actions).
+Updated 2026-12-20T12:40:39Z by runner 4b26d2516c01 (actions).
 
-**Building: T1000 in progress since 11:18Z; 900 of 1004 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 12:40Z; 900 of 1004 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 900 of 1004 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T1000 claimed 11:18Z, lease until 15:39Z
+- **Lane:** idle since 12:40Z (no task in progress)
 - **Week:** 77% used, 44.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
 - **Last run:** 12:39Z, 0 min before this update
 - **Keeper:** last ran 12:38Z, next wake 15:39Z
@@ -22,6 +22,7 @@ Updated 2026-12-20T12:39:47Z by runner 4b26d2516c01 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1000 | server, intake and site: the AI reading called from the veri | QUEUED | 1 | 82 min | 12:40Z | Second reviewer (head 4b26d2516c01ead0b21899acb00c58c3ec0f01a6) FINDINGS: tests/integration/tests/ai_wiring_chat.rs:507  |
 | T1020 | runner (harness): claim, branch and finish Hermes HX tasks i | BLOCKED | 2 | 5 min | 11:15Z | PLAN GAP: tests/test_runner_hermes_intake.py:175 owned by T1019/T1021, not T1020, asserts hermes_switch(kit/runner.json) |
 | T1006 | intake: the AI turn's hand-off covers the web chat's page si | done | 3 | 2 h 15 min | 10:01Z | runner smoke red on 1f52055fb1be (bash scripts/smoke.sh, D-3530): / .................................................... |
 | T1006 | intake: the AI turn's hand-off covers the web chat's page si | QUEUED | 2 | 87 min | 07:35Z |  |
@@ -82,7 +83,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T1000 (lease until 2026-12-20T15:39:44Z)
 
 ## Last usage reading
-- {"task": "T1020", "at": "2026-12-20T11:15:59Z", "output_tokens": 14435, "cache_read_input_tokens": 1766844, "input_tokens": 62, "cache_creation_input_tokens": 117690}
+- {"task": "T1000", "at": "2026-12-20T12:40:31Z", "cache_read_input_tokens": 19601335, "cache_creation_input_tokens": 441120, "input_tokens": 332, "output_tokens": 98728}
