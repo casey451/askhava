@@ -33,7 +33,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/inbound_voice.rs`: Twilio's inbound voice webhook for the masked pool numbers.
 - `src/job_answers.rs`: The job's own intake answers as `quotes::api::PageParts.answers` pairs for the Quote link's page (`action_links`) and the card's job page (`job_page_route`).
 - `src/job_page_route.rs`: The served business job page, `GET /b/jobs/{j}`.
-- `src/lib.rs`: The composition root both binaries share.
+- `src/lib.rs`: The composition root both binaries share, including registration of opt-out recovery.
 - `src/liveness.rs`: The liveness exits of `web` and `worker`.
 - `src/main.rs`: The `web` process: the `server` binary.
 - `src/no_handler_alert.rs`: The hourly dead-letter check.

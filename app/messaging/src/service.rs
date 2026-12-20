@@ -6,8 +6,8 @@
 //! second enqueue of the same text finds the first row. [`send`] claims a `queued` row in one
 //! short statement (`sending`, `sending_since`), calls the carrier outside any transaction with
 //! the key re-derived from the stored IDs (D-847), then marks it sent and clears its body (D-850).
-//! Twilio does not dedupe by key (D-558), so a row is never resent blind: a definite refusal puts
-//! it back to `queued` for the TXT-014 retries, an unknown outcome leaves it `sending`, and
+//! Twilio does not dedupe by key (D-558). A 21610 refusal blocks the row, other definite
+//! refusals return it to `queued`, and an unknown outcome leaves it `sending` until
 //! `outbox_sender` moves it, and any row a dead worker left `sending`, to `unknown` (D-2628).
 //! A homeowner's number is read from the vault at send time for the row's recipient ID, never
 //! taken from the caller (D-849); each row records whether it was queued for a homeowner or a
@@ -263,18 +263,22 @@ fn text_key(
 /// # Errors
 ///
 /// [`OutboxError::PastCustomer`] and [`OutboxError::RecipientKind`] (the row is left as it was,
-/// normally `queued`), [`OutboxError::NotFound`], [`OutboxError::Recipient`] and
-/// [`OutboxError::Carrier`] (a definite refusal: the row is `queued` again for the TXT-014
-/// retries), [`OutboxError::RateLimited`] (a carrier rate limit: `queued` again, with no counted
-/// retry), [`OutboxError::OutcomeUnknown`] (the carrier may have taken it: the row stays
-/// `sending` and is never resent blind) or [`OutboxError::Database`].
+/// normally `queued`), [`OutboxError::NotFound`], [`OutboxError::Recipient`],
+/// [`OutboxError::Blocked`] (21610, never retried), [`OutboxError::Carrier`] (another refusal:
+/// `queued` again for the TXT-014 retries), [`OutboxError::RateLimited`] (a carrier rate limit:
+/// `queued` again, with no counted retry), [`OutboxError::OutcomeUnknown`] (the carrier may have
+/// taken it: the row stays `sending` and is never resent blind) or [`OutboxError::Database`].
 pub async fn send(
     db: &mut PgConnection,
     keys: (&SecretString, &impl SmsAdapter),
     id: Uuid,
     dest: (To<'_>, &str),
 ) -> Result<Option<SentText>, OutboxError> {
-    send_at(db, keys, id, dest, (None, None, None)).await
+    let result = send_at(db, keys, id, dest, (None, None, None)).await;
+    if matches!(result, Err(OutboxError::Blocked)) {
+        models::block(db, id).await?;
+    }
+    result
 }
 
 /// The number's blind-index digests, one per key version, as `optout::send_checked` read them.
@@ -285,7 +289,8 @@ pub(crate) type Digests<'a> = &'a [(u16, [u8; 32])];
 /// (`optout::send_checked`, D-3149), else it is read here after the claim. With `at` and the
 /// number's `digests` (`send_checked`), the suppression list is read again after the claim and
 /// just before the carrier call ([`recheck`]): an opt-out committed before that read stops the
-/// text (CON-013, CON-035, D-5382, D-5388).
+/// text (CON-013, CON-035, D-5382, D-5388). On `Blocked` the caller must persist the block
+/// while the row is still claimed, together with suppression for a checked send.
 pub(crate) async fn send_at(
     db: &mut PgConnection,
     (secret, carrier): (&SecretString, &impl SmsAdapter),
@@ -331,6 +336,13 @@ pub(crate) async fn send_at(
             models::mark_sent(db, id, &sent.sid).await?;
             Ok(Some(sent))
         }
+        // CON-014: keep the claim until the caller blocks it. The checked sender also
+        // records suppression in that transaction. On persistence failure the durable
+        // sending row goes to the stale sweep, never back to the retry queue.
+        Err(AdapterError::Vendor {
+            code: Some(OPTED_OUT_CODE),
+            ..
+        }) => Err(OutboxError::Blocked),
         Err(e) if refused(&e) => {
             models::release(db, id).await?;
             Err(if rate_limited(&e) {
@@ -369,6 +381,9 @@ async fn recheck(
     }
     Ok(())
 }
+
+/// Twilio refused a send to an opted-out recipient (CON-014).
+const OPTED_OUT_CODE: i64 = 21610;
 
 /// Twilio's "too many requests" error code, a rate limit whatever the HTTP status (D-4052).
 const TWILIO_RATE_LIMIT: i64 = 20429;

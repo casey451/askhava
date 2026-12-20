@@ -407,7 +407,9 @@ async fn td_sec_51_the_opt_out_screen_is_the_same_for_every_number(pool: PgPool)
         assert!(reply.status == 200 && reply.no_store, "{reply:?}");
         screens.push(reply.text);
     }
-    assert!(screens[0].contains("stopped texting that number"));
+    assert!(screens[0].contains("received your request to stop texts"));
+    assert!(screens[0].contains("reply STOP"));
+    assert!(!screens[0].contains("stopped texting that number"));
     assert!(
         screens.iter().all(|s| *s == screens[0]),
         "one screen for all three"
