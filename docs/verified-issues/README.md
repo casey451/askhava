@@ -8,13 +8,27 @@ This folder is reserved for documentation only. No application code or tests are
 | --- | ---: | ---: | ---: | ---: | ---: |
 | VALID | 3 | 116 | 378 | 14 | 511 |
 | ALREADY_FIXED | 11 | 59 | 30 | 1 | 101 |
-| NOT_A_BUG | 0 | 37 | 1060 | 79 | 1176 |
+| NOT_A_BUG | 0 | 39 | 1060 | 81 | 1180 |
 | DUPLICATE | 3 | 64 | 346 | 2 | 415 |
-| UNSURE | 3 | 193 | 526 | 25 | 747 |
+| UNSURE | 3 | 189 | 526 | 25 | 743 |
 
-- Last L-ID checked: L-2832
-- Checkpoint (UTC): 2026-12-20T00:42:35Z
+- Last L-ID checked: L-2108
+- Checkpoint (UTC): 2026-12-20T00:44:59Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
+
+## Second pass progress
+
+57 of 774 original UNSURE findings reassessed. The [original log](https://github.com/casey451/askhava/blob/cc3ae04677c1c948f530adae32799a9c8b735acf/docs/verified-issues/log.csv) preserves first-pass verdicts. The current log keeps one row per finding. Earlier reports remain available beneath each new assessment. Security conclusions rely on documented controls and recorded changes, without independent security testing.
+
+## Queue reconciliation
+
+The [review log](log.csv) accounts for all 2,950 listed findings (100%). Each row retains the main revision used for its assessment. The initial review excluded 19 board reservations. The supplemental review below covers those entries without changing board ownership. L-3210 is outside the candidate list.
+
+## Reassessment through L-2108 · 2026-12-20T00:44:59Z
+
+22 checked at 96a52a5b760a1a9e1c0393aad98321a47f13a1bd. 0 VALID, 4 NOT_A_BUG, 0 ALREADY_FIXED, 0 DUPLICATE, 18 UNSURE.
+
+[L-0094](medium/L-0094.md) · [L-0103](medium/L-0103.md) · [L-0478](medium/L-0478.md) · [L-0621](medium/L-0621.md) · [L-0796](medium/L-0796.md) · [L-0872](medium/L-0872.md) · [L-0896](medium/L-0896.md) · [L-0899](medium/L-0899.md) · [L-0902](medium/L-0902.md) · [L-0919](medium/L-0919.md) · [L-1112](medium/L-1112.md) · [L-1184](medium/L-1184.md) · [L-1232](medium/L-1232.md) · [L-1320](medium/L-1320.md) · [L-1403](medium/L-1403.md) · [L-1425](medium/L-1425.md) · [L-1772](medium/L-1772.md) · [L-1773](medium/L-1773.md) · [L-1867](medium/L-1867.md) · [L-1939](medium/L-1939.md) · [L-2078](low/L-2078.md) · [L-2108](medium/L-2108.md)
 
 ## Reassessment through L-2832 · 2026-12-20T00:42:35Z
 
@@ -27,14 +41,6 @@ This folder is reserved for documentation only. No application code or tests are
 13 checked at 96a52a5b760a1a9e1c0393aad98321a47f13a1bd. 0 VALID, 0 NOT_A_BUG, 12 ALREADY_FIXED, 0 DUPLICATE, 1 UNSURE.
 
 [L-1847](high/L-1847.md) · [L-1507](high/L-1507.md) · [L-2781](high/L-2781.md) · [L-0678](medium/L-0678.md) · [L-0889](medium/L-0889.md) · [L-0752](medium/L-0752.md) · [L-0886](low/L-0886.md) · [L-0887](low/L-0887.md) · [L-1832](medium/L-1832.md) · [L-2649](low/L-2649.md) · [L-2698](medium/L-2698.md) · [L-2813](low/L-2813.md) · [L-2811](low/L-2811.md)
-
-## Second pass progress
-
-35 of 774 original UNSURE findings reassessed. The [original log](https://github.com/casey451/askhava/blob/cc3ae04677c1c948f530adae32799a9c8b735acf/docs/verified-issues/log.csv) preserves first-pass verdicts. The current log keeps one row per finding. Earlier reports remain available beneath each new assessment. Security conclusions rely on documented controls and recorded changes, without independent security testing.
-
-## Queue reconciliation
-
-The [review log](log.csv) accounts for all 2,950 listed findings (100%). Each row retains the main revision used for its assessment. The initial review excluded 19 board reservations. The supplemental review below covers those entries without changing board ownership. L-3210 is outside the candidate list.
 
 ## Checkpoint through L-1935
 
@@ -146,41 +152,39 @@ Start with VALID reports for proposed fixes and regression objectives. These inc
 
 [L-1559](high/L-1559.md) · [L-1847](high/L-1847.md) · [L-2215](high/L-2215.md)
 
-### UNSURE · medium (193)
+### UNSURE · medium (189)
 
-[L-0032](medium/L-0032.md) · [L-0064](medium/L-0064.md) · [L-0094](medium/L-0094.md) · [L-0103](medium/L-0103.md) · [L-0144](medium/L-0144.md) · [L-0157](medium/L-0157.md) · [L-0194](medium/L-0194.md) · [L-0201](medium/L-0201.md) · [L-0203](medium/L-0203.md) · [L-0206](medium/L-0206.md) · [L-0233](medium/L-0233.md) · [L-0238](medium/L-0238.md)
+[L-0032](medium/L-0032.md) · [L-0064](medium/L-0064.md) · [L-0103](medium/L-0103.md) · [L-0144](medium/L-0144.md) · [L-0157](medium/L-0157.md) · [L-0194](medium/L-0194.md) · [L-0201](medium/L-0201.md) · [L-0203](medium/L-0203.md) · [L-0206](medium/L-0206.md) · [L-0233](medium/L-0233.md) · [L-0238](medium/L-0238.md) · [L-0253](medium/L-0253.md)
 
-[L-0253](medium/L-0253.md) · [L-0261](medium/L-0261.md) · [L-0267](medium/L-0267.md) · [L-0314](medium/L-0314.md) · [L-0369](medium/L-0369.md) · [L-0384](medium/L-0384.md) · [L-0387](medium/L-0387.md) · [L-0393](medium/L-0393.md) · [L-0395](medium/L-0395.md) · [L-0439](medium/L-0439.md) · [L-0474](medium/L-0474.md) · [L-0478](medium/L-0478.md)
+[L-0261](medium/L-0261.md) · [L-0267](medium/L-0267.md) · [L-0314](medium/L-0314.md) · [L-0369](medium/L-0369.md) · [L-0384](medium/L-0384.md) · [L-0387](medium/L-0387.md) · [L-0393](medium/L-0393.md) · [L-0395](medium/L-0395.md) · [L-0439](medium/L-0439.md) · [L-0474](medium/L-0474.md) · [L-0486](medium/L-0486.md) · [L-0549](medium/L-0549.md)
 
-[L-0486](medium/L-0486.md) · [L-0549](medium/L-0549.md) · [L-0550](medium/L-0550.md) · [L-0566](medium/L-0566.md) · [L-0591](medium/L-0591.md) · [L-0621](medium/L-0621.md) · [L-0652](medium/L-0652.md) · [L-0721](medium/L-0721.md) · [L-0750](medium/L-0750.md) · [L-0751](medium/L-0751.md) · [L-0762](medium/L-0762.md) · [L-0792](medium/L-0792.md)
+[L-0550](medium/L-0550.md) · [L-0566](medium/L-0566.md) · [L-0591](medium/L-0591.md) · [L-0621](medium/L-0621.md) · [L-0652](medium/L-0652.md) · [L-0721](medium/L-0721.md) · [L-0750](medium/L-0750.md) · [L-0751](medium/L-0751.md) · [L-0762](medium/L-0762.md) · [L-0792](medium/L-0792.md) · [L-0796](medium/L-0796.md) · [L-0800](medium/L-0800.md)
 
-[L-0796](medium/L-0796.md) · [L-0800](medium/L-0800.md) · [L-0818](medium/L-0818.md) · [L-0819](medium/L-0819.md) · [L-0821](medium/L-0821.md) · [L-0829](medium/L-0829.md) · [L-0834](medium/L-0834.md) · [L-0835](medium/L-0835.md) · [L-0846](medium/L-0846.md) · [L-0849](medium/L-0849.md) · [L-0872](medium/L-0872.md) · [L-0875](medium/L-0875.md)
+[L-0818](medium/L-0818.md) · [L-0819](medium/L-0819.md) · [L-0821](medium/L-0821.md) · [L-0829](medium/L-0829.md) · [L-0834](medium/L-0834.md) · [L-0835](medium/L-0835.md) · [L-0846](medium/L-0846.md) · [L-0849](medium/L-0849.md) · [L-0872](medium/L-0872.md) · [L-0875](medium/L-0875.md) · [L-0882](medium/L-0882.md) · [L-0896](medium/L-0896.md)
 
-[L-0882](medium/L-0882.md) · [L-0896](medium/L-0896.md) · [L-0899](medium/L-0899.md) · [L-0900](medium/L-0900.md) · [L-0901](medium/L-0901.md) · [L-0902](medium/L-0902.md) · [L-0919](medium/L-0919.md) · [L-0922](medium/L-0922.md) · [L-0940](medium/L-0940.md) · [L-0972](medium/L-0972.md) · [L-0976](medium/L-0976.md) · [L-0987](medium/L-0987.md)
+[L-0899](medium/L-0899.md) · [L-0900](medium/L-0900.md) · [L-0901](medium/L-0901.md) · [L-0902](medium/L-0902.md) · [L-0919](medium/L-0919.md) · [L-0922](medium/L-0922.md) · [L-0940](medium/L-0940.md) · [L-0972](medium/L-0972.md) · [L-0976](medium/L-0976.md) · [L-0987](medium/L-0987.md) · [L-0990](medium/L-0990.md) · [L-1038](medium/L-1038.md)
 
-[L-0990](medium/L-0990.md) · [L-1038](medium/L-1038.md) · [L-1051](medium/L-1051.md) · [L-1055](medium/L-1055.md) · [L-1072](medium/L-1072.md) · [L-1080](medium/L-1080.md) · [L-1102](medium/L-1102.md) · [L-1104](medium/L-1104.md) · [L-1112](medium/L-1112.md) · [L-1126](medium/L-1126.md) · [L-1132](medium/L-1132.md) · [L-1133](medium/L-1133.md)
+[L-1051](medium/L-1051.md) · [L-1055](medium/L-1055.md) · [L-1072](medium/L-1072.md) · [L-1080](medium/L-1080.md) · [L-1102](medium/L-1102.md) · [L-1104](medium/L-1104.md) · [L-1126](medium/L-1126.md) · [L-1132](medium/L-1132.md) · [L-1133](medium/L-1133.md) · [L-1136](medium/L-1136.md) · [L-1138](medium/L-1138.md) · [L-1147](medium/L-1147.md)
 
-[L-1136](medium/L-1136.md) · [L-1138](medium/L-1138.md) · [L-1147](medium/L-1147.md) · [L-1151](medium/L-1151.md) · [L-1152](medium/L-1152.md) · [L-1164](medium/L-1164.md) · [L-1175](medium/L-1175.md) · [L-1176](medium/L-1176.md) · [L-1184](medium/L-1184.md) · [L-1190](medium/L-1190.md) · [L-1191](medium/L-1191.md) · [L-1219](medium/L-1219.md)
+[L-1151](medium/L-1151.md) · [L-1152](medium/L-1152.md) · [L-1164](medium/L-1164.md) · [L-1175](medium/L-1175.md) · [L-1176](medium/L-1176.md) · [L-1184](medium/L-1184.md) · [L-1190](medium/L-1190.md) · [L-1191](medium/L-1191.md) · [L-1219](medium/L-1219.md) · [L-1220](medium/L-1220.md) · [L-1229](medium/L-1229.md) · [L-1232](medium/L-1232.md)
 
-[L-1220](medium/L-1220.md) · [L-1229](medium/L-1229.md) · [L-1232](medium/L-1232.md) · [L-1240](medium/L-1240.md) · [L-1246](medium/L-1246.md) · [L-1260](medium/L-1260.md) · [L-1287](medium/L-1287.md) · [L-1289](medium/L-1289.md) · [L-1290](medium/L-1290.md) · [L-1320](medium/L-1320.md) · [L-1353](medium/L-1353.md) · [L-1363](medium/L-1363.md)
+[L-1240](medium/L-1240.md) · [L-1246](medium/L-1246.md) · [L-1260](medium/L-1260.md) · [L-1287](medium/L-1287.md) · [L-1289](medium/L-1289.md) · [L-1290](medium/L-1290.md) · [L-1320](medium/L-1320.md) · [L-1353](medium/L-1353.md) · [L-1363](medium/L-1363.md) · [L-1364](medium/L-1364.md) · [L-1365](medium/L-1365.md) · [L-1370](medium/L-1370.md)
 
-[L-1364](medium/L-1364.md) · [L-1365](medium/L-1365.md) · [L-1370](medium/L-1370.md) · [L-1371](medium/L-1371.md) · [L-1378](medium/L-1378.md) · [L-1386](medium/L-1386.md) · [L-1392](medium/L-1392.md) · [L-1400](medium/L-1400.md) · [L-1401](medium/L-1401.md) · [L-1403](medium/L-1403.md) · [L-1415](medium/L-1415.md) · [L-1425](medium/L-1425.md)
+[L-1371](medium/L-1371.md) · [L-1378](medium/L-1378.md) · [L-1386](medium/L-1386.md) · [L-1392](medium/L-1392.md) · [L-1400](medium/L-1400.md) · [L-1401](medium/L-1401.md) · [L-1403](medium/L-1403.md) · [L-1415](medium/L-1415.md) · [L-1425](medium/L-1425.md) · [L-1493](medium/L-1493.md) · [L-1510](medium/L-1510.md) · [L-1539](medium/L-1539.md)
 
-[L-1493](medium/L-1493.md) · [L-1510](medium/L-1510.md) · [L-1539](medium/L-1539.md) · [L-1557](medium/L-1557.md) · [L-1578](medium/L-1578.md) · [L-1595](medium/L-1595.md) · [L-1598](medium/L-1598.md) · [L-1609](medium/L-1609.md) · [L-1612](medium/L-1612.md) · [L-1613](medium/L-1613.md) · [L-1618](medium/L-1618.md) · [L-1620](medium/L-1620.md)
+[L-1557](medium/L-1557.md) · [L-1578](medium/L-1578.md) · [L-1595](medium/L-1595.md) · [L-1598](medium/L-1598.md) · [L-1609](medium/L-1609.md) · [L-1612](medium/L-1612.md) · [L-1613](medium/L-1613.md) · [L-1618](medium/L-1618.md) · [L-1620](medium/L-1620.md) · [L-1621](medium/L-1621.md) · [L-1638](medium/L-1638.md) · [L-1643](medium/L-1643.md)
 
-[L-1621](medium/L-1621.md) · [L-1638](medium/L-1638.md) · [L-1643](medium/L-1643.md) · [L-1713](medium/L-1713.md) · [L-1743](medium/L-1743.md) · [L-1772](medium/L-1772.md) · [L-1773](medium/L-1773.md) · [L-1867](medium/L-1867.md) · [L-1905](medium/L-1905.md) · [L-1906](medium/L-1906.md) · [L-1916](medium/L-1916.md) · [L-1917](medium/L-1917.md)
+[L-1713](medium/L-1713.md) · [L-1743](medium/L-1743.md) · [L-1772](medium/L-1772.md) · [L-1773](medium/L-1773.md) · [L-1905](medium/L-1905.md) · [L-1906](medium/L-1906.md) · [L-1916](medium/L-1916.md) · [L-1917](medium/L-1917.md) · [L-1935](medium/L-1935.md) · [L-1939](medium/L-1939.md) · [L-1967](medium/L-1967.md) · [L-1968](medium/L-1968.md)
 
-[L-1935](medium/L-1935.md) · [L-1939](medium/L-1939.md) · [L-1967](medium/L-1967.md) · [L-1968](medium/L-1968.md) · [L-1996](medium/L-1996.md) · [L-1999](medium/L-1999.md) · [L-2015](medium/L-2015.md) · [L-2041](medium/L-2041.md) · [L-2043](medium/L-2043.md) · [L-2049](medium/L-2049.md) · [L-2050](medium/L-2050.md) · [L-2094](medium/L-2094.md)
+[L-1996](medium/L-1996.md) · [L-1999](medium/L-1999.md) · [L-2015](medium/L-2015.md) · [L-2041](medium/L-2041.md) · [L-2043](medium/L-2043.md) · [L-2049](medium/L-2049.md) · [L-2050](medium/L-2050.md) · [L-2094](medium/L-2094.md) · [L-2108](medium/L-2108.md) · [L-2169](medium/L-2169.md) · [L-2175](medium/L-2175.md) · [L-2179](medium/L-2179.md)
 
-[L-2108](medium/L-2108.md) · [L-2169](medium/L-2169.md) · [L-2175](medium/L-2175.md) · [L-2179](medium/L-2179.md) · [L-2180](medium/L-2180.md) · [L-2181](medium/L-2181.md) · [L-2182](medium/L-2182.md) · [L-2189](medium/L-2189.md) · [L-2226](medium/L-2226.md) · [L-2237](medium/L-2237.md) · [L-2259](medium/L-2259.md) · [L-2305](medium/L-2305.md)
+[L-2180](medium/L-2180.md) · [L-2181](medium/L-2181.md) · [L-2182](medium/L-2182.md) · [L-2189](medium/L-2189.md) · [L-2226](medium/L-2226.md) · [L-2237](medium/L-2237.md) · [L-2259](medium/L-2259.md) · [L-2305](medium/L-2305.md) · [L-2339](medium/L-2339.md) · [L-2373](medium/L-2373.md) · [L-2391](medium/L-2391.md) · [L-2398](medium/L-2398.md)
 
-[L-2339](medium/L-2339.md) · [L-2373](medium/L-2373.md) · [L-2391](medium/L-2391.md) · [L-2398](medium/L-2398.md) · [L-2400](medium/L-2400.md) · [L-2405](medium/L-2405.md) · [L-2505](medium/L-2505.md) · [L-2514](medium/L-2514.md) · [L-2515](medium/L-2515.md) · [L-2520](medium/L-2520.md) · [L-2521](medium/L-2521.md) · [L-2526](medium/L-2526.md)
+[L-2400](medium/L-2400.md) · [L-2405](medium/L-2405.md) · [L-2505](medium/L-2505.md) · [L-2514](medium/L-2514.md) · [L-2515](medium/L-2515.md) · [L-2520](medium/L-2520.md) · [L-2521](medium/L-2521.md) · [L-2526](medium/L-2526.md) · [L-2535](medium/L-2535.md) · [L-2537](medium/L-2537.md) · [L-2540](medium/L-2540.md) · [L-2541](medium/L-2541.md)
 
-[L-2535](medium/L-2535.md) · [L-2537](medium/L-2537.md) · [L-2540](medium/L-2540.md) · [L-2541](medium/L-2541.md) · [L-2547](medium/L-2547.md) · [L-2587](medium/L-2587.md) · [L-2588](medium/L-2588.md) · [L-2591](medium/L-2591.md) · [L-2601](medium/L-2601.md) · [L-2612](medium/L-2612.md) · [L-2640](medium/L-2640.md) · [L-2647](medium/L-2647.md)
+[L-2547](medium/L-2547.md) · [L-2587](medium/L-2587.md) · [L-2588](medium/L-2588.md) · [L-2591](medium/L-2591.md) · [L-2601](medium/L-2601.md) · [L-2612](medium/L-2612.md) · [L-2640](medium/L-2640.md) · [L-2647](medium/L-2647.md) · [L-2653](medium/L-2653.md) · [L-2706](medium/L-2706.md) · [L-2711](medium/L-2711.md) · [L-2716](medium/L-2716.md)
 
-[L-2653](medium/L-2653.md) · [L-2706](medium/L-2706.md) · [L-2711](medium/L-2711.md) · [L-2716](medium/L-2716.md) · [L-2732](medium/L-2732.md) · [L-2757](medium/L-2757.md) · [L-2780](medium/L-2780.md) · [L-2794](medium/L-2794.md) · [L-2846](medium/L-2846.md) · [L-2867](medium/L-2867.md) · [L-2913](medium/L-2913.md) · [L-2917](medium/L-2917.md)
-
-[L-2922](medium/L-2922.md)
+[L-2732](medium/L-2732.md) · [L-2757](medium/L-2757.md) · [L-2780](medium/L-2780.md) · [L-2794](medium/L-2794.md) · [L-2846](medium/L-2846.md) · [L-2867](medium/L-2867.md) · [L-2913](medium/L-2913.md) · [L-2917](medium/L-2917.md) · [L-2922](medium/L-2922.md)
 
 ### UNSURE · low (526)
 
