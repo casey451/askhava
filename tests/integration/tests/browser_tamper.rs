@@ -2655,17 +2655,119 @@ type Page = (String, String);
 /// right after its prefix (page text), or after a prefix that follows a `?`, `=` or `&` earlier in
 /// the same URL (`/q/T?next=/q/T`, see [`in_path`]) is a leak. `None` allows no copy at all.
 fn leak(sentinel: &str, allowed: Option<(&str, &str)>, pages: &[Page]) -> Vec<String> {
+    let every = |text: &str| copies(sentinel, text);
+    shown(sentinel, &leak_at(every, allowed, pages), pages)
+}
+
+/// Every offset of `sentinel` in `text` (non-overlapping, as `str::match_indices`).
+fn copies(sentinel: &str, text: &str) -> Vec<usize> {
+    text.match_indices(sentinel).map(|(at, _)| at).collect()
+}
+
+/// SEC-033: [`leak`]'s rule over the copies `hits` finds in each page's text; each leak as its
+/// page's index in `pages` and its byte offset.
+fn leak_at(
+    hits: impl Fn(&str) -> Vec<usize>,
+    allowed: Option<(&str, &str)>,
+    pages: &[Page],
+) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
-    for (path, text) in pages {
-        for (at, _) in text.match_indices(sentinel) {
+    for (page, (path, text)) in pages.iter().enumerate() {
+        for at in hits(text) {
             let lawful = allowed
                 .is_some_and(|(prefix, own)| path.starts_with(own) && in_path(text, at, prefix));
             if !lawful {
-                found.push(format!("{}@{at}", path.replace(sentinel, "<sentinel>")));
+                found.push((page, at));
             }
         }
     }
     found
+}
+
+/// SEC-033: each leak as `path@offset`, the sentinel in the path shown as `<sentinel>`.
+fn shown(sentinel: &str, found: &[(usize, usize)], pages: &[Page]) -> Vec<String> {
+    let path = |page: usize| pages[page].0.replace(sentinel, "<sentinel>");
+    found
+        .iter()
+        .map(|&(page, at)| format!("{}@{at}", path(page)))
+        .collect()
+}
+
+/// SEC-033 (D-7447): a leak assertion's failure message: the sentinel's safe `label` and, per
+/// leak of `value`, about 40 bytes of text on each side (cut on char boundaries, widened so no
+/// sentinel is cut), the sentinel and every `masked` value there shown as `<sentinel>`, as the
+/// path is. Empty when nothing leaked.
+fn leak_context(
+    (label, value): (&str, &str),
+    found: &[(usize, usize)],
+    pages: &[Page],
+    masked: &[&str],
+) -> String {
+    let values: Vec<&str> = masked.iter().copied().chain([value]).collect();
+    let mask = |part: &str| {
+        values
+            .iter()
+            .fold(part.to_owned(), |p, v| p.replace(v, "<sentinel>"))
+    };
+    let mut lines = Vec::new();
+    for &(page, at) in found {
+        let (path, text) = &pages[page];
+        let end = at + value.len();
+        let near = (at.saturating_sub(40), end + 40);
+        let (lo, hi) = widen(
+            text,
+            (floor_char(text, near.0), ceil_char(text, near.1)),
+            &values,
+        );
+        let window = format!("{}<sentinel>{}", mask(&text[lo..at]), mask(&text[end..hi]));
+        lines.push(format!("{label} at {}@{at}: {window:?}", mask(path)));
+    }
+    lines.join("\n")
+}
+
+/// The window `(lo, hi)` of `text` grown so that no copy of any of `values` crosses its edges,
+/// letting [`leak_context`] mask each one whole; repeated until stable, so adjacent copies at an
+/// edge are all taken in.
+fn widen(text: &str, window: (usize, usize), values: &[&str]) -> (usize, usize) {
+    let mut now = window;
+    loop {
+        let next = widen_once(text, now, values);
+        if next == now {
+            return now;
+        }
+        now = next;
+    }
+}
+
+/// One pass of [`widen`] over `values`.
+fn widen_once(text: &str, (mut lo, mut hi): (usize, usize), values: &[&str]) -> (usize, usize) {
+    for value in values {
+        for at in copies(value, text) {
+            let end = at + value.len();
+            if at < lo && lo < end {
+                lo = at;
+            }
+            if at < hi && hi < end {
+                hi = end;
+            }
+        }
+    }
+    (lo, hi)
+}
+
+/// The nearest char boundary of `text` at or before `at`.
+fn floor_char(text: &str, at: usize) -> usize {
+    (0..=at.min(text.len()))
+        .rev()
+        .find(|&i| text.is_char_boundary(i))
+        .unwrap_or(0)
+}
+
+/// The nearest char boundary of `text` at or after `at`.
+fn ceil_char(text: &str, at: usize) -> usize {
+    (at.min(text.len())..=text.len())
+        .find(|&i| text.is_char_boundary(i))
+        .unwrap_or(text.len())
 }
 
 /// SEC-033: whether the copy at `at` in `text` sits right after `prefix`, and that prefix starts
@@ -2928,24 +3030,208 @@ fn scans_see(
     assert!(served, "control: the marked request logged");
 }
 
+/// A [`nowhere`] sentinel (fake): a safe `label` for failure messages (its constant or field
+/// name), its `value`, and whether it is a numeric `code`, counted only on digit boundaries.
+struct Sentinel {
+    label: &'static str,
+    value: String,
+    code: bool,
+}
+
+/// A sentinel that counts at every copy (not a numeric code).
+fn plain(label: &'static str, value: &str) -> Sentinel {
+    let value = value.to_owned();
+    Sentinel {
+        label,
+        value,
+        code: false,
+    }
+}
+
+/// [`nowhere`]'s numeric code sentinels (D-7447).
+fn codes() -> [Sentinel; 2] {
+    [("VERIFY_CODE", VERIFY_CODE), ("WRONG_CODE", WRONG_CODE)].map(|(label, value)| Sentinel {
+        label,
+        value: value.to_owned(),
+        code: true,
+    })
+}
+
+/// SEC-033 (D-7447): every offset in `text` where `sentinel` counts as a copy. Each copy counts,
+/// except that a numeric code with an ASCII digit right before or after it is part of a longer
+/// number (sqlx's `elapsed_secs=0.000135792`), not the code; letters or punctuation beside it
+/// still count.
+fn hits(sentinel: &Sentinel, text: &str) -> Vec<usize> {
+    let digit = |i: Option<usize>| {
+        i.and_then(|i| text.as_bytes().get(i))
+            .is_some_and(u8::is_ascii_digit)
+    };
+    let end = sentinel.value.len();
+    copies(&sentinel.value, text)
+        .into_iter()
+        .filter(|&at| !sentinel.code || !(digit(at.checked_sub(1)) || digit(Some(at + end))))
+        .collect()
+}
+
 /// The sentinel secrets, keys, contact details and codes that may appear nowhere (fake); the
 /// confirm token has its own rule.
-fn nowhere(planted: &Planted) -> Vec<String> {
-    let mut all: Vec<String> = [ID_SECRET, CLIENT_SECRET, VERIFY_CODE, WRONG_CODE]
-        .map(str::to_owned)
-        .to_vec();
-    all.extend([0x61, 0x62].map(|b| STANDARD.encode([b; 32])));
+fn nowhere(planted: &Planted) -> Vec<Sentinel> {
+    let mut all = vec![
+        plain("ID_SECRET", ID_SECRET),
+        plain("CLIENT_SECRET", CLIENT_SECRET),
+    ];
+    all.extend(codes());
+    all.push(plain("VAULT_KEY", &STANDARD.encode([0x61; 32])));
+    all.push(plain("VAULT_INDEX_KEY", &STANDARD.encode([0x62; 32])));
     all.extend(
         [
-            "+19285550196",
-            "9285550196",
-            "928-555-0147",
-            "fake598@example.com",
+            ("job phone", "+19285550196"),
+            ("job phone digits", "9285550196"),
+            ("feedback phone", "928-555-0147"),
+            ("feedback email", "fake598@example.com"),
         ]
-        .map(str::to_owned),
+        .map(|(label, value)| plain(label, value)),
     );
-    all.push(planted.update_email.clone());
+    all.push(plain("update_email", &planted.update_email));
     all
+}
+
+/// SEC-033 (D-7447): a numeric code sentinel inside a longer digit run is no copy; beside a
+/// letter, space, sign, quote or line end it is, and each copy in one text is judged alone.
+#[test]
+fn a_code_sentinel_counts_only_on_digit_boundaries() {
+    for code in codes() {
+        let v = &code.value;
+        for longer in [
+            format!("elapsed_secs=0.000{v}"),
+            format!("{v}0"),
+            format!("1{v}"),
+        ] {
+            assert!(hits(&code, &longer).is_empty(), "{}: {longer}", code.label);
+        }
+        for bare in [
+            format!("code {v}"),
+            format!("={v}"),
+            format!("{v}\n"),
+            format!("x{v}y"),
+            format!("\"{v}\""),
+            v.clone(),
+        ] {
+            assert_eq!(
+                hits(&code, &bare),
+                vec![bare.find(v.as_str()).unwrap_or(usize::MAX)],
+                "{}: {bare}",
+                code.label
+            );
+        }
+        let both = format!("elapsed_secs=0.000{v} then code {v}.");
+        assert_eq!(
+            hits(&code, &both),
+            vec![both.rfind(v.as_str()).unwrap_or(usize::MAX)],
+            "{}",
+            code.label
+        );
+    }
+    let phone = plain("job phone digits", "9285550196");
+    assert_eq!(
+        hits(&phone, "19285550196").len(),
+        1,
+        "other sentinels match as before"
+    );
+}
+
+/// SEC-033 (D-7447): a leak's failure message names the sentinel by label, shows about 40 bytes
+/// on each side cut on char boundaries, and masks the sentinel and every other sentinel there.
+#[test]
+fn a_leak_message_names_its_sentinel_and_masks_its_context() {
+    let code = &codes()[1];
+    let pad = "é".repeat(30);
+    let text = format!("{pad} ID_SECRET-ish {ID_SECRET} sent code {WRONG_CODE} to x {pad}");
+    let pages = vec![(format!("/p/{WRONG_CODE}"), text.clone())];
+    let found = leak_at(|t| hits(code, t), None, &pages);
+    assert_eq!(
+        found,
+        vec![(0, text.find(WRONG_CODE).unwrap_or(usize::MAX))]
+    );
+    let masked = [ID_SECRET, VERIFY_CODE];
+    let message = leak_context((code.label, &code.value), &found, &pages, &masked);
+    assert!(
+        message.starts_with("WRONG_CODE at /p/<sentinel>@"),
+        "{message}"
+    );
+    assert!(
+        message.contains("<sentinel> sent code <sentinel> to x é"),
+        "{message}"
+    );
+    assert!(
+        !message.contains(WRONG_CODE) && !message.contains(ID_SECRET),
+        "{message}"
+    );
+    assert!(message.len() < 140, "about 80 bytes of context: {message}");
+    let cut = format!("{pad}{ID_SECRET} sent {WRONG_CODE} to {ID_SECRET}{pad}");
+    let cut_page = vec![("/p".to_owned(), cut.clone())];
+    let edge = (0, cut.find(WRONG_CODE).unwrap_or(usize::MAX));
+    let late = leak_context(("WRONG_CODE", WRONG_CODE), &[edge], &cut_page, &[ID_SECRET]);
+    let whole = "\"<sentinel> sent <sentinel> to <sentinel>\"";
+    assert!(late.ends_with(whole), "edges widen: {late}");
+    let split = format!("{}{WRONG_CODE}, {}", "aé".repeat(30), "aé".repeat(30));
+    let split_page = vec![("/p".to_owned(), split.clone())];
+    let bare = (0, split.find(WRONG_CODE).unwrap_or(usize::MAX));
+    let mid = leak_context(("WRONG_CODE", WRONG_CODE), &[bare], &split_page, &[]);
+    assert!(
+        mid.contains("<sentinel>") && !mid.contains(WRONG_CODE),
+        "edges inside an é: {mid}"
+    );
+    assert_eq!(
+        leak_context(("WRONG_CODE", WRONG_CODE), &[], &pages, &masked),
+        ""
+    );
+}
+
+/// SEC-033's scans over `all` (pages, scripts and the log): no [`nowhere`] sentinel anywhere,
+/// each link token only in its own link path on its own page, and the confirm token only in its
+/// page's hidden field (`confirm_page`). Each failure names the value by label, with context.
+fn no_leaks(all: &[Page], planted: &Planted, token: &str, confirm_page: &str) {
+    let sentinels = nowhere(planted);
+    let masked: Vec<&str> = sentinels.iter().map(|s| s.value.as_str()).collect();
+    for sentinel in &sentinels {
+        let found = leak_at(|text| hits(sentinel, text), None, all);
+        let context = leak_context((sentinel.label, &sentinel.value), &found, all, &masked);
+        let leaked = shown(&sentinel.value, &found, all);
+        assert_eq!(leaked, Vec::<String>::new(), "sentinel leaked: {context}");
+    }
+    let path = |prefix: &str, link: &str| format!("{prefix}{link}");
+    let token_leaked = "token leaked";
+    let rules = [
+        (token, "/q/", path("/q/", token), "token", token_leaked),
+        (
+            &*planted.feedback,
+            "/f/",
+            path("/f/", &planted.feedback),
+            "planted.feedback",
+            token_leaked,
+        ),
+        (
+            &*planted.check_in,
+            "/c/",
+            path("/c/", &planted.check_in),
+            "planted.check_in",
+            token_leaked,
+        ),
+        (
+            &*planted.confirm,
+            CONFIRM_FIELD,
+            confirm_page.to_owned(),
+            "planted.confirm",
+            "confirm token outside its page's hidden field",
+        ),
+    ];
+    for (link, prefix, place, label, what) in rules {
+        let found = leak_at(|text| copies(link, text), Some((prefix, &place)), all);
+        let context = leak_context((label, link), &found, all, &masked);
+        let leaked = shown(link, &found, all);
+        assert_eq!(leaked, Vec::<String>::new(), "{what}: {context}");
+    }
 }
 
 /// TD-SEC-14, SEC-033 (D-453, D-6891): sentinels planted through served writes (her real pick
@@ -2978,30 +3264,5 @@ async fn sec_033_planted_sentinels_appear_only_on_their_one_page(pool: PgPool) {
     let mut all = pages;
     all.extend(scripts);
     all.push(("log".to_owned(), log));
-    for sentinel in nowhere(&planted) {
-        assert_eq!(
-            leak(&sentinel, None, &all),
-            Vec::<String>::new(),
-            "sentinel leaked"
-        );
-    }
-    let links = [
-        (token.as_str(), "/q/"),
-        (planted.feedback.as_str(), "/f/"),
-        (planted.check_in.as_str(), "/c/"),
-    ];
-    for (link, prefix) in links {
-        let own = format!("{prefix}{link}");
-        assert_eq!(
-            leak(link, Some((prefix, &own)), &all),
-            Vec::<String>::new(),
-            "token leaked"
-        );
-    }
-    let field = Some((CONFIRM_FIELD, confirm_page.as_str()));
-    assert_eq!(
-        leak(&planted.confirm, field, &all),
-        Vec::<String>::new(),
-        "confirm token outside its page's hidden field"
-    );
+    no_leaks(&all, &planted, &token, &confirm_page);
 }
