@@ -65,7 +65,7 @@ pub use crate::timer_backstop::{
 
 /// Quote-page link tokens (SEC-037, PICK-028, D-491).
 pub mod quote_token {
-    pub use crate::quote_token::{TokenError, issue, resolve, revoke};
+    pub use crate::quote_token::{TokenError, issue, locked_live, resolve, revoke};
 }
 
 /// The pure lifecycle rules, callable without a database (D-481).

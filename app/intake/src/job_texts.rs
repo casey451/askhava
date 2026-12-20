@@ -415,7 +415,7 @@ async fn email_update(
         Some((_, false)) => return Ok(JobTextStep::Skipped(JobTextSkip::AlreadyQueued)),
         Some((id, true)) => id,
     };
-    if linked_text_waiting(&mut tx, text, outbox_id).await? {
+    if linked_text_waiting(&mut tx, text, outbox_id, false).await? {
         tx.rollback().await.map_err(|_| IntakeError::Database)?;
         return defer_link(db, text, now).await;
     }
@@ -746,7 +746,11 @@ async fn queue(
         return Ok(JobTextStep::Skipped(JobTextSkip::MovedOn));
     }
     let language = language_from_code(language);
-    let body = body_of(&mut tx, keys, text, language, now).await?;
+    let shared = pending_lapse_link(&mut tx, keys, text).await?;
+    let body = match &shared {
+        Some(link) => lapsed_body(&mut tx, text, language, (link, now)).await?,
+        None => body_of(&mut tx, keys, text, language, now).await?,
+    };
     let subject: Vec<Uuid> = std::iter::once(text.job)
         .chain(id_value(&text.values, "pick").filter(|_| per_pick(text)))
         .collect();
@@ -765,7 +769,7 @@ async fn queue(
     if !created {
         return Ok(JobTextStep::Skipped(JobTextSkip::AlreadyQueued));
     }
-    if linked_text_waiting(&mut tx, text, outbox_id).await? {
+    if linked_text_waiting(&mut tx, text, outbox_id, shared.is_some()).await? {
         tx.rollback().await.map_err(|_| IntakeError::Database)?;
         return defer_link(db, text, now).await;
     }
@@ -1014,6 +1018,27 @@ async fn done_by_email(
     Ok(())
 }
 
+/// TD-PICK-54: two pending lapses must each queue their own wording and
+/// Terms. Share only the current verified link while its row is locked.
+async fn pending_lapse_link(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    keys: &JobTextKeys,
+    text: &JobText,
+) -> Result<Option<String>, IntakeError> {
+    if text.template != PICK_LAPSED_TEMPLATE {
+        return Ok(None);
+    }
+    let pending =
+        askhava_messaging::api::pending_job_text(tx, text.job, None, &[PICK_LAPSED_TEMPLATE]);
+    if !pending.await.map_err(|_| IntakeError::Outbox)? {
+        return Ok(None);
+    }
+    let token = askhava_jobs::api::quote_token::locked_live(tx, &keys.link, text.job)
+        .await
+        .map_err(|_| IntakeError::Job)?;
+    Ok(token.map(|t| page_link("q", t.as_str())))
+}
+
 /// SEC-037, L-1735: check after issuance and deduplication, before committing.
 /// The single-live-token index serializes concurrent replacements or rejects
 /// the losing issuer. A fresh read now sees the winning issuer's outbox row.
@@ -1022,12 +1047,17 @@ async fn linked_text_waiting(
     tx: &mut PgConnection,
     text: &JobText,
     outbox: Uuid,
+    shared_lapse: bool,
 ) -> Result<bool, IntakeError> {
     let linked = LINKED_TEMPLATES.map(|(template, _)| template);
     if !linked.contains(&text.template) {
         return Ok(false);
     }
-    askhava_messaging::api::pending_job_text(tx, text.job, outbox, &linked)
+    let blocked: Vec<_> = linked
+        .into_iter()
+        .filter(|template| !shared_lapse || *template != PICK_LAPSED_TEMPLATE)
+        .collect();
+    askhava_messaging::api::pending_job_text(tx, text.job, Some(outbox), &blocked)
         .await
         .map_err(|_| IntakeError::Outbox)
 }

@@ -145,7 +145,8 @@ pub async fn untold_first_quote_email(
 }
 
 /// TXT-016, TXT-042, SEC-037: is another of these job texts still waiting for
-/// dispatch or carrier settlement? Only IDs and state are inspected.
+/// dispatch or carrier settlement? Pass `except` after enqueueing to exclude
+/// that new row. Only IDs and state are inspected.
 ///
 /// # Errors
 ///
@@ -153,12 +154,12 @@ pub async fn untold_first_quote_email(
 pub async fn pending_job_text(
     db: &mut PgConnection,
     job: Uuid,
-    except: Uuid,
+    except: Option<Uuid>,
     templates: &[&str],
 ) -> Result<bool, OutboxError> {
     sqlx::query_scalar!(
         "SELECT EXISTS (SELECT 1 FROM messaging.outbox WHERE recipient_kind = 'homeowner' \
-         AND status IN ('queued', 'sending') AND id <> $1 AND template_id = ANY($2::text[]) \
+         AND status IN ('queued', 'sending') AND id IS DISTINCT FROM $1 AND template_id = ANY($2::text[]) \
          AND $3 = ANY(subject_ids)) AS \"pending!\"",
         except,
         templates as &[&str],
