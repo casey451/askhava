@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-20T11:12:08Z by runner d0265e3b6dde (actions).
+Updated 2026-12-20T11:14:35Z by runner ea9c6fc45a5d (actions).
 
 **Building: T1020 in progress since 11:10Z; 900 of 1004 done; week 75% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 900 of 1004 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1020 claimed 11:10Z, lease until 14:10Z
+- **Lane:** lane 1: T1020 claimed 11:10Z, lease until 14:14Z
 - **Week:** 75% used, 44.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:18Z, 53 min before this update
+- **Last run:** 11:12Z, 2 min before this update
 - **Keeper:** last ran 10:18Z, next wake 15:58Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-20T11:12:08Z by runner d0265e3b6dde (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1000 (since 2026-12-20T11:10:01Z, no attempt used; a plan change fixes it): T1000: dependency T1006 is DONE but its owned file tests/integration/tests/ai_page_handoff.rs is not on main
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+125 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+117 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -80,7 +80,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1020 (lease until 2026-12-20T14:10:01Z)
+- T1020 (lease until 2026-12-20T14:14:35Z)
 
 ## Last usage reading
 - {"task": "T1006", "at": "2026-12-20T10:01:24Z", "output_tokens": 100893, "cache_read_input_tokens": 16732277, "cache_creation_input_tokens": 381190, "input_tokens": 323}
