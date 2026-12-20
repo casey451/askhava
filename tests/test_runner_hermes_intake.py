@@ -1,7 +1,7 @@
 """Tests for runner/hermes_intake.py (T1019, D-7427): every rule of docs/reviews/hermes-intake-design.md section 2
 refuses its case with one note per tip, a good signed tip passes, the HX entry, hand-off prompt and hand-in check
-of section 3, and the off switch. A fake git interface and fake data only; one real-git test signs with a
-throwaway key."""
+of section 3, and the off switch; section 7's rules 6a to 6e (T1021, D-7435, D-7446) and tier lines. A fake git
+interface and fake data only; one real-git test signs with a throwaway key."""
 
 from __future__ import annotations
 
@@ -41,6 +41,8 @@ class FakeGit:
     applies: bool = True
     ready: dict[str, str] = field(default_factory=lambda: {BRANCH: TIP})
     signers: list[Path] = field(default_factory=list)
+    on_main: list[hi.Change] | None = None  # the diff against current main; None: the same as `changes`
+    main_builds: bool = True
 
     def list_ready(self) -> dict[str, str]:
         return self.ready
@@ -57,6 +59,9 @@ class FakeGit:
 
     def apply_check(self, base: str, tip: str) -> bool:
         return self.applies
+
+    def main_diff(self, base: str, tip: str) -> list[hi.Change] | None:
+        return (self.changes if self.on_main is None else self.on_main) if self.main_builds else None
 
 
 def run_scan(git: FakeGit | None, tmp_path: Path, state: dict | None = None, enabled: bool = True):
@@ -107,8 +112,10 @@ REFUSED = {
         "app/fakecrate/sources/x.rs", "app/fakecrate/docs/x.rs", "app/fakecrate/Cargo.toml",
         "app/fakecrate/Cargo.lock")},
     "over 200 lines": FakeGit(changes=[replace(GOOD[0], added=150, removed=51)]),
-    "removed test line": FakeGit(changes=[replace(GOOD[0], path="app/fakecrate/tests/t.rs", added=0, removed=1)]),
-    "changed cfg(test) line": FakeGit(changes=[replace(GOOD[0], base_text="#[cfg(test)]\nmod tests {}\n")]),
+    "removed test line": FakeGit(changes=[replace(GOOD[0], path="app/fakecrate/tests/t.rs", added=0, removed=1,
+                                                  diff="@@ -1 +0,0 @@\n-fn rule() {}\n")]),
+    "changed cfg(test) line": FakeGit(changes=[replace(GOOD[0], base_text="#[cfg(test)]\nmod tests {}\n",
+                                                      diff="@@ -2 +2 @@\n-mod tests {}\n+mod tests { }\n")]),
     "unread base": FakeGit(changes=[replace(GOOD[0], base_text=None)]),
 }
 
@@ -298,3 +305,148 @@ def test_state_schema_admits_hx_entries_and_tip_notes(tmp_path: Path) -> None:
     assert check_state.check(state) == []
     bad = {**state, "tasks": [{**entry(), "intake_tip": "short"}], hi.NOTES: {TIP: {"branch": BRANCH}}}
     assert len(check_state.check(bad)) == 3
+
+
+SRC = "use a::b;\nfn rule() {}\n\n#[allow(dead_code)]\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {}\n}\n"
+
+
+def refused(old: int, removed: list[str], added: list[str], base: str | None = SRC,
+            path: str = "app/fakecrate/src/rule.rs") -> bool:
+    """Whether rule 6 refuses one `-U0` hunk at old line `old` (the first removed line, or the line added lines
+    follow); `base` None makes the file new."""
+    head = f"@@ -{old},{len(removed)} +{old},{len(added)} @@"
+    diff = "\n".join([head, *(f"-{x}" for x in removed), *(f"+{x}" for x in added)]) + "\n"
+    change = hi.Change("A" if base is None else "M", path, len(added), len(removed), False, base, diff)
+    return hi.rule_tests([change]) is not None
+
+
+def test_region_starts_at_the_attribute_run_above_the_exact_cfg_test_line() -> None:
+    assert not refused(2, ["fn rule() {}"], ["fn rule() { }"]) and not refused(3, [], ["fn more() {}"])
+    assert refused(8, ["    fn t() {}"], []) and refused(8, ["    fn t() {}"], ["    fn t() { }"])
+    assert refused(4, ["#[allow(dead_code)]"], ["#[allow(unused)]"]) and not refused(3, [""], [])
+    assert hi.region_start("app/c/src/rule.rs", SRC) == 4 and hi.region_start("app/c/src/rule.rs", "fn a() {}\n") == hi.math.inf
+    assert hi.rule_tests([hi.Change("M", "app/c/src/rule.rs", 0, 0, False, None)]) is not None
+
+
+@pytest.mark.parametrize("path", ["app/c/src/tests/x.rs", "app/c/tests/x.rs", "app/c/src/rule_tests.rs",
+                                  "app/c/src/rule_test.rs", "app/c/src/tests.rs", "app/c/src/test.rs"])
+def test_test_files_are_test_region_throughout(path: str) -> None:
+    assert refused(1, ["fn a() {}"], ["fn a() { }"], "fn a() {}\n", path) and refused(0, [], ["return;"], "fn a() {}\n", path)
+    assert not refused(1, ["fn a() {}"], ["fn a() { }"], "fn a() {}\n", path.replace("test", "tset"))
+
+
+@pytest.mark.parametrize("marker", ["#![cfg(test)]", "#[cfg(all(test, unix))]", "#[cfg_attr(test, derive(Debug))]",
+                                    "#[tokio::test]", "/// ```", "/// ```rust,ignore", "# [test]", "cfg ! (test)"])
+def test_a_test_marker_above_the_region_or_without_an_anchor_makes_the_whole_file_test_region(marker: str) -> None:
+    assert refused(3, ["fn rule() {}"], ["fn rule() { }"], f"{marker}\n{SRC}")
+    assert refused(2, ["fn rule() {}"], ["fn rule() { }"], f"{marker}\nfn rule() {{}}\n")
+    assert not refused(3, ["fn rule() {}"], ["fn rule() { }"], f"// a plain comment\n{SRC}")
+
+
+def test_doc_test_fences_pair_up_and_only_rust_ones_count() -> None:
+    assert refused(4, ["fn rule() {}"], ["fn rule() { }"], "/// ```compile_fail\n/// x\n/// ```\nfn rule() {}\n")
+    assert refused(3, ["fn rule() {}"], ["fn rule() { }"], "#[test]\nfn t() {}\nfn rule() {}\n")
+    assert not refused(4, ["fn rule() {}"], ["fn rule() { }"], "/// ```sql\n/// x\n/// ```\nfn rule() {}\n")
+    assert refused(5, ["fn rule() {}"], ["fn rule() { }"], "/// ```sql\n/// ```\n\n/// ```\nfn rule() {}\n")
+
+
+@pytest.mark.parametrize("line", ['#[path = "x.rs"]', '#[ path = "x.rs"]', "mod x;", "pub(crate) mod r#x ;"])
+def test_a_removed_or_changed_path_or_mod_line_is_refused(line: str) -> None:
+    assert refused(1, [line], [], f"{line}\nfn rule() {{}}\n") and refused(1, [line], ["// gone"], f"{line}\n")
+    assert not refused(1, ["mod x { }"], [], "mod x { }\n")
+
+
+ANYWHERE = ['#[path = "x.rs"]', "#[ignore]", "#[cfg(any())]", "#[cfg_attr(x, y)]", "let t = cfg!(test);", "debug_assert!(x);",
+            "#[inline] #[ignore]", "# [ignore]", "#[ ignore]", "#[cfg (any())]", "cfg! (test)", "cfg ! (test)",
+            '#[ path = "x.rs"]', "#[rustfmt::skip]", "#[rustfmt::", "#[", "#", "let x = cfg", "#[ /* c */ ignore]",
+            "#[r#ignore]", "#‎[ignore]", "#[cfg (test)]"]
+
+
+@pytest.mark.parametrize("line", ANYWHERE)
+def test_an_added_line_that_unhooks_or_ignores_a_test_is_refused_anywhere(line: str) -> None:
+    assert refused(0, [], [line], None) and refused(2, [], [line, "mod tests {"])
+
+
+@pytest.mark.parametrize("line", ["if cfg != (a) {", "let cfg = load();", '"#;', 'let s = r#"x"#', 'let s = r##"x"##',
+                                  "let returned = 1;"])
+def test_harmless_added_lines_pass_even_in_the_region(line: str) -> None:
+    assert not refused(8, [], [line]) and not refused(0, [], [line], None)
+
+
+def test_an_added_cfg_test_line_passes_only_before_an_added_mod() -> None:
+    assert not refused(2, [], ["#[cfg(test)]", "mod tests {", "}"]) and not refused(0, [], ["  #[cfg(test)]\r", "mod t;"], None)
+    for after in (["fn x() {}"], ["use a::b;"], []):
+        assert refused(2, [], ["#[cfg(test)]", *after])
+
+
+@pytest.mark.parametrize("line", ["#![allow(x)]", "# ! [allow(x)]", "#[should_panic]", "macro_rules! m {", "macro_rules ! m"])
+def test_inner_attributes_should_panic_and_macros_are_refused_only_in_an_existing_file(line: str) -> None:
+    assert refused(2, [], [line]) and not refused(0, [], [line], None)
+
+
+@pytest.mark.parametrize("line", ["return;", "continue;", "break;", "std::process::exit(1);", "exit (1);", "abort();",
+                                  "/* x", "x */", "use a::b as c;", "pub use a::b as c;"])
+def test_bypassing_lines_are_refused_in_an_existing_files_region_only(line: str) -> None:
+    assert refused(8, [], [line]) and refused(5, [], [line]) and not refused(3, [], [line]) and not refused(0, [], [line], None)
+    assert not refused(8, [], ["use a::b;"]) and not refused(8, [], ["let as_x = 1;"])
+
+
+def test_a_region_that_differs_on_current_main_is_checked_there_too(tmp_path: Path) -> None:
+    on_main = [replace(GOOD[0], base_text="#[cfg(test)]\n" + SRC, diff="@@ -3 +3 @@\n-fn rule() {}\n+fn rule() { }\n")]
+    good = [replace(GOOD[0], base_text=SRC, diff="@@ -2 +2 @@\n-fn rule() {}\n+fn rule() { }\n")]
+    assert run_scan(FakeGit(changes=good), tmp_path)[1]
+    for git_ in (FakeGit(changes=good, on_main=on_main), FakeGit(main_builds=False)):
+        verdict = hi.validate(git_, BRANCH, TIP, {"tasks": []}, PROTECTED)
+        assert isinstance(verdict, hi.Refusal) and verdict.rule == 6 and verdict.reason.startswith("on current main: ")
+
+
+TIERS = {"hermes": ("hermes", None), "strong opus": ("strong", "claude-opus-5-5=yes"),
+         "strong fable": ("strong", "claude-fable-5-2=yes")}
+BAD_TIERS = {"malformed tier": ("Strong", None), "spaced tier": (" strong", "claude-opus-5-5=yes"),
+             "malformed strong": ("strong", "claude-opus-5-5=no"), "other model": ("strong", "fake-model=yes"),
+             "strong without line": ("strong", None), "line with hermes": ("hermes", "claude-opus-5-5=yes"),
+             "line alone": (None, "claude-opus-5-5=yes")}
+
+
+def tiered(tier: str | None, strong: str | None) -> FakeGit:
+    extra = {k: v for k, v in (("Hermes-Tier", tier), ("Hermes-Strong", strong)) if v is not None}
+    return FakeGit(msg=message({**dict(reversed(list(MANIFEST.items()))), **extra}))
+
+
+@pytest.mark.parametrize("case", sorted(TIERS))
+def test_tier_lines_pass_in_their_exact_form_kept_in_the_entry_never_quoted(case: str) -> None:
+    git_ = tiered(*TIERS[case])
+    cand = hi.validate(git_, BRANCH, TIP, {"tasks": []}, PROTECTED)
+    assert isinstance(cand, hi.Candidate)
+    hx = hi.hx_entry(cand, "e" * 40, "checkpoint", "goal text", {"opus": "fake-opus"})
+    assert (hx["hermes_tier"], hx.get("hermes_strong")) == (TIERS[case][0], TIERS[case][1])
+    prompt = hi.handoff_prompt(hx, "row", git_.msg, "+fn fixed() {}")
+    assert "Hermes-Tier" not in prompt and "Hermes-Strong" not in prompt and "| Hermes-Test: fake_regression_test" in prompt
+    assert "makes vacuous an existing test, or makes code behave differently under test than in production" in prompt.replace("\n  ", "")
+
+
+@pytest.mark.parametrize("case", sorted(BAD_TIERS) + ["duplicate", "unknown"])
+def test_a_bad_tier_line_a_duplicate_or_an_unknown_field_is_refused(case: str) -> None:
+    git_ = {"duplicate": FakeGit(msg=tiered("hermes", None).msg + "Hermes-Tier: hermes\n"),
+            "unknown": FakeGit(msg=message({**MANIFEST, "Hermes-Note": "fake"}))}.get(case) or tiered(*BAD_TIERS[case])
+    verdict = hi.validate(git_, BRANCH, TIP, {"tasks": []}, PROTECTED)
+    assert isinstance(verdict, hi.Refusal) and verdict.rule == 2
+    assert "hermes_tier" not in entry()
+
+
+def test_cli_git_reads_diff_lines_and_the_diff_against_main(repo: Path) -> None:
+    src = repo / "app" / "fakecrate" / "src"
+    src.mkdir(parents=True)
+    (src / "rule.rs").write_text(SRC, encoding="utf-8")
+    git(repo, "add", "app")
+    git(repo, "commit", "-q", "-m", "crate")
+    base = git(repo, "rev-parse", "HEAD")
+    (src / "rule.rs").write_text(SRC.replace("fn t() {}", "fn t() { }"), encoding="utf-8")
+    git(repo, "commit", "-q", "-am", "fix")
+    tip = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "-q", base)
+    cli = hi.CliGit(repo)
+    for changes in (cli.tree_diff(base, tip), cli.main_diff(base, tip)):
+        assert changes and changes[0].base_text == SRC and "-    fn t() {}" in changes[0].diff
+        assert "region is removed or changed" in str(hi.rule_tests(changes))
+    assert git(repo, "status", "--porcelain") == "" and cli.main_diff(base, "f" * 40) is None
