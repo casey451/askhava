@@ -347,6 +347,7 @@ async fn td_priv_20_a_purged_photos_object_goes_after_its_rows(pool: PgPool) {
 /// it is over a day old; a younger orphan and an object whose row landed meanwhile stay.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_priv_20_an_orphan_over_a_day_old_goes_and_a_younger_one_stays(pool: PgPool) {
+    let sweep_key = IdempotencyKey::derive(&secret(), "photo.sweep", &["test"]);
     let dir = store("orphans");
     let local = Arc::new(dir.1.clone());
     let (old, landed, young, rowed) = (
@@ -383,11 +384,13 @@ async fn td_priv_20_an_orphan_over_a_day_old_goes_and_a_younger_one_stays(pool: 
         fail: AtomicBool::new(true),
     };
     assert!(
-        sweep_orphans(&app_pool, &flaky, clock.now()).await.is_err(),
+        sweep_orphans(&app_pool, &flaky, &sweep_key, clock.now())
+            .await
+            .is_err(),
         "a failed list fails the task"
     );
     assert_eq!(
-        sweep_orphans(&app_pool, &flaky, clock.now()).await,
+        sweep_orphans(&app_pool, &flaky, &sweep_key, clock.now()).await,
         Ok(0),
         "the young one is queued once"
     );
@@ -769,6 +772,7 @@ async fn photo_alert_migration_preserves_historical_alerts(pool: PgPool) {
 /// delete handler must spare the object whose row arrives during the grace day.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn orphan_pages_keep_live_and_late_photos_with_one_connection(pool: PgPool) {
+    let sweep_key = IdempotencyKey::derive(&secret(), "photo.sweep", &["test"]);
     use askhava_adapters::api::PHOTO_PAGE_SIZE;
 
     let dir = store("pages");
@@ -800,7 +804,7 @@ async fn orphan_pages_keep_live_and_late_photos_with_one_connection(pool: PgPool
         lengths
     };
     let start = Timestamp::now();
-    let listing = dir.1.sweep_photos((start - DAY).into(), pages);
+    let listing = dir.1.sweep_photos(&sweep_key, (start - DAY).into(), pages);
     let (listed_pages, sizes) = tokio::join!(listing, lengths);
     listed_pages.expect("listing");
     assert_eq!(sizes, [PHOTO_PAGE_SIZE, PHOTO_PAGE_SIZE, 3]);
@@ -820,8 +824,8 @@ async fn orphan_pages_keep_live_and_late_photos_with_one_connection(pool: PgPool
         secret(),
         clock.clone(),
     );
-    assert_eq!(sweep_orphans(&one, &dir.1, start).await, Ok(2));
-    assert_eq!(sweep_orphans(&one, &dir.1, start).await, Ok(0));
+    assert_eq!(sweep_orphans(&one, &dir.1, &sweep_key, start).await, Ok(2));
+    assert_eq!(sweep_orphans(&one, &dir.1, &sweep_key, start).await, Ok(0));
     run_due(&one, &registry, &clock).await;
     assert_eq!(listed(&dir.1).await.len(), names.len() + 2);
     add_row(&one, JOB, landed).await;

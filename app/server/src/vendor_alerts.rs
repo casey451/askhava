@@ -447,18 +447,19 @@ impl Writer {
         }
     }
 
-    /// Keep the head visible while writing. Retire under the same lock as
-    /// submission so a new row cannot miss its writer.
+    /// Retire under the same lock as submission so a new row cannot miss its writer.
+    fn head_or_retire(&self) -> Option<(Route, Option<i64>)> {
+        let mut pending = self.lock();
+        let head = pending.rows.front().copied();
+        if head.is_none() {
+            pending.worker = None;
+        }
+        head
+    }
+
+    /// Keep the head visible while writing.
     async fn drain(self: Arc<Self>) {
-        loop {
-            let (route, slot) = {
-                let mut pending = self.lock();
-                let Some(row) = pending.rows.front().copied() else {
-                    pending.worker = None;
-                    return;
-                };
-                row
-            };
+        while let Some((route, slot)) = self.head_or_retire() {
             let failed = write_outcome(&self.pool, route, slot).await.is_none();
             let mut pending = self.lock();
             pending.rows.pop_front();

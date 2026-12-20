@@ -583,7 +583,7 @@ async fn assert_key_audits(pool: &PgPool, call: &SafetyCall, action: &str, expec
 async fn simultaneous_keys(pool: &PgPool, digits: &str, action: &str) {
     let call = emergency(pool).await;
     let tx = hold_key_mark(pool, &call).await;
-    queue_safety_key_retry(&mut *pool.acquire().await.expect("db"), &call, digits, ts())
+    queue_safety_key_retry(&mut pool.acquire().await.expect("db"), &call, digits, ts())
         .await
         .expect("queue retry");
     let tasks = queued(pool).await;
@@ -656,7 +656,7 @@ async fn failed_mark_then_overlapping_retries(
     stops: i64,
 ) {
     let call = emergency(pool).await;
-    queue_safety_key_retry(&mut *pool.acquire().await.expect("db"), &call, digits, ts())
+    queue_safety_key_retry(&mut pool.acquire().await.expect("db"), &call, digits, ts())
         .await
         .expect("queue retry");
     let tasks = queued(pool).await;

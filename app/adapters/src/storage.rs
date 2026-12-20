@@ -55,6 +55,7 @@ pub trait StorageDelete: StorageAdapter {
     /// Stream published photo pages and reclaim abandoned staging files through the cutoff.
     fn sweep_photos(
         &self,
+        _idempotency: &IdempotencyKey,
         _cutoff: std::time::SystemTime,
         pages: PhotoPages,
     ) -> impl Future<Output = Result<(), AdapterError>> + Send {
@@ -275,17 +276,8 @@ impl StorageDelete for LocalStorage {
     async fn list_objects(&self, prefix: &str) -> Result<Vec<String>, AdapterError> {
         let (start, folders) = self.prefix_start(prefix)?;
         let prefix = prefix.to_owned();
-        let listed = tokio::task::spawn_blocking(move || {
-            let mut names = Vec::new();
-            let mut collect = |name: String| {
-                if name.starts_with(&prefix) {
-                    names.push(name);
-                }
-                Ok(())
-            };
-            list_under(&start, &folders, &mut collect, None).map(|()| names)
-        })
-        .await;
+        let listed =
+            tokio::task::spawn_blocking(move || matching_names(&start, &folders, &prefix)).await;
         let mut names = listed
             .map_err(|_| AdapterError::OutcomeUnknown)?
             .map_err(|_| AdapterError::NotSent)?;
@@ -293,35 +285,19 @@ impl StorageDelete for LocalStorage {
         Ok(names)
     }
 
+    /// SEC-018: removal is keyed locally by the locked staging file. A retry skips
+    /// missing files and must still publish the remaining names for reconciliation.
     async fn sweep_photos(
         &self,
+        _idempotency: &IdempotencyKey,
         cutoff: std::time::SystemTime,
         pages: PhotoPages,
     ) -> Result<(), AdapterError> {
         let (start, folders) = self.prefix_start("photos/")?;
-        tokio::task::spawn_blocking(move || {
-            let mut page = Vec::with_capacity(PHOTO_PAGE_SIZE);
-            let flush = |page: &mut Vec<String>| {
-                pages
-                    .blocking_send(std::mem::take(page))
-                    .map_err(|_| std::io::Error::from(std::io::ErrorKind::BrokenPipe))
-            };
-            let mut publish = |name| {
-                page.push(name);
-                if page.len() == PHOTO_PAGE_SIZE {
-                    flush(&mut page)?;
-                }
-                Ok(())
-            };
-            list_under(&start, &folders, &mut publish, Some(cutoff))?;
-            if !page.is_empty() {
-                flush(&mut page)?;
-            }
-            Ok::<_, std::io::Error>(())
-        })
-        .await
-        .map_err(|_| AdapterError::OutcomeUnknown)?
-        .map_err(|_| AdapterError::NotSent)
+        tokio::task::spawn_blocking(move || publish_sweep(&start, &folders, cutoff, pages))
+            .await
+            .map_err(|_| AdapterError::OutcomeUnknown)?
+            .map_err(|_| AdapterError::NotSent)
     }
 }
 
@@ -359,6 +335,56 @@ impl LocalStorage {
     }
 }
 
+/// Collect prefix matches on the blocking worker.
+fn matching_names(start: &Path, folders: &str, prefix: &str) -> std::io::Result<Vec<String>> {
+    let mut names = Vec::new();
+    let mut collect = |name: String| {
+        if name.starts_with(prefix) {
+            names.push(name);
+        }
+        Ok(())
+    };
+    list_under(start, folders, &mut collect, None).map(|()| names)
+}
+
+/// Publish each full page and any final partial page on the blocking worker.
+fn publish_sweep(
+    start: &Path,
+    folders: &str,
+    cutoff: std::time::SystemTime,
+    pages: PhotoPages,
+) -> std::io::Result<()> {
+    let mut page = Vec::with_capacity(PHOTO_PAGE_SIZE);
+    let flush = |page: &mut Vec<String>| {
+        pages
+            .blocking_send(std::mem::take(page))
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::BrokenPipe))
+    };
+    let mut publish = |name| {
+        page.push(name);
+        if page.len() == PHOTO_PAGE_SIZE {
+            flush(&mut page)?;
+        }
+        Ok(())
+    };
+    list_under(start, folders, &mut publish, Some(cutoff))?;
+    if !page.is_empty() {
+        flush(&mut page)?;
+    }
+    Ok::<_, std::io::Error>(())
+}
+
+/// Concurrent staging cleanup may already have removed this entry.
+fn discard_if_present(
+    entry: &std::fs::DirEntry,
+    before: std::time::SystemTime,
+) -> std::io::Result<()> {
+    match discard_unused(entry, before) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        other => other,
+    }
+}
+
 /// Visits each object file under `directory`, named `<folders><part>/…`;
 /// during the photo sweep also reclaim old unused staging files. Do not follow links.
 fn list_under(
@@ -383,10 +409,7 @@ fn list_under(
             if let Some(before) = cutoff
                 && is_staging_name(&part)
             {
-                match discard_unused(&entry, before) {
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                    other => other?,
-                }
+                discard_if_present(&entry, before)?;
             }
             continue;
         }

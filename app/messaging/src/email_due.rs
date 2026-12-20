@@ -275,11 +275,7 @@ where
             .map(|()| None);
     }
     if row.first_unsure_at.is_none() && now - EXPIRE_AFTER >= row.queued_at {
-        if drop_leased(db, row.id, leased).await? {
-            raise_kind_once(db, EXPIRED_ALERT, Severity::High)
-                .await
-                .map_err(|_| EmailError::Database)?;
-        }
+        expire_unsent(db, row.id, leased).await?;
         return Ok(None);
     }
     if row.marked {
@@ -410,6 +406,20 @@ async fn drop_with_alert(
             subject: Some((EMAIL_ROW, id)),
         };
         raise_alert(db, &alert)
+            .await
+            .map_err(|_| EmailError::Database)?;
+    }
+    Ok(())
+}
+
+/// An expired unsent email raises one alert by kind across the queue.
+async fn expire_unsent(
+    db: &mut PgConnection,
+    id: Uuid,
+    leased: Timestamp,
+) -> Result<(), EmailError> {
+    if drop_leased(db, id, leased).await? {
+        raise_kind_once(db, EXPIRED_ALERT, Severity::High)
             .await
             .map_err(|_| EmailError::Database)?;
     }

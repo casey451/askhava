@@ -829,7 +829,7 @@ impl MoneyTotals {
         })
     }
 
-    /// FEE-030: combine two pages without wrapping a partial report.
+    /// FEE-030: combine two report pages with checked arithmetic.
     ///
     /// # Errors
     /// [`LedgerError::Amount`] if any combined subtotal is outside signed cents.

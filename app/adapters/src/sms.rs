@@ -667,33 +667,58 @@ mod tests {
         );
     }
 
+    fn answer_message(mut stream: TcpStream, status: &str, body: &[u8], chunked: bool) {
+        if !chunked {
+            answer(stream, &Seen::default(), status, body, false);
+            return;
+        }
+        let mut head = String::new();
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        while reader.read_line(&mut head).is_ok_and(|n| n > 2) {}
+        let _ = write!(
+            stream,
+            "HTTP/1.1 {status}\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+        );
+        for chunk in body.chunks(4096) {
+            let _ = write!(stream, "{:x}\r\n", chunk.len());
+            let _ = stream.write_all(chunk);
+            let _ = stream.write_all(b"\r\n");
+        }
+        let _ = stream.write_all(b"0\r\n\r\n");
+    }
+
     /// Two reads, one through each API. With chunked encoding the reader
     /// must count the chunks itself, including JSON whitespace after the object.
     fn message_reader(status: &'static str, body: Vec<u8>, chunked: bool) -> TwilioMessageReader {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}/twilio", listener.local_addr().unwrap());
         std::thread::spawn(move || {
-            for mut stream in listener.incoming().flatten().take(2) {
-                if !chunked {
-                    answer(stream, &Seen::default(), status, &body, false);
-                    continue;
-                }
-                let mut head = String::new();
-                let mut reader = BufReader::new(stream.try_clone().unwrap());
-                while reader.read_line(&mut head).is_ok_and(|n| n > 2) {}
-                let _ = write!(
-                    stream,
-                    "HTTP/1.1 {status}\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
-                );
-                for chunk in body.chunks(4096) {
-                    let _ = write!(stream, "{:x}\r\n", chunk.len());
-                    let _ = stream.write_all(chunk);
-                    let _ = stream.write_all(b"\r\n");
-                }
-                let _ = stream.write_all(b"0\r\n\r\n");
+            for stream in listener.incoming().flatten().take(2) {
+                answer_message(stream, status, &body, chunked);
             }
         });
         TwilioMessageReader::new(&config("ci", "stand_in", &base).unwrap()).unwrap()
+    }
+
+    async fn assert_message_limit(chunked: bool) {
+        let mut json = br#"{"from":"fake","to":"test","body":"sample"}"#.to_vec();
+        json.resize(MESSAGE_BYTES, b' ');
+        let reader = message_reader("200 OK", json.clone(), chunked);
+        let Ok(MessageBody::Body(msg)) = reader.fetch_message_body(MM).await else {
+            panic!("expected message at the limit");
+        };
+        assert_eq!(msg.body.expose_secret(), "sample");
+        assert_eq!(reader.fetch_message_from(MM).await, Ok(Some("fake".into())));
+        json.push(b' ');
+        let reader = message_reader("200 OK", json, chunked);
+        assert_eq!(
+            reader.fetch_message_body(MM).await.unwrap_err(),
+            AdapterError::Decode
+        );
+        assert_eq!(
+            reader.fetch_message_from(MM).await,
+            Err(AdapterError::Decode)
+        );
     }
 
     /// TXT-020, D-3173: both readers reject the first extra byte. The
@@ -701,24 +726,7 @@ mod tests {
     #[tokio::test]
     async fn message_reads_are_bounded_with_or_without_content_length() {
         for chunked in [false, true] {
-            let mut json = br#"{"from":"fake","to":"test","body":"sample"}"#.to_vec();
-            json.resize(MESSAGE_BYTES, b' ');
-            let reader = message_reader("200 OK", json.clone(), chunked);
-            let Ok(MessageBody::Body(msg)) = reader.fetch_message_body(MM).await else {
-                panic!("expected message at the limit");
-            };
-            assert_eq!(msg.body.expose_secret(), "sample");
-            assert_eq!(reader.fetch_message_from(MM).await, Ok(Some("fake".into())));
-            json.push(b' ');
-            let reader = message_reader("200 OK", json, chunked);
-            assert_eq!(
-                reader.fetch_message_body(MM).await.unwrap_err(),
-                AdapterError::Decode
-            );
-            assert_eq!(
-                reader.fetch_message_from(MM).await,
-                Err(AdapterError::Decode)
-            );
+            assert_message_limit(chunked).await;
         }
     }
 

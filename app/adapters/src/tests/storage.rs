@@ -414,15 +414,15 @@ async fn photo_sweep_skips_a_writer_before_the_link() {
     let path = dir.join("photos/live");
     let (ready, wait) = mpsc::channel();
     let (resume, paused) = mpsc::channel();
-    let writer = std::thread::spawn(move || {
-        write_once_observed(&path, b"sealed", true, &mut |step, temporary| {
-            if step == Step::Written {
-                age_staging(temporary);
-                ready.send(()).unwrap();
-                paused.recv_timeout(PATIENCE).unwrap();
-            }
-        })
-    });
+    let mut pause = move |step, temporary: &std::path::Path| {
+        if step == Step::Written {
+            age_staging(temporary);
+            ready.send(()).unwrap();
+            paused.recv_timeout(PATIENCE).unwrap();
+        }
+    };
+    let writer =
+        std::thread::spawn(move || write_once_observed(&path, b"sealed", true, &mut pause));
     wait.recv_timeout(PATIENCE).unwrap();
     let cutoff = std::time::UNIX_EPOCH + Duration::from_secs(2);
     assert!(swept(&store, cutoff).await.is_empty());
@@ -443,7 +443,8 @@ async fn swept(store: &LocalStorage, cutoff: std::time::SystemTime) -> Vec<Strin
         }
         names
     };
-    let (listed, names) = tokio::join!(store.sweep_photos(cutoff, pages), collect);
+    let sweep_key = key("photo.sweep", "local");
+    let (listed, names) = tokio::join!(store.sweep_photos(&sweep_key, cutoff, pages), collect);
     listed.expect("sweep");
     names
 }

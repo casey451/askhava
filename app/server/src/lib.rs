@@ -1628,15 +1628,25 @@ where
     let detach = business_leave_routes::card_detach(settings, pairs.clone())?;
     business_leave_routes::register_detach(&mut registry, detach);
     payment_jobs::register(&mut registry, stripe, id_secret.clone(), Arc::clone(&clock));
-    let export = (Arc::clone(&photos), id_secret.clone(), Arc::clone(&clock));
-    askhava_recovery::api::register_export(&mut registry, settings, export)
-        .map_err(io::Error::other)?;
-    askhava_recovery::api::register_restore(&mut registry, settings, Arc::clone(&clock))
-        .map_err(io::Error::other)?;
+    register_recovery(&mut registry, settings, &photos, &id_secret, &clock)?;
     register_whos_calling(&mut registry, settings, (&id_secret, &clock), pairs.clone())?;
     let twilio = (id_secret, clock, confirm, photos);
     register_twilio_handlers(&mut registry, settings, twilio, pairs)?;
     Ok(registry)
+}
+
+/// Register export and restore on the same clock as the other worker handlers.
+fn register_recovery(
+    registry: &mut Registry,
+    settings: &Settings,
+    photos: &Arc<LocalStorage>,
+    id_secret: &SecretString,
+    clock: &Arc<dyn Clock>,
+) -> io::Result<()> {
+    let export = (Arc::clone(photos), id_secret.clone(), Arc::clone(clock));
+    askhava_recovery::api::register_export(registry, settings, export).map_err(io::Error::other)?;
+    askhava_recovery::api::register_restore(registry, settings, Arc::clone(clock))
+        .map_err(io::Error::other)
 }
 
 /// The handlers that need the Twilio settings: the inbound retry, the safety call, the two owner

@@ -1684,22 +1684,26 @@ impl SignupCommit {
             .after_release(move |conn, _| {
                 let barrier = barrier.clone();
                 Box::pin(async move {
-                    let addresses = mailboxes_of(conn, &vault(), "owner@example.test")
-                        .await
-                        .expect("mailboxes");
-                    if let Some(&id) = addresses.first()
-                        && !businesses_of_mailbox(conn, id)
-                            .await
-                            .expect("owners")
-                            .is_empty()
-                    {
-                        barrier.committed.notify_one();
-                        barrier.release.notified().await;
-                    }
+                    barrier.hold_committed(conn).await;
                     Ok(true)
                 })
             })
             .connect_lazy_with(db.connect_options().as_ref().clone())
+    }
+
+    async fn hold_committed(&self, conn: &mut PgConnection) {
+        let addresses = mailboxes_of(conn, &vault(), "owner@example.test")
+            .await
+            .expect("mailboxes");
+        if let Some(&id) = addresses.first()
+            && !businesses_of_mailbox(conn, id)
+                .await
+                .expect("owners")
+                .is_empty()
+        {
+            self.committed.notify_one();
+            self.release.notified().await;
+        }
     }
 
     async fn interrupt(&self, pool: &PgPool) {

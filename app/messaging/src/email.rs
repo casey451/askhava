@@ -1209,17 +1209,7 @@ pub(crate) async fn prepare_attempt(
         return Ok(EmailPlan::Done(result));
     };
     tx.commit().await.map_err(|_| EmailError::Database)?;
-    let address = match email_address(db, to, &claim).await {
-        Ok(address) => address,
-        Err(error) => {
-            if lease.is_some() {
-                models::cancel_admission(db, id, claim.lease_start).await?;
-            } else {
-                models::release_producer(db, id, claim.lease_start).await?;
-            }
-            return Err(error);
-        }
-    };
+    let address = attempt_address(db, to, &claim, id, lease).await?;
     let key = email_key(
         secret,
         (&claim.template_id, claim.recipient, &claim.subject),
@@ -1236,6 +1226,28 @@ pub(crate) async fn prepare_attempt(
         rendered: claim.rendered,
         attempt,
     })))
+}
+
+/// Release the attempt on an address failure, retaining any existing worker lease.
+async fn attempt_address(
+    db: &mut PgConnection,
+    to: EmailTo<'_>,
+    claim: &models::ClaimedEmail,
+    id: Uuid,
+    lease: Option<Timestamp>,
+) -> Result<SecretString, EmailError> {
+    let address = match email_address(db, to, claim).await {
+        Ok(address) => address,
+        Err(error) => {
+            if lease.is_some() {
+                models::cancel_admission(db, id, claim.lease_start).await?;
+            } else {
+                models::release_producer(db, id, claim.lease_start).await?;
+            }
+            return Err(error);
+        }
+    };
+    Ok(address)
 }
 
 impl PreparedEmail {

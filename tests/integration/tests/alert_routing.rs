@@ -757,7 +757,7 @@ async fn alert_and_daytime_send_release_the_only_connection(pool: PgPool) {
     let registry = registry(clock.clone(), &base, "single-connection");
     let immediate = plant(&pool, "messaging.number_suspended", "high", at(NIGHT)).await;
     let daytime = plant(&pool, CALL_BACK, "high", at(NIGHT)).await;
-    schedule_alert_push(&mut *pool.acquire().await.expect("seed"), clock.now())
+    schedule_alert_push(&mut pool.acquire().await.expect("seed"), clock.now())
         .await
         .expect("schedule");
     for _ in 0..2 {

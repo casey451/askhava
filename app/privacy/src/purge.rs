@@ -281,6 +281,7 @@ pub async fn run_photo_delete<S: StorageDelete + Sync>(
 pub async fn sweep_orphans<S: StorageDelete + Sync>(
     pool: &PgPool,
     storage: &S,
+    idempotency: &IdempotencyKey,
     now: Timestamp,
 ) -> Result<u64, HandlerError> {
     // One buffered page gives the local traversal backpressure. Stop both sides
@@ -288,7 +289,7 @@ pub async fn sweep_orphans<S: StorageDelete + Sync>(
     let (pages, mut names) = tokio::sync::mpsc::channel(1);
     let list = async {
         storage
-            .sweep_photos((now - ORPHAN_MIN_AGE).into(), pages)
+            .sweep_photos(idempotency, (now - ORPHAN_MIN_AGE).into(), pages)
             .await
             .map_err(|_| STORE_FAILED)
     };
@@ -340,6 +341,7 @@ pub fn register_photo_deletes<S>(
     S: StorageDelete + Send + Sync + 'static,
 {
     let store = Arc::clone(&storage);
+    let sweep_secret = secret.clone();
     registry.register(PHOTO_DELETE_KIND, move |pool, task| {
         let (store, secret) = (Arc::clone(&store), secret.clone());
         async move {
@@ -347,14 +349,15 @@ pub fn register_photo_deletes<S>(
             alert_if_last(&pool, &task, outcome).await
         }
     });
-    registry.register(ORPHAN_SWEEP_KIND, move |pool, _task| {
+    registry.register(ORPHAN_SWEEP_KIND, move |pool, task| {
+        let key = IdempotencyKey::derive(&sweep_secret, "photo.sweep", &[&task.id.to_string()]);
         let (store, now) = (Arc::clone(&storage), clock.now());
         async move {
             let mut conn = pool.acquire().await.map_err(|_| DB_FAILED)?;
             let scheduled = schedule_orphan_sweep(&mut conn, now).await;
             drop(conn);
             scheduled.map_err(|_| DB_FAILED)?;
-            sweep_orphans(&pool, &*store, now).await.map(drop)
+            sweep_orphans(&pool, &*store, &key, now).await.map(drop)
         }
     });
 }

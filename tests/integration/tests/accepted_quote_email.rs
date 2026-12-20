@@ -221,6 +221,11 @@ async fn pick_at(pool: &PgPool, her: (Option<&str>, bool), late: bool) -> (Uuid,
     let PagePick::Picked(pick) = picked.expect("pick") else {
         panic!("no new pick");
     };
+    record_free_win(&mut db, job, business).await;
+    (job, pick, business)
+}
+
+async fn record_free_win(db: &mut sqlx::PgConnection, job: Uuid, business: Uuid) {
     let key = format!("t388.free.{job}");
     let entry = LedgerEntry::new(NewEntry {
         kind: EntryKind::FreeFirstWin,
@@ -231,8 +236,7 @@ async fn pick_at(pool: &PgPool, her: (Option<&str>, bool), late: bool) -> (Uuid,
         idempotency_key: &key,
     })
     .expect("entry");
-    ledger_append(&mut db, &entry).await.expect("ledger");
-    (job, pick, business)
+    ledger_append(db, &entry).await.expect("ledger");
 }
 
 /// Stores the catalog and records `job`'s facts as its card's candidate, hvac repair and AC not
