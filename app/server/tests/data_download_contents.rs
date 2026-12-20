@@ -446,36 +446,62 @@ async fn td_priv_21_her_records_are_hers_alone_and_start_at_her_contact(pool: Pg
     assert!(his.contains("OTHER-ONLY") && his.contains("You texted HELP"));
 }
 
+/// Submit a range for read-back. It stays hidden until this business confirms it.
+async fn pending_range(db: &mut PgConnection, job: Uuid, low: u64, original: &str) -> Uuid {
+    let now = Timestamp::now();
+    let business = create_business(db, false, now).await.expect("business");
+    let (to, card) = plumber(business);
+    let map = ClassMap::shipped().expect("the shipped license map");
+    send_cards(db, map, job, &card, &[to], now)
+        .await
+        .expect("cards");
+    let form = QuoteForm {
+        price: Price::Range {
+            low,
+            high: 200_050,
+            on_site: true,
+        },
+        notes: "Parts and labor included.".to_owned(),
+        original: original.to_owned(),
+        ai_read: true,
+        earliest_visit: None,
+    };
+    let rules = QuoteRules {
+        format: Format::Range,
+        construction_type: true,
+        license: LicenseKind::Roc,
+        handyman: false,
+        certified: false,
+    };
+    let quote = parse_quote(form, &rules).expect("range");
+    let saved = submit_quote(db, (job, business), &quote, now).await;
+    assert_eq!(saved.expect("quoted"), Submitted::Saved);
+    business
+}
+
 /// PRIV-031, L-0262: the download gets both endpoints only from her confirmed quotes.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn download_keeps_confirmed_price_ranges_without_unmasking_words(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, _, job) = homeowner(&mut db, HER).await;
     let (_, _, other) = homeowner(&mut db, OTHER).await;
-    for (id, confirmed, withdrawn, low) in [
-        (job, true, false, 150_000_i64),
-        (job, true, true, 160_000),
-        (job, false, false, 170_000),
-        (other, true, false, 180_000),
-    ] {
-        let business = create_business(&mut db, false, Timestamp::now())
-            .await
-            .expect("business");
-        sqlx::query(
-            "INSERT INTO quotes.quote (job_id, business_id, format, low_cents, high_cents,
-             confirm_on_site, notes, original, ai_read, confirmed, received_at, withdrawn_at)
-             VALUES ($1, $2, 'range', $3, 200050, true, '', '$1500 - 2000, call 928-555-0142',
-                     false, $4, now(), CASE WHEN $5 THEN now() END)",
-        )
-        .bind(id)
-        .bind(business)
-        .bind(low)
-        .bind(confirmed)
-        .bind(withdrawn)
-        .execute(&mut *db)
-        .await
-        .expect("range");
+    for id in [job, other] {
+        let open = (JobStatus::Intake, JobStatus::Open);
+        let moved = move_to(&mut db, id, open, Timestamp::now(), Actor::System).await;
+        assert!(moved.expect("open").applied().is_some());
     }
+    let active = pending_range(&mut db, job, 150_000, "Fix the leak").await;
+    let withdrawn = pending_range(&mut db, job, 160_000, "Replace the valve").await;
+    pending_range(&mut db, job, 170_000, "Pending estimate").await;
+    let unrelated = pending_range(&mut db, other, 180_000, "Other estimate").await;
+    for (id, business) in [(job, active), (job, withdrawn), (other, unrelated)] {
+        let confirmed = confirm_quote(&mut db, id, business)
+            .await
+            .expect("confirmed");
+        assert!(confirmed.applied().is_some());
+    }
+    let removed = withdraw_quote(&mut db, (job, withdrawn), Timestamp::now()).await;
+    assert_eq!(removed.expect("withdrawn"), Withdrawal::Withdrawn);
     drop(db);
     let file = download(&app(&pool), &pool, her).await;
     let quotes = words(&file, "quotes");
@@ -484,4 +510,9 @@ async fn download_keeps_confirmed_price_ranges_without_unmasking_words(pool: PgP
     assert!(quotes[1].starts_with("Withdrawn: Quote from "));
     assert!(quotes[1].contains("Price range: $1,600.00 to $2,000.50."));
     assert!(quotes.iter().all(|q| !q.contains("0142")));
+    assert!(
+        !quotes
+            .iter()
+            .any(|q| q.contains("Pending estimate") || q.contains("Other estimate"))
+    );
 }
