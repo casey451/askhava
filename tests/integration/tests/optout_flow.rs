@@ -526,10 +526,10 @@ async fn fail_carrier_event(pool: &PgPool, recovery_available: bool) -> Uuid {
         .await
         .expect("pause event inserts");
     if !recovery_available {
-        sqlx::query("LOCK TABLE core.task IN SHARE MODE")
+        sqlx::query("LOCK TABLE messaging.suppression_recovery IN SHARE MODE")
             .execute(&mut *lock)
             .await
-            .expect("pause task inserts");
+            .expect("pause recovery inserts");
     }
     sqlx::query("SET lock_timeout = '100ms'")
         .execute(&mut *db)
