@@ -169109,13 +169109,13 @@
    "deps": [
     "T299"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "ai-page-handoff",
    "type": "build",
    "stage": "6",
-   "attempt_started_at": "2026-12-20T05:51:55Z",
-   "lane": "2",
+   "attempt_started_at": "2026-12-20T06:07:57Z",
+   "lane": "1",
    "decision_ids": [
     7459,
     7460,
@@ -169123,18 +169123,7 @@
     7462,
     7463
    ],
-   "progress": [
-    {
-     "at": "2026-12-20T05:54:17Z",
-     "attempt": 1,
-     "note": "start; done: read prompt; next: read code; tests: not run; turns: 3"
-    },
-    {
-     "at": "2026-12-20T05:57:14Z",
-     "attempt": 1,
-     "note": "plan gap; done: design read; next: report PLAN GAP opt-out check needs messaging export; tests: not run; turns: 30"
-    }
-   ],
+   "progress": [],
    "last_failure": "Worker reported PLAN GAP: outside ownership: app/messaging/src/optout.rs, app/messaging/src/api.rs (apply_page cannot re-check opt-out inside the caller's tx). Reviewer REFUTED it; no edits or commits were made. Ways inside owned paths: (1) messaging::api::optout_records(db, contact) (api.rs:121, optout_records.rs:37-69): no vault read, no lock; digests via privacy::api::phone_digests (as web_chat.rs:950 does in a tx); opted out when the last record is not a START (limit: only events since the contact was created; log in decisions). (2) privacy::api::phone_digests(tx, contact) then messaging::api::listing_key(vault, &digests) then messaging::api::still_unlisted(tx, &key) (api.rs:112-116); lock order matches web_chat.rs relock (1398-1400) -> opt_out (1483) -> lock_number (optout.rs:502-560); the inbound path (optout.rs:223-259) takes only the number lock, no reverse cycle; log the departure from still_unlisted's first-statement note in docs/decisions.md. Worker's design for the retry: separate page scope in TURN, page flag on HandOff, read_page reusing read with web_chat Some(session), apply_page on caller's tx (locked, waiting_safe/age-stop/opt-out checks, claim, trade_check with PageSink, purge held words every outcome), claim_pending RETURNING question_id purging held words (PRIV-008).",
    "history": [
     {
@@ -172113,7 +172102,7 @@
    "cache_read_input_tokens": 3224201,
    "cache_creation_input_tokens": 154197
   },
-  "source": "session_reading 2026-12-20T05:05:34Z (week)",
+  "source": "session_reading 2026-12-20T06:01:28Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -183446,7 +183435,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T06:02:31Z",
+ "updated_at": "2026-12-20T06:08:14Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -183547,14 +183536,6 @@
  "runner_sha": "1fd51c82af79cfd23177cb865e9ff09e30898cde",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "064aec6ed95df5ade3e3ce9c01cb6387df21e0ac",
-   "ok": true,
-   "at": "2026-12-16T08:48:24Z",
-   "why": "start routine (ancestry reuse of c87719117c31, 2026-12-16T06:34:22Z)",
-   "reused": "2026-12-16T06:34:22Z",
-   "base": "c87719117c31ea85d4aa801d4a6ef3760afe2cc1"
-  },
   {
    "sha": "a19f31872869169a1241a3df4a3d6c202456164a",
    "ok": true,
@@ -183699,12 +183680,20 @@
    "why": "start routine (ancestry reuse of 771ce5946537, 2026-12-20T02:15:16Z)",
    "reused": "2026-12-20T02:15:16Z",
    "base": "771ce5946537d953b701625d9695b9ac05b1d8b3"
+  },
+  {
+   "sha": "1fd51c82af79cfd23177cb865e9ff09e30898cde",
+   "ok": true,
+   "at": "2026-12-20T06:07:57Z",
+   "why": "start routine (ancestry reuse of 771ce5946537, 2026-12-20T02:15:16Z)",
+   "reused": "2026-12-20T02:15:16Z",
+   "base": "771ce5946537d953b701625d9695b9ac05b1d8b3"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T1006 estimated 913k tokens (calibrated); week has 46.0M left (no five-hour budget, D-3056) (session_reading 2026-12-20T05:05:34Z (week)); claimed",
-  "at": "2026-12-20T05:51:55Z",
+  "last": "T1006 estimated 913k tokens (calibrated); week has 46.0M left (no five-hour budget, D-3056) (session_reading 2026-12-20T06:01:28Z (week)); claimed",
+  "at": "2026-12-20T06:07:57Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
@@ -183716,7 +183705,7 @@
    }
   },
   "remaining_estimate": 399498553,
-  "projected_finish": "2027-01-03T15:49:22Z"
+  "projected_finish": "2027-01-03T16:05:24Z"
  },
  "main_red_history": [
   {
