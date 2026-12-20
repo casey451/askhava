@@ -942,6 +942,41 @@ async fn render_page_notice(
     Ok(rendered.map_err(|_| IntakeError::Template)?.body)
 }
 
+/// Where a posted page message stands before its turn runs (AI-029, INT-043; T1000, D-7308).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageRetry {
+    /// Not seen before: the turn runs, its AI step handed off.
+    New,
+    /// Its AI hand-off waits (committed, not yet applied): a retried `POST` between the two
+    /// phases, which makes no call, applies nothing and re-runs no step.
+    Waiting,
+    /// Already applied: the retry re-renders the current question with no hand-off.
+    Applied,
+}
+
+/// AI-029, INT-043, JOB-006 (D-7308): where page message `message` of request `conversation`
+/// stands, read under the page lock the caller holds: its `ai_turn` marker's latest choice still
+/// `waiting`, not `taken` ([`PageRetry::Waiting`]), else its applied marker ([`PageRetry::Applied`]), else new.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub async fn page_retry(
+    db: &mut PgConnection,
+    conversation: Uuid,
+    message: Uuid,
+) -> Result<PageRetry, IntakeError> {
+    let marker = format!("ai_turn.{}", message.simple());
+    let waiting = models::latest_answer(db, conversation, &marker).await?;
+    Ok(if waiting.as_deref() == Some("waiting") {
+        PageRetry::Waiting
+    } else if applied(db, conversation, message).await? {
+        PageRetry::Applied
+    } else {
+        PageRetry::New
+    })
+}
+
 /// INT-043, D-6091: a durable marker per applied message, not a stored reply.
 fn turn_marker(message: Uuid) -> String {
     format!("page_turn.{}", message.simple())
