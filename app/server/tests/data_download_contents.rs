@@ -445,3 +445,43 @@ async fn td_priv_21_her_records_are_hers_alone_and_start_at_her_contact(pool: Pg
     }
     assert!(his.contains("OTHER-ONLY") && his.contains("You texted HELP"));
 }
+
+/// PRIV-031, L-0262: the download gets both endpoints only from her confirmed quotes.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn download_keeps_confirmed_price_ranges_without_unmasking_words(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, _, job) = homeowner(&mut db, HER).await;
+    let (_, _, other) = homeowner(&mut db, OTHER).await;
+    for (id, confirmed, withdrawn, low) in [
+        (job, true, false, 150_000_i64),
+        (job, true, true, 160_000),
+        (job, false, false, 170_000),
+        (other, true, false, 180_000),
+    ] {
+        let business = create_business(&mut db, false, Timestamp::now())
+            .await
+            .expect("business");
+        sqlx::query(
+            "INSERT INTO quotes.quote (job_id, business_id, format, low_cents, high_cents,
+             confirm_on_site, notes, original, ai_read, confirmed, received_at, withdrawn_at)
+             VALUES ($1, $2, 'range', $3, 200050, true, '', '$1500 - 2000, call 928-555-0142',
+                     false, $4, now(), CASE WHEN $5 THEN now() END)",
+        )
+        .bind(id)
+        .bind(business)
+        .bind(low)
+        .bind(confirmed)
+        .bind(withdrawn)
+        .execute(&mut *db)
+        .await
+        .expect("range");
+    }
+    drop(db);
+    let file = download(&app(&pool), &pool, her).await;
+    let quotes = words(&file, "quotes");
+    assert_eq!(quotes.len(), 2);
+    assert!(quotes[0].contains("Price range: $1,500.00 to $2,000.50."));
+    assert!(quotes[1].starts_with("Withdrawn: Quote from "));
+    assert!(quotes[1].contains("Price range: $1,600.00 to $2,000.50."));
+    assert!(quotes.iter().all(|q| !q.contains("0142")));
+}
