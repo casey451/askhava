@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-20T10:18:08Z by runner d0265e3b6dde (actions).
+Updated 2026-12-20T11:10:07Z by runner d0265e3b6dde (actions).
 
-**Idle since 10:01Z; 899 of 1004 done; week 75% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 11:09Z; 900 of 1004 done; week 75% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 899 of 1004 build tasks (owner gates not counted)
+- **Tasks done:** 900 of 1004 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 10:01Z (no task in progress)
+- **Lane:** idle since 11:09Z (no task in progress)
 - **Week:** 75% used, 46.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:17Z, 0 min before this update
+- **Last run:** 10:18Z, 51 min before this update
 - **Keeper:** last ran 10:18Z, next wake 15:58Z
 
 ## Needs attention
@@ -21,7 +21,7 @@ Updated 2026-12-20T10:18:08Z by runner d0265e3b6dde (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1006 | intake: the AI turn's hand-off covers the web chat's page si | MERGE_PENDING | 3 | 2 h 15 min | 10:01Z | runner smoke red on 1f52055fb1be (bash scripts/smoke.sh, D-3530): / .................................................... |
+| T1006 | intake: the AI turn's hand-off covers the web chat's page si | done | 3 | 2 h 15 min | 10:01Z | runner smoke red on 1f52055fb1be (bash scripts/smoke.sh, D-3530): / .................................................... |
 | T1006 | intake: the AI turn's hand-off covers the web chat's page si | QUEUED | 2 | 87 min | 07:35Z |  |
 | T1006 | intake: the AI turn's hand-off covers the web chat's page si | QUEUED | 1 | 8 min | 06:00Z |  |
 | T299 | server and intake: the AI client built once per process and  | done | 9 | 77 min | 04:33Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
@@ -36,7 +36,7 @@ Updated 2026-12-20T10:18:08Z by runner d0265e3b6dde (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 493 of 736 (67.0%) · partial 238 · unstarted 5
-**Tasks merged (throughput only):** 899 of 1004
+**Tasks merged (throughput only):** 900 of 1004
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -73,7 +73,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 510 of 510 done
-- stage 6: 19 of 127 done
+- stage 6: 20 of 127 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 13 of 16 done
 - stage kit: 14 of 15 done
