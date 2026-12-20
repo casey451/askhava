@@ -168770,7 +168770,7 @@
     "T299",
     "T1006"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 1,
    "slug": "ai-web-chat-wiring",
    "type": "build",
@@ -168836,12 +168836,31 @@
       }
      },
      "wip_skipped": "PII scan: tests/integration/tests/ai_wiring_chat.rs in 780eb520a5fd"
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 195,
+     "head_sha": "d41929dfb43df5befe146eb2a592a7d3792626fd",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-20T12:51:52Z",
+     "ended_at": "2026-12-20T14:46:52Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 17860628,
+       "turns": 111
+      },
+      "reviewer": {
+       "tokens": 1064675,
+       "turns": 22
+      }
+     }
     }
    ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": ""
-   },
    "reviewed_sha": "1f8bf370af62fa64dbde67d0d5978460983a4e8a",
    "review_lease": {
     "task": "T1000",
@@ -168849,7 +168868,11 @@
     "expires": "2026-12-20T16:51:09Z"
    },
    "branch": "claude/task/T1000-ai-web-chat-wiring",
-   "head_check_since": null,
+   "auto_merge": {
+    "enabled": true,
+    "why": "auto-merge on #2234 (gh pr merge)",
+    "head": "1f8bf370af62fa64dbde67d0d5978460983a4e8a"
+   },
    "update_merges": [
     {
      "from": "d41929dfb43df5befe146eb2a592a7d3792626fd",
@@ -172386,11 +172409,11 @@
  "usage": {
   "last_reading": {
    "task": "T1000",
-   "at": "2026-12-20T12:40:31Z",
-   "cache_read_input_tokens": 19601335,
-   "cache_creation_input_tokens": 441120,
-   "input_tokens": 332,
-   "output_tokens": 98728
+   "at": "2026-12-20T14:46:52Z",
+   "cache_read_input_tokens": 18557527,
+   "cache_creation_input_tokens": 278963,
+   "output_tokens": 88559,
+   "input_tokens": 254
   },
   "source": "session_reading 2026-12-20T12:41:42Z (week)",
   "by_task": {
@@ -183710,25 +183733,25 @@
     "estimated_bytes": 509367,
     "estimated_tokens": 1483419,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 19601335,
-    "cache_creation_input_tokens": 441120,
-    "input_tokens": 332,
-    "output_tokens": 98728,
-    "worker_tokens": 17340710,
-    "worker_turns": 128,
-    "reviewer_tokens": 2800805,
-    "reviewer_turns": 39,
+    "cache_read_input_tokens": 38158862,
+    "cache_creation_input_tokens": 720083,
+    "input_tokens": 586,
+    "output_tokens": 187287,
+    "worker_tokens": 35201338,
+    "worker_turns": 239,
+    "reviewer_tokens": 3865480,
+    "reviewer_turns": 61,
     "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-20T10:01:24Z",
-    "tokens": 4964817
+    "tokens": 7188345
    },
    "week": {
     "start": "2026-12-18T18:24:37Z",
-    "tokens": 10864472
+    "tokens": 13088000
    }
   },
   "session_reading": {
@@ -183739,7 +183762,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T14:46:56Z",
+ "updated_at": "2026-12-20T14:47:58Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
