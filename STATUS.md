@@ -1,18 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-20T11:15:58Z by runner ea9c6fc45a5d (manual).
+Updated 2026-12-20T11:16:53Z by runner ea9c6fc45a5d (actions).
 
-**Building: T1020 in progress since 11:10Z; 900 of 1004 done; week 75% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 11:15Z; 900 of 1004 done; week 75% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 900 of 1004 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1020 claimed 11:10Z, lease until 14:14Z
+- **Lane:** idle since 11:15Z (no task in progress)
 - **Week:** 75% used, 44.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:15Z, 0 min before this update
+- **Last run:** 11:16Z, 0 min before this update
 - **Keeper:** last ran 10:18Z, next wake 15:58Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
+- BLOCKED T1020: plan gap reported: PLAN GAP: tests/test_runner_hermes_intake.py:175 owned by T1019/T1021, not T1020, asserts hermes_switch(kit/runner.json) is False. T1020 Goal item (4) sets kit/runner.json hermes_intake to true and requires existing runner tests to pass unchanged; both cannot hold. Reviewer confirmed (kit/prompts/T1020.md:9, kit/runner.json:161, tests/test_runner_hermes_intake.py:174-175; D-7458 says that test stays unowned and unchanged). Smallest fix: give T1020 ownership of tests/test_runner_hermes_intake.py only to change line 175 to is True and rename the test. Worker also noted: cycle.Config cannot gain ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1020 --plan-fix D-### --reason "..."` (D-2859)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1000 (since 2026-12-20T11:10:01Z, no attempt used; a plan change fixes it): T1000: dependency T1006 is DONE but its owned file tests/integration/tests/ai_page_handoff.rs is not on main
@@ -22,11 +23,12 @@ Updated 2026-12-20T11:15:58Z by runner ea9c6fc45a5d (manual).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1020 | runner (harness): claim, branch and finish Hermes HX tasks i | BLOCKED | 2 | 5 min | 11:15Z | PLAN GAP: tests/test_runner_hermes_intake.py:175 owned by T1019/T1021, not T1020, asserts hermes_switch(kit/runner.json) |
 | T1006 | intake: the AI turn's hand-off covers the web chat's page si | done | 3 | 2 h 15 min | 10:01Z | runner smoke red on 1f52055fb1be (bash scripts/smoke.sh, D-3530): / .................................................... |
 | T1006 | intake: the AI turn's hand-off covers the web chat's page si | QUEUED | 2 | 87 min | 07:35Z |  |
 | T1006 | intake: the AI turn's hand-off covers the web chat's page si | QUEUED | 1 | 8 min | 06:00Z |  |
 | T299 | server and intake: the AI client built once per process and  | done | 9 | 77 min | 04:33Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
-| T1020 | runner (harness): claim, branch and finish Hermes HX tasks i | BLOCKED | 1 | 3 min | 02:18Z | PLAN GAP: outside ownership: runner/hermes_intake.py / T1020 needs git write methods push_task_branch and delete_ready o |
+| T1020 | runner (harness): claim, branch and finish Hermes HX tasks i | BLOCKED | 1 | 3 min | 02:18Z |  |
 | T1022 | runner and tests (harness): a red smoke keeps every panic an | done | 1 | 102 min | 02:09Z |  |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | done | 3 | 64 min | 00:01Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 8 | 3 h 10 min | 22:42Z |  |
@@ -36,30 +38,30 @@ Updated 2026-12-20T11:15:58Z by runner ea9c6fc45a5d (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 448 of 736 (60.9%) · partial 283 · unstarted 5
+**Requirements verified:** 493 of 736 (67.0%) · partial 238 · unstarted 5
 **Tasks merged (throughput only):** 900 of 1004
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 27 | 8 | 0 | 35 |
-| ai | 11 | 17 | 1 | 29 |
-| businesses | 36 | 21 | 1 | 58 |
+| accessibility | 32 | 3 | 0 | 35 |
+| ai | 15 | 13 | 1 | 29 |
+| businesses | 41 | 16 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 25 | 10 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 18 | 26 | 0 | 44 |
+| consent | 28 | 7 | 0 | 35 |
+| fees | 23 | 29 | 0 | 52 |
+| intake | 23 | 21 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 28 | 17 | 0 | 45 |
-| ops-recovery | 29 | 24 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
+| messaging | 32 | 13 | 0 | 45 |
+| ops-recovery | 32 | 21 | 1 | 54 |
+| privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 27 | 29 | 0 | 56 |
+| quotes-pick | 32 | 24 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 29 | 2 | 55 |
-| terms | 34 | 1 | 0 | 35 |
-| website | 26 | 4 | 0 | 30 |
+| security | 27 | 26 | 2 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 30 | 0 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
@@ -80,7 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1020 (lease until 2026-12-20T14:14:35Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T1006", "at": "2026-12-20T10:01:24Z", "output_tokens": 100893, "cache_read_input_tokens": 16732277, "cache_creation_input_tokens": 381190, "input_tokens": 323}
+- {"task": "T1020", "at": "2026-12-20T11:15:59Z", "output_tokens": 14435, "cache_read_input_tokens": 1766844, "input_tokens": 62, "cache_creation_input_tokens": 117690}

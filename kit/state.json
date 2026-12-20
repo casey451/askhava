@@ -171764,8 +171764,8 @@
     "T1019",
     "T1021"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "BLOCKED",
+   "attempts": 2,
    "slug": "hermes-intake-cycle",
    "type": "harness",
    "stage": "checkpoint",
@@ -171778,8 +171778,8 @@
     7456,
     7457
    ],
-   "reason": null,
-   "last_failure": "PLAN GAP: outside ownership: runner/hermes_intake.py\nT1020 needs git write methods push_task_branch and delete_ready on HermesGit (runner/hermes_intake.py ~95-121) and CliGit (~531-589); the file is owned by T1019/T1021, not T1020. D-7430 (docs/decisions.md:3868) says they come with T1020. grep shows neither method exists in runner/, tests/ or scripts/. Existing Env methods (push_branch, delete_train_ref, delete_wip_ref) cannot build the patch commit or delete with --force-with-lease. Smallest fix: add runner/hermes_intake.py (and possibly tests/test_runner_hermes_intake.py) to T1020's owned paths. Reviewer confirmed.\nre-queued after plan fix D-7458: D-7458 (#2227): T1020 owns runner/hermes_intake.py for push_task_branch and delete_ready",
+   "reason": "plan gap reported: PLAN GAP: tests/test_runner_hermes_intake.py:175 owned by T1019/T1021, not T1020, asserts hermes_switch(kit/runner.json) is False. T1020 Goal item (4) sets kit/runner.json hermes_intake to true and requires existing runner tests to pass unchanged; both cannot hold. Reviewer confirmed (kit/prompts/T1020.md:9, kit/runner.json:161, tests/test_runner_hermes_intake.py:174-175; D-7458 says that test stays unowned and unchanged). Smallest fix: give T1020 ownership of tests/test_runner_hermes_intake.py only to change line 175 to is True and rename the test. Worker also noted: cycle.Config cannot gain ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1020 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "last_failure": "PLAN GAP: tests/test_runner_hermes_intake.py:175 owned by T1019/T1021, not T1020, asserts hermes_switch(kit/runner.json) is False. T1020 Goal item (4) sets kit/runner.json hermes_intake to true and requires existing runner tests to pass unchanged; both cannot hold. Reviewer confirmed (kit/prompts/T1020.md:9, kit/runner.json:161, tests/test_runner_hermes_intake.py:174-175; D-7458 says that test stays unowned and unchanged). Smallest fix: give T1020 ownership of tests/test_runner_hermes_intake.py only to change line 175 to is True and rename the test. Worker also noted: cycle.Config cannot gain hermes_intake/hermes_git fields (with_hermes in runner/__main__.py passes them as extra keywords; use getattr in cycle.py); HermesGit has no way to read the batch row or patch text for handoff_prompt; kit/state_schema.json may need to admit new entry fields (T1020 does not own it).",
    "history": [
     {
      "attempt": 1,
@@ -171803,6 +171803,29 @@
        "turns": 8
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 44,
+     "head_sha": "ea9c6fc45a5d39260678102b5e280183082092ec",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-20T11:10:01Z",
+     "ended_at": "2026-12-20T11:15:59Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 1766480,
+       "turns": 26
+      },
+      "reviewer": {
+       "tokens": 132551,
+       "turns": 6
+      }
+     }
     }
    ],
    "requeues": [
@@ -171819,11 +171842,7 @@
      "plan_then": "32cebffef04338696099a2701d8ffce2e7ad151f3b57f73c8fbb19fc3b5d48d7",
      "plan_now": "e66249aa14c7837b5f2a246bc1c2257e0899a80aa8b181dd38656943bc3065bb"
     }
-   ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": ""
-   }
+   ]
   },
   {
    "id": "T1021",
@@ -172286,12 +172305,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T1006",
-   "at": "2026-12-20T10:01:24Z",
-   "output_tokens": 100893,
-   "cache_read_input_tokens": 16732277,
-   "cache_creation_input_tokens": 381190,
-   "input_tokens": 323
+   "task": "T1020",
+   "at": "2026-12-20T11:15:59Z",
+   "output_tokens": 14435,
+   "cache_read_input_tokens": 1766844,
+   "input_tokens": 62,
+   "cache_creation_input_tokens": 117690
   },
   "source": "session_reading 2026-12-20T10:17:08Z (week)",
   "by_task": {
@@ -183583,14 +183602,14 @@
     "estimated_bytes": 342482,
     "estimated_tokens": 997403,
     "usage_counting": "message_id",
-    "input_tokens": 39,
-    "cache_creation_input_tokens": 74787,
-    "cache_read_input_tokens": 649252,
-    "output_tokens": 8795,
-    "worker_tokens": 511207,
-    "worker_turns": 12,
-    "reviewer_tokens": 221666,
-    "reviewer_turns": 8,
+    "input_tokens": 101,
+    "cache_creation_input_tokens": 192477,
+    "cache_read_input_tokens": 2416096,
+    "output_tokens": 23230,
+    "worker_tokens": 2277687,
+    "worker_turns": 38,
+    "reviewer_tokens": 354217,
+    "reviewer_turns": 14,
     "last_model": "claude-opus-5-5"
    },
    "T1006": {
@@ -183611,11 +183630,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-20T10:01:24Z",
-    "tokens": 2155633
+    "tokens": 2464504
    },
    "week": {
     "start": "2026-12-18T18:24:37Z",
-    "tokens": 8055288
+    "tokens": 8364159
    }
   },
   "session_reading": {
@@ -183626,7 +183645,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T11:15:58Z",
+ "updated_at": "2026-12-20T11:16:53Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -183725,7 +183744,7 @@
   ]
  },
  "runner_sha": "ea9c6fc45a5d39260678102b5e280183082092ec",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "76a7041d3a73e78503a7b6b37b927130c23e97b6",
