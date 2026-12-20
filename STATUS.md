@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-20T06:15:23Z by runner 1fd51c82af79 (actions).
+Updated 2026-12-20T06:16:29Z by runner 1fd51c82af79 (actions).
 
 **Building: T1006 in progress since 06:07Z; 899 of 1003 done; week 74% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-20T06:15:23Z by runner 1fd51c82af79 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T1006 claimed 06:07Z, lease until 09:10Z
 - **Week:** 74% used, 46.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:15Z, 0 min before this update
-- **Keeper:** last ran 06:02Z, next wake 06:22Z
+- **Last run:** 06:16Z, 0 min before this update
+- **Keeper:** last ran 06:16Z, next wake 09:13Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
