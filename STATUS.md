@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-20T05:58:26Z by runner 1fd51c82af79 (actions).
+Updated 2026-12-20T06:00:33Z by runner 1fd51c82af79 (actions).
 
-**Building: T1006 in progress since 05:51Z; 899 of 1003 done; week 74% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 06:00Z; 899 of 1003 done; week 74% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 899 of 1003 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 2: T1006 claimed 05:51Z, lease until 08:58Z
+- **Lane:** idle since 06:00Z (no task in progress)
 - **Week:** 74% used, 46.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:57Z, 0 min before this update
+- **Last run:** 05:59Z, 1 min before this update
 - **Keeper:** last ran 05:54Z, next wake 08:54Z
 
 ## Needs attention
@@ -21,6 +21,7 @@ Updated 2026-12-20T05:58:26Z by runner 1fd51c82af79 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1006 | intake: the AI turn's hand-off covers the web chat's page si | QUEUED | 1 | 8 min | 06:00Z | Worker reported PLAN GAP: outside ownership: app/messaging/src/optout.rs, app/messaging/src/api.rs (apply_page cannot re |
 | T299 | server and intake: the AI client built once per process and  | done | 9 | 77 min | 04:33Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
 | T1020 | runner (harness): claim, branch and finish Hermes HX tasks i | BLOCKED | 1 | 3 min | 02:18Z | PLAN GAP: outside ownership: runner/hermes_intake.py / T1020 needs git write methods push_task_branch and delete_ready o |
 | T1022 | runner and tests (harness): a red smoke keeps every panic an | done | 1 | 102 min | 02:09Z |  |
@@ -77,7 +78,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T1006 (lease until 2026-12-20T08:58:26Z)
 
 ## Last usage reading
-- {"task": "T299", "at": "2026-12-20T04:33:18Z", "cache_creation_input_tokens": 76080, "cache_read_input_tokens": 1292353, "output_tokens": 8834, "input_tokens": 62}
+- {"task": "T1006", "at": "2026-12-20T06:00:32Z", "output_tokens": 26653, "input_tokens": 106, "cache_read_input_tokens": 3224201, "cache_creation_input_tokens": 154197}
