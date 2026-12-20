@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-20T03:09:22Z by runner 5a5af017fa6b (actions).
+Updated 2026-12-20T03:12:02Z by runner 5a5af017fa6b (manual).
 
 **Idle since 03:02Z; 898 of 1003 done; week 66% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,41 +8,10 @@ Updated 2026-12-20T03:09:22Z by runner 5a5af017fa6b (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 03:02Z (no task in progress)
 - **Week:** 66% used, 66.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:54Z, 14 min before this update
+- **Last run:** 03:10Z, 1 min before this update
 - **Keeper:** last ran 02:37Z, next wake 08:17Z
 
 ## Needs attention
-- BLOCKED T299: runner smoke red on 771e3b70c0bf (bash scripts/smoke.sh, D-3530):
-test td_sec_14_other_kinds_state_forbidden ... ok
-test td_sec_14_other_kinds_foreign_unknown_and_expired ... ok
-test td_sec_14_own_pick_state_forbids_the_step ... ok
-test td_sec_14_photo_link_expired_and_another_persons ... ok
-test td_sec_14_payment_method_cells ... ok
-test td_sec_14_pick_urls_other_unknown_malformed ... ok
-test td_sec_14_quote_link_unknown_and_log_redaction ... ok
-test td_sec_14_press_is_a_nonce_not_a_capability ... ok
-test td_sec_14_quote_pick_fields_and_state_forbidden ... ok
-test td_sec_14_quote_pick_forged_package ... ok
-test td_sec_14_signin_used_and_unknown_token ... ok
-test td_sec_14_update_links_foreign_unknown_used_and_expired ... ok
-
-failures:
-
----- sec_033_planted_sentinels_appear_only_on_their_one_page stdout ----
-
-thread 'sec_033_planted_sentinels_appear_only_on_their_one_page' (513683) panicked at tests/integration/tests/browser_tamper.rs:2982:9:
-assertion `left == right` failed: sentinel leaked
-  left: ["log@418945"]
- right: []
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-
-
-failures:
-    sec_033_planted_sentinels_appear_only_on_their_one_page
-
-test result: FAILED. 69 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.53s
-
-error: test failed, to rerun pass `-p askhava-integration --test browser_tamper`
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - BLOCKED T1020: plan gap reported: PLAN GAP: outside ownership: runner/hermes_intake.py
 T1020 needs git write methods push_task_branch and delete_ready on HermesGit (runner/hermes_intake.py ~95-121) and CliGit (~531-589); the file is owned by T1019/T1021, not T1020. D-7430 (docs/decisions.md:3868) says they come with T1020. grep shows neither method exists in runner/, tests/ or scripts/. Existing Env methods (push_branch, delete_train_ref, delete_wip_ref) cannot build the patch commit or delete with --force-with-lease. Smallest fix: add runner/hermes_intake.py (and possibly tests/test_runner_hermes_intake.py) to T1020's owned p; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1020 --plan-fix D-### --reason "..."` (D-2859)
@@ -66,31 +35,31 @@ T1020 needs git write methods push_task_branch and delete_ready on HermesGit (ru
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 493 of 736 (67.0%) · partial 238 · unstarted 5
+**Requirements verified:** 447 of 736 (60.7%) · partial 284 · unstarted 5
 **Tasks merged (throughput only):** 898 of 1003
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 32 | 3 | 0 | 35 |
+| accessibility | 30 | 5 | 0 | 35 |
 | ai | 15 | 13 | 1 | 29 |
-| businesses | 41 | 16 | 1 | 58 |
-| calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
-| fees | 23 | 29 | 0 | 52 |
-| intake | 23 | 21 | 0 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
-| licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 32 | 13 | 0 | 45 |
-| ops-recovery | 32 | 21 | 1 | 54 |
-| privacy | 10 | 21 | 0 | 31 |
+| businesses | 38 | 19 | 1 | 58 |
+| calls | 18 | 7 | 0 | 25 |
+| consent | 24 | 11 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 11 | 33 | 0 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
+| licensing | 24 | 24 | 0 | 48 |
+| lifecycle | 26 | 2 | 0 | 28 |
+| messaging | 25 | 20 | 0 | 45 |
+| ops-recovery | 31 | 22 | 1 | 54 |
+| privacy | 8 | 23 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 32 | 24 | 0 | 56 |
+| quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 27 | 26 | 2 | 55 |
+| security | 24 | 29 | 2 | 55 |
 | terms | 35 | 0 | 0 | 35 |
-| website | 30 | 0 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 29 | 3 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 

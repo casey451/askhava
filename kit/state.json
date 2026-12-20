@@ -44295,7 +44295,7 @@
     "T977",
     "T1022"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 8,
    "slug": "ai-intake-wiring",
    "type": "build",
@@ -44349,8 +44349,8 @@
      "lane": "2"
     }
    ],
-   "reason": "runner smoke red on 771e3b70c0bf (bash scripts/smoke.sh, D-3530):\ntest td_sec_14_other_kinds_state_forbidden ... ok\ntest td_sec_14_other_kinds_foreign_unknown_and_expired ... ok\ntest td_sec_14_own_pick_state_forbids_the_step ... ok\ntest td_sec_14_photo_link_expired_and_another_persons ... ok\ntest td_sec_14_payment_method_cells ... ok\ntest td_sec_14_pick_urls_other_unknown_malformed ... ok\ntest td_sec_14_quote_link_unknown_and_log_redaction ... ok\ntest td_sec_14_press_is_a_nonce_not_a_capability ... ok\ntest td_sec_14_quote_pick_fields_and_state_forbidden ... ok\ntest td_sec_14_quote_pick_forged_package ... ok\ntest td_sec_14_signin_used_and_unknown_token ... ok\ntest td_sec_14_update_links_foreign_unknown_used_and_expired ... ok\n\nfailures:\n\n---- sec_033_planted_sentinels_appear_only_on_their_one_page stdout ----\n\nthread 'sec_033_planted_sentinels_appear_only_on_their_one_page' (513683) panicked at tests/integration/tests/browser_tamper.rs:2982:9:\nassertion `left == right` failed: sentinel leaked\n  left: [\"log@418945\"]\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    sec_033_planted_sentinels_appear_only_on_their_one_page\n\ntest result: FAILED. 69 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.53s\n\nerror: test failed, to rerun pass `-p askhava-integration --test browser_tamper`",
-   "last_failure": "PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 branch (the cited doc comment moves to 883 because T299's reviewed changes add one line above it; T915's goal text at kit/tasks.json:64573 names :882 too). scripts/validate_tasks.py fails prehandin with only that error. kit/tasks.json is not owned by T299. ai_wiring passed 17/17. Fix: change T915's cite (and goal mention) from :882 to :883.\nre-queued after plan fix D-7436: D-7436 (#2212): T299 lists D-7434 (T915 cite :883); continue origin/claude/task/T299-ai-intake-wiring",
+   "reason": null,
+   "last_failure": "PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 branch (the cited doc comment moves to 883 because T299's reviewed changes add one line above it; T915's goal text at kit/tasks.json:64573 names :882 too). scripts/validate_tasks.py fails prehandin with only that error. kit/tasks.json is not owned by T299. ai_wiring passed 17/17. Fix: change T915's cite (and goal mention) from :882 to :883.\nre-queued after plan fix D-7436: D-7436 (#2212): T299 lists D-7434 (T915 cite :883); continue origin/claude/task/T299-ai-intake-wiring\nre-queued after plan fix D-7447: D-7447 (#2223): sec_033 false positive fixed by T1022 (#2225); continue claude/wip/T299-a8 (771e3b70)",
    "history": [
     {
      "attempt": 1,
@@ -44636,6 +44636,19 @@
      "plan_head": "c350a31dd0dbe0781706ec253e4493e57ed06c46",
      "plan_then": "6f95c19922fe0233f8a9bceb59b7eb3d9e38cbc539734a25e7b1896f62b18d9d",
      "plan_now": "2c308874fd979d6076645ba197dcd0b43d5fec83cff13316954f75fa8db95a66"
+    },
+    {
+     "at": "2026-12-20T03:12:01Z",
+     "reason": "D-7447 (#2223): sec_033 false positive fixed by T1022 (#2225); continue claude/wip/T299-a8 (771e3b70)",
+     "by": "manual-6c4a2e7df8bb",
+     "was": "runner smoke red on 771e3b70c0bf (bash scripts/smoke.sh, D-3530):\ntest td_sec_14_other_kinds_state_forbidden ... ok\ntest td_sec_14_other_kinds_foreign_unknown_and_expired ... ok\ntest td_sec_14_own_pick_state_forbids_the_step ... ok\ntest td_sec_14_photo_link_expired_and_another_persons ... ok\ntest td_sec_14_payment_method_cells ... ok\ntest td_sec_14_pick_urls_other_unknown_malformed ... ok\ntest td_sec_14_quote_link_unknown_and_log_redaction ... ok\ntest td_sec_14_press_is_a_nonce_not_a_capability ... ok\ntest td_sec_14_quote_pick_fields_and_state_forbidden ... ok\ntest td_sec_14_quote_pick_forged_package ... ok\ntest td_sec_14_signin_used_and_unknown_token ... ok\ntest td_sec_14_update_links_foreign_unknown_used_and_expired ... ok\n\nfailures:\n\n---- sec_033_planted_sentinels_appear_only_on_their_one_page stdout ----\n\nthread 'sec_033_planted_sentinels_appear_only_on_their_one_page' (513683) panicked at tests/integration/tests/browser_tamper.rs:2982:9:\nassertion `left == right` failed: sentinel leaked\n  left: [\"log@418945\"]\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    sec_033_planted_sentinels_appear_only_on_their_one_page\n\ntest result: FAILED. 69 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.53s\n\nerror: test failed, to rerun pass `-p askhava-integration --test browser_tamper`",
+     "attempts": 8,
+     "plan_fix": "D-7447",
+     "plan_since": "2026-12-19T19:32:16Z",
+     "plan_base": "b493d96794f172ccc0124067cf0ec479e40fc71c",
+     "plan_head": "5a5af017fa6b9db0a524eed0c0d9e9356651bddb",
+     "plan_then": "2c308874fd979d6076645ba197dcd0b43d5fec83cff13316954f75fa8db95a66",
+     "plan_now": "63b13f021438b8b93290aaa8588801fff35f6593da796a72909ae68c71973335"
     }
    ],
    "wip_used": true,
@@ -183248,7 +183261,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T03:09:22Z",
+ "updated_at": "2026-12-20T03:12:02Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -183347,7 +183360,7 @@
   ]
  },
  "runner_sha": "5a5af017fa6b9db0a524eed0c0d9e9356651bddb",
- "starter": "actions",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "5e3c659bd6845164de81567deaabb322d1728bfa",
