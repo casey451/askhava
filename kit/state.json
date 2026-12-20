@@ -168794,6 +168794,11 @@
      "at": "2026-12-20T13:18:38Z",
      "attempt": 2,
      "note": "tests; done: committed dbf9200, ai_wiring_chat 12 + web-chat/ai suites green; next: server/site tests, prehandin; tests: integration pass; turns: 75"
+    },
+    {
+     "at": "2026-12-20T13:35:52Z",
+     "attempt": 2,
+     "note": "prehandin; done: prehandin green, 3 commits; next: prehandin --ally; tests: ai_wiring_chat 12 pass, web-chat suites pass; turns: 100"
     }
    ],
    "last_failure": "Second reviewer (head 4b26d2516c01ead0b21899acb00c58c3ec0f01a6) FINDINGS: tests/integration/tests/ai_wiring_chat.rs:507 `assert!(count(&pool, HANDYMAN).await <= 1, \"no second apply\")` cannot fail: a second apply_page reuses the existing job so count stays 1, and it passes at 0. Fix: assert == 1 and assert exactly one `taken` marker, e.g. SELECT count(*) FROM intake.intake_answer WHERE question_id LIKE 'ai_turn.%' AND choice = 'taken' equals 1. Nit: app/server/NOTES.md:84-110 moved lines end with \"More: (never N) in NOTES.md.\" pointing to itself. Everything else verified correct; ai_wiring_chat 13 passed.",
@@ -183705,7 +183710,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T13:32:46Z",
+ "updated_at": "2026-12-20T13:35:53Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -183803,8 +183808,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "58ed9797b0d47acc6d38805be8806ac4879a010e",
- "starter": "manual",
+ "runner_sha": "d41929dfb43df5befe146eb2a592a7d3792626fd",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "88de336aeac76e49e076074d56d9657a7f104a46",

@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-20T13:32:46Z by runner 58ed9797b0d4 (manual).
+Updated 2026-12-20T13:35:53Z by runner d41929dfb43d (actions).
 
 **Building: T1000 in progress since 12:51Z; 900 of 1004 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 900 of 1004 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1000 claimed 12:51Z, lease until 16:18Z
+- **Lane:** lane 1: T1000 claimed 12:51Z, lease until 16:35Z
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:28Z, 4 min before this update
+- **Last run:** 13:33Z, 2 min before this update
 - **Keeper:** last ran 13:05Z, next wake 16:06Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-20T13:32:46Z by runner 58ed9797b0d4 (manual).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 6 problem(s) on tasks still to run (+111 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+109 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -82,7 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1000 (lease until 2026-12-20T16:18:38Z)
+- T1000 (lease until 2026-12-20T16:35:52Z)
 
 ## Last usage reading
 - {"task": "T1000", "at": "2026-12-20T12:40:31Z", "cache_read_input_tokens": 19601335, "cache_creation_input_tokens": 441120, "input_tokens": 332, "output_tokens": 98728}
