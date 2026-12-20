@@ -140,10 +140,8 @@ pub trait ChatKeys: Send + Sync + 'static {
         }
     }
 
-    /// INT-041, CON-025, AI-029: render a verified turn before committing its card and notice
-    /// effects, taking connections from `pool` only as each phase needs them, so none is held while
-    /// an AI reading is awaited (T1000, D-7308); `render` may run once per phase. `None` leaves
-    /// pre-code, stale-close and STOP handling to the regular page path.
+    /// INT-041, CON-025, AI-029 (T1000): render a verified turn before committing its effects, on
+    /// connections from `pool` per phase (`render` once each). `None`: the regular page path.
     fn rendered_turn(
         &self,
         _pool: &PgPool,
