@@ -303,6 +303,8 @@ impl Templated for PageReply {
 trait Seam {
     type Out: Templated;
     const PAGE: bool;
+    /// The web chat session of the page sink; `None` for texts (the AI hand-off's scope, D-7308).
+    fn page_session(&self) -> Option<Uuid>;
     async fn zip_question(
         &self,
         tx: &mut PgConnection,
@@ -348,6 +350,9 @@ struct PageSink(Uuid);
 impl Seam for TextSink<'_> {
     type Out = Queued;
     const PAGE: bool = false;
+    fn page_session(&self) -> Option<Uuid> {
+        None
+    }
     async fn zip_question(
         &self,
         tx: &mut PgConnection,
@@ -414,6 +419,9 @@ impl Seam for TextSink<'_> {
 impl Seam for PageSink {
     type Out = PageReply;
     const PAGE: bool = true;
+    fn page_session(&self) -> Option<Uuid> {
+        Some(self.0)
+    }
     async fn zip_question(
         &self,
         tx: &mut PgConnection,
@@ -890,6 +898,49 @@ pub(crate) async fn ai_answer(
     }
     crate::request_wait::schedule(tx, conversation).await?;
     Ok(Some(texts))
+}
+
+/// AI-029, INT-005, INT-038, INT-043, INT-021 (T1006, D-7308): [`ai_answer`] for a page hand-off
+/// of chat `session`, run by `ai_turn::apply_page` on the caller's connection: after the
+/// homeowner lock it shows nothing new (`None`, the hand-off left unclaimed) while a 911 text
+/// waits for SAFE or when `ai_turn::page_stopped` says the session is age-stopped or opted out,
+/// nothing when the hand-off is taken or superseded, else claims it and shows step 5 for the page
+/// with the trade `ai_turn::read_trade` gives, then the open step as `page_steps` asks it.
+///
+/// # Errors
+///
+/// The step functions' errors, [`IntakeError::Vault`] or [`IntakeError::Database`].
+pub(crate) async fn ai_page_answer(
+    tx: &mut PgConnection,
+    (session, vault): (Uuid, &askhava_privacy::api::Vault),
+    msg: &TextIn<'_>,
+    conversation: Uuid,
+    settings: Settings,
+) -> Result<Option<Vec<PageReply>>, IntakeError> {
+    let Some(place) = locked(tx, conversation).await? else {
+        return Ok(None);
+    };
+    if place.waiting_safe
+        || crate::ai_turn::page_stopped(tx, (session, vault), msg, conversation).await?
+        || !crate::ai_turn::claim(tx, conversation, msg).await?
+    {
+        return Ok(None);
+    }
+    let (sink, request) = (PageSink(session), (msg, conversation));
+    let mut replies = match place.town.as_deref() {
+        Some(town) if !place.told && place.trades.is_empty() => {
+            let reached = (town, place.zip.as_deref());
+            trade_check(tx, &sink, request, (&place, reached), settings).await?
+        }
+        _ => Vec::new(),
+    };
+    if !place.told
+        && !offered_now(tx, request).await?
+        && let Some(now) = locked(tx, conversation).await?.filter(|p| p.told)
+    {
+        replies.extend(ask_step(tx, &sink, request, &now, settings).await?);
+    }
+    Ok(Some(replies))
 }
 
 /// INT-032, D-1020, INT-027, D-4441: whether this reply's turn sent a SPLIT offer (its
@@ -1710,7 +1761,9 @@ async fn trade_check<S: Seam>(
                 keep_held_words(tx, (conversation, job), at).await?,
             )
         }
-        (None, _) if !S::PAGE && crate::ai_turn::hand_off(tx, msg, conversation).await? => {
+        (None, _)
+            if crate::ai_turn::hand_off(tx, msg, conversation, sink.page_session()).await? =>
+        {
             return Ok(Vec::new());
         }
         (None, _) => match trade_answer(tx, msg, (place.homeowner, conversation)).await? {
