@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT town FROM intake.property WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "town",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "intake.property",
+            "name": "town"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9a07586314112ea0b2564db8def31e9fadbdeaed2fc40cf8b2723c4d97d248a2"
+}

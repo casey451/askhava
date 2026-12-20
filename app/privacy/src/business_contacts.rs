@@ -613,6 +613,33 @@ async fn reindex(
     .ok_or(BusinessContactError::DuplicateAddress)
 }
 
+/// SEC-024, L-0027: in the transaction that first queues a change notice, refresh
+/// only its previous mailbox. A concurrent sweep rechecks the freshness predicate
+/// after the update commits. No address is opened or copied.
+///
+/// # Errors
+/// [`BusinessContactError::NotFound`] if deletion won, so the caller rolls back
+/// the enqueue. [`BusinessContactError::Database`] for a failed update.
+pub async fn retain_old_mailbox(
+    db: &mut PgConnection,
+    mailbox: Uuid,
+    now: Timestamp,
+) -> Result<(), BusinessContactError> {
+    let changed = sqlx::query!(
+        "UPDATE privacy.business_mailbox SET touched_at = GREATEST(touched_at, $2::timestamptz)
+         WHERE id = $1",
+        mailbox,
+        now.to_sqlx() as _
+    )
+    .execute(db)
+    .await
+    .map_err(db_fail)?;
+    if changed.rows_affected() == 0 {
+        return Err(BusinessContactError::NotFound);
+    }
+    Ok(())
+}
+
 /// The error mapping keeps no value and folds what cannot happen here into `Database`.
 #[cfg(test)]
 mod tests {

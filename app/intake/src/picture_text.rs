@@ -29,6 +29,8 @@
 //! or on the [`Hold`] discard path) one [`PICTURE_DELETE_KIND`] task is queued, deduped on the
 //! media SID, whose handler ([`run_picture_delete`]) errors until the delete goes, so `core`'s
 //! queue retries it with backoff and dead-letters it after its last attempt (T366's alert).
+//! When discarding a whole text or its stale remainder, try every outstanding
+//! attachment before reporting the first failed retry write (L-1823).
 //!
 //! No pooled connection is held across a provider fetch, delete or discard: each database step
 //! takes a connection from the pool and gives it back first (D-2349, D-3041; L-1815).
@@ -229,11 +231,7 @@ pub async fn run_picture_text_at<P: PictureSource + Send + Sync>(
     match held.map_err(|_| HandlerError(FAILED))? {
         Hold::Discard => {
             drop(db);
-            for media in &picture.media {
-                let tail = media_tail(&picture.message, media);
-                discard_or_queue(&pool, &keys.source, &tail, now).await?;
-            }
-            Ok(())
+            discard_from(&pool, &keys.source, &picture, 0, now).await
         }
         Hold::Wait => {
             let due = now + HOLD_EVERY;
@@ -333,12 +331,8 @@ async fn take_all<P: PictureSource>(
     for (index, media) in binding.picture.media.iter().enumerate() {
         let question = format!("{PHOTO_MEDIA}{}", media.to_lowercase());
         let tail = media_tail(&binding.picture.message, media);
-        let one = take_one(db, &keys.source, binding, (&question, &tail), (last, now)).await?;
-        let Some(taken) = one else {
-            for rest in &binding.picture.media[index + 1..] {
-                let tail = media_tail(&binding.picture.message, rest);
-                discard_or_queue(db, &keys.source, &tail, now).await?;
-            }
+        let item = (index, question.as_str(), tail.as_str());
+        let Some(taken) = take_one(db, &keys.source, binding, item, (last, now)).await? else {
             return Ok(None);
         };
         steps.push(after_photo(taken, again));
@@ -352,7 +346,7 @@ async fn take_one<P: PictureSource>(
     db: &PgPool,
     source: &P,
     binding: &Binding<'_>,
-    (question, tail): (&str, &str),
+    (index, question, tail): (usize, &str, &str),
     at: (bool, Timestamp),
 ) -> Result<Option<PhotoTaken>, HandlerError> {
     let mut conn = db.acquire().await.map_err(|_| HandlerError(FAILED))?;
@@ -360,7 +354,7 @@ async fn take_one<P: PictureSource>(
     drop(conn);
     let code = match known {
         Some(code) => code,
-        None => match fetch_and_keep(db, source, binding, (question, tail), at).await? {
+        None => match fetch_and_keep(db, source, binding, (index, question, tail), at).await? {
             Some(code) => code,
             None => return Ok(None),
         },
@@ -375,7 +369,7 @@ async fn fetch_and_keep<P: PictureSource>(
     db: &PgPool,
     source: &P,
     binding: &Binding<'_>,
-    (question, tail): (&str, &str),
+    (index, question, tail): (usize, &str, &str),
     (last, now): (bool, Timestamp),
 ) -> Result<Option<String>, HandlerError> {
     let fail = |_| HandlerError(FAILED);
@@ -388,9 +382,8 @@ async fn fetch_and_keep<P: PictureSource>(
         .map_err(|_| HandlerError(FAILED))?
     {
         tx.rollback().await.map_err(fail)?;
-        if !matches!(&prepared, Ok(Some(p)) if !p.needs_delete()) {
-            discard_or_queue(db, source, tail, now).await?;
-        }
+        let clean = matches!(&prepared, Ok(Some(p)) if !p.needs_delete());
+        discard_from(db, source, binding.picture, index + usize::from(clean), now).await?;
         return Ok(None);
     }
     let code = match known_outcome(&mut tx, conversation, question).await? {
@@ -511,6 +504,25 @@ async fn keep<P: PictureSource>(
     };
     let taken = source.store(db, job, prepared, now).await?;
     Ok((taken, prefix))
+}
+
+/// PRIV-014: attempt every remaining provider delete even if an earlier
+/// attachment could neither be deleted nor queued. Preserve the first error
+/// for the parent task, including on its final attempt.
+async fn discard_from<P: PictureSource>(
+    db: &PgPool,
+    source: &P,
+    picture: &Picture,
+    start: usize,
+    now: Timestamp,
+) -> Result<(), HandlerError> {
+    let mut result = Ok(());
+    for media in &picture.media[start..] {
+        let tail = media_tail(&picture.message, media);
+        let deleted = discard_or_queue(db, source, &tail, now).await;
+        result = result.and(deleted);
+    }
+    result
 }
 
 /// INT-044, PRIV-014 (T783, D-5550, D-5646): deletes media `tail` at the provider through

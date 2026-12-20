@@ -561,7 +561,7 @@ fn link_for(sender: &NoticeSender, n: &Parsed, person: Uuid, now: Timestamp) -> 
         .and_then(|job| sign_in_link(&sender.links, person, job, now + LINK_LIFE))
 }
 
-/// Stores `person`'s email of notice `n`; false when a pick email had no link (nothing stored).
+/// True only for a new email row. A pick without a link and a replay both return false.
 async fn store_email(
     db: &mut PgConnection,
     (sender, checks): (&NoticeSender, &impl SendChecks),
@@ -582,8 +582,9 @@ async fn store_email(
     let key = IdempotencyKey::derive(&sender.secret, EMAIL_ACTION, &parts);
     let ids = (n.template.as_str(), person, n.subject.as_slice());
     let kind = audience_kind(Audience::Business);
-    models::insert_email(db, (key.as_str(), ids, kind, false), &rendered, now).await?;
-    Ok(true)
+    let args = (key.as_str(), ids, kind, false);
+    let (_, created) = models::insert_email(db, args, &rendered, now).await?;
+    Ok(created)
 }
 
 /// Stores the texts the gate and the line allow and returns the people who get email instead; a
@@ -610,10 +611,10 @@ async fn store_texts(
             relation: Relation::Business,
             body: &body,
         };
-        enqueue(db, &sender.secret, &text)
+        let (_, created) = enqueue(db, &sender.secret, &text)
             .await
             .map_err(|_| EmailError::Database)?;
-        sent += 1;
+        sent += usize::from(created);
     }
     Ok((sent, fallback))
 }
@@ -691,8 +692,7 @@ pub async fn business_notice(
         return Ok(NoticeOutcome::Dropped);
     }
     let (texts, fallback) = store_texts(db, (sender, gate, lines), &n, now).await?;
-    let mut people = n.to.clone();
-    people.extend(fallback.into_iter().filter(|p| !n.to.contains(p)));
+    let people: std::collections::BTreeSet<_> = n.to.iter().copied().chain(fallback).collect();
     let mut emails = 0;
     for &person in &people {
         emails += usize::from(store_email(db, (sender, gate), &n, (person, now)).await?);

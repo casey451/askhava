@@ -175,7 +175,7 @@ async fn kept_words(
 
 /// OPS-036, D-4726: sends `typed` on `request` in one transaction: the screen, the homeowner
 /// and `may_text` checks, the scrubbed words kept under `press` (the `body_ref`; a repeat
-/// press ends here, sent once), `add_owner_reply`, then the text queued under quiet hours.
+/// press returns false), `add_owner_reply`, then queue under quiet hours and return true.
 ///
 /// # Errors
 ///
@@ -185,7 +185,7 @@ pub async fn send_owner_reply(
     (proof, secret): (Option<&OwnerSessionProof>, Option<&SecretString>),
     (request, press, typed): (Uuid, Uuid, &str),
     now: Timestamp,
-) -> Result<(), ReplyRefusal> {
+) -> Result<bool, ReplyRefusal> {
     let failed = |_| ReplyRefusal::Failed;
     let text = screen_reply(typed)?;
     let mut tx = db.begin().await.map_err(failed)?;
@@ -212,7 +212,7 @@ pub async fn send_owner_reply(
     let words = scrub(text, &known, &mut NameMemory::default());
     let kept = keep_problem_words(&mut tx, press, request, &words, false).await;
     if !kept.map_err(|_| ReplyRefusal::Failed)? {
-        return Ok(());
+        return Ok(false);
     }
     let added = add_owner_reply(&mut tx, request, press, now).await;
     added.map_err(|_| ReplyRefusal::Failed)?;
@@ -225,7 +225,7 @@ pub async fn send_owner_reply(
     };
     let queued = enqueue(&mut tx, secret, &text).await;
     queued.map_err(|_| ReplyRefusal::Failed)?;
-    tx.commit().await.map_err(failed)
+    tx.commit().await.map(|()| true).map_err(failed)
 }
 
 /// One message as the page shows it; `words` is `None` once the 30-day cut removed them.
@@ -397,7 +397,7 @@ async fn owner(help: &Help, jar: &CookieJar) -> Result<Door, Box<Response>> {
     }
 }
 
-/// The page for `request` with `notice` (`Err` a refusal, a 400, its text kept in the box).
+/// The page for `request` with `notice` (`Err` a refusal, a 400) and any unsent draft.
 async fn page(
     (db, proof): (&mut PgConnection, Option<&OwnerSessionProof>),
     jar: &CookieJar,
@@ -432,7 +432,7 @@ async fn page(
         one,
         line: notice.map(|n| n.map_or_else(ReplyRefusal::line, str::to_owned)),
         failed: refused,
-        typed: if refused { typed } else { "" },
+        typed,
         press: Uuid::new_v4(),
         max: OWNER_REPLY_MAX,
     };
@@ -477,17 +477,17 @@ async fn reply(
         }
         _ => Err(ReplyRefusal::Unknown),
     };
-    if sent == Err(ReplyRefusal::Failed) {
-        return *failed();
-    }
-    let notice = sent.map(|()| "Reply saved. It goes out by text between 8 a.m. and 8 p.m.");
-    page(
-        (&mut db, proof.as_ref()),
-        &jar,
-        request,
-        (Some(notice), &form.text),
-    )
-    .await
+    // L-0500: the press identifies a submission, not its text. Keep any unsent edits.
+    let saved = "Reply saved. It goes out by text between 8 a.m. and 8 p.m.";
+    let reused = "This form was already used. Check the conversation before sending another reply.";
+    let (notice, typed) = match sent {
+        Ok(true) => (Ok(saved), ""),
+        Ok(false) => (Ok(reused), form.text.as_str()),
+        Err(ReplyRefusal::Failed) => return *failed(),
+        Err(reason) => (Err(reason), form.text.as_str()),
+    };
+    let session = (&mut *db, proof.as_ref());
+    page(session, &jar, request, (Some(notice), typed)).await
 }
 
 /// `POST` [`OWNER_HELP_CLOSE_ROUTE`] (OPS-036): closes the request, or reopens it with `reopen`.

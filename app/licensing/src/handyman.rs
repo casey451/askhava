@@ -201,10 +201,9 @@ pub struct JobRequest<'a> {
 /// alarms, fire sprinklers and permit phrases are read in the text as well as the candidates.
 #[must_use]
 pub fn never_handyman(request: &JobRequest<'_>) -> Option<NeverHandyman> {
-    let texts: Vec<Vec<String>> = std::iter::once(request.text)
-        .chain(request.candidates.iter().map(String::as_str))
-        .map(words)
-        .collect();
+    let mut texts: Vec<_> = readings(request.text).collect();
+    let request_len = texts.len();
+    texts.extend(request.candidates.iter().flat_map(|c| readings(c)));
     let Some(gas) = GAS_PHRASES.as_ref() else {
         return Some(NeverHandyman::Gas);
     };
@@ -221,16 +220,15 @@ pub fn never_handyman(request: &JobRequest<'_>) -> Option<NeverHandyman> {
     if let Some((_, reason)) = at_any_price {
         return Some(*reason);
     }
-    let in_text = PERMIT_PHRASES
-        .iter()
-        .any(|p| contains(&texts[0], &words(p)))
-        || wall_removal(&texts[0])
-        || water_heater_replacement(&texts[0]);
+    let in_text = texts[..request_len].iter().any(|text| {
+        PERMIT_PHRASES.iter().any(|p| contains(text, &words(p)))
+            || wall_removal(text)
+            || water_heater_replacement(text)
+    });
     let permit = in_text
-        || request.candidates.iter().any(|c| {
-            let c = words(c).join(" ");
-            PERMIT_TYPE.iter().any(|p| words(p).join(" ") == c)
-        });
+        || texts[request_len..]
+            .iter()
+            .any(|candidate| PERMIT_TYPE.iter().any(|p| words(p) == *candidate));
     permit.then_some(NeverHandyman::PermitType)
 }
 
@@ -306,12 +304,21 @@ pub fn check_quote(quote: &QuoteSubmission) -> Result<(), QuoteRefusal> {
     }
 }
 
-/// Lower-case words, curly apostrophes read as straight ones; an apostrophe inside a word stays.
+/// D-7416, D-7425: a soft hyphen or invisible space may be inside a word
+/// or between words. Keep the folded and separated readings independent.
+fn readings(text: &str) -> impl Iterator<Item = Vec<String>> {
+    use askhava_core::api::is_invisible;
+    let separated = text
+        .contains(is_invisible)
+        .then(|| words(&text.replace(is_invisible, " ")));
+    std::iter::once(words(text)).chain(separated)
+}
+
+/// Fold before splitting so composed and decomposed accents agree (D-7425). Keep internal apostrophes.
 /// A hyphen or any other dash separates words, so "gas-fired" is "gas fired" and "re-roof" is
 /// "re roof", in the request, the candidates and every list alike (AI-012, D-2637, D-7416).
 fn words(text: &str) -> Vec<String> {
-    text.to_lowercase()
-        .replace('\u{2019}', "'")
+    askhava_core::api::fold_text(text)
         .split(|c: char| !(c.is_alphanumeric() || c == '\''))
         .map(|word| word.trim_matches('\''))
         .filter(|word| !word.is_empty())
@@ -352,7 +359,6 @@ const HEATER_PARTS: &[&str] = &[
     "filter",
     "resistencia",
     "termostato",
-    "válvula",
     "valvula",
 ];
 /// Articles and modifiers between a replacement verb and the unit (LIC-022).
@@ -381,7 +387,6 @@ const HEATER_LINKS: &[&str] = &[
     "to",
     "be",
     "must",
-    "eléctrico",
     "electrico",
     "necesita",
     "necesitan",

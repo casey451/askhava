@@ -343,6 +343,19 @@ async fn identity_gaps_without_an_object_pass_the_chain_check(pool: PgPool) {
     assert_eq!(verify(&pool, &stream).await, Ok(4));
 }
 
+/// L-1513: a missing directory is empty. A file blocking traversal fails the
+/// purge even when the test process has permission to read every file.
+#[test]
+fn request_log_purge_distinguishes_absence_from_a_blocked_path() {
+    let root = TempDir::new("blocked-purge");
+    let now: Timestamp = "2026-10-30T12:00:00Z".parse().expect("time");
+    assert_eq!(purge_request_log(&root, now).expect("absent"), 0);
+    let blocked = root.join("blocked");
+    std::fs::write(&blocked, b"fake").expect("blocking file");
+    let error = purge_request_log(&blocked, now).expect_err("cannot inspect request directory");
+    assert_eq!(error.kind(), std::io::ErrorKind::NotADirectory);
+}
+
 /// TD-OPS-19 (PRIV-029): the request-log purge removes days older than 30 and keeps the rest.
 #[test]
 fn the_request_log_purge_keeps_thirty_days() {
@@ -363,4 +376,47 @@ fn the_request_log_purge_keeps_thirty_days() {
         "30 days old stays"
     );
     assert!(root.join("request/2026-10-29").exists());
+}
+
+/// TD-OPS-19, L-1506: a failed request-log purge is retryable without
+/// suppressing or duplicating the alert for a previously verified break.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn purge_failure_still_reports_a_confirmed_break_once(pool: PgPool) {
+    use askhava_core::api::HandlerError;
+    use offdb_stream::{CHAIN_ALERT, finish_verify};
+
+    let root = TempDir::new("purge-failure");
+    let request = root.join("request");
+    std::fs::write(&request, b"not a directory").expect("block the purge");
+    let now = Timestamp::now();
+    let mut conn = pool.acquire().await.expect("connection");
+    let count = || {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM ops.alert WHERE kind = $1 AND severity = 'high'",
+        )
+        .bind(CHAIN_ALERT)
+        .fetch_one(&pool)
+    };
+    for checked in [Ok(1), Err(ChainError::Database), Err(ChainError::Storage)] {
+        assert!(
+            finish_verify(&mut conn, Some(&root), now, checked)
+                .await
+                .is_err()
+        );
+    }
+    assert_eq!(count().await.expect("no confirmed break"), 0);
+    let broken = Err(ChainError::Broken(1));
+    for _ in 0..2 {
+        let result = finish_verify(&mut conn, Some(&root), now, broken).await;
+        assert_eq!(result, Err(HandlerError("request log purge failed")));
+        assert_eq!(count().await.expect("high alert"), 1);
+    }
+    std::fs::remove_file(&request).expect("unblock purge");
+    let old = request.join("2000-01-01");
+    std::fs::create_dir_all(&old).expect("old logs");
+    finish_verify(&mut conn, Some(&root), now, broken)
+        .await
+        .expect("purge recovered");
+    assert!(!old.exists());
+    assert_eq!(count().await.expect("still one open alert"), 1);
 }

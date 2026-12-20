@@ -212,6 +212,12 @@ pub async fn record_complaint(
     }
     let safety = has_safety_word(c.words);
     let mut tx = db(conn.begin().await)?;
+    // D-1719: lock before the foreign key check takes KEY SHARE. Otherwise two
+    // inserts can each block the other's upgrade to FOR UPDATE at count time.
+    // This also matches count_problem's order when called on its transaction.
+    crate::models::lock_business(&mut tx, c.business)
+        .await
+        .map_err(|_| ComplaintError::Database)?;
     let id = db(sqlx::query_scalar!(
         "INSERT INTO businesses.complaint (business_id, job_id, kind, safety, received_at) \
          VALUES ($1, $2, $3, $4, $5) RETURNING id",
@@ -252,12 +258,6 @@ async fn pause_on_count(
     business: Uuid,
     now: Timestamp,
 ) -> Result<bool, ComplaintError> {
-    db(sqlx::query_scalar!(
-        "SELECT id FROM businesses.business WHERE id = $1 FOR UPDATE",
-        business
-    )
-    .fetch_optional(&mut *tx)
-    .await)?;
     let count = db(sqlx::query_scalar!(
         "SELECT count(*) AS \"n!\" FROM businesses.complaint WHERE business_id = $1 \
          AND received_at <= $2 AND received_at >= $2 - make_interval(days => $3)",

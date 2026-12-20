@@ -1204,3 +1204,66 @@ async fn text_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
     assert_eq!(repeat.map(|s| s.0), Some(AgeStop::Under13));
     assert_eq!(outbox(&mut db).await, before + 2);
 }
+
+/// L-1588, INT-029, PRIV-001: even on a bare connection the vault write,
+/// answer and waiting pick's notification must commit together.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn address_save_rolls_back_when_release_notification_fails(pool: PgPool) {
+    use askhava_intake::api::{AskedAgain, ask_again};
+
+    let mut db = pool.acquire().await.expect("db");
+    let (request, _, contact) = web(&mut db, 52).await;
+    area_done(&mut db, request, contact).await;
+    let job = job_of(&mut db, request).await;
+    carrier_consent(&mut db, request, contact).await;
+    let pick = Uuid::new_v4();
+    assert_eq!(
+        ask_again(&mut db, &secret(), (job, pick), at(5)).await,
+        Ok(AskedAgain::Asked)
+    );
+    sqlx::query(
+        "ALTER TABLE core.task ADD CONSTRAINT refuse_address_in CHECK (kind <> 'intake.address_in')",
+    )
+    .execute(&mut *db)
+    .await
+    .expect("refuse the release notification");
+    let input = (request, Uuid::new_v4());
+    let raw = SecretString::from("Zelda 12 Test Street".to_owned());
+    assert_eq!(
+        take_name_address(&mut db, &vault(), input, &raw, at(6)).await,
+        Err(IntakeError::Database)
+    );
+    assert_no_address_saved(&mut db, request, contact).await;
+    sqlx::query("ALTER TABLE core.task DROP CONSTRAINT refuse_address_in")
+        .execute(&mut *db)
+        .await
+        .expect("allow release notification");
+    assert_eq!(
+        take_name_address(&mut db, &vault(), input, &raw, at(6)).await,
+        Ok(Taken::Stored(contact))
+    );
+    assert_vault_only(&mut db, request, contact).await;
+    let notifications: Vec<serde_json::Value> =
+        sqlx::query_scalar("SELECT payload FROM core.task WHERE kind = 'intake.address_in'")
+            .fetch_all(&mut *db)
+            .await
+            .expect("notifications");
+    assert_eq!(notifications, vec![serde_json::json!({"pick": pick})]);
+}
+
+/// Neither private data nor the answer or release event survived the failed save.
+async fn assert_no_address_saved(db: &mut PgConnection, request: Uuid, contact: Uuid) {
+    let rolled_back: bool = sqlx::query_scalar(
+        "SELECT name IS NULL AND address IS NULL
+         AND NOT EXISTS (SELECT FROM intake.intake_answer
+                         WHERE conversation_id = $2 AND question_id = 'address_contact')
+         AND NOT EXISTS (SELECT FROM core.task WHERE kind = 'intake.address_in')
+         FROM privacy.contact WHERE id = $1",
+    )
+    .bind(contact)
+    .bind(request)
+    .fetch_one(db)
+    .await
+    .expect("no saved address or notification");
+    assert!(rolled_back);
+}

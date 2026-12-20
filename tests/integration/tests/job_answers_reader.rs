@@ -368,3 +368,64 @@ async fn a_hold_on_an_also_reply_job_keeps_her_contact_past_180_days(pool: PgPoo
         .expect("purge");
     assert_eq!(cleared(&mut db, contact).await, (true, true));
 }
+
+/// Reproduce 0213's fallback on a known first-job link, without changing its IDs.
+async fn backfilled_first(db: &mut PgConnection, contact: u128) -> (Uuid, Uuid) {
+    let id = request(db, Uuid::from_u128(contact), 0).await;
+    let first = job(db, id, "plumbing_repair", 3).await;
+    sqlx::query("UPDATE intake.request_job SET opened_at = $2 WHERE conversation_id = $1")
+        .bind(id)
+        .bind(at(0).to_sqlx())
+        .execute(db)
+        .await
+        .expect("conversation time");
+    (id, first)
+}
+
+/// INT-032, L-1338: replay the correction as the migration owner. Only
+/// the verifiable first-job fallback changes, with all links retained.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn dated_first_job_backfill_keeps_links_and_uncertain_times(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (id, first) = backfilled_first(&mut db, 0x0013_3801).await;
+    let repeat = first.simple().to_string();
+    answer(&mut db, id, ("job.plumbing_repair.none", &repeat), 4).await;
+    let second = job(&mut db, id, "hvac_repair", 5).await;
+    answer(&mut db, id, ("bank.details", &repeat), 6).await;
+    answer(&mut db, id, ("job.invalid", "invalid"), 7).await;
+    let (closed, old) = backfilled_first(&mut db, 0x0013_3802).await;
+    assert!(close_from_page(&mut db, old, at(8)).await.expect("closed"));
+    let (unclear, other) = backfilled_first(&mut db, 0x0013_3803).await;
+    let disputed = other.simple().to_string();
+    answer(&mut db, unclear, ("job.plumbing_repair.none", &disputed), 0).await;
+    let known = request(&mut db, Uuid::from_u128(0x0013_3804), 0).await;
+    let kept = job(&mut db, known, "plumbing_repair", 2).await;
+    let later = kept.simple().to_string();
+    answer(&mut db, known, ("job.plumbing_repair.none", &later), 9).await;
+
+    let correction = include_str!("../../../migrations/0255_intake_first_job_time.sql");
+    for changed in [1, 0] {
+        let result = sqlx::query(correction)
+            .execute(&mut *db)
+            .await
+            .expect("repair");
+        assert_eq!(result.rows_affected(), changed);
+    }
+    let links: Vec<(Uuid, Uuid, i64)> = sqlx::query_as(
+        "SELECT conversation_id, job_id, extract(epoch FROM opened_at)::bigint
+         FROM intake.request_job",
+    )
+    .fetch_all(&mut *db)
+    .await
+    .expect("links");
+    assert_eq!(links.len(), 5);
+    for (request, job, minute) in [
+        (id, first, 4),
+        (id, second, 5),
+        (closed, old, 0),
+        (unclear, other, 0),
+        (known, kept, 2),
+    ] {
+        assert!(links.contains(&(request, job, at(minute).as_second())));
+    }
+}

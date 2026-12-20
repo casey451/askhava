@@ -600,7 +600,7 @@ pub(crate) async fn load(
     token: &LinkToken,
     asked: Asked,
 ) -> Result<Option<ShownPage>, PageError> {
-    let mut db = page.pool.acquire().await.map_err(|_| PageError::Read)?;
+    let mut db = page_snapshot(&page.pool).await?;
     let Some((job, status)) = open_job(&mut db, page, token).await? else {
         return Ok(None);
     };
@@ -635,6 +635,7 @@ pub(crate) async fn load(
         quotes,
     };
     let accepted_quote = accepted(&mut db, job).await?;
+    db.commit().await.map_err(|_| PageError::Read)?;
     Ok(Some(ShownPage {
         page: view,
         accepted_quote,
@@ -646,6 +647,14 @@ pub(crate) async fn load(
         closed: false,
         update_section,
     }))
+}
+
+/// L-0521: keep the controls, shown numbers and accepted quote on one snapshot.
+/// The page can also raise an ops alert on this connection.
+async fn page_snapshot(pool: &PgPool) -> Result<sqlx::Transaction<'_, sqlx::Postgres>, PageError> {
+    pool.begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ")
+        .await
+        .map_err(|_| PageError::Read)
 }
 
 /// PICK-042, D-3078: the quote of `job`'s `paid` or `free` pick, or none.

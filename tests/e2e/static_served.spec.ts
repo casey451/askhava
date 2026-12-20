@@ -10,6 +10,7 @@
 // (Playwright's clock runs it at once). Fake data only.
 import { createHash, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
 function psql(sql: string): void {
@@ -64,4 +65,99 @@ test("TD-SEC-62 PICK-009 A11Y-033 SEC-012: the quote page's script loads with no
   await expect(page.locator("#quotes li[data-number]")).toHaveCount(2);
   await expect(status).toHaveText("1 new quote added below.");
   expect(errors, "console errors").toEqual([]);
+});
+
+// The poller reads only headers on error. Chromium can leave the unused body
+// pending, so wait for the browser to receive the status before advancing time.
+async function observePoll(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const request = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const response = await request(...args);
+      if (response.url === location.href) {
+        document.documentElement.dataset.pollStatus = String(response.status);
+      }
+      return response;
+    };
+  });
+}
+
+test("PICK-009 L-0583: a temporary failure preserves the list, then the final poll removes Pick buttons", async ({ page }) => {
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
+  const { path, hash } = seedQuotePage();
+  await page.goto(path);
+  const status = page.locator("#quote-status");
+  await status.evaluate((node) => {
+    const observer = new MutationObserver((records) => {
+      const count = Number(node.getAttribute("data-announcements") ?? 0);
+      node.setAttribute("data-announcements", String(count + records.length));
+    });
+    observer.observe(node, { childList: true });
+  });
+  await observePoll(page);
+  let polls = 0;
+  await page.route(path, async (route) => {
+    polls += 1;
+    if (polls === 1) {
+      await route.fulfill({ status: 503, headers: { "Retry-After": "60" } });
+    } else {
+      await route.continue();
+    }
+  });
+  const failed = page.waitForResponse((r) => r.status() === 503);
+  await page.clock.runFor(30_000);
+  await failed;
+  await expect(page.locator("html")).toHaveAttribute("data-poll-status", "503");
+  await expect(page.locator("#quotes li[data-number]")).toHaveCount(1);
+  await expect(status).toBeEmpty();
+  addQuote(hash, 2);
+  await page.clock.runFor(30_000);
+  expect(polls).toBe(1);
+  await page.clock.runFor(30_000);
+  await expect(page.locator("#quotes li[data-number]")).toHaveCount(2);
+  await expect(status).toHaveText("1 new quote added below.");
+  await expect(status).toHaveAttribute("data-announcements", "1");
+  await expect(page.locator('#quotes [data-pickable="true"]')).toHaveCount(2);
+  psql(`UPDATE jobs.job SET status = 'closed', status_at = now()
+    WHERE id = (SELECT job_id FROM jobs.quote_token WHERE token_hash = decode('${hash}', 'hex'))`);
+  await page.clock.runFor(30_000);
+  await expect(page.locator("#quotes")).toHaveAttribute("data-live", "false");
+  await expect(page.locator('#quotes [data-pickable="false"]')).toHaveCount(2);
+  await expect(page.locator("#quotes button")).toHaveCount(0);
+  await page.clock.runFor(120_000);
+  expect(polls).toBe(3);
+  await expect(status).toHaveAttribute("data-announcements", "1");
+});
+
+test("PICK-009 L-0583: a rate limit waits for its HTTP date and a missing page ends polling", async ({ page }) => {
+  await page.clock.install();
+  const start = new Date(Date.now() + 60_000);
+  await page.clock.pauseAt(start);
+  const { path } = seedQuotePage();
+  await page.goto(path);
+  const retryAt = new Date(start.getTime() + 120_000).toUTCString();
+  await observePoll(page);
+  let polls = 0;
+  await page.route(path, async (route) => {
+    polls += 1;
+    if (polls === 1) {
+      await route.fulfill({ status: 429, headers: { "Retry-After": retryAt } });
+    } else {
+      await route.fulfill({ status: 404 });
+    }
+  });
+  const limited = page.waitForResponse((r) => r.status() === 429);
+  await page.clock.runFor(30_000);
+  await limited;
+  await expect(page.locator("html")).toHaveAttribute("data-poll-status", "429");
+  await page.clock.runFor(60_000);
+  expect(polls).toBe(1);
+  const gone = page.waitForResponse((r) => r.status() === 404);
+  await page.clock.runFor(30_000);
+  await gone;
+  await expect(page.locator("html")).toHaveAttribute("data-poll-status", "404");
+  await page.clock.runFor(120_000);
+  expect(polls).toBe(2);
+  await expect(page.locator("#quote-status")).toBeEmpty();
 });

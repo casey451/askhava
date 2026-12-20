@@ -858,3 +858,139 @@ async fn td_txt_35_a_retry_whose_reads_cross_8_p_m_waits_for_8_a_m(pool: PgPool)
         "{tasks:?}"
     );
 }
+
+/// Only the first lookup (an unrelated sender) pauses for a new webhook.
+struct PausedLookup {
+    other: String,
+    gate: Arc<tokio::sync::Barrier>,
+}
+
+impl SmsBodyRead for PausedLookup {
+    async fn fetch_message_body(&self, _: &str) -> Result<MessageBody, AdapterError> {
+        Ok(MessageBody::Body(askhava_adapters::api::ReadMessage {
+            from: HER.to_owned(),
+            to: ASK_HAVA.to_owned(),
+            body: SecretString::from("my tap drips"),
+        }))
+    }
+
+    async fn fetch_message_from(&self, sid: &str) -> Result<Option<String>, AdapterError> {
+        if sid == self.other {
+            self.gate.wait().await;
+            self.gate.wait().await;
+            return Ok(Some("+19285550182".to_owned()));
+        }
+        Ok(Some(HER.to_owned()))
+    }
+}
+
+/// D-2307, L-0142: while Twilio is answering a different sender lookup,
+/// a new message commits on the same phone. It must neither wait on a lock
+/// across provider I/O nor be superseded by the older retry.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_new_delivery_during_sender_lookup_makes_the_retry_stale(pool: PgPool) {
+    let (server, clock) = (stand_in(), clock_at(MORNING));
+    let route = hooks(&pool, &clock, SEAL);
+    let older = deliver_unreadable_sender(&route, server.1, "my tap drips").await;
+    let id = inbox(&pool, &older).await;
+    clock.advance(SignedDuration::from_mins(1));
+    let other = sms_from(server.1, "+19285550182", "my fence leans").await;
+    assert_eq!(post(&route, &other).await, StatusCode::OK);
+    let gate = Arc::new(tokio::sync::Barrier::new(2));
+    let reader = PausedLookup {
+        other: sid_of(&other),
+        gate: gate.clone(),
+    };
+    let keys = RetryKeys {
+        id_secret: secret(),
+        vault: vault(SEAL),
+        intake: IntakeSettings::default(),
+        clock: clock.clone(),
+    };
+    let mut retry = Registry::new();
+    register(&mut retry, Arc::new(reader), Arc::new(keys));
+    clock.advance(SignedDuration::from_mins(4));
+    let concurrent = async {
+        gate.wait().await;
+        deliver(&route, server.1, "my roof leaks").await;
+        let before = outbox_rows(&pool).await;
+        gate.wait().await;
+        before
+    };
+    let ((), before) = tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        tokio::join!(run_due(&pool, &retry, &clock), concurrent)
+    })
+    .await
+    .expect("delivery completes during the provider read");
+    assert_eq!(outbox_rows(&pool).await, before);
+    assert_eq!(handled(&pool, id).await, 0, "screening only");
+    let tasks = retries(&pool).await;
+    assert_eq!(tasks.len(), 1);
+    assert!(tasks[0].3, "no more retries");
+}
+
+/// L-2214, CON-022, QH-001: the retry uses the current clock for quiet hours
+/// while the contact keeps the original receipt through the morning replay.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn retry_keeps_the_inbox_receipt_across_quiet_hours(pool: PgPool) {
+    let (server, clock) = (stand_in(), clock_at("2026-11-13T04:55:00Z"));
+    let route = hooks(&pool, &clock, SEAL);
+    let sid = deliver_unreadable_sender(&route, server.1, "my tap drips").await;
+    let id = inbox(&pool, &sid).await;
+    let linked = "SELECT count(*) FROM messaging.inbox_contact WHERE inbox_id = $1";
+    assert_eq!(count(&pool, linked, id).await, 0, "no initial contact");
+    let original = "SELECT count(*) FROM messaging.inbox_contact c
+        JOIN messaging.inbox i ON i.id = c.inbox_id
+        WHERE i.id = $1 AND c.received_at = i.received_at
+        AND i.received_at = '2026-11-13T04:55:00Z'::timestamptz";
+    let retry = worker(server.1, &clock, SEAL);
+    clock.advance(SignedDuration::from_mins(5));
+    run_due(&pool, &retry, &clock).await;
+    assert_eq!(count(&pool, original, id).await, 1, "first successful link");
+    assert_eq!(template_rows(&pool, "consent").await, 0);
+    clock.set("2026-11-13T15:00:00Z".parse().expect("08:00 Arizona"));
+    run_due(&pool, &retry, &clock).await;
+    assert_eq!(count(&pool, original, id).await, 1, "unchanged on replay");
+    assert_eq!(template_rows(&pool, "consent").await, 1);
+}
+
+/// L-0963, TD-TXT-35: an oversized provider copy is an unreadable response,
+/// not a redaction. Retry without persisting or logging the provider text.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn oversized_message_copy_keeps_the_retry_pending(pool: PgPool) {
+    let lines = Lines::default();
+    let _guard = tracing::subscriber::set_default(lines.clone());
+    let (server, clock) = (stand_in(), clock_at(MORNING));
+    let marker = "oversizekumquat";
+    let mut fields = sms(server.1, &marker.repeat(5000)).await;
+    // Keep the original webhook small and trigger the ordinary sender retry.
+    for (name, value) in &mut fields {
+        match name.as_str() {
+            "Body" => "my tap drips".clone_into(value),
+            "From" => NOT_US.clone_into(value),
+            _ => {}
+        }
+    }
+    assert_eq!(
+        post(&hooks(&pool, &clock, SEAL), &fields).await,
+        StatusCode::OK
+    );
+    let id = inbox(&pool, &sid_of(&fields)).await;
+    clock.advance(SignedDuration::from_mins(5));
+    run_due(&pool, &worker(server.1, &clock, SEAL), &clock).await;
+    let tasks = retries(&pool).await;
+    assert_eq!(tasks.len(), 1);
+    assert!(!tasks[0].3);
+    assert!(tasks[0].2 > clock.now());
+    assert_eq!(tasks[0].1, json!({"inbox": id}));
+    assert_eq!(handled(&pool, id).await, 0);
+    assert!(rows_holding(&pool, marker).await.is_empty());
+    assert!(
+        !lines
+            .0
+            .lock()
+            .expect("lines")
+            .iter()
+            .any(|l| l.contains(marker))
+    );
+}

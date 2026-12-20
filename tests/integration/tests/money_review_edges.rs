@@ -548,7 +548,8 @@ fn statement_csv_dispute_and_reversal_labels() {
             recorded_at: az(2, 9, 0),
         },
     ];
-    let totals = MoneyView::from_entries(lines.iter().map(|l| (l.kind, l.amount_cents)));
+    let totals = MoneyView::from_entries(lines.iter().map(|l| (l.kind, l.amount_cents)))
+        .expect("ledger totals");
     let csv = askhava_portals::api::statement_csv(&Statement { lines, totals });
     assert_eq!(
         csv,
@@ -656,4 +657,73 @@ async fn stripe_down_answered_stays_open(pool: PgPool) {
     .await
     .expect("intent");
     assert!(!ended);
+}
+
+/// FEE-030, L-0676: neither ledger reports nor statements may expose a wrapped subtotal.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn overflowing_ledger_rejects_reports(pool: PgPool) {
+    use askhava_payments::api::{
+        ExpenseError, LedgerError, MoneyEventError, Month, business_statement, money_view,
+        owner_money_view,
+    };
+    let at = "2026-11-05T00:00:00Z"
+        .parse::<Timestamp>()
+        .expect("timestamp");
+    for (cents, stripe) in [(i64::MAX, "ch_FakeMax"), (1, "ch_FakeOne")] {
+        sqlx::query("INSERT INTO payments.ledger_entry (kind, business_id, job_id, amount_cents, stripe_id, idempotency_key, recorded_at) VALUES ('charge', $1, $2, $3, $4, $4, $5)")
+            .bind(BUSINESS.0).bind(Uuid::new_v4()).bind(cents).bind(stripe)
+            .bind(jiff_sqlx::Timestamp::from(at))
+            .execute(&pool).await.expect("ledger fixture");
+    }
+    let window = (at, at + SignedDuration::from_hours(1));
+    assert_eq!(
+        money_view(&pool, window).await,
+        Err(MoneyEventError::Ledger(LedgerError::Amount))
+    );
+    assert_eq!(
+        business_statement(&pool, BUSINESS.0, window).await,
+        Err(MoneyEventError::Ledger(LedgerError::Amount))
+    );
+    let month = Month::new(2026, 11).expect("month");
+    assert_eq!(
+        owner_money_view(&pool, month, 860).await,
+        Err(ExpenseError::Amount)
+    );
+}
+
+/// FEE-030, L-0676: signed reversals can bring a subtotal back into range.
+#[test]
+fn ledger_narrows_after_reversals_and_fee_splits() {
+    use askhava_payments::api::{
+        DISPUTE_FEE_CENTS,
+        EntryKind::{Charge, CounteringFee, CounteringFeeReturn, Credit, Dispute, Refund},
+        LedgerError, MoneyView,
+    };
+
+    let max = i64::MAX;
+    let entries = [(Refund, max), (Refund, 1), (Refund, -1)];
+    let view = MoneyView::from_entries(entries).expect("reversal");
+    assert_eq!(view.refunds, max);
+    assert_eq!(view.net(), Ok(-max));
+    let fee = DISPUTE_FEE_CENTS;
+    let split = [(Charge, max), (CounteringFee, max), (Dispute, fee + 1)];
+    assert_eq!(MoneyView::from_entries(split), Err(LedgerError::Amount));
+    let view = MoneyView::from_entries(split.into_iter().chain([(CounteringFeeReturn, fee)]))
+        .expect("fee return");
+    assert_eq!(
+        (view.disputes, view.dispute_fees, view.net()),
+        (1, max, Ok(-1))
+    );
+    let min = MoneyView::from_entries([(Refund, max), (Credit, 1)]).expect("negative net");
+    assert_eq!(min.net(), Ok(i64::MIN));
+    assert_eq!(
+        MoneyView::from_entries([(Refund, max), (Credit, 2)]),
+        Err(LedgerError::Amount)
+    );
+    assert_eq!(
+        MoneyView::from_entries([(Charge, max), (CounteringFeeReturn, 1)]),
+        Err(LedgerError::Amount)
+    );
+    let offset = MoneyView::from_entries([(Refund, max), (Credit, 2), (CounteringFeeReturn, 2)]);
+    assert_eq!(offset.expect("net cancellation").net(), Ok(-max));
 }

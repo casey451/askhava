@@ -50,7 +50,7 @@
 //! the first ZIP question in the same turn ([`ask_first_zip`]): at the first text on the clear
 //! path, after SAFE or the INT-037 answer on the 911 and alarm paths, never during a SAFE hold.
 //! [`second_job`] runs before the step's answer: SPLIT or DIVIDIR (`routing::is_split_reply`)
-//! counts only as the first `heard` reply after the turn that sent a SPLIT offer (its
+//! counts only as the first page or carrier reply after the turn that sent a SPLIT offer (its
 //! [`SPLIT_OFFER`] marker, written beside the `trade_check` marker) and opens the offer's other
 //! trade; ALSO or TAMBIÉN (`matching::starts_second`), never while the name-and-address question
 //! is open, in a request whose two `trade_reading` rows came from its first text and whose second
@@ -125,9 +125,9 @@ use crate::question_bank::starts_now;
 use crate::refusal_inputs::move_states;
 use crate::replies::quote_link;
 use crate::routing::{
-    NOT_COVERED_KIND, Outcome, Request, Routing, SPLIT_TEMPLATE, apply, apply_for_page,
-    is_split_reply, route, tell_coverage, tell_coverage_for_page, tell_linked_coverage,
-    trade_is_open,
+    LinkedOutbox, NOT_COVERED_KIND, Outcome, Request, Routing, SPLIT_TEMPLATE, ToPage, apply,
+    apply_for_page, apply_job, is_split_reply, route, tell_coverage, tell_coverage_for_page,
+    tell_linked_coverage, trade_is_open,
 };
 use crate::routing_confidence::after_fit;
 use crate::rules::{
@@ -338,6 +338,7 @@ trait Seam {
         tx: &mut PgConnection,
         t: (&Request<'_>, Outcome),
         r: &Routing<'_>,
+        linked: Option<Uuid>,
     ) -> Result<Option<Self::Out>, IntakeError>;
     async fn body(
         &self,
@@ -396,7 +397,15 @@ impl Seam for TextSink<'_> {
         tx: &mut PgConnection,
         t: (&Request<'_>, Outcome),
         r: &Routing<'_>,
+        linked: Option<Uuid>,
     ) -> Result<Option<Queued>, IntakeError> {
+        if let Some(job) = linked {
+            let sink = LinkedOutbox {
+                secret: self.0,
+                job,
+            };
+            return apply_job(tx, &sink, (t.0, t.1, job), r).await;
+        }
         apply(tx, self.0, t, r).await
     }
     async fn body(
@@ -461,7 +470,11 @@ impl Seam for PageSink {
         tx: &mut PgConnection,
         t: (&Request<'_>, Outcome),
         r: &Routing<'_>,
+        linked: Option<Uuid>,
     ) -> Result<Option<PageReply>, IntakeError> {
+        if let Some(job) = linked {
+            return apply_job(tx, &ToPage(self.0), (t.0, t.1, job), r).await;
+        }
         apply_for_page(tx, self.0, t, r).await
     }
     async fn body(
@@ -2006,12 +2019,7 @@ async fn open_second_reply<S: Seam>(
     let ids = (place.homeowner, conversation);
     let at = msg.received_at;
     let mut texts = Vec::new();
-    let split = if S::PAGE {
-        page_split_trade(tx, request, place).await?
-    } else {
-        split_trade(tx, request, place).await?
-    };
-    if let Some(trade) = split {
+    if let Some(trade) = split_trade(tx, request, place, S::PAGE).await? {
         let property = models::latest_property(tx, place.homeowner).await?;
         let job = open_job(tx, ids, (&trade, property), (false, at)).await?;
         // A real split offer names a declared second trade. A legacy offer with no reading
@@ -2052,44 +2060,14 @@ async fn tell_opened_second<S: Seam>(
     tell(tx, sink, request, told, reached).await
 }
 
-/// INT-032, D-1020, D-4441: the trade a SPLIT or DIVIDIR reply opens: the choice of the request's
-/// SPLIT offer when this reply is the first `heard` reply after the turn that sent it (no other
-/// `heard` row after the offer's marker) and that trade has no job link yet; else `None`.
+/// INT-032, D-1020, D-4441: only the first reply on either channel can accept the offer.
+/// A carrier reply has already written its own `heard` row. The page writes its marker
+/// after dispatch. Strictly later timestamps exclude the turn that produced the offer.
 async fn split_trade(
     tx: &mut PgConnection,
     (msg, conversation): (&TextIn<'_>, Uuid),
     place: &Place,
-) -> Result<Option<String>, IntakeError> {
-    if !is_split_reply(msg.inbound.words) {
-        return Ok(None);
-    }
-    let offered = sqlx::query_scalar!(
-        r#"SELECT o.choice AS "choice!" FROM intake.intake_answer o
-           WHERE o.conversation_id = $1 AND o.question_id = $2 AND o.choice IS NOT NULL
-             AND EXISTS (SELECT 1 FROM intake.intake_answer h WHERE h.conversation_id = $1
-               AND h.question_id = $3 AND h.inbox_id = $4 AND h.answered_at > o.answered_at)
-             AND NOT EXISTS (SELECT 1 FROM intake.intake_answer h WHERE h.conversation_id = $1
-               AND h.question_id = $3 AND h.inbox_id IS DISTINCT FROM $4
-               AND h.answered_at > o.answered_at)
-           ORDER BY o.answered_at DESC, o.id DESC LIMIT 1"#,
-        conversation,
-        SPLIT_OFFER,
-        HEARD,
-        msg.inbox_id
-    )
-    .fetch_optional(tx)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    Ok(offered.filter(|t| !place.job_trades.contains(t)))
-}
-
-/// INT-032: a fresh page turn has no carrier `heard` row. The page dispatch writes
-/// `page_turn.<message>` after applying the turn; an intervening page or carrier reply
-/// therefore consumes the offer. The offer-producing turn itself does not consume it.
-async fn page_split_trade(
-    tx: &mut PgConnection,
-    (msg, conversation): (&TextIn<'_>, Uuid),
-    place: &Place,
+    page: bool,
 ) -> Result<Option<String>, IntakeError> {
     if !is_split_reply(msg.inbound.words) {
         return Ok(None);
@@ -2099,14 +2077,19 @@ async fn page_split_trade(
         r#"SELECT o.choice AS "choice!" FROM intake.intake_answer o
            WHERE o.conversation_id = $1 AND o.question_id = $2 AND o.choice IS NOT NULL
              AND o.answered_at < $3
+             AND ($5 OR EXISTS (SELECT 1 FROM intake.intake_answer h WHERE h.conversation_id = $1
+               AND h.question_id = $4 AND h.inbox_id = $6 AND h.answered_at > o.answered_at))
              AND NOT EXISTS (SELECT 1 FROM intake.intake_answer h WHERE h.conversation_id = $1
-               AND (h.question_id = $4 OR starts_with(h.question_id, 'page_turn.'))
-               AND h.answered_at > o.answered_at)
+               AND h.answered_at > o.answered_at
+               AND (starts_with(h.question_id, 'page_turn.')
+                 OR (h.question_id = $4 AND ($5 OR h.inbox_id IS DISTINCT FROM $6))))
            ORDER BY o.answered_at DESC, o.id DESC LIMIT 1"#,
         conversation,
         SPLIT_OFFER,
         received,
-        HEARD
+        HEARD,
+        page,
+        msg.inbox_id
     )
     .fetch_optional(tx)
     .await
@@ -2633,7 +2616,7 @@ async fn trade_answer(
 
 /// INT-016, INT-017, LIC-046, D-4441: `job`'s coverage line. For the first job (`first`) a trade
 /// in no open category gets the INT-017 reply through `routing::apply`, else the `trade_check`
-/// marker is written; a second job's is `Coverage::NotCovered` for that job alone. Otherwise the
+/// marker is written; a second job keeps its own refusal reason. Otherwise the
 /// count, by `quotes::api::pair_coverage` for the stored candidate `pairs` (D-4777), goes through
 /// `routing::tell_coverage`. LIC-017, LIC-018 (T776, D-5081): `route` reads `words`, the
 /// move reading of `refusal_inputs::move_states` and the candidate job types, so a move leaving
@@ -2687,8 +2670,8 @@ async fn tell_routed<S: Seam>(
     (reached, first): ((&str, Option<&str>), bool),
 ) -> Result<Vec<S::Out>, IntakeError> {
     let (conversation, at, trade) = (routing.conversation, routing.msg.received_at, req.trade);
-    let coverage = match (route(req), first) {
-        (Outcome::Continue, _) => {
+    let (told, split) = match route(req) {
+        Outcome::Continue => {
             if normalized != original {
                 replace_pairs(tx, conversation, trade, normalized, at).await?;
                 mark_unsure(tx, conversation, trade, at).await?;
@@ -2698,21 +2681,24 @@ async fn tell_routed<S: Seam>(
                 return unsure_reply(tx, sink, routing, req, job).await;
             }
             settle_wait(tx, conversation, trade, at).await?;
-            coverage
+            if first {
+                models::insert_plain(tx, conversation, (TRADE_CHECK, "told"), at).await?;
+            }
+            let split = matches!(coverage, Coverage::Split);
+            let told = sink
+                .coverage(tx, (req, coverage, job), routing, !first)
+                .await?;
+            (told, split)
         }
-        (outcome, true) => {
-            let told = sink.apply(tx, (req, outcome), routing).await?;
-            return Ok(told.into_iter().collect());
+        outcome => {
+            let linked = (!first).then_some(job);
+            let told = sink.apply(tx, (req, outcome), routing, linked).await?;
+            if first {
+                return Ok(told.into_iter().collect());
+            }
+            (told, false)
         }
-        (_, false) => Coverage::NotCovered,
     };
-    if first {
-        models::insert_plain(tx, conversation, (TRADE_CHECK, "told"), at).await?;
-    }
-    let split = matches!(coverage, Coverage::Split);
-    let told = sink
-        .coverage(tx, (req, coverage, job), routing, !first)
-        .await?;
     if told.is_some() && !split {
         let marker = format!("coverage_done.{trade}");
         models::insert_plain(tx, conversation, (&marker, "told"), at).await?;
@@ -3248,7 +3234,7 @@ async fn refuse_card<S: Seam>(
         label: &label,
         job_type: None,
     };
-    let told = sink.apply(tx, (&req, outcome), &routing).await?;
+    let told = sink.apply(tx, (&req, outcome), &routing, None).await?;
     Ok(Some(told.into_iter().collect()))
 }
 
@@ -3341,7 +3327,7 @@ async fn questions<S: TimingSink>(
         return open_question_again(tx, sink, request, &active, settings).await;
     }
     let state = models::release_state(tx, conversation).await?;
-    if !starts_now(state.emergency, state.consented && state.area_done) {
+    if !starts_now(state.emergency, state.consented && state.property.is_some()) {
         return Ok(Vec::new());
     }
     let secondary = active.job != place.job;

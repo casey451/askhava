@@ -190,6 +190,11 @@ async fn t815_only_the_owner_sees_the_digest_and_opens_it(pool: PgPool) {
     assert_eq!(reply.status, 200, "{}", reply.text);
     assert!(reply.text.contains("Weekly digest"));
     assert!(
+        reply.text.contains(
+            "Audience groups with opt-out rates: 2 (homeowners 0 of 0, businesses 0 of 0)"
+        )
+    );
+    assert!(
         reply
             .text
             .contains(&format!("PROBLEM replies: 1 (#{number})"))

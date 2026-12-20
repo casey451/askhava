@@ -385,3 +385,38 @@ async fn td_int_23_an_emergency_job_skips_the_step(mut db: Db) {
     assert_eq!(none, CardStep::Nothing);
     assert!(approvals(&mut db, job).await.is_empty());
 }
+
+/// INT-041, L-1921: close the request while a watch or the final wait is pending.
+/// The shown answer survives closure, but cannot authorize any timer side effects.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn closed_request_retires_both_card_timer_phases(mut db: Db) {
+    for (contact, watch) in [(0x8501, true), (0x8502, false)] {
+        let (id, job, _) = request(&mut db, contact).await;
+        let shown = card("Kitchen sink drips under the cabinet when the tap runs.");
+        let Shown::Texted(sent) = show(&mut db, (id, job), &shown, 2).await else {
+            panic!("texted");
+        };
+        if !watch {
+            mark_sent(&mut db, sent.outbox_id).await;
+            assert!(!run_latest(&mut db, job).await.1);
+        }
+        let pending = latest_timer(&mut db, job).await;
+        assert_eq!(pending.watch, watch);
+        let closed = askhava_intake::api::close_from_page(&mut db, job, at(3)).await;
+        assert_eq!(closed, Ok(true));
+        let due = at(4).max(pending.due);
+        assert!(
+            !card_timer_step(&mut db, &pending, due)
+                .await
+                .expect("timer")
+        );
+        assert_eq!(latest_timer(&mut db, job).await, pending);
+        assert!(approvals(&mut db, job).await.is_empty());
+        assert!(audits(&mut db, id).await.is_empty());
+        assert!(
+            !approved_card(&mut db, (id, job), &shown)
+                .await
+                .expect("state")
+        );
+    }
+}

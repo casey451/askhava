@@ -164,17 +164,19 @@ pub async fn untick_auto_confirm(
     why: Untick,
     at: Timestamp,
 ) -> Result<bool, AutoConfirmError> {
-    let quote = db(sqlx::query_scalar!(
-        "SELECT id FROM quotes.quote WHERE job_id = $1 AND business_id = $2",
+    let mut tx = db(sqlx::Connection::begin(&mut *db_conn).await)?;
+    let lock = sqlx::query_scalar!(
+        "SELECT id FROM quotes.quote WHERE job_id = $1 AND business_id = $2 FOR UPDATE",
         job,
         business
-    )
-    .fetch_optional(&mut *db_conn)
-    .await)?;
-    match quote {
-        Some(quote) => end_live(db_conn, quote, why, at).await,
-        None => Ok(false),
-    }
+    );
+    // A replacement may have committed during the wait. End it in a fresh statement.
+    let ended = match db(lock.fetch_optional(&mut *tx).await)? {
+        Some(quote) => end_live(&mut tx, quote, why, at).await?,
+        None => false,
+    };
+    db(tx.commit().await)?;
+    Ok(ended)
 }
 
 /// PICK-048, PICK-056: the live tick on the business's quote for `job`, as stored; `None` when the
@@ -209,21 +211,17 @@ pub async fn auto_confirm_of(
     }))
 }
 
-/// PICK-048, FEE-014, D-401, D-2783: whether the owner-portal record "Stripe written answer on
-/// charges without the business present" is filed and allows the charge: the latest filed record
-/// (date, reference and answer) in `quotes.stripe_written_answer` says yes. No record, or a latest
-/// one saying no, is `false`: no box shows and no off-session charge is made. The owner portal's
-/// settings page (T108) files the record.
+/// PICK-048, FEE-014, D-401, D-2783: the latest Stripe answer filed through the owner
+/// portal must allow off-session charges. Without an affirmative answer, the box stays
+/// hidden and the business's saved card cannot be charged automatically.
 ///
 /// # Errors
 /// [`AutoConfirmError::Database`].
 pub async fn stripe_answer_filed(db_conn: &mut PgConnection) -> Result<bool, AutoConfirmError> {
-    let allows = db(sqlx::query_scalar!(
-        "SELECT allows FROM quotes.stripe_written_answer ORDER BY filed_at DESC, id LIMIT 1"
-    )
-    .fetch_optional(db_conn)
-    .await)?;
-    Ok(allows == Some(true))
+    // PICK-048: the page and the charge gate must use the same decision.
+    Ok(latest_stripe_answer(db_conn)
+        .await?
+        .is_some_and(|answer| answer.allows))
 }
 
 /// One filed Stripe written answer (PICK-048, D-2783): the date Stripe answered (`YYYY-MM-DD`),
@@ -237,12 +235,12 @@ pub struct StripeAnswer {
     pub reference: String,
     /// Whether the answer allows off-session charges.
     pub allows: bool,
-    /// When the owner filed it.
+    /// Effective filing time, strictly increasing even if the clock goes backwards.
     pub filed_at: Timestamp,
 }
 
 /// PICK-048, FEE-014, D-2783, D-3753: files one Stripe written answer: one new append-only
-/// `quotes.stripe_written_answer` row, `filed_at` the call's `now`; the newest filing is the one in
+/// `quotes.stripe_written_answer` row, with increasing filing time. The newest filing is in
 /// force for [`stripe_answer_filed`]. The owner portal calls it after the SEC-043 fresh factor,
 /// inside its own transaction, and audit-logs the returned row ID (SEC-006, D-4727).
 ///
@@ -258,17 +256,21 @@ pub async fn file_stripe_answer(
     if !(1..=200).contains(&reference.chars().count()) {
         return Err(AutoConfirmError::BadField);
     }
+    let mut tx = db(sqlx::Connection::begin(&mut *db_conn).await)?;
+    let filed = filing_time(&mut tx, now).await?;
     let day = answered_on.to_string();
-    db(sqlx::query_scalar!(
+    let id = db(sqlx::query_scalar!(
         "INSERT INTO quotes.stripe_written_answer (answered_on, reference, allows, filed_at) \
          VALUES ($1::text::date, $2, $3, $4) RETURNING id",
         day,
         reference,
         allows as _,
-        now.to_sqlx() as _,
+        filed.to_sqlx() as _,
     )
-    .fetch_one(db_conn)
-    .await)
+    .fetch_one(&mut *tx)
+    .await)?;
+    db(tx.commit().await)?;
+    Ok(id)
 }
 
 /// D-3753: the newest filed Stripe written answer, the one in force, for the owner settings page;
@@ -279,9 +281,11 @@ pub async fn file_stripe_answer(
 pub async fn latest_stripe_answer(
     db_conn: &mut PgConnection,
 ) -> Result<Option<StripeAnswer>, AutoConfirmError> {
+    // A legacy tie cannot establish which answer came last. Prefer denial,
+    // then stabilize display among equivalent answers only.
     let row = db(sqlx::query!(
         r#"SELECT answered_on::text AS "answered_on!", reference, allows, filed_at
-           FROM quotes.stripe_written_answer ORDER BY filed_at DESC, id LIMIT 1"#
+           FROM quotes.stripe_written_answer ORDER BY filed_at DESC, allows ASC, id LIMIT 1"#
     )
     .fetch_optional(db_conn)
     .await)?;
@@ -291,4 +295,23 @@ pub async fn latest_stripe_answer(
         allows: r.allows,
         filed_at: r.filed_at.to_jiff(),
     }))
+}
+
+/// PICK-048, L-2921: take the lock in a separate statement so the next read sees
+/// the preceding commit. The owner's audit transaction retains it through commit.
+/// Amend D-4584 only for ties at database precision and backward clock steps.
+async fn filing_time(tx: &mut PgConnection, now: Timestamp) -> Result<Timestamp, AutoConfirmError> {
+    db(sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended('quotes.stripe_written_answer', 2921))"
+    )
+    .execute(&mut *tx)
+    .await)?;
+    let Some(previous) = latest_stripe_answer(tx).await? else {
+        return Ok(now);
+    };
+    let next = previous
+        .filed_at
+        .checked_add(jiff::SignedDuration::from_micros(1))
+        .map_err(|_| AutoConfirmError::Database)?;
+    Ok(now.max(next))
 }

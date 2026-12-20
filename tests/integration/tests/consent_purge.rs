@@ -810,3 +810,218 @@ async fn td_con_30_the_phone_clear_keeps_what_it_cannot_prove(pool: PgPool) {
     tx.rollback().await.expect("rollback");
     assert!(has_phone(&mut db, her).await);
 }
+
+/// L-0942: exercise the actual writers, not fixture inserts which omit the writer lock.
+async fn new_activity(db: &mut PgConnection, contact: Uuid, incoming: bool) {
+    let secret = SecretString::from("fake-id-secret-for-tests".to_owned());
+    if incoming {
+        let msg = InboundText {
+            inbox_id: Uuid::new_v4(),
+            contact,
+            relation: Relation::OpenRequest,
+            phone: "+19285550132",
+            text: "thanks, see you then",
+            provider: ProviderKeyword::None,
+            emergency: false,
+        };
+        on_inbound_text(db, (&secret, &vault()), &msg, Timestamp::now())
+            .await
+            .expect("incoming");
+    } else {
+        let text = listing::NewText {
+            template_id: "first_quote",
+            subject: &[Uuid::new_v4()],
+            recipient: contact,
+            relation: Relation::OpenRequest,
+            body: "A test quote",
+        };
+        assert!(
+            listing::enqueue(db, &secret, &text)
+                .await
+                .expect("queued")
+                .1
+        );
+    }
+}
+
+/// CON-022: no listing key is available. A concurrent writer protects all older
+/// history, both while its insert is uncommitted and after the latest time advances.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn activity_first_keeps_the_whole_log(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("sweep");
+    for incoming in [true, false] {
+        let contact = Uuid::new_v4();
+        seed(&mut db, contact, PAST).await;
+        let due = due_number(&mut db, None, contact).await.expect("due");
+        let mut writer = pool.begin().await.expect("writer");
+        new_activity(&mut writer, contact, incoming).await;
+        assert_eq!(sweep_number(&mut db, &due).await, Ok(SweepStep::Busy));
+        let log = delete_message_log(&mut db, contact).await.expect("busy");
+        assert!(log.outbox.is_empty() && log.inbox.is_empty());
+        writer.commit().await.expect("commit");
+        assert_eq!(sweep_number(&mut db, &due).await, Ok(SweepStep::Kept));
+        assert_eq!(rows_of(&mut db, contact).await, 4);
+    }
+    let audits: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE action='consent_purged'")
+            .fetch_one(&mut *db)
+            .await
+            .expect("audit");
+    assert_eq!(audits, 0);
+}
+
+/// Wait for the actual lock conflict, then release the sweep's outer transaction.
+async fn release_after_writer_waits(mut sweep: sqlx::Transaction<'_, sqlx::Postgres>, writer: i32) {
+    for _ in 0..200 {
+        let waits: bool = sqlx::query_scalar("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))")
+            .bind(writer)
+            .fetch_one(&mut *sweep)
+            .await
+            .expect("blockers");
+        if waits {
+            sweep.commit().await.expect("sweep commit");
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("message writer did not wait for purge");
+}
+
+/// CON-022: if the sweep wins, both writers wait through its commit and only
+/// the rows removed by that sweep appear in the audit.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn purge_first_audits_only_old_history(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("writer");
+    let pid = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("pid");
+    let mut gone = Vec::new();
+    for incoming in [true, false] {
+        let contact = Uuid::new_v4();
+        gone.extend(seed(&mut db, contact, PAST).await);
+        let due = due_number(&mut db, None, contact).await.expect("due");
+        let mut sweep = pool.begin().await.expect("sweep");
+        assert_eq!(sweep_number(&mut sweep, &due).await, Ok(SweepStep::Kept));
+        tokio::join!(
+            new_activity(&mut db, contact, incoming),
+            release_after_writer_waits(sweep, pid)
+        );
+        assert_eq!(rows_of(&mut db, contact).await, 1);
+    }
+    let ids: Vec<Uuid> =
+        sqlx::query_scalar("SELECT subject_id FROM ops.audit_log WHERE action='consent_purged'")
+            .fetch_all(&mut *db)
+            .await
+            .expect("audit");
+    assert_eq!(sorted(ids), sorted(gone));
+}
+
+/// An existing outbox row can advance the retention clock without a new insert.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn pending_sent_time_change_defers_the_whole_purge(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("sweep");
+    let contact = Uuid::new_v4();
+    let [_, outbox, _] = seed(&mut db, contact, PAST).await;
+    let due = due_number(&mut db, None, contact).await.expect("due");
+    let mut writer = pool.begin().await.expect("writer");
+    sqlx::query("UPDATE messaging.outbox SET sent_at = now() WHERE id = $1")
+        .bind(outbox)
+        .execute(&mut *writer)
+        .await
+        .expect("sent time");
+    assert_eq!(sweep_number(&mut db, &due).await, Ok(SweepStep::Busy));
+    writer.commit().await.expect("commit");
+    assert_eq!(sweep_number(&mut db, &due).await, Ok(SweepStep::Kept));
+    assert_eq!(rows_of(&mut db, contact).await, 3);
+}
+
+/// L-0794: the first contact's final log audit fails after its deletes. The second has only an
+/// outgoing text and can complete. The worker can retry repeatedly, then recover the first.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_number_rolls_back_without_blocking_the_next(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let vault = v1();
+    let a = person(&mut db, &vault, "+19285550141").await;
+    let b = person(&mut db, &vault, "+19285550142").await;
+    let (first, next) = (a.min(b), a.max(b));
+    let [record, _, _] = seed(&mut db, first, PAST).await;
+    let sent = outbound(&mut db, next, PAST).await;
+    sqlx::query(
+        "ALTER TABLE ops.audit_log ADD CONSTRAINT refuse_inbox_audit
+         CHECK (action <> 'consent_purged' OR subject_kind <> 'messaging.inbox') NOT VALID",
+    )
+    .execute(&mut *db)
+    .await
+    .expect("fail inbox audit");
+    set_app_role(&mut db).await.expect("app role");
+    let audits =
+        "SELECT count(*) FROM ops.audit_log WHERE action = 'consent_purged' AND subject_id = $1";
+    for _ in 0..2 {
+        assert_eq!(
+            sweep_consent(&mut db, Some(&vault)).await,
+            Err(askhava_intake::api::IntakeError::Audit)
+        );
+        assert_eq!(rows_of(&mut db, first).await, 3);
+        assert!(has_phone(&mut db, first).await);
+        assert_eq!(count(&mut db, audits, record).await, 0);
+        assert_eq!(rows_of(&mut db, next).await, 0);
+        assert!(!has_phone(&mut db, next).await);
+        assert_eq!(count(&mut db, audits, sent).await, 1);
+    }
+    sqlx::query("ALTER TABLE ops.audit_log DROP CONSTRAINT refuse_inbox_audit")
+        .execute(&pool)
+        .await
+        .expect("restore audit writes");
+    assert_eq!(sweep_consent(&mut db, Some(&vault)).await, Ok(1));
+    assert_eq!(rows_of(&mut db, first).await, 0);
+    assert!(!has_phone(&mut db, first).await);
+    assert_eq!(count(&mut db, audits, record).await, 1);
+    assert_eq!(count(&mut db, audits, sent).await, 1);
+}
+
+/// L-2214, CON-022: a late first contact link does not extend the five-year
+/// clock. A retry after the underlying receipt is purged cannot rebuild it.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn delayed_contact_expires_from_receipt_and_stays_purged(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let contact = Uuid::new_v4();
+    let old = consent(&mut db, contact, PAST).await;
+    let inbox_id = sqlx::query_scalar(
+        "INSERT INTO messaging.inbox (message_sid, received_at)
+         VALUES ($1, now() - $2::interval) RETURNING id",
+    )
+    .bind(format!("SM{}", Uuid::new_v4().simple()))
+    .bind(PAST)
+    .fetch_one(&mut *db)
+    .await
+    .expect("original receipt");
+    let msg = InboundText {
+        inbox_id,
+        contact,
+        relation: Relation::OpenRequest,
+        phone: "+19285550132",
+        text: "thanks",
+        provider: ProviderKeyword::None,
+        emergency: false,
+    };
+    let secret = SecretString::from("fake-id-secret-for-tests");
+    let vault = vault();
+    let keys = (&secret, &vault);
+    set_app_role(&mut db).await.expect("app role");
+    listing::on_received_text(&mut db, keys, &msg, Timestamp::now())
+        .await
+        .expect("delayed receipt");
+    let ids: Vec<Uuid> = sqlx::query_scalar("SELECT intake.purge_expired_consent($1)")
+        .bind(contact)
+        .fetch_all(&mut *db)
+        .await
+        .expect("expired consent");
+    assert_eq!(ids, [old]);
+    let removed = delete_message_log(&mut db, contact).await.expect("log");
+    assert_eq!(removed.inbox, [inbox_id]);
+    listing::on_received_text(&mut db, keys, &msg, Timestamp::now())
+        .await
+        .expect("stale retry");
+    assert_eq!(rows_of(&mut db, contact).await, 0);
+}

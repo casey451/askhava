@@ -203,7 +203,7 @@ fn names(record: &CityRecord) -> Vec<String> {
 /// A license number entered by the business must equal the list's, when the list has one.
 fn numbers_agree(business: &CityRecord, row: &CityRecord) -> bool {
     match (&business.license_number, &row.license_number) {
-        (Some(own), Some(listed)) => compared(own) == compared(listed),
+        (Some(own), Some(listed)) => city_number_key(own).is_some_and(|n| n == compared(listed)),
         (Some(_) | None, None) | (None, Some(_)) => true,
     }
 }
@@ -216,4 +216,10 @@ pub(crate) fn compared(text: &str) -> String {
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// LIC-011: punctuation alone cannot identify a city record.
+pub(crate) fn city_number_key(number: &str) -> Option<String> {
+    let key = compared(number);
+    (!key.is_empty()).then_some(key)
 }

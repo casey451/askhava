@@ -204,3 +204,25 @@ fn td_fee_28_fee_free_job_types_pay_nothing() {
         })
     );
 }
+
+/// FEE-043, L-0769: a zero hourly rate must not hide an inverted estimate.
+#[test]
+fn hourly_estimates_are_ordered_before_pricing() {
+    let hourly = |lo, hi| FeeQuote::Hourly {
+        rate: 0,
+        hours: Some((lo, hi)),
+    };
+    for job in [
+        PRICED,
+        VISIT,
+        FeeJob {
+            fee_free: true,
+            ..PRICED
+        },
+    ] {
+        assert_eq!(fee_for(hourly(5, 3), job), Err(FeeError::Amounts));
+        for quote in [hourly(3, 3), hourly(3, 5)] {
+            assert_eq!(fee_for(quote, job).map(|fee| fee.basis()), Ok(Some(0)));
+        }
+    }
+}

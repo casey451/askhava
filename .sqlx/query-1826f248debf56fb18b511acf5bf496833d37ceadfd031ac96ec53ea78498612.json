@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT lease_until AS \"expiry!\" FROM core.task\n           WHERE id = $1 AND lease_owner = $2 AND attempts = $3\n             AND done_at IS NULL AND dead_at IS NULL AND lease_until IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "expiry!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "core.task",
+            "name": "lease_until"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "1826f248debf56fb18b511acf5bf496833d37ceadfd031ac96ec53ea78498612"
+}

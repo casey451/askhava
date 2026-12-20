@@ -23,11 +23,11 @@ use std::sync::Arc;
 use askhava_adapters::api::EmailAdapter;
 use askhava_core::api::{Claimed, Clock, HandlerError, Ran, brand};
 use askhava_messaging::api::{
-    DailyLimit, EmailSent, EmailTo, MailboxKind, queue_account_email, send_email,
+    DailyLimit, EmailSent, EmailTo, MailboxKind, queue_account_email, send_email_pooled,
 };
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
 
 use crate::consent::{may_get_cards, stopped_email_line, welcome_lines, welcome_sent};
 use crate::team::NoticePurpose;
@@ -105,9 +105,10 @@ pub async fn run_welcome<E: EmailAdapter + Send + Sync, D: AccountDirectory>(
         brand().short_name()
     );
     let email = (WELCOME_EMAIL, [business], (subject, welcome_lines()));
-    if let Ran::WaitUntil(until) = send_to_owner(&mut db, &mailer, business, email).await? {
+    if let Ran::WaitUntil(until) = send_to_owner((&pool, db), &mailer, business, email).await? {
         return Ok(Ran::WaitUntil(until));
     }
+    let mut db = pool.acquire().await.map_err(|_| FAILED)?;
     welcome_sent(&mut db, business, mailer.clock.now())
         .await
         .map(|_| Ran::Done)
@@ -138,36 +139,36 @@ pub async fn run_phone_stopped<E: EmailAdapter + Send + Sync, D: AccountDirector
     );
     let lines = vec![stopped_email_line(&last4)];
     let email = (PHONE_STOPPED_EMAIL, [business, inbox], (subject, lines));
-    send_to_owner(&mut db, &mailer, business, email).await
+    send_to_owner((&pool, db), &mailer, business, email).await
 }
 
 /// Queues `email` to the owner's account address and sends it; [`Ran::Done`] once the provider
 /// took it now or earlier (SEC-018: one row and one provider key per template, mailbox and
 /// subjects), [`Ran::WaitUntil`] while the provider's hold lasts (D-7418).
 async fn send_to_owner<E: EmailAdapter + Send + Sync, D: AccountDirectory, const N: usize>(
-    db: &mut PgConnection,
+    (pool, mut db): (&PgPool, PoolConnection<Postgres>),
     mailer: &AccountMailer<E, D>,
     business: Uuid,
     (template, subject_ids, (subject, lines)): (&str, [Uuid; N], (String, Vec<String>)),
 ) -> Result<Ran, HandlerError> {
-    let owner = crate::backup_address::notice_addresses(db, business, NoticePurpose::Account)
+    let owner = crate::backup_address::notice_addresses(&mut db, business, NoticePurpose::Account)
         .await
         .map_err(|_| FAILED)?;
     let mailbox = *owner
         .first()
         .ok_or(HandlerError("the business has no owner"))?;
-    let to = mailer.directory.address(db, mailbox).await?;
+    let to = mailer.directory.address(&mut db, mailbox).await?;
     let to = to.ok_or(HandlerError("the owner's address is not on file"))?;
     let now = mailer.clock.now();
     let (postal, kind) = (mailer.postal.0.as_str(), mailer.postal.1);
     let ids = (template, mailbox, subject_ids.as_slice());
     let words = (subject.as_str(), lines.as_slice());
-    let (row, _) = queue_account_email(db, (&mailer.secret, (postal, kind)), ids, words, now)
+    let (row, _) = queue_account_email(&mut db, (&mailer.secret, (postal, kind)), ids, words, now)
         .await
         .map_err(|_| FAILED)?;
     let keys = (&mailer.secret, &mailer.provider, mailer.limit);
     let to = EmailTo::Business(to.expose_secret());
-    match send_email(db, keys, row, to, now).await {
+    match send_email_pooled((pool, db), keys, row, to, now).await {
         Ok(EmailSent::Sent(_) | EmailSent::AlreadySent) => Ok(Ran::Done),
         Ok(EmailSent::Waiting(until)) => Ok(Ran::WaitUntil(until)),
         Err(_) => Err(FAILED),

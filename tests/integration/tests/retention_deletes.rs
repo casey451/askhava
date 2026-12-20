@@ -347,6 +347,7 @@ async fn td_priv_20_a_purged_photos_object_goes_after_its_rows(pool: PgPool) {
 /// it is over a day old; a younger orphan and an object whose row landed meanwhile stay.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_priv_20_an_orphan_over_a_day_old_goes_and_a_younger_one_stays(pool: PgPool) {
+    let sweep_key = IdempotencyKey::derive(&secret(), "photo.sweep", &["test"]);
     let dir = store("orphans");
     let local = Arc::new(dir.1.clone());
     let (old, landed, young, rowed) = (
@@ -382,13 +383,14 @@ async fn td_priv_20_an_orphan_over_a_day_old_goes_and_a_younger_one_stays(pool: 
         inner: dir.1.clone(),
         fail: AtomicBool::new(true),
     };
-    let mut conn = app(&pool).await;
     assert!(
-        sweep_orphans(&mut conn, &flaky, clock.now()).await.is_err(),
+        sweep_orphans(&app_pool, &flaky, &sweep_key, clock.now())
+            .await
+            .is_err(),
         "a failed list fails the task"
     );
     assert_eq!(
-        sweep_orphans(&mut conn, &flaky, clock.now()).await,
+        sweep_orphans(&app_pool, &flaky, &sweep_key, clock.now()).await,
         Ok(0),
         "the young one is queued once"
     );
@@ -496,7 +498,8 @@ async fn td_priv_20_bodies_are_deleted_at_the_provider_once_on_day_31(pool: PgPo
 }
 
 /// A texting client whose every send and body delete fails (a provider outage).
-struct Down;
+#[derive(Default)]
+struct Down(std::sync::atomic::AtomicUsize);
 
 impl SmsAdapter for Down {
     async fn send_text(
@@ -516,6 +519,7 @@ impl SmsBodyDelete for Down {
         _key: &IdempotencyKey,
         _sid: &str,
     ) -> Result<(), AdapterError> {
+        self.0.fetch_add(1, Ordering::SeqCst);
         Err(AdapterError::NotSent)
     }
 }
@@ -544,7 +548,12 @@ async fn td_priv_20_a_delete_failing_its_last_attempt_raises_an_alert(pool: PgPo
         .expect("queue");
     let mut registry = Registry::new();
     register_photo_deletes(&mut registry, flaky, secret(), clock.clone());
-    register_body_deletes(&mut registry, Arc::new(Down), secret(), clock.clone());
+    register_body_deletes(
+        &mut registry,
+        Arc::new(Down::default()),
+        secret(),
+        clock.clone(),
+    );
     sqlx::query(
         "UPDATE core.task SET attempts = max_attempts - 1, run_at = now() - interval '1 minute'",
     )
@@ -573,4 +582,257 @@ async fn td_priv_20_a_delete_failing_its_last_attempt_raises_an_alert(pool: PgPo
         .await
         .expect("dead");
     assert_eq!(dead, 3, "all three deletes are dead-lettered");
+}
+
+/// A single SID due for its tenth and last provider attempt.
+async fn last_delete(pool: &PgPool, now: Timestamp) {
+    let sid = format!("SM{}", "4".repeat(32));
+    sqlx::query("INSERT INTO messaging.inbox (message_sid, received_at) VALUES ($1, $2)")
+        .bind(sid)
+        .bind((now - 32 * DAY).to_sqlx())
+        .execute(pool)
+        .await
+        .expect("inbound");
+    let mut db = app(pool).await;
+    assert_eq!(queue_body_deletes(&mut db, now).await, Ok(1));
+    sqlx::query("UPDATE core.task SET attempts = max_attempts - 1 WHERE kind = $1")
+        .bind(askhava_messaging::api::BODY_DELETE_KIND)
+        .execute(&mut db)
+        .await
+        .expect("last attempt");
+}
+
+/// PRIV-027, L-2241: block only the final alert insert, then recover once, even if
+/// two sweeps overlap or someone acknowledges the alert. Never repeat the delete.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_body_delete_alert_survives_dead_letter(pool: PgPool) {
+    use askhava_messaging::api::recover_body_delete_alerts;
+
+    let clock = Arc::new(ManualClock::new(Timestamp::now()));
+    last_delete(&pool, clock.now()).await;
+    let sms = Arc::new(Down::default());
+    let mut registry = Registry::new();
+    register_body_deletes(&mut registry, sms.clone(), secret(), clock.clone());
+    sqlx::query("ALTER TABLE ops.alert ADD CONSTRAINT no_delete_alert CHECK (kind <> 'messaging.body_delete_failed')")
+        .execute(&pool).await.expect("block alert only");
+    let worker = app_pool(&pool).await;
+    run_due(&worker, &registry, &clock).await;
+    let pending: bool = sqlx::query_scalar(
+        "SELECT dead_at IS NOT NULL AND NOT terminal_alerted FROM core.task WHERE kind = $1",
+    )
+    .bind(askhava_messaging::api::BODY_DELETE_KIND)
+    .fetch_one(&pool)
+    .await
+    .expect("dead without mark");
+    assert!(pending);
+    let mut a = app(&pool).await;
+    let mut b = app(&pool).await;
+    assert!(recover_body_delete_alerts(&mut a).await.is_err());
+    sqlx::query("ALTER TABLE ops.alert DROP CONSTRAINT no_delete_alert")
+        .execute(&pool)
+        .await
+        .expect("recover");
+    let (first, second) = tokio::join!(
+        recover_body_delete_alerts(&mut a),
+        recover_body_delete_alerts(&mut b)
+    );
+    first.expect("first sweep");
+    second.expect("second sweep");
+    sqlx::query("UPDATE ops.alert SET resolved_at = now() WHERE kind = $1")
+        .bind(BODY_DELETE_FAILED_ALERT)
+        .execute(&pool)
+        .await
+        .expect("acknowledge");
+    recover_body_delete_alerts(&mut a)
+        .await
+        .expect("later sweep");
+    let alerts: Vec<(String, bool)> = sqlx::query_as(
+        "SELECT severity, subject_kind IS NULL AND subject_id IS NULL FROM ops.alert WHERE kind = $1",
+    ).bind(BODY_DELETE_FAILED_ALERT).fetch_all(&pool).await.expect("alerts");
+    assert_eq!(alerts, [("high".to_owned(), true)]);
+    assert_eq!(queue_body_deletes(&mut a, clock.now()).await, Ok(0));
+    run_due(&worker, &registry, &clock).await;
+    assert_eq!(sms.0.load(Ordering::SeqCst), 1);
+}
+
+/// Exercise the same hourly check as the worker with the app role.
+#[path = r"../../../app/server/src/no_handler_alert.rs"]
+#[allow(dead_code, reason = "only the hourly check runs here")]
+mod no_handler_alert;
+
+/// TD-PRIV-20: the database permits dead-lettering but refuses this alert kind.
+async fn dead_photo_without_alert(pool: &PgPool, worker: &PgPool, dir: &Store, name: &str) {
+    let flaky = Arc::new(Flaky {
+        inner: dir.1.clone(),
+        fail: AtomicBool::new(true),
+    });
+    put(&dir.1, name).await;
+    add_row(pool, JOB, name).await;
+    assert_eq!(purge_photos(&mut app(pool).await, JOB).await, Ok(1));
+    let clock = Arc::new(ManualClock::new(Timestamp::now() + DAY));
+    let mut registry = Registry::new();
+    register_photo_deletes(&mut registry, flaky, secret(), clock.clone());
+    sqlx::query("UPDATE core.task SET attempts = max_attempts - 1 WHERE kind = $1")
+        .bind(PHOTO_DELETE_KIND)
+        .execute(pool)
+        .await
+        .expect("final attempt");
+    sqlx::query("ALTER TABLE ops.alert ADD CONSTRAINT block_photo CHECK (kind <> 'privacy.photo_delete_failed')")
+        .execute(pool).await.expect("block photo alert");
+    run_due(worker, &registry, &clock).await;
+    let pending: bool = sqlx::query_scalar(
+        "SELECT dead_at IS NOT NULL AND NOT terminal_alerted AND
+         last_error = 'photo object delete failed and its alert was not stored'
+         FROM core.task WHERE kind = $1",
+    )
+    .bind(PHOTO_DELETE_KIND)
+    .fetch_one(pool)
+    .await
+    .expect("read terminal state");
+    assert!(pending);
+}
+
+/// PRIV-009, L-0864: hourly checks retry the alert alone. Even concurrent
+/// checks and a later run after resolution leave one subjectless High alert.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_photo_delete_alert_survives_dead_letter(pool: PgPool) {
+    use askhava_core::api::Environment;
+
+    let dir = store("photo-alert");
+    let name = "photos/fake-0864";
+    let worker = app_pool(&pool).await;
+    dead_photo_without_alert(&pool, &worker, &dir, name).await;
+    let now = Timestamp::now() + DAY;
+    let check = || no_handler_alert::run_check(&worker, Environment::Test, now);
+    assert!(check().await.is_err());
+    sqlx::query("ALTER TABLE ops.alert DROP CONSTRAINT block_photo")
+        .execute(&pool)
+        .await
+        .expect("restore alerts");
+    let (a, b) = tokio::join!(check(), check());
+    a.expect("first sweep");
+    b.expect("second sweep");
+    sqlx::query("UPDATE ops.alert SET resolved_at = now() WHERE kind = $1")
+        .bind(PHOTO_DELETE_FAILED_ALERT)
+        .execute(&pool)
+        .await
+        .expect("acknowledge");
+    check().await.expect("later sweep");
+    let alerts: Vec<(String, bool)> = sqlx::query_as(
+        "SELECT severity, subject_kind IS NULL AND subject_id IS NULL FROM ops.alert WHERE kind = $1",
+    )
+    .bind(PHOTO_DELETE_FAILED_ALERT)
+    .fetch_all(&pool)
+    .await
+    .expect("alerts");
+    assert_eq!(alerts, [("high".to_owned(), true)]);
+    let tasks: Vec<bool> = sqlx::query_scalar(
+        "SELECT terminal_alerted AND dead_at IS NOT NULL FROM core.task WHERE kind = $1",
+    )
+    .bind(PHOTO_DELETE_KIND)
+    .fetch_all(&pool)
+    .await
+    .expect("one marked dead task");
+    assert_eq!(tasks, [true]);
+    assert!(dir.1.read_object(name).await.is_ok(), "no repeated delete");
+}
+
+/// TD-PRIV-20, L-0864: before photo alerts had a task marker, the only
+/// recoverable signal was the explicit failure to write the alert.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn photo_alert_migration_preserves_historical_alerts(pool: PgPool) {
+    sqlx::query(
+        "INSERT INTO core.task (kind, run_at, dead_at, last_error) VALUES
+         ($1, now(), now(), 'photo object storage call failed'),
+         ($1, now(), now(), 'photo object delete failed and its alert was not stored'),
+         ($1, now(), NULL, 'photo object storage call failed'),
+         ('other.task', now(), now(), 'failed')",
+    )
+    .bind(PHOTO_DELETE_KIND)
+    .execute(&pool)
+    .await
+    .expect("historical tasks");
+    sqlx::query(include_str!(
+        "../../../migrations/0254_core_photo_delete_alerts.sql"
+    ))
+    .execute(&pool)
+    .await
+    .expect("backfill");
+    let marked: Vec<bool> = sqlx::query_scalar(
+        "SELECT terminal_alerted FROM core.task WHERE kind IN ($1, 'other.task') ORDER BY id",
+    )
+    .bind(PHOTO_DELETE_KIND)
+    .fetch_all(&pool)
+    .await
+    .expect("marks");
+    assert_eq!(marked, [true, false, false, false]);
+}
+
+/// PRIV-009, L-0862: two full pages and one partial page, two missing rows. The
+/// delete handler must spare the object whose row arrives during the grace day.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn orphan_pages_keep_live_and_late_photos_with_one_connection(pool: PgPool) {
+    let sweep_key = IdempotencyKey::derive(&secret(), "photo.sweep", &["test"]);
+    use askhava_adapters::api::PHOTO_PAGE_SIZE;
+
+    let dir = store("pages");
+    let names: Vec<_> = (0..2 * PHOTO_PAGE_SIZE + 1)
+        .map(|n| format!("photos/fake-row-{n}"))
+        .collect();
+    std::fs::create_dir_all(dir.0.join("photos")).expect("folder");
+    for name in &names {
+        std::fs::write(dir.0.join(name), b"fake sealed bytes").expect("fixture");
+    }
+    sqlx::query(
+        "INSERT INTO privacy.photo (id, job_id, key_version, storage_key, stored_at)
+         SELECT gen_random_uuid(), $1, 1, name, now() FROM unnest($2::text[]) AS t(name)",
+    )
+    .bind(JOB)
+    .bind(&names)
+    .execute(&pool)
+    .await
+    .expect("live rows");
+    let (orphan, landed) = ("photos/missing", "photos/late");
+    put(&dir.1, orphan).await;
+    put(&dir.1, landed).await;
+    let (pages, mut read) = tokio::sync::mpsc::channel::<Vec<String>>(1);
+    let lengths = async {
+        let mut lengths = Vec::new();
+        while let Some(page) = read.recv().await {
+            lengths.push(page.len());
+        }
+        lengths
+    };
+    let start = Timestamp::now();
+    let listing = dir.1.sweep_photos(&sweep_key, (start - DAY).into(), pages);
+    let (listed_pages, sizes) = tokio::join!(listing, lengths);
+    listed_pages.expect("listing");
+    assert_eq!(sizes, [PHOTO_PAGE_SIZE, PHOTO_PAGE_SIZE, 3]);
+
+    let one = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .after_connect(|conn, _| Box::pin(set_app_role(conn)))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("one checkout");
+    let clock = Arc::new(ManualClock::new(start));
+    let mut registry = Registry::new();
+    register_photo_deletes(
+        &mut registry,
+        Arc::new(dir.1.clone()),
+        secret(),
+        clock.clone(),
+    );
+    assert_eq!(sweep_orphans(&one, &dir.1, &sweep_key, start).await, Ok(2));
+    assert_eq!(sweep_orphans(&one, &dir.1, &sweep_key, start).await, Ok(0));
+    run_due(&one, &registry, &clock).await;
+    assert_eq!(listed(&dir.1).await.len(), names.len() + 2);
+    add_row(&one, JOB, landed).await;
+    clock.advance(DAY);
+    run_due(&one, &registry, &clock).await;
+    let remaining = listed(&dir.1).await;
+    assert_eq!(remaining.len(), names.len() + 1);
+    assert!(remaining.iter().any(|s| s == landed));
+    assert!(remaining.iter().all(|s| s != orphan));
 }

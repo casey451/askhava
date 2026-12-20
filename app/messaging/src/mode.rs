@@ -28,7 +28,7 @@ use sqlx::types::Uuid;
 use thiserror::Error;
 
 use crate::models::OutboxError;
-use crate::optout::send_checked;
+use crate::optout::send_checked_at;
 use crate::service::To;
 use crate::templates::Audience;
 
@@ -226,12 +226,12 @@ pub enum LineSendError {
 /// # Errors
 ///
 /// [`LineSendError::Paused`], or any error of `send_checked` as [`LineSendError::Outbox`].
-pub async fn send_on_line(
+pub(crate) async fn send_line_at(
     db: &mut PgConnection,
     (secret, carrier, vault): (&SecretString, &(impl SmsAdapter + Sync), &Vault),
     lines: &Lines,
     (id, to): (Uuid, To<'_>),
-    now: Timestamp,
+    now: crate::outbox_sender::Dispatch<'_>,
 ) -> Result<Option<SentText>, LineSendError> {
     let audience = match to {
         To::Homeowner { .. } => Audience::Homeowner,
@@ -247,7 +247,7 @@ pub async fn send_on_line(
         }
     }
     let from = from.as_str();
-    Ok(send_checked(db, (secret, carrier, vault), id, (to, from), now).await?)
+    Ok(send_checked_at(db, (secret, carrier, vault), id, (to, from), now).await?)
 }
 
 /// How one update reaches a person (TXT-021, TXT-022, TXT-023, TXT-034).
@@ -476,4 +476,21 @@ impl TollFree {
             Audience::Business => Err(ModeError::BusinessTemplate),
         }
     }
+}
+
+/// Sends on the selected line at the explicit caller time (TXT-021, OPS-003).
+/// The worker uses the same path with a live quiet-hours check.
+///
+/// # Errors
+///
+/// Returns [`LineSendError::Paused`] or the underlying outbox error.
+pub async fn send_on_line(
+    db: &mut PgConnection,
+    (secret, carrier, vault): (&SecretString, &(impl SmsAdapter + Sync), &Vault),
+    lines: &Lines,
+    (id, to): (Uuid, To<'_>),
+    now: Timestamp,
+) -> Result<Option<SentText>, LineSendError> {
+    let at = crate::outbox_sender::Dispatch::Fixed(now);
+    send_line_at(db, (secret, carrier, vault), lines, (id, to), at).await
 }

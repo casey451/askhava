@@ -488,3 +488,23 @@ fn appliances_and_pools_split_between_licensed_handyman_and_no_license() {
         Eligibility::Card
     );
 }
+
+/// LIC-011, D-856, L-2020: two supplied numbers require a nonempty match.
+#[test]
+fn city_numbers_need_more_than_punctuation_to_agree() {
+    let row = |number| record("Fake Yard Care", None, None, number);
+    let punctuation = [row(Some("---"))];
+    assert_eq!(
+        city_list_standing(&row(Some("!!!")), &punctuation),
+        CityListStanding::Pending
+    );
+    assert_eq!(
+        city_list_standing(&row(None), &punctuation),
+        CityListStanding::Matched
+    );
+    let formatted = [row(Some("CL-100001"))];
+    assert_eq!(
+        city_list_standing(&row(Some("cl 100001")), &formatted),
+        CityListStanding::Matched
+    );
+}

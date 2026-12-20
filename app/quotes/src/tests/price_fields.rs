@@ -2,7 +2,9 @@
 //! field, no package at all names `tier1_name`, and a range fault names the bad end, each with
 //! today's words. Package names and amounts are made up.
 
-use crate::api::{Format, PackagePart, PriceFields, PriceProblem, RangeEnd, parse_price};
+use crate::api::{
+    Format, PackagePart, Period, Price, PriceFields, PriceProblem, RangeEnd, parse_price,
+};
 
 const PACKAGE_WORDS: &str = "Give each package a name and a price in dollars.";
 const RANGE_WORDS: &str = "Enter a low and a high price in dollars.";
@@ -80,4 +82,69 @@ fn td_a11y_05_every_package_and_range_variant_has_its_element() {
         part: PackagePart::Name,
     };
     assert_eq!(stray.field(), "tier1_name");
+}
+
+/// L-2946: decimal commas and malformed grouping must not change the offer.
+#[test]
+fn malformed_amounts_name_the_original_field() {
+    for text in [
+        "49,99", "1,,234", ",999", "99,", "1234,567", "$$49", "1.2", "1.2,3",
+    ] {
+        let mut fields = PriceFields {
+            amount: text.to_owned(),
+            low: text.to_owned(),
+            high: text.to_owned(),
+            setup: text.to_owned(),
+            per: "month".to_owned(),
+            ..packages([("Basic", "100"), ("Full", text), ("", "")])
+        };
+        let original = fields.clone();
+        for format in [Format::Firm, Format::DiagnosticVisit, Format::Monthly] {
+            assert_eq!(named(format, &fields).0, "amount", "{text}");
+        }
+        assert_eq!(named(Format::Tiers, &fields).0, "tier2_price", "{text}");
+        assert_eq!(named(Format::Range, &fields).0, "low", "{text}");
+        assert_eq!(fields, original);
+        fields.low = "100".to_owned();
+        fields.amount = "100".to_owned();
+        assert_eq!(named(Format::Range, &fields).0, "high", "{text}");
+        assert_eq!(named(Format::Monthly, &fields).0, "setup", "{text}");
+    }
+}
+
+/// L-2946: grouped and plain dollars keep exact cents across every format.
+#[test]
+fn grouped_quote_amounts_keep_exact_cents() {
+    let fields = PriceFields {
+        amount: " $1,234.56 ".to_owned(),
+        per: "month".to_owned(),
+        setup: "1,000".to_owned(),
+        low: "1,234.56".to_owned(),
+        high: "12,345,678.90".to_owned(),
+        on_site: true,
+        ..packages([("Basic", "$1,234.56"), ("Full", "2500"), ("", "")])
+    };
+    let range = Price::Range {
+        low: 123_456,
+        high: 1_234_567_890,
+        on_site: true,
+    };
+    let monthly = Price::Monthly {
+        cents: 123_456,
+        period: Period::Month,
+        setup: Some(100_000),
+    };
+    let tiers = Price::Tiers(vec![
+        ("Basic".to_owned(), 123_456),
+        ("Full".to_owned(), 250_000),
+    ]);
+    for (format, price) in [
+        (Format::Firm, Price::Firm(123_456)),
+        (Format::DiagnosticVisit, Price::VisitFee(123_456)),
+        (Format::Range, range),
+        (Format::Monthly, monthly),
+        (Format::Tiers, tiers),
+    ] {
+        assert_eq!(parse_price(format, &fields), Ok((price, None)));
+    }
 }

@@ -229,7 +229,7 @@ async fn td_fee_65_a_won_dispute_returns_its_countering_fee_and_amount_once(pool
         "Stripe keeps its dispute fee"
     );
     assert_eq!(after.disputes, 0);
-    assert_eq!(after.net(), -DISPUTE_FEE_CENTS);
+    assert_eq!(after.net(), Ok(-DISPUTE_FEE_CENTS));
     assert_eq!(closed(&hooks, "evt_FakeT353a", "won").await, StatusCode::OK);
     assert_eq!(closed(&hooks, "evt_FakeT353b", "won").await, StatusCode::OK);
     assert_eq!(

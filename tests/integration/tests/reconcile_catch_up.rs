@@ -354,7 +354,7 @@ async fn td_fee_60_two_hundred_fifty_charges_are_read_in_three_pages(pool: PgPoo
     assert_eq!(PAGE_SIZE, 100);
     assert_eq!((report.seen, report.auto_matched), (250, 250));
     assert!(report.matched(), "{report:?}");
-    assert_eq!(report.stripe, MoneyTotals::of_stripe(&stripe.all()));
+    assert_eq!(Ok(report.stripe), MoneyTotals::of_stripe(&stripe.all()));
     assert_eq!(report.stripe.refunded, 35 * 2500);
     assert_eq!(entries(&pool, "charge").await, 250);
     let one = Probe {
@@ -473,4 +473,54 @@ async fn td_fee_60_a_failed_run_leaves_the_checkpoint(pool: PgPool) {
     assert!(report.matched(), "{report:?}");
     assert_eq!(entries(&pool, "charge").await, 101);
     assert_eq!(checkpoint(&pool).await, Some(night(4).as_second()));
+}
+
+/// L-0715, D-2304: resuming an interrupted listing preserves the original window,
+/// but the gap alert measures elapsed time at the retry.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn nightly_retry_still_alerts_when_a_listing_outage_crosses_two_days(pool: PgPool) {
+    use askhava_payments::api::run_reconcile;
+
+    let stripe = FakeStripe::default();
+    run(&pool, &stripe, night(0)).await;
+    let key = secret();
+    let task = serde_json::json!({});
+    *stripe.down_after.lock().expect("lock") = Some(1);
+    assert!(
+        run_reconcile(&pool, &stripe, &key, &task, night(1))
+            .await
+            .is_err()
+    );
+    assert_eq!(alerts(&pool, RECONCILE_GAP_ALERT).await, 0);
+    assert_eq!(checkpoint(&pool).await, Some(night(0).as_second()));
+    *stripe.down_after.lock().expect("lock") = None;
+    run_reconcile(&pool, &stripe, &key, &task, night(3))
+        .await
+        .expect("resume");
+    assert_eq!(alerts(&pool, RECONCILE_GAP_ALERT).await, 1);
+    assert_eq!(stripe.reads().last(), Some(&night(-6).as_second()));
+    assert_eq!(checkpoint(&pool).await, Some(night(1).as_second()));
+}
+
+/// FEE-030, L-0675: two individually valid Stripe dispute totals cannot be
+/// combined. No comparison or completed checkpoint is published.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn overflowing_stripe_pages_preserve_the_checkpoint(pool: PgPool) {
+    use askhava_payments::api::LedgerError;
+
+    let stripe = FakeStripe::default();
+    run(&pool, &stripe, night(0)).await;
+    picks(&pool, 101, false).await;
+    for i in 1..=101 {
+        let mut c = own(i);
+        if i == 1 || i == 101 {
+            let cents = if i == 1 { i64::MAX } else { 1 };
+            c.dispute = Some((format!("dp_Fake{i}"), cents));
+        }
+        stripe.add(night(1).as_second(), c);
+    }
+    let result = reconcile(&pool, &stripe, &secret(), night(1)).await;
+    assert_eq!(result, Err(MoneyEventError::Ledger(LedgerError::Amount)));
+    assert_eq!(checkpoint(&pool).await, Some(night(0).as_second()));
+    assert_eq!(alerts(&pool, MISMATCH_ALERT).await, 0);
 }

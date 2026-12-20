@@ -140,6 +140,43 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 - Verified fixes (L-1996, L-0711, L-1778, L-2723, D-7473). Intake records which property completed each request’s ZIP step. Licensing checks the request text separately from candidate labels. Businesses record applied class losses once per list date while rechecking offer eligibility. Payments report unresolved writes separately from differences in totals.
 - Verified fixes (L-1431, L-2168, L-0748, L-0658, D-7474). A payment-return task identifies the waiting job version and timer. Jobs checks older tasks through the core task key after the waiting pick is locked. Payments check refund attempts and timer deadlines again after provider calls. Messaging retains one safety-call allowance across a suspension until switch-on.
 - Safety call screening (D-7476) distinguishes CO compounds before folding punctuation. Locations and battery clues require whole phrases. The emergency text screen continues to check hazard stems.
+- Jobs records the first question set used for a job in `jobs.job_question_set` (D-7475). Intake supplies it and portals reads it through the jobs report API. Unrecorded versions remain unknown. Messaging serializes retention with contact activity and defers deletion during sends. Payment recovery verifies gross cents under the intent lock. Cancellation uses the locked job state, and voice callbacks preserve valid keypad symbols on retry.
+- Messaging (D-7477) separates drain leases from provider admission. A queued row can hold a lease. Sending reserves capacity. The latest uncertain usage survives backoff and drop separately from the first uncertain attempt, which controls the retry deadline. Apply migration 0245 with old workers stopped before starting updated workers. Intake binds consent to queued wording and checks replies across web and text. Licensing resumes from the same daily import.
+- The configured worker checks each minute for a missing email drain (D-7479). Core serializes this check by task kind with active leases and retries counting as scheduled work. A failed stale message settlement leaves the send claimed and delays only settlement. Intake locks the homeowner before the request. Quote admission releases its lookup connection before acquiring a counter connection.
+- For a caller notice, server supplies a picks release lookup to calls. The worker verifies the current release and locks its assignment until enqueue (D-7478). Businesses serialize emergency answers and first service-area writes. Portals distinguish unavailable verification from an incorrect code. Intake attempts each outstanding media cleanup, and the server alerts on final complaint-event failure.
+- Provider calls (D-7480). Sign-in mail returns the pool connection after admission and reacquires it for recording the outcome. Departure commits one opaque recovery task per removed card. The server registers its handler with the same detach configuration. The payment form serializes submissions through bank approval and the final status refresh.
+
+- Verified fixes (D-7481). Payments reserves automatic evidence submissions and stores progress for open charge retries. Consent cleanup isolates failures by contact. The weekly check uses its scheduled week. Core records outstanding task deaths by day and kind. The worker restores alert checks independently of email delivery.
+- Verified fixes (D-7482). Webhook monitoring bounds outstanding writes. Read checks recover missing hours. License sweeps schedule their next day before processing and isolate individual failures. Alert email returns its connection before delivery. Core tracks task-specific alerts so the hourly check can recover missed notifications.
+- Verified fixes (D-7483). Calls keeps dial evidence separately from audit delivery and commits each safety key with its effects. The chat code check gives back its database connection before provider work. Worker tasks stop at the earlier of their timeout and last confirmed lease expiry.
+
+- Verified fixes (D-7484). Account notices and photo preparation release pooled connections during slow work. License standing checks isolate failures, signup keeps the committed binding and the health worker recovers interrupted observations from shared storage.
+
+- Verified fixes (D-7485). Payments pages open-charge alerts. Messaging counts delivery outcomes by audience and serializes inbound retries with new messages from the same sender. Intake rechecks the first quote fallback and separates equipment terms from hazard descriptions.
+- Verified fixes (D-7486). Intake retires stale card timers, quotes supplies the stored display number, messaging preserves receipt time and records missed scorecard breaches. Scrubbing and intake agree on school pickup wording.
+
+- Verified fixes (D-7487). Portals validates expense grouping before cent conversion. Intake and privacy share age wording, including birthday and hedge forms. Intake checks explicit ranges before individual numbers and distinguishes clear heights after completed quotations.
+
+- Verified fixes (D-7488). Intake keeps a problem report and transition together, rechecks START under lock and distinguishes age statements and negated emergency choices in their own readers.
+- Verified fixes (D-7489). Intake distinguishes leasing requests and explicit cancellations. Licensing wraps the daily cursor at a date change. Messaging includes split clocks for Idaho and Quebec in quiet hours.
+
+- Verified fixes (D-7490). Messaging checks quiet hours at handoff. Businesses and quotes share the core dollar parser. Quotes serialize Stripe answer filings while preserving the answer date.
+
+- Verified fixes (D-7491). Messaging records pending settlement in messaging.send_cleanup. Payments owns expense submission identity. Businesses resolves the served terms before confirmation. Quote writes share the departure lock.
+
+- Verified fixes (D-7492). Payments checks the current attempt before release. The worker watches the registered SMS chain. Privacy records pending deletion alerts through core task markers.
+
+- Verified fixes (D-7493). Businesses rechecks signup and responder eligibility. Messaging links callbacks and sends under one lock and retries delivery reporting separately. Calls records stop receipts before suppression.
+
+- Verified fixes (D-7494). Quotes serialize withdrawal with replacement. Messaging and licensing release database connections while waiting on providers.
+
+- Verified fixes (D-7495 through D-7497). Catalog locks served choices. Intake ties eligibility to the current request. Portals reads quote state from one snapshot. Businesses rechecks coverage and locks before recording complaints.
+
+- Verified fixes (D-7498 through D-7500). Payments checks report ranges and propagates ledger failures. Intake commits notifications and timers with their triggering writes. Messaging checks settlement ownership. Privacy processes local photo listings in pages.
+
+- Verified fixes (D-7501 through D-7503). Businesses and quotes batch historical lookups. Server records admission time separately from business time. Portals retains unsent drafts on repeated reply presses.
+
+- Verified fixes (D-7504 through D-7506). T1024 owns the leave reason check. Intake preserves pending job text links and accounts for newly opened requests. Businesses serializes mailbox changes and checks current recipients.
 
 ## 3. Modules, what each owns, and its tables
 

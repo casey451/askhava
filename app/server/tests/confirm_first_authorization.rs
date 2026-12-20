@@ -527,7 +527,7 @@ fn path(pick: Uuid) -> String {
 }
 
 fn press(card: &str) -> String {
-    format!("&press={}&payment_method={card}", Uuid::new_v4())
+    with_terms(format!("&press={}&payment_method={card}", Uuid::new_v4()))
 }
 
 /// The page shows the text the press stores; the template escapes `'`.
@@ -656,3 +656,7 @@ async fn a_stripe_customer_failure_records_and_charges_nothing(pool: PgPool) {
     assert!(free.contains("\"try_later\""), "{free}");
     assert!(rows(&pool, business).await.is_empty());
 }
+
+#[path = "support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;

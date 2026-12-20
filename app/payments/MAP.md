@@ -26,6 +26,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/receipts.rs`: The receipt of each charge: the IDs-only receipt event and the facts the "Why was I charged?" page reads.
 - `src/reclear.rs`: The re-clear of a pick whose release waited for an emergency address.
 - `src/reconcile.rs`: The nightly reconcile and the ledger-only money view and statements.
+- `src/reconcile/progress.rs`: Resume the nightly open-charge pass across worker invocations.
 - `src/reconcile_http.rs`: [`ReconcileStripe`] over the one HTTP Stripe client, `StripePayments`.
 - `src/refund_rules.rs`: Automatic refund rules for an introduced pick, judged from the call log.
 - `src/refund_state.rs`: Where a pick's refund stands, read from the authoritative `payments.refund` row and the pick's disputes.

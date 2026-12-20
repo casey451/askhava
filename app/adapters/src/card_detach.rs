@@ -58,9 +58,38 @@ impl StripeCardDetach {
         let idempotency = IdempotencyKey::derive(&self.key, DETACH_ACTION, &[payment_method]);
         let path = ["v1", "payment_methods", payment_method, "detach"];
         let request = self.http.request(Method::POST, &path, Some(&idempotency));
-        self.http.send(request.form(&[] as &[(&str, &str)])).await?;
-        Ok(())
+        let result = self.http.send(request.form(&[] as &[(&str, &str)])).await;
+        match result {
+            Ok(_) => Ok(()),
+            Err(
+                error @ (AdapterError::Vendor {
+                    status: 400 | 500..=599,
+                    ..
+                }
+                | AdapterError::OutcomeUnknown),
+            ) => {
+                // The first call may have succeeded before an interrupted response. Only
+                // Stripe's explicit detached state for this method settles an ambiguous retry.
+                let path = ["v1", "payment_methods", payment_method];
+                let get = self.http.request(Method::GET, &path, None);
+                let method = self.http.json::<serde_json::Value>(get).await;
+                if method.is_ok_and(|m| detached(&m, payment_method)) {
+                    Ok(())
+                } else {
+                    Err(error)
+                }
+            }
+            Err(error) => Err(error),
+        }
     }
+}
+
+/// A missing customer field is not evidence that the card has no customer.
+fn detached(method: &serde_json::Value, id: &str) -> bool {
+    method.get("id").and_then(serde_json::Value::as_str) == Some(id)
+        && method
+            .get("customer")
+            .is_some_and(serde_json::Value::is_null)
 }
 
 #[cfg(test)]
@@ -83,6 +112,17 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    #[test]
+    fn only_an_explicitly_detached_matching_method_confirms_a_retry() {
+        use serde_json::json;
+
+        let id = "pm_Fake1";
+        assert!(detached(&json!({"id": id, "customer": null}), id));
+        assert!(!detached(&json!({"id": id}), id));
+        assert!(!detached(&json!({"id": "pm_Other", "customer": null}), id));
+        assert!(!detached(&json!({"id": id, "customer": "cus_Fake"}), id));
     }
 
     #[test]

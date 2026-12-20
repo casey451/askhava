@@ -20,5 +20,6 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/scorecard_inputs.rs`: The pilot scorecard's masked-call input.
 - `src/service.rs`: Giving a connected job its masked number, and the list check before an automated call.
 - `src/voice.rs`: The homeowner's voice code call, the safety voice call and Casey's bridge to a homeowner.
+- `src/voice/placement.rs`: Safety dial evidence and audit recovery without another call.
 - `src/whos_calling.rs`: The who's-calling text.
 - `src/tests/`: in-crate tests (3 files).

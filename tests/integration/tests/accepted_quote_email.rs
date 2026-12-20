@@ -17,7 +17,7 @@ use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
 use askhava_messaging::api::{AcceptedQuoteSender, MailboxKind};
 use askhava_ops::api::Actor;
 use askhava_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
-use askhava_picks::api::{ACCEPTED_QUOTE_KIND, PagePick, Settled, page_pick, settle};
+use askhava_picks::api::{ACCEPTED_QUOTE_KIND, PagePick, Settled, bound_pick, page_pick, settle};
 use askhava_portals::api::quote_page_routes;
 use askhava_privacy::api::{NewContact, Vault, store_contact};
 use askhava_quotes::api::{
@@ -180,7 +180,7 @@ fn quote_form() -> QuoteForm {
 
 /// A business, a job quoted by it and her request, page-picked and cleared with no fee due:
 /// `(job, pick, the clearing's business)`.
-async fn picked(pool: &PgPool, her: (Option<&str>, bool)) -> (Uuid, Uuid, Uuid) {
+async fn pick_at(pool: &PgPool, her: (Option<&str>, bool), late: bool) -> (Uuid, Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
     let business = askhava_businesses::api::create(&mut db, false, now())
         .await
@@ -190,14 +190,8 @@ async fn picked(pool: &PgPool, her: (Option<&str>, bool)) -> (Uuid, Uuid, Uuid) 
         .expect("job");
     facts(&mut db, job).await;
     let open = (JobStatus::Intake, JobStatus::Open);
-    let _ = move_to(&mut db, job, open, now(), Actor::System)
-        .await
-        .expect("open");
-    let map = ClassMap::shipped().expect("map");
-    let pool_of = [card_business(business)];
-    send_cards(&mut db, map, job, &card_job(), &pool_of, now())
-        .await
-        .expect("cards");
+    let opened = move_to(&mut db, job, open, now(), Actor::System).await;
+    let _ = opened.expect("open");
     let rules = QuoteRules {
         format: Format::Firm,
         construction_type: true,
@@ -205,17 +199,33 @@ async fn picked(pool: &PgPool, her: (Option<&str>, bool)) -> (Uuid, Uuid, Uuid) 
         handyman: false,
         certified: false,
     };
-    let quote = parse_quote(quote_form(), &rules).expect("quote");
-    submit_quote(&mut db, (job, business), &quote, now())
-        .await
-        .expect("saved");
+    let (number, at) = if late {
+        confirm_second(&mut db, job, business, &rules).await
+    } else {
+        cards_for(&mut db, job, &[card_business(business)]).await;
+        let quote = parse_quote(quote_form(), &rules).expect("quote");
+        submit_quote(&mut db, (job, business), &quote, now())
+            .await
+            .expect("saved");
+        (1, now())
+    };
     her_request(pool, job, her).await;
     let mut tx = pool.begin().await.expect("tx");
-    let picked = page_pick(&mut tx, (job, false), 1, Actor::System, now()).await;
+    // Like the portal, bind the displayed number to the business when arrival order differs.
+    let picked = if late {
+        bound_pick(&mut tx, (job, false), (number, business), Actor::System, at).await
+    } else {
+        page_pick(&mut tx, (job, false), number, Actor::System, at).await
+    };
     tx.commit().await.expect("commit");
     let PagePick::Picked(pick) = picked.expect("pick") else {
         panic!("no new pick");
     };
+    record_free_win(&mut db, job, business).await;
+    (job, pick, business)
+}
+
+async fn record_free_win(db: &mut sqlx::PgConnection, job: Uuid, business: Uuid) {
     let key = format!("t388.free.{job}");
     let entry = LedgerEntry::new(NewEntry {
         kind: EntryKind::FreeFirstWin,
@@ -226,8 +236,7 @@ async fn picked(pool: &PgPool, her: (Option<&str>, bool)) -> (Uuid, Uuid, Uuid) 
         idempotency_key: &key,
     })
     .expect("entry");
-    ledger_append(&mut db, &entry).await.expect("ledger");
-    (job, pick, business)
+    ledger_append(db, &entry).await.expect("ledger");
 }
 
 /// Stores the catalog and records `job`'s facts as its card's candidate, hvac repair and AC not
@@ -422,4 +431,139 @@ async fn td_pick_42_the_page_shows_the_accepted_quote_until_the_token_expires(po
     assert!(late.contains("You picked quote #1"));
     clock.set(closed + thirty);
     assert_eq!(page(&pool, &clock, &token).await.0, StatusCode::NOT_FOUND);
+}
+
+async fn picked(pool: &PgPool, her: (Option<&str>, bool)) -> (Uuid, Uuid, Uuid) {
+    pick_at(pool, her, false).await
+}
+
+async fn cards_for(db: &mut sqlx::PgConnection, job: Uuid, businesses: &[CardBusiness]) {
+    let map = ClassMap::shipped().expect("map");
+    send_cards(db, map, job, &card_job(), businesses, now())
+        .await
+        .expect("cards");
+}
+
+/// The first submission waits for confirmation until after another quote is shown.
+async fn confirm_second(
+    db: &mut sqlx::PgConnection,
+    job: Uuid,
+    chosen: Uuid,
+    rules: &QuoteRules,
+) -> (usize, Timestamp) {
+    use askhava_quotes::api::{accepted_quote, confirm_quote_at, shown_numbers};
+    let other = askhava_businesses::api::create(db, false, now())
+        .await
+        .expect("other business");
+    cards_for(db, job, &[card_business(chosen), card_business(other)]).await;
+    let mut waiting = quote_form();
+    waiting.ai_read = true;
+    let earlier = parse_quote(waiting, rules).expect("earlier quote");
+    submit_quote(db, (job, chosen), &earlier, now())
+        .await
+        .expect("earlier");
+    assert!(
+        accepted_quote(db, (job, chosen))
+            .await
+            .expect("read")
+            .is_none()
+    );
+    let mut immediate = quote_form();
+    immediate.original = "Inspect the fan motor".to_owned();
+    immediate.price = Price::Firm(20_000);
+    let later = parse_quote(immediate, rules).expect("later quote");
+    let minute = SignedDuration::from_mins(1);
+    submit_quote(db, (job, other), &later, now() + minute)
+        .await
+        .expect("later");
+    let at = now() + minute * 2;
+    assert_eq!(
+        confirm_quote_at(db, (job, chosen), at).await,
+        Ok(Guarded::Applied(()))
+    );
+    assert_eq!(
+        shown_numbers(db, job).await.expect("shown"),
+        [(1, other), (2, chosen)]
+    );
+    (2, at)
+}
+
+/// L-2912: the page and both email formats retain the chosen number and its business's words.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn accepted_quote_keeps_its_number_after_late_confirmation(pool: PgPool) {
+    let ids = pick_at(&pool, (Some("dana@example.com"), false), true).await;
+    confirm(&pool, ids).await;
+    let at = now() + SignedDuration::from_mins(3);
+    let secret =
+        IdSecret::new(1, SecretString::from("fake-id-secret-for-tests-00000388")).expect("secret");
+    let mut db = pool.acquire().await.expect("db");
+    let token = issue(&mut db, &secret, ids.0, at).await.expect("token");
+    drop(db);
+    let (status, html) = page(&pool, &Arc::new(ManualClock::new(at)), &token).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("You picked quote #2"));
+    assert!(!html.contains("You picked quote #1"));
+    let task = accepted_tasks(&pool).await.pop().expect("accepted task");
+    run_accepted_quote(pool.clone(), Some(sender()), task)
+        .await
+        .expect("queue");
+    let (_, html, plain) = emails(&pool).await.pop().expect("email");
+    for part in [html, plain] {
+        assert!(part.contains("quote #2"));
+        assert!(part.contains(WORDS));
+        assert!(part.contains("$325"));
+        assert!(!part.contains("Inspect the fan motor"));
+    }
+}
+
+/// L-0521, PICK-012, PICK-042: pause the first quote read after the page
+/// reads Awaiting confirm. Commit the pick before the accepted-quote lookup.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn quote_page_keeps_one_snapshot_across_settlement(pool: PgPool) {
+    let (job, pick, business) = pick_at(&pool, (None, false), true).await;
+    let at = now() + SignedDuration::from_mins(3);
+    let clock = Arc::new(ManualClock::new(at));
+    let secret =
+        IdSecret::new(1, SecretString::from("fake-id-secret-for-tests-00000388")).expect("secret");
+    let mut db = pool.acquire().await.expect("token connection");
+    let token = issue(&mut db, &secret, job, at).await.expect("token");
+    drop(db);
+    let mut tx = pool.begin().await.expect("settlement");
+    let cleared = no_fee_release(&mut tx, pick, (business, job))
+        .await
+        .expect("cleared");
+    assert_eq!(settle(&mut tx, &cleared).await, Ok(Settled::Moved(job)));
+    sqlx::query("LOCK TABLE quotes.quote IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *tx)
+        .await
+        .expect("gate quote reads");
+    let release = async {
+        let waiting = "SELECT EXISTS (SELECT FROM pg_locks
+            WHERE relation = 'quotes.quote'::regclass AND NOT granted
+            AND mode = 'AccessShareLock' AND database = (SELECT oid FROM pg_database
+            WHERE datname = current_database()))";
+        while !sqlx::query_scalar::<_, bool>(waiting)
+            .fetch_one(&mut *tx)
+            .await
+            .expect("quote read waiting")
+        {
+            tokio::task::yield_now().await;
+        }
+        tx.commit().await.expect("commit settlement");
+    };
+    let ((), (status, before)) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(release, page(&pool, &clock, &token))
+    })
+    .await
+    .expect("page reached quote read");
+    assert_eq!(status, StatusCode::OK);
+    assert!(before.contains("Pick #2"));
+    assert!(!before.contains("You picked quote"));
+    let (status, after) = page(&pool, &clock, &token).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(after.contains("You picked quote #2"));
+    assert!(!after.contains("Pick #"));
+    for html in [&before, &after] {
+        assert!(html.contains("Quote #1") && html.contains("Quote #2"));
+    }
 }

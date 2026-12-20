@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO payments.reconcile_progress AS p (started_at, step)\n           VALUES ($1, gen_random_uuid()) ON CONFLICT (id) DO UPDATE SET\n             started_at = CASE WHEN p.step IS NULL THEN EXCLUDED.started_at ELSE p.started_at END,\n             report = CASE WHEN p.step IS NULL THEN NULL ELSE p.report END,\n             step = coalesce(p.step, EXCLUDED.step)\n           RETURNING step AS \"step!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "step!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payments.reconcile_progress",
+            "name": "step"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "9036eccdf946a11b3ecf1b00b91b722ac79d5d3055d1eb390ed9d9a228177f33"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO payments.customer (business_id, stripe_customer_id)\n             VALUES ($1, 'cus_Fake1089')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c6c2c89d832ecd4af996311472720244b7b4d8c0d41820c3d06f65395c17bd5c"
+}

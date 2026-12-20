@@ -150,6 +150,55 @@ async fn td_priv_25_a_sweep_failing_every_attempt_leaves_tomorrows_and_alerts_on
     assert_eq!(scalar(&pool, alerts).await, 1);
 }
 
+/// L-1482, PRIV-007, OPS-001: the registered complaint handler keeps its error for
+/// dead-lettering and alerts only on the final failure, scoped to the affected job.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn complaint_hold_alerts_only_on_final_failure(pool: PgPool) {
+    let now = Timestamp::from_second(START).expect("time");
+    let clock = Arc::new(ManualClock::new(now));
+    let registry = registry(clock.clone());
+    let kind = askhava_businesses::api::COMPLAINT_HOLD_KIND;
+    let job = Uuid::from_u128(0x1482);
+    let complaint = Uuid::from_u128(0x1483);
+    let event = json!({"job": job, "complaint": complaint, "open": true});
+    let mut db = pool.acquire().await.expect("conn");
+    enqueue(&mut db, &NewTask::new(kind, event, now))
+        .await
+        .expect("hold");
+    drop(db);
+    run_due(&pool, &registry, &clock).await;
+    let mut db = pool.acquire().await.expect("conn");
+    let held = askhava_privacy::api::is_held(&mut db, job).await;
+    assert!(held.expect("held"));
+    let alerts = "SELECT count(*) FROM ops.alert WHERE kind = 'privacy.purge_failed'";
+    let missing_state = json!({"job": job, "complaint": complaint});
+    let task = NewTask::new(kind, missing_state, now);
+    let id = enqueue(&mut db, &task).await.expect("event").expect("new");
+    drop(db);
+    assert_eq!(scalar(&pool, alerts).await, 0);
+    for _ in 1..task.max_attempts {
+        run_due(&pool, &registry, &clock).await;
+        assert_eq!(scalar(&pool, alerts).await, 0);
+        clock.set(clock.now() + SignedDuration::from_hours(2));
+    }
+    run_due(&pool, &registry, &clock).await;
+    let error: String = sqlx::query_scalar(
+        "SELECT last_error FROM core.task WHERE id = $1 AND dead_at IS NOT NULL",
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .expect("dead letter");
+    assert_eq!(error, "hold event payload has no open flag");
+    let rows: Vec<(String, String, Uuid)> = sqlx::query_as(
+        "SELECT severity, subject_kind, subject_id FROM ops.alert WHERE kind = 'privacy.purge_failed'",
+    )
+    .fetch_all(&pool)
+    .await
+    .expect("alerts");
+    assert_eq!(rows, [("high".to_owned(), "jobs.job".to_owned(), job)]);
+}
+
 /// TD-PRIV-25 (PRIV-007 to PRIV-009, D-2641): over 5,000 final jobs whose stages are queued, the
 /// sweep hands on none again and queues nothing (the task id sequence does not move), in pages of at most `SWEEP_PAGE`; a newly closed
 /// job is still found.

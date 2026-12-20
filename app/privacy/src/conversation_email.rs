@@ -28,6 +28,7 @@ use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Acquire, PgConnection};
+use unicode_normalization::UnicodeNormalization;
 
 use crate::api::HomeownerSessionProof;
 use crate::business_contacts::bare_address;
@@ -136,11 +137,10 @@ fn mark(pieces: &[&str], at: usize, allowed: &str) -> usize {
     at + usize::from(pieces.get(at).is_some_and(single))
 }
 
-/// `word` lower-cased with the Spanish accents folded (á é í ó ú ü to the plain vowel), so a
-/// greeting, cue or thanks matches whatever her keyboard typed; used only for matching.
+/// Compose and fold Spanish vowels only for matching greetings, cues and thanks (L-0816).
 fn fold(word: &str) -> String {
-    word.to_lowercase()
-        .chars()
+    word.nfc()
+        .flat_map(char::to_lowercase)
         .map(|c| match c {
             'á' => 'a',
             'é' => 'e',
@@ -404,7 +404,7 @@ mod tests {
 
     /// D-6292's taken table: greeting, colon, case, accents, final period and thanks, English and
     /// Spanish.
-    const TAKEN: [&str; 14] = [
+    const TAKEN: [&str; 15] = [
         "my email is pat@mail.test",
         "  My Email Is Pat@Mail.Test.\n",
         "hi, my email is: pat@mail.test",
@@ -416,6 +416,7 @@ mod tests {
         "MI CORREO ELECTRÓNICO ES pat@mail.test",
         "Hola, mi correo electronico es pat@mail.test gracias",
         "Buenos días, mi correo es pat@mail.test.",
+        "Buenos di\u{301}as, MI CORREO ELECTRO\u{301}NICO ES pat@mail.test gra\u{301}cias!",
         "buenas tardes! mi correo es pat@mail.test gracias!",
         "Buenas noches. mi correo es PAT@mail.test Gracias!",
         "buenas, mi correo es pat@mail.test",
@@ -461,6 +462,9 @@ mod tests {
             "\u{200B}my email is pat@mail.test",
             "my email is pat@mail.test\r\n",
             "my email is pat@máil.test",
+            "mi correo electro\u{301}nico es pat@ma\u{301}il.test",
+            "mi correo electro\u{301}\u{301}nico es pat@mail.test",
+            "mi correo electro\u{200b}\u{301}nico es pat@mail.test",
             "my email is Kid<pat@mail.test>",
             "my email is \"pat@mail.test\"",
             "my email is 'pat@mail.test'",

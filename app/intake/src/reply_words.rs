@@ -125,6 +125,11 @@ pub(crate) fn holds(words: &[&str], list: &[&str]) -> bool {
 /// [`LINK_REACH`] [`LINKS`] words between ("not an emergency", "no esta sonando"); "no, it keeps
 /// going off" is not, since "it keeps" is not all links.
 pub(crate) fn negated_at(words: &[&str], at: usize) -> bool {
+    negated_with(words, at, &[])
+}
+
+/// Keep the same link limit and clause boundary for reader-specific adverbs.
+fn negated_with(words: &[&str], at: usize, adverbs: &[&str]) -> bool {
     let mut i = at;
     for _ in 0..=LINK_REACH {
         let Some(before) = i.checked_sub(1) else {
@@ -133,12 +138,23 @@ pub(crate) fn negated_at(words: &[&str], at: usize) -> bool {
         if negation(words[before]) {
             return true;
         }
-        if !LINKS.contains(&words[before]) {
+        if !LINKS.contains(&words[before]) && !adverbs.contains(&words[before]) {
             return false;
         }
         i = before;
     }
     false
+}
+
+/// INT-006, L-1666: treat "real emergency" and equivalent direct modifiers
+/// as one answer. Apply the usual clause and link limits to its first word,
+/// without widening negation for the alarm or other short-answer readers.
+pub(crate) fn emergency_negated(words: &[&str], at: usize) -> bool {
+    let start = match at.checked_sub(1) {
+        Some(i) if matches!(words[i], "real" | "actual" | "genuine" | "verdadera") => i,
+        _ => at,
+    };
+    negated_with(words, start, &["actually"])
 }
 
 /// Whether `phrase` appears in the folded words with no negation on it ([`negated_at`]); a

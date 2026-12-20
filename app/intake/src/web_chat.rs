@@ -10,8 +10,8 @@
 //! (`privacy::api`, which gives the contact ID) and sends only the Verify code through the
 //! [`CodeStep`] trait T489's composition implements over `adapters` (D-3144, D-963).
 //! [`check_code`] calls [`CodeStep::check`] only when the number's blind index is the session's
-//! own contact; the right code admits SEC-014's new-request limit on the opening transaction,
-//! opens the request (`first_inbox_id` is the first chat message's ID, the source stored),
+//! own contact. After verification, only a new request spends SEC-014 admission. Each browser
+//! opens or joins a web request (the first message ID and source stay with that request),
 //! records the presented consent (channel `web_chat`, this session) and audits it as shown.
 //! No consent text is queued (D-5848). Verified messages use the page sink under the request
 //! lock; a carrier consent record transfers the request away from browser dispatch. Once the
@@ -1312,10 +1312,75 @@ async fn check_code_inner<C: CodeStep>(
     (chat, now): (ChatSettings, Timestamp),
     replay_page: bool,
 ) -> Result<(Checked, Vec<PageReply>), ChatError> {
-    let s = match right_code(db, (vault, code), key, (number, typed), (chat, now)).await? {
-        Ok(s) => s,
+    let parts = (vault, code);
+    let at = (chat, now);
+    let (s, to) = match reserve_check(db, parts, key, (number, typed), at).await? {
+        Ok(attempt) => attempt,
         Err(done) => return Ok((done, Vec::new())),
     };
+    let answer = code.check(&to, typed.trim()).await;
+    finish_check(db, parts, key, (s, answer), (said, replay_page), at).await
+}
+
+/// D-2349, D-3041, L-2461: as [`check_code_replay`], but with no connection held
+/// during Verify. The attempt stays spent even if the handler is cancelled.
+///
+/// # Errors
+/// As [`check_code_replay`], including an intake database error on either checkout.
+pub async fn check_code_replay_pooled<C: CodeStep>(
+    pool: &PgPool,
+    (vault, code): (&Vault, &C),
+    key: &SecretString,
+    (number, typed, said): (&SecretString, &str, Option<&SecretString>),
+    at: (ChatSettings, Timestamp),
+) -> Result<(Checked, Vec<PageReply>), ChatError> {
+    let parts = (vault, code);
+    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    let (s, to) = match reserve_check(&mut db, parts, key, (number, typed), at).await? {
+        Ok(attempt) => attempt,
+        Err(done) => return Ok((done, Vec::new())),
+    };
+    drop(db);
+    let answer = code.check(&to, typed.trim()).await;
+    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    finish_check(&mut db, parts, key, (s, answer), (said, true), at).await
+}
+
+/// SEC-055, CON-013: recheck eligibility after Verify, then relock the same generation
+/// before opening or replaying anything. A provider failure does not restore the attempt.
+async fn finish_check<C: CodeStep>(
+    db: &mut PgConnection,
+    (vault, code): (&Vault, &C),
+    key: &SecretString,
+    (s, checked): (Session, Result<bool, ChatError>),
+    (said, replay_page): (Option<&SecretString>, bool),
+    (chat, now): (ChatSettings, Timestamp),
+) -> Result<(Checked, Vec<PageReply>), ChatError> {
+    require_web(db, code).await?;
+    let accepted = checked?;
+    let current = session(db, key).await?;
+    if current.age_stopped {
+        return Ok((stopped_checked(&current, chat.settings)?, Vec::new()));
+    }
+    if !accepted {
+        return Ok((Checked::Wrong, Vec::new()));
+    }
+    // CON-013: vault reads refuse a transaction, so read the list again before relocking.
+    if opted_out(db, vault, s.contact.ok_or(IntakeError::Database)?, now).await? {
+        return Err(ChatError::OptedOut);
+    }
+    open_checked(db, (vault, code), key, s, (said, replay_page), (chat, now)).await
+}
+
+/// D-6036: only the still-current, verified challenge may open and replay the page.
+async fn open_checked<C: CodeStep>(
+    db: &mut PgConnection,
+    (vault, code): (&Vault, &C),
+    key: &SecretString,
+    s: Session,
+    (said, replay_page): (Option<&SecretString>, bool),
+    (chat, now): (ChatSettings, Timestamp),
+) -> Result<(Checked, Vec<PageReply>), ChatError> {
     let raw = capped(said);
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let s = match relock(&mut tx, key, s, (chat.settings, now)).await? {
@@ -1516,15 +1581,15 @@ fn stopped_checked(s: &Session, settings: Settings) -> Result<Checked, IntakeErr
     Ok(Checked::Stopped(template, body))
 }
 
-/// CON-025, SEC-014: the session when the typed code is right; otherwise the page's result
-/// (already verified, too many tries or wrong, a wrong try counted).
-async fn right_code<C: CodeStep>(
+/// CON-025, SEC-014, SEC-055: reserve the try before contacting Verify. Return only the
+/// matching session and normalized destination, or the page result if no check is due.
+async fn reserve_check<C: CodeStep>(
     db: &mut PgConnection,
     (vault, code): (&Vault, &C),
     key: &SecretString,
     (number, typed): (&SecretString, &str),
     (chat, now): (ChatSettings, Timestamp),
-) -> Result<Result<Session, Checked>, ChatError> {
+) -> Result<Result<(Session, SecretString), Checked>, ChatError> {
     let s = session(db, key).await?;
     if s.age_stopped {
         return Ok(Err(stopped_checked(&s, chat.settings)?));
@@ -1555,21 +1620,7 @@ async fn right_code<C: CodeStep>(
     if !reserve(db, &s, now).await? {
         return Ok(Err(refused(&session(db, key).await?)));
     }
-    let checked = code.check(&verify_to(&number), typed).await;
-    require_web(db, code).await?;
-    let accepted = checked?;
-    let current = session(db, key).await?;
-    if current.age_stopped {
-        return Ok(Err(stopped_checked(&current, chat.settings)?));
-    }
-    if !accepted {
-        return Ok(Err(Checked::Wrong));
-    }
-    // CON-013: vault reads refuse a transaction, so the list is read again here, after Verify.
-    if opted_out(db, vault, s.contact.ok_or(IntakeError::Database)?, now).await? {
-        return Err(ChatError::OptedOut);
-    }
-    Ok(Ok(s))
+    Ok(Ok((s, verify_to(&number))))
 }
 
 /// CON-025, L-0107: `number` read once ([`UsPhone`]) when its blind index is the session's
@@ -1654,6 +1705,56 @@ async fn wrong_try(db: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
     .map_err(|_| IntakeError::Database)
 }
 
+/// Whether this session made a new request, needs to join an existing one,
+/// or hit a new-request limit.
+enum Opening {
+    /// The request and homeowner created or selected by the opening transaction.
+    Fresh { homeowner: Uuid, request: Uuid },
+    /// A request exists. Recheck its channel while holding its row lock.
+    Existing,
+    /// There is no existing request and the new-request limit was reached.
+    Refused,
+}
+
+/// SEC-014, D-1951, L-1936: only charge a new request. The caller already locked
+/// any existing homeowner. Two first sessions may both have seen no homeowner,
+/// so discard provisional admission if the other session opened the request.
+/// Keep refusal counters and alerts when there really is no request to join.
+async fn try_open(
+    tx: &mut PgConnection,
+    (contact, first): (Uuid, Uuid),
+    names: (&str, &str),
+    ip: Option<IpAddr>,
+    now: Timestamp,
+) -> Result<Opening, ChatError> {
+    if models::open_conversation(tx, contact).await?.is_some() {
+        return Ok(Opening::Existing);
+    }
+    let mut attempt = tx.begin().await.map_err(|_| IntakeError::Database)?;
+    let admitted = admit_new_request(&mut *attempt, (contact, ip), now)
+        .await
+        .map_err(|_| ChatError::Limit)?;
+    if admitted == Admission::Admitted {
+        let homeowner = models::homeowner_for(&mut attempt, contact, now).await?;
+        let ids = (homeowner, first);
+        if let Some(request) = models::open(&mut attempt, ids, names, now).await? {
+            attempt.commit().await.map_err(|_| IntakeError::Database)?;
+            return Ok(Opening::Fresh { homeowner, request });
+        }
+    } else if models::open_conversation(&mut attempt, contact)
+        .await?
+        .is_none()
+    {
+        attempt.commit().await.map_err(|_| IntakeError::Database)?;
+        return Ok(Opening::Refused);
+    }
+    attempt
+        .rollback()
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    Ok(Opening::Existing)
+}
+
 /// CON-025, D-5989: admit, open or attach, and record presented web consent atomically.
 /// Attaching to an SMS request is refused; no consent text and no TXT-041 line is queued (the
 /// line shows on the page once per request through `replay_fresh`, TXT-011, D-6673).
@@ -1667,20 +1768,17 @@ async fn open_verified(
         return Ok((stopped_checked(s, chat.settings)?, false));
     }
     let contact = s.contact.ok_or(IntakeError::Database)?;
-    let admitted = admit_new_request(&mut *tx, (contact, chat.ip), now)
-        .await
-        .map_err(|_| ChatError::Limit)?;
-    if admitted != Admission::Admitted {
-        return Ok((Checked::Refused, false));
-    }
     let template = consent_template(chat.settings.safety_call_on);
     let language = opening_language(s, chat);
-    let homeowner = models::homeowner_for(tx, contact, now).await?;
-    let first = (homeowner, s.first.unwrap_or(s.id));
+    let first = (contact, s.first.unwrap_or(s.id));
     let names = (language_code(language), template);
-    let (id, fresh) = match models::open(tx, first, names, now).await? {
-        Some(id) => (id, true),
-        None => {
+    let (homeowner, id, fresh) = match try_open(tx, first, names, chat.ip, now).await? {
+        Opening::Fresh { homeowner, request } => (homeowner, request, true),
+        Opening::Refused => return Ok((Checked::Refused, false)),
+        Opening::Existing => {
+            let homeowner = lock_homeowner_of(tx, contact)
+                .await?
+                .ok_or(IntakeError::Database)?;
             let id = models::open_conversation(tx, contact)
                 .await?
                 .ok_or(IntakeError::Database)?;
@@ -1690,7 +1788,7 @@ async fn open_verified(
             if has_sms(tx, id).await? {
                 return Ok((existing_text_request(language)?, false));
             }
-            (id, false)
+            (homeowner, id, false)
         }
     };
     let body = render(

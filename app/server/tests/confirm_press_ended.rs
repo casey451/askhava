@@ -407,7 +407,7 @@ fn naming(tasks: &[Claimed], kind: &str, pick: Uuid) -> usize {
 
 /// The POST fields of a unique press.
 fn press(card: &str) -> String {
-    format!("&press={}&payment_method={card}", Uuid::new_v4())
+    with_terms(format!("&press={}&payment_method={card}", Uuid::new_v4()))
 }
 
 /// The deterministic ordering to enforce inside the fake Stripe call.
@@ -868,3 +868,7 @@ async fn assembled_emergency_get_then_post_stores_wall_clock_flag(pool: PgPool) 
     assert_eq!(due, now() + SignedDuration::from_hours(1));
     server.abort();
 }
+
+#[path = "support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;

@@ -450,3 +450,43 @@ async fn an_empty_scorecard_and_the_minutes_notices(pool: PgPool) {
     .expect("page");
     assert!(saved.contains("Your minutes for this week are saved."));
 }
+
+/// OPS-039, D-458, L-0775: one lifetime ranking feeds both windows and every trade.
+/// Count executions on this connection only, independent of other test databases.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn lifetime_first_wins_are_ranked_once_per_scorecard(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    plant(&mut db).await;
+    let free = "INSERT INTO payments.ledger_entry (kind, business_id, job_id, amount_cents, \
+        idempotency_key, recorded_at) VALUES ('repeat-customer', $2, $1, 0, $3, $4)";
+    // An earlier job outside the pilot and the page makes business 11's earlier charge count.
+    run(&mut db, free, (id(99), id(11), "old", at(-2000), None)).await;
+    run(&mut db, free, (id(1), id(11), "new", at(6), None)).await;
+    // Same timestamp as business 12's first paid introduction, but a later ledger sequence.
+    run(&mut db, free, (id(4), id(12), "tie", at(7), None)).await;
+    let html = owner_scorecard_page(&mut db, &inputs(), ("fake-csrf", None), now())
+        .await
+        .expect("page");
+    let label = "Free introductions after a business&#39;s first win";
+    let all = row(&html, "All trades", label);
+    assert!(
+        all.contains("100.0% (2 of 2)") && all.contains("66.7% (2 of 3)"),
+        "{all}"
+    );
+    let plumbing = row(&html, "Trade: plumbing", label);
+    assert!(
+        plumbing.contains("100.0% (1 of 1)") && plumbing.contains("50.0% (1 of 2)"),
+        "{plumbing}"
+    );
+    assert!(row(&html, "Trade: pool", label).contains("100.0% (1 of 1)"));
+    assert!(row(&html, "Trade: electrical", label).contains("No data yet"));
+    let executions: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(sum(generic_plans + custom_plans), 0)::bigint
+         FROM pg_prepared_statements WHERE statement LIKE $1",
+    )
+    .bind("%PARTITION BY business_id ORDER BY recorded_at, seq%")
+    .fetch_one(&mut *db)
+    .await
+    .expect("ranking executions");
+    assert_eq!(executions, 1);
+}

@@ -169,7 +169,9 @@ pub use crate::release_resend::{
 };
 pub use crate::released_view::{Seat, ViewAnswer, ViewFacts, may_view, released_view};
 pub use crate::reminder_run::{CONFIRM_REMINDER_KIND, run_confirm_reminder_at};
-pub use crate::scorecard_inputs::{confirmed_share, diagnostic_share, picked_requests};
+pub use crate::scorecard_inputs::{
+    confirmed_share, diagnostic_share, picked_requests, picks_per_business,
+};
 pub use crate::service::FEE_FACTS_ALERT;
 pub use crate::service::PACKAGE_TEMPLATE;
 pub use crate::service::bound_pick;
@@ -184,8 +186,8 @@ pub use crate::service::{
 pub use crate::service::{ChosenTier, TierPick};
 pub use crate::service::{page_pick_done_waiting, queue_page_pick_done};
 pub use crate::settle::{
-    ACCEPTED_QUOTE_KIND, AcceptedPick, LINE_RETRY_KIND, Settled, accepted_pick, retry_line, settle,
-    settle_at,
+    ACCEPTED_QUOTE_KIND, AcceptedPick, LINE_RETRY_KIND, Settled, accepted_pick, calling_release,
+    retry_line, settle, settle_at,
 };
 pub use crate::settled_pick::{SettledPick, settled_pick};
 pub use crate::share_consent::{bind_share, share_ticked, tick_share};

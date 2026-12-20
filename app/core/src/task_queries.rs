@@ -7,7 +7,7 @@
 
 use sqlx::PgConnection;
 
-use crate::tasks::TaskError;
+use crate::tasks::{Claimed, TaskError};
 
 /// PRIV-007, D-1839: true while any `core.task` of `kind` whose dedupe key starts with
 /// `key_prefix` has not finished: still due, running, or dead-lettered after its last attempt
@@ -45,4 +45,111 @@ pub async fn task_has_key(db: &mut PgConnection, id: i64, key: &str) -> Result<b
     .fetch_one(db)
     .await
     .map_err(|_| TaskError::Db)
+}
+
+/// JOB-006: the immutable dedupe key of this claim's task. A recurring task
+/// can recover its original period even when a retry has moved `run_at`.
+///
+/// # Errors
+/// [`TaskError::Db`] when the task cannot be read.
+pub async fn task_dedupe_key(
+    db: &mut PgConnection,
+    task: &Claimed,
+) -> Result<Option<String>, TaskError> {
+    sqlx::query_scalar!(
+        "SELECT dedupe_key FROM core.task WHERE id = $1 AND kind = $2",
+        task.id,
+        task.kind.as_str(),
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| TaskError::Db)
+}
+
+/// JOB-006: fast recurring-schedule probe over the partial `task_due_idx`.
+/// This is a hint, not a reservation. Replacements must still use dedupe keys.
+///
+/// # Errors
+/// [`TaskError::Db`] when the queue cannot be read.
+pub async fn has_live_task(db: &mut PgConnection, kind: &str) -> Result<bool, TaskError> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM core.task
+           WHERE kind = $1 AND done_at IS NULL AND dead_at IS NULL) AS "open!""#,
+        kind
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| TaskError::Db)
+}
+
+/// JOB-006: the oldest missing or exhausted hour through `last` for a chain
+/// carrying integer `hour` payloads. Completed rows are durable checkpoints.
+/// Pending tasks (including leases and retries) already own their hours.
+/// For an exhausted hour return its last dead ID for a unique recovery key.
+///
+/// # Errors
+/// [`TaskError::Db`] when the schedule cannot be read.
+pub async fn missing_task_hour(
+    db: &mut PgConnection,
+    kind: &str,
+    last: i64,
+) -> Result<Option<(i64, Option<i64>)>, TaskError> {
+    let gap = sqlx::query!(
+        r#"WITH hours AS (
+               SELECT (payload->>'hour')::bigint AS period, max(id) AS latest,
+                      bool_and(dead_at IS NOT NULL) AS exhausted,
+                      bool_or(done_at IS NOT NULL) AS completed
+               FROM core.task
+               WHERE kind = $1 AND jsonb_typeof(payload->'hour') = 'number'
+                 AND payload->>'hour' ~ '^-?[0-9]{1,10}$'
+               GROUP BY 1
+           ), gaps AS (
+               SELECT period, latest FROM hours WHERE exhausted
+               UNION ALL
+               SELECT h.period + 1, NULL FROM hours h
+               WHERE h.completed AND NOT EXISTS (SELECT 1 FROM hours n WHERE n.period = h.period + 1)
+               UNION ALL
+               SELECT $2::bigint, NULL WHERE NOT EXISTS (SELECT 1 FROM hours)
+           )
+           SELECT period AS "period!", latest AS "latest?" FROM gaps
+           WHERE period <= $2 ORDER BY period LIMIT 1"#,
+        kind,
+        last
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| TaskError::Db)?;
+    Ok(gap.map(|row| (row.period, row.latest)))
+}
+
+/// JOB-006, OPS-004: recover the last observation carried by the newest scheduled
+/// health check only when that task died. The key still owns its slot after death.
+/// Return the slot, predecessor flag and original observation ID. Repeated
+/// recovery uses the same ID so a second failure cannot orphan the observation.
+///
+/// # Errors
+/// [`TaskError::Db`] if the queue cannot be read.
+pub async fn dead_health_slot(
+    db: &mut PgConnection,
+    kind: &str,
+) -> Result<Option<(i64, bool, i64)>, TaskError> {
+    let row = sqlx::query!(
+        r#"SELECT id AS "id!", dedupe_key, payload->'health_failed' = 'true'::jsonb AS failed,
+                  payload->>'recover' AS recover
+           FROM (SELECT id, dedupe_key, payload, dead_at FROM core.task
+                 WHERE kind = $1 ORDER BY id DESC LIMIT 1) AS latest
+           WHERE dead_at IS NOT NULL"#,
+        kind
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| TaskError::Db)?;
+    Ok(row.and_then(|r| {
+        let (prefix, slot) = r.dedupe_key.as_deref()?.rsplit_once('.')?;
+        if prefix != kind {
+            return None;
+        }
+        let original = r.recover.and_then(|id| id.parse().ok()).unwrap_or(r.id);
+        Some((slot.parse().ok()?, r.failed.unwrap_or_default(), original))
+    }))
 }

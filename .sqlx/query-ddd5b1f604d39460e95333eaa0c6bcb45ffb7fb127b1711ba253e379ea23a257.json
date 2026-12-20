@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH recent AS (\n             SELECT e.id, e.status FROM messaging.delivery_event e\n             WHERE e.status IN ('delivered', 'undelivered', 'failed')\n               AND (SELECT true FROM messaging.outbox o\n                    WHERE o.provider_sid = e.provider_sid AND o.recipient_kind = $1 LIMIT 1)\n               AND e.id = (SELECT f.id FROM messaging.delivery_event f\n                           WHERE f.provider_sid = e.provider_sid\n                             AND f.status IN ('delivered', 'undelivered', 'failed')\n                           ORDER BY f.id DESC LIMIT 1)\n             ORDER BY e.id DESC LIMIT 200\n           ), w AS (SELECT status, row_number() OVER (ORDER BY id DESC) AS n FROM recent)\n           SELECT count(*) FILTER (WHERE n <= 50 AND status <> 'delivered') AS \"f50!\",\n                  count(*) FILTER (WHERE status <> 'delivered') AS \"f200!\"\n           FROM w",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "f50!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "f200!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "ddd5b1f604d39460e95333eaa0c6bcb45ffb7fb127b1711ba253e379ea23a257"
+}

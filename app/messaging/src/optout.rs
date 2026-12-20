@@ -202,7 +202,7 @@ pub async fn on_received_read(
     apply_inbound(db, keys, (msg, detected), (now, MissingInbox::FailClosed)).await
 }
 
-/// What a START does when its `messaging.inbox` row is missing (D-5383, D-5388).
+/// How to handle a missing inbox receipt for retention and START (D-5383, D-5388, L-2214).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MissingInbox {
     /// It counts as received at the caller's `now` ([`on_inbound_text`]).
@@ -213,6 +213,12 @@ enum MissingInbox {
 
 /// The shared body of [`on_inbound_text`] and [`on_received_read`] (CON-008 to CON-011, CON-013,
 /// CON-015 to CON-017, CON-030, CON-035, D-5383), classified from the opt-out verdict `detected`.
+///
+/// L-2214 distinguishes when the provider message arrived from when we process it.
+/// A retry after quiet hours still uses the original inbox receipt for both CON-022
+/// retention and CON-015 START ordering. The processing time stamps the new event.
+/// See `retry_keeps_the_inbox_receipt_across_quiet_hours` and
+/// `delayed_contact_expires_from_receipt_and_stays_purged`.
 async fn apply_inbound(
     db: &mut PgConnection,
     (secret, vault): (&SecretString, &Vault),
@@ -222,8 +228,8 @@ async fn apply_inbound(
     let digests = digests(vault, msg.phone)?;
     let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
     let sender = reply_recipient(&mut tx, vault, msg).await?;
-    record_contact(&mut tx, (msg, sender), now).await?;
     lock_number(&mut tx, &digests).await?;
+    let received = record_contact(&mut tx, (msg, sender), (now, missing)).await?;
     let listed = models::listing(&mut tx, &digests).await?.is_some();
     let outcome = match rules::classify_detected(detected, msg.provider) {
         Classified::OptOut {
@@ -249,7 +255,7 @@ async fn apply_inbound(
             }
         }
         Classified::Resubscribe if listed => {
-            resubscribe(&mut tx, &digests, msg, (now, missing)).await?
+            resubscribe(&mut tx, &digests, msg, (now, received)).await?
         }
         Classified::Resubscribe | Classified::Other if !listed => Outcome::Open,
         Classified::Resubscribe | Classified::Other => Outcome::Suppressed {
@@ -272,29 +278,18 @@ async fn resubscribe(
     tx: &mut PgConnection,
     digests: &[(u16, [u8; 32])],
     msg: &InboundText<'_>,
-    (now, missing): (Timestamp, MissingInbox),
+    (now, received): (Timestamp, Option<Timestamp>),
 ) -> Result<Outcome, OutboxError> {
-    let received = sqlx::query_scalar!(
-        "SELECT received_at FROM messaging.inbox WHERE id = $1",
-        msg.inbox_id
-    )
-    .fetch_optional(&mut *tx)
-    .await
-    .map_err(|_| OutboxError::Database)?;
-    let received = match (received, missing) {
-        (Some(at), _) => at.to_jiff(),
-        (None, MissingInbox::ReceivedNow) => now,
-        (None, MissingInbox::FailClosed) => {
-            let stale = NewAlert {
-                kind: STALE_START_ALERT,
-                severity: Severity::Normal,
-                subject: Some(("messaging.inbox", msg.inbox_id)),
-            };
-            raise_alert(tx, &stale)
-                .await
-                .map_err(|_| OutboxError::Database)?;
-            return suppressed(tx, msg).await;
-        }
+    let Some(received) = received else {
+        let stale = NewAlert {
+            kind: STALE_START_ALERT,
+            severity: Severity::Normal,
+            subject: Some(("messaging.inbox", msg.inbox_id)),
+        };
+        raise_alert(tx, &stale)
+            .await
+            .map_err(|_| OutboxError::Database)?;
+        return suppressed(tx, msg).await;
     };
     if opted_out_after(tx, digests, received).await? {
         return suppressed(tx, msg).await;
@@ -321,6 +316,11 @@ async fn suppressed(tx: &mut PgConnection, msg: &InboundText<'_>) -> Result<Outc
 
 /// Whether any opt-out event logged under one of `digests` (any key version) took effect strictly
 /// after `received`, renewing the listing a START received then would lift (CON-015, D-5383).
+///
+/// A pending recovery can represent a refusal whose event has not been recorded
+/// yet. Include it until lifted so that a delayed START cannot override a newer
+/// refusal. Compare the same digest and key version in both stores, preserving
+/// the pairing when the number is indexed under multiple key versions.
 async fn opted_out_after(
     tx: &mut PgConnection,
     digests: &[(u16, [u8; 32])],
@@ -368,22 +368,44 @@ async fn reply_recipient(
 /// contact (the inbound half of the CON-022 five-year clock, read by `messaging.last_message_at`,
 /// D-3155) or a business phone's line ([`reply_recipient`]), which `keywords::reply_to_help` reads
 /// back to address the HELP reply (D-6192 TR-16).
+/// L-2214: after the digest lock take the contact lock in a separate statement.
+/// The next snapshot sees any completed purge. Never recreate a purged contact
+/// link from a real retry. Synthetic contact records retain their explicit time.
+/// START ordering still prefers the stored receipt even for a synthetic caller.
 async fn record_contact(
     tx: &mut PgConnection,
     (msg, sender): (&InboundText<'_>, Uuid),
-    now: Timestamp,
-) -> Result<(), OutboxError> {
-    sqlx::query!(
-        "INSERT INTO messaging.inbox_contact (inbox_id, contact_id, received_at) \
-         VALUES ($1, $2, $3) ON CONFLICT (inbox_id) DO NOTHING",
-        msg.inbox_id,
-        sender,
-        now.to_sqlx() as _
+    (now, missing): (Timestamp, MissingInbox),
+) -> Result<Option<Timestamp>, OutboxError> {
+    sqlx::query_scalar!(
+        "SELECT 1 FROM pg_advisory_xact_lock_shared(hashtextextended($1::uuid::text, 942))",
+        sender
     )
-    .execute(tx)
+    .fetch_one(&mut *tx)
     .await
     .map_err(|_| OutboxError::Database)?;
-    Ok(())
+    let synthetic = match missing {
+        MissingInbox::ReceivedNow => Some(now.to_sqlx()),
+        MissingInbox::FailClosed => None,
+    };
+    let received = sqlx::query_scalar!(
+        r#"WITH receipt AS (
+               SELECT COALESCE((SELECT received_at FROM messaging.inbox WHERE id = $1),
+                               $3::timestamptz) AS at
+           ), recorded AS (
+               INSERT INTO messaging.inbox_contact (inbox_id, contact_id, received_at)
+               SELECT $1, $2, COALESCE($3, at) FROM receipt WHERE at IS NOT NULL
+               ON CONFLICT (inbox_id) DO NOTHING
+           )
+           SELECT at AS "received?" FROM receipt"#,
+        msg.inbox_id,
+        sender,
+        synthetic as _
+    )
+    .fetch_one(tx)
+    .await
+    .map_err(|_| OutboxError::Database)?;
+    Ok(received.map(jiff_sqlx::Timestamp::to_jiff))
 }
 
 /// The app's part of the one confirmation (CON-009, CON-030): none when the number was listed
@@ -578,26 +600,23 @@ async fn record(
 /// (CON-013, CON-035): a listed number gets only the confirmation of its current listing within 5
 /// minutes of it (`rules::may_send_to`), whatever the provider has blocked. A
 /// carrier refusal with 21610 lists the number and blocks the row, which is never retried
-/// (CON-014). A failed suppression write defers the listing to durable recovery. If even
-/// recovery cannot be recorded, the claim stays nonretryable for the stale-send sweep.
-/// The claim is stamped at `now`, so `outbox_sender`'s 5-minute sweep counts from the
-/// sender's clock (D-2628). The number read for the list check is handed on to the claim, so the
-/// vault is read once here (D-3149), and with the number's digests `service::send_at` reads the
-/// list again after the claim, just before the carrier call, so an opt-out that commits between
-/// this check and the claim still stops the text (D-5382). It applies no quiet-hours rule: the sender, its only
-/// production caller, re-checks the window first (QH-001, QH-008, D-3055).
+/// (CON-014). A failed suppression write defers the listing. If even that fails, alert
+/// and retain the known block for cleanup where storage permits (L-2309). The claim uses
+/// the sender clock and the original vault read (D-2628, D-3149). Just before handoff,
+/// the sender rechecks suppression and quiet hours (L-2229).
 ///
 /// # Errors
 ///
 /// [`OutboxError::Suppressed`], [`OutboxError::Blocked`], [`OutboxError::NotFound`],
 /// [`OutboxError::BadPhone`], [`OutboxError::Recipient`] or any error of `service::send`.
-pub async fn send_checked(
+pub(crate) async fn send_checked_at(
     db: &mut PgConnection,
     (secret, carrier, vault): (&SecretString, &(impl SmsAdapter + Sync), &Vault),
     id: Uuid,
     (to, from): (To<'_>, &str),
-    now: Timestamp,
+    at: crate::outbox_sender::Dispatch<'_>,
 ) -> Result<Option<SentText>, OutboxError> {
+    let now = at.initial();
     let (recipient, template, subject) = models::outbox_target(db, id)
         .await?
         .ok_or(OutboxError::NotFound)?;
@@ -607,19 +626,21 @@ pub async fn send_checked(
     if !rules::may_send_to(listing, &template, &subject, now) {
         return Err(OutboxError::Suppressed);
     }
-    let sent = service::send_at(
+    let attempt = match service::send_at(
         db,
         (secret, carrier),
         id,
         (to, from),
-        (Some(now), Some(&number), Some(&digests)),
+        (Some(at), Some(&number), Some(&digests)),
     )
-    .await;
-    if !matches!(sent, Err(OutboxError::Blocked)) {
-        return sent;
-    }
+    .await?
+    {
+        service::Attempt::Done(sent) => return Ok(sent),
+        service::Attempt::Blocked(n) => n,
+    };
+    use crate::send_cleanup::{self, Cleanup};
     if listing.is_some() {
-        models::block(db, id).await?;
+        send_cleanup::finish(db, (id, attempt), Cleanup::Block).await?;
     } else if block_and_list(db, id, &digests, now).await.is_err() {
         // Persist the original number's digests before retrying the block. A second
         // block failure must not roll back recovery, and neither path releases the claim.
@@ -639,9 +660,10 @@ pub async fn send_checked(
             {
                 tracing::error!("carrier opt-out alert failed");
             }
+            send_cleanup::defer(db, (id, attempt), Cleanup::Block).await;
             return Err(error);
         }
-        models::block(db, id).await?;
+        send_cleanup::finish(db, (id, attempt), Cleanup::Block).await?;
     }
     Err(OutboxError::Blocked)
 }
@@ -928,4 +950,21 @@ async fn optout_event_of(
     .await
     .map_err(|_| HandlerError("opt-out follow-up could not be read"))?;
     Ok(row.map(|r| (r.event, jiff_sqlx::Timestamp::to_jiff(r.received_at))))
+}
+
+/// Checks suppression and sends at the given caller time (CON-013, CON-035).
+/// The caller checks quiet hours. The worker also supplies a live handoff check.
+///
+/// # Errors
+///
+/// Returns the suppression, recipient, storage or carrier error from [`service::send`].
+pub async fn send_checked(
+    db: &mut PgConnection,
+    (secret, carrier, vault): (&SecretString, &(impl SmsAdapter + Sync), &Vault),
+    id: Uuid,
+    (to, from): (To<'_>, &str),
+    now: Timestamp,
+) -> Result<Option<SentText>, OutboxError> {
+    let at = crate::outbox_sender::Dispatch::Fixed(now);
+    send_checked_at(db, (secret, carrier, vault), id, (to, from), at).await
 }

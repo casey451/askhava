@@ -185,9 +185,8 @@ fn job_kind(trade: &str, property: Option<Uuid>) -> Result<String, IntakeError> 
     Ok(format!("job.{trade}.{part}"))
 }
 
-/// Notes that the homeowner wrote to request `conversation` at `msg.received_at`, the start of
-/// INT-010's window for the next message, and restarts each of its Intake jobs' no-reply wait
-/// there (INT-019, D-807).
+/// Atomically records the homeowner's message time for INT-010 and restarts every
+/// Intake job's no-reply wait with its reminder and close (INT-019, D-807).
 ///
 /// # Errors
 ///
@@ -197,12 +196,13 @@ pub async fn hear(
     conversation: Uuid,
     msg: &TextIn<'_>,
 ) -> Result<(), IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let ids = (conversation, msg.inbox_id);
-    models::insert_answer(db, ids, (HEARD, "msg"), msg.received_at).await?;
-    for job in models::request_jobs(db, conversation).await? {
-        restart_no_reply(db, (job, conversation), msg.received_at).await?;
+    models::insert_answer(&mut tx, ids, (HEARD, "msg"), msg.received_at).await?;
+    for job in models::request_jobs(&mut tx, conversation).await? {
+        restart_no_reply(&mut tx, (job, conversation), msg.received_at).await?;
     }
-    Ok(())
+    tx.commit().await.map_err(|_| IntakeError::Database)
 }
 
 /// The job a message at `now` joins even if it is read as another trade: the homeowner's newest
@@ -829,7 +829,7 @@ const PURGE_AFTER_DAYS: i64 = 180;
 /// D-3431), and records that contact's ID as the `address_contact` answer. One transaction:
 /// the homeowner row first (lock (2) of the retention lock order, which the contact purge holds
 /// while it decides), then only for an open request the purge cannot yet have cleared (see
-/// [`within_retention`]), `privacy::api::set_name_address` (lock (3)). Once committed, any pick
+/// [`within_retention`]), `privacy::api::set_name_address` (lock (3)). Before commit, any pick
 /// of the request whose release waited for the address gets its `intake.address_in` event
 /// ([`address_arrived`]). The words never reach the AI, the scrubber's output or a log. Pass the
 /// raw text, not the scrubbed words.
@@ -866,8 +866,8 @@ pub async fn take_name_address(
         .map_err(|_| IntakeError::Vault)?;
     let hex = contact.simple().to_string();
     models::insert_answer(&mut tx, (conversation, inbox), (ADDRESS_CONTACT, &hex), at).await?;
+    address_arrived(&mut tx, conversation, at).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
-    address_arrived(db, conversation, at).await?;
     Ok(Taken::Stored(contact))
 }
 
@@ -875,15 +875,15 @@ pub async fn take_name_address(
 /// D-3431): the request is open, and either one of its jobs is not final
 /// (`JobStatus::targets` not empty) or became final less than [`PURGE_AFTER_DAYS`] before the
 /// check instant, or it has no job and its latest answer (else its opening) is that recent. The
-/// check instant is the later of `at` and the database's `now()`, since the purge runs on the
-/// wall clock. Call it under the homeowner lock.
+/// check instant is the later of `at` and database wall time after the homeowner lock.
+/// Transaction time can predate a purge that held the lock first (L-1643).
 async fn within_retention(
     db: &mut PgConnection,
     conversation: Uuid,
     at: Timestamp,
 ) -> Result<bool, IntakeError> {
     let row = sqlx::query!(
-        r#"SELECT c.closed_at IS NULL AS "open!", now() AS "now!",
+        r#"SELECT c.closed_at IS NULL AS "open!", clock_timestamp() AS "now!",
              GREATEST(c.opened_at, (SELECT max(a.answered_at) FROM intake.intake_answer a
                WHERE a.conversation_id = c.id)) AS "last!"
            FROM intake.conversation c WHERE c.id = $1"#,

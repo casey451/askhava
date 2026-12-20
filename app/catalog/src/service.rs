@@ -331,3 +331,16 @@ pub async fn trades_opened(
         .map(|m| Timestamp::from_microsecond(m).map_err(|_| CatalogError::Database))
         .collect()
 }
+
+/// LIC-002: hold the selected switches through the caller's sign-up transaction.
+pub(crate) async fn lock_enabled(
+    conn: &mut PgConnection,
+    codes: &[String],
+) -> Result<Vec<String>, CatalogError> {
+    db(sqlx::query_scalar!(
+        "SELECT code FROM catalog.category WHERE enabled AND code = ANY($1) ORDER BY code FOR SHARE",
+        codes
+    )
+    .fetch_all(conn)
+    .await)
+}

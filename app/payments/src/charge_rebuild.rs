@@ -25,8 +25,8 @@ pub enum Rebuilt {
     Booked,
     /// The pick already holds its evidence record; nothing changed.
     AlreadyBooked,
-    /// No held pick, PaymentIntent and attempt match it; booked nowhere. Its ID (`ch_…` or
-    /// `py_…`) is for T110 to refund and flag.
+    /// The pick, PaymentIntent, amount or attempt failed to match. T110 lists the charge ID
+    /// (`ch_…` or `py_…`) for review without booking it.
     Unmatched(String),
     /// Stripe shows it refunded, fully or in part; booked nowhere. Its ID is for T110 to list.
     Refunded(String),
@@ -35,8 +35,8 @@ pub enum Rebuilt {
 /// OPS-016, FEE-019, FEE-021, FEE-028, FEE-030, FEE-042, D-3753, D-3844, D-4292: books one
 /// succeeded `charge` as Stripe lists it, once, at `at`, on its own transaction (a savepoint
 /// inside a caller's), when its `metadata[pick_id]` names a pick `payments` holds, its
-/// PaymentIntent is the one stored for that pick and the pick has a `charge_attempt` row. It never
-/// calls Stripe. A refund (any amount) answers [`Rebuilt::Refunded`]; a pick with its evidence
+/// PaymentIntent and gross cents match the stored intent and the pick has a `charge_attempt` row.
+/// It never calls Stripe. A refund of any amount answers [`Rebuilt::Refunded`]. A pick with its evidence
 /// record answers [`Rebuilt::AlreadyBooked`]; anything else [`Rebuilt::Unmatched`].
 ///
 /// Locks, in `record`'s order (D-4292): the pick's newest `charge_attempt` row `FOR UPDATE`, then
@@ -72,7 +72,7 @@ pub async fn rebuild_charge(
     };
     loop {
         let mut tx = db(conn.begin().await)?;
-        let try_no = match held_try(&mut tx, pick, intent).await? {
+        let try_no = match held_try(&mut tx, pick, intent, charge.amount).await? {
             Held::Try(try_no) => try_no,
             Held::Moved => {
                 db(tx.rollback().await)?;
@@ -94,14 +94,19 @@ enum Held {
     Try(i32),
     /// A newer attempt was made while this call waited: start over.
     Moved,
-    /// `Some(AlreadyBooked)`, or `None` for unmatched (no such pick, another intent, no attempt).
+    /// `Some(AlreadyBooked)`, or `None` for unmatched (pick, intent, amount or attempt).
     Answer(Option<Rebuilt>),
 }
 
 /// D-3844, D-4292: locks pick `pick`'s newest `charge_attempt` row, then its `pick_intent` row,
 /// both `FOR UPDATE`, and then reads, in a fresh statement, whether its evidence record exists and
 /// whether that attempt is still the newest; the stored PaymentIntent must be `intent`.
-async fn held_try(tx: &mut PgConnection, pick: Uuid, intent: &str) -> Result<Held, ChargeError> {
+async fn held_try(
+    tx: &mut PgConnection,
+    pick: Uuid,
+    intent: &str,
+    amount: i64,
+) -> Result<Held, ChargeError> {
     let newest = db(sqlx::query_scalar!(
         "SELECT try_no FROM payments.charge_attempt WHERE pick_id = $1
           ORDER BY try_no DESC LIMIT 1 FOR UPDATE",
@@ -109,13 +114,14 @@ async fn held_try(tx: &mut PgConnection, pick: Uuid, intent: &str) -> Result<Hel
     )
     .fetch_optional(&mut *tx)
     .await)?;
-    let stored = db(sqlx::query_scalar!(
-        "SELECT stripe_intent_id FROM payments.pick_intent WHERE pick_id = $1 FOR UPDATE",
+    let stored = db(sqlx::query!(
+        "SELECT stripe_intent_id, amount_cents FROM payments.pick_intent WHERE pick_id = $1 FOR UPDATE",
         pick
     )
     .fetch_optional(&mut *tx)
     .await)?;
-    let (Some(newest), Some(true)) = (newest, stored.map(|s| s == intent)) else {
+    let (Some(newest), Some(stored)) = (newest, stored.filter(|s| s.stripe_intent_id == intent))
+    else {
         return Ok(Held::Answer(None));
     };
     let now = db(sqlx::query!(
@@ -127,6 +133,9 @@ async fn held_try(tx: &mut PgConnection, pick: Uuid, intent: &str) -> Result<Hel
     .await)?;
     Ok(if now.booked {
         Held::Answer(Some(Rebuilt::AlreadyBooked))
+    } else if stored.amount_cents != amount {
+        // L-0634: book_success uses the intent's cents. Flag conflicting evidence for review.
+        Held::Answer(None)
     } else if now.try_no == Some(newest) {
         Held::Try(newest)
     } else {

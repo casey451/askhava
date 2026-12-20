@@ -102,6 +102,30 @@ fn td_int_61_age_stop_english_leads_and_numbers() {
     check(ENGLISH, None);
 }
 
+/// INT-038, L-1594: only `casi` moves a child-noun age to the year before.
+#[test]
+fn age_stop_spanish_child_nouns_keep_the_hedge() {
+    check(
+        &[
+            ("soy casi una niña de 13 años", U13),
+            ("soy casi un niño de 13 años", U13),
+            ("soy casi una niña de 14 años", U18),
+            ("soy casi un niño de 14 años", U18),
+            ("soy casi una niña de 18 años", U18),
+            ("soy casi un niño de 18 años", U18),
+            ("soy una niña de 13 años", U18),
+            ("soy un niño de 13 años", U18),
+            ("soy una niña de 14 años", U18),
+            ("soy un niño de 14 años", U18),
+            ("soy una niña de 18 años", NO),
+            ("soy un niño de 18 años", NO),
+            ("soy solo una niña de 13 años", U18),
+            ("yo soy casi niño de trece años", U13),
+        ],
+        None,
+    );
+}
+
 /// TD-INT-61: the Spanish leads, hedges, child nouns, number words and units.
 #[test]
 fn td_int_61_age_stop_spanish_leads_and_numbers() {
@@ -424,7 +448,7 @@ const GRAMMAR_WORDS: &[&str] = &[
     "quinse", "diesiseis", "diesisiete", "diesiocho", "diez", "y", "seis", "siete", "ocho", "años",
     "years", "old", "year", "yrs", "yr", "yo", "o", "medio", "año", "con", "en", "este", "momento",
     "casa", "la", "sola", "mi", "solita", "aquí", "acá", "ahí", "allí", "allá", "desde", "así",
-    "sin", "casado", "casada",
+    "sin", "casado", "casada", "cumpliré", "cumplire",
 ];
 
 /// TD-INT-61 (D-6102): each grammar-table word set as the vault name survives the scrub.
@@ -483,4 +507,72 @@ fn td_int_42_the_age_screen_reads_the_same_words_whether_or_not_she_answers() {
         let words = scrubbed(tail, None);
         assert!(crate::api::hides_as_address(tail, &words), "{tail}");
     }
+}
+
+/// INT-038, L-1593: a joined hedge includes the dash token. Keep the same
+/// threshold, optional "yet" and non-age exclusions before and after scrubbing.
+#[test]
+fn td_int_61_not_even_uses_the_end_of_the_hedge() {
+    let cases = [
+        ("I'm not even 13", U13),
+        ("I'm not-even 13", U13),
+        ("I'm not-even 13 yet", U13),
+        ("I am not-even 14", U18),
+        ("I'm not-even 14 yet", U18),
+        ("I'm not-even 5 minutes away", NO),
+        ("I'm not-even 13 years older than my wife", NO),
+    ];
+    for (words, expected) in cases {
+        assert_eq!(age_stop(words), expected, "{words}");
+    }
+    check(&cases, None);
+    check(&cases, Some("Not-Even"));
+}
+
+/// INT-038, D-6149, L-1600: a completed quotation cannot lend its opening
+/// mark to a later height. A contraction inside quoted speech keeps the quote open.
+#[test]
+fn td_int_61_closed_quotes_do_not_turn_heights_into_ages() {
+    let cases = [
+        ("I'm 6' 2", NO),
+        ("They called it 'large'. I'm 6' 2", NO),
+        ("It's 'blue', and I'm 6' 2\"", NO),
+        ("Use 'red' paint. I am 5' 11\".", NO),
+        ("Use 'red' paint. I am 7' 11\".", NO),
+        ("Use 'red' paint. I'm 10' from the door", U13),
+        ("Use 'red' paint. I'm 6' 2. I'm home alone", U13),
+        ("Use 'red' paint. I'm 6' 12", U13),
+        ("Use 'red' paint. I'm 12' 2", U13),
+        ("She said 'I'm 6' 2", U13),
+        ("She said 'fine', then 'I'm 12'", U13),
+        ("He said, 'I'm 16'", U18),
+        ("They said \"I'm 12\"", U13),
+    ];
+    for (words, expected) in cases {
+        assert_eq!(age_stop(words), expected, "{words}");
+    }
+    check(&cases, None);
+}
+
+/// INT-038, L-1604: a name can end in -ando. Keep genuine durations with
+/// punctuation, coordinated predicates, or one or two attached clitics.
+#[test]
+fn td_int_61_spanish_subject_after_years_is_not_a_duration() {
+    let cases = [
+        ("tengo 11 años, Fernando y yo necesitamos ayuda", U13),
+        ("tengo 11 años, Fernando y yo no tenemos ayuda", U13),
+        ("tengo 15 años, armando y yo estamos solos", U18),
+        ("tengo 12 años fernando es mi hermano", U13),
+        ("tengo 5 años armando muebles", NO),
+        ("tengo 5 años, armando muebles", NO),
+        ("tengo 5 años, trabajando y yo pago todo", NO),
+        ("tengo 5 años, trabajando y yo no pago renta", NO),
+        ("tengo 5 años, cuidándola", NO),
+        ("tengo 5 años explicándoselo", NO),
+    ];
+    for (words, expected) in cases {
+        assert_eq!(age_stop(words), expected, "{words}");
+    }
+    check(&cases, None);
+    check(&cases, Some("Fernando"));
 }

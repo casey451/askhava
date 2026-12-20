@@ -22,7 +22,7 @@
 
 use std::future::Future;
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey};
+use askhava_adapters::api::{AdapterError, EvidenceState, IdempotencyKey};
 use askhava_core::api::{HandlerError, NewTask, enqueue};
 use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use jiff::{SignedDuration, Timestamp};
@@ -32,7 +32,7 @@ use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
-use crate::ledger::{EntryKind, LedgerEntry, NewEntry, ledger_append};
+use crate::ledger::{EntryKind, LedgerEntry, LedgerError, NewEntry, ledger_append};
 use crate::models::{DisputeOpened, DisputeView, EvidencePack, MoneyEventError, OwnerSubmission};
 
 /// FEE-027, FEE-050: Stripe's dispute fee, recorded with the disputed amount, and the countering
@@ -53,6 +53,13 @@ const DISPUTE_SUBJECT: &str = "payments.dispute";
 
 /// Submitting a dispute's evidence to Stripe (`POST /v1/disputes/{id}` with `submit=true`).
 pub trait DisputeStripe {
+    /// Reads the submission count and response status for this dispute on this intent.
+    fn read_evidence_state(
+        &self,
+        dispute: &str,
+        intent: &str,
+    ) -> impl Future<Output = Result<EvidenceState, AdapterError>> + Send;
+
     /// Sends `form` as the evidence of `dispute` (`dp_…`) and submits it.
     fn submit_evidence(
         &self,
@@ -66,34 +73,27 @@ fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, MoneyEventError> {
     result.map_err(|_| MoneyEventError::Database)
 }
 
-fn vendor_id(id: &str, prefixes: &[&str]) -> bool {
-    prefixes.iter().any(|p| {
-        id.strip_prefix(p).is_some_and(|rest| {
-            !rest.is_empty() && rest.len() <= 200 && rest.bytes().all(|b| b.is_ascii_alphanumeric())
-        })
-    })
-}
-
 /// FEE-027: records a `charge.dispute.created` once. A new dispute writes one ledger `dispute`
 /// entry of the amount plus [`DISPUTE_FEE_CENTS`], an audit row, a High alert to Casey and the
 /// [`SUBMIT_KIND`] task at the due date less [`SUBMIT_BEFORE`], and two [`DISPUTE_OPENED_KIND`]
 /// runs, now and at that same time (FEE-050, D-2204); a repeated event returns `false`
 /// and writes nothing. From then on the charge's refunds are blocked (FEE-026): the insert holds
 /// the pick's `pick_intent` row lock, as a refund claim does, so the two never interleave.
+/// Both `dp_` and `du_` dispute IDs are accepted, as in the dispute table.
 ///
 /// # Errors
-/// [`MoneyEventError::UnknownCharge`] for a bad ID or amount, or a PaymentIntent no pick holds;
-/// [`MoneyEventError::NoEvidence`] for one with no evidence row yet; else `Ledger` or `Database`.
+/// [`MoneyEventError::UnknownCharge`] for a bad ID, nonpositive amount or unmatched intent.
+/// [`MoneyEventError::NoEvidence`] for a pick without an evidence row.
+/// [`MoneyEventError::Ledger`] for an invalid entry, including [`LedgerError::Amount`] when
+/// the fee would overflow the ledger amount. This check precedes any write transaction.
+/// [`MoneyEventError::Database`] for a failed database operation.
 pub async fn record_dispute(
     pool: &PgPool,
     opened: &DisputeOpened<'_>,
     now: Timestamp,
 ) -> Result<bool, MoneyEventError> {
-    let ids_ok =
-        vendor_id(opened.dispute, &["dp_", "du_"]) && vendor_id(opened.payment_intent, &["pi_"]);
-    if !ids_ok || opened.amount_cents <= 0 {
-        return Err(MoneyEventError::UnknownCharge);
-    }
+    let amount_cents = dispute_ledger_amount(opened)?;
+
     let mut tx = db(pool.begin().await)?;
     let (pick, business, job) = disputed_charge(&mut tx, opened.payment_intent).await?;
     let inserted = db(sqlx::query_scalar!(
@@ -115,7 +115,7 @@ pub async fn record_dispute(
         kind: EntryKind::Dispute,
         business: Some(business),
         job: Some(job),
-        amount_cents: opened.amount_cents + DISPUTE_FEE_CENTS,
+        amount_cents,
         stripe_id: Some(opened.dispute),
         idempotency_key: &key,
     })?;
@@ -127,6 +127,14 @@ pub async fn record_dispute(
     queue_submit(&mut tx, id, opened.due_at - SUBMIT_BEFORE, "").await?;
     db(tx.commit().await)?;
     Ok(true)
+}
+
+fn vendor_id(id: &str, prefixes: &[&str]) -> bool {
+    prefixes.iter().any(|p| {
+        id.strip_prefix(p).is_some_and(|rest| {
+            !rest.is_empty() && rest.len() <= 200 && rest.bytes().all(|b| b.is_ascii_alphanumeric())
+        })
+    })
 }
 
 /// FEE-027, D-2289, D-7410: the High alert kind of a `charge.dispute.created` whose PaymentIntent a
@@ -290,8 +298,9 @@ pub async fn mark_auto_submit(
 }
 
 /// D-229, FEE-050: Casey submitted `dispute`'s evidence himself; it is never auto-submitted after,
-/// and the countering fee is recorded once. `false` when it was already in. `submitted_at` and the
-/// fee commit together in one transaction on `conn` (a savepoint inside a caller's, D-2204).
+/// and the countering fee is recorded once. `false` when already in or an automatic submission
+/// is in progress. The submission and fee commit together on `conn` (a savepoint inside a
+/// caller's transaction, D-2204).
 /// Takes the dispute ID only: a portal calls [`record_pick_owner_submission`], which also checks
 /// the dispute is the reviewed pick's own (D-4506).
 ///
@@ -311,8 +320,8 @@ pub async fn record_owner_submission(
 /// FEE-050, D-229, SEC-006, D-4506: Casey submitted the evidence of `dispute` (`dp_` or `du_`, as
 /// stored, no prefix check) himself, recorded only when it is `pick`'s own dispute. In one
 /// transaction on `conn` (a savepoint inside a caller's, D-2204) the dispute row is locked first:
-/// unknown or another pick's is `NotThisPick`, one already in is `AlreadyIn`, both writing
-/// nothing; else `submitted_at`, `submitted_by = 'owner'` and the one countering fee are written
+/// unknown or another pick's is `NotThisPick`, one already in is `AlreadyIn`, and a live
+/// reservation is `InProgress`. Otherwise the owner submission and one countering fee are written
 /// as [`record_owner_submission`] does, `Recorded`. A press racing [`run_dispute_submit`] books
 /// one fee: `submitted` writes only while `submitted_at` is null, under the key `countering.{dp_}`.
 ///
@@ -326,8 +335,8 @@ pub async fn record_pick_owner_submission(
 ) -> Result<OwnerSubmission, MoneyEventError> {
     let mut tx = db(conn.begin().await)?;
     let row = db(sqlx::query!(
-        "SELECT pick_id, submitted_at FROM payments.dispute
-          WHERE stripe_dispute_id = $1 FOR UPDATE",
+        r#"SELECT pick_id, submitted_at, submit_until > clock_timestamp() AS "busy?"
+             FROM payments.dispute WHERE stripe_dispute_id = $1 FOR UPDATE"#,
         dispute,
     )
     .fetch_optional(&mut *tx)
@@ -338,6 +347,9 @@ pub async fn record_pick_owner_submission(
     if row.submitted_at.is_some() {
         return Ok(OwnerSubmission::AlreadyIn);
     }
+    if row.busy == Some(true) {
+        return Ok(OwnerSubmission::InProgress);
+    }
     let answer = if submitted(&mut tx, dispute, "owner", at).await? {
         OwnerSubmission::Recorded
     } else {
@@ -347,7 +359,9 @@ pub async fn record_pick_owner_submission(
     Ok(answer)
 }
 
-/// Marks the evidence in, `by` `auto` or `owner`, and appends the countering fee (FEE-050).
+/// Marks the evidence in and appends the countering fee (FEE-050). A local owner record cannot
+/// win after an automatic reservation. A positive Stripe count establishes submission, but
+/// cannot identify the submitter, so reconciliation records `verified` at observation time.
 async fn submitted(
     conn: &mut PgConnection,
     dispute: &str,
@@ -355,9 +369,10 @@ async fn submitted(
     at: Timestamp,
 ) -> Result<bool, MoneyEventError> {
     let row = db(sqlx::query!(
-        "UPDATE payments.dispute d SET submitted_by = $2, submitted_at = $3
+        "UPDATE payments.dispute d SET submitted_by = $2, submitted_at = $3, submit_until = NULL
            FROM payments.charge_evidence e
           WHERE d.stripe_dispute_id = $1 AND d.submitted_at IS NULL AND e.pick_id = d.pick_id
+            AND ($2 <> 'owner' OR d.submit_until IS NULL OR d.submit_until <= clock_timestamp())
          RETURNING e.business_id, e.job_id",
         dispute,
         by,
@@ -435,7 +450,7 @@ pub async fn run_dispute_submit(
     let id = id.ok_or(HandlerError("dispute submit task is malformed"))?;
     let mut conn = pool.acquire().await.map_err(|_| failed)?;
     let row = sqlx::query!(
-        "SELECT stripe_dispute_id, pick_id FROM payments.dispute
+        "SELECT stripe_dispute_id, pick_id, submit_until FROM payments.dispute
           WHERE id = $1 AND auto_submit AND submitted_at IS NULL",
         id,
     )
@@ -449,16 +464,67 @@ pub async fn run_dispute_submit(
         .await
         .map_err(|_| failed)?;
     drop(conn);
-    let key = IdempotencyKey::derive(secret, EVIDENCE_ACTION, &[&row.stripe_dispute_id]);
-    stripe
-        .submit_evidence(&key, &row.stripe_dispute_id, &pack.form())
+    let dispute = &row.stripe_dispute_id;
+    let state = stripe
+        .read_evidence_state(dispute, &pack.payment_intent)
         .await
         .map_err(|_| failed)?;
+    if state == EvidenceState::Closed || !reserve_submit(pool, id, row.submit_until).await? {
+        return Ok(());
+    }
+    let by = if state == EvidenceState::Submitted {
+        "verified"
+    } else {
+        let key = IdempotencyKey::derive(secret, EVIDENCE_ACTION, &[dispute]);
+        stripe
+            .submit_evidence(&key, dispute, &pack.form())
+            .await
+            .map_err(|_| failed)?;
+        "auto"
+    };
     let mut tx = pool.begin().await.map_err(|_| failed)?;
-    submitted(&mut tx, &row.stripe_dispute_id, "auto", now)
+    submitted(&mut tx, dispute, by, now)
         .await
         .map_err(|_| failed)?;
     tx.commit().await.map_err(|_| failed)
+}
+
+/// L-0644: arbitrate with both owner APIs after the provider read, before sending. A single
+/// committed update claims a minute of database wall time (the adapter timeout is 15 seconds).
+/// Matching the prior lease also fences a stale provider read after another attempt. A lost
+/// response leaves the lease for retry, which checks Stripe again before taking it over.
+async fn reserve_submit(
+    pool: &PgPool,
+    id: Uuid,
+    prior: Option<jiff_sqlx::Timestamp>,
+) -> Result<bool, HandlerError> {
+    let failed = HandlerError("dispute reservation failed");
+    let claim = sqlx::query!(
+        "UPDATE payments.dispute SET submit_until = clock_timestamp() + interval '1 minute'
+          WHERE id = $1 AND auto_submit AND submitted_at IS NULL
+            AND submit_until IS NOT DISTINCT FROM $2
+            AND (submit_until IS NULL OR submit_until <= clock_timestamp())",
+        id,
+        prior as _,
+    )
+    .execute(pool)
+    .await
+    .map_err(|_| failed)?;
+    if claim.rows_affected() == 1 {
+        return Ok(true);
+    }
+    let pending = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM payments.dispute
+           WHERE id = $1 AND auto_submit AND submitted_at IS NULL) AS "pending!""#,
+        id,
+    )
+    .fetch_one(pool)
+    .await
+    .map_err(|_| failed)?;
+    if pending {
+        return Err(HandlerError("dispute submission in progress"));
+    }
+    Ok(false)
 }
 
 /// FEE-027, FEE-050: every dispute opened at or after `since`, and every earlier one still open
@@ -523,4 +589,17 @@ pub async fn disputes_of(
             fee_at_stake_cents: DISPUTE_FEE_CENTS,
         })
         .collect())
+}
+
+/// FEE-027: validate the dispute fields and compute the exact fee-inclusive amount.
+fn dispute_ledger_amount(opened: &DisputeOpened<'_>) -> Result<i64, MoneyEventError> {
+    let ids_ok =
+        vendor_id(opened.dispute, &["dp_", "du_"]) && vendor_id(opened.payment_intent, &["pi_"]);
+    if !ids_ok || opened.amount_cents <= 0 {
+        return Err(MoneyEventError::UnknownCharge);
+    }
+    opened
+        .amount_cents
+        .checked_add(DISPUTE_FEE_CENTS)
+        .ok_or(MoneyEventError::Ledger(LedgerError::Amount))
 }

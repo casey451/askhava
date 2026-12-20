@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messaging.email_outbox SET status = 'queued', claimed_at = NULL WHERE id = ANY($1) AND status = 'queued' AND claimed_at = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "df22730ed8e74605ef73792919d4b3e38a8f687633c357111f45eebc387aca2d"
+}

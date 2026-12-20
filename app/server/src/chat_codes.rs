@@ -36,7 +36,7 @@ use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff, IntakeError,
     PagePhotoAction, PagePhotoPost, PageReply, PageRetry, PageUpload, RawReply, SharedAi, TextIn,
-    WebTurn, apply_page, chat_contact, chat_raw_message, check_code, check_code_replay,
+    WebTurn, apply_page, chat_contact, chat_raw_message, check_code, check_code_replay_pooled,
     hides_as_address, list_ask, lock_chat_page, name_address_open, open_request_jobs,
     page_handing_off, page_retry, read_page, send_code_pooled, web_dispatch_rendered_with_number,
     web_dispatch_with_secret, web_photo_turn,
@@ -270,15 +270,15 @@ impl ChatKeys for ChatParts {
 
     async fn check_replay(
         &self,
-        db: &mut PgConnection,
+        pool: &PgPool,
         key: &SecretString,
         (number, typed, said): (&SecretString, &str, &SecretString),
         at: (ChatSettings, Timestamp),
     ) -> Result<(Checked, Vec<PageReply>), ChatError> {
         let code = self.code.as_ref().ok_or(ChatError::CodeStep)?;
-        check_code_replay(
-            db,
-            (&self.secret, self.vault()?, code),
+        check_code_replay_pooled(
+            pool,
+            (self.vault()?, code),
             key,
             (number, typed, Some(said)),
             at,

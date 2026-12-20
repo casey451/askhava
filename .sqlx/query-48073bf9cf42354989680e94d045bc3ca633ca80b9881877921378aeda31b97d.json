@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id AS line, p.number_end, p.number_version,\n                  EXISTS (SELECT 1 FROM businesses.esign_consent c\n                          JOIN businesses.business b ON b.id = c.business_id\n                          JOIN businesses.team_member m\n                            ON m.id = c.member_id AND m.business_id = c.business_id\n                          WHERE c.business_id = p.business_id AND c.line_id = p.id\n                            AND c.number_version = p.number_version AND c.channel = 'text'\n                            AND b.status <> 'removed' AND m.removed_at IS NULL) AS \"may_text!\"\n           FROM businesses.staff_phone p\n           WHERE p.business_id = $1 AND p.linked_by = $2\n           ORDER BY p.linked_at, p.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "line",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "businesses.staff_phone",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "number_end",
+        "type_info": "Bpchar",
+        "origin": {
+          "Table": {
+            "table": "businesses.staff_phone",
+            "name": "number_end"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "number_version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "businesses.staff_phone",
+            "name": "number_version"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "may_text!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "48073bf9cf42354989680e94d045bc3ca633ca80b9881877921378aeda31b97d"
+}

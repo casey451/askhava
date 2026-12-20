@@ -58,9 +58,10 @@ async fn main() -> io::Result<()> {
     let lists = askhava_licensing::api::DailyListSettings::from_pairs(std::env::vars())
         .map_err(io::Error::other)?;
     let email = askhava_server::email_drain_ready(&settings, std::env::vars())?;
-    schedule_start(&pool, clock.now(), (lists, email)).await?;
     let parts = (texts, confirm);
     let registry = askhava_server::worker_registry(&settings, stream, parts, std::env::vars())?;
+    let sms = registry.handles(askhava_messaging::api::SEND_DUE_KIND);
+    schedule_start(&pool, clock.now(), (lists, email, sms)).await?;
     let worker = Worker {
         pool,
         registry: Arc::new(registry),
@@ -70,14 +71,47 @@ async fn main() -> io::Result<()> {
     let tick = Arc::new(ClaimTick::default());
     let limit = LivenessLimit::from_pairs(std::env::vars())?;
     let watch = watch_worker(worker.pool.clone(), Arc::clone(&tick), limit);
+    let (minute, hour) = (Duration::from_secs(60), Duration::from_secs(3600));
     tokio::select! {
         ran = worker.run_watched(shutdown, DRAIN, &tick) => ran.map(|_| ()).map_err(io::Error::other),
         failed = watch => Err(failed),
+        // Alert scheduling is independent of email provider availability.
+        never = watch_alert_schedules(&worker, minute) => match never {},
+        never = watch_schedule(&worker, minute, askhava_server::watch_checks::READ_CHECK_KIND,
+            askhava_server::watch_checks::ensure_read_check) => match never {},
+        never = watch_schedule(&worker, hour, askhava_server::watch_checks::READ_CHECK_KIND,
+            askhava_server::watch_checks::schedule_read_check) => match never {},
+        never = watch_schedule(&worker, minute, askhava_messaging::api::SEND_DUE_KIND,
+            askhava_messaging::api::ensure_send_due), if sms => match never {},
+        never = watch_schedule(&worker, minute, askhava_messaging::api::EMAIL_DUE_KIND,
+            askhava_messaging::api::ensure_email_due), if email => match never {},
     }
 }
 
-/// `messaging`'s daily tasks at start: the body cut, the day-31 body scan, the outbox sender's
-/// first run, OPS-046's deferral check (T531, D-3883), the alert push and hourly checks (T204), and the
+/// L-1500, L-1574, L-2132, L-2228: check each schedule independently until worker exit.
+async fn watch_schedule(
+    worker: &Worker,
+    interval: Duration,
+    kind: &'static str,
+    ensure: impl AsyncFn(
+        &mut sqlx::PgConnection,
+        jiff::Timestamp,
+    ) -> Result<(), askhava_core::api::TaskError>,
+) -> std::convert::Infallible {
+    loop {
+        tokio::time::sleep(interval).await;
+        let seeded = match worker.pool.acquire().await {
+            Ok(mut conn) => ensure(&mut conn, worker.clock.now()).await.is_ok(),
+            Err(_) => false,
+        };
+        if !seeded {
+            tracing::warn!(kind, "could not check the task schedule, will retry");
+        }
+    }
+}
+
+/// `messaging`'s daily tasks at start: the body cut, the day-31 body scan, OPS-046's
+/// deferral check (T531, D-3883), the alert push and hourly checks (T204), and the
 /// weekly opt-out rate check.
 async fn schedule_messaging(conn: &mut sqlx::PgConnection, now: jiff::Timestamp) -> io::Result<()> {
     askhava_messaging::api::schedule_cut(conn, now)
@@ -86,16 +120,13 @@ async fn schedule_messaging(conn: &mut sqlx::PgConnection, now: jiff::Timestamp)
     askhava_messaging::api::schedule_body_scan(conn, now)
         .await
         .map_err(io::Error::other)?;
-    askhava_messaging::api::schedule_send_due(conn, now)
-        .await
-        .map_err(io::Error::other)?;
     askhava_messaging::api::schedule_deferral_check(conn, now)
         .await
         .map_err(io::Error::other)?;
-    askhava_messaging::api::schedule_alert_push(conn, now)
+    askhava_messaging::api::ensure_alert_push(conn, now)
         .await
         .map_err(io::Error::other)?;
-    askhava_messaging::api::schedule_hourly_checks(conn, now)
+    askhava_messaging::api::ensure_hourly_checks(conn, now)
         .await
         .map_err(io::Error::other)?;
     askhava_messaging::api::schedule_optout_rate_check(conn, now)
@@ -110,7 +141,7 @@ async fn schedule_alert_checks(
     conn: &mut sqlx::PgConnection,
     now: jiff::Timestamp,
 ) -> io::Result<()> {
-    askhava_server::no_handler_alert::schedule(conn, now)
+    askhava_server::no_handler_alert::seed(conn, now)
         .await
         .map_err(io::Error::other)?;
     askhava_server::health_watch::schedule(conn, now)
@@ -125,17 +156,20 @@ async fn schedule_alert_checks(
 /// vault-read check and daily volume check (T525, SEC-047, OPS-052), the nightly encrypted export
 /// (T109, OPS-013), the first monthly test restore (T648, OPS-013), `businesses`' daily
 /// deliverability re-test run (T686, BIZ-042), `picks`' hourly open-cards email run (T684,
-/// CARD-022), `intake`'s daily consent
-/// sweep (T563, CON-022) and, only when `email` (the provider and vault exist), `messaging`'s
-/// queued-email drain (T470, D-3750) and the daily weekly-digest check (T524, OPS-030), each
-/// under its own dedupe key.
+/// CARD-022), consent sweep (T563, CON-022) and the enabled drains for SMS (T356)
+/// and email (T470, D-3750) plus its digest check (T524, OPS-030).
 async fn schedule_checks(
     conn: &mut sqlx::PgConnection,
     now: jiff::Timestamp,
-    email: bool,
+    (email, sms): (bool, bool),
 ) -> io::Result<()> {
+    if sms {
+        askhava_messaging::api::ensure_send_due(conn, now)
+            .await
+            .map_err(io::Error::other)?;
+    }
     if email {
-        askhava_messaging::api::schedule_email_due(conn, now)
+        askhava_messaging::api::ensure_email_due(conn, now)
             .await
             .map_err(io::Error::other)?;
         askhava_server::digest_email::schedule_digest(conn, now)
@@ -201,7 +235,7 @@ async fn schedule_licenses(
 async fn schedule_start(
     pool: &sqlx::PgPool,
     now: jiff::Timestamp,
-    (lists, email): (askhava_licensing::api::DailyListSettings, bool),
+    (lists, email, sms): (askhava_licensing::api::DailyListSettings, bool, bool),
 ) -> io::Result<()> {
     let mut conn = pool.acquire().await.map_err(io::Error::other)?;
     schedule_verify(&mut conn, now)
@@ -237,9 +271,23 @@ async fn schedule_start(
         .await
         .map_err(io::Error::other)?;
     schedule_licenses(&mut conn, now, lists).await?;
-    schedule_checks(&mut conn, now, email).await?;
+    schedule_checks(&mut conn, now, (email, sms)).await?;
     askhava_intake::api::run_golden(&mut conn, now)
         .await
         .map(|_| ())
         .map_err(io::Error::other)
+}
+
+/// L-2068: a failed seed or stalled query on one chain must not prevent
+/// another watcher from polling. Both alert handlers run even without email.
+async fn watch_alert_schedules(worker: &Worker, minute: Duration) -> std::convert::Infallible {
+    use askhava_messaging::api::{
+        ALERT_PUSH_KIND, HOURLY_CHECKS_KIND, ensure_alert_push, ensure_hourly_checks,
+    };
+    use askhava_server::no_handler_alert::{CHECK_KIND, ensure_schedule};
+    tokio::select! {
+        never = watch_schedule(worker, minute, CHECK_KIND, ensure_schedule) => never,
+        never = watch_schedule(worker, minute, ALERT_PUSH_KIND, ensure_alert_push) => never,
+        never = watch_schedule(worker, minute, HOURLY_CHECKS_KIND, ensure_hourly_checks) => never,
+    }
 }

@@ -190,18 +190,18 @@ pub trait ChatKeys: Send + Sync + 'static {
         typed: (&SecretString, &str),
         at: (ChatSettings, Timestamp),
     ) -> impl Future<Output = Result<Checked, ChatError>> + Send;
-    /// Verify and replay the raw-bounded page description (production implements this).
+    /// Verify and replay the bounded description. Production uses pooled Verify.
     fn check_replay(
         &self,
-        db: &mut PgConnection,
+        pool: &PgPool,
         key: &SecretString,
         (number, typed, _said): (&SecretString, &str, &SecretString),
         at: (ChatSettings, Timestamp),
     ) -> impl Future<Output = Result<(Checked, Vec<PageReply>), ChatError>> + Send {
         async move {
-            self.check(db, key, (number, typed), at)
-                .await
-                .map(|done| (done, Vec::new()))
+            let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+            let done = self.check(&mut db, key, (number, typed), at).await?;
+            Ok((done, Vec::new()))
         }
     }
     /// AI-003, AI-020, D-2088, D-4294: `raw` scrubbed for the session of `key`: after the code
@@ -941,9 +941,9 @@ impl<C: ChatKeys> Chat<C> {
         })
     }
 
-    /// CON-025, D-5989: refuse stale steps before a vault, Verify or intake write. The number step
-    /// gives `db` back first: its code send takes connections as it needs them, so none is held
-    /// while Verify sends (D-2349, D-3041; L-2461).
+    /// CON-025, D-5989: refuse stale steps before a vault, Verify or intake write. Both code steps
+    /// give `db` back first. Production takes connections as needed and holds none
+    /// while Verify sends or checks (D-2349, D-3041; L-2461).
     async fn dispatch(
         &self,
         mut db: PoolConnection<Postgres>,
@@ -959,7 +959,10 @@ impl<C: ChatKeys> Chat<C> {
                 drop(db);
                 self.number(turn).await
             }
-            "code" => self.code(&mut db, turn, (&form.code, &form.said), ip).await,
+            "code" => {
+                drop(db);
+                self.code(turn, (&form.code, &form.said), ip).await
+            }
             _ => self.message(&mut db, turn, id, &form.words).await,
         }
     }
@@ -1206,13 +1209,7 @@ impl<C: ChatKeys> Chat<C> {
     }
 
     /// CON-025, SEC-014, D-4044: the typed code for the number the code form posted back.
-    async fn code(
-        &self,
-        db: &mut PgConnection,
-        turn: &mut Turn,
-        (typed, said): (&str, &str),
-        ip: Option<IpAddr>,
-    ) -> Step {
+    async fn code(&self, turn: &mut Turn, (typed, said): (&str, &str), ip: Option<IpAddr>) -> Step {
         let Some(keys) = self.keys.as_ref().filter(|keys| keys.has_codes()) else {
             return Ok((Ask::Number, Some(NO_CODES)));
         };
@@ -1225,7 +1222,7 @@ impl<C: ChatKeys> Chat<C> {
         let said = replay_said(said);
         let both = (&number, typed.trim(), &said);
         match keys
-            .check_replay(db, &turn.key(), both, (settings, keys.now()))
+            .check_replay(&self.pool, &turn.key(), both, (settings, keys.now()))
             .await
         {
             Ok((checked, replies)) => {

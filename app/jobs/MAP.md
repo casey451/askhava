@@ -19,7 +19,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/payment_wait.rs`: Hands the versioned Payment pending timeout to `picks` and checks the current wait under lock.
 - `src/purge_events.rs`: The retention purge's start: each closed job's close date handed to `privacy` as `core.task` events.
 - `src/quote_token.rs`: Quote-page link tokens: issue, re-issue, revoke and resolve.
-- `src/report_facts.rs`: Each listed job's category and job types for the monthly intake accuracy report.
+- `src/report_facts.rs`: Each listed job's category, job types and recorded question set version for the monthly intake accuracy report.
 - `src/request_counts.rs`: Each trade's requests this calendar month, reported to `ops` for the coverage alert.
 - `src/rules.rs`: Pure job-lifecycle rules: which moves are allowed and when each waiting status times out.
 - `src/scorecard_inputs.rs`: The pilot scorecard's request inputs from `jobs`.

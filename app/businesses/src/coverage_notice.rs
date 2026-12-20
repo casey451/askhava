@@ -5,7 +5,7 @@
 //! transaction that logs the request as recruiting demand. [`run_coverage_notice`] handles it:
 //! it reads the payload's trade, town, request number and month count (no homeowner detail is in
 //! it), has `messaging::api::queue_coverage_email` store the email once per request and trade
-//! for the owner inbox and sends it through `messaging::api::send_email` to the address in
+//! for the owner inbox and sends it through `messaging::api::send_email_pooled` to the address in
 //! [`CoverageMailer`]. The handler lives here, beside the other recruiting rules (BIZ-048), as architecture section 12
 //! says; `businesses` may not name `intake`, so the composition registers it under
 //! `intake::api::NOT_COVERED_KIND`. A rerun stores and sends nothing more (SEC-018). Recruiting
@@ -16,11 +16,11 @@ use std::sync::Arc;
 use askhava_adapters::api::EmailAdapter;
 use askhava_core::api::{Claimed, Clock, HandlerError, Ran};
 use askhava_messaging::api::{
-    CoverageFacts, DailyLimit, EmailSent, EmailTo, MailboxKind, queue_coverage_email, send_email,
+    CoverageFacts, DailyLimit, EmailSent, EmailTo, MailboxKind, queue_coverage_email,
+    send_email_pooled,
 };
 use secrecy::{ExposeSecret, SecretString};
-use sqlx::PgPool;
-use sqlx::types::Uuid;
+use sqlx::{PgPool, types::Uuid};
 
 /// The handler error while the composition has no coverage email sender: the task fails and is
 /// tried again, so no not-covered email is lost.
@@ -134,7 +134,7 @@ pub async fn run_coverage_notice<E: EmailAdapter + Send + Sync>(
         .map_err(|_| FAILED)?;
     let keys = (&mailer.secret, &mailer.provider, mailer.limit);
     let to = EmailTo::Business(mailer.owner_inbox.expose_secret());
-    match send_email(&mut db, keys, row, to, now).await {
+    match send_email_pooled((&pool, db), keys, row, to, now).await {
         Ok(EmailSent::Sent(_) | EmailSent::AlreadySent) => Ok(Ran::Done),
         Ok(EmailSent::Waiting(until)) => Ok(Ran::WaitUntil(until)),
         Err(_) => Err(FAILED),

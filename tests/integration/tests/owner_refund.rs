@@ -228,6 +228,38 @@ async fn td_fee_14_a_replayed_owner_refund_gives_one_refund(pool: PgPool) {
     assert!(page.contains("Refunded in full.") && !page.contains(REFUND_BUTTON));
 }
 
+/// One available checkout for the gate, payments and audit, including any alert.
+async fn one_connection(pool: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(5))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("single connection")
+}
+
+/// L-0473, FEE-026: concurrent presses must complete with just one pool slot.
+/// Either press can win the claim, but only one can send or book the refund.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn concurrent_refund_presses_share_one_connection(pool: PgPool) {
+    let (pick, intent) = charged(&pool, "S").await;
+    let stripe = FakeStripe::default();
+    let mut db = pool.acquire().await.expect("db");
+    let jar = signed_in(&mut db).await;
+    let fresh = owner(&mut db, &jar, 10).await;
+    drop(db);
+    let one = one_connection(&pool).await;
+    let key = secret();
+    let press = || owner_refund(&one, (&stripe, &key), &fresh, pick, at(10));
+    let (a, b) = tokio::join!(press(), press());
+    let outcomes = [a.expect("first press"), b.expect("second press")];
+    assert!(outcomes.contains(&RefundOutcome::Refunded("re_FakeT205".to_owned())));
+    assert!(outcomes.contains(&RefundOutcome::Unchanged));
+    assert_eq!(stripe.sent.lock().expect("lock").as_slice(), [intent]);
+    assert_eq!(written(&one, pick).await, (1, 1, 0));
+    one.close().await;
+}
+
 /// Makes every owner refund audit insert fail, as a dropped connection or a full disk would.
 async fn break_refund_audit(pool: &PgPool) {
     sqlx::query(
@@ -278,7 +310,9 @@ async fn a_lost_audit_row_never_hides_a_refund_that_went_through(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let jar = signed_in(&mut db).await;
     let fresh = owner(&mut db, &jar, 10).await;
-    let pressed = owner_refund(&pool, (&stripe, &secret()), &fresh, pick, at(10)).await;
+    drop(db);
+    let one = one_connection(&pool).await;
+    let pressed = owner_refund(&one, (&stripe, &secret()), &fresh, pick, at(10)).await;
     assert_eq!(
         pressed,
         Ok(RefundOutcome::Refunded("re_FakeT205".to_owned()))
@@ -288,7 +322,8 @@ async fn a_lost_audit_row_never_hides_a_refund_that_went_through(pool: PgPool) {
         .execute(&pool)
         .await
         .expect("drop");
-    let again = owner_refund(&pool, (&stripe, &secret()), &fresh, pick, at(20)).await;
+    let again = owner_refund(&one, (&stripe, &secret()), &fresh, pick, at(20)).await;
+    one.close().await;
     assert_eq!(again, Ok(RefundOutcome::Unchanged));
     assert_eq!(written(&pool, pick).await, (1, 1, 1));
     assert_eq!(

@@ -37,7 +37,7 @@ pub enum ExpenseError {
     /// The vendor is empty, over 120 characters or holds a control character.
     #[error("the vendor is empty or too long")]
     Vendor,
-    /// The amount is not between 1 cent and $1,000,000.
+    /// The entered amount is outside 1 cent to $1,000,000, or a report exceeds signed cents.
     #[error("the amount is out of range")]
     Amount,
     /// The category is empty, over 60 characters or holds a control character.
@@ -203,22 +203,32 @@ pub(crate) fn assemble(
     ledger: MoneyView,
     expenses: Vec<Expense>,
     basis_points: u16,
-) -> OwnerMoneyView {
-    let collected = ledger.charges - ledger.refunds - ledger.credits - ledger.disputes;
+) -> Result<OwnerMoneyView, ExpenseError> {
+    let collected = i128::from(ledger.charges)
+        - i128::from(ledger.refunds)
+        - i128::from(ledger.credits)
+        - i128::from(ledger.disputes);
+    let collected = i64::try_from(collected).map_err(|_| ExpenseError::Amount)?;
     let set_aside = set_aside_cents(collected, basis_points);
-    let expenses_total = expenses.iter().map(|e| e.amount_cents).sum::<i64>();
-    OwnerMoneyView {
+    let expenses_total = expenses
+        .iter()
+        .try_fold(0_i64, |total, e| total.checked_add(e.amount_cents))
+        .ok_or(ExpenseError::Amount)?;
+    let left = (collected - set_aside)
+        .checked_sub(expenses_total)
+        .ok_or(ExpenseError::Amount)?;
+    Ok(OwnerMoneyView {
         month,
         ledger,
         collected,
         set_aside,
         expenses,
         expenses_total,
-        left: collected - set_aside - expenses_total,
-    }
+        left,
+    })
 }
 
-/// FEE-046, FEE-028: stores one expense entered at `now` and returns its ID; never a ledger row.
+/// FEE-046, FEE-028: unkeyed fixture helper. Owner forms must use [`add_owner_expense`].
 ///
 /// # Errors
 /// [`ExpenseError::Date`] for a date after `now`'s Arizona date; [`ExpenseError::Database`].
@@ -274,7 +284,7 @@ async fn expenses_in(pool: &PgPool, month: Month) -> Result<Vec<Expense>, Expens
 /// (the caller passes `Settings::sales_tax_set_aside_basis_points`, D-3844).
 ///
 /// # Errors
-/// [`ExpenseError::Month`] for a month with no Arizona window; [`ExpenseError::Database`].
+/// [`ExpenseError::Month`] for no Arizona window, [`ExpenseError::Amount`] on overflow, or [`ExpenseError::Database`].
 pub async fn owner_money_view(
     pool: &PgPool,
     month: Month,
@@ -282,9 +292,14 @@ pub async fn owner_money_view(
 ) -> Result<OwnerMoneyView, ExpenseError> {
     let ledger = money_view(pool, month.window()?)
         .await
-        .map_err(|_| ExpenseError::Database)?;
+        .map_err(|err| match err {
+            crate::models::MoneyEventError::Ledger(crate::ledger::LedgerError::Amount) => {
+                ExpenseError::Amount
+            }
+            _ => ExpenseError::Database,
+        })?;
     let expenses = expenses_in(pool, month).await?;
-    Ok(assemble(month, ledger, expenses, basis_points))
+    assemble(month, ledger, expenses, basis_points)
 }
 
 /// FEE-046: the monthly CSV ([`CSV_HEADER`]) of [`owner_money_view`].
@@ -345,4 +360,83 @@ fn dollars(cents: i64) -> String {
     let sign = if cents < 0 { "-" } else { "" };
     let a = cents.unsigned_abs();
     format!("{sign}{}.{:02}", a / 100, a % 100)
+}
+
+/// FEE-046, A11Y-031, SEC-006: insert and audit an owner's expense exactly once.
+/// Return the same ID on a matching retry, or None for different content on this form.
+/// The caller supplies the authenticated owner and the original form's submission ID.
+///
+/// # Errors
+/// [`ExpenseError::Date`] for a future purchase or [`ExpenseError::Database`] on storage failure.
+pub async fn add_owner_expense(
+    pool: &PgPool,
+    (owner, submission): (sqlx::types::Uuid, sqlx::types::Uuid),
+    expense: &NewExpense,
+    now: Timestamp,
+) -> Result<Option<i64>, ExpenseError> {
+    use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+    use sqlx::types::Uuid;
+
+    let mut tx = pool.begin().await.map_err(|_| ExpenseError::Database)?;
+    if expense.spent_on > now.to_zoned(arizona()).date() {
+        // A clock correction cannot invalidate a committed receipt.
+        let prior = matching_expense(&mut tx, (owner, submission), expense).await?;
+        return prior.map(Some).ok_or(ExpenseError::Date);
+    }
+    let inserted = sqlx::query_scalar!(
+        "INSERT INTO payments.expense
+         (owner_id, submission_id, spent_on, vendor, amount_cents, category, note, entered_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (owner_id, submission_id) DO NOTHING RETURNING id",
+        owner,
+        submission,
+        expense.spent_on.to_sqlx() as _,
+        expense.vendor,
+        expense.amount_cents,
+        expense.category,
+        expense.note,
+        now.to_sqlx() as _,
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| ExpenseError::Database)?;
+    let Some(id) = inserted else {
+        return matching_expense(&mut tx, (owner, submission), expense).await;
+    };
+    let entry = AuditEntry {
+        actor: Actor::Owner(owner),
+        action: "payments.expense_added",
+        subject_kind: "payments.expense",
+        subject_id: Uuid::from_u64_pair(0, id.unsigned_abs()),
+        change: Change::Action,
+    };
+    audit(&mut tx, &entry)
+        .await
+        .map_err(|_| ExpenseError::Database)?;
+    tx.commit().await.map_err(|_| ExpenseError::Database)?;
+    Ok(Some(id))
+}
+
+/// A new READ COMMITTED snapshot after the unique constraint wait sees the winning
+/// insert. Compare all normalized fields, excluding the time of this retry.
+async fn matching_expense(
+    tx: &mut sqlx::PgConnection,
+    (owner, submission): (sqlx::types::Uuid, sqlx::types::Uuid),
+    expense: &NewExpense,
+) -> Result<Option<i64>, ExpenseError> {
+    sqlx::query_scalar!(
+        "SELECT id FROM payments.expense
+         WHERE owner_id = $1 AND submission_id = $2 AND spent_on = $3
+           AND vendor = $4 AND amount_cents = $5 AND category = $6 AND note = $7",
+        owner,
+        submission,
+        expense.spent_on.to_sqlx() as _,
+        expense.vendor,
+        expense.amount_cents,
+        expense.category,
+        expense.note,
+    )
+    .fetch_optional(tx)
+    .await
+    .map_err(|_| ExpenseError::Database)
 }

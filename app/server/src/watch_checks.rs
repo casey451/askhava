@@ -22,6 +22,7 @@ use std::sync::Arc;
 
 use askhava_core::api::{
     Clock, Environment, HandlerError, NewTask, Registry, Settings, TaskError, enqueue,
+    has_live_task, missing_task_hour,
 };
 use jiff::Timestamp;
 use serde_json::json;
@@ -77,15 +78,39 @@ pub fn register_checks(registry: &mut Registry, volume: Option<u64>, clock: &Arc
     });
 }
 
-/// SEC-047: queues the read check of the hour just ended (the one before the hour holding `now`),
-/// due at `now`; a second call in the same hour queues nothing.
+/// SEC-047, L-1574: probe only open tasks each minute. A live chain schedules
+/// its own successor. A separate hourly check repairs older gaps behind live tasks.
+///
+/// # Errors
+/// [`TaskError::Db`] when the queue cannot be checked or repaired.
+pub async fn ensure_read_check(db: &mut PgConnection, now: Timestamp) -> Result<(), TaskError> {
+    if has_live_task(db, READ_CHECK_KIND).await? {
+        return Ok(());
+    }
+    schedule_read_check(db, now).await
+}
+
+/// SEC-047, L-1574: at startup, hourly and after schedule loss, restore one missing check.
+/// The first seed covers the last closed hour. Later seeds follow the queue's durable
+/// history, even across an older worker's restart that jumped past a failed hour.
 ///
 /// # Errors
 ///
 /// [`TaskError::Db`] when the queue cannot be reached.
 pub async fn schedule_read_check(db: &mut PgConnection, now: Timestamp) -> Result<(), TaskError> {
-    let hour = now.as_second().div_euclid(HOUR) - 1;
-    queue(db, READ_CHECK_KIND, hour, json!({ "hour": hour }), now).await
+    let last = now.as_second().div_euclid(HOUR) - 1;
+    let Some((hour, dead)) = missing_task_hour(db, READ_CHECK_KIND, last).await? else {
+        return Ok(());
+    };
+    // Reuse the normal successor key for a gap. A dead row retains its key, so
+    // concurrent repairs agree on a new key tied to that exact failed attempt.
+    let mut task = NewTask::new(READ_CHECK_KIND, json!({ "hour": hour }), now);
+    let key = format!("{READ_CHECK_KIND}.{hour}");
+    task.dedupe_key = Some(match dead {
+        Some(id) => format!("{key}.recovery.{id}"),
+        None => key,
+    });
+    enqueue(db, &task).await.map(drop)
 }
 
 /// OPS-052: queues the volume check for the UTC day holding `now`, due at `now`; a second call

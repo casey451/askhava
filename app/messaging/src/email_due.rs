@@ -2,9 +2,11 @@
 //! handler sends itself (SEC-025, OPS-038, SEC-018, PRIV-016, BIZ-019, BIZ-051, SEC-024; D-3750,
 //! D-3889, D-4196, D-4327).
 //!
+//! At startup and once a minute, configured workers call [`ensure_email_due`]
+//! independently of the task chain, so a final failed schedule can recover (L-2132).
 //! Each run, at the worker clock's now, queues its next run, then leases at most [`BATCH`] due
 //! rows, oldest first, in one committed statement (`models::lease_emails`, `FOR UPDATE SKIP
-//! LOCKED`, `status = 'sending'` and `claimed_at` set together): `queued` rows past `not_before`
+//! LOCKED`, queued with `claimed_at` until provider admission): `queued` rows past `not_before`
 //! and `sending` rows whose lease is older than [`STALE_AFTER`], never a template of
 //! [`OWN_RETRY`], and one of [`SELF_SENDING`] only once `send_email` held it (`waiting_for` set).
 //! A fresh lease is never taken again, so each row gets one provider call per lease, under its
@@ -14,19 +16,21 @@
 //! whose subject or body holds `LINK_MARK` or `CODE_MARK` is `dropped`, with one
 //! [`MARKED_ALERT`] unless it is a held sign-in link or email code (expired by now); a business
 //! row's address comes from the composition's [`BusinessAddresses`] (`Gone`: `dropped`, it holds
-//! that person's sign-in link), a homeowner's from the vault; then `send_email` with the handed
+//! that person's sign-in link), a homeowner's from the vault; then delivery via the shared
 //! provider, key and `DailyLimit` (OPS-038's bulk hold and the quota). A missing homeowner
-//! address is `dropped` (D-3889); a 400 or 422 is dropped by `send_email`; any other failure puts
+//! address is `dropped` (D-3889); a 400 or 422 is dropped on completion; any other failure puts
 //! the row back with a doubling back-off (`models::back_off_email`). A run stops leasing work after
-//! [`RUN_BUDGET`] and gives back the leases it did not reach, inside the 2-minute handler timeout.
-//! With no drain handed in, a run does nothing and queues no next run. No transaction is open
+//! [`RUN_BUDGET`] or at UTC midnight and gives back the leases it did not reach.
+//! With no drain handed in, a run does nothing and queues no next run. No checkout is held
 //! during the provider call, and no address, body or key is logged (PRIV-016).
 
 use std::future::Future;
 use std::sync::Arc;
 
 use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
+use askhava_core::api::{
+    Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue, enqueue_if_idle,
+};
 use askhava_ops::api::{NewAlert, Severity, raise_alert, raise_kind_once};
 use askhava_privacy::api::Vault;
 use jiff::{SignedDuration, Timestamp};
@@ -37,7 +41,7 @@ use sqlx::{PgConnection, PgPool};
 
 use crate::alert_emails::{ALERT_EMAIL_TEMPLATE, DAYTIME_EMAIL_TEMPLATE};
 use crate::coverage_email::COVERAGE_EMAIL_TEMPLATE;
-use crate::email::{DailyLimit, EMAIL_ROW, EmailSent, EmailTo, send_email};
+use crate::email::{DailyLimit, EMAIL_ROW, EmailPlan, EmailReply, EmailTo, next_reset};
 use crate::help_requests::HELP_EMAIL_TEMPLATE;
 use crate::mailbox_code_mail::{CODE_MARK, MAILBOX_CODE_TEMPLATE};
 use crate::models::{self, EmailError, LeasedEmail};
@@ -175,9 +179,24 @@ where
 ///
 /// The [`TaskError`] of the insert.
 pub async fn schedule_email_due(db: &mut PgConnection, run_at: Timestamp) -> Result<(), TaskError> {
+    enqueue(db, &email_task(run_at)).await.map(|_| ())
+}
+
+/// JOB-006, L-2132: start the enabled drain if its chain is missing. The worker
+/// repeats this check independently of handler retries. An occupied minute key
+/// is never reused, even for a dead letter. The next check uses a new minute.
+///
+/// # Errors
+/// [`TaskError::Db`] when the schedule cannot be checked or seeded.
+pub async fn ensure_email_due(db: &mut PgConnection, now: Timestamp) -> Result<(), TaskError> {
+    enqueue_if_idle(db, &email_task(now)).await
+}
+
+/// A startup, recovery or successor run uses the same minute key.
+fn email_task(run_at: Timestamp) -> NewTask {
     let mut task = NewTask::new(EMAIL_DUE_KIND, json!({}), run_at);
     task.dedupe_key = Some(format!("{EMAIL_DUE_KIND}:{}", run_at.as_second() / 60));
-    enqueue(db, &task).await.map(|_| ())
+    task
 }
 
 /// The [`EMAIL_DUE_KIND`] handler (SEC-018, OPS-038, PRIV-016, D-3750, D-4327): with no drain,
@@ -219,28 +238,30 @@ where
     .map_err(|_| FAILED)?;
     for (done, row) in rows.iter().enumerate() {
         let now = drain.clock.now();
-        if now.duration_since(start) > RUN_BUDGET {
+        // OPS-038, D-4327: never carry a lease across UTC midnight into a
+        // different provider day. Retain its exact start for unsure outcomes.
+        if now.duration_since(start) > RUN_BUDGET || now >= next_reset(start) {
             let left: Vec<Uuid> = rows[done..].iter().map(|r| r.id).collect();
             models::release_emails(&mut conn, &left, start)
                 .await
                 .map_err(|_| FAILED)?;
             break;
         }
-        if drain_one(&mut conn, &drain, row, now).await.is_err() {
-            tracing::warn!(email_id = %row.id, "a leased email failed; backed off");
-            let _backed = models::back_off_email(&mut conn, row.id, now).await;
-        }
+        // Return the checkout during provider I/O, then reuse the new one
+        // for the remaining batch and any unstarted leases.
+        let checkout = (&pool, conn);
+        conn = drain_one(checkout, &drain, row, (start, now)).await?;
     }
     Ok(())
 }
 
-/// One leased row (D-3750, D-3889, D-4196, D-4327): given up, expired, marked, gone, or sent.
-async fn drain_one<E, R>(
+/// One leased row (D-3750, D-3889, D-4196, D-4327): given up, expired, marked, gone or prepared.
+async fn prepare_one<E, R>(
     db: &mut PgConnection,
     drain: &EmailDrain<E, R>,
     row: &LeasedEmail,
-    now: Timestamp,
-) -> Result<(), EmailError>
+    (leased, now): (Timestamp, Timestamp),
+) -> Result<Option<EmailPlan>, EmailError>
 where
     E: EmailAdapter + Sync,
     R: BusinessAddresses + Sync,
@@ -249,75 +270,156 @@ where
         .first_unsure_at
         .is_some_and(|t| now - GIVE_UP_AFTER >= t)
     {
-        return drop_with_alert(db, row.id, GIVEN_UP_ALERT).await;
+        return drop_with_alert(db, (row.id, leased), GIVEN_UP_ALERT)
+            .await
+            .map(|()| None);
     }
     if row.first_unsure_at.is_none() && now - EXPIRE_AFTER >= row.queued_at {
-        if models::drop_email(db, row.id).await? {
-            raise_kind_once(db, EXPIRED_ALERT, Severity::High)
-                .await
-                .map_err(|_| EmailError::Database)?;
-        }
-        return Ok(());
+        expire_unsent(db, row.id, leased).await?;
+        return Ok(None);
     }
     if row.marked {
         if EXPIRED_MARKS.contains(&row.template_id.as_str()) {
-            return models::drop_email(db, row.id).await.map(drop);
+            return drop_leased(db, row.id, leased).await.map(|_| None);
         }
-        return drop_with_alert(db, row.id, MARKED_ALERT).await;
+        return drop_with_alert(db, (row.id, leased), MARKED_ALERT)
+            .await
+            .map(|()| None);
     }
-    let keys = (&drain.secret, &drain.provider, drain.limit);
-    let sent = if row.homeowner {
-        send_email(db, keys, row.id, EmailTo::Homeowner(&drain.vault), now).await
+    let address;
+    let to = if row.homeowner {
+        EmailTo::Homeowner(&drain.vault)
     } else {
         let due = DueBusiness {
             recipient: row.recipient,
             template: &row.template_id,
             subjects: &row.subject,
         };
-        let address = drain.resolver.address(db, due).await;
-        match address.map_err(|_| EmailError::Database)? {
-            DueAddress::Gone => return models::drop_email(db, row.id).await.map(drop),
-            DueAddress::To(to) => {
-                let to = EmailTo::Business(to.expose_secret());
-                send_email(db, keys, row.id, to, now).await
-            }
-        }
+        let resolved = drain.resolver.address(db, due).await;
+        let DueAddress::To(to) = resolved.map_err(|_| EmailError::Database)? else {
+            return drop_leased(db, row.id, leased).await.map(|_| None);
+        };
+        address = to;
+        EmailTo::Business(address.expose_secret())
     };
-    after_send(db, row.id, sent, now).await
+    crate::email::prepare_attempt(
+        db,
+        &drain.secret,
+        drain.limit,
+        row.id,
+        to,
+        (now, Some(leased)),
+    )
+    .await
+    .map(Some)
 }
 
-/// What a send's outcome leaves: a missing address drops the row (D-3889), a refusal was dropped
-/// by `send_email`, an unsure provider answer and an address read that failed back off (D-4327,
-/// D-7412: a failed read is not a missing address), any other failure is the caller's.
-async fn after_send(
+type Checkout = sqlx::pool::PoolConnection<sqlx::Postgres>;
+
+/// L-2134: the prepared message owns its address. Only the answer and
+/// attempt metadata survive the provider wait. No transaction spans delivery.
+async fn drain_one<E: EmailAdapter + Sync, R: BusinessAddresses + Sync>(
+    (pool, mut conn): (&PgPool, Checkout),
+    drain: &EmailDrain<E, R>,
+    row: &LeasedEmail,
+    times: (Timestamp, Timestamp),
+) -> Result<Checkout, HandlerError> {
+    let result = match prepare_one(&mut conn, drain, row, times).await {
+        Ok(Some(EmailPlan::Send(mail))) => {
+            drop(conn);
+            let reply = mail.deliver(&drain.provider).await;
+            conn = pool.acquire().await.map_err(|_| FAILED)?;
+            complete(&mut conn, row.id, times, Some(reply)).await
+        }
+        Ok(_) => return Ok(conn),
+        Err(EmailError::NoAddress) => drop_leased(&mut conn, row.id, times.0).await.map(drop),
+        Err(error) => Err(error),
+    };
+    if result.is_err() {
+        let failed = complete(&mut conn, row.id, times, None).await.is_err();
+        tracing::warn!(email_id = %row.id, backoff_failed = failed, "a leased email failed");
+    }
+    Ok(conn)
+}
+
+/// The provider or checkout wait may outlive the lease. Lock the exact
+/// lease before applying either its answer or the fallback backoff (D-4327).
+async fn complete(
     db: &mut PgConnection,
     id: Uuid,
-    sent: Result<EmailSent, EmailError>,
-    now: Timestamp,
+    (leased, now): (Timestamp, Timestamp),
+    reply: Option<EmailReply>,
 ) -> Result<(), EmailError> {
-    match sent {
-        Ok(_) | Err(EmailError::Refused) => Ok(()),
-        Err(EmailError::NoAddress) => models::drop_email(db, id).await.map(drop),
-        Err(EmailError::Provider | EmailError::AddressUnread) => {
-            models::back_off_email(db, id, now).await
-        }
-        Err(other) => Err(other),
+    use sqlx::Connection;
+    let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
+    let (status, _, matching) = models::locked_email(&mut tx, id, Some(leased)).await?;
+    if !matching || !(status == "sending" || (reply.is_none() && status == "queued")) {
+        return Ok(());
     }
+    let mut pending = None;
+    if let Some(reply) = reply {
+        match reply.record_before_alert(&mut tx, &mut pending).await {
+            Ok(_) | Err(EmailError::Refused) => {}
+            Err(EmailError::Provider) => models::back_off_email(&mut tx, id, now).await?,
+            Err(other) => return Err(other),
+        }
+    } else {
+        models::back_off_email(&mut tx, id, now).await?;
+    }
+    tx.commit().await.map_err(|_| EmailError::Database)?;
+    if let Some(alert) = pending
+        && alert.raise(db).await.is_err()
+    {
+        tracing::warn!(email_id = %id, "failed to raise email delivery alert");
+    }
+    Ok(())
+}
+
+/// Address resolution may outlive the queued lease. Only the drain that
+/// still owns it may discard the row and erase its rendered message.
+async fn drop_leased(
+    db: &mut PgConnection,
+    id: Uuid,
+    leased: Timestamp,
+) -> Result<bool, EmailError> {
+    use sqlx::Connection;
+    let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
+    let (status, _, matching) = models::locked_email(&mut tx, id, Some(leased)).await?;
+    if !matching || status != "queued" {
+        return Ok(false);
+    }
+    let dropped = models::drop_email(&mut tx, id).await?;
+    tx.commit().await.map_err(|_| EmailError::Database)?;
+    Ok(dropped)
 }
 
 /// Drops row `id` and, if this call dropped it, raises one High `kind` alert naming the row only.
 async fn drop_with_alert(
     db: &mut PgConnection,
-    id: Uuid,
+    (id, leased): (Uuid, Timestamp),
     kind: &'static str,
 ) -> Result<(), EmailError> {
-    if models::drop_email(db, id).await? {
+    if drop_leased(db, id, leased).await? {
         let alert = NewAlert {
             kind,
             severity: Severity::High,
             subject: Some((EMAIL_ROW, id)),
         };
         raise_alert(db, &alert)
+            .await
+            .map_err(|_| EmailError::Database)?;
+    }
+    Ok(())
+}
+
+/// An expired unsent email raises one alert by kind across the queue.
+async fn expire_unsent(
+    db: &mut PgConnection,
+    id: Uuid,
+    leased: Timestamp,
+) -> Result<(), EmailError> {
+    if drop_leased(db, id, leased).await? {
+        raise_kind_once(db, EXPIRED_ALERT, Severity::High)
             .await
             .map_err(|_| EmailError::Database)?;
     }

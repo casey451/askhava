@@ -827,3 +827,66 @@ async fn no_routing(pool: &PgPool) {
     );
     assert_eq!(audits(pool, "vault_read.calls.call_readback").await, before);
 }
+
+/// CALL-017, OPS-004, L-2425: filling all PINs makes both assignment paths refuse.
+/// Their outer transactions must preserve the pool alert and the retry must still fail.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn full_pool_alert_survives_release_and_retry(pool: PgPool) {
+    use askhava_calls::api::POOL_ALERT;
+    use askhava_picks::api::RELEASE_LINE_FAILED_ALERT;
+
+    let c = case(&pool).await;
+    sqlx::query(
+        "INSERT INTO calls.number_pool (job_id, homeowner_id, business_id, pool_number, shared,
+         pin, assigned_at) SELECT gen_random_uuid(), gen_random_uuid(), gen_random_uuid(),
+         '+15005550100', true, lpad(n::text, 4, '0'), now() FROM generate_series(0, 9999) AS n",
+    )
+    .execute(&pool)
+    .await
+    .expect("every PIN held");
+    let alerts = |kind: &'static str| {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM ops.alert WHERE kind = $1 AND severity = 'high'
+             AND resolved_at IS NULL",
+        )
+        .bind(kind)
+        .fetch_one(&pool)
+    };
+    assert!(matches!(show(&pool, &c).await, Released::Shown(_)));
+    assert_eq!(open_lines(&pool, c.job).await, 0);
+    assert_eq!(alerts(POOL_ALERT).await.expect("pool alert"), 1);
+    assert_eq!(
+        alerts(RELEASE_LINE_FAILED_ALERT)
+            .await
+            .expect("release alert"),
+        1
+    );
+    let retries: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM core.task WHERE kind = $1 AND payload->>'pick' = $2",
+    )
+    .bind(LINE_RETRY_KIND)
+    .bind(PICK.to_string())
+    .fetch_one(&pool)
+    .await
+    .expect("retry");
+    assert_eq!(retries, 1);
+
+    // First retry sees the open alert. After acknowledgement the next retry must
+    // independently persist a new alert, even though assignment still fails.
+    for acknowledge in [false, true] {
+        if acknowledge {
+            sqlx::query("UPDATE ops.alert SET resolved_at = now() WHERE kind = $1")
+                .bind(POOL_ALERT)
+                .execute(&pool)
+                .await
+                .expect("acknowledge");
+        }
+        assert!(
+            retry_line(pool.clone(), masked(), retry_task(), stamp())
+                .await
+                .is_err()
+        );
+        assert_eq!(alerts(POOL_ALERT).await.expect("pool alert"), 1);
+        assert_eq!(open_lines(&pool, c.job).await, 0);
+    }
+}

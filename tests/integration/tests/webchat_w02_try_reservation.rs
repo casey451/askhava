@@ -315,3 +315,64 @@ async fn w02_right_first_wrong_second(pool: PgPool) {
 async fn w02_wrong_first_right_second(pool: PgPool) {
     mixed_last_slot(pool, "000000", RIGHT).await;
 }
+
+/// L-2461: the production replay entry point with synthetic pre-code words.
+async fn page_check<C: CodeStep>(
+    pool: &PgPool,
+    code: &C,
+) -> (Checked, Vec<askhava_intake::api::PageReply>) {
+    let said = SecretString::from("my sink leaks");
+    askhava_intake::api::check_code_replay_pooled(
+        pool,
+        (&vault(), code),
+        &key(1),
+        (&SecretString::from(A), RIGHT, Some(&said)),
+        (settings(), at(3)),
+    )
+    .await
+    .expect("page check")
+}
+
+/// L-2461, SEC-055, CON-025: while the fifth check waits, its reservation is
+/// visible on the only connection. A competing check cannot use it again.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn pooled_check_releases_the_only_connection_and_replays_once(pool: PgPool) {
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_secs(2))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("single connection");
+    let mut db = pool.acquire().await.expect("fixture");
+    let other = Verify::default();
+    four(&mut db, &other).await;
+    let gate = Gate::default();
+    let first = page_check(&one, &gate);
+    tokio::pin!(first);
+    tokio::select! {
+        () = gate.entered.notified() => {},
+        _ = &mut first => panic!("did not reach Verify"),
+    }
+    let mut probe = one.acquire().await.expect("available during Verify");
+    assert_eq!(tries(&mut probe).await, 5);
+    no_effects(&mut probe).await;
+    drop(probe);
+    assert_eq!(page_check(&one, &other).await.0, Checked::TooManyTries);
+    gate.release.notify_one();
+    let (checked, replies) = first.await;
+    assert!(matches!(checked, Checked::Verified(..)));
+    assert!(!replies.is_empty());
+    let (again, replay) = page_check(&one, &other).await;
+    assert_eq!(again, checked);
+    assert!(replay.is_empty());
+    assert_eq!(gate.checks.load(Ordering::SeqCst), 1);
+    assert_eq!(other.checks.load(Ordering::SeqCst), 4);
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM intake.consent_record").await,
+        1
+    );
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM intake.conversation").await,
+        1
+    );
+}

@@ -326,3 +326,31 @@ fn td_lic_21_launch_open_flag_and_active_businesses() {
         Some(ClassMapError::LaunchOpenNotEnabled("junk_removal".into()))
     );
 }
+
+/// L-1973, LIC-035: each scope filters its own union, including inherited and refused jobs.
+#[test]
+fn td_lic_19_scope_applies_to_direct_and_transitive_includes() {
+    let rows = "  - {class: Base, job_types: {plumbing_repair: {all: true, also: [gas line work]}, pool_cleaning: {all: true}}}
+  - {class: R-1R Direct, scope: [drain], includes: [Base]}
+  - {class: Middle, includes: [Base]}
+  - {class: R-2R Indirect, scope: [drain], includes: [Middle]}
+  - {class: R-3R Gas, scope: [gas], includes: [Base]}
+  - {class: R-4R Mixed, scope: [plumbing], includes: [R-1R Direct]}
+  - {class: R-5R Empty, scope: [], includes: [Base]}
+  - {class: Unrestricted, includes: [Base]}
+scope_tags:
+  plumbing_repair: {leak repair: [plumbing], drain clearing: [plumbing, drain], gas line work: [gas]}
+";
+    let m = map(rows).expect("scoped includes");
+    for class in ["R-1R Direct", "R-2R Indirect", "R-4R Mixed"] {
+        assert_eq!(m.job_types(&[class]).len(), 1);
+        assert!(m.class_covers(class, "plumbing_repair", "drain clearing"));
+    }
+    assert_eq!(m.job_types(&["R-3R Gas"]).len(), 1);
+    assert!(m.class_covers("R-3R Gas", "plumbing_repair", "gas line work"));
+    assert!(m.job_types(&["R-5R Empty"]).is_empty());
+    for class in ["Base", "Middle", "Unrestricted"] {
+        assert_eq!(m.job_types(&[class]).len(), 4);
+        assert!(m.class_covers(class, "pool_cleaning", "weekly pool service"));
+    }
+}

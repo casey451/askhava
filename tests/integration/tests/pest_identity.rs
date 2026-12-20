@@ -290,3 +290,81 @@ async fn td_lic_22_switched_off_pest_request_closes_early_with_the_pointer(
     let off = pest_off_body(askhava_messaging::api::Language::Es, false);
     assert_eq!(off, sent, "English while Spanish conversations are off");
 }
+
+/// LIC-048, BIZ-016, L-2844: an interrupted match write cannot activate the
+/// business or enqueue a welcome on any nonmatching retry.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn nonmatching_pest_retry_leaves_a_ready_account_pending(pool: sqlx::PgPool) {
+    use askhava_licensing::api::{replace_pest_number, report_pest_license_wrong};
+
+    let mut conn = app(&pool).await;
+    let id = pest_business(&mut conn).await;
+    // The committed state between set_match and settle on a plain connection.
+    sqlx::query("UPDATE businesses.signup SET match_passed = true WHERE business_id = $1")
+        .bind(id)
+        .execute(&mut *conn)
+        .await
+        .expect("retained match");
+    let names = names();
+    let known = Known {
+        roc_license: None,
+        city_names: Some(&names),
+    };
+    import_city_list(&mut conn, date(2026, 11, 11), CITY)
+        .await
+        .expect("city list");
+    for expected in [
+        PestIdentity::NoAttestation,
+        PestIdentity::CityListPending,
+        PestIdentity::Paused,
+    ] {
+        let input = match expected {
+            PestIdentity::CityListPending => {
+                let pest = PestAttestation::new(true, "PM-4242", true, false).expect("pest");
+                record_pest_attestation(&mut conn, id, &pest, Actor::Business(id))
+                    .await
+                    .expect("attested");
+                Known::default()
+            }
+            PestIdentity::Paused => {
+                report_pest_license_wrong(&mut conn, id, now())
+                    .await
+                    .expect("paused");
+                known
+            }
+            _ => known,
+        };
+        let (identity, status) = record_pest_match(&mut conn, id, input, now())
+            .await
+            .expect("nonmatch");
+        assert_eq!(identity, expected);
+        assert_eq!(status.code(), "pending");
+        let retained: bool =
+            sqlx::query_scalar("SELECT match_passed FROM businesses.signup WHERE business_id = $1")
+                .bind(id)
+                .fetch_one(&mut *conn)
+                .await
+                .expect("signup");
+        assert!(retained);
+        assert_eq!(welcomes(&mut conn).await, 0);
+    }
+    replace_pest_number(&mut conn, id, "PM-5151", now())
+        .await
+        .expect("resolved");
+    for _ in 0..2 {
+        let (identity, status) = record_pest_match(&mut conn, id, known, now())
+            .await
+            .expect("match");
+        assert_eq!(identity, PestIdentity::Matched);
+        assert_eq!(status.code(), "active");
+        assert_eq!(welcomes(&mut conn).await, 1);
+    }
+}
+
+async fn welcomes(conn: &mut PgConnection) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind = $1")
+        .bind(askhava_businesses::api::WELCOME_KIND)
+        .fetch_one(conn)
+        .await
+        .expect("welcomes")
+}

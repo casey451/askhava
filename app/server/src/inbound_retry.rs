@@ -39,7 +39,7 @@ use askhava_privacy::api::Vault;
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 
 use crate::inbound_text::{
     Ctx, FAILED_ALERT, Fields, RETRY_KIND, Reach, Rerun, queue_held, queue_next_try, rerun,
@@ -110,18 +110,18 @@ pub async fn run_retry<R: SmsBodyRead + Sync>(
 ) -> Result<(), HandlerError> {
     let (inbox, provider) = payload(task)?;
     let mut conn = pool.acquire().await.map_err(|_| DB_FAILED)?;
-    let found = inbox_message(&mut conn, inbox)
-        .await
-        .map_err(|_| DB_FAILED)?;
-    let Some((sid, received_at)) = found else {
+    let found = inbox_message(&mut conn, inbox).await;
+    let Some((sid, received_at)) = found.map_err(|_| DB_FAILED)? else {
         return Ok(());
     };
+    // Return the checkout before reading Twilio’s copy.
+    drop(conn);
     let read = reader.fetch_message_body(&sid).await;
     let MessageBody::Body(message) = read.map_err(|_| VENDOR_FAILED)? else {
         return Ok(());
     };
     let found = (inbox, received_at, message.from.as_str());
-    let newer = newer_processed(&mut conn, reader, found).await?;
+    let (mut tx, newer) = admit(pool, reader, &keys.vault, found).await?;
     let now = keys.clock.now();
     let held = night(&message.from, now);
     let fields = Fields {
@@ -140,7 +140,6 @@ pub async fn run_retry<R: SmsBodyRead + Sync>(
         vault: &keys.vault,
         intake: keys.intake,
     };
-    let mut tx = conn.begin().await.map_err(|_| DB_FAILED)?;
     let outcome = rerun(&ctx, &mut tx, &fields, (inbox, now, reach)).await;
     let run = Run {
         inbox,
@@ -220,35 +219,62 @@ async fn mark_handled(db: &mut PgConnection, inbox: Uuid) -> Result<(), HandlerE
         .map_err(|_| DB_FAILED)
 }
 
-/// Rule (b), D-2307, D-3173: whether an inbox row newer than this one (`inbox`, received at
-/// `after`) and from the same number `from` was processed: no open T325 alert about it, or a
-/// [`HANDLED`] mark. Only processed rows are read from Twilio, and only for their `From`; past
-/// [`NEWER_LIMIT`] rows the answer is `Processed` (stale content never overrides), and a failed
-/// read is `Unread` unless a later row is hers.
-async fn newer_processed<R: SmsBodyRead + Sync>(
-    db: &mut PgConnection,
+/// D-2307, D-3173, L-0142: read the processed set under the same sender
+/// lock as live delivery. Release the transaction before looking up any From,
+/// then take the lock again and check for new rows and newly handled retries.
+/// Only the final transaction survives through rerun and its HANDLED mark.
+async fn admit<R: SmsBodyRead + Sync>(
+    pool: &PgPool,
     reader: &R,
+    vault: &Vault,
     (inbox, after, from): (Uuid, Timestamp, &str),
-) -> Result<Newer, HandlerError> {
-    let rows = inbox_after(db, after, NEWER_READ)
+) -> Result<(Transaction<'static, Postgres>, Newer), HandlerError> {
+    let mut checked = std::collections::HashSet::new();
+    let mut found = Newer::None;
+    loop {
+        let mut tx = pool.begin().await.map_err(|_| DB_FAILED)?;
+        askhava_messaging::api::lock_inbound_sender(
+            &mut tx,
+            vault,
+            askhava_messaging::api::InboundDelivery::Retry,
+            from,
+        )
         .await
         .map_err(|_| DB_FAILED)?;
-    let rows: Vec<_> = rows.into_iter().filter(|(id, _)| *id != inbox).collect();
-    if rows.len() > NEWER_LIMIT {
-        return Ok(Newer::Processed);
-    }
-    let mut found = Newer::None;
-    for (id, sid) in rows {
-        if !processed(db, id).await? {
-            continue;
+        if found == Newer::Processed {
+            return Ok((tx, found));
         }
-        match reader.fetch_message_from(&sid).await {
-            Ok(Some(newer)) if newer == from => return Ok(Newer::Processed),
-            Ok(_) => {}
-            Err(_) => found = Newer::Unread,
+        let rows = inbox_after(&mut tx, after, NEWER_READ)
+            .await
+            .map_err(|_| DB_FAILED)?;
+        if rows.len() > NEWER_LIMIT {
+            return Ok((tx, Newer::Processed));
+        }
+        let mut pending = Vec::new();
+        for (id, sid) in rows {
+            if id != inbox && !checked.contains(&id) && processed(&mut tx, id).await? {
+                pending.push((id, sid));
+            }
+        }
+        if checked.len() + pending.len() > NEWER_LIMIT {
+            return Ok((tx, Newer::Processed));
+        }
+        if pending.is_empty() {
+            return Ok((tx, found));
+        }
+        tx.rollback().await.map_err(|_| DB_FAILED)?;
+        for (id, sid) in pending {
+            checked.insert(id);
+            match reader.fetch_message_from(&sid).await {
+                Ok(Some(newer)) if newer == from => {
+                    found = Newer::Processed;
+                    break;
+                }
+                Ok(_) => {}
+                Err(_) => found = Newer::Unread,
+            }
         }
     }
-    Ok(found)
 }
 
 /// Whether inbox row `id` was processed: its T325 alert is not open, or a retry marked it

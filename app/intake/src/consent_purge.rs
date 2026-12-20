@@ -7,7 +7,8 @@
 //! is strictly older than 1,827 days on the database clock (`messaging::api::due_numbers`) and the
 //! contacts waiting in `intake.consent_phone_wait`, and for each, in one READ COMMITTED transaction
 //! ([`sweep_number`]): re-checks the suppression list under the per-number opt-out lock
-//! (`messaging::api::still_unlisted`, its very first statement), reads whether the number is still
+//! (`messaging::api::still_unlisted`, its very first statement), then locks the message log
+//! even without a listing key (busy logs wait for the next run), reads whether the number is still
 //! past the 5 years (`intake.consent_phone_due`, migration 0196), deletes its old opt-out events and
 //! consent records through the two `SECURITY DEFINER` functions and then its message log, writes one
 //! `ops` audit row of IDs only per deleted row, and, as its last write, clears the locked vault phone
@@ -31,6 +32,7 @@ use std::sync::Arc;
 use askhava_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
 use askhava_messaging::api::{
     ListingKey, delete_message_log, due_numbers, listing_key, purge_optout_events, still_unlisted,
+    try_lock_message_log,
 };
 use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use askhava_privacy::api::{PhoneClear, Vault, clear_consent_phone, phone_digests};
@@ -47,7 +49,7 @@ pub const CONSENT_SWEEP_KIND: &str = "intake.consent_sweep";
 /// The audit action of each row the sweep deletes, its subject the row's table and ID (CON-022).
 pub const CONSENT_PURGED: &str = "consent_purged";
 
-/// How many numbers of each list one run takes; the rest go the next day.
+/// Each list rotates one batch per UTC day so even a full batch of failures yields its turn.
 const BATCH: i64 = 500;
 
 const DAY: SignedDuration = SignedDuration::from_hours(24);
@@ -71,7 +73,7 @@ pub enum SweepStep {
     Cleared,
     /// Its rows past the 5 years are gone; its phone is kept (listed, no key yet, no phone, or not due).
     Kept,
-    /// Another transaction held its contact row: nothing changed, the next run tries again.
+    /// Message activity or another transaction held the contact: nothing changed, the next run tries again.
     Busy,
 }
 
@@ -119,6 +121,13 @@ pub async fn sweep_number(
             .map_err(|_| IntakeError::Database)?,
         None => false,
     };
+    // CON-022: the digest lock alone does not cover every writer or a keyless sweep.
+    if !try_lock_message_log(&mut tx, due.contact)
+        .await
+        .map_err(|_| IntakeError::Database)?
+    {
+        return Ok(SweepStep::Busy);
+    }
     let phone_due = take_phone_due(&mut tx, due.contact).await?;
     purge_rows(&mut tx, due).await?;
     let mut step = SweepStep::Kept;
@@ -212,7 +221,8 @@ async fn purge_rows(tx: &mut PgConnection, due: &DueNumber) -> Result<(), Intake
 ///
 /// # Errors
 ///
-/// [`IntakeError::Database`] or [`IntakeError::Audit`]; numbers done before it stay done.
+/// [`IntakeError::Database`] or [`IntakeError::Audit`]. A failed number stays eligible.
+/// Finish the batch before returning its first error unless the connection fails.
 pub async fn sweep_consent(
     db: &mut PgConnection,
     vault: Option<&Vault>,
@@ -222,7 +232,10 @@ pub async fn sweep_consent(
         .map_err(|_| IntakeError::Database)?;
     contacts.extend(
         sqlx::query_scalar!(
-            "SELECT contact_id FROM intake.consent_phone_wait ORDER BY contact_id LIMIT $1",
+            "SELECT contact_id FROM intake.consent_phone_wait
+             ORDER BY (row_number() OVER (ORDER BY contact_id) - 1
+                       + floor(extract(epoch FROM now()) / 86400) * $1::bigint) % count(*) OVER ()
+             LIMIT $1",
             BATCH
         )
         .fetch_all(&mut *db)
@@ -232,11 +245,32 @@ pub async fn sweep_consent(
     contacts.sort_unstable();
     contacts.dedup();
     let mut cleared = 0;
+    let mut failed = 0;
+    let mut first_error = None;
     for contact in contacts {
-        let due = due_number(db, vault, contact).await?;
-        if sweep_number(db, &due).await? == SweepStep::Cleared {
-            cleared += 1;
+        let result = match due_number(db, vault, contact).await {
+            Ok(due) => sweep_number(db, &due).await,
+            Err(error) => Err(error),
+        };
+        match result {
+            Ok(SweepStep::Cleared) => cleared += 1,
+            Ok(SweepStep::Busy | SweepStep::Kept) => {}
+            Err(error) => {
+                // Flush any rollback before reusing the connection. A broken session
+                // belongs to the worker retry, not to each remaining number.
+                db.ping().await.map_err(|_| IntakeError::Database)?;
+                failed += 1;
+                first_error.get_or_insert(error);
+            }
         }
+    }
+    if let Some(error) = first_error {
+        tracing::warn!(
+            failed,
+            cleared,
+            "consent sweep left failed numbers for retry"
+        );
+        return Err(error);
     }
     Ok(cleared)
 }

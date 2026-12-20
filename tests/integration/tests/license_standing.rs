@@ -628,3 +628,69 @@ async fn td_lic_05_a_check_recorded_during_the_run_is_heeded(pool: sqlx::PgPool)
     assert_eq!(standing(&mut db, id).await, active());
     assert!(notices(&mut db).await.is_empty(), "no warning");
 }
+
+/// Reject only the chosen businesses' audit writes on this connection.
+async fn reject_first(db: &mut PgConnection, warn: Uuid, lift: Uuid) {
+    sqlx::query("SELECT set_config('test.warn', $1, false), set_config('test.lift', $2, false)")
+        .bind(warn.to_string())
+        .bind(lift.to_string())
+        .execute(&mut *db)
+        .await
+        .expect("choose first accounts");
+    sqlx::query(
+        "ALTER TABLE ops.audit_log ADD CONSTRAINT reject_first CHECK (
+            NOT (subject_id::text = current_setting('test.warn', true)
+                 AND action = 'businesses.license_unknown_warned')
+            AND NOT (subject_id::text = current_setting('test.lift', true)
+                     AND to_status = 'active'))",
+    )
+    .execute(&mut *db)
+    .await
+    .expect("block two audits");
+}
+
+/// L-2797: reject the first warning and the first resume in UUID scan order.
+/// The other businesses still progress and a retry finishes only the failed work.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn isolated_audit_errors_do_not_skip_warnings_or_lifts(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let mut warnings = [
+        unknown(&mut db).await,
+        biz(&mut db, ("active", None), Some(CHECKED)).await,
+    ];
+    let held = ("paused", Some("license"));
+    let mut lifts = [
+        biz(&mut db, held, Some(PAUSE)).await,
+        biz(&mut db, held, Some(PAUSE)).await,
+    ];
+    warnings.sort_unstable();
+    lifts.sort_unstable();
+    reject_first(&mut db, warnings[0], lifts[0]).await;
+    assert_eq!(
+        apply_standing(&mut db, at(PAUSE), lists()).await,
+        Err(askhava_businesses::api::BusinessesError::Audit)
+    );
+    assert_eq!(standing(&mut db, warnings[0]).await, active());
+    assert_eq!(standing(&mut db, warnings[1]).await, paused("license"));
+    assert_eq!(standing(&mut db, lifts[0]).await, paused("license"));
+    assert_eq!(standing(&mut db, lifts[1]).await, active());
+    let sent = notices(&mut db).await;
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0]["business"], warnings[1].to_string());
+
+    sqlx::query("ALTER TABLE ops.audit_log DROP CONSTRAINT reject_first")
+        .execute(&mut *db)
+        .await
+        .expect("restore audits");
+    run(&mut db, at(PAUSE)).await;
+    assert_eq!(notices(&mut db).await.len(), 2);
+    for id in warnings {
+        assert_eq!(standing(&mut db, id).await, paused("license"));
+        assert_eq!(audits(&mut db, id, WARNED_ACTION).await, 1);
+        assert_eq!(audits(&mut db, id, "paused").await, 1);
+    }
+    for id in lifts {
+        assert_eq!(standing(&mut db, id).await, active());
+        assert_eq!(audits(&mut db, id, "active").await, 1);
+    }
+}

@@ -24,7 +24,8 @@ pub const PHOTO_UPLOAD_ROUTE: &str = "/h/requests/{job}/photos";
 /// The error for a file that did not decode or is too small (INT-044).
 pub const REASK_ERROR: &str = "We couldn't open that photo, or it's too small to see. Choose another photo, or skip it. No photo is fine too.";
 /// The PRIV-025 error for a HEIC file.
-pub const HEIC_ERROR: &str = "We can't open that kind of photo. Choose a JPEG or PNG photo.";
+pub const HEIC_ERROR: &str =
+    "We can't open that kind of photo. Choose a JPEG or PNG photo. WebP works too.";
 /// The error for a file over the byte limit (PRIV-025).
 pub const TOO_BIG_ERROR: &str = "That photo is too big. Choose a photo under 15 MB.";
 /// The error for a file over the pixel limits: 8,000 pixels a side, 40 megapixels (PRIV-025).

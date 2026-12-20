@@ -28,8 +28,8 @@
 //! a final no-answer ([`safety_answer`]), and [`safety_key_once`] takes its key press once.
 
 use askhava_adapters::api::{CallPlan, IdempotencyKey, PoolNumber, VoiceAdapter};
-use askhava_core::api::brand;
-use askhava_messaging::api::{RevokeChannel, suppress};
+use askhava_core::api::{Clock, brand};
+use askhava_messaging::api::{RevokeChannel, suppress_logged};
 use askhava_ops::api::{Actor, AuditEntry, Change, acknowledge_alert, audit, audit_once, audited};
 use askhava_privacy::api::{Field, Purpose, Reader, Vault, read_contact};
 use jiff::civil::Date;
@@ -81,8 +81,8 @@ pub enum VoiceError {
     /// A lookup, the list check or the audit row failed.
     #[error(transparent)]
     Calls(#[from] CallsError),
-    /// The voice provider refused or failed to place the call.
-    #[error("the voice provider could not place the call")]
+    /// The adapter did not confirm placement. The audit distinguishes the outcome.
+    #[error("the voice provider did not confirm placement")]
     Provider,
     /// The call's script could not be built, so no call was placed (D-2762).
     #[error("the call's script could not be built")]
@@ -362,37 +362,33 @@ fn precheck(switch: SafetySwitch, from_main: bool, age: SignedDuration) -> Optio
     }
 }
 
-/// The handler of [`SAFETY_CALL_KIND`] (CALL-019, CALL-022, D-491, D-1705): checks the switch, the
-/// 30 minutes and the calling number, then the suppression list (`automated_call_gate`), reads her
-/// phone under the bridge-call grant, commits the [`SAFETY_CLAIM_ACTION`] claim on the alert
-/// (`ops::api::audit_once`; a claim already there is [`SafetyOutcome::AlreadyPlaced`], so a retried
-/// or doubled task never dials twice), dials (key derived from the alert) and audits the placed
-/// call with the message, [`SAFETY_SCRIPT_VERSION`] and time, or a refused one with
-/// [`SAFETY_FAILED_ACTION`] (it is not retried: at most one call per emergency). The call runs
+/// [`SAFETY_CALL_KIND`] (CALL-019, CALL-022, D-491, D-1705): checks the switch, age, calling
+/// number and suppression, reads the phone under the bridge-call grant and claims the alert
+/// once. Rechecks age just before dialing, records an expired claim as unsent and audits a placed
+/// call with the message, [`SAFETY_SCRIPT_VERSION`] and time, or records refusal, an unsent
+/// request or an unknown result via `dial_error`. No outcome permits another dial. The call runs
 /// [`safety_twiml`] inline with machine detection, its key and status URLs on the public base
-/// ([`safety_plan`], D-2762); a script that cannot be built is logged as a refused call and is
+/// ([`safety_plan`], D-2762); a script that cannot be built is logged as unsent and is
 /// [`VoiceError::Script`].
-/// Call it outside a transaction: the vault refuses a read inside one. Each database step takes a
-/// connection from `pool` and gives it back before the provider is called, so a slow or hanging
-/// dial holds no pooled connection (D-2349, D-3041; L-1465).
+/// Call outside a transaction for the vault read. The dial holds no pooled connection
+/// while waiting on the provider (D-2349, D-3041, L-1465).
 ///
 /// # Errors
 ///
 /// [`VoiceError::Calls`] when the list or phone cannot be read or the audit row cannot be written,
-/// [`VoiceError::Provider`] when the provider refuses, [`VoiceError::Script`] as above.
+/// [`VoiceError::Provider`] for an unconfirmed placement, [`VoiceError::Script`] as above.
 pub async fn place_safety_call<V: VoiceAdapter>(
     pool: &PgPool,
     vault: &Vault,
     dialer: &SafetyDialer<'_, V>,
     call: &SafetyCall,
-    now: Timestamp,
+    clock: &dyn Clock,
 ) -> Result<SafetyOutcome, VoiceError> {
     let from_main = dialer.from.as_str() == dialer.main;
-    if let Some(stop) = precheck(
-        dialer.switch,
-        from_main,
-        now.duration_since(call.arrived_at),
-    ) {
+    let check =
+        |at: Timestamp| precheck(dialer.switch, from_main, at.duration_since(call.arrived_at));
+    let now = clock.now();
+    if let Some(stop) = check(now) {
         return Ok(stop);
     }
     let phone = match claimed_phone(pool, vault, call, now).await? {
@@ -400,20 +396,24 @@ pub async fn place_safety_call<V: VoiceAdapter>(
         Err(stop) => return Ok(stop),
     };
     let Some(plan) = safety_plan(dialer, call) else {
-        log_on(pool, SAFETY_FAILED_ACTION, call.message).await?;
+        log_on(pool, SAFETY_UNSENT_ACTION, call).await?;
         return Err(VoiceError::Script);
     };
     let alert = call.alert.to_string();
     let key = IdempotencyKey::derive(dialer.secret, SAFETY_CALL_KIND, &[&alert]);
-    let Ok(state) = dialer
+    if let Some(stop) = check(clock.now()) {
+        log_on(pool, SAFETY_UNSENT_ACTION, call).await?;
+        return Ok(stop);
+    }
+    let result = dialer
         .voice
         .open_call(&key, phone.expose_secret(), dialer.from, &plan)
-        .await
-    else {
-        log_on(pool, SAFETY_FAILED_ACTION, call.message).await?;
-        return Err(VoiceError::Provider);
+        .await;
+    let state = match result {
+        Ok(state) => state,
+        Err(error) => return dial_error(pool, call, &error).await,
     };
-    log_on(pool, SAFETY_CALL_ACTION, call.message).await?;
+    log_on(pool, SAFETY_CALL_ACTION, call).await?;
     Ok(SafetyOutcome::Placed(state.sid))
 }
 
@@ -432,16 +432,16 @@ async fn claimed_phone(
         return Ok(Err(SafetyOutcome::Refused(gate)));
     }
     let phone = phone_of(&mut db, vault, call.contact).await?;
-    if !claim(&mut db, call.alert).await? {
+    if !claim(&mut db, call, now).await? {
         return Ok(Err(SafetyOutcome::AlreadyPlaced));
     }
     Ok(Ok(phone))
 }
 
-/// [`log`] on a connection taken from `pool` for this one row.
-async fn log_on(pool: &PgPool, action: &'static str, message: Uuid) -> Result<(), VoiceError> {
+/// Store the provider outcome separately from writing its recoverable audit row.
+async fn log_on(pool: &PgPool, action: &'static str, call: &SafetyCall) -> Result<(), VoiceError> {
     let mut db = pool.acquire().await.map_err(|_| CallsError::Database)?;
-    log(&mut db, action, message, script_field()).await?;
+    placement::observe(&mut db, call, action).await?;
     Ok(())
 }
 
@@ -458,15 +458,15 @@ fn safety_plan<V>(dialer: &SafetyDialer<'_, V>, call: &SafetyCall) -> Option<Cal
 }
 
 /// The claim on `alert`, committed before dialling; false when one is already there.
-async fn claim(db: &mut PgConnection, alert: Uuid) -> Result<bool, CallsError> {
+async fn claim(db: &mut PgConnection, call: &SafetyCall, t: Timestamp) -> Result<bool, CallsError> {
     let entry = AuditEntry {
         actor: Actor::System,
         action: SAFETY_CLAIM_ACTION,
         subject_kind: "ops.alert",
-        subject_id: alert,
+        subject_id: call.alert,
         change: script_field(),
     };
-    audit_once(db, &entry).await.map_err(|_| CallsError::Ops)
+    placement::claim(db, &entry, call.message, t).await
 }
 
 /// The script version as the audit row's field (CALL-022).
@@ -511,7 +511,7 @@ async fn log(
 ///
 /// # Errors
 ///
-/// [`CallsError::Messaging`] or [`CallsError::Ops`].
+/// [`CallsError::Messaging`], [`CallsError::Database`] or [`CallsError::Ops`].
 pub async fn safety_call_key(
     db: &mut PgConnection,
     vault: &Vault,
@@ -519,24 +519,24 @@ pub async fn safety_call_key(
     digits: &str,
     now: Timestamp,
 ) -> Result<bool, CallsError> {
-    let pressed = digits.trim();
-    if pressed != "9" {
-        log(
-            db,
-            SAFETY_KEY_ACTION,
-            call.message,
-            Change::Field(key_name(pressed)),
-        )
-        .await?;
-        return Ok(false);
-    }
-    let phone = phone_of(db, vault, call.contact).await?;
-    let how = (RevokeChannel::Owner, "voice:press_9");
-    let listed = suppress(db, vault, phone.expose_secret(), how, now)
-        .await
-        .map_err(|_| CallsError::Messaging)?;
-    log(db, SAFETY_STOP_ACTION, call.message, Change::Field("key_9")).await?;
+    let key = prepare_key(db, vault, call, digits).await?;
+    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let listed = key.record(&mut tx, vault, call.message, now).await?;
+    tx.commit().await.map_err(|_| CallsError::Database)?;
     Ok(listed)
+}
+
+/// Read the vault outside the key transaction and only for an opt-out.
+async fn prepare_key(
+    db: &mut PgConnection,
+    vault: &Vault,
+    call: &SafetyCall,
+    digits: &str,
+) -> Result<PreparedKey, CallsError> {
+    match digits.trim() {
+        "9" => stop_key(db, vault, call).await,
+        other => Ok(PreparedKey::Other(key_name(other))),
+    }
 }
 
 /// The code name of a pressed key other than 9 (never the raw input, PRIV-028).
@@ -605,34 +605,34 @@ pub fn safety_answer(call_status: Option<&str>, detected: Option<&str>) -> Optio
 
 /// CALL-022, OPS-028, D-2771: one safety-call callback. A deciding one ([`safety_answer`]) runs
 /// [`safety_call_answered`] once per call: the [`SAFETY_DECIDED_ACTION`] mark on the alert and the
-/// result commit together, so the first deciding callback wins. `None` when the callback decides
-/// nothing or the call was already decided; else whether the alert was acknowledged now.
+/// result commit together. A signed progress callback can also confirm a pending placement.
+/// Returns whether the alert was acknowledged now or `None` if no new decision was made.
+///
+/// Only pass progress from a verified callback. A callback can arrive before the adapter
+/// returns or after it lost the response. A placement update never takes the decision mark.
+/// If placement logging fails, still process a human answer and report the failure so the
+/// callback can retry. The hourly recovery job also retries stored outcomes.
 ///
 /// # Errors
 ///
-/// [`CallsError::Database`] or [`CallsError::Ops`]; nothing is kept then.
+/// Placement evidence and the call result commit independently.
 pub async fn safety_call_status(
     db: &mut PgConnection,
     call: &SafetyCall,
     (call_status, detected): (Option<&str>, Option<&str>),
     now: Timestamp,
 ) -> Result<Option<bool>, CallsError> {
-    let Some(answered) = safety_answer(call_status, detected) else {
-        return Ok(None);
-    };
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
-    if !mark(&mut tx, SAFETY_DECIDED_ACTION, call.alert).await? {
-        return Ok(None);
-    }
-    let acknowledged = safety_call_answered(&mut tx, call, answered, now).await?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
-    Ok(Some(acknowledged))
+    let placement = placement::callback(db, call, call_status, detected).await;
+    let decision = safety_answer(call_status, detected);
+    let acknowledged = decide(db, call, decision, now).await?;
+    placement?;
+    Ok(acknowledged)
 }
 
-/// CALL-022, CON-035, D-2771: the safety call's key press, taken once per call: [`safety_call_key`]
-/// unless the [`SAFETY_KEY_TAKEN_ACTION`] mark is on the alert, then the mark. A failed step leaves
-/// no mark. `None` for a repeat; else whether her number was listed now. Call it outside a
-/// transaction (the vault read).
+/// CALL-022, CON-035, D-2771, L-2441: the fast check avoids a repeat vault read.
+/// After preparing the key outside the transaction, `mark` serializes callbacks
+/// and retries on the alert. Its mark, audit and any opt-out commit together.
+/// Returns `None` for a repeat, otherwise whether her number was newly listed.
 ///
 /// # Errors
 ///
@@ -651,8 +651,13 @@ pub async fn safety_key_once(
     {
         return Ok(None);
     }
-    let listed = safety_call_key(db, vault, call, digits, now).await?;
-    mark(db, SAFETY_KEY_TAKEN_ACTION, call.alert).await?;
+    let key = prepare_key(db, vault, call, digits).await?;
+    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    if !mark(&mut tx, SAFETY_KEY_TAKEN_ACTION, call.alert).await? {
+        return Ok(None);
+    }
+    let listed = key.record(&mut tx, vault, call.message, now).await?;
+    tx.commit().await.map_err(|_| CallsError::Database)?;
     Ok(Some(listed))
 }
 
@@ -662,13 +667,8 @@ async fn mark(
     action: &'static str,
     alert: Uuid,
 ) -> Result<bool, CallsError> {
-    let entry = AuditEntry {
-        actor: Actor::System,
-        action,
-        subject_kind: "ops.alert",
-        subject_id: alert,
-        change: Change::Action,
-    };
+    let subject = ("ops.alert", alert);
+    let entry = AuditEntry::system_action(action, subject);
     audit_once(db, &entry).await.map_err(|_| CallsError::Ops)
 }
 
@@ -723,6 +723,113 @@ pub fn owner_bridge_twiml(
          <Dial callerId=\"{from}\" record=\"do-not-record\"><Number>{to}</Number></Dial>\
          </Response>"
     )))
+}
+
+/// CALL-022, L-2438: a receipt means the caller asked to stop. It never
+/// claims suppression succeeded or prevents another attempt. A receipt
+/// outage must not prevent the opt-out or the durable retry. The applied
+/// audit still commits with suppression, and retries repeat this write.
+pub(crate) async fn stop_receipt(db: &mut PgConnection, call: &SafetyCall) {
+    let entry = AuditEntry {
+        actor: Actor::System,
+        action: "calls.safety_stop_requested",
+        subject_kind: "messaging.inbox",
+        subject_id: call.message,
+        change: Change::Field("key_9"),
+    };
+    let _ = audit_once(db, &entry).await;
+}
+
+/// Commit the coded request before the vault read or any suppression writes.
+async fn stop_key(
+    db: &mut PgConnection,
+    vault: &Vault,
+    call: &SafetyCall,
+) -> Result<PreparedKey, CallsError> {
+    stop_receipt(db, call).await;
+    Ok(PreparedKey::Stop(phone_of(db, vault, call.contact).await?))
+}
+
+/// Only the opt-out needs the contact number. Other keys retain a fixed field name.
+enum PreparedKey {
+    Stop(SecretString),
+    Other(&'static str),
+}
+
+impl PreparedKey {
+    /// CALL-022, CON-035: log the key and any suppression event in the caller's transaction.
+    async fn record(
+        self,
+        tx: &mut PgConnection,
+        vault: &Vault,
+        message: Uuid,
+        now: Timestamp,
+    ) -> Result<bool, CallsError> {
+        let (action, field, listed) = match self {
+            Self::Other(field) => (SAFETY_KEY_ACTION, field, false),
+            Self::Stop(phone) => {
+                let how = (RevokeChannel::Owner, "voice:press_9");
+                let (_, added) = suppress_logged(tx, vault, phone.expose_secret(), how, now)
+                    .await
+                    .map_err(|_| CallsError::Messaging)?;
+                (SAFETY_STOP_ACTION, "key_9", added)
+            }
+        };
+        log(tx, action, message, Change::Field(field)).await?;
+        Ok(listed)
+    }
+}
+
+/// CALL-022: a request known to have stopped before reaching the provider.
+const SAFETY_UNSENT_ACTION: &str = "calls.safety_call_unsent";
+/// CALL-022: a call may have been placed. Only a callback can confirm it.
+const SAFETY_UNKNOWN_ACTION: &str = "calls.safety_call_unknown";
+
+/// CALL-019, CALL-022: never infer refusal from a missing answer, a malformed
+/// success response, a timeout or a server fault. Keep the original dial claim.
+async fn dial_error(
+    pool: &PgPool,
+    call: &SafetyCall,
+    error: &askhava_adapters::api::AdapterError,
+) -> Result<SafetyOutcome, VoiceError> {
+    use askhava_adapters::api::AdapterError;
+    let action = match error {
+        AdapterError::NotSent | AdapterError::BadConfig | AdapterError::InvalidId => {
+            SAFETY_UNSENT_ACTION
+        }
+        AdapterError::Vendor {
+            status: 400..=407 | 409..=499,
+            ..
+        } => SAFETY_FAILED_ACTION,
+        AdapterError::OutcomeUnknown
+        | AdapterError::Decode
+        | AdapterError::Vendor { .. }
+        | AdapterError::ObjectExists => SAFETY_UNKNOWN_ACTION,
+    };
+    log_on(pool, action, call).await?;
+    Err(VoiceError::Provider)
+}
+
+mod placement;
+pub use placement::recover_safety_dials;
+
+/// A placement audit outage must not suppress a human answer.
+async fn decide(
+    db: &mut PgConnection,
+    call: &SafetyCall,
+    answer: Option<AnsweredBy>,
+    now: Timestamp,
+) -> Result<Option<bool>, CallsError> {
+    let Some(answered) = answer else {
+        return Ok(None);
+    };
+    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    if !mark(&mut tx, SAFETY_DECIDED_ACTION, call.alert).await? {
+        return Ok(None);
+    }
+    let acknowledged = safety_call_answered(&mut tx, call, answered, now).await?;
+    tx.commit().await.map_err(|_| CallsError::Database)?;
+    Ok(Some(acknowledged))
 }
 
 #[cfg(test)]

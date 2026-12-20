@@ -14,8 +14,8 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{Connection, PgConnection};
 
 use crate::alerts::add_push_item;
 use crate::models::OpsError;
@@ -288,6 +288,8 @@ pub async fn set_help_closed(
     request: Uuid,
     (closed, at): (bool, Timestamp),
 ) -> Result<bool, OpsError> {
+    // Keep both writes together even for the owner portal's bare connection.
+    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
     let moved = sqlx::query_scalar!(
         "UPDATE ops.help_request SET closed_at = CASE WHEN $2 THEN $3::timestamptz END \
          WHERE id = $1 AND (closed_at IS NULL) = $2 RETURNING id",
@@ -295,27 +297,27 @@ pub async fn set_help_closed(
         closed,
         at.to_sqlx() as _,
     )
-    .fetch_optional(&mut *db)
+    .fetch_optional(&mut *tx)
     .await
     .map_err(|_| OpsError::Database)?;
-    if moved.is_none() {
-        return Ok(false);
+    if moved.is_some() {
+        if closed {
+            sqlx::query!(
+                "UPDATE ops.push_item SET done_at = $3 WHERE kind = $1 AND subject_kind = $1 \
+                 AND subject_id = $2 AND done_at IS NULL",
+                HELP_PUSH_ITEM,
+                request,
+                at.to_sqlx() as _,
+            )
+            .execute(&mut *tx)
+            .await
+            .map_err(|_| OpsError::Database)?;
+        } else {
+            add_push_item(&mut tx, HELP_PUSH_ITEM, (HELP_PUSH_ITEM, request), at).await?;
+        }
     }
-    if closed {
-        sqlx::query!(
-            "UPDATE ops.push_item SET done_at = $3 WHERE kind = $1 AND subject_kind = $1 \
-             AND subject_id = $2 AND done_at IS NULL",
-            HELP_PUSH_ITEM,
-            request,
-            at.to_sqlx() as _,
-        )
-        .execute(db)
-        .await
-        .map_err(|_| OpsError::Database)?;
-    } else {
-        add_push_item(db, HELP_PUSH_ITEM, (HELP_PUSH_ITEM, request), at).await?;
-    }
-    Ok(true)
+    tx.commit().await.map_err(|_| OpsError::Database)?;
+    Ok(moved.is_some())
 }
 
 /// One help request with its messages, oldest first (D-3883).

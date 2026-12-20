@@ -74,7 +74,7 @@ impl LargestJob {
             "none" => Some(Self::NoLimit),
             "1500" => Some(Self::Cents(150_000)),
             "5000" => Some(Self::Cents(500_000)),
-            "typed" => dollars(typed)
+            "typed" => askhava_core::api::parse_dollar_cents(typed)
                 .filter(|c| (1..=LARGEST_JOB_MAX_CENTS).contains(c))
                 .map(Self::Cents),
             _ => None,
@@ -125,17 +125,17 @@ pub fn whole_dollars(cents: u64) -> String {
     }
 }
 
-/// A typed dollar amount in cents: digits with optional `$`, commas and two decimals.
-fn dollars(text: &str) -> Option<u64> {
-    let t: String = text.trim().trim_start_matches('$').replace(',', "");
-    let (whole, part) = t.split_once('.').unwrap_or((&t, "00"));
-    let ok = |s: &str, max: usize| {
-        !s.is_empty() && s.len() <= max && s.bytes().all(|b| b.is_ascii_digit())
-    };
-    if !ok(whole, 8) || !ok(part, 2) || part.len() != 2 {
-        return None;
+/// BIZ-049, L-2713: a malformed limit must never change which cards arrive.
+#[test]
+fn typed_job_limits_require_exact_money() {
+    let typed = |s| LargestJob::parse("typed", s);
+    assert_eq!(typed("$2,500.07"), Some(LargestJob::Cents(250_007)));
+    assert_eq!(typed("0.01"), Some(LargestJob::Cents(1)));
+    let maximum = LargestJob::Cents(LARGEST_JOB_MAX_CENTS);
+    assert_eq!(typed("$10,000,000.00"), Some(maximum));
+    for bad in ["1,2", "$$12", "0", "10,000,000.01", "2,500.0"] {
+        assert_eq!(typed(bad), None, "{bad}");
     }
-    Some(whole.parse::<u64>().ok()? * 100 + part.parse::<u64>().ok()?)
 }
 
 /// The two capability answers matching reads (BIZ-049, CARD-001).

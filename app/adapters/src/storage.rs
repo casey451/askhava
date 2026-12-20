@@ -37,29 +37,31 @@ pub trait StorageAdapter {
     -> impl Future<Output = Result<Vec<u8>, AdapterError>> + Send;
 }
 
-/// Deleting and listing stored objects, for the photo purge and its orphan
-/// sweep (PRIV-009, D-1803, D-1841). A separate trait so no existing
-/// [`StorageAdapter`] fake changes (D-1753). In Phase 2 only the `photos/`
-/// prefix's own key may read, list and delete; the audit-stream and export
-/// prefixes keep PRIV-029's write-only, prefix-scoped key with versioning and
-/// object lock, so nothing there is ever deleted through this trait.
+/// PRIV-009, D-1841: photo cleanup never touches PRIV-029 audit and export objects.
 pub trait StorageDelete: StorageAdapter {
-    /// Deletes object `name`; an object already absent is success, so a
-    /// repeated purge is a no-op (PRIV-009, SEC-018).
+    /// Delete once. An absent object is success (PRIV-009, SEC-018).
     fn delete_object(
         &self,
         idempotency: &IdempotencyKey,
         name: &str,
     ) -> impl Future<Output = Result<(), AdapterError>> + Send;
 
-    /// The names (`a/b/c`) of every object whose name starts with `prefix`,
-    /// sorted; temporary files of writes in progress are never listed.
+    /// Published names starting with `prefix`, sorted. Never includes staging files.
     fn list_objects(
         &self,
         prefix: &str,
     ) -> impl Future<Output = Result<Vec<String>, AdapterError>> + Send;
-}
 
+    /// Stream published photo pages and reclaim abandoned staging files through the cutoff.
+    fn sweep_photos(
+        &self,
+        _idempotency: &IdempotencyKey,
+        _cutoff: std::time::SystemTime,
+        pages: PhotoPages,
+    ) -> impl Future<Output = Result<(), AdapterError>> + Send {
+        send_pages(self.list_objects("photos/"), pages)
+    }
+}
 /// The local-directory store of the build (Phase 1 stand-in).
 #[derive(Debug, Clone)]
 pub struct LocalStorage {
@@ -68,7 +70,6 @@ pub struct LocalStorage {
 
 impl LocalStorage {
     /// A store under the `file://` directory `base_url`.
-    ///
     /// # Errors
     ///
     /// [`AdapterError::BadConfig`] unless `base_url` is a `file://` directory URL.
@@ -94,9 +95,7 @@ impl LocalStorage {
     }
 }
 
-/// One step of a write attempt, reported to the observer of
-/// [`write_once_observed`] so the competing-writer tests can stop each attempt
-/// between steps (TD-SEC-39).
+/// Steps where competing-writer tests can pause [`write_once_observed`] (TD-SEC-39).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Step {
     /// The attempt's own temporary file was created exclusively.
@@ -110,8 +109,8 @@ pub(crate) enum Step {
 }
 
 /// Write-once publication of `bytes` at `path` (SEC-018, D-728, D-1841).
-fn write_once(path: &Path, bytes: &[u8]) -> Result<(), AdapterError> {
-    write_once_observed(path, bytes, &mut |_, _| {})
+fn write_once(path: &Path, bytes: &[u8], photo: bool) -> Result<(), AdapterError> {
+    write_once_observed(path, bytes, photo, &mut |_, _| {})
 }
 
 /// Each attempt creates its own temporary file `.<name>.<random>.part`
@@ -124,11 +123,11 @@ fn write_once(path: &Path, bytes: &[u8]) -> Result<(), AdapterError> {
 /// [`AdapterError::ObjectExists`]. The attempt removes only its own temporary
 /// file, and after a new link it syncs the parent directory so the name
 /// survives a crash; a failure after the link is `OutcomeUnknown`, since the
-/// object is published and a retry compares (SEC-018, D-728, D-1841). `observe` sees each [`Step`]
-/// with the temporary path.
+/// object is published and a retry compares (SEC-018, D-728, D-1841).
 pub(crate) fn write_once_observed(
     path: &Path,
     bytes: &[u8],
+    photo: bool,
     observe: &mut dyn FnMut(Step, &Path),
 ) -> Result<(), AdapterError> {
     if path.exists() {
@@ -137,6 +136,7 @@ pub(crate) fn write_once_observed(
     let parent = path.parent().ok_or(AdapterError::InvalidId)?;
     std::fs::create_dir_all(parent).map_err(|_| AdapterError::NotSent)?;
     let (temporary, file) = create_temporary(path)?;
+    let _guard = photo.then(|| protect_photo(&temporary)).transpose()?;
     observe(Step::Created, &temporary);
     let written = fill(file, bytes);
     observe(Step::Written, &temporary);
@@ -229,7 +229,8 @@ impl StorageAdapter for LocalStorage {
         bytes: Vec<u8>,
     ) -> Result<(), AdapterError> {
         let path = self.path(name)?;
-        let written = tokio::task::spawn_blocking(move || write_once(&path, &bytes)).await;
+        let photo = name.starts_with("photos/");
+        let written = tokio::task::spawn_blocking(move || write_once(&path, &bytes, photo)).await;
         written.map_err(|_| AdapterError::OutcomeUnknown)?
     }
 
@@ -275,18 +276,47 @@ impl StorageDelete for LocalStorage {
     async fn list_objects(&self, prefix: &str) -> Result<Vec<String>, AdapterError> {
         let (start, folders) = self.prefix_start(prefix)?;
         let prefix = prefix.to_owned();
-        let listed = tokio::task::spawn_blocking(move || {
-            let mut names = Vec::new();
-            list_under(&start, &folders, &mut names).map(|()| names)
-        })
-        .await;
+        let listed =
+            tokio::task::spawn_blocking(move || matching_names(&start, &folders, &prefix)).await;
         let mut names = listed
             .map_err(|_| AdapterError::OutcomeUnknown)?
             .map_err(|_| AdapterError::NotSent)?;
-        names.retain(|name| name.starts_with(&prefix));
         names.sort();
         Ok(names)
     }
+
+    /// SEC-018: removal is keyed locally by the locked staging file. A retry skips
+    /// missing files and must still publish the remaining names for reconciliation.
+    async fn sweep_photos(
+        &self,
+        _idempotency: &IdempotencyKey,
+        cutoff: std::time::SystemTime,
+        pages: PhotoPages,
+    ) -> Result<(), AdapterError> {
+        let (start, folders) = self.prefix_start("photos/")?;
+        tokio::task::spawn_blocking(move || publish_sweep(&start, &folders, cutoff, pages))
+            .await
+            .map_err(|_| AdapterError::OutcomeUnknown)?
+            .map_err(|_| AdapterError::NotSent)
+    }
+}
+
+/// Maximum number of published names per photo sweep page (PRIV-009).
+pub const PHOTO_PAGE_SIZE: usize = 256;
+type PhotoPages = tokio::sync::mpsc::Sender<Vec<String>>;
+
+/// Compatibility for small stores that only implement the sorted listing API.
+/// Production stores stream directly from their own underlying listing.
+async fn send_pages(
+    list: impl Future<Output = Result<Vec<String>, AdapterError>>,
+    pages: PhotoPages,
+) -> Result<(), AdapterError> {
+    let mut names = list.await?.into_iter();
+    while !names.as_slice().is_empty() {
+        let page = names.by_ref().take(PHOTO_PAGE_SIZE).collect();
+        pages.send(page).await.map_err(|_| AdapterError::NotSent)?;
+    }
+    Ok(())
 }
 
 impl LocalStorage {
@@ -305,10 +335,67 @@ impl LocalStorage {
     }
 }
 
-/// Adds to `names` every object file under `directory`, named `<folders><part>/…`;
-/// an absent directory holds nothing, and dot-led entries (temporary files)
-/// and symbolic links are skipped.
-fn list_under(directory: &Path, folders: &str, names: &mut Vec<String>) -> std::io::Result<()> {
+/// Collect prefix matches on the blocking worker.
+fn matching_names(start: &Path, folders: &str, prefix: &str) -> std::io::Result<Vec<String>> {
+    let mut names = Vec::new();
+    let mut collect = |name: String| {
+        if name.starts_with(prefix) {
+            names.push(name);
+        }
+        Ok(())
+    };
+    list_under(start, folders, &mut collect, None).map(|()| names)
+}
+
+/// Publish each full page and any final partial page on the blocking worker.
+fn publish_sweep(
+    start: &Path,
+    folders: &str,
+    cutoff: std::time::SystemTime,
+    pages: PhotoPages,
+) -> std::io::Result<()> {
+    let mut page = Vec::with_capacity(PHOTO_PAGE_SIZE);
+    let flush = |page: &mut Vec<String>| {
+        pages
+            .blocking_send(std::mem::take(page))
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::BrokenPipe))
+    };
+    let mut publish = |name| {
+        page.push(name);
+        if page.len() == PHOTO_PAGE_SIZE {
+            flush(&mut page)?;
+        }
+        Ok(())
+    };
+    list_under(start, folders, &mut publish, Some(cutoff))?;
+    if !page.is_empty() {
+        flush(&mut page)?;
+    }
+    Ok::<_, std::io::Error>(())
+}
+
+/// Concurrent staging cleanup may already have removed this entry.
+fn discard_if_present(
+    entry: &std::fs::DirEntry,
+    before: std::time::SystemTime,
+) -> std::io::Result<()> {
+    match discard_unused(entry, before) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        other => other,
+    }
+}
+
+/// Visits each object file under `directory`, named `<folders><part>/…`;
+/// during the photo sweep also reclaim old unused staging files. Do not follow links.
+fn list_under(
+    directory: &Path,
+    folders: &str,
+    visit: &mut dyn FnMut(String) -> std::io::Result<()>,
+    cutoff: Option<std::time::SystemTime>,
+) -> std::io::Result<()> {
+    if cutoff.is_some() && directory.is_symlink() {
+        return Ok(());
+    }
     let entries = match std::fs::read_dir(directory) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         other => other?,
@@ -319,15 +406,59 @@ fn list_under(directory: &Path, folders: &str, names: &mut Vec<String>) -> std::
             continue;
         };
         if !is_safe_name(&part) {
+            if let Some(before) = cutoff
+                && is_staging_name(&part)
+            {
+                discard_if_present(&entry, before)?;
+            }
             continue;
         }
         let kind = entry.file_type()?;
         let name = format!("{folders}{part}");
         if kind.is_dir() {
-            list_under(&entry.path(), &format!("{name}/"), names)?;
+            list_under(&entry.path(), &format!("{name}/"), visit, cutoff)?;
         } else if kind.is_file() {
-            names.push(name);
+            visit(name)?;
         }
     }
     Ok(())
+}
+
+/// L-2547: a separate read handle holds the lock until the temporary name is removed.
+/// The writer still syncs and closes before the hard link. A crash releases the lock.
+fn protect_photo(path: &Path) -> Result<File, AdapterError> {
+    let guard = File::open(path).and_then(|f| f.lock_shared().map(|()| f));
+    guard.map_err(|_| {
+        let _ = std::fs::remove_file(path);
+        AdapterError::NotSent
+    })
+}
+
+/// Match only the exact format created by `create_temporary`.
+fn is_staging_name(part: &str) -> bool {
+    let Some(stem) = part.strip_prefix('.').and_then(|s| s.strip_suffix(".part")) else {
+        return false;
+    };
+    let Some((name, suffix)) = stem.rsplit_once('.') else {
+        return false;
+    };
+    is_storable_part(name)
+        && suffix.len() == 32
+        && suffix
+            .bytes()
+            .all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// A concurrent writer or sweep keeps its file. A link already published under
+/// the object name survives the unlink and follows the normal orphan policy.
+fn discard_unused(entry: &std::fs::DirEntry, cutoff: std::time::SystemTime) -> std::io::Result<()> {
+    if !entry.file_type()?.is_file() || entry.metadata()?.modified()? > cutoff {
+        return Ok(());
+    }
+    let file = File::open(entry.path())?;
+    match file.try_lock() {
+        Ok(()) if file.metadata()?.modified()? <= cutoff => std::fs::remove_file(entry.path()),
+        Ok(()) | Err(std::fs::TryLockError::WouldBlock) => Ok(()),
+        Err(std::fs::TryLockError::Error(error)) => Err(error),
+    }
 }

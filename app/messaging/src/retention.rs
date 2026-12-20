@@ -13,14 +13,14 @@
 //! opt-out keeps how it was detected and its inbox row in `messaging.optout_event`, which nothing
 //! here touches (CON-036). [`CUT_KIND`] is the daily task that runs the cut.
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
+use askhava_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue, sha256_hex};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-use crate::models::OutboxError;
+use crate::models::{CONSENT_TEMPLATES, OutboxError};
 use crate::rules::HELP_TEMPLATE;
 use crate::service;
 use crate::status::DeliveryStatus;
@@ -112,6 +112,35 @@ fn fits_template(template: &str, body: &str) -> bool {
         rest = &rest[at + part.len()..];
     }
     rest.ends_with(last)
+}
+
+/// CON-005, TXT-011: read the language and SHA256 of the actual consent text in the
+/// enqueue transaction. A repeated enqueue returns the original row, whose wording can
+/// differ from the proposed text. No body leaves messaging or survives its normal cut.
+///
+/// # Errors
+/// [`OutboxError::NotFound`] for a missing consent row or body, [`OutboxError::Template`]
+/// for an unknown language, or [`OutboxError::Database`] on a failed read.
+pub async fn queued_consent_digest(
+    db: &mut PgConnection,
+    id: Uuid,
+) -> Result<(Language, String), OutboxError> {
+    let row = sqlx::query!(
+        "SELECT language, body FROM messaging.outbox WHERE id = $1 AND template_id = ANY($2::text[])",
+        id,
+        &CONSENT_TEMPLATES as &[&str]
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| OutboxError::Database)?
+    .ok_or(OutboxError::NotFound)?;
+    let language = match row.language.as_deref() {
+        Some("en") => Language::En,
+        Some("es") => Language::Es,
+        _ => return Err(OutboxError::Template),
+    };
+    let body = row.body.ok_or(OutboxError::NotFound)?;
+    Ok((language, sha256_hex(&body)))
 }
 
 /// Cuts the body of every text still unsent [`BODY_KEPT_FOR`] after it was queued, as of `now`,

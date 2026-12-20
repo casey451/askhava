@@ -92,8 +92,8 @@ pub enum Reply {
     /// on [`Taken::Again`].
     NameAddress(Taken, Handled),
     /// A CLOSE text, a cancel-intent message or a "Close which?" answer in an open request:
-    /// `answer_close` closed these jobs or asked "Close which?" (JOB-019 to JOB-022, D-4051),
-    /// with the text it queued.
+    /// `answer_close` handled a close command or asked "Close which?" (JOB-019 to JOB-022,
+    /// D-4051). A command whose selected jobs already ended queues no confirmation.
     Closed(Closing, Option<Queued>),
     /// A clear text in an open request stating an age under 18 (INT-038, D-4142): the request
     /// closed with this INT-038 text, or with none when the consent guard refused it (D-5982),
@@ -413,8 +413,8 @@ pub fn hides_as_address(raw: &str, scrubbed: &str) -> bool {
 }
 
 /// A clear text about closing goes to `answer_close` inside the reply's transaction (JOB-019 to
-/// JOB-023, INT-002, D-4051, D-4064). `Closing::Closed` and `Closing::Which` end the reply (the
-/// first item); on `Closing::Explained` its JOB-023 line (the second item) joins the reply's texts
+/// JOB-023, INT-002, D-4051, D-4064). A close command ends the reply even if all selected
+/// jobs just ended. On `Closing::Explained` its JOB-023 line (the second item) joins the reply's texts
 /// and the text goes on. A text with a 911-list match never goes there: `shows_intent` reads
 /// "never mind, I smell gas" as intent, and `receive_text` holds the only 911 screen.
 async fn by_text(
@@ -427,7 +427,9 @@ async fn by_text(
     }
     let (closing, text) = answer_close(tx, secret, msg).await?;
     Ok(match closing {
-        Closing::Closed(_) | Closing::Which(_) => (Some(Reply::Closed(closing, text)), None),
+        Closing::Closed(_) | Closing::AlreadyFinal | Closing::Which(_) => {
+            (Some(Reply::Closed(closing, text)), None)
+        }
         Closing::Explained(_) | Closing::Nothing => (None, text),
     })
 }

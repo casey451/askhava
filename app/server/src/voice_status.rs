@@ -9,9 +9,9 @@
 //! - [`STATUS_PATH`]: every status and answering-machine-detection callback. A safety call's
 //!   query is `calls::api::SafetyCall::query`; `calls::api::safety_call_status` decides the call
 //!   once, by the detection result or a final no-answer, and acknowledges Casey's alert when a
-//!   person answered; every other callback (`initiated`, `ringing`, `answered`, a `completed`
-//!   after a decision) changes nothing. An owner-bridge callback (`bridge=<alert>`) changes
-//!   nothing. A failed step keeps nothing and is 500, so a repeat can still decide; else 200.
+//!   person answered. Even nondeciding progress can confirm placement. Evidence, placement
+//!   audit and answer commit independently. A failed step returns 500 and retries are safe.
+//!   Owner-bridge callbacks (`bridge=<alert>`) change nothing. Success returns 200.
 //! - [`KEY_PATH`]: the safety call's `Gather` action. `calls::api::safety_key_once` takes the key
 //!   once per call ("9" lists her number, CON-035) and the answer is hang-up TwiML. When that step
 //!   fails, `calls::api::queue_safety_key_retry` queues it (still hang-up TwiML). Twilio retries no
@@ -20,7 +20,8 @@
 //!   a short `<Pause>` and a POST `<Redirect>` back here carrying `Digits` and `attempt` in the
 //!   query (the redirect posts no `Digits` field); both are stripped before
 //!   `SafetyCall::from_query`. After [`KEY_ATTEMPTS`] redirects it says [`STOP_LINE`], hangs up and
-//!   raises `calls::api::SAFETY_KEY_LOST_ALERT` if it can (D-4051, D-4088).
+//!   raises `calls::api::SAFETY_KEY_LOST_ALERT` if it can (D-4051, D-4088). Only single
+//!   keypad keys can be retried. Other failed input goes straight to the spoken fallback.
 //!
 //! No phone, key or body is logged; a failure logs the error variant only (PRIV-016).
 
@@ -99,10 +100,13 @@ async fn key(State(h): State<Arc<Webhooks>>, uri: Uri, head: HeaderMap, body: By
     let (Some(call), Some(digits)) = (call, digits) else {
         return twiml(hangup_twiml());
     };
-    if take_key(&h, &call, digits).await || !digits.bytes().all(|b| b.is_ascii_digit()) {
+    let digits = digits.trim();
+    if take_key(&h, &call, digits).await {
         return twiml(hangup_twiml());
     }
-    if attempt < KEY_ATTEMPTS {
+    if attempt < KEY_ATTEMPTS
+        && let Some(digits) = encoded_key(digits)
+    {
         let next = attempt + 1;
         let query = query.replace('&', "&amp;");
         let url = format!(
@@ -136,12 +140,26 @@ async fn take_key(h: &Webhooks, call: &SafetyCall, digits: &str) -> bool {
         return true;
     };
     tracing::error!(error = ?e, "twilio safety key step failed");
+    if encoded_key(digits).is_none() {
+        return false;
+    }
     match queue_safety_key_retry(&mut db, call, digits, now).await {
         Ok(()) => true,
         Err(e) => {
             tracing::error!(error = ?e, "twilio safety key queue failed");
             false
         }
+    }
+}
+
+/// CALL-022, PRIV-016: carry only a single keypad key, never an arbitrary field.
+/// Encode both symbols so the hash cannot start a URL fragment.
+fn encoded_key(digits: &str) -> Option<&str> {
+    match digits.as_bytes() {
+        [b'0'..=b'9'] => Some(digits),
+        [b'*'] => Some("%2A"),
+        [b'#'] => Some("%23"),
+        _ => None,
     }
 }
 
@@ -153,7 +171,11 @@ fn key_query(query: &str) -> (String, u32, Option<&str>) {
         if let Some(n) = part.strip_prefix("attempt=") {
             attempt = n.parse().unwrap_or(KEY_ATTEMPTS);
         } else if let Some(d) = part.strip_prefix("Digits=") {
-            digits = Some(d);
+            digits = Some(match d {
+                "%2A" | "%2a" => "*",
+                "%23" => "#",
+                _ => d,
+            });
         } else {
             kept.push(part);
         }

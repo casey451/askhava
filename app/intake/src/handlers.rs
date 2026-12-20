@@ -56,7 +56,9 @@ use askhava_picks::api::{record_terms_line, template_version, terms_line};
 use askhava_privacy::api::{
     CommonWords, InboundEmail, Known, NameMemory, ScrubbedText, Standing, keep_problem_words, scrub,
 };
-use askhava_quotes::api::{Reader, final_gate, list_texts, shown_quotes, which_job_text};
+use askhava_quotes::api::{
+    Reader, final_gate, help_quote_summary, list_texts, shown_quotes, which_job_text,
+};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::{Value, json};
@@ -142,7 +144,7 @@ pub fn texting_window(at: Timestamp) -> Timestamp {
         .map_or(at, |z| z.timestamp())
 }
 
-/// Queues job `job`'s reminder and close, counted from its current `timer_from`, if it is still in
+/// Atomically queues the reminder and close from `job`'s current `timer_from` if it is still in
 /// Intake (INT-019). Safe to run twice: the dedupe key names job, step, start and run time.
 pub(crate) async fn schedule_no_reply(
     db: &mut PgConnection,
@@ -152,24 +154,24 @@ pub(crate) async fn schedule_no_reply(
     if row.status.code() != "intake" {
         return Ok(());
     }
-    let remind = Wait {
+    let mut wait = Wait {
         job,
         conversation,
         step: NoReply::Remind,
         from: row.timer_from,
     };
-    queue_step(db, &remind, texting_window(row.timer_from + REMIND_AFTER)).await?;
-    let close = Wait {
-        step: NoReply::Close,
-        ..remind
-    };
-    queue_step(db, &close, row.timer_from + CLOSE_AFTER).await
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let reminder = texting_window(row.timer_from + REMIND_AFTER);
+    queue_step(&mut tx, &wait, reminder).await?;
+    wait.step = NoReply::Close;
+    queue_step(&mut tx, &wait, row.timer_from + CLOSE_AFTER).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)
 }
 
 /// Restarts job `job`'s Intake wait at the homeowner's reply `at` and queues its new pair
 /// (INT-019, D-807); a job no longer in Intake is left alone.
 pub(crate) async fn restart_no_reply(
-    db: &mut PgConnection,
+    db: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     (job, conversation): (Uuid, Uuid),
     at: Timestamp,
 ) -> Result<(), IntakeError> {
@@ -861,12 +863,16 @@ pub(crate) async fn job_fields(
     };
     let mut fields = charge_job(db, job).await?;
     fields.urgent = fields.urgent || request_urgent(db, row.conversation_id).await?;
-    let reader = Reader {
-        wanted: Language::En,
-        spanish_on: false,
-    };
-    let list = list_texts(db, (job, &fields.number.to_string()), reader, &[]).await;
-    fields.list_line = list.ok().and_then(|lines| lines.into_iter().next());
+    // OPS-036: an optional quote read must not abort the inbound HELP transaction.
+    // Roll back just this savepoint on failure so the owner still gets the notice.
+    let mut read = db.begin().await.map_err(|_| IntakeError::Database)?;
+    match help_quote_summary(&mut read, job).await {
+        Ok(summary) => {
+            read.commit().await.map_err(|_| IntakeError::Database)?;
+            fields.list_line = Some(summary);
+        }
+        Err(_) => read.rollback().await.map_err(|_| IntakeError::Database)?,
+    }
     (fields.trade, fields.town) = (Some(row.trade), row.town);
     Ok(Some(fields))
 }
@@ -921,10 +927,7 @@ async fn open_help(
     else {
         return Ok(opened);
     };
-    let last = match help.asker {
-        Asker::Homeowner(id) | Asker::Business(id) => last_text(db, id).await,
-        Asker::Email => Ok(None),
-    };
+    let last = last_text(db, help.asker).await;
     let f = help.fields;
     let notice = HelpNotice {
         request,

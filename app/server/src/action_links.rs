@@ -11,8 +11,9 @@
 //! person is the one not-found answer (SEC-025, D-3614).
 //!
 //! The Quote form's `POST` acts by the link alone (D-3675): after `refuse_cross_site` (a layer) and the CSRF
-//! check (`CsrfForm`, a refusal is a `csrf_rejected` security event), it uses the link in one
-//! transaction, calls `admit_quote` first (D-2206), reads the rules (`quote_rules`), the sent
+//! check (`CsrfForm`, a refusal is a `csrf_rejected` security event), it reads the link's target,
+//! releases the connection and calls `admit_quote` (D-2206). In one transaction it then checks
+//! and uses the link afresh, reads the rules (`quote_rules`), the sent
 //! card (`sent_card`, D-3189) and the job page, parses the price, facts and note, warns once
 //! above the business's largest job (`largest_job_warning`, D-2710), checks the quote with
 //! `parse_quote` and stores it with `submit_quote_with_facts`; any problem rolls back and shows
@@ -98,8 +99,8 @@ use askhava_portals::api::{
     action_page, admit_quote, ask_about_charge, away_hours, away_page, business_principal,
     busy_days, busy_until_line, charge_answer, charge_reply_line, csrf_token, ensure_pre_session,
     fee_lines, job_details_page_choice, largest_job_warning, not_a_fit_action, open_action_link,
-    parse_facts, prefill, quote_form_page_with_answers, refuse_cross_site, require_step_up,
-    security_event_client, session_may, use_action_link,
+    parse_facts, prefill, quote_form_page_with_answers, quote_link_target, refuse_cross_site,
+    require_step_up, security_event_client, session_may, use_action_link,
 };
 use askhava_portals::api::{
     CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeStep, CodeTo, ConfirmCodeProof, ConfirmCodes,
@@ -1451,13 +1452,32 @@ async fn send_quote(
     posted: &Posted,
     csrf: &str,
 ) -> Result<Sent, Stop> {
-    let now = links.clock.now();
-    let mut tx = links.pool.begin().await.map_err(failed)?;
-    let grant = use_action_link(&mut tx, (ActionKind::Quote, job), token, None, now).await;
-    let business = grant.map_err(link_stop)?.business();
+    // Admission commits independently of form errors and needs the lookup connection back.
+    let target = {
+        let mut db = links.pool.acquire().await.map_err(failed)?;
+        quote_link_target(&mut db, job, token, links.clock.now())
+            .await
+            .map_err(link_stop)?
+    };
+    let business = target.business;
     let admitted = admit_quote(&links.pool, (business, Some(ip)), links.clock.real_now()).await;
     if !matches!(admitted, Ok(Admission::Admitted)) {
         return Ok(Sent::TryLater);
+    }
+    let mut tx = links.pool.begin().await.map_err(failed)?;
+    // BIZ-051: departure locks the business before ending action links.
+    if !askhava_businesses::api::lock_business_not_left(&mut tx, business)
+        .await
+        .map_err(failed)?
+    {
+        return Err(Stop::NotFound);
+    }
+    let now = links.clock.now();
+    let grant = use_action_link(&mut tx, (ActionKind::Quote, job), token, None, now)
+        .await
+        .map_err(link_stop)?;
+    if grant.business() != business || grant.member() != target.member {
+        return Err(Stop::NotFound);
     }
     let link = JobLink { job, business };
     let form = read_form(&mut tx, link, posted.certified == "yes").await?;

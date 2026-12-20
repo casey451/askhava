@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT old_text_key AS \"p!\", old_mail_key AS \"e!\", old_letter_key AS \"a!\",\n           waiting_on_record_since AS \"since!: jiff_sqlx::Timestamp\"\n           FROM businesses.signup WHERE business_id = $1\n             AND waiting_on_record_since IS NOT NULL AND NOT code_done",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "p!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "businesses.signup",
+            "name": "old_text_key"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "e!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "businesses.signup",
+            "name": "old_mail_key"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "a!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "businesses.signup",
+            "name": "old_letter_key"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "since!: jiff_sqlx::Timestamp",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "businesses.signup",
+            "name": "waiting_on_record_since"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "d16d321ae2a564e60c70b41e776c70ccbc70cf6cf8688bec092b0843423c6bcf"
+}

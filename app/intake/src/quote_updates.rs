@@ -141,7 +141,7 @@ pub async fn quote_update_step(
         Notice::Update { quoted } => update(&mut tx, keys, (&her, job), quoted, (now, way)).await?,
         Notice::First if untold_first(&mut tx, &her, job).await? => {
             drop(tx);
-            return first_now(db, keys, (job, retry), now).await;
+            return first_now(db, keys, (&her, job), (now, retry)).await;
         }
         Notice::First if !retry => {
             let opens = match way {
@@ -169,37 +169,37 @@ async fn untold_first(
         .map_err(|_| IntakeError::Outbox)
 }
 
-/// TXT-016, TXT-017, D-4419, D-5639, D-5640: the first quote was never told (its email bounced or
-/// was dropped), so the first-quote text is queued now through `job_texts`' gates, or held to the
-/// window; the text carries no count, so unless this is the retry, a queued or held text also
-/// queues the event's one retry as [`first_held`] does (two or more shown quotes,
-/// [`RETRY_MINUTES`] after now or the window's opening).
+/// TXT-016, TXT-017, D-4419, D-5639, D-5640: gate the bounced email's text outside
+/// the transaction, then recheck and queue it with the one count retry under lock.
 async fn first_now(
     db: &mut PgConnection,
     keys: &JobTextKeys,
-    (job, retry): (Uuid, bool),
-    now: Timestamp,
+    (her, job): (&JobHomeowner, Uuid),
+    (now, retry): (Timestamp, bool),
 ) -> Result<QuoteUpdateStep, IntakeError> {
-    let (step, opens) = match first_quote_now(db, keys, job, now).await? {
+    let to = (her.conversation, her.contact);
+    let opens = match crate::job_texts::text_gate(db, keys, to, now).await? {
+        Ok(opens) => opens,
+        Err(skip) => return Ok(QuoteUpdateStep::Skipped(skip)),
+    };
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    if let Some(stop) = fallback_stop(&mut tx, her, job, now).await? {
+        return Ok(stop);
+    }
+    let (step, opens) = match first_quote_now(&mut tx, keys, job, (her, now, opens)).await? {
         JobTextStep::Queued(queued) => (QuoteUpdateStep::Queued(queued), now),
         JobTextStep::Held(until) => (QuoteUpdateStep::Held(until), until),
         JobTextStep::Skipped(JobTextSkip::AlreadyQueued) => return Ok(QuoteUpdateStep::Nothing),
         JobTextStep::Skipped(skip) => return Ok(QuoteUpdateStep::Skipped(skip)),
     };
     if !retry {
-        let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-        if matches!(
-            first_held(&mut tx, job, opens).await?,
-            QuoteUpdateStep::Held(_)
-        ) {
-            tx.commit().await.map_err(|_| IntakeError::Database)?;
-        }
+        first_held(&mut tx, job, opens).await?;
     }
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(step)
 }
 
-/// The question ID of the counts told on `job`: `quote_told.<job simple>` (never `job.`, which
-/// the job-answer readers match).
+/// Told counts use `quote_told.<job simple>` so the job-answer readers skip them.
 fn told_question(job: Uuid) -> String {
     format!("quote_told.{}", job.simple())
 }
@@ -389,4 +389,34 @@ async fn body(
         sent,
     };
     update_text(reader, counts, &link).map_err(|_| IntakeError::Template)
+}
+
+/// TXT-016, QH-007, TXT-042: after the vault read, lock through the fallback and
+/// its count retry. Another worker, pick, withdrawal or close could have won meanwhile.
+async fn fallback_stop(
+    tx: &mut PgConnection,
+    her: &JobHomeowner,
+    job: Uuid,
+    now: Timestamp,
+) -> Result<Option<QuoteUpdateStep>, IntakeError> {
+    if !models::lock_homeowner_request(tx, her.conversation).await? {
+        return Ok(Some(QuoteUpdateStep::Skipped(JobTextSkip::NoRequest)));
+    }
+    let status = lock_for_quote_change(tx, job)
+        .await
+        .map_err(|_| IntakeError::Job)?;
+    if !status.gets_count_updates() {
+        return Ok(Some(QuoteUpdateStep::Skipped(JobTextSkip::MovedOn)));
+    }
+    if job_homeowner(tx, job).await?.as_ref() != Some(her) {
+        return Ok(Some(QuoteUpdateStep::Skipped(JobTextSkip::NoRequest)));
+    }
+    let last = previous(tx, her, job).await?;
+    let notice = notice_for(tx, job, last, now)
+        .await
+        .map_err(|_| IntakeError::Job)?;
+    if !matches!(notice, Notice::First) || !untold_first(tx, her, job).await? {
+        return Ok(Some(QuoteUpdateStep::Nothing));
+    }
+    Ok(None)
 }

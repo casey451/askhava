@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE businesses.emergency_switch SET yes_at = $3 WHERE member_id = $1 AND business_id = $2 AND switch_on AND test_sent_at <= $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f6be4c13634264da193cb0a293c5f65f3a8daa4c71806d39392aee47caf72ffb"
+}

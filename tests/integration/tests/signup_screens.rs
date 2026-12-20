@@ -543,3 +543,76 @@ async fn td_biz_10_waitlist_done_screen(pool: PgPool) {
     };
     assert!(done_lines(&alone).0[0].starts_with("You're the first plumbing business so far."));
 }
+
+/// BIZ-031, L-2909: tied cards straddle a batch boundary. The first and last
+/// by time intentionally run counter to the UUID order.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn done_screen_batches_job_reads_and_keeps_card_order(pool: PgPool) {
+    let business = signed_up(&pool, "plumbing_repair").await;
+    let mut db = pool.acquire().await.expect("connection");
+    make_active(&mut db, business, "plumbing_repair").await;
+    card_history(&mut db, business).await;
+    let facts = done_facts(
+        &mut db,
+        business,
+        ("plumbing_repair", "plumbing"),
+        (false, true),
+    )
+    .await
+    .expect("active business");
+    let expected = [258, 2, 255, 256, 257, 1].map(Uuid::from_u128);
+    assert_eq!(facts.open_jobs, expected);
+    let (_, links) = done_lines(&facts);
+    let paths: Vec<_> = links.into_iter().map(|(url, _)| url).collect();
+    assert_eq!(paths, expected.map(|id| format!("/b/jobs/{id}")));
+    let reads: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(sum(generic_plans + custom_plans), 0)::bigint
+         FROM pg_prepared_statements WHERE statement ILIKE $1",
+    )
+    .bind("SELECT%jobs.job %")
+    .fetch_one(&mut *db)
+    .await
+    .expect("job queries on this connection");
+    assert_eq!(reads, 2);
+    sqlx::query("INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at) VALUES ($1, $2, false, now())")
+        .bind(Uuid::new_v4())
+        .bind(business)
+        .execute(&mut *db)
+        .await
+        .expect("card with no matching job");
+    assert_eq!(
+        askhava_quotes::api::open_card_jobs(&mut db, business).await,
+        Err(askhava_quotes::api::QuotesError::Job)
+    );
+}
+
+/// A mostly closed card history inserted in reverse UUID order.
+async fn card_history(db: &mut PgConnection, business: Uuid) {
+    let ids: Vec<_> = (1..=258).rev().map(Uuid::from_u128).collect();
+    let statuses: Vec<_> = ids
+        .iter()
+        .map(|id| match id.as_u128() {
+            1 | 255 | 258 => JobStatus::Open,
+            2 | 256 | 257 => JobStatus::NoQuotesYet,
+            _ => JobStatus::Closed,
+        })
+        .map(|status| status.code().to_owned())
+        .collect();
+    sqlx::query(
+        "WITH inserted AS (
+            INSERT INTO jobs.job (id, status, created_at, status_at, timer_from)
+            SELECT id, code, now(), now(), now() FROM unnest($1::uuid[], $2::text[]) AS j(id, code)
+            RETURNING id)
+         INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at)
+         SELECT id, $3, false, CASE id WHEN $4 THEN now() - interval '1 hour'
+                WHEN $5 THEN now() + interval '1 hour' ELSE now() END FROM inserted",
+    )
+    .bind(ids)
+    .bind(statuses)
+    .bind(business)
+    .bind(Uuid::from_u128(258))
+    .bind(Uuid::from_u128(1))
+    .execute(db)
+    .await
+    .expect("card history");
+}

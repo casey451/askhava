@@ -117,20 +117,29 @@ async fn open_line(pool: &PgPool, call: &WhosCalling) {
         .execute(pool).await.expect("line");
 }
 
-/// Runs the pick's task as the worker would, at `now`.
-async fn run(pool: &PgPool, call: &WhosCalling, now: Timestamp) -> bool {
+/// The pick's queued task.
+async fn task(pool: &PgPool, call: &WhosCalling) -> Claimed {
     let payload: serde_json::Value =
         sqlx::query_scalar("SELECT payload FROM core.task WHERE kind = $1 AND payload->>'pick' = $2::text ORDER BY run_at LIMIT 1")
             .bind(WHOS_CALLING_KIND).bind(call.pick).fetch_one(pool).await.expect("task");
-    let task = Claimed {
+    Claimed {
         id: 0,
         kind: WHOS_CALLING_KIND.to_owned(),
         payload,
         attempts: 1,
-    };
-    run_whos_calling(pool.clone(), (&vault(), &secret()), task, now)
-        .await
-        .is_ok()
+    }
+}
+
+/// Runs the pick's task as the worker would, at `now`.
+async fn run(pool: &PgPool, call: &WhosCalling, now: Timestamp) -> bool {
+    run_whos_calling(
+        pool.clone(),
+        (&vault(), &secret()),
+        task(pool, call).await,
+        now,
+    )
+    .await
+    .is_ok()
 }
 
 async fn count(pool: &PgPool, sql: &'static str, id: Uuid) -> i64 {
@@ -280,4 +289,105 @@ async fn td_qh_04_a_regular_jobs_text_is_held_to_8_am(pool: PgPool) {
     assert!(run(&pool, &call, eight).await);
     let (_, _, exempt) = text_of(&pool, &call).await;
     assert!(!exempt);
+}
+
+/// The production release reader and a textable English-speaking fixture.
+async fn run_bound(pool: &PgPool, call: &WhosCalling, now: Timestamp) -> bool {
+    use askhava_calls::api::run_whos_calling_consented;
+
+    run_whos_calling_consented(
+        pool.clone(),
+        (&vault(), &secret()),
+        (
+            |_, _| Box::pin(async { Some(Language::En) }),
+            |_, _| Box::pin(async { Some(true) }),
+            |db, call| Box::pin(askhava_picks::api::calling_release(db, call)),
+        ),
+        task(pool, call).await,
+        now,
+    )
+    .await
+    .is_ok()
+}
+
+async fn release(pool: &PgPool, call: &WhosCalling, at: Timestamp) {
+    sqlx::query("INSERT INTO picks.pick (id, job_id, business_id, quote_number, channel, status, picked_at) VALUES ($1, $2, $3, 1, 'page', 'paid', $4)")
+        .bind(call.pick).bind(call.job).bind(call.business).bind(at.to_sqlx())
+        .execute(pool).await.expect("pick");
+    sqlx::query("INSERT INTO picks.release (pick_id, job_id, business_id, basis, released_at, contact_id, mail_chosen) VALUES ($1, $2, $3, 'paid', $4, $5, false)")
+        .bind(call.pick).bind(call.job).bind(call.business).bind(at.to_sqlx()).bind(call.homeowner)
+        .execute(pool).await.expect("release");
+}
+
+/// L-2445, TXT-027, QH-006: the next morning a closed line ends the task.
+/// A second pick with the same participants waits for its own line.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn deferred_notice_never_uses_a_closed_or_replacement_line(pool: PgPool) {
+    use askhava_calls::api::{CloseReason, close_line, job_line};
+
+    let first = seeded(&pool, &REGULAR).await;
+    release(&pool, &first, az(1, 9, 0)).await;
+    let mut db = pool.acquire().await.expect("conn");
+    let keys = (&vault(), &secret());
+    let held = send_whos_calling(&mut db, keys, &first, az(2, 23, 10)).await;
+    let morning = az(3, 8, 0);
+    assert_eq!(held, Ok(WhosCallingSent::Held { until: morning }));
+    let closed = close_line(
+        &mut db,
+        (first.job, first.job_number),
+        CloseReason::NoShow,
+        az(2, 23, 20),
+    )
+    .await
+    .expect("close")
+    .expect("open line");
+    let who = (first.job, first.business, first.homeowner);
+    assert_eq!(
+        job_line(&mut db, who)
+            .await
+            .expect("history")
+            .expect("line")
+            .0,
+        closed
+    );
+    assert!(run_bound(&pool, &first, morning).await);
+    assert_eq!(count(&pool, OUTBOX, first.homeowner).await, 0);
+
+    sqlx::query("UPDATE picks.pick SET status='no_show', ended_at=$2 WHERE id=$1")
+        .bind(first.pick)
+        .bind(morning.to_sqlx())
+        .execute(&pool)
+        .await
+        .expect("end pick");
+    let next = WhosCalling {
+        pick: Uuid::new_v4(),
+        ..first
+    };
+    release(&pool, &next, az(3, 8, 1)).await;
+    queue_whos_calling(&mut db, &next, az(3, 8, 1))
+        .await
+        .expect("queue");
+    assert!(!run_bound(&pool, &next, az(3, 8, 2)).await);
+    sqlx::query("INSERT INTO calls.number_pool (job_id, homeowner_id, business_id, pool_number, shared, assigned_at) VALUES ($1, $2, $3, '+19285550198', false, $4)")
+        .bind(next.job).bind(next.homeowner).bind(next.business).bind(az(3, 8, 3).to_sqlx())
+        .execute(&pool).await.expect("replacement");
+    assert!(run_bound(&pool, &first, az(3, 8, 4)).await);
+    assert_eq!(count(&pool, OUTBOX, first.homeowner).await, 0);
+    for _ in 0..2 {
+        assert!(run_bound(&pool, &next, az(3, 8, 5)).await);
+    }
+    assert_eq!(count(&pool, OUTBOX, next.homeowner).await, 1);
+    let (_, body, _) = text_of(&pool, &next).await;
+    assert!(body.contains("+19285550198") && !body.contains(LINE));
+}
+
+/// CALL-009: expiry applies even before the scheduled close sweep has run.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn expired_assignment_ends_without_a_notice(pool: PgPool) {
+    let call = seeded(&pool, &REGULAR).await;
+    let mut db = pool.acquire().await.expect("connection");
+    let expired = az(1, 9, 0) + jiff::SignedDuration::from_hours(30 * 24);
+    let sent = send_whos_calling(&mut db, (&vault(), &secret()), &call, expired).await;
+    assert_eq!(sent, Ok(WhosCallingSent::Inactive));
+    assert_eq!(count(&pool, OUTBOX, call.homeowner).await, 0);
 }

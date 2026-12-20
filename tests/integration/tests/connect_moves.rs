@@ -1140,3 +1140,53 @@ async fn payment_handoff_replay_cannot_change_a_restarted_wait(pool: PgPool) {
     assert_eq!(ends(&pool, pick).await, ("payment_failed".to_owned(), true));
     assert_eq!(status(&pool, job).await, "quotes_ready");
 }
+
+/// L-0679, PICK-022: a ledger read failure must not look like a missing $0 decision,
+/// even on a bare connection where later statements can still succeed.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn unreadable_free_decision_keeps_the_pick_pending(pool: PgPool) {
+    use askhava_payments::api::{ChargeError, PaymentHold, payment_held};
+    use askhava_picks::api::PicksError;
+    use sqlx::Connection as _;
+
+    let (business, job, pick) = picked(&pool).await;
+    assert_eq!(confirmed(&pool, (pick, job)).await, ConfirmMove::Moved);
+    let mut db = pool.acquire().await.expect("reader");
+    assert_eq!(payment_held(&mut db, pick).await, Ok(PaymentHold::Free));
+    free_win(&pool, (business, job)).await;
+    assert_eq!(payment_held(&mut db, pick).await, Ok(PaymentHold::Success));
+
+    let mut gate = pool.begin().await.expect("gate");
+    sqlx::query("LOCK TABLE payments.ledger_entry IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *gate)
+        .await
+        .expect("hold ledger");
+    sqlx::query("SET lock_timeout = '100ms'")
+        .execute(&mut *db)
+        .await
+        .expect("short lock wait");
+    assert_eq!(
+        payment_held(&mut db, pick).await,
+        Err(ChargeError::Database)
+    );
+    assert_eq!(
+        payment_returned(&mut db, job, hours(2)).await,
+        Err(PicksError::Database)
+    );
+    let mut tx = db.begin().await.expect("worker transaction");
+    assert_eq!(
+        payment_returned(&mut tx, job, hours(2)).await,
+        Err(PicksError::Database)
+    );
+    tx.rollback().await.expect("worker rollback");
+    gate.rollback().await.expect("release ledger");
+    sqlx::query("RESET lock_timeout")
+        .execute(&mut *db)
+        .await
+        .expect("restore timeout");
+    assert_eq!(payment_held(&mut db, pick).await, Ok(PaymentHold::Success));
+    drop(db);
+    assert_eq!(status(&pool, job).await, "payment_pending");
+    assert_eq!(ends(&pool, pick).await.0, "awaiting_confirm");
+    assert_eq!(her_texts(&pool, job).await, 0);
+}

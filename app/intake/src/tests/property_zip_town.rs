@@ -1,11 +1,8 @@
 //! The job's ZIP is read only from a property in the job's own town (CARD-024, INT-049, D-1521;
 //! T444, D-3563 (b); related: TD-INT-38, the ZIP step's entry).
 //!
-//! `cards_out::property_zip` is keyed by the town `models::property_town` read, so a property
-//! stored between the two reads in another town is never paired with the older town. That race
-//! cannot be made on demand through the public API, so these cases call `property_zip` directly
-//! with a homeowner who has an older property in one town and a newer one in another. Fake IDs
-//! only; the ZIPs are public area codes.
+//! The card uses both the exact property ID and its town. A later property
+//! must not change the ZIP, even if both homes are in the same town.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -30,8 +27,8 @@ fn fresh() -> Uuid {
 }
 
 /// A fake request whose homeowner has an older property in `OLDER`'s town and a newer one in
-/// `NEWER`'s town; returns the request ID.
-async fn two_towns(db: &mut Db) -> Uuid {
+/// `NEWER`'s town; returns the request ID and each property ID.
+async fn two_towns(db: &mut Db) -> (Uuid, Uuid, Uuid) {
     let contact = fresh();
     let at: Timestamp = "2026-11-02T17:00:00Z".parse().expect("instant");
     let first = TextIn {
@@ -50,20 +47,21 @@ async fn two_towns(db: &mut Db) -> Uuid {
     let handled = receive_text(db, &secret, &first, Settings::default()).await;
     let id = handled.expect("open").conversation.expect("request");
     let row = conversation(db, id).await.expect("read").expect("row");
-    for (minute, place) in [(1, OLDER), (2, NEWER)] {
-        let stored = at + SignedDuration::from_mins(minute);
-        models::insert_property(db, (row.homeowner_id, contact), place, stored)
-            .await
-            .expect("property");
-    }
-    id
+    let owner = (row.homeowner_id, contact);
+    let older = models::insert_property(db, owner, OLDER, at + SignedDuration::from_mins(1))
+        .await
+        .expect("older property");
+    let newer = models::insert_property(db, owner, NEWER, at + SignedDuration::from_mins(2))
+        .await
+        .expect("newer property");
+    (id, older, newer)
 }
 
 /// CARD-024, D-1521 (INT-049): keyed by the older property's town, the older property's ZIP is
 /// read, never the newer property's ZIP from another town.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn card_024_the_older_town_reads_its_own_zip(mut db: Db) {
-    let id = two_towns(&mut db).await;
+    let (_, id, _) = two_towns(&mut db).await;
     let zip = property_zip(&mut db, id, OLDER.0).await.expect("zip");
     assert_eq!(zip.as_deref(), Some(OLDER.1));
 }
@@ -72,7 +70,7 @@ async fn card_024_the_older_town_reads_its_own_zip(mut db: Db) {
 /// read.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn card_024_the_newer_town_reads_its_own_zip(mut db: Db) {
-    let id = two_towns(&mut db).await;
+    let (_, _, id) = two_towns(&mut db).await;
     let zip = property_zip(&mut db, id, NEWER.0).await.expect("zip");
     assert_eq!(zip.as_deref(), Some(NEWER.1));
 }
@@ -80,9 +78,37 @@ async fn card_024_the_newer_town_reads_its_own_zip(mut db: Db) {
 /// CARD-024, D-1521 (INT-049): a town with no property of the homeowner reads no ZIP.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn card_024_a_town_with_no_property_reads_no_zip(mut db: Db) {
-    let id = two_towns(&mut db).await;
+    let (_, _, id) = two_towns(&mut db).await;
     let zip = property_zip(&mut db, id, "bullhead_city")
         .await
         .expect("zip");
     assert_eq!(zip, None);
+}
+
+/// L-1904: another, newer property in the same town cannot supply the card ZIP.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn linked_property_survives_a_newer_zip_in_the_same_town(mut db: Db) {
+    let (request, older, _) = two_towns(&mut db).await;
+    let row = conversation(&mut db, request)
+        .await
+        .expect("read")
+        .expect("row");
+    let at = row.opened_at + SignedDuration::from_mins(3);
+    let key = older.simple().to_string();
+    models::insert_plain(&mut db, request, ("zip_property", &key), at)
+        .await
+        .expect("link");
+    models::insert_property(&mut db, (row.homeowner_id, fresh()), (OLDER.0, "86404"), at)
+        .await
+        .expect("newer property");
+    let state = models::release_state(&mut db, request).await.expect("read");
+    let id = state.property.expect("property");
+    assert_eq!(id, older);
+    let town = models::property_town(&mut db, id)
+        .await
+        .expect("town")
+        .expect("stored");
+    assert_eq!(town, OLDER.0);
+    let zip = property_zip(&mut db, id, &town).await.expect("zip");
+    assert_eq!(zip.as_deref(), Some(OLDER.1));
 }

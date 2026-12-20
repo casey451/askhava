@@ -1,7 +1,7 @@
 //! Photos into storage from a picture text or the upload page, and the concept image (INT-044,
 //! INT-046, SEC-041, PRIV-014, PRIV-025; D-432, D-433, D-491, D-492).
 //!
-//! [`take_upload`] is the one way a homeowner photo is kept: [`clean`] checks the format and size,
+//! [`prepare_upload`] and [`take_upload`] share the same checks: [`clean`] checks the format and size,
 //! strips metadata and re-encodes on Ask Hava's own server (no outside AI); a file that will not
 //! decode, or whose shorter side is under the setting (default [`DEFAULT_MIN_SHORT_SIDE`]), is
 //! [`Taken::ReAsk`]; a HEIC file is [`Taken::Heic`] (the PRIV-025 reply); only then is it sealed
@@ -23,8 +23,8 @@ use image::{ImageFormat, ImageReader};
 use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 use crate::models::PhotoError;
 use crate::photos::{CleanPhoto, PhotoSeal, clean, store_photo};
@@ -221,6 +221,19 @@ pub async fn prepare_picture_text<M: PictureTextMedia>(
     }
 }
 
+/// INT-044, PRIV-014, PRIV-025: clean a portal upload without borrowing a connection.
+/// Use [`store_prepared_picture`] after the job and card have been checked again.
+///
+/// # Errors
+/// [`PhotoError::Busy`] when the cleaner cannot finish in time.
+pub async fn prepare_upload(upload: Vec<u8>, min_side: u32) -> Result<PreparedPicture, PhotoError> {
+    Ok(PreparedPicture {
+        photo: prepare_photo(upload, min_side).await?,
+        media: MediaState::NothingToDelete,
+        fetched: false,
+    })
+}
+
 /// INT-044, PRIV-014: attach only after the caller has revalidated the request under its lock.
 /// Does not delete carrier media; the caller commits its transaction before cleanup.
 ///
@@ -332,48 +345,69 @@ pub trait ConceptImageAdapter {
 /// What [`make_concept`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Concept {
-    /// The switch is off: no call was made.
+    /// The switch was off before generation or turned off before storage.
     Off,
-    /// The rounds are used up: no call was made.
+    /// The change rounds were exhausted before generation or storage.
     RoundsUsed,
     /// Made and stored under this photo ID, labeled [`CONCEPT_LABEL`].
     Made(Uuid),
-    /// The call failed or the image did not pass the photo checks: no image this round.
+    /// Generation or cleaning failed, or a later round superseded the image.
     Failed,
 }
 
-/// INT-046, D-492: one concept image for `job` from `project` only, while `switch_on`, for
-/// `changes` change rounds so far (0 for the first image, at most [`CONCEPT_CHANGES`]). The
-/// request carries the project file and the label to draw on the image, never a photo.
+/// INT-046, D-492: make a concept from the written project only. `current` reads
+/// (change round, switch on) before generation and again just before storage. Zero
+/// is the first image. A disabled or superseded round never stores its result.
 ///
 /// # Errors
 ///
 /// [`PhotoError::Sealed`], [`PhotoError::Storage`] or [`PhotoError::Database`].
 pub async fn make_concept<S: StorageAdapter, A: ConceptImageAdapter>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     (keys, adapter): (PhotoKeys<'_, S>, &A),
-    (job, changes, switch_on): (Uuid, u8, bool),
+    (job, current): (Uuid, impl Fn() -> (u8, bool)),
     project: &ProjectFile,
     at: Timestamp,
 ) -> Result<Concept, PhotoError> {
+    let changes = match concept_round(current()) {
+        Ok(round) => round,
+        Err(skip) => return Ok(skip),
+    };
+    let Some(image) = prepare_concept(keys.2, adapter, (job, changes), project).await else {
+        return Ok(Concept::Failed);
+    };
+    let mut db = pool.acquire().await.map_err(|_| PhotoError::Database)?;
+    match concept_round(current()) {
+        Err(skip) => Ok(skip),
+        Ok(round) if round != changes => Ok(Concept::Failed),
+        Ok(_) => store_photo(&mut db, keys, job, &image, at)
+            .await
+            .map(Concept::Made),
+    }
+}
+
+fn concept_round((changes, switch_on): (u8, bool)) -> Result<u8, Concept> {
     if !switch_on {
-        return Ok(Concept::Off);
+        Err(Concept::Off)
+    } else if changes > CONCEPT_CHANGES {
+        Err(Concept::RoundsUsed)
+    } else {
+        Ok(changes)
     }
-    if changes > CONCEPT_CHANGES {
-        return Ok(Concept::RoundsUsed);
-    }
+}
+
+/// INT-046: generating and cleaning the labeled image need no database connection.
+async fn prepare_concept(
+    secret: &SecretString,
+    adapter: &impl ConceptImageAdapter,
+    (job, changes): (Uuid, u8),
+    project: &ProjectFile,
+) -> Option<CleanPhoto> {
     let request = json!({ "project_file": project.as_str(), "label": CONCEPT_LABEL });
     let ids = [job.simple().to_string(), changes.to_string()];
-    let key = IdempotencyKey::derive(keys.2, "concept.image", &[&ids[0], &ids[1]]);
-    let Ok(bytes) = adapter.make_image(&key, &request).await else {
-        return Ok(Concept::Failed);
-    };
-    let Ok(image) = clean(bytes).await else {
-        return Ok(Concept::Failed);
-    };
-    store_photo(db, keys, job, &image, at)
-        .await
-        .map(Concept::Made)
+    let key = IdempotencyKey::derive(secret, "concept.image", &[&ids[0], &ids[1]]);
+    let bytes = adapter.make_image(&key, &request).await.ok()?;
+    clean(bytes).await.ok()
 }
 
 #[cfg(test)]

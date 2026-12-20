@@ -518,9 +518,9 @@ pub fn detect_opt_out(text: &str) -> Option<Detected> {
     let padded: Vec<char> = format!(" {folded} ").chars().collect();
     OPT_OUT_PHRASES
         .iter()
-        .find(|(_, phrase)| {
+        .find(|(id, phrase)| {
             let wanted: Vec<char> = format!(" {} ", fold(phrase)).chars().collect();
-            some_reading_contains(&padded, &wanted)
+            some_reading_contains(&padded, &wanted) && !slot_request(id, text, &folded)
         })
         .map(|(id, _)| Detected::Phrase(id))
 }
@@ -649,7 +649,10 @@ fn fold(text: &str) -> String {
             'ó' | 'ò' | 'ö' | 'ô' => 'o',
             'ú' | 'ù' | 'ü' | 'û' => 'u',
             'ñ' => 'n',
-            '\'' | '\u{2018}' | '\u{2019}' | '\u{0300}'..='\u{036F}' => continue,
+            // L-2282: the modifier letter apostrophe is itself alphanumeric.
+            '\'' | '\u{2018}' | '\u{2019}' | '\u{02BC}' | '\u{0300}'..='\u{036F}' => continue,
+            // The fullwidth apostrophe also served as a punctuation boundary.
+            '\u{FF07}' => MARKER,
             c if is_format(c) => MARKER,
             c if c.is_alphanumeric() => c,
             _ => ' ',
@@ -663,4 +666,41 @@ fn fold(text: &str) -> String {
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// CON-010, L-2280: only an entire request to leave a specific appointment slot
+/// uses "take me off" in another sense. Extra words or an unclear time keep
+/// the opt-out, as does a separate provider STOP (CON-030, CON-035).
+fn slot_request(id: &str, text: &str, folded: &str) -> bool {
+    if id != "en.take_me_off" {
+        return false;
+    }
+    // Folding alone would also accept "Take me off. The 3pm slot".
+    let clause = text.trim().trim_end_matches(['.', '?', '!']);
+    if !clause
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == ' ')
+    {
+        return false;
+    }
+    let Some((lead, rest)) = folded.split_once("take me off the ") else {
+        return false;
+    };
+    if !matches!(
+        lead,
+        "" | "please " | "can you " | "could you " | "can you please " | "could you please "
+    ) {
+        return false;
+    }
+    let rest = rest.strip_suffix(" please").unwrap_or(rest);
+    let Some(time) = rest.strip_suffix(" slot") else {
+        return false;
+    };
+    let Some(hour) = time.strip_suffix("am").or_else(|| time.strip_suffix("pm")) else {
+        return false;
+    };
+    matches!(
+        hour.trim_end(),
+        "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12"
+    )
 }

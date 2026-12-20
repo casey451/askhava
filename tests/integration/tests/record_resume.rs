@@ -363,6 +363,13 @@ async fn td_biz_56_a_failed_lookup_waits_for_the_next_list(pool: PgPool) {
     assert_eq!(queue(&pool, day_time()).await, 1);
     drain(&pool, &records, &verify, day_time()).await;
     assert!(waiting(&pool, ids[0]).await && verify.sent().is_empty());
+    let alerts: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM ops.alert WHERE kind = $1 AND subject_id IS NULL")
+            .bind(askhava_licensing::api::RECORD_UNREADABLE_ALERT)
+            .fetch_one(&pool)
+            .await
+            .expect("read alert");
+    assert_eq!(alerts, 1);
     records.write(&number(0), (NEW_PHONE, OLD_MAIL, OLD_STREET));
     let later = at("2026-11-21T17:00:00Z");
     assert_eq!(queue(&pool, later).await, 0, "no new list, no lookup");
@@ -581,4 +588,160 @@ async fn td_biz_56_a_lookup_past_eight_pm_holds_the_code(pool: PgPool) {
         next_eight.as_second()
     );
     assert_eq!(held_keys(&pool).await, vec![(key, "15:00".to_owned())]);
+}
+
+/// TD-BIZ-56: another "That number is old" commits while an earlier list
+/// lookup is in flight. Both records have the same phone and mailing address.
+struct ReplacedDuringLookup<'a> {
+    pool: &'a PgPool,
+    business: Uuid,
+    records: &'a Records,
+    replacement: askhava_businesses::api::RecordSeen<'a>,
+}
+
+impl LicenseRecords for ReplacedDuringLookup<'_> {
+    async fn lookup_record(&self, list: &str, number: &str) -> Result<Vec<u8>, AdapterError> {
+        let stale = self.records.lookup_record(list, number).await?;
+        let mut db = self.pool.acquire().await.expect("second session");
+        let seen = (self.business, self.replacement);
+        number_is_old(&mut db, &secret(), seen, day_time())
+            .await
+            .expect("replace wait");
+        Ok(stale)
+    }
+}
+
+/// L-1415, L-2865, BIZ-026: the provider waits for a competing replacement
+/// using the same pool's only slot. The old lookup cannot resume or send.
+/// A later lookup of the new baseline must see it as unchanged.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_new_wait_during_lookup_prevents_the_stale_code(pool: PgPool) {
+    let records = Records::new();
+    let business = parked(&pool, &records, 1).await[0];
+    let mut db = pool.acquire().await.expect("db");
+    records.write(&number(0), (OLD_PHONE, NEW_MAIL, OLD_STREET));
+    let SignupRecord::Read(new) = signup_record(&mut db, &records, business)
+        .await
+        .expect("read")
+    else {
+        panic!("replacement");
+    };
+    drop(db);
+    records.write(&number(0), (OLD_PHONE, "earlier@example.test", OLD_STREET));
+    let single = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(5))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("single checkout pool");
+    let source = ReplacedDuringLookup {
+        pool: &single,
+        business,
+        records: &records,
+        replacement: new.seen(),
+    };
+    let task = Claimed {
+        id: 1,
+        kind: RESUME_ONE_KIND.to_owned(),
+        payload: serde_json::json!({ "business": business }),
+        attempts: 1,
+    };
+    let verify = FakeVerify::default();
+    let clock = ManualClock::new(day_time());
+    run_resume_one(&single, &task, (&source, &verify, &secret()), &clock)
+        .await
+        .expect("stale lookup");
+    assert!(waiting(&pool, business).await);
+    assert_eq!(step(&pool, business).await, None);
+    records.write(&number(0), (OLD_PHONE, NEW_MAIL, OLD_STREET));
+    run_resume_one(&single, &task, (&records, &verify, &secret()), &clock)
+        .await
+        .expect("unchanged replacement");
+    assert!(waiting(&pool, business).await);
+    assert!(verify.sent().is_empty());
+}
+
+/// TD-BIZ-56: force the resume UPDATE to wait for a replacement that
+/// changed only the email key within the same clock tick.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_new_email_wait_wins_while_resume_is_blocked(pool: PgPool) {
+    let records = Records::new();
+    let business = parked(&pool, &records, 1).await[0];
+    let mut tx = pool.begin().await.expect("replacement");
+    records.write(&number(0), (OLD_PHONE, NEW_MAIL, OLD_STREET));
+    let SignupRecord::Read(new) = signup_record(&mut tx, &records, business)
+        .await
+        .expect("read")
+    else {
+        panic!("replacement");
+    };
+    number_is_old(
+        &mut tx,
+        &secret(),
+        (business, new.seen()),
+        at("2026-11-19T17:00:00Z"),
+    )
+    .await
+    .expect("replace");
+    let release = async {
+        let blocked = "SELECT EXISTS(SELECT 1 FROM pg_locks WHERE NOT granted
+                       AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))";
+        while !sqlx::query_scalar::<_, bool>(blocked)
+            .fetch_one(&mut *tx)
+            .await
+            .expect("wait")
+        {
+            tokio::task::yield_now().await;
+        }
+        tx.commit().await.expect("commit");
+    };
+    let mut db = pool.acquire().await.expect("db");
+    let s = secret();
+    let resume = askhava_businesses::api::resume_on_new_record(&mut db, &s, (business, new.seen()));
+    let ((), resumed) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(release, resume)
+    })
+    .await
+    .expect("UPDATE waited for replacement");
+    assert!(!resumed.expect("stale decision"));
+    assert!(waiting(&pool, business).await);
+    assert_eq!(step(&pool, business).await, None);
+}
+
+/// L-2865: the business bound another license while its old lookup was away.
+struct Rebound<'a>(&'a PgPool, Uuid, &'a Records);
+
+impl LicenseRecords for Rebound<'_> {
+    async fn lookup_record(&self, list: &str, old: &str) -> Result<Vec<u8>, AdapterError> {
+        let stale = self.2.lookup_record(list, old).await?;
+        let mut conn = self.0.acquire().await.expect("checkout");
+        check_license(&mut conn, self.1, &number(1))
+            .await
+            .expect("rebind");
+        Ok(stale)
+    }
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_changed_license_discards_the_old_record_contact(pool: PgPool) {
+    let records = Records::new();
+    let business = parked(&pool, &records, 1).await[0];
+    import(&mut pool.acquire().await.expect("db"), 20, 2).await;
+    records.write(&number(0), (NEW_PHONE, OLD_MAIL, OLD_STREET));
+    let task = Claimed {
+        id: 1,
+        kind: RESUME_ONE_KIND.to_owned(),
+        payload: serde_json::json!({ "business": business }),
+        attempts: 1,
+    };
+    let source = Rebound(&pool, business, &records);
+    let verify = FakeVerify::default();
+    let clock = ManualClock::new(day_time());
+    let reads = records.reads();
+    run_resume_one(&pool, &task, (&source, &verify, &secret()), &clock)
+        .await
+        .expect("lookup");
+    assert_eq!(records.reads(), reads + 1);
+    assert!(waiting(&pool, business).await);
+    assert!(verify.sent().is_empty());
 }

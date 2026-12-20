@@ -9,7 +9,7 @@
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use askhava_adapters::api::{
     AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
@@ -393,17 +393,17 @@ async fn td_ops_48_the_address_run_waits_in_safe_mode_then_releases_once(pool: P
     assert_eq!((rest.len(), notices), (0, 1), "one notice, no run");
 }
 
-/// TD-OPS-48 (OPS-001, D-3879, D-4790): the read of `ops.safe_mode` fails (the gate's
-/// connection, the pool's first, runs as `pg_monitor`, with no use of `ops`), so the handler
-/// errors: no release row, no notice, and no deferral (only `intake`'s own run, to be retried).
+/// TD-OPS-48 (OPS-001, D-3879, D-4790): the registry reads the claim expiry first
+/// (L-2662). Only the second connection, reading `ops.safe_mode`, runs as `pg_monitor`
+/// without access to `ops`. The retry write must succeed without releasing or deferring.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_ops_48_an_unreadable_safe_mode_fails_closed(pool: PgPool) {
     let (job, pick) = waiting(&pool).await;
-    let first = AtomicBool::new(true);
+    let connections = AtomicUsize::new(0);
     let unreadable = PgPoolOptions::new()
         .before_acquire(|_, _| Box::pin(async { Ok(false) }))
         .after_connect(move |conn, _| {
-            let gate = first.swap(false, Ordering::SeqCst);
+            let gate = connections.fetch_add(1, Ordering::SeqCst) == 1;
             Box::pin(async move {
                 if gate {
                     sqlx::query!("SET ROLE pg_monitor").execute(conn).await?;

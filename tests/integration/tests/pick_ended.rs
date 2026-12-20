@@ -399,6 +399,7 @@ async fn td_pick_54_two_ended_picks_on_one_job_each_get_theirs(pool: PgPool) {
     let sent = lapsed(&mut db).await;
     assert_eq!(sent.len(), 2, "{sent:?}");
     assert_offers_the_rest(&sent[0]);
+    assert_lapse_links(&mut db, job, &sent).await;
     let opening = format!("{} couldn't take it this time.", NAMES[1]);
     assert!(sent[1].contains(&opening), "{}", sent[1]);
     assert!(
@@ -436,7 +437,9 @@ async fn td_pick_54_two_held_texts_of_one_job_both_go(pool: PgPool) {
     assert!(lapsed(&mut db).await.is_empty(), "held at night");
     clock.set(ts(EIGHT));
     run_due(&pool, &registry, &clock).await;
-    assert_eq!(lapsed(&mut db).await.len(), 2, "one text per pick");
+    let sent = lapsed(&mut db).await;
+    assert_eq!(sent.len(), 2, "one text per pick");
+    assert_lapse_links(&mut db, job, &sent).await;
 }
 
 /// TD-PICK-54 (CON-028): an opted-out number gets no PICK-046 text, while the pick still ends.
@@ -455,4 +458,16 @@ async fn td_pick_54_an_opted_out_number_gets_no_text(pool: PgPool) {
     run_due(&pool, &registry, &clock).await;
     assert_eq!(pick_status(&mut db, pick).await, "payment_failed");
     assert!(lapsed(&mut db).await.is_empty(), "no text after an opt-out");
+}
+
+/// TD-PICK-54, L-1735: the second lapse must not invalidate the first link.
+async fn assert_lapse_links(db: &mut PgConnection, job: Uuid, notices: &[String]) {
+    let prefix = format!("https://{}/q/", brand().domain());
+    for body in notices {
+        let (_, rest) = body.split_once(&prefix).expect("quote page");
+        let raw = rest.split_whitespace().next().expect("link token");
+        let token = askhava_core::api::LinkToken::parse(raw).expect("token");
+        let resolved = askhava_jobs::api::quote_token::resolve(db, &token).await;
+        assert_eq!(resolved, Ok(Some(job)));
+    }
 }
