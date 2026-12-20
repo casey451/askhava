@@ -6,17 +6,21 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 114 | 375 | 12 | 504 |
+| VALID | 3 | 114 | 376 | 13 | 506 |
 | ALREADY_FIXED | 9 | 49 | 29 | 0 | 87 |
-| NOT_A_BUG | 0 | 28 | 1059 | 43 | 1130 |
-| DUPLICATE | 1 | 63 | 343 | 0 | 407 |
-| UNSURE | 5 | 197 | 531 | 20 | 753 |
+| NOT_A_BUG | 0 | 28 | 1059 | 61 | 1148 |
+| DUPLICATE | 1 | 63 | 346 | 0 | 410 |
+| UNSURE | 5 | 197 | 531 | 22 | 755 |
 
-- Last L-ID checked: L-2074
-- Checkpoint (UTC): 2026-12-20T00:20:08Z
+- Last L-ID checked: L-1732
+- Checkpoint (UTC): 2026-12-20T00:21:01Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-2074
+## Checkpoint through L-1732
+
+2906 logged. Ordinary priorities 2901–2925 from batch 117 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `96a52a5b760a1a9e1c0393aad98321a47f13a1bd`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0356](low/L-0356.md) (VALID), [L-1188](info/L-1188.md) (UNSURE), [L-1533](info/L-1533.md) (UNSURE), [L-1558](info/L-1558.md) (VALID).
+
+## Prior checkpoint through L-2074
 
 2881 logged. Ordinary priorities 2876–2900 from batch 116 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `96a52a5b760a1a9e1c0393aad98321a47f13a1bd`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0071](info/L-0071.md) (VALID), [L-0221](info/L-0221.md) (UNSURE), [L-0767](info/L-0767.md) (VALID), [L-1531](info/L-1531.md) (UNSURE), [L-1537](info/L-1537.md) (UNSURE), [L-2098](info/L-2098.md) (VALID), [L-2329](info/L-2329.md) (UNSURE), [L-0231](info/L-0231.md) (UNSURE), [L-0344](info/L-0344.md) (VALID), [L-0580](info/L-0580.md) (UNSURE), [L-0969](info/L-0969.md) (VALID).
 
