@@ -6,17 +6,21 @@ This folder is reserved for documentation only. No application code or tests are
 
 | Verdict | High | Medium | Low | Info | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| VALID | 3 | 114 | 372 | 0 | 489 |
+| VALID | 3 | 114 | 373 | 0 | 490 |
 | ALREADY_FIXED | 9 | 49 | 29 | 0 | 87 |
-| NOT_A_BUG | 0 | 28 | 1059 | 9 | 1096 |
-| DUPLICATE | 1 | 63 | 336 | 0 | 400 |
-| UNSURE | 5 | 197 | 531 | 12 | 745 |
+| NOT_A_BUG | 0 | 28 | 1059 | 19 | 1106 |
+| DUPLICATE | 1 | 63 | 337 | 0 | 401 |
+| UNSURE | 5 | 197 | 531 | 14 | 747 |
 
-- Last L-ID checked: L-0040
-- Checkpoint (UTC): 2026-12-20T00:15:42Z
+- Last L-ID checked: L-2071
+- Checkpoint (UTC): 2026-12-20T00:16:17Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-0040
+## Checkpoint through L-2071
+
+2831 logged. Ordinary priorities 2837–2850 from batch 114 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `96a52a5b760a1a9e1c0393aad98321a47f13a1bd`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-0080](low/L-0080.md) (VALID), [L-0123](info/L-0123.md) (UNSURE), [L-2393](info/L-2393.md) (UNSURE).
+
+## Prior checkpoint through L-0040
 
 2817 logged. Defensive referrals for priorities 2826–2836 from batch 114 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `96a52a5b760a1a9e1c0393aad98321a47f13a1bd`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Documentation only. Unverified security claims require human review. No testing. [L-0614](info/L-0614.md) (UNSURE), [L-0695](info/L-0695.md) (UNSURE), [L-1296](info/L-1296.md) (UNSURE), [L-1450](info/L-1450.md) (UNSURE), [L-0075](info/L-0075.md) (UNSURE), [L-0076](info/L-0076.md) (UNSURE), [L-0169](info/L-0169.md) (UNSURE), [L-0240](info/L-0240.md) (UNSURE), [L-0242](info/L-0242.md) (UNSURE), [L-1409](info/L-1409.md) (UNSURE), [L-0040](info/L-0040.md) (UNSURE).
 
