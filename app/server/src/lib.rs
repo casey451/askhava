@@ -350,6 +350,17 @@ impl RouterParts {
         self
     }
 
+    /// Gives the web chat's code-step keys the web process's one AI client (T1000, AI-029,
+    /// D-2065, [`chat_codes::ChatParts::with_ai`]); without keys or a client the page turn runs
+    /// on the AI-off path.
+    #[must_use]
+    pub fn with_chat_ai(mut self, ai: Option<askhava_intake::api::SharedAi>) -> Self {
+        if let Some(ai) = ai {
+            self.site.chat = self.site.chat.map(|chat| chat.with_ai(ai));
+        }
+        self
+    }
+
     /// Sets the environment the data pages read the AI switch in (AI-018, T221); without it they
     /// read it as `Dev`.
     #[must_use]
@@ -669,7 +680,10 @@ fn link_and_site_pages(
         (environment, intake),
         (
             chat_codes::scrubbed,
-            chat.map(|c| c.with_clock(Arc::clone(&clock))),
+            chat.map(|c| {
+                c.with_clock(Arc::clone(&clock))
+                    .with_environment(environment)
+            }),
         ),
     );
     feedback_routes(pool.clone(), Arc::clone(&clock))

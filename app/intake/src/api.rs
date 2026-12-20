@@ -204,9 +204,9 @@ pub use crate::web_chat::{
     chat_raw_message, chat_web_open, lock_chat_page,
 };
 pub use crate::web_dispatch::{
-    PagePhoto, PagePhotoAction, PagePhotoPost, PageUpload, WEB_DESCRIBE_AGAIN_TEMPLATE, WebTurn,
-    reshow_page_card, web_dispatch, web_dispatch_rendered, web_dispatch_rendered_with_number,
-    web_dispatch_with_secret, web_photo_turn,
+    PagePhoto, PagePhotoAction, PagePhotoPost, PageRetry, PageUpload, WEB_DESCRIBE_AGAIN_TEMPLATE,
+    WebTurn, page_retry, reshow_page_card, web_dispatch, web_dispatch_rendered,
+    web_dispatch_rendered_with_number, web_dispatch_with_secret, web_photo_turn,
 };
 pub use crate::web_update_store::{
     WebUpdateMark, has_web_update_mark, mark_web_update, store_web_update_address,

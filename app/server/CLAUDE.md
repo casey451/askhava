@@ -39,6 +39,7 @@ Builds the two processes from one crate: `server` (the `web` process, Axum) and 
 - PRIV-031: her own download only: `tests/integration/tests/conversation_email_download.rs`. More: `(never 39)` in app/portals/NOTES.md.
 - SEC-042, D-5989, D-6532: only `/request/photos` (`chat_codes::check_token` reads the body under cap `MAX_PHOTO_BYTES + FORM_LIMIT`) reads multipart; every other chat POST keeps `FORM_LIMIT` and its URL-encoded token, inside the cross-site guard; `build_router` mounts the upload route behind that guard since T539 (D-6651): `tests/integration/tests/web_chat_photos.rs`.
 - AI-029, D-2065: one AI client per web process, built at start-up (none in live without a key: AI-off, one High alert); the inbound route runs the AI turn only after its commit: `tests/integration/tests/ai_wiring.rs`.
+- AI-029, AI-021, D-7308: the verified chat page turn awaits its AI reading with no connection or transaction held (first phase committed, then `lock_chat_page` again before `apply_page`); a retried `POST` whose hand-off waits makes no call or apply: `tests/integration/tests/ai_wiring_chat.rs`.
 
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/server/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/server/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
