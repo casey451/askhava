@@ -9,14 +9,18 @@ This folder is reserved for documentation only. No application code or tests are
 | VALID | 3 | 114 | 372 | 0 | 489 |
 | ALREADY_FIXED | 9 | 49 | 29 | 0 | 87 |
 | NOT_A_BUG | 0 | 28 | 1059 | 9 | 1096 |
-| DUPLICATE | 1 | 63 | 312 | 0 | 376 |
-| UNSURE | 5 | 197 | 345 | 0 | 547 |
+| DUPLICATE | 1 | 63 | 313 | 0 | 377 |
+| UNSURE | 5 | 197 | 369 | 0 | 571 |
 
-- Last L-ID checked: L-2427
-- Checkpoint (UTC): 2026-12-20T00:08:45Z
+- Last L-ID checked: L-0459
+- Checkpoint (UTC): 2026-12-20T00:09:14Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-2427
+## Checkpoint through L-0459
+
+2620 logged. Defensive referrals for priorities 626–650 from batch 026 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `b71881052be3087309490d10e1d6148c281634a7`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Documentation only. Unverified security claims require human review. No testing. [L-2508](low/L-2508.md) (UNSURE), [L-2516](low/L-2516.md) (UNSURE), [L-2582](low/L-2582.md) (UNSURE), [L-2592](low/L-2592.md) (UNSURE), [L-2635](low/L-2635.md) (UNSURE), [L-2700](low/L-2700.md) (UNSURE), [L-2705](low/L-2705.md) (UNSURE), [L-2709](low/L-2709.md) (UNSURE), [L-2739](low/L-2739.md) (UNSURE), [L-2758](low/L-2758.md) (UNSURE), [L-2767](low/L-2767.md) (UNSURE), [L-2788](low/L-2788.md) (UNSURE), [L-2805](low/L-2805.md) (UNSURE), [L-2847](low/L-2847.md) (UNSURE), [L-2938](low/L-2938.md) (UNSURE), [L-0013](low/L-0013.md) (UNSURE), [L-0017](low/L-0017.md) (UNSURE), [L-0093](low/L-0093.md) (UNSURE), [L-0102](low/L-0102.md) (UNSURE), [L-0183](low/L-0183.md) (UNSURE), [L-0190](low/L-0190.md) (UNSURE), [L-0364](low/L-0364.md) (UNSURE), [L-0397](low/L-0397.md) (UNSURE), [L-0459](low/L-0459.md) (UNSURE).
+
+## Prior checkpoint through L-2427
 
 2595 logged. Defensive referrals for priorities 601–625 from batch 025 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `b71881052be3087309490d10e1d6148c281634a7`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Documentation only. Unverified security claims require human review. No testing. [L-0613](low/L-0613.md) (UNSURE), [L-0696](low/L-0696.md) (UNSURE), [L-0734](low/L-0734.md) (UNSURE), [L-0798](low/L-0798.md) (UNSURE), [L-0869](low/L-0869.md) (UNSURE), [L-0885](low/L-0885.md) (UNSURE), [L-0893](low/L-0893.md) (UNSURE), [L-0895](low/L-0895.md) (UNSURE), [L-0897](low/L-0897.md) (UNSURE), [L-0912](low/L-0912.md) (UNSURE), [L-1014](low/L-1014.md) (UNSURE), [L-1318](low/L-1318.md) (UNSURE), [L-1428](low/L-1428.md) (UNSURE), [L-1586](low/L-1586.md) (UNSURE), [L-1857](low/L-1857.md) (UNSURE), [L-1863](low/L-1863.md) (UNSURE), [L-2012](low/L-2012.md) (UNSURE), [L-2018](low/L-2018.md) (UNSURE), [L-2210](low/L-2210.md) (UNSURE), [L-2255](low/L-2255.md) (UNSURE), [L-2301](low/L-2301.md) (UNSURE), [L-2382](low/L-2382.md) (UNSURE), [L-2394](low/L-2394.md) (UNSURE), [L-2427](low/L-2427.md) (UNSURE).
 
