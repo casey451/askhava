@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-20T04:33:21Z by runner 66f90c15ba14 (actions).
+Updated 2026-12-20T04:34:23Z by runner 66f90c15ba14 (actions).
 
-**Building: T299 in progress since 03:15Z; 898 of 1003 done; week 73% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 04:33Z; 898 of 1003 done; week 73% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 898 of 1003 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T299 claimed 03:15Z, lease until 07:28Z
+- **Lane:** idle since 04:33Z (no task in progress)
 - **Week:** 73% used, 62.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:30Z, 3 min before this update
+- **Last run:** 04:30Z, 4 min before this update
 - **Keeper:** last ran 03:38Z, next wake 06:37Z
 
 ## Needs attention
@@ -24,10 +24,11 @@ T1020 needs git write methods push_task_branch and delete_ready on HermesGit (ru
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T299 | server and intake: the AI client built once per process and  | MERGE_PENDING | 9 | 77 min | 04:33Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
 | T1020 | runner (harness): claim, branch and finish Hermes HX tasks i | BLOCKED | 1 | 3 min | 02:18Z | PLAN GAP: outside ownership: runner/hermes_intake.py / T1020 needs git write methods push_task_branch and delete_ready o |
 | T1022 | runner and tests (harness): a red smoke keeps every panic an | done | 1 | 102 min | 02:09Z |  |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | done | 3 | 64 min | 00:01Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
-| T299 | server and intake: the AI client built once per process and  | BLOCKED | 8 | 3 h 10 min | 22:42Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
+| T299 | server and intake: the AI client built once per process and  | BLOCKED | 8 | 3 h 10 min | 22:42Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -78,7 +79,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T299 (lease until 2026-12-20T07:28:22Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T1020", "at": "2026-12-20T02:18:58Z", "input_tokens": 39, "cache_creation_input_tokens": 74787, "cache_read_input_tokens": 649252, "output_tokens": 8795}
+- {"task": "T299", "at": "2026-12-20T04:33:18Z", "cache_creation_input_tokens": 76080, "cache_read_input_tokens": 1292353, "output_tokens": 8834, "input_tokens": 62}
