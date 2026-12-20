@@ -1,8 +1,8 @@
 # Outstanding evidence
 
-[Current log](log.csv) · [Medium reconciliation](fable-medium.md) · [Earlier review](second-pass.md)
+[Log](log.csv) · [Low and informational review](fable-followup.md) · [Medium review](fable-medium.md)
 
-389 open findings. Each link opens the current evidence and earlier recommendations. Severity reflects the latest assessment.
+321 unresolved findings. Each report preserves earlier evidence. Security-sensitive referrals require qualified defensive review.
 
 ## medium (15)
 
@@ -24,7 +24,7 @@
 | [L-0549](medium/L-0549.md) | reliability | fees.md:24 requires in-page approval. D-944 allows Stripe.js. Obtain the applicable provider frame policy and evidence of which integration is deployed. |
 | [L-2050](medium/L-2050.md) | bug | D-765 requires all applicable zones. PL-383 was summarized indirectly. Obtain current dated 458 Mountain exchange evidence independent of the 541 footprint. |
 
-## low (357)
+## low (289)
 
 | Finding | Hermes category | Evidence and open question |
 | --- | --- | --- |
@@ -65,118 +65,50 @@
 | [L-0940](low/L-0940.md) | bug | messaging/src/consent_purge.rs:89–131 checks eligibility before deletion. D-4168/4387 do not settle whether arrivals through commit must change that decision. |
 | [L-1609](low/L-1609.md) | bug | age_school.rs:93–99,263–286 recognizes marks. D-6285 addresses punctuation after school forms. Clarify which marks break lead-to-form adjacency. |
 | [L-2041](low/L-2041.md) | bug | QH-003 and D-765 do not settle whether unofficial Eastern observance counts for 334. Verify coverage and the applicable clock rule. |
-| [L-2737](low/L-2737.md) | security | docs/decisions.md:1235 counts complaints in 90 days. businesses/NOTES.md:74,354 documents per-job deduplication for check-in PROBLEM only. Other sources lack a clear distinct-job rule. |
-| [L-0338](low/L-0338.md) | security | docs/spec/businesses.md:11 defines after-hours eligibility. app/portals/NOTES.md:54–56 cites after_hours_cover.rs and emergency_switch_after_hours.spec.ts. Required individual attribution for business-wide changes remains unclear. |
-| [L-0968](low/L-0968.md) | security | docs/decisions.md:2568–2569 D-4841 and D-4842 and app/adapters/NOTES.md:89–90 document account-scoped pagination and page_url unit tests. The report’s particular normalization coverage is unspecified. |
-| [L-1084](low/L-1084.md) | security | app/payments/NOTES.md:19,265–267,416 documents digest-only entity keys, claim uniqueness and approved fingerprint recording. docs/decisions.md:1103 restricts claim writes to insertion. Independent claim-level format enforcement is unspecified. |
-| [L-2133](low/L-2133.md) | security | messaging/NOTES.md:255,313 protects fresh five-minute leases. Clock skew limits remain unknown. |
-| [L-2503](low/L-2503.md) | security | site/NOTES.md:34,61,79 covers Spanish copy and delivery. Approved operator destinations unspecified. |
-| [L-2670](low/L-2670.md) | security | businesses/NOTES.md:377 covers folded profiles and number words. core/NOTES.md:129 normalizes digits and dashes. Numeric runs across punctuation remain unspecified. |
-| [L-2674](low/L-2674.md) | security | D-7425 docs/decisions.md:3861 includes L-2674 and applies common accent normalization to profile text. D-7426 at :3862 covers punctuation in number words. Neither conclusively extends that rule to split credential terms. |
-| [L-2419](low/L-2419.md) | reliability | core/db.rs:110–120,158–160 uses parsed options. Cargo.lock pins sqlx-postgres 0.9.0. calls/safety_switch.rs:89–101,159–178 parses session-formatted text. safety_switch.rs:186,388,527 does not establish effective DateStyle for supported pooled connections. |
-| [L-2785](low/L-2785.md) | reliability | app/server/NOTES.md:213–215 requires a sent step. app/businesses/NOTES.md:89,101,372 documents missing contacts, changed destinations and guarded completion. Can a previously sent step lose its destination while another contact remains? |
-| [L-0152](low/L-0152.md) | security | docs/spec/calls.md:29 requires A-level attestation. server/NOTES.md:58 covers readback. Exact qualifying provider classes unclear. |
-| [L-0263](low/L-0263.md) | security | portals/NOTES.md:151 excludes contact values from Debug. docs/spec/privacy.md:20 restricts logs. Identifier emission unverified. |
-| [L-0335](low/L-0335.md) | security | businesses/NOTES.md:242 requires current qualified coverage. Concurrent permission ordering unspecified. |
-| [L-0476](low/L-0476.md) | security | portals/NOTES.md:367–368 requires one audited bridge task per press. Press identity unspecified. |
-| [L-0645](low/L-0645.md) | security | docs/spec/privacy.md:31 and payments/NOTES.md:294 restrict evidence to identifiers and timestamps. Actual field inventory unverified. |
-| [L-0702](low/L-0702.md) | security | portals/NOTES.md:118 requires link attribution. Failure categories with resolved links unclear. |
-| [L-0735](low/L-0735.md) | security | payments/NOTES.md:45,228,346 defines reconciliation. Supported provider identifiers unspecified. |
-| [L-1202](low/L-1202.md) | security | businesses/NOTES.md:41 defines one row per business. core/NOTES.md:74 requires grants. Ownership changes unspecified. |
-| [L-1393](low/L-1393.md) | security | docs/decisions-current.md:205 defines 30 minutes and five attempts. Issuance clock and permissible skew unclear. |
-| [L-2003](low/L-2003.md) | security | licensing/NOTES.md:23,50,77 covers license_lines.rs and record sources. Display formats unspecified. |
-| [L-2105](low/L-2105.md) | security | core/NOTES.md:33–35,53 covers compiled brand data. messaging/NOTES.md:92 requires quoted sender names. Allowed characters unclear. |
-| [L-2463](low/L-2463.md) | security | site/NOTES.md:78 requires keyless NO_CODES clearing. Served coverage unclear. |
-| [L-2534](low/L-2534.md) | security | adapters/NOTES.md:11 and licensing/NOTES.md:59–61 document LicenseRecords workflows. Approved list selection unclear. |
-| [L-0015](low/L-0015.md) | security | docs/spec/security.md:14 and server/NOTES.md:320–321 cover typed forms and unknown fields. Repeated address fields unverified. |
-| [L-0029](low/L-0029.md) | security | docs/spec/security.md:14 requires duplicate rejection in hand parsers. server/NOTES.md:316 specifies 422. Form coverage unverified. |
-| [L-0033](low/L-0033.md) | security | docs/spec/security.md:36 and core/NOTES.md:58 require approved endpoints. Leave-specific configuration coverage unverified. |
-| [L-0078](low/L-0078.md) | security | docs/architecture/09-environments.md:9–12 assigns Test sandbox. server/NOTES.md:387 omits detachment defaults. |
-| [L-0099](low/L-0099.md) | security | server/NOTES.md:279 requires active business and eligible mailbox. Authority for multiple subjects unclear. |
-| [L-0104](low/L-0104.md) | security | docs/spec/security.md:18 and server/NOTES.md:286–287 require admission. Missing contact identification policy unclear. |
-| [L-0106](low/L-0106.md) | security | server/NOTES.md:287 covers uniform send timing TD-PICK-36. Check timing unspecified. |
-| [L-0118](low/L-0118.md) | security | docs/spec/privacy.md:35 requires email for listed numbers. server/NOTES.md:291,366 separates resends. Suppression parity unclear. |
-| [L-0130](low/L-0130.md) | security | server/NOTES.md:302 requires bare 404 and cites photo_upload_route.rs. Timing standard unspecified. |
-| [L-0158](low/L-0158.md) | security | portals/NOTES.md:179 and server/NOTES.md:89 require no-store. Early refusal coverage unverified. |
-| [L-0160](low/L-0160.md) | security | docs/spec/security.md:52 and server/NOTES.md:4 require request IDs without establishing provenance. |
-| [L-0162](low/L-0162.md) | security | portals/NOTES.md:80 and docs/spec/security.md:52 require actor references. Expired-session handling unspecified. |
-| [L-0168](low/L-0168.md) | security | server/NOTES.md:299–300,385 separates notice readiness and consent page. Equivalent availability unclear. |
-| [L-0171](low/L-0171.md) | security | server/NOTES.md:63–64 and docs/spec/security.md:52 address webhook records and request IDs. Origin unspecified. |
-| [L-0177](low/L-0177.md) | security | docs/spec/security.md:28 and portals/NOTES.md:224 end links with membership. Concurrent issuance ordering unresolved. |
-| [L-0181](low/L-0181.md) | security | docs/spec/security.md:42 and portals/NOTES.md:410 require verification and reminting. Confirmation freshness unspecified. |
-| [L-0189](low/L-0189.md) | security | portals/NOTES.md:127,185 names service_area.rs and audited fields. Member versus business attribution unspecified. |
-| [L-0204](low/L-0204.md) | security | portals/NOTES.md:238–241 describes atomic admission and signin_admission.rs. Removal ordering unclear. |
-| [L-0205](low/L-0205.md) | security | docs/spec/security.md:52 and portals/NOTES.md:80,240 require actor references. Pre-sign-in attribution unspecified. |
-| [L-0264](low/L-0264.md) | security | portals/NOTES.md:309–310,509 documents domain masking. Prose boundaries unspecified. |
-| [L-0405](low/L-0405.md) | security | portals/NOTES.md:45–46,498 describes passkey admission. Concurrent credential update policy unspecified. |
-| [L-0481](low/L-0481.md) | security | docs/decisions.md:1758 and portals/NOTES.md:492 cover last-four storage and display. Producer validation unverified. |
-| [L-0503](low/L-0503.md) | security | portals/NOTES.md:409 and docs/spec/security.md:14 require distinct fields and unknown-field rejection. Action-specific enforcement unclear. |
-| [L-0613](low/L-0613.md) | security | portals/NOTES.md:74,173 describes branding and contact card encoding. Filename restrictions unclear. |
-| [L-0734](low/L-0734.md) | security | payments/NOTES.md:119–120,346 ties accounting to intent and amount. Provider association verification unspecified. |
-| [L-0869](low/L-0869.md) | security | privacy/NOTES.md:41 documents first-comma parsing and possible town retention. CALL-005 ambiguity unresolved. |
-| [L-0885](low/L-0885.md) | security | docs/decisions.md:3856,3861 documents canonical matching. Combined normalization coverage unclear. |
-| [L-0893](low/L-0893.md) | security | privacy/NOTES.md:44–45,204 covers bare domains. Required full-address components unclear. |
-| [L-0895](low/L-0895.md) | security | privacy/NOTES.md:45–46 documents code cues and numeric exceptions. Cue punctuation unspecified. |
-| [L-0897](low/L-0897.md) | security | privacy/NOTES.md:44–45 covers email and handle removal. Dotted address boundaries unverified. |
-| [L-0912](low/L-0912.md) | security | privacy/NOTES.md:35,73 describes staged rotation. Independent-material requirements unclear. |
-| [L-1014](low/L-1014.md) | security | messaging/NOTES.md:16,18,55 requires cleared bodies on send or block. Storage enforcement unspecified. |
-| [L-1428](low/L-1428.md) | security | picks/NOTES.md:103–105 and messaging/NOTES.md:109–110 describe deferral. Recipient refresh timing unspecified. |
-| [L-1586](low/L-1586.md) | security | picks/NOTES.md:79 and intake/NOTES.md:52 document pick waits. Binding to originating request unverified. |
-| [L-1857](low/L-1857.md) | security | intake/NOTES.md:160,256 scopes issuance to open requests. Rollback on session refusal unclear. |
-| [L-1863](low/L-1863.md) | security | intake/NOTES.md:266,510 documents linked jobs and unreachable SPLIT offers. Initial count ownership remains unclear. |
-| [L-2382](low/L-2382.md) | security | docs/decisions-current.md:462 and calls/NOTES.md:33,47 require retrievable PINs. Storage protections unspecified. |
-| [L-2394](low/L-2394.md) | security | calls/NOTES.md:156 covers locking before connection reads. Initial routing scope unspecified. |
-| [L-2508](low/L-2508.md) | security | site/NOTES.md:95–97 separates display history from admission. Brand attribution guarantee unclear. |
-| [L-2516](low/L-2516.md) | security | adapters/NOTES.md:62,90 documents encoded segments and pagination. Broader path contract unknown. |
-| [L-2582](low/L-2582.md) | security | ai/NOTES.md:55,69 specifies consecutive number words. Compound vocabulary unclear. |
-| [L-2592](low/L-2592.md) | security | ai/NOTES.md:55,69 describes separate digit and word thresholds. Mixed accounting unspecified. |
-| [L-2635](low/L-2635.md) | security | core/NOTES.md:122 and docs/spec/privacy.md:20 restrict request IDs. Other identifying text unspecified. |
-| [L-2700](low/L-2700.md) | security | businesses/NOTES.md:83 requires member attribution for refusals. Prevalidation targets unclear. |
-| [L-2705](low/L-2705.md) | security | server/NOTES.md:320 and docs/spec/security.md:59 require caps and reuse. Attempt scope across resends unclear. |
-| [L-2709](low/L-2709.md) | security | businesses/NOTES.md:83 requires refusal audits. server/NOTES.md:321 describes missing request log. Separate refusal record unverified. |
-| [L-2739](low/L-2739.md) | security | businesses/NOTES.md:119,326 covers names and link email. Treatment as text in both formats unverified. |
-| [L-2758](low/L-2758.md) | security | businesses/NOTES.md:235,376 covers inbox checks and separate membership locking. Inbox change authority unclear. |
-| [L-2767](low/L-2767.md) | security | businesses/NOTES.md:240–244 covers individual switches. Actor attribution unspecified. |
-| [L-2788](low/L-2788.md) | security | docs/spec/businesses.md:44 and businesses/NOTES.md:110,159 require verification. Concurrent activation ordering unclear. |
-| [L-2805](low/L-2805.md) | security | businesses/NOTES.md:97–99 permits provider redirects and restricts submitted links. Final destination policy unclear. |
-| [L-2938](low/L-2938.md) | security | quotes/NOTES.md:58 permits approved descriptions alongside fixed fields. Attribution unclear. |
-| [L-0013](low/L-0013.md) | security | server/NOTES.md:320–321 covers address changes and no-store. Early refusals unverified. |
-| [L-0017](low/L-0017.md) | security | businesses/NOTES.md:112,220 and server/NOTES.md:321 retain old addresses until confirmation. Undelivered challenge recovery unspecified. |
-| [L-0102](low/L-0102.md) | security | server/NOTES.md:302 requires ownership and form checks. Upload budget before admission unclear. |
-| [L-0183](low/L-0183.md) | security | portals/NOTES.md:410 and businesses/NOTES.md:112 cover authorization. Target continuity unverified. |
-| [L-0190](low/L-0190.md) | security | portals/NOTES.md:279–280 specifies business, charge and job IDs. Association authority unclear. |
-| [L-0364](low/L-0364.md) | security | docs/spec/security.md:50 and portals/NOTES.md:387 require proof-bound reads. Plaintext lifetime unspecified. |
-| [L-0397](low/L-0397.md) | security | portals/NOTES.md:79,268,271,443 covers owner expiry and idle tests. Renewal authority unspecified. |
-| [L-0703](low/L-0703.md) | security | server/NOTES.md:316–317 logs monthly-limit denials. portals/NOTES.md:136 names saved cards. Event parity unclear. |
-| [L-0822](low/L-0822.md) | security | privacy/NOTES.md:171,200 restricts homeowner capture and update choices. Contact attribution unverified. |
-| [L-1941](low/L-1941.md) | security | intake/NOTES.md:518–519,522 requires age stops every turn and separate emergency handling. Replay precedence unknown. |
-| [L-2025](low/L-2025.md) | security | licensing/NOTES.md:58 requires one match and known phone kind. CSV refusal boundaries unclear. |
-| [L-2129](low/L-2129.md) | security | messaging/NOTES.md:256–257 requires first uncertainty at lease start under D-4327. Applicable outcomes unclear. |
-| [L-2152](low/L-2152.md) | security | messaging/NOTES.md:245 restricts HELP content under PRIV-030. Owner delivery transformations unverified. |
-| [L-2174](low/L-2174.md) | security | messaging/NOTES.md:168 requires recorded refusal and approval under D-1806. Certification authority unclear. |
-| [L-2193](low/L-2193.md) | security | messaging/NOTES.md:74,274,306 covers carrier blocks and replay exclusions. Late status handling unclear. |
-| [L-2275](low/L-2275.md) | security | messaging/NOTES.md:89 requires recipient-kind agreement. TXT-014 language and destination authority unclear. |
-| [L-2312](low/L-2312.md) | security | messaging/NOTES.md:68 and businesses/NOTES.md:82 require transactional directory replacement. Concurrent lifecycle precedence unspecified. |
-| [L-2561](low/L-2561.md) | security | adapters/NOTES.md:15 and docs/spec/security.md:36 separate callbacks from stand-ins. Callback transport rule unclear. |
-| [L-2634](low/L-2634.md) | security | docs/decisions-current.md:450 prohibits personal telemetry. core/NOTES.md:49 documents default suppression. Name and address coverage unverified. |
-| [L-2638](low/L-2638.md) | security | D-689 docs/decisions-current.md:450 requires private telemetry. core/NOTES.md:129–130 covers general normalization. Telemetry parity unclear. |
-| [L-2741](low/L-2741.md) | security | businesses/NOTES.md:271–274 specifies transaction-bound TERMS-033. Person, business and pick association unverified. |
-| [L-2756](low/L-2756.md) | security | businesses/NOTES.md:86,235 restricts sample offers. Delivery eligibility after offer unclear. |
-| [L-0202](low/L-0202.md) | security | portals/NOTES.md:121 requires sign-in notices for current memberships. Partial failure policy unspecified. |
-| [L-0362](low/L-0362.md) | security | docs/spec/security.md:44 and core/NOTES.md:47 define trusted attribution. Address grouping unspecified. |
-| [L-0366](low/L-0366.md) | security | portals/NOTES.md:145–146 D-1934 requires identical responses. Provider failure coverage unclear. |
-| [L-0368](low/L-0368.md) | security | docs/decisions.md:1865 D-3295 specifies auth_failed and concurrent refusal separately. Event persistence unclear. |
-| [L-0377](low/L-0377.md) | security | portals/NOTES.md:43 and docs/spec/privacy.md:32 restrict contact handling. Rendered lifetime unspecified. |
-| [L-0422](low/L-0422.md) | security | AI-008 and portals/NOTES.md:359 leave permitted terms URL components unsettled. Related L-0413. |
-| [L-0428](low/L-0428.md) | security | portals/NOTES.md:45 and docs/spec/security.md:9–11 cover authentication. Diagnostic redaction unverified. |
-| [L-0434](low/L-0434.md) | security | docs/decisions.md:1353 D-1921 specifies generic refusal. SEC-040 covers throttling. Timing requirements unspecified. |
-| [L-0437](low/L-0437.md) | security | docs/decisions.md:1350 D-1918 covers initial enrollment. SEC-007 requires multiple recovery factors. Later confirmation unclear. |
-| [L-0508](low/L-0508.md) | security | portals/NOTES.md:409 lists action-specific HelpForm fields. Separate test coverage unclear. |
-| [L-0518](low/L-0518.md) | security | SEC-042 and D-6851 docs/decisions.md:3624 require refusal controls. Early quote-page response coverage unclear. |
-| [L-0556](low/L-0556.md) | security | docs/spec/security.md:13,46 requires pre-session binding and rotation. Invalid cookie handling unspecified. |
-| [L-0599](low/L-0599.md) | security | portals/NOTES.md:43 identifies released email view. Mailbox URI rules unspecified. |
-| [L-0628](low/L-0628.md) | security | payments/NOTES.md:76,263 separates test helper and book_success. Charge identity assurance unclear. |
-| [L-0754](low/L-0754.md) | security | core/NOTES.md:47 and payments/NOTES.md:279 define edge trust. Deployed provenance unverified. |
+| [L-0338](low/L-0338.md) | security | Decide whether an audit row for this operation must name the acting member as well as the business. See app/portals/src/emergency_switch_page.rs:243-257, app/businesses/src/emergency_switch.rs:105-121, BIZ-007, docs/spec/businesses.md:11. |
+| [L-0968](low/L-0968.md) | security | D-4841 and adapters/NOTES.md:90 require account confinement. Obtain approved normalized destination coverage alongside L-0976. See app/adapters/NOTES.md:90, D-4842, docs/decisions.md:2569, app/adapters/src/base.rs:274-281. |
+| [L-2133](low/L-2133.md) | security | Confirm production worker topology and maximum clock skew relative to the email claim lifetime. See app/messaging/src/email_due.rs:51, email_due.rs:202-219, app/messaging/src/models.rs:980-1003, app/messaging/NOTES.md:313. |
+| [L-2670](low/L-2670.md) | security | D-7426 distinguishes number words from digit runs. Obtain BIZ-022 and PICK-007 corpus coverage for separators. |
+| [L-2785](low/L-2785.md) | reliability | Establish whether a supported check can lack a destination and how it counts against the attempt budget. See app/businesses/src/signup_record.rs:105-128, app/server/NOTES.md:213-215, D-1849, docs/decisions.md:1320. |
+| [L-0152](low/L-0152.md) | security | D-1686 requires provider attestation mapping. Obtain the provider’s accepted value contract. |
+| [L-0335](low/L-0335.md) | security | businesses/NOTES.md:373 establishes switch serialization. Decide precedence against simultaneous role changes. See app/businesses/NOTES.md:77, D-2008, NOTES.md:373, app/portals/src/emergency_switch_page.rs:243-256. |
+| [L-0702](low/L-0702.md) | security | D-1777 requires link attribution. Obtain refusal event coverage separately from L-0205 exhaustion. See SEC-048, docs/spec/security.md:52, app/portals/NOTES.md:118, app/portals/src/business_auth.rs:902-915. |
+| [L-1393](low/L-1393.md) | security | BIZ-040 defines lifetime. Determine clock authority and acceptable skew. See D-1846, D-1847, D-1850, docs/decisions-current.md:205. |
+| [L-2105](low/L-2105.md) | security | messaging/NOTES.md:92 defines display format. Confirm allowed display-name characters. See app/core/NOTES.md:53, app/core/src/brand.rs:180-197, app/messaging/NOTES.md:92, app/messaging/src/email.rs:50-59. |
+| [L-0015](low/L-0015.md) | security | SEC-010 requires repeated-key refusal. Confirm the affected form’s decoder contract and its own wire-format coverage before merging any route-specific changes. |
+| [L-0029](low/L-0029.md) | security | SEC-010 requires repeated-key refusal. Confirm the affected form’s decoder contract and its own wire-format coverage before merging any route-specific changes. |
+| [L-0099](low/L-0099.md) | security | Obtain the approved inventory of business email producers with recipient and subject association requirements. See app/server/NOTES.md:279, D-6225, docs/decisions.md:3156, BIZ-037. |
+| [L-0106](low/L-0106.md) | security | Clarify whether the send-time parity requirement extends to verification responses. See D-4013, docs/decisions.md:2526, app/server/NOTES.md:287, NOTES.md:314. |
+| [L-0118](low/L-0118.md) | security | PRIV-031 specifies email links for listed numbers. Clarify resend eligibility and applicable suppression checks. |
+| [L-0130](low/L-0130.md) | security | Obtain the governing timing requirement and approved response parity evidence. No measured difference established. See app/server/NOTES.md:302, docs/spec/security.md:23, SEC-019, app/server/src/homeowner_portal.rs:1101-1120. |
+| [L-0158](low/L-0158.md) | security | Clarify the cache policy on early refusals and obtain reviewed coverage independent of ordinary responses. See app/server/NOTES.md:89, app/portals/NOTES.md:179, app/server/tests/owner_signin_route.rs:7, app/server/src/owner_signin.rs:154-157. |
+| [L-0177](low/L-0177.md) | security | SEC-024 requires removal to end access. Obtain reviewed evidence of revocation timing for existing links and sessions. |
+| [L-0204](low/L-0204.md) | security | SEC-024 requires removal to end access. Obtain reviewed evidence of revocation timing for existing links and sessions. See app/portals/NOTES.md:238, docs/spec/security.md:28, SEC-024, app/portals/src/business_auth.rs:773-799. |
+| [L-0264](low/L-0264.md) | security | D-3266 and PRIV-031 require contact masking. Obtain approved download fixtures covering punctuation. |
+| [L-0405](low/L-0405.md) | security | D-1919 specifies counter storage. Determine the required order of simultaneous updates. |
+| [L-0734](low/L-0734.md) | security | adapters/NOTES.md:31 requires provider ID checks. Obtain separate assurance of refund association. See app/payments/NOTES.md:119-120, docs/decisions.md:1250, D-1753, app/payments/src/refund_stripe.rs:71-88. |
+| [L-0893](low/L-0893.md) | security | AI-002/020 and privacy/NOTES.md:45–48 govern removal. Obtain reviewed corpus results for this specific shape. |
+| [L-0895](low/L-0895.md) | security | AI-002/020 and privacy/NOTES.md:45–48 govern removal. Obtain reviewed corpus results for this specific shape. See app/privacy/NOTES.md:45, app/privacy/NOTES.md:46, D-2622, docs/decisions.md:1574. |
+| [L-0897](low/L-0897.md) | security | AI-002/020 and privacy/NOTES.md:45–48 govern removal. Obtain reviewed corpus results for this specific shape. See app/privacy/NOTES.md:45, AI-020, docs/spec/ai.md:24, D-4765. |
+| [L-1014](low/L-1014.md) | security | D-850 refers to table enforcement while messaging/NOTES.md:55 describes writer clearing. Reconcile the intended independent storage guarantee. No retained body established. See SEC-037, app/messaging/NOTES.md:16, D-3106, docs/decisions.md:1759. |
+| [L-1857](low/L-1857.md) | security | intake/NOTES.md:370,542 documents session checks. Establish treatment of already-issued links on refusal. See app/intake/src/replies.rs:779-785, app/intake/src/handlers.rs:481-484, replies.rs:748-752, app/jobs/src/quote_token.rs:41-52. |
+| [L-2582](low/L-2582.md) | security | ai/NOTES.md:55 and D-7426 specify number words and punctuation. Obtain approved tens vocabulary and screening results. See CARD-008, app/ai/NOTES.md:55, docs/spec/job-cards.md:12, D-988. |
+| [L-2592](low/L-2592.md) | security | Clarify how CARD-008 combines number words and digits under D-1025. |
+| [L-2709](low/L-2709.md) | security | businesses/NOTES.md:83 requires refusal auditing. Clarify D-1991 main-address refusals under D-1988. |
+| [L-2739](low/L-2739.md) | security | businesses/NOTES.md:119,326 describes named mail. Determine applicable input and rendering rules. See app/messaging/src/api.rs:219-226, app/businesses/NOTES.md:119, app/businesses/src/complaints.rs:569-583, app/businesses/src/notice_emails.rs:785-803. |
+| [L-2938](low/L-2938.md) | security | Decide whether system labels must remain visually distinct from homeowner-approved description text. See CARD-012, docs/spec/job-cards.md:16, CARD-019, FEE-045. |
+| [L-0102](low/L-0102.md) | security | Obtain an approved per-request memory budget and representative workload for the supported form parser. See app/server/NOTES.md:302, app/server/src/homeowner_portal.rs:43-53, PRIV-025, docs/spec/privacy.md:29. |
+| [L-0183](low/L-0183.md) | security | D-5298 requires acting-member authorization. Verify the documented association between the authorized member and the confirmed change. See SEC-024, docs/spec/security.md:28, D-5298, docs/decisions.md:2794. |
+| [L-2174](low/L-2174.md) | security | D-1806 requires verification before launch. Obtain the authoritative approval record. See CON-033, docs/spec/consent.md:37, D-1806, app/messaging/NOTES.md:168. |
+| [L-2193](low/L-2193.md) | security | messaging/NOTES.md:74,274 differentiates Blocked and Unknown. Determine precedence for late refusal. See CON-014, app/messaging/NOTES.md:74, app/messaging/src/models.rs:726-738, optout.rs:589-633. |
+| [L-2638](low/L-2638.md) | security | PRIV-016 and D-689 require redaction. Obtain approved coverage for separator classes. |
+| [L-0202](low/L-0202.md) | security | D-1725 and portals/NOTES.md:121 require response parity. Confirm handling of partial and failed delivery. |
+| [L-0362](low/L-0362.md) | security | D-4293 specifies IPv6 grouping. Clarify normalization of mapped addresses for help requests. |
+| [L-0428](low/L-0428.md) | security | SEC-007/044 and portals/NOTES.md:151 leave diagnostic handling open. Obtain approved redaction evidence. See owner_auth.rs:186-187, SEC-007, SEC-044, app/portals/NOTES.md:151. |
+| [L-0434](low/L-0434.md) | security | Establish the response timing requirement and reviewed parity evidence. Generic refusal wording alone cannot resolve timing. See D-1921, docs/decisions.md:1353, app/portals/NOTES.md:141, SEC-040. |
+| [L-0556](low/L-0556.md) | security | SEC-042 and portals/NOTES.md:72–73 require pre-session binding. Clarify empty values. |
+| [L-0599](low/L-0599.md) | security | Obtain the approved mailto construction rule and supported-client behavior before inferring a recipient change. See app/site/NOTES.md:30, app/server/NOTES.md:83, app/portals/src/job_release.rs:118-128, app/portals/src/pick_flow.rs:1521-1532. |
+| [L-0754](low/L-0754.md) | security | Obtain T135 completion and the provider-approved header record. See L-0486 for the related startup decision. See SEC-040, docs/spec/security.md:44, SEC-049, app/core/NOTES.md:47. |
 | [L-0805](low/L-0805.md) | security | privacy/NOTES.md:151,195 limits BusinessText to phone. Mailbox refusal coverage unclear. |
 | [L-0817](low/L-0817.md) | security | docs/decisions.md:3269,3429 distinguishes whole-message and explicit address capture. Shared character rules unclear. |
 | [L-0852](low/L-0852.md) | security | privacy/NOTES.md:77,191 covers vault settings and rotation. Temporary key lifetime unspecified. |
