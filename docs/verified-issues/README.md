@@ -8,17 +8,17 @@ This folder is reserved for documentation only. No application code or tests are
 | --- | ---: | ---: | ---: | ---: | ---: |
 | VALID | 3 | 116 | 378 | 14 | 511 |
 | ALREADY_FIXED | 11 | 64 | 32 | 1 | 108 |
-| NOT_A_BUG | 1 | 75 | 1062 | 81 | 1219 |
-| DUPLICATE | 3 | 65 | 346 | 2 | 416 |
-| UNSURE | 2 | 147 | 522 | 25 | 696 |
+| NOT_A_BUG | 1 | 79 | 1062 | 81 | 1223 |
+| DUPLICATE | 3 | 66 | 346 | 2 | 417 |
+| UNSURE | 2 | 142 | 522 | 25 | 691 |
 
-- Last L-ID checked: L-2180
-- Checkpoint (UTC): 2026-12-20T00:48:18Z
+- Last L-ID checked: L-2514
+- Checkpoint (UTC): 2026-12-20T00:49:18Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
 ## Second pass progress
 
-200 of 774 original UNSURE findings reassessed. The [original log](https://github.com/casey451/askhava/blob/cc3ae04677c1c948f530adae32799a9c8b735acf/docs/verified-issues/log.csv) preserves first-pass verdicts. The current log keeps one row per finding. Earlier reports remain available beneath each new assessment. Security conclusions rely on documented controls and recorded changes, without independent security testing.
+220 of 774 original UNSURE findings reassessed. The [original log](https://github.com/casey451/askhava/blob/cc3ae04677c1c948f530adae32799a9c8b735acf/docs/verified-issues/log.csv) preserves first-pass verdicts. The current log keeps one row per finding. Earlier reports remain available beneath each new assessment. Security conclusions rely on documented controls and recorded changes, without independent security testing.
 
 ## Queue reconciliation
 
@@ -134,7 +134,7 @@ Start with VALID reports for proposed fixes and regression objectives. These inc
 
 [L-1847](high/L-1847.md) · [L-2215](high/L-2215.md)
 
-### UNSURE · medium (147)
+### UNSURE · medium (142)
 
 [L-0032](medium/L-0032.md) · [L-0064](medium/L-0064.md) · [L-0103](medium/L-0103.md) · [L-0144](medium/L-0144.md) · [L-0157](medium/L-0157.md) · [L-0201](medium/L-0201.md) · [L-0206](medium/L-0206.md) · [L-0233](medium/L-0233.md) · [L-0238](medium/L-0238.md) · [L-0253](medium/L-0253.md) · [L-0267](medium/L-0267.md) · [L-0314](medium/L-0314.md)
 
@@ -152,15 +152,13 @@ Start with VALID reports for proposed fixes and regression objectives. These inc
 
 [L-1613](medium/L-1613.md) · [L-1618](medium/L-1618.md) · [L-1620](medium/L-1620.md) · [L-1621](medium/L-1621.md) · [L-1638](medium/L-1638.md) · [L-1643](medium/L-1643.md) · [L-1772](medium/L-1772.md) · [L-1773](medium/L-1773.md) · [L-1916](medium/L-1916.md) · [L-1917](medium/L-1917.md) · [L-1935](medium/L-1935.md) · [L-1939](medium/L-1939.md)
 
-[L-1967](medium/L-1967.md) · [L-1968](medium/L-1968.md) · [L-1996](medium/L-1996.md) · [L-1999](medium/L-1999.md) · [L-2015](medium/L-2015.md) · [L-2041](medium/L-2041.md) · [L-2043](medium/L-2043.md) · [L-2049](medium/L-2049.md) · [L-2050](medium/L-2050.md) · [L-2094](medium/L-2094.md) · [L-2108](medium/L-2108.md) · [L-2175](medium/L-2175.md)
+[L-1967](medium/L-1967.md) · [L-1968](medium/L-1968.md) · [L-1996](medium/L-1996.md) · [L-1999](medium/L-1999.md) · [L-2041](medium/L-2041.md) · [L-2043](medium/L-2043.md) · [L-2049](medium/L-2049.md) · [L-2050](medium/L-2050.md) · [L-2094](medium/L-2094.md) · [L-2108](medium/L-2108.md) · [L-2175](medium/L-2175.md) · [L-2181](medium/L-2181.md)
 
-[L-2181](medium/L-2181.md) · [L-2182](medium/L-2182.md) · [L-2189](medium/L-2189.md) · [L-2226](medium/L-2226.md) · [L-2237](medium/L-2237.md) · [L-2259](medium/L-2259.md) · [L-2305](medium/L-2305.md) · [L-2339](medium/L-2339.md) · [L-2373](medium/L-2373.md) · [L-2391](medium/L-2391.md) · [L-2398](medium/L-2398.md) · [L-2400](medium/L-2400.md)
+[L-2189](medium/L-2189.md) · [L-2226](medium/L-2226.md) · [L-2237](medium/L-2237.md) · [L-2259](medium/L-2259.md) · [L-2339](medium/L-2339.md) · [L-2373](medium/L-2373.md) · [L-2398](medium/L-2398.md) · [L-2400](medium/L-2400.md) · [L-2514](medium/L-2514.md) · [L-2515](medium/L-2515.md) · [L-2520](medium/L-2520.md) · [L-2521](medium/L-2521.md)
 
-[L-2505](medium/L-2505.md) · [L-2514](medium/L-2514.md) · [L-2515](medium/L-2515.md) · [L-2520](medium/L-2520.md) · [L-2521](medium/L-2521.md) · [L-2535](medium/L-2535.md) · [L-2537](medium/L-2537.md) · [L-2540](medium/L-2540.md) · [L-2541](medium/L-2541.md) · [L-2547](medium/L-2547.md) · [L-2588](medium/L-2588.md) · [L-2601](medium/L-2601.md)
+[L-2535](medium/L-2535.md) · [L-2537](medium/L-2537.md) · [L-2540](medium/L-2540.md) · [L-2541](medium/L-2541.md) · [L-2547](medium/L-2547.md) · [L-2588](medium/L-2588.md) · [L-2601](medium/L-2601.md) · [L-2612](medium/L-2612.md) · [L-2640](medium/L-2640.md) · [L-2647](medium/L-2647.md) · [L-2653](medium/L-2653.md) · [L-2706](medium/L-2706.md)
 
-[L-2612](medium/L-2612.md) · [L-2640](medium/L-2640.md) · [L-2647](medium/L-2647.md) · [L-2653](medium/L-2653.md) · [L-2706](medium/L-2706.md) · [L-2711](medium/L-2711.md) · [L-2716](medium/L-2716.md) · [L-2757](medium/L-2757.md) · [L-2780](medium/L-2780.md) · [L-2794](medium/L-2794.md) · [L-2846](medium/L-2846.md) · [L-2867](medium/L-2867.md)
-
-[L-2913](medium/L-2913.md) · [L-2917](medium/L-2917.md) · [L-2922](medium/L-2922.md)
+[L-2711](medium/L-2711.md) · [L-2716](medium/L-2716.md) · [L-2757](medium/L-2757.md) · [L-2780](medium/L-2780.md) · [L-2794](medium/L-2794.md) · [L-2846](medium/L-2846.md) · [L-2867](medium/L-2867.md) · [L-2913](medium/L-2913.md) · [L-2917](medium/L-2917.md) · [L-2922](medium/L-2922.md)
 
 ### UNSURE · low (522)
 
@@ -259,6 +257,12 @@ Start with VALID reports for proposed fixes and regression objectives. These inc
 [L-0695](info/L-0695.md) · [L-1188](info/L-1188.md) · [L-1296](info/L-1296.md) · [L-1409](info/L-1409.md) · [L-1450](info/L-1450.md) · [L-1531](info/L-1531.md) · [L-1533](info/L-1533.md) · [L-1537](info/L-1537.md) · [L-2151](info/L-2151.md) · [L-2329](info/L-2329.md) · [L-2376](info/L-2376.md) · [L-2393](info/L-2393.md)
 
 [L-2622](info/L-2622.md)
+
+## Reassessment through L-2514 · 2026-12-20T00:49:18Z
+
+20 checked at 96a52a5b760a1a9e1c0393aad98321a47f13a1bd. 0 VALID, 4 NOT_A_BUG, 0 ALREADY_FIXED, 1 DUPLICATE, 15 UNSURE.
+
+[L-1967](medium/L-1967.md) · [L-1968](medium/L-1968.md) · [L-1996](medium/L-1996.md) · [L-1999](medium/L-1999.md) · [L-2015](medium/L-2015.md) · [L-2094](medium/L-2094.md) · [L-2133](low/L-2133.md) · [L-2181](medium/L-2181.md) · [L-2182](medium/L-2182.md) · [L-2226](medium/L-2226.md) · [L-2237](medium/L-2237.md) · [L-2305](medium/L-2305.md) · [L-2342](low/L-2342.md) · [L-2373](medium/L-2373.md) · [L-2391](medium/L-2391.md) · [L-2398](medium/L-2398.md) · [L-2400](medium/L-2400.md) · [L-2503](low/L-2503.md) · [L-2505](medium/L-2505.md) · [L-2514](medium/L-2514.md)
 
 ## Reassessment through L-2180 · 2026-12-20T00:48:18Z
 
