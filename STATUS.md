@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-20T00:18:00Z by runner b71881052be3 (actions).
+Updated 2026-12-20T00:27:14Z by runner 96a52a5b760a (actions).
 
-**Idle since 00:01Z; 896 of 1003 done; week 60% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Building: T1022 in progress since 00:26Z; 896 of 1003 done; week 60% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 896 of 1003 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 00:01Z (no task in progress)
-- **Week:** 60% used, 76.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:17Z, 0 min before this update
+- **Lane:** lane 2: T1022 claimed 00:26Z, lease until 03:26Z
+- **Week:** 60% used, 74.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
+- **Last run:** 00:18Z, 8 min before this update
 - **Keeper:** last ran 00:18Z, next wake 00:38Z
 
 ## Needs attention
@@ -63,7 +63,7 @@ error: test failed, to rerun pass `-p askhava-integration --test browser_tamper`
 ## Progress (requirements verified)
 
 **Requirements verified:** 493 of 736 (67.0%) · partial 238 · unstarted 5
-**Tasks merged (throughput only):** 896 of 1002
+**Tasks merged (throughput only):** 896 of 1003
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -91,7 +91,7 @@ error: test failed, to rerun pass `-p askhava-integration --test browser_tamper`
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-19T22:46:30Z (week)): week: 118.0M used, 76.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-03T08:32:32Z.
+- Pacing (session_reading 2026-12-20T00:16:43Z (week)): week: 120.0M used, 74.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-03T10:58:32Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -107,6 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T1022 (lease until 2026-12-20T03:26:43Z)
 
 ## Last usage reading
 - {"task": "T1021", "at": "2026-12-20T00:01:19Z", "cache_read_input_tokens": 3774122, "input_tokens": 107, "cache_creation_input_tokens": 172999, "output_tokens": 70467}
