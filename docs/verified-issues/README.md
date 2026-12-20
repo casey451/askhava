@@ -10,13 +10,17 @@ This folder is reserved for documentation only. No application code or tests are
 | ALREADY_FIXED | 9 | 49 | 29 | 0 | 87 |
 | NOT_A_BUG | 0 | 28 | 1059 | 9 | 1096 |
 | DUPLICATE | 1 | 63 | 336 | 0 | 400 |
-| UNSURE | 5 | 197 | 531 | 0 | 733 |
+| UNSURE | 5 | 197 | 531 | 1 | 734 |
 
-- Last L-ID checked: L-0055
-- Checkpoint (UTC): 2026-12-20T00:13:59Z
+- Last L-ID checked: L-0462
+- Checkpoint (UTC): 2026-12-20T00:15:09Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-0055
+## Checkpoint through L-0462
+
+2806 logged. Defensive referrals for priorities 2825–2825 from batch 113 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `96a52a5b760a1a9e1c0393aad98321a47f13a1bd`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Documentation only. Unverified security claims require human review. No testing. [L-0462](info/L-0462.md) (UNSURE).
+
+## Prior checkpoint through L-0055
 
 2805 logged. Defensive referrals for priorities 826–835 from batch 034 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `b71881052be3087309490d10e1d6148c281634a7`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Documentation only. Unverified security claims require human review. No testing. [L-2810](low/L-2810.md) (UNSURE), [L-2811](low/L-2811.md) (UNSURE), [L-2815](low/L-2815.md) (UNSURE), [L-2817](low/L-2817.md) (UNSURE), [L-2818](low/L-2818.md) (UNSURE), [L-2934](low/L-2934.md) (UNSURE), [L-2937](low/L-2937.md) (UNSURE), [L-0055](low/L-0055.md) (UNSURE).
 
