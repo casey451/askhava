@@ -19,7 +19,7 @@ use askhava_intake::api::{
     check_code, consent_records, may_text, may_text_request, receive_raw_reply, receive_reply,
     receive_text, request_text, send_code, start_chat,
 };
-use askhava_messaging::api::Language;
+use askhava_messaging::api::{Language, NewText, Relation, enqueue, render};
 use askhava_ops::api::{Asker, HelpLimits, open_help_request};
 use askhava_portals::api::{ReplyRefusal, send_owner_reply};
 use askhava_privacy::api::Vault;
@@ -106,6 +106,10 @@ async fn channels(db: &mut PgConnection, id: Uuid) -> Vec<(String, Option<Uuid>)
 /// Opens a web-chat request through the right code for fake number 928 555 01`k`; returns the
 /// request and her vault contact.
 async fn web_request(db: &mut PgConnection, k: u8) -> (Uuid, Uuid) {
+    web_request_in(db, k, Language::En).await
+}
+
+async fn web_request_in(db: &mut PgConnection, k: u8, language: Language) -> (Uuid, Uuid) {
     let (secret, vault) = (secret(), vault());
     start_chat(db, &key(k), None, at(0)).await.expect("start");
     let first = ChatIn {
@@ -121,8 +125,11 @@ async fn web_request(db: &mut PgConnection, k: u8) -> (Uuid, Uuid) {
         .await
         .expect("send");
     let s = ChatSettings {
-        language: Language::En,
-        settings: Settings::default(),
+        language,
+        settings: Settings {
+            spanish_conversations_on: language == Language::Es,
+            ..Settings::default()
+        },
         ip: None,
     };
     let checked = check_code(
@@ -215,6 +222,87 @@ async fn a_web_request_is_textable_only_after_her_first_text(pool: sqlx::PgPool)
     let next = carrier(&mut db, &text(contact, 0x2002, "the kitchen one", 7)).await;
     assert!(!templates(&next).contains(&consent()));
     assert_eq!(channels(&mut db, id).await.len(), 2);
+}
+
+/// CON-005, L-1888: the SMS version identifies the language and wording actually queued.
+async fn assert_sms_version(db: &mut PgConnection, id: Uuid, msg: &TextIn<'_>, expected: &str) {
+    assert_eq!(consent_texts(db, msg.contact).await, 1);
+    let (language, body): (String, String) = sqlx::query_as(
+        "SELECT language, body FROM messaging.outbox WHERE recipient_id = $1 AND template_id = $2",
+    )
+    .bind(msg.contact)
+    .bind(consent())
+    .fetch_one(&mut *db)
+    .await
+    .expect("queued consent");
+    assert_eq!(language, expected);
+    let hash = askhava_core::api::sha256_hex(&body);
+    let records = consent_records(db, id).await.expect("consent");
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[1].channel, "sms");
+    assert_eq!(records[1].inbox_id, Some(msg.inbox_id));
+    assert_eq!(
+        records[1].consent_version,
+        format!("{}:{language}:{}", consent(), &hash[..12])
+    );
+}
+
+/// Both first-carrier paths can change language independently of the web session.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn sms_consent_follows_the_carrier_reply_language(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    for (k, web, words, enabled, expected) in [
+        (61, Language::En, "Hola, mi lavabo gotea", true, "es"),
+        (62, Language::Es, "LIST", true, "en"),
+        (63, Language::En, "Hola, mi lavabo gotea", false, "en"),
+    ] {
+        let (id, contact) = web_request_in(&mut db, k, web).await;
+        let records = consent_records(&mut db, id).await.expect("web consent");
+        let prefix = if web == Language::Es {
+            "consent:es:"
+        } else {
+            "consent:en:"
+        };
+        assert!(records[0].consent_version.starts_with(prefix));
+        let msg = text(contact, 0x1800 + u128::from(k), words, 6);
+        let settings = Settings {
+            spanish_conversations_on: enabled,
+            ..Settings::default()
+        };
+        if words == "LIST" {
+            receive_reply(&mut db, &secret(), &msg, (settings, &[]))
+                .await
+                .expect("reply");
+        } else {
+            receive_text(&mut db, &secret(), &msg, settings)
+                .await
+                .expect("text");
+        }
+        receive_text(&mut db, &secret(), &msg, settings)
+            .await
+            .expect("repeat");
+        assert_sms_version(&mut db, id, &msg, expected).await;
+    }
+}
+
+/// TXT-011: a repeated key retains the original Spanish rendering even if the
+/// incoming plan would now queue English.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn sms_consent_uses_the_existing_outbox_row(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let (id, contact) = web_request(&mut db, 64).await;
+    let msg = text(contact, 0x1864, "the sink leaks", 6);
+    let original = render(consent(), Language::Es, true, &[]).expect("Spanish");
+    let queued = NewText {
+        template_id: consent(),
+        subject: &[id, msg.inbox_id],
+        recipient: contact,
+        relation: Relation::OpenRequest,
+        body: &original.body,
+    };
+    assert!(enqueue(&mut db, &secret(), &queued).await.expect("queue").1);
+    carrier(&mut db, &msg).await;
+    assert_sms_version(&mut db, id, &msg, "es").await;
 }
 
 /// D-5848: two racing first texts into a web-opened request give one consent text and one `sms`

@@ -286,12 +286,20 @@ async fn td_sec_48_the_owner_saves_minutes_and_an_expense(pool: PgPool) {
     assert_eq!(bad.status, 400);
     assert!(bad.text.contains(r#"value="lots""#), "the value is kept");
     assert_eq!(week_minutes(&w).await, Some((90, 45)), "nothing changed");
-    let added = post(&w, EXPENSE, &w.jar, &expense_fields()).await;
+    let page = get(&w, MONEY, &w.jar).await;
+    let id = page
+        .text
+        .split_once(r#"name="submission_id" value=""#)
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .expect("expense submission ID")
+        .0;
+    let fields = format!("{}&submission_id={id}", expense_fields());
+    let added = post(&w, EXPENSE, &w.jar, &fields).await;
     assert_eq!(added.status, 303, "{}", added.text);
     assert!(added.location.starts_with(&format!("{MONEY}?month=")));
     let month = get(&w, &added.location, &w.jar).await;
     assert!(month.text.contains(VENDOR), "the expense is listed");
-    let wrong = expense_fields().replace("amount=12.50", "amount=abc");
+    let wrong = fields.replace("amount=12.50", "amount=abc");
     let refused = post(&w, EXPENSE, &w.jar, &wrong).await;
     assert_eq!(refused.status, 400);
     assert!(refused.text.contains(r#"value="abc""#), "the value is kept");

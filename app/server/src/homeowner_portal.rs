@@ -44,7 +44,7 @@
 //! CARD-013, SEC-019, A11Y-027): `GET` `PHOTO_UPLOAD_ROUTE` shows `portals`' upload page for her
 //! own request (`{job}` is the job number; a request that is not hers, or no number, is the one
 //! bare 404) and changes nothing. Its `POST` reads the CSRF token from either body first
-//! ([`csrf_checked`]): a multipart body is an upload, taken by `privacy::api::take_upload` (format
+//! ([`csrf_checked`]): a multipart body is an upload, taken by `privacy::api::prepare_upload` (format
 //! and size checks, metadata stripped, re-encoded here, no outside AI) and shown through a
 //! short-lived link by `upload_screen`; a form-encoded body is her answer about the photo her
 //! preview showed, named by its `photo_id` (D-6246), while it still waits unconfirmed
@@ -88,7 +88,7 @@ use askhava_portals::api::{
 };
 use askhava_privacy::api::{
     DEFAULT_MIN_SHORT_SIDE, HomeownerSessionProof, MAX_PHOTO_BYTES, PhotoError, PhotoSeal,
-    PhotoTaken, UsPhone, find_by_phone, issue_link, open_link, photo_path, take_upload,
+    PhotoTaken, UsPhone, find_by_phone, issue_link, open_link, photo_path, prepare_upload,
 };
 use askhava_quotes::api::{page_quotes, shown_quotes, withdrawn_quotes};
 use axum::Router;
@@ -1013,7 +1013,7 @@ async fn data_link_press(
 /// The path of a photo's short-lived link: the token in the path only (PRIV-014, PRIV-028).
 pub const PHOTO_LINK_ROUTE: &str = "/photos/{token}";
 /// The room the upload's body limit leaves past `MAX_PHOTO_BYTES` for the form's own parts, so a
-/// file just over the limit reaches `take_upload` and gets the page's error (PRIV-025).
+/// file just over the limit reaches `prepare_upload` and gets the page's error (PRIV-025).
 const FORM_SLACK: usize = 64 * 1024;
 const STORAGE_BASE_URL: &str = "ASKHAVA_STORAGE_BASE_URL";
 
@@ -1233,44 +1233,44 @@ async fn csrf_checked(state: &Portal, request: Request) -> Result<PhotoPost, Box
     }
 }
 
-/// INT-044, PRIV-014, PRIV-025, CARD-013: takes her upload for `job` through `take_upload` (the
-/// on-server checks, no outside AI) and gives the screen: a stored photo's preview through a
-/// fresh short-lived link, else the form with the file's error.
+/// INT-044, PRIV-014, PRIV-025: recheck the session and request after decoding.
 async fn taken(
     state: &Portal,
-    db: &mut PgConnection,
+    jar: &CookieJar,
     (job, file): (Uuid, Vec<u8>),
 ) -> Result<UploadScreen, Box<Response>> {
     let Some(photos) = state.photos.as_deref() else {
         return Err(Box::new(failed("photo keys")));
     };
-    let now = state.clock.now();
-    let keys = (&photos.seal, &photos.storage, &photos.id_secret);
-    let taken = take_upload(db, keys, (job, file), DEFAULT_MIN_SHORT_SIDE, now).await;
-    let taken = taken.map_err(|_| Box::new(failed("photo upload")))?;
-    let PhotoTaken::Stored(photo) = taken else {
-        return Ok(upload_screen(taken, String::new));
+    let prepared = prepare_upload(file, DEFAULT_MIN_SHORT_SIDE)
+        .await
+        .map_err(|_| Box::new(failed("photo upload")))?;
+    let her = her(state, jar).await?;
+    let Ok(mut tx) = state.pool.begin().await else {
+        return Err(Box::new(failed("connection")));
     };
-    let token = issue_link(db, &photos.link, photo, now).await;
-    let token = token.map_err(|_| Box::new(failed("photo link")))?;
-    Ok(upload_screen(taken, || photo_path(&token)))
+    let gate = askhava_intake::api::lock_photo_upload(&mut tx, her.contact(), job).await;
+    match gate {
+        Ok(Some(true)) => store_upload((state, photos), tx, job, prepared).await,
+        Ok(Some(false)) => Err(Box::new(card_out())),
+        Ok(None) => Err(Box::new(not_found())),
+        Err(_) => Err(Box::new(failed("card state"))),
+    }
 }
 
-/// What `post` asks of `job`, before her card was shown: an upload's screen, the form again
-/// after an answer, or `None` for a post with neither a file nor an answer. INT-044, CARD-013,
-/// D-6246: an answer acts only on the photo its `photo_id` names (`press_photo` checks it is
-/// still one of `job`'s waiting photos under her lock); an answer without a well-formed
-/// `photo_id` is refused as `None`, so it never reaches another photo.
+/// INT-044, CARD-013, D-6246: release the checkout before decoding. An answer
+/// acts only on its named waiting photo under her lock. Invalid answers yield no screen.
 async fn acted(
     state: &Portal,
-    db: &mut PgConnection,
-    (job, post): (Uuid, PhotoPost),
+    mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
+    (job, post, jar): (Uuid, PhotoPost, &CookieJar),
 ) -> Result<Option<UploadScreen>, Box<Response>> {
     if post.over {
         return Ok(Some(UploadScreen::Ask(Some(TOO_BIG_ERROR))));
     }
     if let Some(file) = post.photo {
-        return taken(state, db, (job, file)).await.map(Some);
+        drop(db);
+        return taken(state, jar, (job, file)).await.map(Some);
     }
     if post.answer.is_empty() {
         return Ok(None);
@@ -1279,7 +1279,7 @@ async fn acted(
         return Ok(None);
     };
     let answer = photo_answer(&post.answer);
-    match press_photo(db, (job, photo), answer, state.clock.now()).await {
+    match press_photo(&mut db, (job, photo), answer, state.clock.now()).await {
         Ok(PhotoPress::CardOut) => Err(Box::new(card_out())),
         Ok(_) => Ok(Some(UploadScreen::Ask(None))),
         Err(_) => Err(Box::new(failed("photo answer"))),
@@ -1313,7 +1313,7 @@ async fn photos_post(
         Ok(_) => {}
         Err(_) => return failed("card state"),
     }
-    let screen = match acted(&state, &mut db, (job, post)).await {
+    let screen = match acted(&state, db, (job, post, &jar)).await {
         Ok(screen) => screen,
         Err(answer) => return *answer,
     };
@@ -1332,6 +1332,33 @@ async fn photos_post(
         &screen.unwrap_or(UploadScreen::Ask(None)),
         status,
     )
+}
+
+/// Commit storage under the request lock before attempting the preview link.
+/// Rejected uploads return their original classification and store nothing.
+async fn store_upload(
+    (state, photos): (&Portal, &PhotoParts),
+    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    job: Uuid,
+    prepared: askhava_privacy::api::PreparedPicture,
+) -> Result<UploadScreen, Box<Response>> {
+    let now = state.clock.now();
+    let keys = (&photos.seal, &photos.storage, &photos.id_secret);
+    let taken =
+        askhava_privacy::api::store_prepared_picture(&mut tx, keys, job, prepared, now).await;
+    let taken = taken.map_err(|_| Box::new(failed("photo upload")))?;
+    let PhotoTaken::Stored(photo) = taken else {
+        return Ok(upload_screen(taken, String::new));
+    };
+    tx.commit()
+        .await
+        .map_err(|_| Box::new(failed("photo upload")))?;
+    let Ok(mut db) = state.pool.acquire().await else {
+        return Err(Box::new(failed("connection")));
+    };
+    let token = issue_link(&mut db, &photos.link, photo, state.clock.now()).await;
+    let token = token.map_err(|_| Box::new(failed("photo link")))?;
+    Ok(upload_screen(taken, || photo_path(&token)))
 }
 
 /// `GET` [`PHOTO_LINK_ROUTE`] (PRIV-014, PRIV-028, SEC-034): the opened photo of a live token as

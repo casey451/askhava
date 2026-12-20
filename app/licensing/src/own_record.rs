@@ -149,15 +149,15 @@ pub async fn read_own_record(
     list: RecordList,
     number: &str,
 ) -> Result<RecordRead, ImportError> {
-    let number = list.normalise(number);
-    let read = match source.lookup_record(list.code(), &number).await {
-        Ok(answer) => parse_record(list, &number, &answer).map(RecordRead::Found),
-        Err(AdapterError::Vendor { status: 404, .. }) => Some(RecordRead::NotFound),
-        Err(_) => None,
-    };
-    if let Some(read) = read {
-        return Ok(read);
+    match lookup(source, list, number).await {
+        Some(read) => Ok(read),
+        None => unreadable(conn, list).await,
     }
+}
+
+/// LIC-008: even a failed read writes only a daily subjectless alert.
+/// The provider's response must never appear in the log or the alert.
+async fn unreadable(conn: &mut PgConnection, list: RecordList) -> Result<RecordRead, ImportError> {
     tracing::warn!(list = list.code(), "own record unreadable");
     raise_alert_once_a_day(conn, RECORD_UNREADABLE_ALERT, Severity::Normal)
         .await
@@ -308,4 +308,36 @@ pub async fn bound_roc_number(
     .fetch_optional(conn)
     .await
     .map_err(|_| ImportError::Database)
+}
+
+/// L-2865: the worker's version of [`read_own_record`]. Only a failed or
+/// misread lookup needs a checkout here, after the provider call.
+///
+/// # Errors
+/// [`ImportError::Database`] when the alert cannot be written.
+pub async fn read_own_record_pooled(
+    pool: &sqlx::PgPool,
+    source: &impl LicenseRecords,
+    list: RecordList,
+    number: &str,
+) -> Result<RecordRead, ImportError> {
+    if let Some(read) = lookup(source, list, number).await {
+        return Ok(read);
+    }
+    let mut conn = pool.acquire().await.map_err(|_| ImportError::Database)?;
+    unreadable(&mut conn, list).await
+}
+
+/// One provider read, without database access. None requires the LIC-008 alert.
+async fn lookup(
+    source: &impl LicenseRecords,
+    list: RecordList,
+    number: &str,
+) -> Option<RecordRead> {
+    let number = list.normalise(number);
+    match source.lookup_record(list.code(), &number).await {
+        Ok(answer) => parse_record(list, &number, &answer).map(RecordRead::Found),
+        Err(AdapterError::Vendor { status: 404, .. }) => Some(RecordRead::NotFound),
+        Err(_) => None,
+    }
 }

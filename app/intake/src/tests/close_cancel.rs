@@ -192,3 +192,54 @@ fn td_job_05_texts_equal_the_spec() {
         );
     }
 }
+
+/// JOB-019, D-1203, L-1884: an independent quantity keeps a need clause
+/// open. Only the complete phrase "after all" is trailing filler.
+#[test]
+fn td_job_05_partial_scope_is_not_cancellation() {
+    for words in [
+        "I don’t need it all, just the kitchen sink",
+        "I don't need it all thanks, just the kitchen sink",
+        "We no longer need them all",
+        "I don't need it all replaced",
+        "I don't need it after, just before",
+    ] {
+        assert_eq!(close_reading(words, &[]), CloseReading::Other, "{words}");
+    }
+    for words in [
+        "I don’t need it after all",
+        "We no longer need this after all thank you",
+        "I don't need it anymore after all",
+        "please cancel all",
+        "close all please",
+    ] {
+        assert_eq!(close_reading(words, &[]), CloseReading::Intent, "{words}");
+    }
+    assert_eq!(
+        close_reading("CLOSE ALL", &[]),
+        CloseReading::Close(CloseTarget::All)
+    );
+}
+
+/// JOB-019, L-1883: a condition does not withdraw a job. An affirmative can
+/// still introduce a cancellation, and a later explicit clause stands alone.
+#[test]
+fn td_job_05_conditional_si_is_not_an_affirmative() {
+    for words in [
+        "Si no lo necesito, te aviso",
+        "Hola si ya no lo necesito, te aviso",
+        "SI NO LA NECESITO, te llamaré",
+        "Si ya no hace falta, te avisaré",
+    ] {
+        assert_eq!(close_reading(words, &[]), CloseReading::Other, "{words}");
+    }
+    for words in [
+        "Ya no lo necesito, gracias",
+        "Sí no lo necesito",
+        "SÍ ya no lo necesito",
+        "Si\u{301} ya no lo necesito",
+        "Si no lo necesito, te aviso. Cancela mi solicitud",
+    ] {
+        assert_eq!(close_reading(words, &[]), CloseReading::Intent, "{words}");
+    }
+}

@@ -367,7 +367,7 @@ pub(crate) async fn way(
 /// CON-021, CON-028, QH-001, QH-003, QH-006, D-5848: the text gates for `contact` at `now`: an
 /// `sms` consent record of request `conversation` itself, then `send_window` (opted out, not
 /// textable, now or held until the window opens).
-async fn text_gate(
+pub(crate) async fn text_gate(
     db: &mut PgConnection,
     keys: &JobTextKeys,
     (conversation, contact): (Uuid, Uuid),
@@ -430,8 +430,8 @@ async fn email_update(
 /// TXT-016, TXT-018, CON-021, CON-028, QH-001, QH-004, D-5639, D-5640: the first-quote text of
 /// `job` now, for a homeowner whose `update.first_quote` email never reached her: the job's
 /// current version, the gates of [`job_text_step`] (consent, `send_window`, an emergency job going
-/// at any hour) and, in quiet hours, its hold, never a skip for the hour. Call it outside a
-/// transaction (the vault read).
+/// at any hour) and, in quiet hours, its hold. The caller passes the window read outside
+/// the transaction, then locks the job and confirms the same open request before this step.
 ///
 /// # Errors
 ///
@@ -441,31 +441,31 @@ pub(crate) async fn first_quote_now(
     db: &mut PgConnection,
     keys: &JobTextKeys,
     job: Uuid,
-    now: Timestamp,
+    (her, now, opens): (&JobHomeowner, Timestamp, Option<Timestamp>),
 ) -> Result<JobTextStep, IntakeError> {
-    let Some((conversation, contact, stored)) = homeowner_of(db, job).await? else {
-        return Ok(JobTextStep::Skipped(JobTextSkip::NoRequest));
-    };
+    if !may_text_request(db, her.conversation).await? {
+        return Ok(JobTextStep::Skipped(JobTextSkip::NoConsent));
+    }
+    let stored = crate::rules::language_code(her.language).to_owned();
     let language = shown_language(db, FIRST_QUOTE_TEMPLATE, stored).await?;
     let row = current(&mut *db, job).await.map_err(|_| IntakeError::Job)?;
-    let number = job_number(&mut *db, job)
-        .await
-        .map_err(|_| IntakeError::Job)?;
+    let number = job_number(db, job).await.map_err(|_| IntakeError::Job)?;
+    // The version and number belong to the same locked job as the fallback check.
     let text = JobText {
         job,
         version: row.version,
         template: FIRST_QUOTE_TEMPLATE,
         values: json!({ "job": number }),
     };
-    let to = (contact, language.as_str());
-    match text_gate(db, keys, (conversation, contact), now).await? {
-        Err(skip) => Ok(JobTextStep::Skipped(skip)),
-        Ok(_) if row.emergency => {
+    let to = (her.contact, language.as_str());
+    // Emergency jobs bypass quiet hours only after the ordinary text gates pass.
+    match opens {
+        _ if row.emergency => {
             let exemption = Some(Exemption::EmergencyJob);
             queue(db, keys, &text, to, (now, exemption)).await
         }
-        Ok(None) => queue(db, keys, &text, to, (now, None)).await,
-        Ok(Some(until)) => hold(db, &text, until).await,
+        None => queue(db, keys, &text, to, (now, None)).await,
+        Some(until) => hold(db, &text, until).await,
     }
 }
 

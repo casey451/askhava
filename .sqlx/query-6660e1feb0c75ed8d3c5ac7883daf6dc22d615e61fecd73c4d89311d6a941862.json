@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"sent!\" FROM messaging.email_outbox WHERE status = 'sent'\n               AND template_id = $1 AND provider_id = 're_fake_1' AND id = $2\n               AND claimed_at IS NULL AND plain IS NULL AND html IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sent!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6660e1feb0c75ed8d3c5ac7883daf6dc22d615e61fecd73c4d89311d6a941862"
+}

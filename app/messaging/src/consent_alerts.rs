@@ -17,15 +17,18 @@
 //! Known limits (D-4082): a business opt-out by 21610, email or the portal counts as a homeowner's,
 //! and a repeat STOP across an index-key rotation counts once more; both can only raise a rate.
 //! The weekly [`OPTOUT_RATE_CHECK_KIND`] task, queued for each week's start, queues the next one
-//! first, then checks the week just ended: [`HOMEOWNER_ALERT_PERCENT`] of texted homeowners or
-//! [`BUSINESS_ALERT_PERCENT`] of texted businesses raises one Normal alert per audience and week
+//! first, then checks the week named by its key, even on a late run. [`HOMEOWNER_ALERT_PERCENT`]
+//! of texted homeowners or [`BUSINESS_ALERT_PERCENT`] of texted businesses raises one Normal
+//! alert per audience and week
 //! through `ops::api::raise_alert_once` (Normal never pushes, OPS-029). T108's dashboard and
 //! T524's digest read [`weekly_optout_rates`].
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, HandlerError, NewTask, Registry, TaskError, arizona_time, enqueue};
+use askhava_core::api::{
+    Clock, HandlerError, NewTask, Registry, TaskError, arizona_time, enqueue, task_dedupe_key,
+};
 use askhava_ops::api::{Severity, audited, raise_alert_once};
 use jiff::civil::{Date, Time};
 use jiff::{SignedDuration, Timestamp};
@@ -300,20 +303,61 @@ pub async fn schedule_optout_rate_check(
     enqueue(db, &task).await.map(|_| ())
 }
 
-/// CON-024, D-3881: registers [`OPTOUT_RATE_CHECK_KIND`] at `clock`'s now: the next week's check
-/// first, so a run that fails for good still leaves it, then [`check_optout_rates`].
+/// CON-024: the key on both old and new checks names the Monday that closed
+/// the reporting week. Neither execution time nor a retry's run_at identifies it.
+fn scheduled_monday(key: Option<&str>, now: Timestamp) -> Result<Timestamp, HandlerError> {
+    let invalid = HandlerError("opt-out rate check has no completed week");
+    let seconds = key
+        .and_then(|key| key.strip_prefix(OPTOUT_RATE_CHECK_KIND))
+        .and_then(|suffix| suffix.strip_prefix(':'))
+        .and_then(|value| value.parse::<i64>().ok())
+        .ok_or(invalid)?;
+    let end = Timestamp::from_second(seconds).map_err(|_| invalid)?;
+    if end > now
+        || end.checked_sub(WEEK).is_err()
+        || end.checked_add(WEEK).is_err()
+        || Week::containing(end).start() != end
+    {
+        return Err(invalid);
+    }
+    Ok(end)
+}
+
+/// CON-024, D-3881: queue the following Monday before checking the scheduled
+/// week. Past Mondays are immediately due, one week per task. A startup seed
+/// or a retry of the same interval shares that Monday's existing dedupe key.
 pub fn register_optout_rate_check(registry: &mut Registry, clock: Arc<dyn Clock>) {
-    registry.register(OPTOUT_RATE_CHECK_KIND, move |pool, _task| {
+    registry.register(OPTOUT_RATE_CHECK_KIND, move |pool, task| {
         let now = clock.now();
         async move {
             let mut conn = pool.acquire().await.map_err(|_| DB_FAILED)?;
-            schedule_optout_rate_check(&mut conn, now)
+            let key = task_dedupe_key(&mut conn, &task)
                 .await
                 .map_err(|_| DB_FAILED)?;
-            check_optout_rates(&mut conn, now)
+            let end = scheduled_monday(key.as_deref(), now)?;
+            schedule_optout_rate_check(&mut conn, end)
+                .await
+                .map_err(|_| DB_FAILED)?;
+            check_optout_rates(&mut conn, end)
                 .await
                 .map(|_| ())
                 .map_err(|_| DB_FAILED)
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scheduled_monday_requires_a_closed_arizona_week() {
+        let now: Timestamp = "2026-11-16T07:00:00Z".parse().expect("Monday");
+        let key = |end: Timestamp| format!("{OPTOUT_RATE_CHECK_KIND}:{}", end.as_second());
+        assert_eq!(scheduled_monday(Some(&key(now)), now), Ok(now));
+        assert!(scheduled_monday(Some(&key(now + WEEK)), now).is_err());
+        assert!(scheduled_monday(Some(&key(now - DAY)), now).is_err());
+        assert!(scheduled_monday(Some("invalid"), now).is_err());
+        assert!(scheduled_monday(None, now).is_err());
+    }
 }

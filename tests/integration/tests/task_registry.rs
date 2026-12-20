@@ -547,3 +547,86 @@ fn td_ops_36_a_deferred_owner_is_t_and_three_or_four_digits() {
     assert!(is_task_id("T999") && is_task_id("T1000"));
     assert!(!is_task_id("T10000") && !is_task_id("T12") && !is_task_id("X1000"));
 }
+
+/// L-1500: fail only new monitor inserts, so the worker can still claim,
+/// retry and dead-letter the original task through the normal registry.
+async fn exhaust_monitor(pool: &PgPool, checks: &Registry, clock: &ManualClock) {
+    use askhava_core::api::{DEFAULT_MAX_ATTEMPTS, backoff};
+
+    let mut db = pool.acquire().await.expect("connection");
+    no_handler_alert::seed(&mut db, clock.now())
+        .await
+        .expect("seed");
+    sqlx::query(
+        "ALTER TABLE core.task ADD CONSTRAINT refuse_check
+         CHECK (kind <> 'ops.no_handler_check' OR attempts > 0) NOT VALID",
+    )
+    .execute(&mut *db)
+    .await
+    .expect("stop scheduling");
+    for attempt in 1..DEFAULT_MAX_ATTEMPTS {
+        run_due(pool, checks, clock).await;
+        no_handler_alert::ensure_schedule(&mut db, clock.now())
+            .await
+            .expect("a retry is already scheduled");
+        clock.advance(backoff(attempt));
+    }
+    run_due(pool, checks, clock).await;
+    assert!(
+        no_handler_alert::ensure_schedule(&mut db, clock.now())
+            .await
+            .is_err()
+    );
+    sqlx::query("ALTER TABLE core.task DROP CONSTRAINT refuse_check")
+        .execute(&mut *db)
+        .await
+        .expect("resume scheduling");
+}
+
+/// Terminated, completed and open monitor rows. A retry never replaces history.
+async fn monitor_counts(pool: &PgPool) -> (i64, i64, i64) {
+    sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE dead_at IS NOT NULL),
+                count(*) FILTER (WHERE done_at IS NOT NULL),
+                count(*) FILTER (WHERE dead_at IS NULL AND done_at IS NULL)
+         FROM core.task WHERE kind = $1",
+    )
+    .bind(no_handler_alert::CHECK_KIND)
+    .fetch_one(pool)
+    .await
+    .expect("monitor counts")
+}
+
+/// OPS-004, L-1500: two workers check for a missing schedule even though the
+/// dead monitor owns this hour's key. One replacement runs and resumes alerts.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn dead_monitor_recovers_in_the_same_hour_without_restart(pool: PgPool) {
+    let clock = Arc::new(ManualClock::new(
+        "2026-11-02T17:00:00Z".parse().expect("time"),
+    ));
+    let mut checks = Registry::new();
+    no_handler_alert::register(&mut checks, Environment::Test, clock.clone());
+    dead_letter(&pool, &checks, &clock).await;
+    exhaust_monitor(&pool, &checks, &clock).await;
+    assert_eq!(monitor_counts(&pool).await, (1, 0, 0));
+    assert!(alerts(&pool).await.is_empty());
+
+    let mut a = pool.acquire().await.expect("first worker");
+    let mut b = pool.acquire().await.expect("second worker");
+    let minute = SignedDuration::from_mins(1);
+    let (one, two) = tokio::join!(
+        no_handler_alert::ensure_schedule(&mut a, clock.now()),
+        no_handler_alert::ensure_schedule(&mut b, clock.now() + minute),
+    );
+    one.expect("first check");
+    two.expect("second check");
+    drop(b);
+    clock.advance(minute);
+    assert_eq!(monitor_counts(&pool).await, (1, 0, 1));
+    run_due(&pool, &checks, &clock).await;
+    assert_eq!(alerts(&pool).await.len(), 1);
+    no_handler_alert::ensure_schedule(&mut a, clock.now() + minute)
+        .await
+        .expect("successor remains");
+    assert_eq!(monitor_counts(&pool).await, (1, 1, 1));
+}

@@ -6,22 +6,21 @@
 //! sent that day), deferrals, bounces and complaints (distinct provider IDs with an
 //! `email.delivery_delayed`, `email.bounced` or `email.complained` event timed that day, so a
 //! provider retrying one email counts once). No address, recipient or template leaves here.
-//! The daily [`DEFERRAL_CHECK_KIND`] task queues its next run first, then checks the Arizona day
-//! before its own: deferrals above [`DEFERRAL_LIMIT_PERCENT`] of that day's sends raise one High
-//! [`DEFERRAL_ALERT`] through `ops::api::raise_alert_once_a_day`, so a second run that day raises
-//! nothing. A day outside the window, or before any send, raises nothing.
+//! The daily [`DEFERRAL_CHECK_KIND`] task queues its next run first, then checks every completed
+//! Arizona day in the window. Newly detected breaches share one High [`DEFERRAL_ALERT`] per
+//! Arizona day. Each affected date has an audit mark so a later run cannot alert for it again.
 
 use std::sync::Arc;
 
 use askhava_core::api::{Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
-use askhava_ops::api::{Severity, raise_alert_once_a_day};
+use askhava_ops::api::{AuditEntry, Severity, audit_once, raise_alert_once_a_day};
 use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use serde_json::json;
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{Connection, PgConnection};
 
 use crate::models::OutboxError;
 
@@ -31,7 +30,7 @@ pub const WINDOW_DAYS: i32 = 42;
 /// Deferrals above this share of a day's sends, in percent, raise [`DEFERRAL_ALERT`] (OPS-046).
 pub const DEFERRAL_LIMIT_PERCENT: i64 = 5;
 
-/// The daily `core.task` kind that checks the day before's deferrals (OPS-046).
+/// The daily `core.task` kind that checks completed days' deferrals (OPS-046).
 pub const DEFERRAL_CHECK_KIND: &str = "messaging.deferral_check";
 
 /// The ops alert kind raised, at most once an Arizona day, for too many deferrals (OPS-046).
@@ -120,7 +119,7 @@ pub async fn email_days(
 
 /// OPS-046, D-490: checks the Arizona day before `now`'s and, when its deferrals exceed
 /// [`DEFERRAL_LIMIT_PERCENT`] of its sends, raises one High [`DEFERRAL_ALERT`] unless one was
-/// already raised today; returns the new alert's ID. Outside the window it raises nothing.
+/// already raised today or for that date. Returns the new alert's ID. Only window days count.
 ///
 /// # Errors
 ///
@@ -129,15 +128,44 @@ pub async fn check_deferrals(
     db: &mut PgConnection,
     now: Timestamp,
 ) -> Result<Option<Uuid>, OutboxError> {
-    let day = (now - DAY).to_zoned(arizona()).date();
+    let yesterday = (now - DAY).to_zoned(arizona()).date();
     let days = email_days(db, now).await?;
-    let high = days.iter().any(|d| d.day == day && d.deferrals_too_high());
-    if !high {
+    alert_for_days(db, days.into_iter().filter(|d| d.day == yesterday)).await
+}
+
+/// Use the first three UUID fields for year, month and day, scoped to the email scorecard.
+/// Each breach is recorded even if today's alert already covers another date.
+fn breach(day: Date) -> AuditEntry {
+    let id = Uuid::from_fields(
+        u32::from(day.year().cast_unsigned()),
+        u16::from(day.month().cast_unsigned()),
+        u16::from(day.day().cast_unsigned()),
+        &[0; 8],
+    );
+    AuditEntry::system_action(DEFERRAL_ALERT, ("messaging.email_day", id))
+}
+
+/// L-2287: take date locks oldest first, then the daily alert lock. The audit marks and
+/// alert commit together, including when the task's completion must be retried tomorrow.
+async fn alert_for_days(
+    db: &mut PgConnection,
+    days: impl Iterator<Item = EmailDay> + Send,
+) -> Result<Option<Uuid>, OutboxError> {
+    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut new = false;
+    for day in days.filter(|day| day.deferrals_too_high()) {
+        new |= audit_once(&mut tx, &breach(day.day))
+            .await
+            .map_err(|_| OutboxError::Database)?;
+    }
+    if !new {
         return Ok(None);
     }
-    raise_alert_once_a_day(db, DEFERRAL_ALERT, Severity::High)
+    let alert = raise_alert_once_a_day(&mut tx, DEFERRAL_ALERT, Severity::High)
         .await
-        .map_err(|_| OutboxError::Database)
+        .map_err(|_| OutboxError::Database)?;
+    tx.commit().await.map_err(|_| OutboxError::Database)?;
+    Ok(alert)
 }
 
 /// OPS-046: queues the next daily [`DEFERRAL_CHECK_KIND`] task, one per day.
@@ -159,7 +187,7 @@ pub async fn schedule_deferral_check(
 }
 
 /// OPS-046, D-3883: registers [`DEFERRAL_CHECK_KIND`] at `clock`'s now: the next day's check
-/// first, so a run that fails for good still leaves it, then [`check_deferrals`].
+/// first, so a run that fails for good still leaves it, then all completed days in the window.
 pub fn register_deferral_check(registry: &mut Registry, clock: Arc<dyn Clock>) {
     registry.register(DEFERRAL_CHECK_KIND, move |pool, _task| {
         let now = clock.now();
@@ -168,7 +196,9 @@ pub fn register_deferral_check(registry: &mut Registry, clock: Arc<dyn Clock>) {
             schedule_deferral_check(&mut conn, now)
                 .await
                 .map_err(|_| DB_FAILED)?;
-            check_deferrals(&mut conn, now)
+            let today = now.to_zoned(arizona()).date();
+            let days = email_days(&mut conn, now).await.map_err(|_| DB_FAILED)?;
+            alert_for_days(&mut conn, days.into_iter().filter(|d| d.day < today))
                 .await
                 .map(|_| ())
                 .map_err(|_| DB_FAILED)

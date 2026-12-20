@@ -5,7 +5,7 @@
 //! root) and stores it once in `messaging.email_outbox` under a key derived from its template,
 //! recipient and subject IDs. [`send_email`] sends a due row once: it holds a `Bulk` email (open
 //! cards, missed cards, the weekly digest) while more than the limit's share of today's emails
-//! went (OPS-038), claims the row, reads a homeowner's address from the vault (a business's comes
+//! went or are reserved (OPS-038), claims the row, reads a homeowner's address from the vault (a business's comes
 //! from the caller), calls the provider outside any transaction and marks it sent with no body
 //! left. A provider refusal for a sending limit (HTTP 429) is never dropped: the row waits for the
 //! reset and the notice log shows it (`email_log`, BIZ-045). A module beside or below `messaging`
@@ -32,7 +32,7 @@ use askhava_privacy::api::{
 use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgPool, Postgres, pool::PoolConnection};
 
 use crate::models::{self, EmailError, EmailLog};
 use crate::rules::CONFIRMATION_TEMPLATE;
@@ -679,7 +679,7 @@ pub enum EmailSent {
 ///
 /// [`EmailError::NotFound`], [`EmailError::RecipientKind`], [`EmailError::NoAddress`] (none on
 /// file), [`EmailError::AddressUnread`] (the vault read failed, D-7412), [`EmailError::Refused`] (a 400 or 422: the row is `dropped` with one alert, D-4327),
-/// [`EmailError::Provider`] (the row stays `sending`; a resend carries the same key) or
+/// [`EmailError::Provider`] (a resend carries the same key) or
 /// [`EmailError::Database`].
 pub async fn send_email(
     db: &mut PgConnection,
@@ -688,27 +688,54 @@ pub async fn send_email(
     to: EmailTo<'_>,
     now: Timestamp,
 ) -> Result<EmailSent, EmailError> {
-    let sent_today = models::emails_sent_between(db, (day_start(now), now)).await?;
-    let hold = limit.holds_bulk(sent_today);
-    let Some(claim) = models::claim_email(db, id, (send_kind(to), hold), now).await? else {
-        return waiting_or_sent(db, id, (limit, sent_today), now).await;
+    send_email_on(
+        EmailConnection::Borrowed(db),
+        (secret, provider, limit),
+        id,
+        to,
+        now,
+    )
+    .await
+}
+
+/// An owned checkout can be returned between the committed claim and its completion.
+/// Existing senders with caller-owned connections retain their original contract.
+pub(crate) enum EmailConnection<'a> {
+    Borrowed(&'a mut PgConnection),
+    Pooled(&'a PgPool, PoolConnection<Postgres>),
+}
+
+impl EmailConnection<'_> {
+    pub(crate) fn db(&mut self) -> &mut PgConnection {
+        match self {
+            Self::Borrowed(db) => db,
+            Self::Pooled(_, db) => db,
+        }
+    }
+}
+
+/// Both paths share the daily reservation, lease and provider response handling.
+pub(crate) async fn send_email_on(
+    mut connection: EmailConnection<'_>,
+    (secret, provider, limit): (&SecretString, &impl EmailAdapter, DailyLimit),
+    id: Uuid,
+    to: EmailTo<'_>,
+    now: Timestamp,
+) -> Result<EmailSent, EmailError> {
+    let plan = prepare_email(connection.db(), secret, limit, id, to, now).await?;
+    let mail = match plan {
+        EmailPlan::Done(result) => return Ok(result),
+        EmailPlan::Send(mail) => mail,
     };
-    let address = email_address(db, to, &claim).await?;
-    let key = email_key(
-        secret,
-        (&claim.template_id, claim.recipient, &claim.subject),
-    );
-    let (from, reply_to) = (FROM.to_string(), reply_to());
-    let email = Email {
-        from: &from,
-        to: address.expose_secret(),
-        reply_to: &reply_to,
-        subject: &claim.rendered.subject,
-        html: &claim.rendered.html,
-        text: &claim.rendered.plain,
-    };
-    let answer = provider.send_email(&key, &email).await;
-    provider_answer(db, id, answer, sent_today >= i64::from(limit.per_day), now).await
+    match connection {
+        EmailConnection::Borrowed(db) => mail.deliver(provider).await.record(db).await,
+        EmailConnection::Pooled(pool, db) => {
+            drop(db);
+            let reply = mail.deliver(provider).await;
+            let mut fresh = pool.acquire().await.map_err(|_| EmailError::Database)?;
+            reply.record(&mut fresh).await
+        }
+    }
 }
 
 /// The High alert raised once per row the provider refused (a 400 or 422, D-4327).
@@ -721,13 +748,13 @@ pub const EMAIL_ROW: &str = "messaging.email_outbox";
 /// What the provider's `answer` on row `id` means (SEC-018, OPS-038, D-4327): sent; a 429 holds
 /// it (until the reset when the day is `full`); a 400 or 422 drops it with one alert; a 401, 403
 /// or 404 opens one setup alert; any other answer has an unknown outcome and records the lease's
-/// start in `first_unsure_at`. Both of the last leave the row `sending` for the caller.
+/// start in `first_unsure_at`. Only an unknown outcome remains reserved for retry.
 async fn provider_answer(
     db: &mut PgConnection,
-    id: Uuid,
+    (id, pending): (Uuid, &mut Option<DeliveryAlert>),
     answer: Result<String, AdapterError>,
     full: bool,
-    now: Timestamp,
+    (now, lease_start): (Timestamp, Timestamp),
 ) -> Result<EmailSent, EmailError> {
     let status = match answer {
         Ok(provider_id) => {
@@ -755,20 +782,21 @@ async fn provider_answer(
                     severity: Severity::High,
                     subject,
                 };
-                raise_alert(db, &alert)
-                    .await
-                    .map_err(|_| EmailError::Database)?;
+                // L-2134: commit a definitive refusal before attempting its
+                // alert. A failed alert must never put this email back in play.
+                *pending = Some(DeliveryAlert::Refused(alert));
             }
             Err(EmailError::Refused)
         }
         Some(401 | 403 | 404) => {
-            raise_kind_once(db, SETUP_ALERT, Severity::High)
-                .await
-                .map_err(|_| EmailError::Database)?;
+            models::cancel_admission(db, id, lease_start).await?;
+            // This setup failure is a known non-delivery even if the
+            // alert cannot be stored. Do not reserve uncertain usage.
+            *pending = Some(DeliveryAlert::Setup);
             Err(EmailError::Provider)
         }
         _ => {
-            models::mark_unsure(db, id, now).await?;
+            models::mark_unsure(db, id, lease_start).await?;
             Err(EmailError::Provider)
         }
     }
@@ -787,7 +815,7 @@ fn send_kind(to: EmailTo<'_>) -> &'static str {
 async fn waiting_or_sent(
     db: &mut PgConnection,
     id: Uuid,
-    (limit, sent_today): (DailyLimit, i64),
+    hold: bool,
     now: Timestamp,
 ) -> Result<EmailSent, EmailError> {
     let row = models::email_row(db, id)
@@ -799,7 +827,7 @@ async fn waiting_or_sent(
     if row.not_before > now {
         return Ok(EmailSent::Waiting(row.not_before));
     }
-    if row.bulk && limit.holds_bulk(sent_today) {
+    if row.bulk && hold {
         let until = next_reset(now);
         models::hold_email(db, id, until, "daily_limit").await?;
         return Ok(EmailSent::Waiting(until));
@@ -1100,4 +1128,160 @@ pub async fn check_webhook_silence(
         .await
         .map_err(|_| EmailError::Database)?;
     Ok(raised.is_some())
+}
+
+/// OPS-038, SEC-018, L-2067: the claim and address are complete before provider I/O.
+/// Nothing from this point borrows a connection. The caller chooses when to check it back in.
+pub(crate) enum EmailPlan {
+    Done(EmailSent),
+    Send(Box<PreparedEmail>),
+}
+
+/// Own the rendered parts and secret address only until the provider returns.
+pub(crate) struct PreparedEmail {
+    key: IdempotencyKey,
+    address: SecretString,
+    rendered: Rendered,
+    attempt: EmailAttempt,
+}
+
+/// Only outcome bookkeeping survives until the completion checkout.
+struct EmailAttempt {
+    id: Uuid,
+    full: bool,
+    now: Timestamp,
+    lease_start: Timestamp,
+}
+
+/// The provider answer paired with the original claim for completion.
+pub(crate) struct EmailReply {
+    attempt: EmailAttempt,
+    answer: Result<String, AdapterError>,
+}
+
+/// OPS-038, D-4327: commit admission, then obtain the address and derive the stable key.
+/// A held or sent row completes without calling the provider.
+pub(crate) async fn prepare_email(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    limit: DailyLimit,
+    id: Uuid,
+    to: EmailTo<'_>,
+    now: Timestamp,
+) -> Result<EmailPlan, EmailError> {
+    let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
+    let (sent, pending) =
+        models::email_capacity(&mut tx, id, (day_start(now), next_reset(now))).await?;
+    let hold = limit.holds_bulk(sent + pending);
+    let Some(claim) = models::claim_email(&mut tx, id, (send_kind(to), hold), now).await? else {
+        let result = waiting_or_sent(&mut tx, id, hold, now).await?;
+        tx.commit().await.map_err(|_| EmailError::Database)?;
+        return Ok(EmailPlan::Done(result));
+    };
+    tx.commit().await.map_err(|_| EmailError::Database)?;
+    let address = match email_address(db, to, &claim).await {
+        Ok(address) => address,
+        Err(error) => {
+            models::cancel_admission(db, id, claim.lease_start).await?;
+            return Err(error);
+        }
+    };
+    let key = email_key(
+        secret,
+        (&claim.template_id, claim.recipient, &claim.subject),
+    );
+    let attempt = EmailAttempt {
+        id,
+        full: sent >= i64::from(limit.per_day),
+        now,
+        lease_start: claim.lease_start,
+    };
+    Ok(EmailPlan::Send(Box::new(PreparedEmail {
+        key,
+        address,
+        rendered: claim.rendered,
+        attempt,
+    })))
+}
+
+impl PreparedEmail {
+    /// SEC-018: use the original key for every retry of this email.
+    pub(crate) async fn deliver(self, provider: &impl EmailAdapter) -> EmailReply {
+        let (from, reply_to) = (FROM.to_string(), reply_to());
+        let email = Email {
+            from: &from,
+            to: self.address.expose_secret(),
+            reply_to: &reply_to,
+            subject: &self.rendered.subject,
+            html: &self.rendered.html,
+            text: &self.rendered.plain,
+        };
+        let answer = provider.send_email(&self.key, &email).await;
+        EmailReply {
+            attempt: self.attempt,
+            answer,
+        }
+    }
+}
+
+impl EmailReply {
+    /// D-4327: apply the answer to the original row using the original lease time.
+    pub(crate) async fn record(self, db: &mut PgConnection) -> Result<EmailSent, EmailError> {
+        let mut pending = None;
+        let result = self.record_before_alert(db, &mut pending).await;
+        if let Some(alert) = pending {
+            alert.raise(db).await?;
+        }
+        result
+    }
+
+    /// The drain commits the fenced row update before publishing any alert.
+    pub(crate) async fn record_before_alert(
+        self,
+        db: &mut PgConnection,
+        pending: &mut Option<DeliveryAlert>,
+    ) -> Result<EmailSent, EmailError> {
+        let a = self.attempt;
+        provider_answer(
+            db,
+            (a.id, pending),
+            self.answer,
+            a.full,
+            (a.now, a.lease_start),
+        )
+        .await
+    }
+}
+
+/// D-4327: one refusal per row or one setup alert while the fault remains.
+pub(crate) enum DeliveryAlert {
+    Refused(NewAlert),
+    Setup,
+}
+
+impl DeliveryAlert {
+    pub(crate) async fn raise(self, db: &mut PgConnection) -> Result<(), EmailError> {
+        match self {
+            Self::Refused(alert) => raise_alert(db, &alert).await.map(drop),
+            Self::Setup => raise_kind_once(db, SETUP_ALERT, Severity::High)
+                .await
+                .map(drop),
+        }
+        .map_err(|_| EmailError::Database)
+    }
+}
+
+/// D-2349, D-3041, L-2689: as [`send_email`], taking ownership of a checkout from
+/// `pool`. Return it after preparation and acquire another only to record the answer.
+///
+/// # Errors
+/// As [`send_email`], including [`EmailError::Database`] if the completion checkout fails.
+pub async fn send_email_pooled(
+    (pool, db): (&PgPool, PoolConnection<Postgres>),
+    keys: (&SecretString, &impl EmailAdapter, DailyLimit),
+    id: Uuid,
+    to: EmailTo<'_>,
+    now: Timestamp,
+) -> Result<EmailSent, EmailError> {
+    send_email_on(EmailConnection::Pooled(pool, db), keys, id, to, now).await
 }

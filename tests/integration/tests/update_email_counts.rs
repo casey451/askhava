@@ -544,3 +544,53 @@ async fn a_non_update_job_text_keeps_the_text_gates(pool: PgPool) {
     .expect("rows");
     assert_eq!(rows, 0);
 }
+
+/// TXT-016, QH-007, L-1846. Hold her row until the worker has observed the
+/// bounced email and passed the text gates. Close before its final job check.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn bounced_first_quote_rechecks_status_after_the_vault_read(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("worker");
+    let (contact, _, job) = homeowner(&mut db, 12, UpdateChannel::Email).await;
+    first(&mut db, (contact, job), at(0)).await;
+    let email = emails(&mut db, contact, "first_quote").await[0].0;
+    bounce(&mut db, (contact, email), at(60)).await;
+    quote(&mut db, job, 2).await;
+    let mut closer = pool.begin().await.expect("close transaction");
+    let blocker: i32 = sqlx::query_scalar(
+        "SELECT pg_backend_pid() FROM intake.homeowner WHERE contact_id = $1 FOR UPDATE",
+    )
+    .bind(contact)
+    .fetch_one(&mut *closer)
+    .await
+    .expect("hold the request owner");
+    let worker =
+        tokio::spawn(
+            async move { quote_update_step(&mut db, &keys(), (job, false), at(HOUR)).await },
+        );
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        loop {
+            let blocked: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))",
+            )
+            .bind(blocker)
+            .fetch_one(&mut *closer)
+            .await
+            .expect("lock observation");
+            if blocked {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("fallback reached the final homeowner lock");
+    let close = (JobStatus::QuotesReady, JobStatus::Closed);
+    let moved = move_to(&mut closer, job, close, at(HOUR), Actor::System).await;
+    assert!(moved.expect("close").applied().is_some());
+    closer.commit().await.expect("commit close");
+    let step = worker.await.expect("worker").expect("step");
+    assert_eq!(step, QuoteUpdateStep::Skipped(JobTextSkip::MovedOn));
+    let mut db = pool.acquire().await.expect("check");
+    assert!(texts(&mut db, contact, "first_quote").await.is_empty());
+    assert!(retries(&mut db, job).await.is_empty());
+}

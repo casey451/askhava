@@ -281,6 +281,10 @@ async fn td_biz_24_removal_of_the_last_such_person_unticks(pool: PgPool) {
     remove_member(&mut db, owner, billing.member, az("11:00:00"))
         .await
         .expect("removed");
+    assert_eq!(
+        record_alert_answer(&mut db, billing, true, az("11:01:00")).await,
+        Err(SwitchError::UnknownMember)
+    );
     assert!(
         recheck_after_hours(&mut db, b, az("11:00:00"))
             .await
@@ -391,6 +395,8 @@ async fn td_biz_24_switch_off_then_on_needs_a_new_test(pool: PgPool) {
     send_emergency_test(&mut db, owner, az("11:03:00"))
         .await
         .expect("test");
+    let stale = record_alert_answer(&mut db, owner, true, az("11:02:00")).await;
+    assert_eq!(stale, Err(SwitchError::NoTest));
     record_alert_answer(&mut db, owner, true, az("11:04:00"))
         .await
         .expect("yes");
@@ -538,4 +544,56 @@ async fn td_int_31_after_hours_cards_go_as_soon_as_the_zip_is_in(pool: PgPool) {
     let now: Vec<_> = queued.iter().filter(|(_, t)| *t == at).collect();
     assert_eq!(now.len(), 1);
     assert_eq!(to(&now[0].0), [Uuid::from_u128(0x160)]);
+}
+
+/// TD-BIZ-24, L-2772: deliver the real queued removal twice. Only a lost last
+/// responder removes coverage, and a replay never queues a second owner notice.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_24_removal_handler_rechecks_current_responders(pool: PgPool) {
+    use askhava_businesses::api::MEMBER_REMOVED_KIND;
+    use askhava_core::api::Claimed;
+    use askhava_portals::api::run_member_removed;
+
+    let mut db = pool.acquire().await.expect("conn");
+    for (seed, owner_covers) in [(0x2772, true), (0x2782, false)] {
+        let [owner, _, billing] = business(&mut db, seed).await;
+        let b = owner.business;
+        let now = az("10:00:00");
+        covers(&mut db, billing, now).await;
+        if owner_covers {
+            covers(&mut db, owner, now).await;
+        }
+        set_after_hours(&mut db, b, true, (now, EMERGENCY_YES_LIFE))
+            .await
+            .expect("tick");
+        remove_member(&mut db, owner, billing.member, az("11:00:00"))
+            .await
+            .expect("removed");
+        let (id, payload) = sqlx::query_as(
+            "SELECT id, payload FROM core.task WHERE kind = $1 AND payload->>'member' = $2",
+        )
+        .bind(MEMBER_REMOVED_KIND)
+        .bind(billing.member.to_string())
+        .fetch_one(&mut *db)
+        .await
+        .expect("removal event");
+        let task = Claimed {
+            id,
+            payload,
+            kind: MEMBER_REMOVED_KIND.to_owned(),
+            attempts: 1,
+        };
+        for _ in 0..2 {
+            run_member_removed(pool.clone(), task.clone())
+                .await
+                .expect("handler");
+            assert_eq!(ticked(&mut db, b).await, owner_covers);
+            let emails = tasks(&mut db, AFTER_HOURS_OFF_KIND).await;
+            assert_eq!(emails.len(), usize::from(!owner_covers));
+            if !owner_covers {
+                assert_eq!(emails[0].0["member"], owner.member.to_string());
+                assert_eq!(emails[0].0["reason"], OFF_REMOVED);
+            }
+        }
+    }
 }

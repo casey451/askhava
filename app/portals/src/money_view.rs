@@ -5,18 +5,16 @@
 //! `payments::api::owner_money_view` only: the ledger lines (T067's `MoneyView`) beside the four
 //! lines collected, set aside (sales tax), expenses and left, and the month's expenses. It computes
 //! no figure itself; it only words cents as dollars. [`post_expense`] parses the entry form once
-//! ([`parse_expense`]) and stores it with `payments::api::add_expense`, which never writes a ledger
+//! ([`parse_expense`]) and stores it with `payments::api::add_owner_expense`, which never writes a ledger
 //! row (FEE-028); a bad field re-renders the page with that field's error and the values kept.
-//! [`money_view_csv_file`] is `payments::api::money_view_csv` as it stands. `portals` reads no
-//! `Settings`, so the serving route (T305, D-2128) passes the set-aside basis points
-//! (`Settings::sales_tax_set_aside_basis_points`) and the CSRF token, and checks that token on
-//! the `POST`. Every route is a fixed path under `/owner/`, the month a `?month=YYYY-MM` query
-//! or form value read by [`month_start`] (D-3890).
+//! The route (T305) supplies the set-aside rate, CSRF token and authenticated owner.
+//! [`month_start`] reads the month on fixed owner routes (D-3890).
 
 use askama::Template;
 use askhava_core::api::arizona;
 use askhava_payments::api::{
-    ExpenseError, Month, NewExpense, OwnerMoneyView, add_expense, money_view_csv, owner_money_view,
+    ExpenseError, Month, NewExpense, OwnerMoneyView, add_owner_expense, money_view_csv,
+    owner_money_view,
 };
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -42,6 +40,8 @@ pub struct MonthQuery {
 /// The expense entry form's body (FEE-046); the CSRF field is read by `server`'s `CsrfForm`.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct ExpenseForm {
+    /// A11Y-031: one ID per rendered form, retained on validation errors.
+    pub submission_id: String,
     /// The date spent, `YYYY-MM-DD`.
     pub spent_on: String,
     /// Who was paid.
@@ -102,20 +102,20 @@ pub fn month_start(raw: Option<&str>, now: Timestamp) -> Option<Date> {
     }
 }
 
-/// FEE-046: `raw` dollars (an optional `$`, commas and up to two decimals) as cents.
+/// FEE-046: dollars with one optional `$`, thousands groups and up to two decimal digits.
 fn cents(raw: &str) -> Option<i64> {
-    let clean: String = raw.trim().trim_start_matches('$').replace(',', "");
-    let (whole, part) = clean.split_once('.').unwrap_or((&clean, ""));
-    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
-    if whole.is_empty() || part.len() > 2 || !digits(whole) || !digits(part) {
-        return None;
-    }
-    let part = format!("{part:0<2}").parse::<i64>().ok()?;
-    whole
-        .parse::<i64>()
-        .ok()?
-        .checked_mul(100)?
-        .checked_add(part)
+    let trimmed = raw.trim();
+    let amount = trimmed.strip_prefix('$').unwrap_or(trimmed);
+    let (whole, part) = amount.split_once('.').unwrap_or((amount, ""));
+    let dollars = whole_dollars(whole)?;
+    let fraction = match part.as_bytes() {
+        [] => 0,
+        [d] if d.is_ascii_digit() => i64::from(*d - b'0') * 10,
+        [a, b] if a.is_ascii_digit() && b.is_ascii_digit() => part.parse::<i64>().ok()?,
+        _ => return None,
+    };
+    let base = dollars.checked_mul(100)?;
+    base.checked_add(fraction)
 }
 
 /// FEE-046 (R1): the form parsed once into a checked [`NewExpense`].
@@ -185,7 +185,13 @@ pub async fn money_view_page(
     render(
         pool,
         (first, basis_points),
-        (csrf, &ExpenseForm::default()),
+        (
+            csrf,
+            &ExpenseForm {
+                submission_id: sqlx::types::Uuid::new_v4().to_string(),
+                ..ExpenseForm::default()
+            },
+        ),
         None,
     )
     .await
@@ -196,20 +202,28 @@ pub async fn money_view_page(
 ///
 /// # Errors
 ///
+/// [`OwnerToolError::Refused`] for a missing, invalid or reused key with changed values.
 /// [`OwnerToolError::Database`] when the store or a re-render fails.
 pub async fn post_expense(
     pool: &PgPool,
+    owner: sqlx::types::Uuid,
     form: &ExpenseForm,
     (basis_points, csrf): (u16, &str),
     now: Timestamp,
 ) -> Result<ExpenseAnswer, OwnerToolError> {
+    let key =
+        sqlx::types::Uuid::parse_str(&form.submission_id).map_err(|_| OwnerToolError::Refused)?;
+    if key.is_nil() {
+        return Err(OwnerToolError::Refused);
+    }
     let added = match parse_expense(form) {
-        Ok(expense) => add_expense(pool, &expense, now).await.map(|_| expense),
+        Ok(expense) => add_owner_expense(pool, (owner, key), &expense, now).await,
         Err(e) => Err(e),
     };
     let today = now.to_zoned(arizona()).date().first_of_month();
     match added {
-        Ok(_) => {
+        Ok(None) => Err(OwnerToolError::Refused),
+        Ok(Some(_)) => {
             let first = Date::strptime("%Y-%m-%d", form.spent_on.trim()).map_err(db)?;
             let month = first.strftime("%Y-%m");
             Ok(ExpenseAnswer::Added(format!(
@@ -238,6 +252,23 @@ pub async fn money_view_csv_file(
     money_view_csv(pool, month, basis_points).await.map_err(db)
 }
 
+/// L-0398: ungrouped digits or one to three digits followed by groups of
+/// exactly three. Validate each group before adding it to the amount.
+fn whole_dollars(whole: &str) -> Option<i64> {
+    let mut groups = whole.split(',').peekable();
+    let first = groups.next()?;
+    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    if !digits(first) || (first.len() > 3 && groups.peek().is_some()) {
+        return None;
+    }
+    groups.try_fold(first.parse::<i64>().ok()?, |amount, group| {
+        if group.len() != 3 || !digits(group) {
+            return None;
+        }
+        amount.checked_mul(1000)?.checked_add(group.parse().ok()?)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     //! The form's parsing (FEE-046).
@@ -250,6 +281,40 @@ mod tests {
         assert_eq!(cents("$1,200"), Some(120_000));
         assert_eq!(cents(" 0.07 "), Some(7));
         for bad in ["", "abc", "1.234", "-5", ".5", "1.2.3"] {
+            assert_eq!(cents(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn expense_grouping_preserves_exact_cents() {
+        for (amount, expected) in [
+            ("$1,000,000.00", 100_000_000),
+            (" 12,345.6 ", 1_234_560),
+            ("123,456.07", 12_345_607),
+            ("123456.07", 12_345_607),
+            ("92,233,720,368,547,758.07", i64::MAX),
+        ] {
+            assert_eq!(cents(amount), Some(expected), "{amount}");
+        }
+        for bad in [
+            ",125",
+            "1,2",
+            "1,23,456",
+            "1234,567",
+            "1,0000",
+            "12,",
+            "1,,000",
+            "$$3",
+            "$ 5",
+            "+5",
+            "1,+23",
+            "1.2,3",
+            "1.,2",
+            "1.2,",
+            "1.+2",
+            "92,233,720,368,547,758.08",
+            "9,223,372,036,854,775,808",
+        ] {
             assert_eq!(cents(bad), None, "{bad}");
         }
     }

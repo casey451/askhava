@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messaging.email_outbox SET status = 'queued', claimed_at = NULL, first_unsure_at = CASE WHEN status = 'sending' THEN COALESCE(first_unsure_at, claimed_at, $2) ELSE first_unsure_at END, uncertain_usage_at = CASE WHEN status = 'sending' THEN GREATEST(uncertain_usage_at, claimed_at, $2) ELSE uncertain_usage_at END, not_before = $2::timestamptz + make_interval(mins => LEAST(60, power(2, LEAST(lease_count, 6))::int)), lease_count = LEAST(lease_count, 1000) + 1 WHERE id = $1 AND (status = 'sending' OR (status = 'queued' AND claimed_at IS NOT NULL))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dfc33e32bb5ae93f0227a652a9a374a3c6b555afc4f884ab2043f88518665aa3"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO payments.charge_attempt (pick_id, try_no, press_id, status, started_at)\n             VALUES ($1, 2, $2, 'sent', now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "97b23838071059d38d5fb1a64a26f52160180c71eb36fbffb4edfc57c7d61496"
+}

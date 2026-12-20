@@ -638,32 +638,32 @@ pub async fn resume_on_new_record(
     secret: &SecretString,
     (business, seen): (Uuid, RecordSeen<'_>),
 ) -> Result<bool, BusinessesError> {
+    let Some(wait) = record_wait(conn, business).await? else {
+        return Ok(false);
+    };
+    resume_wait(conn, secret, wait, seen).await
+}
+
+/// BIZ-026: snapshot the wait before looking up the record. The three contact
+/// keys and the start time stay in memory until the guarded restart.
+/// No transaction or row lock spans the external lookup.
+pub(crate) async fn record_wait(
+    conn: &mut PgConnection,
+    business: Uuid,
+) -> Result<Option<RecordWait>, BusinessesError> {
     let q = sqlx::query!(
-        "SELECT old_text_key AS \"p!\", old_mail_key AS \"e!\", old_letter_key AS \"a!\" \
-         FROM businesses.signup WHERE business_id = $1 AND waiting_on_record_since IS NOT NULL",
+        r#"SELECT old_text_key AS "p!", old_mail_key AS "e!", old_letter_key AS "a!",
+           waiting_on_record_since AS "since!: jiff_sqlx::Timestamp"
+           FROM businesses.signup WHERE business_id = $1
+             AND waiting_on_record_since IS NOT NULL AND NOT code_done"#,
         business
     );
-    let Some(row) = db(q.fetch_optional(&mut *conn).await)? else {
-        return Ok(false);
-    };
-    let old = [row.p, row.e, row.a];
-    let Some(step) = first_changed(seen, &old, &contact_keys(secret, business, seen)) else {
-        return Ok(false);
-    };
-    let before = match step {
-        Step::Text => None,
-        Step::Email => Some(Step::Text.code()),
-        Step::Letter => Some(Step::Email.code()),
-    };
-    let q = sqlx::query!(
-        "UPDATE businesses.signup SET waiting_on_record_since = NULL, old_text_key = NULL, \
-         old_mail_key = NULL, old_letter_key = NULL, identity_step = $3 \
-         WHERE business_id = $1 AND old_text_key = $2",
+    let row = db(q.fetch_optional(conn).await)?;
+    Ok(row.map(|row| RecordWait {
         business,
-        old[0],
-        before
-    );
-    Ok(db(q.execute(conn).await)?.rows_affected() == 1)
+        since: row.since,
+        keys: [row.p, row.e, row.a],
+    }))
 }
 
 /// BIZ-026: whether the sign-up is waiting on its record.
@@ -884,4 +884,44 @@ pub async fn with_customer(
         waitlist: recorded.waitlist,
         customer_ready: customer.is_ok(),
     }
+}
+
+/// BIZ-026, L-1415: the wait that a record lookup may resume. Not logged or queued.
+pub(crate) struct RecordWait {
+    pub(crate) business: Uuid,
+    since: jiff_sqlx::Timestamp,
+    keys: [String; 3],
+}
+
+/// BIZ-026, D-1712: the restart decision and the write must concern the same
+/// wait. Repeating "That number is old" can update only the email or address,
+/// even within one clock tick. Losing this comparison must not send a code.
+pub(crate) async fn resume_wait(
+    conn: &mut PgConnection,
+    secret: &SecretString,
+    wait: RecordWait,
+    seen: RecordSeen<'_>,
+) -> Result<bool, BusinessesError> {
+    let new = contact_keys(secret, wait.business, seen);
+    let Some(step) = first_changed(seen, &wait.keys, &new) else {
+        return Ok(false);
+    };
+    let before = match step {
+        Step::Text => None,
+        Step::Email => Some(Step::Text.code()),
+        Step::Letter => Some(Step::Email.code()),
+    };
+    let q = sqlx::query!(
+        "UPDATE businesses.signup SET waiting_on_record_since = NULL, old_text_key = NULL, \
+         old_mail_key = NULL, old_letter_key = NULL, identity_step = $3 \
+         WHERE business_id = $1 AND old_text_key = $2 AND old_mail_key = $4 \
+         AND old_letter_key = $5 AND waiting_on_record_since = $6 AND NOT code_done",
+        wait.business,
+        wait.keys[0],
+        before,
+        wait.keys[1],
+        wait.keys[2],
+        wait.since as _
+    );
+    Ok(db(q.execute(conn).await)?.rows_affected() == 1)
 }

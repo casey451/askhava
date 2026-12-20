@@ -31,8 +31,9 @@ use sqlx::{PgConnection, PgPool};
 
 use crate::api::{
     DailyLimit, EmailError, EmailSent, EmailTo, MailboxKind, PostalAddress, check_webhook_silence,
-    emails_sent, next_reset, queue_account_email, send_email, short_name,
+    emails_sent, next_reset, queue_account_email, short_name,
 };
+use crate::email::{EmailPlan, prepare_email};
 use crate::templates::Language;
 
 /// The every-minute task that emails due pushes (OPS-029, OPS-032, OPS-035).
@@ -115,15 +116,16 @@ impl<E: EmailAdapter + Send + Sync> AlertEmailSender<E> {
     /// [`Ran::WaitUntil`] while the provider holds it (D-7418).
     async fn send(
         &self,
-        db: &mut PgConnection,
+        pool: &PgPool,
         (template, ids): (&str, &[Uuid]),
         (subject, lines): (&str, &[String]),
         now: Timestamp,
     ) -> Result<Ran, EmailError> {
+        let mut db = checkout(pool).await?;
         let postal = (self.postal.0.as_str(), self.postal.1);
         let keys = (&self.secret, postal);
         let (row, _) = queue_account_email(
-            db,
+            &mut db,
             keys,
             (template, ALERT_ADDRESS, ids),
             (subject, lines),
@@ -131,7 +133,16 @@ impl<E: EmailAdapter + Send + Sync> AlertEmailSender<E> {
         )
         .await?;
         let to = EmailTo::Business(self.address.expose_secret());
-        match send_email(db, (&self.secret, &self.provider, self.limit), row, to, now).await? {
+        let plan = prepare_email(&mut db, &self.secret, self.limit, row, to, now).await?;
+        drop(db);
+        let result = match plan {
+            EmailPlan::Done(result) => result,
+            EmailPlan::Send(mail) => {
+                let reply = mail.deliver(&self.provider).await;
+                reply.record(&mut *checkout(pool).await?).await?
+            }
+        };
+        match result {
             EmailSent::Sent(_) | EmailSent::AlreadySent => Ok(Ran::Done),
             EmailSent::Waiting(until) => Ok(Ran::WaitUntil(until)),
         }
@@ -223,16 +234,16 @@ pub fn daytime_lines(push: &DaytimePush) -> (String, Vec<String>) {
 /// The first [`EmailError`] met, after every alert was tried (the next run tries the failed ones
 /// again with the same key).
 pub async fn push_alerts<E: EmailAdapter + Send + Sync>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     sender: &AlertEmailSender<E>,
     now: Timestamp,
 ) -> Result<usize, EmailError> {
-    let due = alerts_to_push(db, now)
+    let due = alerts_to_push(&mut *checkout(pool).await?, now)
         .await
         .map_err(|_| EmailError::Database)?;
     let (mut sent, mut failed) = (0, None);
     for alert in &due {
-        match push_one(db, sender, alert, now).await {
+        match push_one(pool, sender, alert, now).await {
             Ok(true) => sent += 1,
             Ok(false) => {}
             Err(e) => failed = failed.or(Some(e)),
@@ -246,7 +257,7 @@ pub async fn push_alerts<E: EmailAdapter + Send + Sync>(
 /// email records nothing, so a later run pushes it once the hold ends (D-7418); returns whether it
 /// was emailed.
 async fn push_one<E: EmailAdapter + Send + Sync>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     sender: &AlertEmailSender<E>,
     alert: &PushAlert,
     now: Timestamp,
@@ -254,20 +265,22 @@ async fn push_one<E: EmailAdapter + Send + Sync>(
     if alert.severity == Severity::Critical.as_str() {
         let mut task = NewTask::new(OWNER_ALERT_CALL_KIND, json!({ "alert": alert.id }), now);
         task.dedupe_key = Some(format!("{OWNER_ALERT_CALL_KIND}:{}", alert.id));
-        enqueue(db, &task).await.map_err(|_| EmailError::Database)?;
+        enqueue(&mut *checkout(pool).await?, &task)
+            .await
+            .map_err(|_| EmailError::Database)?;
     }
     let percent = if alert.kind == EMAIL_LIMIT_ALERT {
-        let (today, month) = email_use(db, now).await?;
+        let (today, month) = email_use(&mut *checkout(pool).await?, now).await?;
         sender.limits.alert_percent(today, month)
     } else {
         None
     };
     let (subject, lines) = alert_lines(alert, percent);
     let ids = (ALERT_EMAIL_TEMPLATE, &[alert.id][..]);
-    if let Ran::WaitUntil(_) = sender.send(db, ids, (&subject, &lines), now).await? {
+    if let Ran::WaitUntil(_) = sender.send(pool, ids, (&subject, &lines), now).await? {
         return Ok(false);
     }
-    record_push(db, alert.id, now)
+    record_push(&mut *checkout(pool).await?, alert.id, now)
         .await
         .map(|()| true)
         .map_err(|_| EmailError::Database)
@@ -281,11 +294,11 @@ async fn push_one<E: EmailAdapter + Send + Sync>(
 ///
 /// [`EmailError::Database`], or a send error (the slot stays due and the next run tries again).
 pub async fn push_daytime<E: EmailAdapter + Send + Sync>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     sender: &AlertEmailSender<E>,
     now: Timestamp,
 ) -> Result<bool, EmailError> {
-    let Some(push) = daytime_push_due(db, now)
+    let Some(push) = daytime_push_due(&mut *checkout(pool).await?, now)
         .await
         .map_err(|_| EmailError::Database)?
     else {
@@ -295,27 +308,63 @@ pub async fn push_daytime<E: EmailAdapter + Send + Sync>(
     let slot = u64::try_from(push.slot.as_second()).unwrap_or_default();
     let ids = [Uuid::from_u64_pair(0, slot)];
     let ids = (DAYTIME_EMAIL_TEMPLATE, &ids[..]);
-    if let Ran::WaitUntil(_) = sender.send(db, ids, (&subject, &lines), now).await? {
+    if let Ran::WaitUntil(_) = sender.send(pool, ids, (&subject, &lines), now).await? {
         return Ok(false);
     }
-    record_daytime_push(db, &push, now)
+    record_daytime_push(&mut *checkout(pool).await?, &push, now)
         .await
         .map_err(|_| EmailError::Database)?;
     Ok(true)
 }
 
-/// Queues `kind` one `every` after `now`, once per period number (its dedupe key), so a start and
-/// a running task queue one next run (JOB-006).
-async fn schedule_every(
-    db: &mut PgConnection,
-    (kind, every): (&'static str, SignedDuration),
-    now: Timestamp,
-) -> Result<(), TaskError> {
+/// Startup and the running task share a period key (JOB-006).
+fn next_run(kind: &'static str, every: SignedDuration, now: Timestamp) -> NewTask {
     let run_at = now + every;
     let mut task = NewTask::new(kind, json!({}), run_at);
     let period = run_at.as_second().div_euclid(every.as_secs());
     task.dedupe_key = Some(format!("{kind}.{period}"));
-    enqueue(db, &task).await.map(drop)
+    task
+}
+
+/// L-2068: the fast probe only skips a healthy chain. The locked insert
+/// rechecks across concurrent seeds, including those in different minutes.
+/// Preserve the first run's usual delay. After a dead letter, run immediately
+/// with a fresh minute key, even if the lost hourly run still owns this hour.
+async fn ensure_run(
+    db: &mut PgConnection,
+    kind: &'static str,
+    every: SignedDuration,
+    now: Timestamp,
+) -> Result<(), TaskError> {
+    use askhava_core::api::{enqueue_if_idle, has_live_task, unfinished};
+    if has_live_task(db, kind).await? {
+        return Ok(());
+    }
+    let task = if unfinished(db, kind, kind).await? {
+        let minute = now.as_second().div_euclid(MINUTE.as_secs());
+        let mut recovery = NewTask::new(kind, json!({}), now);
+        recovery.dedupe_key = Some(format!("{kind}.recovery.{minute}"));
+        recovery
+    } else {
+        next_run(kind, every, now)
+    };
+    enqueue_if_idle(db, &task).await
+}
+
+/// Start or repair the minute alert push without disturbing a live chain.
+///
+/// # Errors
+/// [`TaskError::Db`] if the schedule cannot be checked or seeded.
+pub async fn ensure_alert_push(db: &mut PgConnection, now: Timestamp) -> Result<(), TaskError> {
+    ensure_run(db, ALERT_PUSH_KIND, MINUTE, now).await
+}
+
+/// Start or repair the hourly checks, including when email is disabled.
+///
+/// # Errors
+/// [`TaskError::Db`] if the schedule cannot be checked or seeded.
+pub async fn ensure_hourly_checks(db: &mut PgConnection, now: Timestamp) -> Result<(), TaskError> {
+    ensure_run(db, HOURLY_CHECKS_KIND, HOUR, now).await
 }
 
 /// Queues the next [`ALERT_PUSH_KIND`] run, one minute after `now` (the worker's start queues the first).
@@ -324,7 +373,9 @@ async fn schedule_every(
 ///
 /// The queue's [`TaskError`].
 pub async fn schedule_alert_push(db: &mut PgConnection, now: Timestamp) -> Result<(), TaskError> {
-    schedule_every(db, (ALERT_PUSH_KIND, MINUTE), now).await
+    enqueue(db, &next_run(ALERT_PUSH_KIND, MINUTE, now))
+        .await
+        .map(drop)
 }
 
 /// Queues the next [`HOURLY_CHECKS_KIND`] run, one hour after `now` (SEC-051).
@@ -336,7 +387,9 @@ pub async fn schedule_hourly_checks(
     db: &mut PgConnection,
     now: Timestamp,
 ) -> Result<(), TaskError> {
-    schedule_every(db, (HOURLY_CHECKS_KIND, HOUR), now).await
+    enqueue(db, &next_run(HOURLY_CHECKS_KIND, HOUR, now))
+        .await
+        .map(drop)
 }
 
 /// OPS-029, OPS-032, OPS-035, SEC-051, D-2207: registers [`ALERT_PUSH_KIND`] and
@@ -372,11 +425,12 @@ async fn run_alert_push<E: EmailAdapter + Send + Sync>(
     schedule_alert_push(&mut conn, now)
         .await
         .map_err(|_| FAILED)?;
+    drop(conn);
     let Some(sender) = sender else {
         return Ok(());
     };
-    let alerts = push_alerts(&mut conn, sender, now).await.map(drop);
-    let daytime = push_daytime(&mut conn, sender, now).await.map(drop);
+    let alerts = push_alerts(pool, sender, now).await.map(drop);
+    let daytime = push_daytime(pool, sender, now).await.map(drop);
     alerts.and(daytime).map_err(|_| FAILED)
 }
 
@@ -400,4 +454,9 @@ async fn run_hourly_checks(
             .map_err(|_| FAILED)?;
     }
     Ok(())
+}
+
+/// L-2067: acquire only for the database operation. Never hold a checkout across alert delivery.
+async fn checkout(pool: &PgPool) -> Result<sqlx::pool::PoolConnection<sqlx::Postgres>, EmailError> {
+    pool.acquire().await.map_err(|_| EmailError::Database)
 }

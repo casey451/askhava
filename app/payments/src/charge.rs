@@ -520,7 +520,7 @@ async fn limit_of(
 }
 
 /// True when `press`'s fee would take the business's Arizona calendar month over its limit
-/// (FEE-041, D-1427, D-1758, D-2083): the month of `at` holds every succeeded attempt and every
+/// (FEE-041, D-1427, D-1758, D-2083): the month of `at` counts each pick once for a success or an
 /// undecided (`sent`, `processing`) attempt of the business's other picks, each in the month its
 /// press started, so an undecided attempt reserves its fee until it is decided and a failed one
 /// frees it; a bank-approval (`needs_action`) attempt that is its open pick's latest try also
@@ -545,9 +545,9 @@ async fn over_limit(
         .checked_add(jiff::Span::new().months(1))
         .map_err(|_| ChargeError::BadField)?;
     let counted = db(sqlx::query_scalar!(
-        r#"SELECT coalesce(sum(i.amount_cents), 0)::bigint AS "sum!" FROM payments.charge_attempt a
-           JOIN payments.pick_intent i USING (pick_id)
-           WHERE i.business_id = $1 AND a.started_at >= $2 AND a.started_at < $3
+        r#"SELECT coalesce(sum(i.amount_cents), 0)::bigint AS "sum!" FROM payments.pick_intent i
+           WHERE i.business_id = $1 AND EXISTS (SELECT 1 FROM payments.charge_attempt a
+             WHERE a.pick_id = i.pick_id AND a.started_at >= $2 AND a.started_at < $3
              AND (a.status = 'succeeded'
                   OR (a.pick_id <> $4 AND (a.status IN ('sent', 'processing')
                       OR (a.status = 'needs_action' AND i.ended_at IS NULL
@@ -555,7 +555,7 @@ async fn over_limit(
                             WHERE b.pick_id = a.pick_id AND b.try_no > a.try_no)
                           AND EXISTS (SELECT 1 FROM payments.pay_timer t
                             WHERE t.pick_id = a.pick_id AND t.kind = 'card-fix'
-                              AND t.ended_at IS NULL)))))"#,
+                              AND t.ended_at IS NULL))))))"#,
         press.business.0,
         first.timestamp().to_sqlx() as _,
         next.timestamp().to_sqlx() as _,
@@ -589,15 +589,15 @@ async fn begin_attempt(
     at: Timestamp,
 ) -> Result<Begun, ChargeError> {
     let mut tx = db(sqlx::Connection::begin(&mut *conn).await)?;
-    let free = db(sqlx::query_scalar!(
-        r#"SELECT i.ended_at IS NULL AND NOT EXISTS (SELECT 1 FROM payments.charge_attempt a
-             WHERE a.pick_id = i.pick_id AND a.status IN ('sent', 'processing', 'succeeded'))
-             AS "free!"
-           FROM payments.pick_intent i WHERE i.pick_id = $1 FOR UPDATE OF i"#,
+    let open = db(sqlx::query_scalar!(
+        r#"SELECT ended_at IS NULL AS "open!" FROM payments.pick_intent
+           WHERE pick_id = $1 FOR UPDATE"#,
         press.pick
     )
     .fetch_one(&mut *tx)
     .await)?;
+    // A lock wait can outlive the statement snapshot. Read attempts only after acquiring it.
+    let free = open && no_active_attempt(&mut tx, press.pick).await?;
     let begun = if let Some(stop) = stop_before(&mut tx, press, free).await? {
         stop
     } else if over_limit(&mut tx, press, at, true).await? {
@@ -660,21 +660,20 @@ pub(crate) async fn ask_stripe(
         return Ok(None);
     };
     drop(conn);
-    let Ok(found) = stripe.fetch_payment_intent(&intent).await else {
-        return Ok(None);
-    };
-    let in_flight = at
-        < last
-            .started
-            .saturating_add(IN_FLIGHT)
-            .unwrap_or(last.started);
-    let asked = AttemptStatus::asked(last.status, &found.status, in_flight);
-    let status = answered(asked, found.latest_charge.as_deref());
-    if status.settles(last.status) {
-        let answer = (status, found.latest_charge.as_deref());
-        return record(pool, pick, last.try_no, answer, at).await.map(Some);
+    // Recheck a superseded attempt outside both locks before acting on the timer.
+    let mut observed = last;
+    for _ in 0..2 {
+        let reached = read_attempt(pool, stripe, pick, &intent, observed, at).await?;
+        let mut conn = db(pool.acquire().await)?;
+        let current = latest(&mut conn, pick)
+            .await?
+            .ok_or(ChargeError::Database)?;
+        if current.status.paid() || current.try_no == observed.try_no {
+            return Ok((reached || current.status.paid()).then_some(current.status));
+        }
+        observed = current;
     }
-    Ok(Some(last.status))
+    Ok(Some(AttemptStatus::Sent))
 }
 
 /// The ledger key of pick `pick`'s `charge` entry, one per pick, never per (job, business), so a
@@ -832,4 +831,41 @@ impl Begun {
             Self::Started(_) | Self::Held => ChargeOutcome::Pending,
         }
     }
+}
+
+/// Read after the intent lock (D-6040). A success holds that lock through commit.
+async fn no_active_attempt(tx: &mut PgConnection, pick: Uuid) -> Result<bool, ChargeError> {
+    db(sqlx::query_scalar!(
+        r#"SELECT NOT EXISTS (SELECT 1 FROM payments.charge_attempt WHERE pick_id = $1
+           AND status IN ('sent', 'processing', 'succeeded')) AS "free!""#,
+        pick
+    )
+    .fetch_one(tx)
+    .await)
+}
+
+/// Ask about the shared intent. Only record a change if the attempt still owns it (L-1089).
+async fn read_attempt(
+    pool: &PgPool,
+    stripe: &impl PaymentsAdapter,
+    pick: Uuid,
+    intent: &str,
+    last: Latest,
+    at: Timestamp,
+) -> Result<bool, ChargeError> {
+    let Ok(found) = stripe.fetch_payment_intent(intent).await else {
+        return Ok(false);
+    };
+    let in_flight = at
+        < last
+            .started
+            .saturating_add(IN_FLIGHT)
+            .unwrap_or(last.started);
+    let asked = AttemptStatus::asked(last.status, &found.status, in_flight);
+    let status = answered(asked, found.latest_charge.as_deref());
+    if status.settles(last.status) {
+        let answer = (status, found.latest_charge.as_deref());
+        record(pool, pick, last.try_no, answer, at).await?;
+    }
+    Ok(true)
 }

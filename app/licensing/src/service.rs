@@ -91,7 +91,7 @@ pub async fn import_roc_list(
         .dedup_by(|a, b| a.license_number == b.license_number && a.class_code == b.class_code);
     let mut tx = db(conn.begin().await)?;
     let Some(id) = start_import(&mut tx, "roc", list_date, &list, before).await? else {
-        return stored_summary(&mut tx, "roc", list_date).await;
+        return existing_summary(&mut tx, "roc", list_date).await;
     };
     for row in &list.rows {
         insert_roc_row(&mut tx, id, list_date, row).await?;
@@ -116,7 +116,7 @@ pub async fn import_city_list(
     let before = list.rows.len();
     let mut tx = db(conn.begin().await)?;
     let Some(id) = start_import(&mut tx, "city", list_date, &list, before).await? else {
-        return stored_summary(&mut tx, "city", list_date).await;
+        return existing_summary(&mut tx, "city", list_date).await;
     };
     for row in &list.rows {
         insert_city_row(&mut tx, id, list_date, row).await?;
@@ -178,24 +178,24 @@ async fn previous_rows(
     Ok(rows.map(|n| u32::try_from(n).unwrap_or(0)))
 }
 
-async fn stored_summary(
+pub(crate) async fn stored_summary(
     tx: &mut PgConnection,
     source: &str,
     list_date: Date,
-) -> Result<ImportSummary, ImportError> {
+) -> Result<Option<ImportSummary>, ImportError> {
     let row = db(sqlx::query!(
         "SELECT rows_recorded, rows_skipped FROM licensing.list_import \
          WHERE source = $1 AND list_date = $2",
         source,
         list_date.to_sqlx() as _,
     )
-    .fetch_one(&mut *tx)
+    .fetch_optional(&mut *tx)
     .await)?;
-    Ok(ImportSummary {
+    Ok(row.map(|row| ImportSummary {
         recorded: u32::try_from(row.rows_recorded).unwrap_or(0),
         skipped: u32::try_from(row.rows_skipped).unwrap_or(0),
         already_imported: true,
-    })
+    }))
 }
 
 async fn insert_roc_row(
@@ -477,4 +477,16 @@ pub async fn city_standing(
     .fetch_all(&mut *conn)
     .await)?;
     Ok(city_list_standing(business, &rows))
+}
+
+/// An import conflict means a completed summary must exist. A continuation
+/// without that conflict can instead treat absence as a reason to fetch.
+async fn existing_summary(
+    tx: &mut PgConnection,
+    source: &str,
+    list_date: Date,
+) -> Result<ImportSummary, ImportError> {
+    stored_summary(tx, source, list_date)
+        .await?
+        .ok_or(ImportError::Database)
 }

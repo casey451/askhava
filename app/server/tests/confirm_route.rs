@@ -685,7 +685,7 @@ fn html(line: &str) -> String {
 }
 
 fn press(card: &str) -> String {
-    format!("&press={}&payment_method={card}", Uuid::new_v4())
+    with_terms(format!("&press={}&payment_method={card}", Uuid::new_v4()))
 }
 
 /// TD-SEC-37 (served), D-3813: without the settings part the page answers 200 with the card-off
@@ -1116,4 +1116,25 @@ fn main_needs_the_confirm_keys_in_test_and_live() {
     );
     assert_eq!(built("test", &[key, launch]), Ok(true));
     assert_eq!(built("dev", &[]), Ok(false));
+}
+
+#[path = "support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;
+
+/// TD-TERMS-11, TERMS-033: an old document or an absent fingerprint must not
+/// start a paid or free attempt, even when a card and pick are otherwise valid.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn confirm_rejects_an_unbound_document_before_payment(pool: PgPool) {
+    for free in [false, true] {
+        let p = picked(&pool, free).await;
+        let c = counted(&pool, Some(now() - SignedDuration::from_hours(24)));
+        let body = format!("&press={}&payment_method=pm_card_visa", Uuid::new_v4());
+        for form in [&body, &format!("{body}&terms_hash=obsolete")] {
+            let response = send(&c.app, (&Method::POST, &p.path()), &p.jar, form).await;
+            assert_eq!(response.status, 422);
+            assert_eq!((c.creates(), c.confirms()), (0, 0));
+            assert!(!has_terms(&pool, &p).await);
+        }
+    }
 }

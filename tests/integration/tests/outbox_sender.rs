@@ -22,15 +22,15 @@ use askhava_adapters::api::{
     AdapterError, IdempotencyKey, SentText, SmsAdapter, TwilioConfig, twilio_clients,
 };
 use askhava_core::api::{
-    Clock, Lease, ManualClock, NewTask, Registry, Settings, WorkerId, claim,
-    enqueue as enqueue_task,
+    Clock, DEFAULT_MAX_ATTEMPTS, Lease, ManualClock, NewTask, Outcome, Registry, Settings,
+    WorkerId, claim, enqueue as enqueue_task,
 };
 use askhava_integration::set_app_role;
 use askhava_messaging::api::{
     Audience, Exemption, MailboxKind, NewText, OutboxSender, PostalAddress, Relation,
     RevokeChannel, SEND_DUE_KIND, SEND_OUTCOME_UNKNOWN_ALERT, SendingNumber, enqueue,
-    enqueue_exempt, record_restore, record_suspension, register_send_due, schedule_send_due,
-    suppress, switch_on,
+    enqueue_exempt, ensure_send_due, record_restore, record_suspension, register_send_due,
+    schedule_send_due, suppress, switch_on,
 };
 use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
@@ -160,6 +160,10 @@ async fn world<C: SmsAdapter + Send + Sync + 'static>(
     .expect("sender");
     let mut registry = Registry::new();
     register_send_due(&mut registry, Arc::new(sender));
+    registry.register(
+        askhava_messaging::api::SUPPRESSION_RECOVERY_KIND,
+        askhava_messaging::api::run_suppression_recovery,
+    );
     let mut db = app.acquire().await.expect("connection");
     let contact = NewContact {
         name: Some(SecretString::from("Fake Homeowner".to_owned())),
@@ -377,6 +381,82 @@ async fn td_qh_05_a_confirmation_goes_within_five_minutes_or_never(pool: PgPool)
     assert_eq!(carrier.calls(), 1);
 }
 
+/// Run only the scheduled sender, without seeding a task as run_due does.
+async fn scheduled_sms(w: &World, owner: WorkerId, now: Timestamp) -> Outcome {
+    w.clock.set(now);
+    let tasks = claim(&w.app, owner, now, Lease::WORKER.length, 50)
+        .await
+        .expect("claim");
+    let mut runs = tasks.into_iter().filter(|t| t.kind == SEND_DUE_KIND);
+    let run = runs.next().expect("scheduled SMS run");
+    assert!(runs.next().is_none(), "only one SMS run");
+    w.registry
+        .run(&w.app, w.clock.as_ref(), owner, run, Lease::WORKER)
+        .await
+        .expect("run")
+}
+
+/// L-2228, JOB-006: reject successor inserts alone. Backoff protects the
+/// original run until the last attempt and no text has reached the carrier.
+async fn exhaust_sms(w: &World, pool: &PgPool, owner: WorkerId) -> Timestamp {
+    let mut db = w.app.acquire().await.expect("connection");
+    let mut now = w.clock.now();
+    ensure_send_due(&mut db, now).await.expect("seed");
+    sqlx::query("ALTER TABLE core.task ADD CONSTRAINT refuse_sms CHECK (kind <> 'messaging.send_due' OR attempts > 0) NOT VALID")
+        .execute(pool).await.expect("reject successor inserts");
+    for _ in 1..DEFAULT_MAX_ATTEMPTS {
+        let Outcome::Retry(retry) = scheduled_sms(w, owner, now).await else {
+            panic!("expected backoff");
+        };
+        now = retry;
+        ensure_send_due(&mut db, now - SignedDuration::from_secs(1))
+            .await
+            .expect("pending retry");
+    }
+    assert_eq!(scheduled_sms(w, owner, now).await, Outcome::Dead);
+    assert!(ensure_send_due(&mut db, now).await.is_err());
+    sqlx::query("ALTER TABLE core.task DROP CONSTRAINT refuse_sms")
+        .execute(pool)
+        .await
+        .expect("allow scheduling");
+    now + SignedDuration::from_mins(1)
+}
+
+/// L-2228, TXT-011: two live workers notice a dead schedule in different
+/// minutes. One chain resumes, sends once, and schedules one successor.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn exhausted_sms_schedule_recovers_without_restart(pool: PgPool) {
+    let carrier = fake(Mode::Accept);
+    let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
+    let id = queue(&w, "first_quote", 9, w.clock.now()).await;
+    let owner = WorkerId::new(&w.app).await.expect("worker");
+    let now = exhaust_sms(&w, &pool, owner).await;
+    assert_eq!(carrier.calls(), 0);
+    let later = now + SignedDuration::from_mins(1);
+    let mut one = w.app.acquire().await.expect("first connection");
+    let mut two = w.app.acquire().await.expect("second connection");
+    let (a, b) = tokio::join!(
+        ensure_send_due(&mut one, now),
+        ensure_send_due(&mut two, later)
+    );
+    a.expect("first check");
+    b.expect("second check");
+    drop((one, two));
+    assert_eq!(scheduled_sms(&w, owner, later).await, Outcome::Done);
+    assert_eq!(status(&w, id).await, "sent");
+    assert_eq!(carrier.calls(), 1);
+    let counts: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT count(*), count(*) FILTER (WHERE dead_at IS NOT NULL), count(*) FILTER (WHERE done_at IS NOT NULL), \
+         count(*) FILTER (WHERE done_at IS NULL AND dead_at IS NULL AND run_at = $1) \
+         FROM core.task WHERE kind = $2",
+    )
+    .bind((later + SignedDuration::from_mins(1)).to_sqlx())
+    .bind(SEND_DUE_KIND)
+    .fetch_one(&w.app)
+    .await.expect("schedule");
+    assert_eq!(counts, (3, 1, 1, 1), "total, dead, done and next minute");
+}
+
 /// TD-QH-05, TD-TXT-04 (TXT-011, D-558): a worker killed after the carrier accepted leaves one
 /// delivery and, 5 minutes on, the row `unknown`; never a second call.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
@@ -417,6 +497,72 @@ async fn td_qh_05_a_killed_worker_delivers_once_and_the_row_is_unknown_after_fiv
     run_due(&w).await;
     assert_eq!(status(&w, id).await, "unknown");
     assert_eq!(carrier.calls(), 1, "one delivery, never two");
+}
+
+/// L-2227, TXT-011: each of 50 settlements rolls back on its portal notice. The
+/// unstamped legacy claim belongs in that first batch, ahead of newer claims.
+async fn stale_batch(w: &World, pool: &PgPool) -> Uuid {
+    let old = az(15, 9, 45);
+    let legacy = queue(w, "caller_missed", 1, old).await;
+    for n in 2..=50 {
+        queue(w, "caller_missed", n, old).await;
+    }
+    let later = queue(w, "first_quote", 51, az(15, 9, 50)).await;
+    sqlx::query(
+        "UPDATE messaging.outbox SET status = 'sending', attempts = 1, \
+         sending_since = CASE WHEN id <> $1 THEN created_at END",
+    )
+    .bind(legacy)
+    .execute(&w.app)
+    .await
+    .expect("lost sends");
+    sqlx::query(
+        "ALTER TABLE messaging.portal_notice ADD CONSTRAINT fail_first_batch \
+         CHECK (template_id <> 'caller_missed')",
+    )
+    .execute(pool)
+    .await
+    .expect("fail the older notices");
+    later
+}
+
+/// The next sweep can settle the later text even while the older notices fail.
+/// Retrying settlement never calls the carrier or changes the original claim.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_stale_batch_does_not_starve_a_later_text(pool: PgPool) {
+    let carrier = fake(Mode::Accept);
+    let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
+    let later = stale_batch(&w, &pool).await;
+    run_due(&w).await;
+    assert_eq!(status(&w, later).await, "sending");
+    let held = "SELECT count(*) FROM messaging.outbox WHERE status = 'sending' \
+                AND not_before IS NOT NULL AND (sending_since = created_at OR sending_since IS NULL)";
+    assert_eq!(count(&w, held).await, 50);
+    w.clock.set(az(15, 10, 1));
+    run_due(&w).await;
+    assert_eq!(status(&w, later).await, "unknown");
+    let alerts = "SELECT count(*) FROM ops.alert WHERE kind = 'messaging.send_outcome_unknown'";
+    assert_eq!(count(&w, alerts).await, 1);
+    sqlx::query("ALTER TABLE messaging.portal_notice DROP CONSTRAINT fail_first_batch")
+        .execute(&pool)
+        .await
+        .expect("restore notices");
+    w.clock.set(az(15, 10, 4));
+    run_due(&w).await;
+    assert_eq!(count(&w, held).await, 50);
+    w.clock.set(az(15, 10, 5));
+    run_due(&w).await;
+    let settled = "SELECT count(*) FROM messaging.outbox WHERE status = 'unknown' \
+                   AND body IS NULL AND attempts = 1";
+    assert_eq!(count(&w, settled).await, 51);
+    assert_eq!(count(&w, alerts).await, 51);
+    let copies = "SELECT count(*) FROM messaging.email_outbox WHERE template_id = 'text_failed'";
+    assert_eq!(count(&w, copies).await, 51);
+    assert_eq!(
+        count(&w, "SELECT count(*) FROM messaging.portal_notice").await,
+        51
+    );
+    assert_eq!(carrier.calls(), 0);
 }
 
 /// TD-QH-05 (TXT-011): two workers racing for one row make one carrier call.
@@ -659,4 +805,344 @@ fn texting(port: u16) -> askhava_adapters::api::TwilioSms {
     let config = TwilioConfig::from_settings(&settings, pairs).expect("twilio config");
     let (sms, _, _) = twilio_clients(&config).expect("clients");
     sms
+}
+
+/// L-2309: only status cleanup fails. Claim, recovery evidence and alarms can still commit.
+async fn fail_settlement(pool: &PgPool) {
+    sqlx::query(
+        "ALTER TABLE messaging.outbox ADD CONSTRAINT test_cleanup
+                 CHECK (attempts = 0 OR status NOT IN ('queued','blocked'))",
+    )
+    .execute(pool)
+    .await
+    .expect("prevent release or block");
+}
+
+async fn restore_settlement(pool: &PgPool) {
+    sqlx::query("ALTER TABLE messaging.outbox DROP CONSTRAINT test_cleanup")
+        .execute(pool)
+        .await
+        .expect("restore cleanup");
+}
+
+struct Refusal(i64);
+
+impl SmsAdapter for Refusal {
+    async fn send_text(
+        &self,
+        _: &IdempotencyKey,
+        _: &str,
+        _: &str,
+        _: &str,
+    ) -> Result<SentText, AdapterError> {
+        Err(AdapterError::Vendor {
+            status: 400,
+            code: Some(self.0),
+        })
+    }
+}
+
+/// TXT-011, TXT-014: failed release must not turn a refusal into an unknown
+/// delivery or lose the retry deadline. Retrying settlement counts the attempt once.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_release_retains_the_refusal_through_stale_sweep(pool: PgPool) {
+    let w = world(&pool, Refusal(21211), az(15, 10, 0)).await;
+    let id = queue(&w, "first_quote", 2309, az(15, 9, 59)).await;
+    fail_settlement(&pool).await;
+    run_due(&w).await;
+    assert_eq!(status(&w, id).await, "sending");
+    let marker =
+        "SELECT count(*) FROM messaging.send_cleanup WHERE disposition='carrier' AND attempt=1";
+    let alert = "SELECT count(*) FROM ops.alert WHERE kind='messaging.send_cleanup_failed'";
+    assert_eq!(count(&w, marker).await, 1);
+    assert_eq!(count(&w, alert).await, 1);
+    w.clock.set(az(15, 10, 6));
+    run_due(&w).await;
+    assert_eq!(status(&w, id).await, "sending");
+    assert_eq!(
+        count(&w, "SELECT count(*) FROM messaging.portal_notice").await,
+        0
+    );
+    assert_eq!(attempts(&w, id).await, 1);
+    let delayed: jiff_sqlx::Timestamp =
+        sqlx::query_scalar("SELECT retry_at FROM messaging.send_cleanup")
+            .fetch_one(&w.app)
+            .await
+            .expect("deferred retry");
+    assert_eq!(delayed.to_jiff(), az(15, 10, 11));
+    restore_settlement(&pool).await;
+    w.clock.set(az(15, 10, 11));
+    run_due(&w).await;
+    assert_eq!(attempts(&w, id).await, 2);
+    assert_eq!(status(&w, id).await, "queued");
+    assert_eq!(not_before(&w, id).await, Some(az(15, 10, 20)));
+    assert_eq!(
+        count(
+            &w,
+            "SELECT count(*) FROM messaging.text_retry WHERE failures=2"
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        count(&w, "SELECT count(*) FROM messaging.send_cleanup").await,
+        0
+    );
+}
+
+/// CON-014: a 21610 with a failed block keeps the suppression hold and is never retried.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_block_recovers_without_retrying_the_text(pool: PgPool) {
+    let w = world(&pool, Refusal(21610), az(15, 10, 0)).await;
+    let id = queue(&w, "first_quote", 2310, az(15, 9, 59)).await;
+    fail_settlement(&pool).await;
+    run_due(&w).await;
+    assert_eq!(
+        count(
+            &w,
+            "SELECT count(*) FROM messaging.suppression_recovery WHERE ordinal=1"
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        count(
+            &w,
+            "SELECT count(*) FROM messaging.send_cleanup WHERE disposition='block'"
+        )
+        .await,
+        1
+    );
+    restore_settlement(&pool).await;
+    w.clock.set(az(15, 10, 6));
+    run_due(&w).await;
+    assert_eq!(status(&w, id).await, "blocked");
+    assert_eq!(attempts(&w, id).await, 1);
+    assert_eq!(
+        count(&w, "SELECT count(*) FROM messaging.text_retry").await,
+        0
+    );
+}
+
+/// CON-013: a suppression committed after the first listing check prevents
+/// handoff. Even if the release fails, recovery expires the original claim.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_release_after_suppression_expires_without_delivery(pool: PgPool) {
+    let carrier = fake(Mode::Accept);
+    let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
+    let id = queue(&w, "first_quote", 2311, az(15, 9, 59)).await;
+    fail_settlement(&pool).await;
+    suppress_during_claim(&pool, &w, id).await;
+    assert_eq!(
+        count(
+            &w,
+            "SELECT count(*) FROM messaging.send_cleanup WHERE disposition='expire'"
+        )
+        .await,
+        1
+    );
+    restore_settlement(&pool).await;
+    w.clock.set(az(15, 10, 6));
+    run_due(&w).await;
+    assert_eq!(status(&w, id).await, "expired");
+    assert_eq!(carrier.calls(), 0);
+    assert_eq!(
+        count(
+            &w,
+            "SELECT count(*) FROM ops.audit_log WHERE action='messaging.text_expired'"
+        )
+        .await,
+        1
+    );
+}
+
+async fn suppress_during_claim(pool: &PgPool, w: &World, id: Uuid) {
+    let mut gate = pool.begin().await.expect("gate");
+    let pid: i32 =
+        sqlx::query_scalar("SELECT pg_backend_pid() FROM messaging.outbox WHERE id=$1 FOR UPDATE")
+            .bind(id)
+            .fetch_one(&mut *gate)
+            .await
+            .expect("gate held");
+    let opt_out = async {
+        loop {
+            let sql = "SELECT EXISTS (SELECT FROM pg_locks
+                       WHERE NOT granted AND $1 = ANY(pg_blocking_pids(pid)))";
+            let waiting: bool = sqlx::query_scalar(sql)
+                .bind(pid)
+                .fetch_one(&mut *gate)
+                .await
+                .expect("blocked claim");
+            if waiting {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        suppress(
+            &mut gate,
+            &vault(),
+            TO,
+            (RevokeChannel::Portal, "portal"),
+            az(15, 10, 0),
+        )
+        .await
+        .expect("list");
+        gate.commit().await.expect("release claim");
+    };
+    tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::join!(run_due(w), opt_out);
+    })
+    .await
+    .expect("complete race");
+}
+
+#[derive(Default)]
+struct CopyMail(Mutex<Vec<String>>);
+
+impl askhava_adapters::api::EmailAdapter for CopyMail {
+    async fn send_email(
+        &self,
+        _: &IdempotencyKey,
+        email: &askhava_adapters::api::Email<'_>,
+    ) -> Result<String, AdapterError> {
+        self.0.lock().expect("calls").push(email.to.to_owned());
+        Ok("re_copy".to_owned())
+    }
+
+    async fn remove_suppression(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> {
+        Ok(())
+    }
+}
+
+async fn deliver_recovered_copy(w: &World) {
+    use askhava_messaging::api::{DailyLimit, EmailSent, EmailTo, send_email};
+
+    let mut db = w.app.acquire().await.expect("connection");
+    let copies: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM messaging.email_outbox WHERE template_id = 'text_failed' AND status = 'queued'",
+    )
+    .fetch_all(&mut *db)
+    .await
+    .expect("copies");
+    assert_eq!(copies.len(), 1);
+    let mail = CopyMail::default();
+    let keys = (&secret(), &mail, DailyLimit::new(100, 90).expect("limit"));
+    let v = vault();
+    for first in [true, false] {
+        let sent = send_email(
+            &mut db,
+            keys,
+            copies[0],
+            EmailTo::Homeowner(&v),
+            w.clock.now(),
+        )
+        .await
+        .expect("send copy");
+        assert!(matches!(
+            (first, sent),
+            (true, EmailSent::Sent(_)) | (false, EmailSent::AlreadySent)
+        ));
+    }
+    assert_eq!(
+        *mail.0.lock().expect("calls"),
+        ["fake.homeowner@example.com"]
+    );
+}
+
+/// L-2235, TXT-014: deny the address audit alone so the SMS phone read still succeeds.
+async fn unread_copy(pool: PgPool, mode: Mode) {
+    let carrier = fake(mode);
+    let w = Arc::new(world(&pool, carrier.clone(), az(15, 10, 0)).await);
+    let id = queue(&w, "caller_missed", 11, w.clock.now()).await;
+    sqlx::query(
+        "ALTER TABLE ops.audit_log ADD CONSTRAINT block_copy_read \
+         CHECK (action <> 'vault_read.messaging.send' OR field <> 'email') NOT VALID",
+    )
+    .execute(&pool)
+    .await
+    .expect("block email read");
+    if mode == Mode::DieAfterAccept {
+        let worker = Arc::clone(&w);
+        assert!(
+            tokio::spawn(async move { run_due(&worker).await })
+                .await
+                .is_err()
+        );
+        assert_eq!(status(&w, id).await, "sending");
+        w.clock.set(az(15, 10, 6));
+    }
+    run_due(&w).await;
+    assert_eq!(status(&w, id).await, "unknown");
+    sqlx::query("ALTER TABLE ops.audit_log DROP CONSTRAINT block_copy_read")
+        .execute(&pool)
+        .await
+        .expect("allow email read");
+    w.clock.set(az(15, 10, 10));
+    run_due(&w).await;
+    assert_eq!(carrier.calls(), 1);
+    let cleared = "SELECT count(*) FROM messaging.outbox WHERE status = 'unknown' AND body IS NULL";
+    assert_eq!(count(&w, cleared).await, 1);
+    assert_eq!(
+        count(&w, "SELECT count(*) FROM messaging.portal_notice").await,
+        1
+    );
+    let alerts = "SELECT count(*) FROM ops.alert WHERE kind = 'messaging.send_outcome_unknown'";
+    assert_eq!(count(&w, alerts).await, 1);
+    deliver_recovered_copy(&w).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn unread_copy_at_timeout_reaches_the_homeowner_once(pool: PgPool) {
+    unread_copy(pool, Mode::Timeout).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn unread_copy_at_stale_settlement_reaches_the_homeowner_once(pool: PgPool) {
+    unread_copy(pool, Mode::DieAfterAccept).await;
+}
+
+/// L-2235, PRIV-004: a confirmed absence needs no retry. A business ID is
+/// never a homeowner lookup, even if the same UUID names a contact.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn no_copy_for_an_absent_address_or_a_business(pool: PgPool) {
+    let carrier = fake(Mode::Accept);
+    let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
+    let mut db = w.app.acquire().await.expect("connection");
+    let phone_only = NewContact {
+        name: None,
+        phone: Some(SecretString::from("928-555-0143".to_owned())),
+        email: None,
+        address: None,
+        onsite_contact: None,
+    };
+    let contact = store_contact(&mut db, &vault(), &phone_only)
+        .await
+        .expect("contact");
+    let absent = queue_as(&w, (contact, None), ("caller_missed", 12), w.clock.now()).await;
+    let business = queue(&w, "caller_missed", 13, w.clock.now()).await;
+    sqlx::query(
+        "UPDATE messaging.outbox SET status = 'sending', attempts = 1, sending_since = created_at, \
+         recipient_kind = CASE WHEN id = $1 THEN 'business' ELSE 'homeowner' END",
+    )
+    .bind(business)
+    .execute(&pool)
+    .await
+    .expect("lost sends");
+    w.clock.set(az(15, 10, 6));
+    run_due(&w).await;
+    for id in [absent, business] {
+        assert_eq!(status(&w, id).await, "unknown");
+    }
+    assert_eq!(carrier.calls(), 0);
+    assert_eq!(
+        count(&w, "SELECT count(*) FROM messaging.email_outbox").await,
+        0
+    );
+    let reads: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT subject_id FROM ops.audit_log WHERE action = 'vault_read.messaging.send' AND field = 'email'",
+    )
+    .fetch_all(&pool)
+    .await
+    .expect("address reads");
+    assert_eq!(reads, [contact]);
 }

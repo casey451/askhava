@@ -118,7 +118,7 @@ pub use crate::license_reapply::{
 };
 pub use crate::license_standing::{
     LAG as STANDING_LAG, LICENSE_UNKNOWN_KIND, STANDING_KIND, WARNED_ACTION, apply_standing,
-    run_standing, schedule_standing, standing_at,
+    run_active_check, run_standing, schedule_standing, standing_at,
 };
 pub use crate::links::{
     BusinessNames, CITY_LICENSE_MAX, GOOGLE_HOSTS, GOOGLE_SHAPES, GuardedOpener, LINK_MAX,
@@ -161,7 +161,7 @@ pub use crate::service::{
 };
 pub use crate::service_area::{
     MAX_RADIUS_MILES, MIN_RADIUS_MILES, ServiceArea, ServiceAreaProblem, StoredServiceArea,
-    businesses_in_towns, save_service_area, service_area, service_areas,
+    businesses_in_towns, save_service_area, save_signup_area, service_area, service_areas,
 };
 pub use crate::sign_in_lines::{SignInLines, sign_in_lines};
 pub use crate::signup::{
@@ -274,14 +274,35 @@ pub async fn lock_business_not_left(
     conn: &mut PgConnection,
     business: Uuid,
 ) -> Result<bool, BusinessesError> {
-    let row = sqlx::query_scalar!(
-        "SELECT id FROM businesses.business WHERE id = $1 AND status <> 'removed' FOR SHARE",
+    Ok(locked_departure(conn, business).await? == Some(false))
+}
+
+/// BIZ-051, PICK-001: in the submission transaction, share-lock any existing
+/// account before the job lock and report whether it left. Departure retains
+/// the account permanently. This is a veto on a sent card, never permission
+/// to use a link or a session. Those require [`lock_business_not_left`].
+///
+/// # Errors
+///
+/// [`BusinessesError::Database`] if the account cannot be read.
+pub async fn locked_business_has_left(
+    conn: &mut PgConnection,
+    business: Uuid,
+) -> Result<bool, BusinessesError> {
+    Ok(locked_departure(conn, business).await? == Some(true))
+}
+
+async fn locked_departure(
+    conn: &mut PgConnection,
+    business: Uuid,
+) -> Result<Option<bool>, BusinessesError> {
+    sqlx::query_scalar!(
+        r#"SELECT status = 'removed' AS "left!" FROM businesses.business WHERE id = $1 FOR SHARE"#,
         business
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| BusinessesError::Database)?;
-    Ok(row.is_some())
+    .map_err(|_| BusinessesError::Database)
 }
 
 /// PICK-024, BIZ-043, PRIV-005, D-6238 (T925): in the caller's transaction, share-locks member

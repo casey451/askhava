@@ -1041,6 +1041,81 @@ async fn status_of(pool: &PgPool, id: Uuid) -> &'static str {
     found.status.code()
 }
 
+/// Wait for both requests to reach their write after reading no area. Read live lock rows
+/// on the holding connection so the test needs only three connections and no timing guess.
+async fn wait_for_area_writers(conn: &mut PgConnection) {
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        loop {
+            // The second writer can queue behind the first writer's tuple lock.
+            let waiting = sqlx::query_scalar!(
+                r#"WITH RECURSIVE blocked(pid) AS (
+                     SELECT pg_backend_pid()
+                     UNION
+                     SELECT l.pid FROM pg_locks l JOIN blocked b
+                       ON b.pid = ANY(pg_blocking_pids(l.pid)) WHERE NOT l.granted
+                   ) SELECT count(*) AS "waiting!" FROM blocked WHERE pid <> pg_backend_pid()"#
+            )
+            .fetch_one(&mut *conn)
+            .await
+            .expect("waiting requests");
+            if waiting == 2 {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("both area posts reached the locked business");
+}
+
+/// BIZ-058, PRIV-028: one area, one audit pair and one first email across overlapping posts.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn overlapping_signup_areas_accept_one_selection(pool: PgPool) {
+    store_lists(&pool).await;
+    let (records, verify, mail) = (Records::new(), FakeVerify::default(), FakeMail::default());
+    let app = app_mailing(&pool, &records, &verify, &mail);
+    let (b, binding, id) = signed(&app, &[], &[]).await;
+    let at = (&b, binding.as_str());
+    coded(&app, at).await;
+    let other = [("base_zip", "86404"), ("radius", "31")];
+    let mut hold = pool.begin().await.expect("transaction");
+    assert!(
+        askhava_businesses::api::lock_business_not_left(&mut hold, id)
+            .await
+            .expect("share lock conflicts with both writers")
+    );
+    let (first, second, ()) = tokio::join!(
+        press(&app, at, SERVICE_AREA_ROUTE, &AREA),
+        press(&app, at, SERVICE_AREA_ROUTE, &other),
+        async {
+            wait_for_area_writers(&mut hold).await;
+            hold.commit().await.expect("release business");
+        }
+    );
+    for (status, cache, html) in [first, second] {
+        assert!(status == StatusCode::OK && cache == "no-store" && html.contains(EMAIL_SCREEN));
+    }
+    assert_eq!(mail.sent().len(), 1);
+    let mut conn = pool.acquire().await.expect("connection");
+    let saved = askhava_businesses::api::service_area(&mut conn, id)
+        .await
+        .expect("read")
+        .expect("area")
+        .area;
+    assert!([("86403", 25), ("86404", 31)].contains(&(saved.base_zip(), saved.radius_miles())));
+    let mut fields: Vec<_> =
+        askhava_ops::api::export_audit(&mut conn, 0, askhava_ops::api::EXPORT_PAGE_MAX)
+            .await
+            .expect("area audit")
+            .into_iter()
+            .filter(|row| row.subject_id == id)
+            .filter_map(|row| row.field)
+            .filter(|field| matches!(field.as_str(), "base_zip" | "service_radius"))
+            .collect();
+    fields.sort_unstable();
+    assert_eq!(fields, ["base_zip", "service_radius"]);
+}
+
 /// TD-SEC-45 (BIZ-016, BIZ-040, BIZ-058, SEC-004, SEC-019, D-3641): the service area and email
 /// code steps are refused before identity and the email steps before the service area; the code
 /// goes once, only to the sign-up address; a resend's new code stops the earlier one; the right
@@ -1591,4 +1666,119 @@ async fn td_biz_49_a_member_who_is_not_the_owner_gets_the_404(pool: PgPool) {
     let denied = logged.iter().filter(|l| l.contains("\"authz_denied\""));
     assert_eq!(denied.count(), 2, "SEC-048");
     assert_eq!(saved_step(&pool, id).await, None, "nothing saved");
+}
+
+/// Hold the route pool's sole connection on its return after the signup commits.
+/// Closing that pool then refuses follow-up checkouts without changing the database.
+#[derive(Default)]
+struct SignupCommit {
+    committed: tokio::sync::Notify,
+    release: tokio::sync::Notify,
+}
+
+impl SignupCommit {
+    fn route_pool(self: &Arc<Self>, db: &PgPool) -> PgPool {
+        let barrier = self.clone();
+        sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .after_release(move |conn, _| {
+                let barrier = barrier.clone();
+                Box::pin(async move {
+                    let addresses = mailboxes_of(conn, &vault(), "owner@example.test")
+                        .await
+                        .expect("mailboxes");
+                    if let Some(&id) = addresses.first()
+                        && !businesses_of_mailbox(conn, id)
+                            .await
+                            .expect("owners")
+                            .is_empty()
+                    {
+                        barrier.committed.notify_one();
+                        barrier.release.notified().await;
+                    }
+                    Ok(true)
+                })
+            })
+            .connect_lazy_with(db.connect_options().as_ref().clone())
+    }
+
+    async fn interrupt(&self, pool: &PgPool) {
+        self.committed.notified().await;
+        let closed = pool.close();
+        self.release.notify_one();
+        closed.await;
+    }
+}
+
+/// L-0052, SEC-019, SEC-034: the committed account and its binding survive
+/// checkout loss. A later identity request can resume with that binding.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn signup_checkout_failure_keeps_the_committed_binding(pool: PgPool) {
+    store_lists(&pool).await;
+    let barrier = Arc::new(SignupCommit::default());
+    let route_pool = barrier.route_pool(&pool);
+    let signup = app(&route_pool);
+    let b = browser(&signup).await;
+    let fields = typed(
+        &b,
+        &[("category", "house_cleaning")],
+        &["category", "roc_number"],
+    );
+    let submit = post(&signup, &b, &fields, "same-origin");
+    let interrupted = async { tokio::join!(submit, barrier.interrupt(&route_pool)) };
+    let ((status, cookies, cache, _), ()) =
+        tokio::time::timeout(std::time::Duration::from_secs(10), interrupted)
+            .await
+            .expect("committed before checkout failure");
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(cache, "no-store");
+    let business = signed_up(&cookies).expect("verified binding");
+    let mailbox = mailboxes(&pool, "owner@example.test").await[0];
+    let mut db = pool.acquire().await.expect("db");
+    assert_eq!(
+        businesses_of_mailbox(&mut db, mailbox)
+            .await
+            .expect("owner"),
+        [business]
+    );
+    assert!(
+        business_names(&mut db, business)
+            .await
+            .expect("names")
+            .is_none()
+    );
+    drop(db);
+    let binding = cookies
+        .iter()
+        .find(|line| line.starts_with(SIGNUP_COOKIE))
+        .and_then(|line| line.split(';').next())
+        .expect("binding cookie");
+    let (status, cache, html) = press(&app(&pool), (&b, binding), CODE_SEND_ROUTE, &[]).await;
+    assert_eq!((status, cache.as_str()), (StatusCode::OK, "no-store"));
+    assert!(html.contains("Your sign-up is saved"));
+}
+
+/// TD-BIZ-49, BIZ-049, L-2713: reject malformed typed limits before writing the step.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn malformed_largest_job_keeps_the_amount_and_saves_nothing(pool: PgPool) {
+    store_lists(&pool).await;
+    let (records, verify, mail) = (Records::new(), FakeVerify::default(), FakeMail::default());
+    let app = app_mailing(&pool, &records, &verify, &mail);
+    let (id, _, link) = activated(&pool, &app, &mail).await;
+    let session = signed_in(&pool, &link).await;
+    let save = format!("{CAPABILITY_ROUTE}?step=save");
+    let at = (save.as_str(), session.as_str());
+    for amount in ["1,2", "$$12"] {
+        let mut fields = answered(&session, &[("largest_amount", amount)]);
+        fields
+            .iter_mut()
+            .find(|(k, _)| k == "largest")
+            .expect("largest")
+            .1 = "typed".to_owned();
+        let (status, _, _, html) = post_to(&app, at, &fields, "same-origin").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("largest-error"));
+        assert!(html.contains(&format!("value=\"{amount}\"")));
+        assert_eq!(saved_step(&pool, id).await, None);
+    }
 }

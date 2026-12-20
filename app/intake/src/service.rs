@@ -29,7 +29,7 @@ use askhava_jobs::api::{current, mark_emergency};
 use askhava_messaging::api::{
     CALL_BACK_ALERT, Detected, EmergencyFacts, Exemption, Language, Line, NewText, Relation,
     detect_opt_out, emergency_plan, enqueue, enqueue_exempt, load_lines, queue_paused_safety,
-    raise_emergency, render,
+    queued_consent_digest, raise_emergency, render,
 };
 use askhava_ops::api::{
     Actor, AuditEntry, BannerBy, Change, Severity, Switch, audit, is_paused, raise_alert_once,
@@ -335,28 +335,26 @@ pub async fn receive_answer(
     let handled = handle(&mut tx, secret, msg, settings, asked).await?;
     let sent = handled.texts.iter().find(|q| is_consent(q.template));
     if let (Some(consent), Some(id)) = (sent, handled.conversation) {
-        record_sms(&mut tx, consent.template, (id, msg), settings).await?;
+        record_sms(&mut tx, *consent, (id, msg)).await?;
     }
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(handled)
 }
 
 /// The `sms` consent record of carrier text `msg` in request `id` (CON-005, D-419): this text's ID
-/// and time and the version of consent template `template` in the request's language.
+/// and time and the version of the queued SMS. Its language can differ from the web chat's.
 async fn record_sms(
     tx: &mut PgConnection,
-    template: &'static str,
+    consent: Queued,
     (id, msg): (Uuid, &TextIn<'_>),
-    settings: Settings,
 ) -> Result<(), IntakeError> {
     let row = models::conversation(tx, id)
         .await?
         .ok_or(IntakeError::Database)?;
-    let language = language_from_code(&row.language);
-    let body = render(template, language, settings.spanish_conversations_on, &[])
-        .map_err(|_| IntakeError::Template)?
-        .body;
-    let version = consent_version(template, language, &body);
+    let (language, digest) = queued_consent_digest(tx, consent.outbox_id)
+        .await
+        .map_err(|_| IntakeError::Outbox)?;
+    let version = version_from_digest(consent.template, language, &digest);
     let ids = (row.homeowner_id, id, msg.inbox_id);
     models::record_consent(tx, ids, &version, msg.received_at).await
 }
@@ -392,7 +390,7 @@ pub(crate) async fn consent_on_first_reply(
     let step = plain_step(secret, msg, settings);
     request_text(tx, Some(id), TextKind::CarrierConsent).await?;
     let queued = queue(tx, &step, (template, language), &[id, msg.inbox_id], &[]).await?;
-    record_sms(tx, queued.template, (id, msg), settings).await?;
+    record_sms(tx, queued, (id, msg)).await?;
     Ok(Some(queued))
 }
 
@@ -941,7 +939,10 @@ async fn beep_open(tx: &mut PgConnection, id: Uuid) -> Result<bool, IntakeError>
 /// The consent-text version (CON-005): template, language and the first 12 hex digits of the
 /// SHA256 of the exact text sent, so any wording change is a new version.
 pub(crate) fn consent_version(template: &str, language: Language, body: &str) -> String {
-    let hash = sha256_hex(body);
+    version_from_digest(template, language, &sha256_hex(body))
+}
+
+fn version_from_digest(template: &str, language: Language, hash: &str) -> String {
     format!("{template}:{}:{}", language_code(language), &hash[..12])
 }
 

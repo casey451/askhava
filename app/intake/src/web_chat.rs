@@ -1312,10 +1312,75 @@ async fn check_code_inner<C: CodeStep>(
     (chat, now): (ChatSettings, Timestamp),
     replay_page: bool,
 ) -> Result<(Checked, Vec<PageReply>), ChatError> {
-    let s = match right_code(db, (vault, code), key, (number, typed), (chat, now)).await? {
-        Ok(s) => s,
+    let parts = (vault, code);
+    let at = (chat, now);
+    let (s, to) = match reserve_check(db, parts, key, (number, typed), at).await? {
+        Ok(attempt) => attempt,
         Err(done) => return Ok((done, Vec::new())),
     };
+    let answer = code.check(&to, typed.trim()).await;
+    finish_check(db, parts, key, (s, answer), (said, replay_page), at).await
+}
+
+/// D-2349, D-3041, L-2461: as [`check_code_replay`], but with no connection held
+/// during Verify. The attempt stays spent even if the handler is cancelled.
+///
+/// # Errors
+/// As [`check_code_replay`], including an intake database error on either checkout.
+pub async fn check_code_replay_pooled<C: CodeStep>(
+    pool: &PgPool,
+    (vault, code): (&Vault, &C),
+    key: &SecretString,
+    (number, typed, said): (&SecretString, &str, Option<&SecretString>),
+    at: (ChatSettings, Timestamp),
+) -> Result<(Checked, Vec<PageReply>), ChatError> {
+    let parts = (vault, code);
+    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    let (s, to) = match reserve_check(&mut db, parts, key, (number, typed), at).await? {
+        Ok(attempt) => attempt,
+        Err(done) => return Ok((done, Vec::new())),
+    };
+    drop(db);
+    let answer = code.check(&to, typed.trim()).await;
+    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    finish_check(&mut db, parts, key, (s, answer), (said, true), at).await
+}
+
+/// SEC-055, CON-013: recheck eligibility after Verify, then relock the same generation
+/// before opening or replaying anything. A provider failure does not restore the attempt.
+async fn finish_check<C: CodeStep>(
+    db: &mut PgConnection,
+    (vault, code): (&Vault, &C),
+    key: &SecretString,
+    (s, checked): (Session, Result<bool, ChatError>),
+    (said, replay_page): (Option<&SecretString>, bool),
+    (chat, now): (ChatSettings, Timestamp),
+) -> Result<(Checked, Vec<PageReply>), ChatError> {
+    require_web(db, code).await?;
+    let accepted = checked?;
+    let current = session(db, key).await?;
+    if current.age_stopped {
+        return Ok((stopped_checked(&current, chat.settings)?, Vec::new()));
+    }
+    if !accepted {
+        return Ok((Checked::Wrong, Vec::new()));
+    }
+    // CON-013: vault reads refuse a transaction, so read the list again before relocking.
+    if opted_out(db, vault, s.contact.ok_or(IntakeError::Database)?, now).await? {
+        return Err(ChatError::OptedOut);
+    }
+    open_checked(db, (vault, code), key, s, (said, replay_page), (chat, now)).await
+}
+
+/// D-6036: only the still-current, verified challenge may open and replay the page.
+async fn open_checked<C: CodeStep>(
+    db: &mut PgConnection,
+    (vault, code): (&Vault, &C),
+    key: &SecretString,
+    s: Session,
+    (said, replay_page): (Option<&SecretString>, bool),
+    (chat, now): (ChatSettings, Timestamp),
+) -> Result<(Checked, Vec<PageReply>), ChatError> {
     let raw = capped(said);
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let s = match relock(&mut tx, key, s, (chat.settings, now)).await? {
@@ -1516,15 +1581,15 @@ fn stopped_checked(s: &Session, settings: Settings) -> Result<Checked, IntakeErr
     Ok(Checked::Stopped(template, body))
 }
 
-/// CON-025, SEC-014: the session when the typed code is right; otherwise the page's result
-/// (already verified, too many tries or wrong, a wrong try counted).
-async fn right_code<C: CodeStep>(
+/// CON-025, SEC-014, SEC-055: reserve the try before contacting Verify. Return only the
+/// matching session and normalized destination, or the page result if no check is due.
+async fn reserve_check<C: CodeStep>(
     db: &mut PgConnection,
     (vault, code): (&Vault, &C),
     key: &SecretString,
     (number, typed): (&SecretString, &str),
     (chat, now): (ChatSettings, Timestamp),
-) -> Result<Result<Session, Checked>, ChatError> {
+) -> Result<Result<(Session, SecretString), Checked>, ChatError> {
     let s = session(db, key).await?;
     if s.age_stopped {
         return Ok(Err(stopped_checked(&s, chat.settings)?));
@@ -1555,21 +1620,7 @@ async fn right_code<C: CodeStep>(
     if !reserve(db, &s, now).await? {
         return Ok(Err(refused(&session(db, key).await?)));
     }
-    let checked = code.check(&verify_to(&number), typed).await;
-    require_web(db, code).await?;
-    let accepted = checked?;
-    let current = session(db, key).await?;
-    if current.age_stopped {
-        return Ok(Err(stopped_checked(&current, chat.settings)?));
-    }
-    if !accepted {
-        return Ok(Err(Checked::Wrong));
-    }
-    // CON-013: vault reads refuse a transaction, so the list is read again here, after Verify.
-    if opted_out(db, vault, s.contact.ok_or(IntakeError::Database)?, now).await? {
-        return Err(ChatError::OptedOut);
-    }
-    Ok(Ok(s))
+    Ok(Ok((s, verify_to(&number))))
 }
 
 /// CON-025, L-0107: `number` read once ([`UsPhone`]) when its blind index is the session's

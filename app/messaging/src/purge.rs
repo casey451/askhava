@@ -20,7 +20,7 @@ use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::models::OutboxError;
 
@@ -199,14 +199,41 @@ async fn alert_if_last(
     if outcome.is_ok() || task.attempts < DELETE_ATTEMPTS {
         return outcome;
     }
-    let alert = NewAlert {
-        kind: DELETE_FAILED_ALERT,
-        severity: Severity::High,
-        subject: None,
-    };
     let mut conn = pool.acquire().await.map_err(|_| ALERT_FAILED)?;
-    raise_alert(&mut conn, &alert)
+    store_delete_alert(&mut conn, task.id).await?;
+    outcome
+}
+
+/// PRIV-027, D-2162: the mark and subjectless alert must both survive or neither does.
+async fn store_delete_alert(db: &mut PgConnection, id: i64) -> Result<(), HandlerError> {
+    let mut tx = db.begin().await.map_err(|_| ALERT_FAILED)?;
+    let claimed = askhava_core::api::claim_task_alert(&mut tx, id, DELETE_KIND)
         .await
         .map_err(|_| ALERT_FAILED)?;
-    outcome
+    if claimed {
+        let alert = NewAlert {
+            kind: DELETE_FAILED_ALERT,
+            severity: Severity::High,
+            subject: None,
+        };
+        raise_alert(&mut tx, &alert)
+            .await
+            .map_err(|_| ALERT_FAILED)?;
+    }
+    tx.commit().await.map_err(|_| ALERT_FAILED)
+}
+
+/// PRIV-027, OPS-004: recover a batch of failed body-delete alerts, independent of
+/// the provider retry limit. No SID is read and no provider operation is repeated.
+///
+/// # Errors
+/// A fixed [`HandlerError`] when the queue or alert store is unavailable.
+pub async fn recover_body_delete_alerts(db: &mut PgConnection) -> Result<(), HandlerError> {
+    let pending = askhava_core::api::pending_task_alerts(db, DELETE_KIND)
+        .await
+        .map_err(|_| ALERT_FAILED)?;
+    for (id, _) in pending {
+        store_delete_alert(db, id).await?;
+    }
+    Ok(())
 }

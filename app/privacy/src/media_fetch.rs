@@ -1,7 +1,7 @@
 //! Photos into storage from a picture text or the upload page, and the concept image (INT-044,
 //! INT-046, SEC-041, PRIV-014, PRIV-025; D-432, D-433, D-491, D-492).
 //!
-//! [`take_upload`] is the one way a homeowner photo is kept: [`clean`] checks the format and size,
+//! [`prepare_upload`] and [`take_upload`] share the same checks: [`clean`] checks the format and size,
 //! strips metadata and re-encodes on Ask Hava's own server (no outside AI); a file that will not
 //! decode, or whose shorter side is under the setting (default [`DEFAULT_MIN_SHORT_SIDE`]), is
 //! [`Taken::ReAsk`]; a HEIC file is [`Taken::Heic`] (the PRIV-025 reply); only then is it sealed
@@ -219,6 +219,19 @@ pub async fn prepare_picture_text<M: PictureTextMedia>(
             ..PreparedPicture::declined()
         }),
     }
+}
+
+/// INT-044, PRIV-014, PRIV-025: clean a portal upload without borrowing a connection.
+/// Use [`store_prepared_picture`] after the job and card have been checked again.
+///
+/// # Errors
+/// [`PhotoError::Busy`] when the cleaner cannot finish in time.
+pub async fn prepare_upload(upload: Vec<u8>, min_side: u32) -> Result<PreparedPicture, PhotoError> {
+    Ok(PreparedPicture {
+        photo: prepare_photo(upload, min_side).await?,
+        media: MediaState::NothingToDelete,
+        fetched: false,
+    })
 }
 
 /// INT-044, PRIV-014: attach only after the caller has revalidated the request under its lock.

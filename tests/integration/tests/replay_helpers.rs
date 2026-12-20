@@ -411,6 +411,15 @@ async fn a_lost_charge_is_rebuilt_once_and_the_rest_are_answered(pool: PgPool) {
     };
     let mut db = pool.acquire().await.expect("connection");
     let now = Timestamp::now();
+    // L-0634: the right identifiers alone cannot justify booking a different amount.
+    for amount in [7499, 7501] {
+        let conflict = ListedCharge { amount, ..of(1) };
+        let answer = rebuild_charge(&mut db, &conflict, now)
+            .await
+            .expect("amount");
+        assert_eq!(answer, Rebuilt::Unmatched(conflict.id));
+        assert_eq!(counts(&pool).await, (0, 0, 0));
+    }
     assert_eq!(
         rebuild_charge(&mut db, &of(1), now).await.expect("rebuild"),
         Rebuilt::Booked

@@ -118,6 +118,7 @@ pub use crate::order::{ask_last_question, ask_last_question_for_page, show_built
 pub use crate::order_dispatch::run_card_timer_next_at;
 pub use crate::order_dispatch::{PageCard, hold_911_for_page, show_card_step_for_page};
 pub use crate::order_dispatch::{TRADE_ASK_TEMPLATE, WHICH_FITS_TEMPLATE};
+pub use crate::photos::lock_photo_upload;
 pub use crate::photos::{
     LEAVE_OUT_LINE, MAX_PHOTO_ASKS, NO_PHOTO_LINE, PHOTO_ASK_TEMPLATE, PHOTO_CHECK_TEMPLATE,
     PHOTO_HEIC_TEMPLATE, PHOTO_OK, PHOTO_PENDING, PHOTO_REASK_TEMPLATE, PhotoPress, PhotoStep,
@@ -144,7 +145,7 @@ pub use crate::replies::{
 };
 pub use crate::replies::{Reply, receive_reply};
 pub use crate::request_wait::register_request_wait;
-pub use crate::resubscribe::{pause_on_repeat_cancel, restart_after_start};
+pub use crate::resubscribe::{StartResult, on_start, pause_on_repeat_cancel, restart_after_start};
 pub use crate::routing::{
     COUNT_MANY_TEMPLATE, COUNT_ONE_TEMPLATE, NOT_COVERED_KIND, NOT_COVERED_TEMPLATE,
     OUT_OF_AREA_TEMPLATE, Outcome, PEST_CONTROL, PEST_OFF_TEMPLATE, Request, Routing,
@@ -196,8 +197,9 @@ pub use crate::web_chat::ChatPost;
 pub use crate::web_chat::admit_chat;
 pub use crate::web_chat::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, ChatStep, Checked, CodeStep, MAX_CODE_TRIES,
-    chat_message, check_code, check_code_replay, request_source, screen as web_chat_screen,
-    send_code, send_code_pooled, start_chat, web_chat_consent_text, web_chat_order,
+    chat_message, check_code, check_code_replay, check_code_replay_pooled, request_source,
+    screen as web_chat_screen, send_code, send_code_pooled, start_chat, web_chat_consent_text,
+    web_chat_order,
 };
 pub use crate::web_chat::{
     ChatRaw, EXISTING_TEXT_TEMPLATE, chat_contact, chat_existing_text, chat_opt_out,

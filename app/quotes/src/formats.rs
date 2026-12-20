@@ -215,22 +215,26 @@ impl PriceProblem {
     }
 }
 
-/// A typed dollar amount in cents: digits with an optional `$`, commas and two decimals.
-fn dollars(text: &str) -> Option<u64> {
-    let t = text.trim().trim_start_matches('$').replace(',', "");
-    let (whole, part) = t.split_once('.').unwrap_or((&t, "00"));
-    let digits = |s: &str, max: usize| {
-        !s.is_empty() && s.len() <= max && s.bytes().all(|b| b.is_ascii_digit())
-    };
-    if !digits(whole, 8) || !digits(part, 2) || part.len() != 2 {
-        return None;
-    }
-    Some(whole.parse::<u64>().ok()? * 100 + part.parse::<u64>().ok()?)
+/// L-2946, A11Y-030: use the same dollar grammar as the largest-job limit.
+/// Keep the field that failed so the form can point at the original input.
+fn dollars(text: &str, problem: PriceProblem) -> Result<u64, PriceProblem> {
+    askhava_core::api::parse_dollar_cents(text).ok_or(problem)
+}
+
+/// PICK-053: check the low amount before the high amount, in form order.
+fn range(fields: &PriceFields) -> Result<Price, PriceProblem> {
+    Ok(Price::Range {
+        low: dollars(&fields.low, PriceProblem::Range(RangeEnd::Low))?,
+        high: dollars(&fields.high, PriceProblem::Range(RangeEnd::High))?,
+        on_site: fields.on_site,
+    })
 }
 
 /// PICK-053, REC-010, D-2333: the price `fields` give for a job in `format`, with the visit
 /// schedule of a per-visit price. A range job reads only low and high (no visit fee); "Other"
 /// makes the amount a monthly price with no schedule (D-1407).
+/// Commas may separate thousands in the whole amount, as in `$1,234.56`.
+/// A fraction requires a decimal point and exactly two digits.
 ///
 /// # Errors
 ///
@@ -239,15 +243,11 @@ pub fn parse_price(
     format: Format,
     fields: &PriceFields,
 ) -> Result<(Price, Option<VisitSchedule>), PriceProblem> {
-    let amount = || dollars(&fields.amount).ok_or(PriceProblem::Amount);
+    let amount = || dollars(&fields.amount, PriceProblem::Amount);
     let price = match format {
         Format::Firm => Price::Firm(amount()?),
         Format::DiagnosticVisit => Price::VisitFee(amount()?),
-        Format::Range => Price::Range {
-            low: dollars(&fields.low).ok_or(PriceProblem::Range(RangeEnd::Low))?,
-            high: dollars(&fields.high).ok_or(PriceProblem::Range(RangeEnd::High))?,
-            on_site: fields.on_site,
-        },
+        Format::Range => range(fields)?,
         Format::Tiers => Price::Tiers(tiers(fields)?),
         Format::Monthly => return monthly(fields, amount()?),
     };
@@ -261,7 +261,7 @@ fn monthly(
 ) -> Result<(Price, Option<VisitSchedule>), PriceProblem> {
     let setup = match fields.setup.trim() {
         "" => None,
-        s => Some(dollars(s).ok_or(PriceProblem::Setup)?),
+        s => Some(dollars(s, PriceProblem::Setup)?),
     };
     let periods = [
         Period::Week,
@@ -299,7 +299,7 @@ fn tiers(fields: &PriceFields) -> Result<Vec<(String, u64)>, PriceProblem> {
         match (name.trim(), price.trim()) {
             ("", "") => {}
             ("", _) => return Err(fault(PackagePart::Name)),
-            (n, p) => out.push((n.to_owned(), dollars(p).ok_or(fault(PackagePart::Price))?)),
+            (n, p) => out.push((n.to_owned(), dollars(p, fault(PackagePart::Price))?)),
         }
     }
     if out.is_empty() {

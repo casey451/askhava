@@ -88,6 +88,7 @@ use askhava_businesses::api::{
 };
 use askhava_calls::api::{CallsError, link_pin, link_reply, safety_switch};
 use askhava_core::api::{Clock, Environment, NewTask, enqueue as enqueue_task};
+use askhava_intake::api::StartResult;
 use askhava_intake::api::rules::{
     Check, Inbound, Settings as IntakeSettings, check, safety_call_trigger, wanted_language,
 };
@@ -95,9 +96,8 @@ use askhava_intake::api::{
     Admission, Handled, IntakeError, LimitError, MAX_PICTURES, RawReply, Reply, SafetyCallAsk,
     SharedAi, TextIn, admit_new_request, answer_opted_out_pick, business_help,
     count_emergency_request, enqueue_safety_call, handing_off, hides_as_address, list_ask,
-    name_address_open, note_help, note_picture_text, on_opt_out, open_request_jobs,
-    pause_on_repeat_cancel, queue_picture_text, receive_raw_reply, restart_after_start,
-    run_ai_turn,
+    name_address_open, note_help, note_picture_text, on_opt_out, on_start, open_request_jobs,
+    pause_on_repeat_cancel, queue_picture_text, receive_raw_reply, run_ai_turn,
 };
 use askhava_messaging::api::{
     APP_OPT_OUT_WORDS, Detected, EmergencyFacts, FollowUp, HelpSettings, InboundText, InboxError,
@@ -402,7 +402,7 @@ async fn text(
     hook: &VerifiedWebhook,
     now: Timestamp,
 ) -> Step<After> {
-    let inbox_id = receive_inbound(db, hook, now)
+    let inbox_id = receive_locked(h, db, hook, now)
         .await
         .map_err(inbox_halt)?
         .ok_or(Halt::Ends("repeat"))?;
@@ -795,9 +795,9 @@ async fn intake_steps(
         received_at: now,
     };
     if resubscribed || msg.provider == ProviderKeyword::Start {
-        let restarted = restart_after_start(db, h.id_secret, &reply, h.intake).await;
-        if restarted.map_err(intake_halt)?.is_some() {
-            return Err(Halt::Ends("restarted"));
+        let start = on_start(db, h.id_secret, &reply, h.intake).await;
+        if start.map_err(intake_halt)? != StartResult::NoRequest {
+            return Err(Halt::Ends("start_handled"));
         }
     }
     let open = open_request_jobs(db, msg.contact)
@@ -1430,4 +1430,18 @@ async fn turn_settings(h: &Webhooks) -> Result<IntakeSettings, Halt> {
         safety_call_on: safety.is_on(),
         spanish_conversations_on: spanish.is_on(),
     })
+}
+
+/// TXT-012, L-0142: take the retry admission lock before recording the inbox
+/// row and retain it until the entire webhook transaction commits.
+async fn receive_locked(
+    h: &Webhooks,
+    db: &mut PgConnection,
+    hook: &VerifiedWebhook,
+    now: Timestamp,
+) -> Result<Option<Uuid>, InboxError> {
+    if let Some(from) = field(hook, "From") {
+        askhava_messaging::api::lock_inbound_sender(db, &h.vault, from).await?;
+    }
+    receive_inbound(db, hook, now).await
 }

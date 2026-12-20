@@ -11,6 +11,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/ids.rs`: Derived IDs and link tokens.
 - `src/lib.rs`: The shared kernel.
 - `src/logging.rs`: Logging that cannot show personal data.
+- `src/money.rs`: Parse typed dollar amounts for quote prices and job limits.
 - `src/queue_health.rs`: The worker's health as the task queue shows it, for `/healthz`.
 - `src/rate_limit.rs`: Rate-limit counters and the client IP they are keyed on.
 - `src/settings.rs`: Validated settings, parsed once at startup from `ASKHAVA_*` pairs.

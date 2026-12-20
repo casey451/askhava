@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.choice AS \"choice!\" FROM intake.intake_answer o\n           WHERE o.conversation_id = $1 AND o.question_id = $2 AND o.choice IS NOT NULL\n             AND o.answered_at < $3\n             AND ($5 OR EXISTS (SELECT 1 FROM intake.intake_answer h WHERE h.conversation_id = $1\n               AND h.question_id = $4 AND h.inbox_id = $6 AND h.answered_at > o.answered_at))\n             AND NOT EXISTS (SELECT 1 FROM intake.intake_answer h WHERE h.conversation_id = $1\n               AND h.answered_at > o.answered_at\n               AND (starts_with(h.question_id, 'page_turn.')\n                 OR (h.question_id = $4 AND ($5 OR h.inbox_id IS DISTINCT FROM $6))))\n           ORDER BY o.answered_at DESC, o.id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "choice!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "intake.intake_answer",
+            "name": "choice"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Bool",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "524234a3508bbbe22bc67654a546b209c8575308854a2aa55164d439afceac97"
+}

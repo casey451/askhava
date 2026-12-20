@@ -34,7 +34,8 @@ pub use crate::action_links::confirm_link_session;
 pub use crate::action_links::{
     ACTION_ROUTE, ActionGrant, ActionKind, ActionLinkError, ActionTarget, EmailReply,
     OPEN_IN_BROWSER_LINE, TEXT_CONFIRM_SESSION_LIFE, UseBy, email_reply, fresh_code_needed,
-    mint_action_link, mint_text_confirm_link, open_action_link, session_may, use_action_link,
+    mint_action_link, mint_text_confirm_link, open_action_link, quote_link_target, session_may,
+    use_action_link,
 };
 pub use crate::action_links::{action_done_page, used_action_link};
 pub use crate::address_changes::{
@@ -69,11 +70,11 @@ pub use crate::business_auth::{
     CodeFuture, CodeTo, DEVICE_COOKIE, DEVICE_LIFE, DeviceCodes, JOB_PAGE_PREFIX, LINK_LIFE,
     LINKS_PER_LIFE, NOTICE_SEGMENT, Need, NoticeQuery, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn,
     SignInAddress, SignInMail, business_principal, run_member_removed, send_sign_in_link,
-    signin_form, signin_open, signin_page, signin_post, signin_request,
+    send_sign_in_link_pooled, signin_form, signin_open, signin_page, signin_post, signin_request,
 };
 pub use crate::business_left::{
-    CardDetach, LEAVE_ROUTE, LeaveError, LeaveScreen, Left, PAUSE_REASON_ROUTE, leave, leave_page,
-    pause_reason,
+    CardDetach, DETACH_KIND, LEAVE_ROUTE, LeaveError, LeaveScreen, Left, PAUSE_REASON_ROUTE, leave,
+    leave_page, pause_reason, run_card_detach,
 };
 pub use crate::business_portal::{
     BILLING_ROUTE, BUSINESS_HOME_ROUTE, BillingChangeError, COMPLAINT_REPLY_ROUTE,
@@ -117,7 +118,7 @@ pub use crate::confirm_pay::send_link_code;
 pub use crate::confirm_pay::{Answer, SAVE_CODE_LABEL};
 pub use crate::confirm_pay::{
     ApprovalSecret, CARD_OFF_LINE, CONFIRM_ROUTE, ConfirmRoute, ConfirmSettings, FEE_TERMS_LINE,
-    SecretAnswer, confirm_routes,
+    SecretAnswer, confirm_routes, confirm_routes_for_env,
 };
 pub use crate::confirm_pay::{
     CodeCheck, CodeSent, CodeStep, ConfirmCodes, ConfirmFacts, FEE_FREE_LINE, NoFee, PORTAL_LINK,

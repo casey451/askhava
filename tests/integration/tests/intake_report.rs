@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use askhava_catalog::api::{load_embedded, question_bank};
 use askhava_core::api::{DEFAULT_GOLDEN_TARGET_PERCENT, Settings};
 use askhava_integration::set_app_role;
-use askhava_jobs::api::report_facts;
+use askhava_jobs::api::{record_question_set, report_facts};
 use askhava_payments::api::CSV_HEADER;
 use askhava_portals::api::{
     ExpenseAnswer, ExpenseForm, OWNER_MONEY_ROUTE, intake_report_page, money_view_csv_file,
@@ -125,6 +125,17 @@ async fn plant(db: &mut PgConnection) -> Planted {
         "2026-11-20T10:00:00Z",
     )
     .await;
+    let bank = question_bank().expect("bank");
+    for (category, jobs) in [
+        ("plumbing_repair", [silent, withdrawn]),
+        ("hvac_repair", [ticked, visit]),
+    ] {
+        for job in jobs {
+            record_question_set(db, job, category, bank.sets[category].version)
+                .await
+                .expect("intake set");
+        }
+    }
     Planted {
         no_quote: vec![silent, withdrawn],
         more_info: vec![ticked, visit],
@@ -205,6 +216,54 @@ async fn td_ops_16_the_page_groups_by_category_and_question_set(pool: PgPool) {
     assert!(html.contains("checked yet. The goal is 90%."), "{html}");
 }
 
+/// OPS-040, L-0381: both metrics belong to the selected set even after a new
+/// bank is loaded. Old jobs without a selection remain a separate, unknown group.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn historical_sets_keep_their_own_counts(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    load_embedded(&mut db).await.expect("catalog");
+    let at = "2026-11-05T17:00:00Z";
+    let category = "plumbing_repair";
+    let mut jobs = Vec::new();
+    for (version, kind) in [(Some(17), "leak"), (Some(18), "drain"), (None, "other")] {
+        for more in [false, true] {
+            let id = job(&mut db, category, ("leak,drain,other", kind), at).await;
+            if more {
+                quote(&mut db, id, "firm", "true", "false").await;
+            }
+            if let Some(v) = version {
+                record_question_set(&mut db, id, category, v)
+                    .await
+                    .expect("first selection");
+                jobs.push(id);
+            }
+        }
+    }
+    set_app_role(&mut db).await.expect("app");
+    let before = intake_report_page(&mut db, november(), 90, now())
+        .await
+        .expect("page");
+    for (label, kind) in [
+        ("Version 17", "leak"),
+        ("Version 18", "drain"),
+        ("Unknown", "other"),
+    ] {
+        let row = format!(
+            r#"<tr><th scope="row">Plumbing repair</th><td>{label}</td><td>{kind}</td><td>1</td><td>1</td></tr>"#
+        );
+        assert!(before.contains(&row), "{before}");
+    }
+    for id in jobs {
+        record_question_set(&mut db, id, category, 19)
+            .await
+            .expect("replay with a later bank");
+    }
+    let after = intake_report_page(&mut db, november(), 90, now())
+        .await
+        .expect("page");
+    assert_eq!(after, before);
+}
+
 /// TD-OPS-16, D-493: the latest stored run's share is shown against the target, not an older one.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_ops_16_the_latest_golden_share_is_shown_against_the_target(pool: PgPool) {
@@ -265,6 +324,7 @@ fn the_golden_target_is_a_typed_setting() {
 
 fn form(amount: &str) -> ExpenseForm {
     ExpenseForm {
+        submission_id: Uuid::new_v4().to_string(),
         spent_on: "2026-11-04".to_owned(),
         vendor: "Fake Hosting Co".to_owned(),
         amount: amount.to_owned(),
@@ -283,9 +343,15 @@ async fn expenses(pool: &PgPool) -> i64 {
 /// FEE-046, FEE-028: a good entry is stored and shown with the four lines; no ledger row.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn fee_046_the_expense_post_stores_and_the_page_shows_it(pool: PgPool) {
-    let answer = post_expense(&pool, &form("$1,234.5"), (860, "fake-csrf"), now())
-        .await
-        .expect("post");
+    let answer = post_expense(
+        &pool,
+        Uuid::from_u128(988),
+        &form("$1,234.5"),
+        (860, "fake-csrf"),
+        now(),
+    )
+    .await
+    .expect("post");
     assert_eq!(
         answer,
         ExpenseAnswer::Added(format!("{OWNER_MONEY_ROUTE}?month=2026-11"))
@@ -319,10 +385,15 @@ async fn fee_046_the_expense_post_stores_and_the_page_shows_it(pool: PgPool) {
 /// FEE-046: a bad amount or a future date stores nothing and shows the field's error, values kept.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn fee_046_a_bad_entry_is_refused_with_its_error(pool: PgPool) {
-    let ExpenseAnswer::Refused(html) = post_expense(&pool, &form("12.345"), (860, "t"), now())
-        .await
-        .expect("post")
-    else {
+    let ExpenseAnswer::Refused(html) = post_expense(
+        &pool,
+        Uuid::from_u128(988),
+        &form("12.345"),
+        (860, "t"),
+        now(),
+    )
+    .await
+    .expect("post") else {
         panic!("a bad amount was stored");
     };
     assert!(
@@ -332,9 +403,48 @@ async fn fee_046_a_bad_entry_is_refused_with_its_error(pool: PgPool) {
     assert!(html.contains("value=\"Fake Hosting Co\""), "{html}");
     let mut late = form("10");
     late.spent_on = "2026-11-21".to_owned();
-    let answer = post_expense(&pool, &late, (860, "t"), now())
+    let answer = post_expense(&pool, Uuid::from_u128(988), &late, (860, "t"), now())
         .await
         .expect("post");
     assert!(matches!(answer, ExpenseAnswer::Refused(ref h) if h.contains("href=\"#spent_on\"")));
     assert_eq!(expenses(&pool).await, 0);
+}
+
+/// FEE-046, L-0398: malformed dollar and thousands separators stay visible
+/// for correction. None may become an expense at a different amount.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn fee_046_rejects_malformed_grouping_before_storing_an_expense(pool: PgPool) {
+    for amount in ["1,2", "$$40", "$1,,200", "40,", "1.2,3", "1234,00"] {
+        let answer = post_expense(
+            &pool,
+            Uuid::from_u128(988),
+            &form(amount),
+            (860, "t"),
+            now(),
+        )
+        .await
+        .expect("post");
+        let ExpenseAnswer::Refused(html) = answer else {
+            panic!("accepted malformed amount {amount}");
+        };
+        assert!(html.contains("href=\"#amount\""));
+        assert!(html.contains(&format!("value=\"{amount}\"")));
+    }
+    assert_eq!(expenses(&pool).await, 0);
+    let fixed = post_expense(
+        &pool,
+        Uuid::from_u128(988),
+        &form("$1,000,000.00"),
+        (860, "t"),
+        now(),
+    )
+    .await
+    .expect("corrected post");
+    assert!(matches!(fixed, ExpenseAnswer::Added(_)));
+    assert_eq!(expenses(&pool).await, 1);
+    let amount: i64 = sqlx::query_scalar("SELECT amount_cents FROM payments.expense")
+        .fetch_one(&pool)
+        .await
+        .expect("stored cents");
+    assert_eq!(amount, 100_000_000);
 }

@@ -62,7 +62,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
 
 /// The largest sign-in form body read (an address or a code and the CSRF token).
 const FORM_LIMIT: usize = 16 * 1024;
@@ -292,6 +292,27 @@ impl<E: askhava_adapters::api::EmailAdapter + Send + Sync + 'static> SignInMail
         let now = self.clock.now();
         let sent = sender.send(db, (to.mailbox, &address), link, now).await;
         sent.map(|_| ()).map_err(|_| PortalsError::Database)
+    }
+
+    async fn send_link_pooled(
+        &self,
+        pool: &PgPool,
+        mut db: PoolConnection<Postgres>,
+        to: SignInAddress,
+        link: &SecretString,
+    ) -> Result<(), PortalsError> {
+        let (Some(vault), Some(sender)) = (&self.vault, &self.sender) else {
+            return Ok(());
+        };
+        let purpose = BusinessPurpose::SignInLink;
+        let address = read_business_mailbox(&mut db, vault, purpose, to.mailbox)
+            .await
+            .map_err(|_| PortalsError::Database)?;
+        sender
+            .send_pooled((pool, db), (to.mailbox, &address), link, self.clock.now())
+            .await
+            .map(|_| ())
+            .map_err(|_| PortalsError::Database)
     }
 }
 

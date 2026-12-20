@@ -575,3 +575,23 @@ async fn td_pick_60_b_lapse_text_lists_a_as_two_and_never_b(mut db: Db) {
     assert!(!body.contains(&format!("{}: $190", NAMES[1])), "{body}");
     assert!(!body.contains(&format!("1. {}", NAMES[0])), "{body}");
 }
+
+/// L-2912, PICK-008: a withdrawn quote keeps its reserved number but no
+/// accepted summary. A later confirmation must still use the next number.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn accepted_summary_skips_a_withdrawn_quote_without_reusing_its_number(mut db: Db) {
+    use askhava_quotes::api::accepted_quote;
+
+    let (job, earlier, first) = a_then_b(&mut db).await;
+    let confirmed = confirm_quote_at(&mut db, (job, earlier), at("03T09:10:00")).await;
+    assert!(confirmed.is_ok_and(|g| g.applied().is_some()));
+    let withdrawn = withdraw_quote(&mut db, (job, first), at("03T09:15:00")).await;
+    assert_eq!(withdrawn, Ok(Withdrawal::Withdrawn));
+    assert_eq!(accepted_quote(&mut db, (job, first)).await, Ok(None));
+    let quote = accepted_quote(&mut db, (job, earlier))
+        .await
+        .expect("read")
+        .expect("confirmed");
+    assert_eq!(quote.number, 2);
+    assert_eq!(quote.original, "Sample wording A");
+}

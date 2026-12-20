@@ -66,8 +66,8 @@ use askhava_adapters::api::{
     AdapterError, CardFacts, CardRead, Charge, CodeChannel, ConfirmedIntent, IdempotencyKey,
     PaymentIntent, PaymentsAdapter, SetUpIntent, VerifyAdapter,
 };
-use askhava_businesses::api::{ConfirmTerms, confirm_assent_line, members, record_confirm_terms};
-use askhava_core::api::Clock;
+use askhava_businesses::api::{ConfirmTerms, members, record_confirm_terms};
+use askhava_core::api::{Clock, Environment};
 use askhava_intake::api::{Admission, job_homeowner, jobs_of_contact, paused_by_homeowner};
 use askhava_jobs::api::job_number;
 use askhava_messaging::api::{NoticeKind, notice_log, record_first_open};
@@ -171,7 +171,7 @@ struct ConfirmView<'a> {
     paid: bool,
     authorization: &'static str,
     refund: &'static str,
-    terms_version: i32,
+    terms: PageTerms,
     press: Uuid,
     csrf: &'a str,
     stripe_key: &'a str,
@@ -243,13 +243,13 @@ pub fn confirm_page_with_tier(
     code: Option<CodeStep>,
     package: Option<&ChosenTier>,
 ) -> Result<String, askama::Error> {
-    render_page(facts, (code, package), None, &[])
+    render_page((facts, facts.into()), (code, package), None, &[])
 }
 
 /// The page, with `card_off` (the served route's [`CARD_OFF_LINE`] or [`FEE_TERMS_LINE`], D-3813)
 /// shown in place of the card section and both scripts dropped.
 fn render_page(
-    facts: &ConfirmFacts,
+    (facts, terms): (&ConfirmFacts, PageTerms),
     (code, package): (Option<CodeStep>, Option<&ChosenTier>),
     card_off: Option<&'static str>,
     answers: &[(String, String)],
@@ -277,7 +277,7 @@ fn render_page(
         paid,
         authorization: AUTHORIZATION_TEXT,
         refund: REFUND_LINE,
-        terms_version: facts.terms_version,
+        terms,
         press: facts.press,
         csrf: &facts.csrf,
         stripe_key: &facts.stripe_key,
@@ -1043,10 +1043,9 @@ impl<S: IntentStripe + Sync> IntentStripe for Catching<'_, S> {
         amount_cents: u32,
         pick_id: &str,
     ) -> Result<String, AdapterError> {
-        let made = self
-            .stripe
-            .create_intent(key, customer, amount_cents, pick_id);
-        made.await
+        self.stripe
+            .create_intent(key, customer, amount_cents, pick_id)
+            .await
     }
 
     async fn confirm_intent(
@@ -1078,8 +1077,7 @@ impl<S: IntentStripe + Sync> IntentStripe for Catching<'_, S> {
     }
 }
 
-/// The served route's parts: the Stripe webhook's hooks (pool, Stripe client, release sink,
-/// clock; D-3744's pattern) and the optional settings part (D-3813).
+/// The Confirm route uses Stripe webhook hooks and optional settings (D-3744, D-3813).
 pub struct ConfirmRoute<S, R> {
     /// The Stripe webhook's state.
     pub hooks: Arc<StripeWebhook<S, R>>,
@@ -1093,6 +1091,7 @@ struct Served<S, R> {
     route: Arc<ConfirmRoute<S, R>>,
     security: WebSecurity,
     codes: Option<PressCodes>,
+    terms: Option<ConfirmTerms<'static, &'static str>>,
 }
 
 impl<S, R> Clone for Served<S, R> {
@@ -1101,6 +1100,7 @@ impl<S, R> Clone for Served<S, R> {
             route: Arc::clone(&self.route),
             security: self.security.clone(),
             codes: self.codes.clone(),
+            terms: self.terms,
         }
     }
 }
@@ -1125,17 +1125,17 @@ where
 
 /// SEC-027, SEC-014, D-5313: [`confirm_routes`] with the shared-inbox `codes`, and
 /// `POST` [`CONFIRM_SEND_ROUTE`] behind the same layers.
-pub fn confirm_routes_with<S, R>(route: ConfirmRoute<S, R>, codes: Option<PressCodes>) -> Router
+pub fn confirm_routes_for_env<S, R>(
+    (route, codes): (ConfirmRoute<S, R>, Option<PressCodes>),
+    environment: Environment,
+) -> Router
 where
     S: IntentStripe + Send + Sync + 'static,
     R: ReleaseSink,
 {
     let security = WebSecurity::new(route.hooks.pool.clone(), Arc::clone(&route.hooks.clock));
-    let state = Served {
-        route: Arc::new(route),
-        security: security.clone(),
-        codes,
-    };
+    let terms = ConfirmTerms::served(environment, route.hooks.mode);
+    let state = Served::new(route, security.clone(), codes, terms);
     Router::new()
         .route(CONFIRM_ROUTE, get(load::<S, R>).post(press::<S, R>))
         .route(CONFIRM_SEND_ROUTE, post(send_code::<S, R>))
@@ -1336,7 +1336,7 @@ where
     let answer = if wants_json(&headers) {
         state_json(&route.hooks.pool, &mine, now).await
     } else {
-        page(route, &mine, &jar, now, Visit::OPENING).await
+        page(&served, &mine, &jar, now, Visit::OPENING).await
     };
     let mut response = answer.unwrap_or_else(|()| failed());
     response
@@ -1378,7 +1378,7 @@ impl Visit {
 /// the pick notice's first opening; a paused one gets the refusal; one that moved on shows the
 /// attempt's state; the code step shows whenever [`confirm_code_needed`] says a code is owed.
 async fn page<S, R>(
-    route: &ConfirmRoute<S, R>,
+    served: &Served<S, R>,
     mine: &Mine,
     jar: &CookieJar,
     now: Timestamp,
@@ -1388,8 +1388,8 @@ where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
 {
-    let pool = &route.hooks.pool;
-    let mut tx = pool.begin().await.map_err(|_| ())?;
+    let (route, terms) = (&served.route, served.terms.ok_or(())?);
+    let mut tx = route.hooks.pool.begin().await.map_err(|_| ())?;
     let at = waiting(&mut tx, mine).await?;
     let (shown, paused) = match at {
         Some((job, false)) => {
@@ -1408,7 +1408,7 @@ where
             ((Some(reply.message), None), false)
         }
     };
-    let mut db = pool.acquire().await.map_err(|_| ())?;
+    let mut db = route.hooks.pool.acquire().await.map_err(|_| ())?;
     let number = job_number(&mut db, mine.fee.job).await.map_err(|_| ())?;
     let owed = confirm_code_needed(&mut db, mine.who.member(), true).await;
     let code = owed.map_err(|_| ())?.then_some(CodeStep {
@@ -1417,7 +1417,7 @@ where
     });
     let key = route.settings.as_ref().map(|s| s.publishable_key.clone());
     let csrf = csrf_token(jar).ok_or(())?;
-    let csrf_key = (csrf, key.unwrap_or_default());
+    let csrf_key = (csrf, key.unwrap_or_default(), PageTerms::from(terms));
     let answers = bank_answer_pairs(&mut db, mine.fee.job)
         .await
         .map_err(|_| ())?;
@@ -1464,7 +1464,7 @@ fn served_page(
     mine: &Mine,
     (job_number, paused, code): (i64, bool, Option<CodeStep>),
     (card_off, waived): Shown,
-    (csrf, stripe_key): (String, String),
+    (csrf, stripe_key, terms): (String, String, PageTerms),
     answers: &[(String, String)],
 ) -> Result<Response, ()> {
     let facts = ConfirmFacts {
@@ -1478,7 +1478,7 @@ fn served_page(
         csrf,
         stripe_key,
     };
-    let html = render_page(&facts, (code, None), card_off, answers).map_err(|_| ())?;
+    let html = render_page((&facts, terms), (code, None), card_off, answers).map_err(|_| ())?;
     Ok((StripeConfirmCsp, Html(html)).into_response())
 }
 
@@ -1599,6 +1599,8 @@ struct PressForm {
     code: String,
     #[serde(default)]
     save_card: String,
+    #[serde(default)]
+    terms_hash: String,
 }
 
 /// "Text me a code"'s one field (SEC-042); an unknown field is a 422 (SEC-010).
@@ -1619,6 +1621,7 @@ impl CsrfField for CodeForm {
 /// stored), whether the save box was ticked (FEE-014, FEE-015) and the time.
 #[derive(Clone, Copy)]
 struct Attempt<'a> {
+    terms: ConfirmTerms<'static, &'static str>,
     id: Uuid,
     card: &'a str,
     save: bool,
@@ -1660,6 +1663,9 @@ where
     let Some(settings) = &route.settings else {
         return Json(said("try_later", CARD_OFF_REPLY, None)).into_response();
     };
+    let Some(terms) = served.terms.filter(|t| t.digest() == form.terms_hash) else {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+    };
     let code_passed = match code_gate(&served, &mine, (site, &form.code)).await {
         Ok(Ok(passed)) => passed,
         Ok(Err(reply)) => return Json(reply).into_response(),
@@ -1672,6 +1678,7 @@ where
         Err(()) => return failed(),
     };
     let attempt = Attempt {
+        terms,
         id,
         card,
         save: form.save_card == "yes",
@@ -1772,15 +1779,15 @@ where
         Ok(mine) => mine,
         Err(answer) => return *answer,
     };
+    if served.terms.is_none() {
+        return failed();
+    }
     let Ok(sent) = code_sent(&served, &mine, site.client, route.hooks.clock.real_now()).await
     else {
         return failed();
     };
-    let visit = Visit {
-        opening: false,
-        sent,
-    };
-    let page = page(route, &mine, &jar, now, visit).await;
+    let visit = Visit::after_code(sent);
+    let page = page(&served, &mine, &jar, now, visit).await;
     page.unwrap_or_else(|()| failed())
 }
 
@@ -1854,15 +1861,8 @@ where
         Ok(tx) => tx,
         Err(outcome) => return Ok(press_reply(&outcome, Uuid::new_v4(), None)),
     };
-    let version = mine.fee.terms_version;
-    let line = confirm_assent_line(version);
-    let terms = ConfirmTerms {
-        version,
-        published_text: &line,
-        language: "en",
-    };
     let people = (mine.fee.business.0, mine.who.member());
-    let stored = record_confirm_terms(&mut tx, people, mine.pick, terms, now).await;
+    let stored = record_confirm_terms(&mut tx, people, mine.pick, attempt.terms, now).await;
     stored.map_err(|_| ())?;
     decide_and_pay(route, settings, mine, tx, attempt).await
 }
@@ -2348,6 +2348,66 @@ pub async fn bank_answer_pairs(
             ))
         })
         .collect())
+}
+
+/// SEC-027: standalone development router. The server supplies its environment
+/// explicitly through [`confirm_routes_for_env`]. Only stand-ins may render a draft.
+pub fn confirm_routes_with<S, R>(route: ConfirmRoute<S, R>, codes: Option<PressCodes>) -> Router
+where
+    S: IntentStripe + Send + Sync + 'static,
+    R: ReleaseSink,
+{
+    confirm_routes_for_env((route, codes), Environment::Dev)
+}
+
+impl<S, R> Served<S, R> {
+    fn new(
+        route: ConfirmRoute<S, R>,
+        security: WebSecurity,
+        codes: Option<PressCodes>,
+        terms: Option<ConfirmTerms<'static, &'static str>>,
+    ) -> Self {
+        Self {
+            route: Arc::new(route),
+            security,
+            codes,
+            terms,
+        }
+    }
+}
+
+impl Visit {
+    fn after_code(sent: Option<&'static str>) -> Self {
+        Self {
+            opening: false,
+            sent,
+        }
+    }
+}
+
+/// TERMS-033: the real route supplies the linked document. Standalone page previews
+/// retain their caller's numeric version and have no submit-ready document digest.
+struct PageTerms {
+    version: String,
+    digest: String,
+}
+
+impl From<&ConfirmFacts> for PageTerms {
+    fn from(facts: &ConfirmFacts) -> Self {
+        Self {
+            version: facts.terms_version.to_string(),
+            digest: String::new(),
+        }
+    }
+}
+
+impl From<ConfirmTerms<'static, &'static str>> for PageTerms {
+    fn from(terms: ConfirmTerms<'static, &'static str>) -> Self {
+        Self {
+            version: terms.version.to_owned(),
+            digest: terms.digest(),
+        }
+    }
 }
 
 #[cfg(test)]

@@ -2,7 +2,7 @@
 //! LIC-008, LIC-010, LIC-039, CARD-015, D-230, D-942).
 //!
 //! [`DAILY_LISTS_KIND`] is one task chain per list ([`DailyList`]), seeded by
-//! [`schedule_daily_lists`] only when the list has no task due or running. Each run fetches its
+//! [`schedule_daily_lists`] only when the list has no task due or running. A new run fetches its
 //! list through `LicenseSource` and records it with `import_roc_list` or `import_city_list` dated
 //! the list day (the Arizona day of the latest run hour at or before the run, so a list fetched
 //! between midnight and the run hour is the previous day's), so a second run for the same list day
@@ -16,10 +16,12 @@
 //! for that batch within `sweep_budget`, so a slow agency site or a handler timeout can never lose
 //! the chain, an alert or the cursor, and a retried run repeats no lookups (D-3416). The pairs come
 //! from the caller's [`ActiveLicenses`] (`businesses`, wired by `server`). A good list ends the
-//! failure and queues the next run hour. A recorded ROC list also runs the daily check of every
+//! failure and queues the next run hour before any active checks. The ROC run checks every
 //! active ROC business (`check_once`, T654, D-4310), a page of `batch` at a time until
 //! `sweep_budget` is spent; the rest go on in a run at the next `retry_every` slot, whose payload
-//! carries the cursor and the list day it belongs to. Every slot lies on one grid anchored at the run hour and
+//! carries the cursor and its list day. An individual failure gets its own [`ACTIVE_CHECK_KIND`]
+//! task (L-1988). A continuation uses that day's stored ROC import
+//! without fetching it again. Every slot lies on one grid anchored at the run hour and
 //! its dedupe key names the list and the instant, so a retried run lands on its own slot
 //! (JOB-006, R11, D-3412).
 //!
@@ -45,10 +47,14 @@ use crate::handlers::{
 };
 use crate::imports::ImportError;
 use crate::own_record::bound_roc_number;
-use crate::service::{ImportSummary, check_once, import_city_list, import_roc_list};
+use crate::service::{
+    ImportSummary, check_once, import_city_list, import_roc_list, stored_summary,
+};
 
 /// The `core.task` kind of one list's daily run (LIC-007, LIC-039).
 pub const DAILY_LISTS_KIND: &str = "licensing.daily_lists";
+/// LIC-007, L-1988: recover one active business check independently of the list schedule.
+pub const ACTIVE_CHECK_KIND: &str = "licensing.retry_active_check";
 /// The Arizona hour the daily run is due, 0 to 23 (default 6, before `businesses`' 7 a.m. re-apply).
 pub const LIST_HOUR_KEY: &str = "ASKHAVA_LICENSE_LIST_HOUR";
 /// Minutes between runs while a list fails, 5 to 720 (default 60, LIC-039).
@@ -183,24 +189,22 @@ pub struct ListRun {
     pub next_run: Timestamp,
 }
 
-/// The state the task's payload carries (D-3106): times, a date and a business ID, nothing else.
+/// D-3106, L-1981: only times, a date and business IDs travel with the task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ListState {
     list: DailyList,
     failing_since: Option<Timestamp>,
     last_run: Option<Timestamp>,
     after: Option<Uuid>,
+    wrap_at: Option<Uuid>,
     swept_on: Option<Date>,
 }
 
 impl ListState {
-    const fn fresh(list: DailyList, last_run: Option<Timestamp>) -> Self {
-        Self {
-            list,
-            failing_since: None,
-            last_run,
-            after: None,
-            swept_on: None,
+    fn sweep_end(self, today: Date) -> Option<Uuid> {
+        match self.last_run.map(arizona_day) {
+            Some(day) if day == today => self.wrap_at,
+            _ => self.after,
         }
     }
 
@@ -211,6 +215,7 @@ impl ListState {
             failing_since: text("failing_since").and_then(|t| t.parse().ok()),
             last_run: text("last_run").and_then(|t| t.parse().ok()),
             after: text("after").and_then(|t| Uuid::parse_str(t).ok()),
+            wrap_at: text("wrap_at").and_then(|t| Uuid::parse_str(t).ok()),
             swept_on: text("swept_on").and_then(|t| t.parse().ok()),
         })
     }
@@ -221,6 +226,7 @@ impl ListState {
             "failing_since": self.failing_since.map(|t| t.to_string()),
             "last_run": self.last_run.map(|t| t.to_string()),
             "after": self.after.map(|id| id.to_string()),
+            "wrap_at": self.wrap_at.map(|id| id.to_string()),
             "swept_on": self.swept_on.map(|d| d.to_string()),
         })
     }
@@ -439,18 +445,17 @@ async fn plan_sweep<A: ActiveLicenses + Sync>(
         return Ok((state, Vec::new()));
     }
     let cap = batch_cap(settings);
-    let batch = active.active_after(conn, state.after, cap).await;
-    let batch = batch.map_err(|_| FAILED)?;
-    let done = batch.len() < usize::try_from(cap).unwrap_or(usize::MAX);
-    let after = if done {
-        None
-    } else {
-        batch.last().map(|(id, _)| *id)
-    };
-    let swept_on = if done { Some(today) } else { state.swept_on };
+    // The failure cursor follows Arizona midnight, even before the daily import hour.
+    let end = state.sweep_end(today);
+    let batch = sweep_page(conn, active, state.after, end, cap).await?;
+    let last = batch.last().map(|(id, _)| *id);
+    let full = batch.len() == usize::try_from(cap).unwrap_or(usize::MAX);
+    // A rotated pass finishes on the boundary even when the last page is full.
+    let done = !full || last == end;
     let next = ListState {
-        after,
-        swept_on,
+        after: if done { None } else { last },
+        wrap_at: if done { None } else { end },
+        swept_on: if done { Some(today) } else { state.swept_on },
         ..state
     };
     Ok((next, batch))
@@ -488,10 +493,39 @@ fn check_cursor(state: ListState, day: Date) -> (Option<Uuid>, ListState) {
     }
     let lookups = ListState {
         after: None,
+        wrap_at: None,
         swept_on: None,
         ..state
     };
     (state.after.filter(|_| state.swept_on == Some(day)), lookups)
+}
+
+/// LIC-007, L-1988: serialize the check and its date guard with retries (L-2800).
+/// A failed statement rolls back before the caller queues the individual retry.
+async fn check_one(
+    conn: &mut PgConnection,
+    id: Uuid,
+    number: &str,
+    now: Timestamp,
+) -> Result<(), ImportError> {
+    let mut tx = conn.begin().await.map_err(|_| ImportError::Database)?;
+    lock_checks(&mut tx, id).await?;
+    check_once(&mut tx, id, number, now).await?;
+    tx.commit().await.map_err(|_| ImportError::Database)
+}
+
+/// One task per business and list day. The worker retries and escalates dead letters under
+/// JOB-006 and OPS-004. Only the business ID travels, never its license number.
+async fn retry_check(
+    conn: &mut PgConnection,
+    id: Uuid,
+    day: Date,
+    now: Timestamp,
+) -> Result<(), HandlerError> {
+    let mut task = NewTask::new(ACTIVE_CHECK_KIND, json!({"business": id}), now);
+    task.dedupe_key = Some(format!("{ACTIVE_CHECK_KIND}.{day}.{id}"));
+    enqueue(conn, &task).await.map_err(|_| FAILED)?;
+    Ok(())
 }
 
 /// CARD-015, LIC-007, D-4310: the daily check of every active ROC business against the list just
@@ -512,9 +546,9 @@ async fn check_active<A: ActiveLicenses + Sync>(
         let page = active.active_after(conn, after, settings.batch).await;
         let page = page.map_err(|_| FAILED)?;
         for (id, number) in &page {
-            check_once(conn, *id, number, now)
-                .await
-                .map_err(|_| FAILED)?;
+            if check_one(conn, *id, number, now).await.is_err() {
+                retry_check(conn, *id, list_day(now, settings.run_hour), now).await?;
+            }
         }
         if page.len() < full {
             return Ok(None);
@@ -526,10 +560,30 @@ async fn check_active<A: ActiveLicenses + Sync>(
     }
 }
 
+/// LIC-007, L-1985: a cursor is valid only for the ROC import that produced it.
+/// If the import is absent, fetch normally and check from the beginning.
+async fn resume_or_fetch<S: LicenseSource + Sync>(
+    conn: &mut PgConnection,
+    source: &S,
+    list: DailyList,
+    day: Date,
+    after: Option<Uuid>,
+) -> Result<(Option<ImportSummary>, Option<Uuid>), HandlerError> {
+    if list == DailyList::Roc
+        && after.is_some()
+        && let Some(summary) = stored_summary(conn, list.name(), day)
+            .await
+            .map_err(|_| FAILED)?
+    {
+        return Ok((Some(summary), after));
+    }
+    Ok((fetch_and_record(conn, source, list, day).await?, None))
+}
+
 /// The [`DAILY_LISTS_KIND`] handler (LIC-006, LIC-007, LIC-008, LIC-010, LIC-039, CARD-015,
-/// D-2704, D-3416, D-4310): fetches and records the task's list for its list day, runs the ROC
-/// list's daily checks ([`check_active`]) and queues the next run hour, or the next retry slot
-/// while checks are left; on a failure, [`run_failing`].
+/// D-2704, D-3416, D-4310): resumes or fetches the task's list, queues the next daily run,
+/// then runs ROC checks ([`check_active`]). A partial sweep also queues a continuation
+/// before the next run hour. A failed list goes to [`run_failing`].
 ///
 /// # Errors
 ///
@@ -548,27 +602,27 @@ where
     let state = ListState::from_payload(&task.payload).ok_or(BAD_PAYLOAD)?;
     let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
     let day = list_day(now, settings.run_hour);
-    let recorded = fetch_and_record(&mut conn, parts.0, state.list, day).await?;
     let (after, state) = check_cursor(state, day);
+    let (recorded, after) = resume_or_fetch(&mut conn, parts.0, state.list, day, after).await?;
     if recorded.is_none() {
         return run_failing(&mut conn, parts, state, (now, settings)).await;
     }
-    let left = match state.list {
-        DailyList::Roc => check_active(&mut conn, parts.1, after, (now, settings)).await?,
-        DailyList::City => None,
-    };
-    let every = if left.is_some() {
-        settings.retry_every
-    } else {
-        DAY
-    };
-    let next = ListState {
-        after: left,
-        swept_on: left.map(|_| day),
-        ..ListState::fresh(state.list, Some(now))
-    };
-    let next_run = next_slot(now, settings.run_hour, every).ok_or(FAILED)?;
-    queue(&mut conn, &next, next_run).await?;
+    let fresh = ListState::fresh(state.list, Some(now));
+    let mut next_run = next_slot(now, settings.run_hour, DAY).ok_or(FAILED)?;
+    queue(&mut conn, &fresh, next_run).await?;
+    if state.list == DailyList::Roc
+        && let Some(cursor) = check_active(&mut conn, parts.1, after, (now, settings)).await?
+        && let Some(slot) = next_slot(now, settings.run_hour, settings.retry_every)
+        && slot < next_run
+    {
+        let next = ListState {
+            after: Some(cursor),
+            swept_on: Some(day),
+            ..fresh
+        };
+        queue(&mut conn, &next, slot).await?;
+        next_run = slot;
+    }
     Ok(ListRun {
         list: state.list,
         recorded,
@@ -639,4 +693,46 @@ pub async fn lock_checks(tx: &mut PgConnection, business: Uuid) -> Result<(), Im
     );
     q.fetch_one(tx).await.map_err(|_| ImportError::Database)?;
     Ok(())
+}
+
+impl ListState {
+    const fn fresh(list: DailyList, last_run: Option<Timestamp>) -> Self {
+        Self {
+            list,
+            failing_since: None,
+            last_run,
+            after: None,
+            wrap_at: None,
+            swept_on: None,
+        }
+    }
+}
+
+/// LIC-039, L-1981: last_run dates the failure cursor, including legacy payloads.
+/// At midnight start after yesterday's last ID so a short day cannot starve the
+/// tail. Wrap once, ending at that same ID. A split page shares one lookup budget.
+async fn sweep_page<A: ActiveLicenses + Sync>(
+    conn: &mut PgConnection,
+    active: &A,
+    after: Option<Uuid>,
+    end: Option<Uuid>,
+    cap: u32,
+) -> Result<Vec<(Uuid, String)>, HandlerError> {
+    let page = active.active_after(conn, after, cap).await;
+    let mut batch = page.map_err(|_| FAILED)?;
+    let Some(stop) = end else {
+        return Ok(batch);
+    };
+    if after < Some(stop) {
+        // Already back at the head. Anything beyond the boundary ran earlier today.
+        batch.retain(|(id, _)| *id <= stop);
+    } else {
+        let count = u32::try_from(batch.len()).map_err(|_| FAILED)?;
+        if count < cap {
+            let head = active.active_after(conn, None, cap - count).await;
+            let head = head.map_err(|_| FAILED)?;
+            batch.extend(head.into_iter().take_while(|(id, _)| *id <= stop));
+        }
+    }
+    Ok(batch)
 }

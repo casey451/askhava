@@ -7,9 +7,9 @@
 //!   audit row [`WEBHOOK_ERROR_ACTION`] (the route's code name as subject kind, a fresh UUID as
 //!   subject, no body, no sender) for each 5xx answer, and one [`WEBHOOK_OK_ACTION`] row for a
 //!   route's first 2xx in each 5-minute window through `ops::api::audit_once` (subject ID from the
-//!   route and the window, so a second 2xx writes nothing). It keeps no memory, so this holds
-//!   across restarts and processes. Each row is spawned after the answer is decided, in its own
-//!   transaction on a pool connection; a failed write is logged and never changes the answer. A
+//!   route and the window, so a second 2xx writes nothing across restarts and processes).
+//!   One bounded writer per layer coalesces repeated successes before dispatch. Overflow and
+//!   failed writes are logged and never change the answer. Each row has its own transaction. A
 //!   request whose future is dropped or unwinds before it answers (the outer time limit or panic
 //!   layer) counts as a 5xx through a drop guard (D-5876). A refused signature (403) is a security
 //!   event, not an error. A 5xx while the database is down cannot be recorded; T624's health check
@@ -26,8 +26,8 @@
 //!   hours. Each run clears an open alert (`ops::api::acknowledge_cleared`, OPS-023) when no error
 //!   was seen for `ops::api::VENDOR_QUIET` (2 hours). In dev and ci nothing is raised or cleared.
 
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::{Arc, Mutex};
 
 use askhava_core::api::{Clock, Environment, HandlerError, NewTask, Registry, TaskError, enqueue};
 use askhava_ops::api::{
@@ -108,66 +108,51 @@ impl Route {
 /// [`WEBHOOK_ERROR_ACTION`] row, a route's first 2xx in a 5-minute window of `clock` one
 /// [`WEBHOOK_OK_ACTION`] row; the answer itself is never changed.
 pub fn layer(router: Router, pool: PgPool, clock: Arc<dyn Clock>) -> Router {
+    let writer = Arc::new(Writer {
+        pool,
+        pending: Mutex::default(),
+    });
     router.layer(axum::middleware::from_fn_with_state(
-        (pool, clock),
+        (writer, clock),
         record_outcome,
     ))
 }
 
 /// Writes the error row when dropped while still armed: the request never answered (D-5876).
 struct Unanswered {
-    pool: Option<PgPool>,
+    writer: Option<Arc<Writer>>,
     route: Route,
 }
 
 impl Drop for Unanswered {
     fn drop(&mut self) {
-        if let Some(pool) = self.pool.take() {
-            spawn_write(pool, self.route, None);
+        if let Some(writer) = self.writer.take() {
+            writer.submit(self.route, None);
         }
     }
 }
 
-/// The layer's body: runs the request, then spawns the row its status calls for.
+/// The layer's body: runs the request, then queues the row its status calls for.
 async fn record_outcome(
-    State((pool, clock)): State<(PgPool, Arc<dyn Clock>)>,
+    State((writer, clock)): State<(Arc<Writer>, Arc<dyn Clock>)>,
     request: Request,
     next: Next,
 ) -> Response {
     let route = Route::of(request.uri().path());
     let mut guard = Unanswered {
-        pool: Some(pool),
+        writer: Some(writer),
         route,
     };
     let response = next.run(request).await;
-    if let Some(pool) = guard.pool.take() {
+    if let Some(writer) = guard.writer.take() {
         let status = response.status();
         if status.is_server_error() {
-            spawn_write(pool, route, None);
+            writer.submit(route, None);
         } else if status.is_success() {
-            spawn_write(pool, route, Some(slot_of(clock.now())));
+            writer.submit(route, Some(slot_of(clock.now())));
         }
     }
     response
-}
-
-/// Spawns the error row (`slot` `None`) or the window's ok row; a failure is logged, by route only.
-fn spawn_write(pool: PgPool, route: Route, slot: Option<i64>) {
-    let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-        tracing::warn!(
-            route = route.name,
-            "a webhook outcome had no runtime to record it"
-        );
-        return;
-    };
-    runtime.spawn(async move {
-        if write_outcome(&pool, route, slot).await.is_none() {
-            tracing::warn!(
-                route = route.name,
-                "a webhook outcome could not be recorded"
-            );
-        }
-    });
 }
 
 /// Writes one outcome row on a fresh pool connection, in its own transaction; `None` on failure.
@@ -379,4 +364,114 @@ async fn alert(
             .map_err(|_| DB_FAILED)?;
     }
     Ok(())
+}
+
+/// L-1567: include the active write in this bound. Keep no request data.
+const MAX_WRITES: usize = 128;
+
+#[derive(Default)]
+struct Pending {
+    rows: VecDeque<(Route, Option<i64>)>,
+    // At most one slot per fixed route, pending or successfully recorded.
+    successes: BTreeMap<&'static str, i64>,
+    dropped: BTreeMap<(&'static str, bool), u64>,
+    worker: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl Pending {
+    /// Return the cumulative drop count on overflow. Never cache a rejected slot.
+    fn push(&mut self, route: Route, slot: Option<i64>) -> Option<u64> {
+        if slot.is_some() && self.successes.get(route.name).copied() == slot {
+            return None;
+        }
+        if self.rows.len() == MAX_WRITES {
+            let count = self
+                .dropped
+                .entry((route.name, slot.is_none()))
+                .or_default();
+            *count = count.saturating_add(1);
+            return Some(*count);
+        }
+        if let Some(slot) = slot {
+            self.successes.insert(route.name, slot);
+        }
+        self.rows.push_back((route, slot));
+        None
+    }
+}
+
+/// A layer shares one writer across requests. The mutex protects only local
+/// bookkeeping, never a pool checkout or a database operation.
+struct Writer {
+    pool: PgPool,
+    pending: Mutex<Pending>,
+}
+
+impl Writer {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Pending> {
+        self.pending
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Preserve individual failures. Count overflow per route and outcome,
+    /// warning at powers of two so overload cannot cause a logging flood.
+    fn submit(self: &Arc<Self>, route: Route, slot: Option<i64>) {
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            tracing::warn!(
+                route = route.name,
+                "a webhook outcome had no runtime to record it"
+            );
+            return;
+        };
+        let mut pending = self.lock();
+        let overflow = pending.push(route, slot);
+        let stopped = pending
+            .worker
+            .as_ref()
+            .is_some_and(tokio::task::JoinHandle::is_finished);
+        if (stopped || pending.worker.is_none()) && !pending.rows.is_empty() {
+            pending.worker = Some(runtime.spawn(Arc::clone(self).drain()));
+        }
+        drop(pending);
+        if stopped {
+            tracing::warn!("the webhook outcome writer stopped unexpectedly");
+        }
+        if let Some(dropped) = overflow.filter(|count| count.is_power_of_two()) {
+            tracing::warn!(
+                route = route.name,
+                failure = slot.is_none(),
+                dropped,
+                "webhook outcome queue full"
+            );
+        }
+    }
+
+    /// Keep the head visible while writing. Retire under the same lock as
+    /// submission so a new row cannot miss its writer.
+    async fn drain(self: Arc<Self>) {
+        loop {
+            let (route, slot) = {
+                let mut pending = self.lock();
+                let Some(row) = pending.rows.front().copied() else {
+                    pending.worker = None;
+                    return;
+                };
+                row
+            };
+            let failed = write_outcome(&self.pool, route, slot).await.is_none();
+            let mut pending = self.lock();
+            pending.rows.pop_front();
+            if failed && slot.is_some() && pending.successes.get(route.name).copied() == slot {
+                pending.successes.remove(route.name);
+            }
+            drop(pending);
+            if failed {
+                tracing::warn!(
+                    route = route.name,
+                    "a webhook outcome could not be recorded"
+                );
+            }
+        }
+    }
 }

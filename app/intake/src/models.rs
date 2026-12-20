@@ -723,6 +723,19 @@ pub(crate) async fn lock_homeowner(
     .map_err(|_| IntakeError::Database)
 }
 
+/// INT-032, INT-049: use the same lock order as job opening and carrier replies.
+/// A missing request is unknown. Check for closure again after any wait.
+pub(crate) async fn lock_homeowner_request(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+) -> Result<bool, IntakeError> {
+    let (homeowner, _) = conversation_state(tx, conversation)
+        .await?
+        .ok_or(IntakeError::UnknownRequest)?;
+    lock_homeowner(tx, homeowner).await?;
+    lock_conversation(tx, conversation).await
+}
+
 /// The homeowner and open state of request `conversation`: `None` when it does not exist.
 pub(crate) async fn conversation_state(
     db: &mut PgConnection,

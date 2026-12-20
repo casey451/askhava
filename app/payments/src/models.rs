@@ -645,7 +645,9 @@ pub struct DisputeView {
 pub enum OwnerSubmission {
     /// Marked in by `owner` with its one countering-fee entry.
     Recorded,
-    /// Already in (by `auto` or `owner`); nothing written.
+    /// An automatic submission holds the decision until it finishes or the lease expires.
+    InProgress,
+    /// Already in (including a submission confirmed at Stripe); nothing written.
     AlreadyIn,
     /// No such dispute, or it is another pick's; nothing written.
     NotThisPick,
@@ -789,7 +791,7 @@ pub fn plan_charge(
 }
 
 /// The FEE-030 match: gross charges, refunds and disputes in cents (FEE-051).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MoneyTotals {
     /// Gross charges.
     pub charged: i64,

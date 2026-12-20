@@ -9,8 +9,9 @@
 //! ends each waiting pick and moves it to the homeowner's backup (`picks::api::end_for_leaving`,
 //! PICK-047), withdraws its open quotes (`quotes::api::withdraw_for_leaving`, PICK-051), marks its
 //! saved cards removed (`payments::api::remove_saved_cards`), uses up every unused sign-in link
-//! and ends every session of the business; after the commit it detaches each card at Stripe
-//! through the caller's [`CardDetach`]. Ledger and audit rows are never touched. [`pause_reason`]
+//! and ends every session of the business. It queues one recovery task per card in the same
+//! transaction. After the commit it attempts to detach each card at Stripe
+//! through the caller's [`CardDetach`]. The ledger and prior audit rows stay. [`pause_reason`]
 //! stores the pause answer. The routes are not served yet (D-3045).
 
 use askama::Template;
@@ -19,15 +20,16 @@ use askhava_businesses::api::{
     AskedBy, BusinessesError, LeaveReason, PAUSE_ASK_AFTER_DAYS, ReasonAnswer, leave as leave_now,
     pause_ask_due, record_reason,
 };
+use askhava_core::api::{HandlerError, NewTask, enqueue};
 use askhava_intake::api::paused_by_homeowner;
-use askhava_ops::api::Actor;
-use askhava_payments::api::{BusinessId, remove_saved_cards};
+use askhava_ops::api::{Actor, AuditEntry, audit_once, audited};
+use askhava_payments::api::{BusinessId, detach_id, remove_saved_cards, removed_card_for_detach};
 use askhava_picks::api::{Backup, end_for_leaving, waiting_picks_of};
 use askhava_quotes::api::withdraw_for_leaving;
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::business_auth::{BusinessPrincipal, Need};
 use crate::business_portal::{SensitiveChange, require_step_up};
@@ -155,6 +157,8 @@ pub async fn leave<D: CardDetach + Sync>(
     for card in &cards {
         if detach.detach(card).await.is_err() {
             left.detach_failed += 1;
+        } else if mark_detached(db, detach_id(card)).await.is_err() {
+            tracing::warn!("card detach confirmation pending");
         }
     }
     if left.detach_failed > 0 {
@@ -190,6 +194,7 @@ async fn leave_in_one(
     let cards = remove_saved_cards(&mut tx, BusinessId(business))
         .await
         .map_err(db_err)?;
+    queue_detaches(&mut tx, business, &cards, now).await?;
     let sessions = end_sessions(&mut tx, business, now).await?;
     tx.commit().await.map_err(db_err)?;
     let count = cards.len();
@@ -201,6 +206,85 @@ async fn leave_in_one(
         sessions,
     };
     Ok((left, cards))
+}
+
+/// BIZ-051, L-0213: durable fallback for one card, including when the request is cancelled.
+pub const DETACH_KIND: &str = "portals.detach_card";
+
+/// Give the synchronous call a head start. Overlap is safe because both calls use Stripe's
+/// same per-method idempotency key. The queue sees only the business and an opaque card ID.
+async fn queue_detaches(
+    db: &mut PgConnection,
+    business: Uuid,
+    cards: &[String],
+    now: Timestamp,
+) -> Result<(), LeaveError> {
+    let due = now
+        .checked_add(SignedDuration::from_mins(1))
+        .map_err(db_err)?;
+    for method in cards {
+        let card = detach_id(method);
+        let payload = serde_json::json!({ "business": business, "card": card });
+        let mut task = NewTask::new(DETACH_KIND, payload, due);
+        task.dedupe_key = Some(format!("{DETACH_KIND}.{card}"));
+        enqueue(db, &task)
+            .await
+            .map_err(db_err)?
+            .ok_or(LeaveError::Database)?;
+    }
+    Ok(())
+}
+
+const DETACHED: &str = "portals.card_detached";
+const METHOD: &str = "payments.payment_method";
+
+/// Record success only after Stripe confirms it. A missed mark leaves safe work to retry.
+async fn mark_detached(db: &mut PgConnection, card: Uuid) -> Result<(), HandlerError> {
+    let entry = AuditEntry::system_action(DETACHED, (METHOD, card));
+    audit_once(db, &entry)
+        .await
+        .map(drop)
+        .map_err(|_| HandlerError("card detach confirmation failed"))
+}
+
+/// BIZ-051, JOB-006: complete one unconfirmed detach, without repeating any departure effects.
+/// Neither the lookup connection nor a transaction is held during the provider call.
+///
+/// # Errors
+///
+/// A malformed task, missing removed card, storage failure or unconfirmed provider outcome.
+pub async fn run_card_detach<D: CardDetach + Sync>(
+    pool: &PgPool,
+    detach: &D,
+    payload: &serde_json::Value,
+) -> Result<(), HandlerError> {
+    let id = |key: &str| {
+        payload[key]
+            .as_str()
+            .and_then(|s| Uuid::parse_str(s).ok())
+            .ok_or(HandlerError("invalid card detach task"))
+    };
+    let (business, card) = (BusinessId(id("business")?), id("card")?);
+    let read = HandlerError("card detach read failed");
+    let method = {
+        let mut db = pool.acquire().await.map_err(|_| read)?;
+        if audited(&mut db, DETACHED, (METHOD, card))
+            .await
+            .map_err(|_| read)?
+        {
+            return Ok(());
+        }
+        removed_card_for_detach(&mut db, business, card)
+            .await
+            .map_err(|_| read)?
+            .ok_or(HandlerError("removed card not found"))?
+    };
+    detach
+        .detach(&method)
+        .await
+        .map_err(|_| HandlerError("card detach failed"))?;
+    let mut db = pool.acquire().await.map_err(|_| read)?;
+    mark_detached(&mut db, card).await
 }
 
 /// BIZ-051, PICK-047, CON-029: ends each waiting pick of `business`, with the job's homeowner

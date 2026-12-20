@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE calls.safety_dial SET flagged = true\n         WHERE alert_id = $1 AND NOT flagged AND dialed_at <= $2\n           AND (outcome IS NULL OR outcome = $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a247c236e858c5e9263b6842de29462c50f14e9c859e350ecefd2800288c8ed7"
+}

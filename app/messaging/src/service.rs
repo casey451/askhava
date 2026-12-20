@@ -10,11 +10,9 @@
 //! refusals return it to `queued`, and an unknown outcome leaves it `sending` until
 //! `outbox_sender` moves it, and any row a dead worker left `sending`, to `unknown` (D-2628).
 //! A homeowner's number is read from the vault at send time for the row's recipient ID, never
-//! taken from the caller (D-849); each row records whether it was queued for a homeowner or a
-//! business, and a send naming the other kind is refused, so a homeowner's row never skips the
-//! vault read or the TXT-009 check. A send refused before the claim (TXT-009, wrong kind) leaves
-//! the row `queued`; a failed vault read puts it back to `queued`. [`delivery_status`] gives a
-//! text's status from its row and the status callbacks recorded for its provider SID (TXT-013).
+//! supplied by the sender (D-849). Each row records its audience so a homeowner row always
+//! gets a vault read and TXT-009 check. A send refused before the claim leaves
+//! the row queued. [`delivery_status`] reads the row and its SID callbacks (TXT-013).
 //! A homeowner's quote update goes by email instead of, or beside, the text when she chose it
 //! (TXT-018, `update_emails`), routed in the one insert both enqueues share (D-5585).
 
@@ -28,6 +26,8 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::models::{self, OutboxError, QuietExempt};
+use crate::outbox_sender::Dispatch;
+use crate::send_cleanup::{Cleanup, finish};
 use crate::status::DeliveryStatus;
 use crate::update_emails::{self, Routed};
 
@@ -274,82 +274,82 @@ pub async fn send(
     id: Uuid,
     dest: (To<'_>, &str),
 ) -> Result<Option<SentText>, OutboxError> {
-    let result = send_at(db, keys, id, dest, (None, None, None)).await;
-    if matches!(result, Err(OutboxError::Blocked)) {
-        models::block(db, id).await?;
+    match send_at(db, keys, id, dest, (None, None, None)).await? {
+        Attempt::Done(sent) => Ok(sent),
+        Attempt::Blocked(n) => {
+            finish(db, (id, n), Cleanup::Block).await?;
+            Err(OutboxError::Blocked)
+        }
     }
-    result
 }
 
 /// The number's blind-index digests, one per key version, as `optout::send_checked` read them.
 pub(crate) type Digests<'a> = &'a [(u16, [u8; 32])];
 
-/// [`send`], recording the claim at `at` (the caller's clock) when given, else the database's now;
-/// `phone` is the recipient's number when the caller already read it from the vault for this row
-/// (`optout::send_checked`, D-3149), else it is read here after the claim. With `at` and the
-/// number's `digests` (`send_checked`), the suppression list is read again after the claim and
-/// just before the carrier call ([`recheck`]): an opt-out committed before that read stops the
-/// text (CON-013, CON-035, D-5382, D-5388). On `Blocked` the caller must persist the block
-/// while the row is still claimed, together with suppression for a checked send.
+/// Claim at the caller's time or the database clock. Use the number already read
+/// by the checked sender when available (D-3149). Recheck suppression and worker
+/// time after the claim (CON-013, CON-035, D-5382, D-5388, L-2229).
+///
+/// Retain the monotonically increasing attempt number across the carrier call
+/// (D-7417, L-2309). A known refusal releases only that attempt. When the release
+/// cannot be committed, defer settlement separately from unknown outcomes.
+/// A carrier opt-out returns its attempt so the checked caller can record
+/// suppression before blocking it. Do not release that claim for a retry.
 pub(crate) async fn send_at(
     db: &mut PgConnection,
     (secret, carrier): (&SecretString, &impl SmsAdapter),
     id: Uuid,
     (to, from): (To<'_>, &str),
     (at, phone, digests): (
-        Option<Timestamp>,
+        Option<Dispatch<'_>>,
         Option<&SecretString>,
         Option<Digests<'_>>,
     ),
-) -> Result<Option<SentText>, OutboxError> {
+) -> Result<Attempt, OutboxError> {
     if let To::Homeowner { relation, .. } = to
         && !may_text(relation)
     {
         return Err(OutboxError::PastCustomer);
     }
-    let Some(claim) = models::claim(db, id, to.kind(), at).await? else {
-        return Ok(None);
+    let stamp = at.map(Dispatch::initial);
+    let Some(claim) = models::claim(db, id, to.kind(), stamp).await? else {
+        return Ok(Attempt::Done(None));
     };
-    let read = match phone {
-        Some(phone) => Ok(phone.clone()),
-        None => recipient_phone(db, to, claim.recipient).await,
-    };
-    let number = match read {
-        Ok(number) => number,
-        Err(e) => {
-            models::release(db, id).await?;
-            return Err(e);
-        }
-    };
+    let attempt = (id, claim.attempt);
+    let number = claim_phone(db, to, claim.recipient, phone, attempt).await?;
+
+    // The idempotency key is stable across attempts (TXT-011).
     let key = text_key(
         secret,
         (&claim.template_id, claim.recipient, &claim.subject),
     );
-    if let Some(checked) = at.zip(digests) {
-        recheck(db, id, &claim, checked).await?;
+    if let Some(checked) = at.zip(digests)
+        && !recheck(db, id, (&claim, number.expose_secret()), checked).await?
+    {
+        return Ok(Attempt::Done(None));
     }
     match carrier
         .send_text(&key, number.expose_secret(), from, &claim.body)
         .await
     {
         Ok(sent) => {
-            models::mark_sent(db, id, &sent.sid).await?;
-            Ok(Some(sent))
+            crate::handlers::link_sent(db, id, &sent.sid).await?;
+            Ok(Attempt::Done(Some(sent)))
         }
         // CON-014: keep the claim until the caller blocks it. The checked sender also
-        // records suppression in that transaction. On persistence failure the durable
-        // sending row goes to the stale sweep, never back to the retry queue.
+        // records suppression in that transaction. Neither path retries the text.
         Err(AdapterError::Vendor {
             code: Some(OPTED_OUT_CODE),
             ..
-        }) => Err(OutboxError::Blocked),
+        }) => Ok(Attempt::Blocked(claim.attempt)),
         Err(e) if refused(&e) => {
-            models::release(db, id).await?;
-            Err(if rate_limited(&e) {
-                OutboxError::RateLimited
+            let (how, refusal) = if rate_limited(&e) {
+                (Cleanup::Rate, OutboxError::RateLimited)
             } else {
-                OutboxError::Carrier
-            })
+                (Cleanup::Carrier, OutboxError::Carrier)
+            };
+            finish(db, attempt, how).await?;
+            Err(refusal)
         }
         Err(_) => Err(OutboxError::OutcomeUnknown),
     }
@@ -365,21 +365,21 @@ pub(crate) async fn send_at(
 async fn recheck(
     db: &mut PgConnection,
     id: Uuid,
-    claim: &models::Claim,
-    (now, digests): (Timestamp, Digests<'_>),
-) -> Result<(), OutboxError> {
+    (claim, phone): (&models::Claim, &str),
+    (at, digests): (Dispatch<'_>, Digests<'_>),
+) -> Result<bool, OutboxError> {
     let refused = match models::listing(db, digests).await {
-        Ok(listing) => !crate::rules::may_send_to(listing, &claim.template_id, &claim.subject, now),
-        Err(e) => {
-            models::release(db, id).await?;
-            return Err(e);
+        Ok(listing) => {
+            let (now, window) = at.handoff(phone, claim.exemption);
+            if crate::rules::may_send_to(listing, &claim.template_id, &claim.subject, now) {
+                return apply_window(db, (id, claim.attempt), window).await;
+            }
+            OutboxError::Suppressed
         }
+        Err(error) => error,
     };
-    if refused {
-        models::release(db, id).await?;
-        return Err(OutboxError::Suppressed);
-    }
-    Ok(())
+    finish(db, (id, claim.attempt), refused_cleanup(&refused)).await?;
+    Err(refused)
 }
 
 /// Twilio refused a send to an opted-out recipient (CON-014).
@@ -527,4 +527,61 @@ pub async fn sender_business(
 fn sender_digests(vault: &Vault, phone: &str) -> Result<Vec<(u16, [u8; 32])>, OutboxError> {
     let phone = normalize_phone(phone).map_err(|_| OutboxError::BadPhone)?;
     Ok(vault.blind_index(IndexPurpose::SenderDir, &phone))
+}
+
+/// CON-014: the checked sender needs the original attempt for durable block recovery.
+pub(crate) enum Attempt {
+    Done(Option<SentText>),
+    Blocked(i32),
+}
+
+fn refused_cleanup(error: &OutboxError) -> Cleanup {
+    if matches!(
+        error,
+        OutboxError::Suppressed | OutboxError::BadPhone | OutboxError::Recipient
+    ) {
+        Cleanup::Expire
+    } else {
+        Cleanup::Release
+    }
+}
+
+/// L-2229, QH-006: no worker can claim a released text before its hold is visible.
+async fn apply_window(
+    db: &mut PgConnection,
+    key: crate::send_cleanup::Key,
+    window: Result<crate::rules::Decision, OutboxError>,
+) -> Result<bool, OutboxError> {
+    use crate::rules::Decision;
+    match window {
+        Ok(Decision::Send) => Ok(true),
+        Ok(Decision::Hold { until }) => {
+            finish(db, key, Cleanup::Hold(until)).await?;
+            Ok(false)
+        }
+        Err(error) => {
+            finish(db, key, refused_cleanup(&error)).await?;
+            Err(error)
+        }
+    }
+}
+
+/// D-3149: a failed read has a known outcome. No carrier call happened.
+async fn claim_phone(
+    db: &mut PgConnection,
+    to: To<'_>,
+    recipient: Uuid,
+    phone: Option<&SecretString>,
+    key: crate::send_cleanup::Key,
+) -> Result<SecretString, OutboxError> {
+    if let Some(phone) = phone {
+        return Ok(phone.clone());
+    }
+    match recipient_phone(db, to, recipient).await {
+        Ok(number) => Ok(number),
+        Err(error) => {
+            finish(db, key, refused_cleanup(&error)).await?;
+            Err(error)
+        }
+    }
 }

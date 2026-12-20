@@ -133,7 +133,7 @@ pub(crate) async fn record(
     .fetch_one(&mut *tx)
     .await)?;
     let from = AttemptStatus::from_code(&from).ok_or(ChargeError::Database)?;
-    if !from.may_become(status) {
+    if !from.may_become(status) || !still_latest(&mut tx, pick, try_no).await? {
         return Ok(from);
     }
     let decided = (!status.undecided()).then(|| at.to_sqlx());
@@ -169,7 +169,7 @@ async fn effects(
     at: Timestamp,
 ) -> Result<(), ChargeError> {
     if let (true, Some(charge)) = (status.paid(), charge) {
-        hold_pick(tx, pick).await?;
+        // still_latest holds the intent through the timer changes and booking.
         end_timers(tx, pick, None, at).await?;
         book_success(tx, (pick, try_no), charge, at).await?;
         late_success(tx, pick, PickNow::Payable, at)
@@ -723,4 +723,13 @@ pub async fn card_fix_window(
         Some(Some(due)) => CardFixWindow::Running(due.to_jiff()),
         Some(None) => CardFixWindow::Stopped,
     })
+}
+
+/// D-4292 lock order: record already owns this attempt. Hold the intent against new
+/// presses, then check a fresh snapshot before changing any status or evidence (L-1089).
+async fn still_latest(tx: &mut PgConnection, pick: Uuid, try_no: i32) -> Result<bool, ChargeError> {
+    hold_pick(tx, pick).await?;
+    Ok(latest(tx, pick)
+        .await?
+        .is_some_and(|row| row.try_no == try_no))
 }

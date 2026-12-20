@@ -6,13 +6,18 @@
 //! nothing, a mention getting the JOB-023 line on top of the usual handling; "never mind, I smell
 //! gas" keeps its 911 text and closes nothing; a CLOSE text never reaches the name-and-address step.
 
+use askhava_core::api::{Claimed, Guarded};
 use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
 use askhava_intake::api::{
     CLOSE_MENTION_TEMPLATE, CLOSE_WHICH_TEMPLATE, Closing, Handled, JOB_CLOSED_TEMPLATE,
     JOBS_CLOSED_TEMPLATE, JobStart, Opened, RawReply, Reply, Screened, TextIn,
-    ZIP_QUESTION_TEMPLATE, begin_job, name_address_open, receive_raw_reply, receive_text,
+    ZIP_QUESTION_TEMPLATE, begin_job, close_from_page, name_address_open, receive_raw_reply,
+    receive_text,
 };
-use askhava_jobs::api::{current, job_number};
+use askhava_jobs::api::{
+    JobStatus, LINE_CLOSE_KIND, TIMER_KIND, current, job_number, move_to, run_timer,
+};
+use askhava_ops::api::Actor;
 use askhava_privacy::api::Vault;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -160,6 +165,153 @@ async fn td_job_05_close_all_by_text(mut db: Db) {
     }
 }
 
+/// L-1635: hold the real timer after its update, before its history insert. Release it only
+/// once the close command has selected the old status and is waiting on the timer's job lock.
+async fn timer_first<T>(pool: &sqlx::PgPool, job: Uuid, close: impl Future<Output = T>) -> T {
+    let (id, payload) = sqlx::query_as(
+        "SELECT id, payload FROM core.task WHERE kind = $1 AND payload->>'job' = $2 ORDER BY id DESC LIMIT 1",
+    )
+    .bind(TIMER_KIND)
+    .bind(job.to_string())
+    .fetch_one(pool)
+    .await
+    .expect("job timer");
+    let task = Claimed {
+        id,
+        kind: TIMER_KIND.to_owned(),
+        payload,
+        attempts: 1,
+    };
+    let mut gate = pool.begin().await.expect("gate");
+    sqlx::query("LOCK TABLE jobs.status_history IN SHARE MODE")
+        .execute(&mut *gate)
+        .await
+        .expect("stop timer at history");
+    let compete = async {
+        let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *gate)
+            .await
+            .expect("gate pid");
+        let timer = waiting_on(&mut gate, pid).await;
+        let release = async {
+            waiting_on(&mut gate, timer).await;
+            gate.commit().await.expect("release timer");
+        };
+        tokio::join!(close, release).0
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let (timer, result) = tokio::join!(run_timer(pool.clone(), task), compete);
+        timer.expect("timer");
+        result
+    })
+    .await
+    .expect("timer and cancellation")
+}
+
+/// Observe a real lock wait without relying on sleep duration or thread scheduling.
+async fn waiting_on(db: &mut sqlx::PgConnection, blocker: i32) -> i32 {
+    loop {
+        let waiter = sqlx::query_scalar(
+            "SELECT pid FROM pg_locks WHERE NOT granted AND $1 = ANY(pg_blocking_pids(pid)) LIMIT 1",
+        )
+        .bind(blocker)
+        .fetch_optional(&mut *db)
+        .await
+        .expect("lock wait");
+        if let Some(pid) = waiter {
+            return pid;
+        }
+        tokio::task::yield_now().await;
+    }
+}
+
+async fn line_closes(db: &mut Db, job: Uuid) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind = $1 AND payload->>'job' = $2")
+        .bind(LINE_CLOSE_KIND)
+        .bind(job.to_string())
+        .fetch_one(&mut **db)
+        .await
+        .expect("line closes")
+}
+
+/// JOB-018: the Open timer leaves a cancellable job. The Intake timer ends it.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_close_observes_timer_result(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    for (contact, open) in [(0xa161, true), (0xa162, false)] {
+        let (_, jobs) = request(&mut db, contact, &["plumbing"]).await;
+        let job = jobs[0].0;
+        if open {
+            let moved = move_to(
+                &mut db,
+                job,
+                (JobStatus::Intake, JobStatus::Open),
+                at(2),
+                Actor::System,
+            )
+            .await
+            .expect("open");
+            assert_eq!(moved, Guarded::Applied(()));
+        }
+        let close = close_from_page(&mut db, job, at(4321));
+        assert_eq!(timer_first(&pool, job, close).await.expect("close"), open);
+        assert_eq!(
+            status(&mut db, job).await,
+            if open { "cancelled" } else { "closed_early" }
+        );
+        assert_eq!(line_closes(&mut db, job).await, i64::from(open));
+    }
+}
+
+/// The SMS path restarts Intake timers before checking for CLOSE. Race the three-day
+/// QuotesReady timer instead, so the first wait on the job is inside cancellation.
+async fn quotes_ready(db: &mut Db, job: Uuid) {
+    for (from, to, minute) in [
+        (JobStatus::Intake, JobStatus::Open, 3),
+        (JobStatus::Open, JobStatus::QuotesReady, 4),
+    ] {
+        let moved = move_to(db, job, (from, to), at(minute), Actor::System)
+            .await
+            .expect("prepare quotes");
+        assert_eq!(moved, Guarded::Applied(()));
+    }
+}
+
+/// JOB-021: confirm only the job the command cancelled, never the one its timer ended.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn close_all_after_timer_names_only_applied_jobs(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, jobs) = request(&mut db, 0xa163, &["plumbing", "hvac"]).await;
+    quotes_ready(&mut db, jobs[0].0).await;
+    let msg = text(0xa163, "CLOSE ALL", 4324);
+    let got = timer_first(&pool, jobs[0].0, reply(&mut db, &msg)).await;
+    let Reply::Closed(done, Some(sent)) = got else {
+        panic!("close confirmation")
+    };
+    assert_eq!(done, Closing::Closed(vec![jobs[1].1]));
+    assert_eq!(sent.template, JOB_CLOSED_TEMPLATE);
+    let said = body(&mut db, sent.outbox_id).await;
+    assert!(said.contains(&jobs[1].1.to_string()));
+    assert!(!said.contains(&jobs[0].1.to_string()));
+    assert_eq!(status(&mut db, jobs[0].0).await, "closed");
+    assert_eq!(status(&mut db, jobs[1].0).await, "cancelled");
+    assert_eq!(line_closes(&mut db, jobs[0].0).await, 0);
+    assert_eq!(line_closes(&mut db, jobs[1].0).await, 1);
+}
+
+/// JOB-022: an explicit close lost to a final transition must not restart intake.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn final_job_consumes_close_without_confirmation(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, jobs) = request(&mut db, 0xa164, &["plumbing"]).await;
+    quotes_ready(&mut db, jobs[0].0).await;
+    let msg = text(0xa164, "CLOSE ALL", 4324);
+    let got = timer_first(&pool, jobs[0].0, reply(&mut db, &msg)).await;
+    assert!(matches!(got, Reply::Closed(Closing::AlreadyFinal, None)));
+    assert_eq!(status(&mut db, jobs[0].0).await, "closed");
+    assert_eq!(line_closes(&mut db, jobs[0].0).await, 0);
+}
+
 /// TD-JOB-05 (JOB-021): with two open jobs a cancel-intent text gets "Close which?" and closes
 /// nothing; a following lone open number closes that one only.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
@@ -279,5 +431,54 @@ async fn td_job_05_close_never_reaches_the_name_and_address_step(mut db: Db) {
             }
             other => panic!("{words}: {other:?}"),
         }
+    }
+}
+
+/// L-1633, L-1635, JOB-018: an Open timer wins the job lock and advances to
+/// No quotes yet. A numbered text must still cancel it before confirming.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn numbered_close_cancels_after_a_nonfinal_timer_move(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, jobs) = request(&mut db, 0xa165, &["plumbing", "hvac"]).await;
+    let (job, number) = jobs[0];
+    let open = (JobStatus::Intake, JobStatus::Open);
+    let moved = move_to(&mut db, job, open, at(3), Actor::System).await;
+    assert_eq!(moved.expect("open"), Guarded::Applied(()));
+    let words = format!("CLOSE {number}");
+    let msg = text(0xa165, &words, 4321);
+    let result = timer_first(&pool, job, reply(&mut db, &msg)).await;
+    let Reply::Closed(done, Some(sent)) = result else {
+        panic!("expected one cancellation confirmation");
+    };
+    assert_eq!(done, Closing::Closed(vec![number]));
+    assert_eq!(sent.template, JOB_CLOSED_TEMPLATE);
+    let said = body(&mut db, sent.outbox_id).await;
+    assert!(said.contains(&number.to_string()));
+    assert!(!said.contains(&jobs[1].1.to_string()));
+    assert_eq!(status(&mut db, job).await, "cancelled");
+    assert_eq!(status(&mut db, jobs[1].0).await, "intake");
+    assert_eq!(line_closes(&mut db, job).await, 1);
+    assert_eq!(line_closes(&mut db, jobs[1].0).await, 0);
+}
+
+/// JOB-019, L-1883, L-1884: a conditional update or a reduction in scope
+/// leaves the only job open. An explicit cancellation still closes it.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn conditional_and_partial_updates_keep_the_only_job_open(mut db: Db) {
+    for (contact, words) in [
+        (0xa801, "Si no lo necesito, te aviso"),
+        (0xa802, "I don’t need it all, just the kitchen sink"),
+    ] {
+        let (_, jobs) = request(&mut db, contact, &["plumbing"]).await;
+        let (job, number) = jobs[0];
+        let update = reply(&mut db, &text(contact, words, 10)).await;
+        assert!(!matches!(update, Reply::Closed(..)), "{words}");
+        assert_eq!(status(&mut db, job).await, "intake", "{words}");
+        let cancel = text(contact, "Ya no lo necesito, gracias", 11);
+        let Reply::Closed(done, _) = reply(&mut db, &cancel).await else {
+            panic!("explicit cancellation should close the job");
+        };
+        assert_eq!(done, Closing::Closed(vec![number]));
+        assert_eq!(status(&mut db, job).await, "cancelled");
     }
 }

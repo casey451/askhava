@@ -56,12 +56,12 @@ use std::collections::HashSet;
 use std::future::Future;
 
 use askhava_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter};
-use askhava_core::api::{HandlerError, NewTask, enqueue};
+use askhava_core::api::HandlerError;
 use askhava_ops::api::{NewAlert, Severity, raise_alert, raise_alert_once};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
-use serde_json::{Value, json};
+use serde_json::Value;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -211,7 +211,7 @@ enum Sent {
 }
 
 /// What one run did and the FEE-030 match it ended with.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ReconcileReport {
     /// Charges read from Stripe.
     pub seen: usize,
@@ -291,38 +291,38 @@ pub async fn reconcile(
     id_secret: &SecretString,
     now: Timestamp,
 ) -> Result<ReconcileReport, MoneyEventError> {
-    let since = read_from(pool, now).await?;
-    let mut report = ReconcileReport::default();
-    let mut cursor: Option<String> = None;
+    let mut report = listed(pool, stripe, id_secret, (now, now)).await?;
     loop {
-        let page = stripe
-            .list_charges_page(since, cursor.as_deref(), PAGE_SIZE)
-            .await
-            .map_err(|_| MoneyEventError::Stripe)?;
-        one_page(pool, stripe, id_secret, (&page.charges, now), &mut report).await?;
-        match page.next {
-            None => break,
-            Some(next) if cursor.as_deref() == Some(next.as_str()) => {
-                return Err(MoneyEventError::Stripe);
-            }
-            Some(next) => cursor = Some(next),
+        let rows = open_rows(pool, now).await?;
+        if rows.is_empty() {
+            break;
         }
+        let page = progress::retry_page(pool, stripe, id_secret, (now, &mut report), rows).await?;
+        let mut tx = db(pool.begin().await)?;
+        progress::record_page(&mut tx, &page, now).await?;
+        db(tx.commit().await)?;
     }
-    let mut known = Vec::new();
-    retry_open(pool, stripe, id_secret, (now, &mut report, &mut known)).await?;
-    add_totals(pool, &known, &mut report).await?;
-    report.open = alert_open(pool, now).await?;
+    // Direct callers drain the same bounded alert pages as worker continuations.
+    // Publish totals only after every due row has its alert.
+    progress::finish_direct(pool, now, report).await
+}
+
+/// FEE-030: publish the result and its checkpoint together, after the last retry page.
+async fn complete(
+    conn: &mut PgConnection,
+    now: Timestamp,
+    report: &mut ReconcileReport,
+) -> Result<(), MoneyEventError> {
+    report.open = progress::count_open(conn).await?;
     if !report.cents_matched() {
-        alert(&mut *db(pool.acquire().await)?, MISMATCH_ALERT, None).await?;
+        alert(conn, MISMATCH_ALERT, None).await?;
     } else {
         // OPS-023, D-3877, D-5255: only a cents match clears the open ledger alerts.
-        let mut conn = db(pool.acquire().await)?;
-        askhava_ops::api::acknowledge_cleared(&mut conn, MISMATCH_ALERT, now)
+        askhava_ops::api::acknowledge_cleared(conn, MISMATCH_ALERT, now)
             .await
             .map_err(|_| MoneyEventError::Database)?;
     }
-    finish(pool, now).await?;
-    Ok(report)
+    finish(conn, now).await
 }
 
 /// FEE-029, D-2304: the time this run reads from: the earlier of `now` less [`LOOKBACK`] and the
@@ -345,14 +345,14 @@ async fn read_from(pool: &PgPool, now: Timestamp) -> Result<Timestamp, MoneyEven
 }
 
 /// D-2304: a finished run moves the checkpoint to its start, never backwards.
-async fn finish(pool: &PgPool, now: Timestamp) -> Result<(), MoneyEventError> {
+async fn finish(conn: &mut PgConnection, now: Timestamp) -> Result<(), MoneyEventError> {
     db(sqlx::query!(
         "INSERT INTO payments.reconcile_checkpoint (id, run_started_at) VALUES (true, $1)
          ON CONFLICT (id) DO UPDATE SET run_started_at =
            GREATEST(reconcile_checkpoint.run_started_at, EXCLUDED.run_started_at)",
         now.to_sqlx() as _,
     )
-    .execute(pool)
+    .execute(conn)
     .await)?;
     Ok(())
 }
@@ -376,7 +376,7 @@ async fn one_page(
     for &charge in well.iter().filter(|c| !carried.contains(&c.id)) {
         let attempt = (charge, now, false);
         let open = settle(pool, stripe, id_secret, attempt, report, &mut known).await?;
-        record(pool, charge, open, now).await?;
+        record(&mut *db(pool.acquire().await)?, charge, open, now).await?;
     }
     add_totals(pool, &known, report).await
 }
@@ -746,14 +746,21 @@ async fn flag_refund(
         .map_err(|_| MoneyEventError::Database)
 }
 
-/// Each stored, unsettled charge not tried at `now`, as the run first read it (D-1872, D-3064).
+/// Keep slow retrievals and refunds in smaller batches than Stripe list reads.
+/// The worker also checks the time budget between charges.
+const RETRY_PAGE: i64 = 8;
+
+/// A bounded page of stored charges not yet tried on this pass (D-1872, D-3064).
+/// The original start time stays fixed across continuations. A committed attempt
+/// sets last_tried to this time, even when the charge remains unsettled.
 async fn open_rows(pool: &PgPool, now: Timestamp) -> Result<Vec<StripeCharge>, MoneyEventError> {
     let rows = db(sqlx::query!(
         "SELECT stripe_charge_id, stripe_intent_id, pick_id, amount_cents, refunded_cents,
                 fee_cents, balance_transaction
-           FROM payments.reconcile_open WHERE settled_at IS NULL AND last_tried <> $1
-          ORDER BY first_seen, id",
+           FROM payments.reconcile_open WHERE settled_at IS NULL AND last_tried < $1
+          ORDER BY last_tried, id LIMIT $2",
         now.to_sqlx() as _,
+        RETRY_PAGE,
     )
     .fetch_all(pool)
     .await)?;
@@ -772,43 +779,38 @@ async fn open_rows(pool: &PgPool, now: Timestamp) -> Result<Vec<StripeCharge>, M
         .collect())
 }
 
-/// FEE-029, D-1872, D-3064: retries every unsettled stored charge this run's pages did not settle
-/// or store (its `last_tried` is not `now`), whatever its age, from its stored facts with
-/// Stripe's current refund and dispute state, through the listed charges' own path and keys, and
-/// records what came of it.
-async fn retry_open(
+/// FEE-029, D-1872, D-3064: reuse stored facts with the current refund and dispute.
+/// A missing or unreadable charge remains open for a later night. The caller records
+/// the result with the page's running totals, after all Stripe calls have returned.
+async fn retry_charge(
     pool: &PgPool,
     stripe: &impl ReconcileStripe,
     id_secret: &SecretString,
-    (now, report, known): (Timestamp, &mut ReconcileReport, &mut Vec<StripeCharge>),
-) -> Result<(), MoneyEventError> {
-    for charge in &open_rows(pool, now).await? {
-        report.retried += 1;
-        let open = match stripe.fetch_charge(&charge.id).await {
-            Err(_) => Some(OpenWhy::StripeUnreadable),
-            Ok(None) => Some(OpenWhy::NotFound),
-            Ok(Some(current)) => {
-                let fresh = StripeCharge {
-                    refunded_cents: current.refunded_cents,
-                    dispute: current.dispute,
-                    ..charge.clone()
-                };
-                if fresh.is_well_formed() {
-                    settle(pool, stripe, id_secret, (&fresh, now, true), report, known).await?
-                } else {
-                    Some(OpenWhy::StripeUnreadable)
-                }
-            }
-        };
-        record(pool, charge, open, now).await?;
+    (charge, now): (&StripeCharge, Timestamp),
+    report: &mut ReconcileReport,
+    known: &mut Vec<StripeCharge>,
+) -> Result<Option<OpenWhy>, MoneyEventError> {
+    report.retried += 1;
+    let current = match stripe.fetch_charge(&charge.id).await {
+        Err(_) => return Ok(Some(OpenWhy::StripeUnreadable)),
+        Ok(None) => return Ok(Some(OpenWhy::NotFound)),
+        Ok(Some(current)) => current,
+    };
+    let fresh = StripeCharge {
+        refunded_cents: current.refunded_cents,
+        dispute: current.dispute,
+        ..charge.clone()
+    };
+    if !fresh.is_well_formed() {
+        return Ok(Some(OpenWhy::StripeUnreadable));
     }
-    Ok(())
+    settle(pool, stripe, id_secret, (&fresh, now, true), report, known).await
 }
 
 /// D-1872: stores a charge left open (a new row, or the next try of its row, reopened if it had
 /// settled), or marks its unsettled row settled. A settled charge with no row writes nothing.
 async fn record(
-    pool: &PgPool,
+    conn: &mut PgConnection,
     charge: &StripeCharge,
     open: Option<OpenWhy>,
     now: Timestamp,
@@ -821,7 +823,7 @@ async fn record(
             charge.id,
             now.to_sqlx() as _,
         )
-        .execute(pool)
+        .execute(conn)
         .await)?;
         return Ok(());
     };
@@ -843,42 +845,40 @@ async fn record(
         now.to_sqlx() as _,
         why.code(),
     )
-    .execute(pool)
+    .execute(conn)
     .await)?;
     Ok(())
 }
 
-/// D-1872, OPS-004, OPS-029: in one transaction, marks `alerted_at` on each unsettled row first
-/// seen [`OPEN_ALERT_AFTER`] or more ago and not yet alerted, raises one High
-/// [`OPEN_CHARGE_ALERT`] per row naming only the row, and counts the rows still open.
-async fn alert_open(pool: &PgPool, now: Timestamp) -> Result<usize, MoneyEventError> {
-    let mut tx = db(pool.begin().await)?;
+/// D-1872, OPS-004, OPS-029: mark and alert one page in the caller's transaction.
+/// Wait for competing writers so a rolled-back row cannot be skipped at completion.
+/// A full page asks for another pass using the original run's cutoff.
+async fn alert_open(conn: &mut PgConnection, now: Timestamp) -> Result<bool, MoneyEventError> {
+    const PAGE: u16 = 32;
     let due = db(sqlx::query_scalar!(
-        "UPDATE payments.reconcile_open SET alerted_at = $1
-          WHERE settled_at IS NULL AND alerted_at IS NULL AND first_seen <= $2
-          RETURNING id",
+        "WITH due AS (SELECT id FROM payments.reconcile_open
+                       WHERE settled_at IS NULL AND alerted_at IS NULL AND first_seen <= $2
+                       ORDER BY first_seen, id LIMIT $3 FOR UPDATE)
+         UPDATE payments.reconcile_open r SET alerted_at = $1
+           FROM due WHERE r.id = due.id RETURNING r.id",
         now.to_sqlx() as _,
         (now - OPEN_ALERT_AFTER).to_sqlx() as _,
+        i64::from(PAGE),
     )
-    .fetch_all(&mut *tx)
+    .fetch_all(&mut *conn)
     .await)?;
+    let full = due.len() == usize::from(PAGE);
     for id in due {
         let row = NewAlert {
             kind: OPEN_CHARGE_ALERT,
             severity: Severity::High,
             subject: Some((OPEN_CHARGE_ALERT, id)),
         };
-        raise_alert(&mut tx, &row)
+        raise_alert(conn, &row)
             .await
             .map_err(|_| MoneyEventError::Database)?;
     }
-    let open = db(sqlx::query_scalar!(
-        "SELECT count(*) AS \"n!\" FROM payments.reconcile_open WHERE settled_at IS NULL"
-    )
-    .fetch_one(&mut *tx)
-    .await)?;
-    db(tx.commit().await)?;
-    Ok(usize::try_from(open).unwrap_or(usize::MAX))
+    Ok(full)
 }
 
 /// The ledger's gross charges, refunds and disputes over the given charges' IDs (FEE-030), and
@@ -944,7 +944,9 @@ fn fold(code: &str, cents: i64) -> Option<(EntryKind, i64)> {
 
 /// The [`RECONCILE_KIND`] handler: queues the next night's task first, then runs, so a failed run
 /// (a Stripe outage) never ends the nightly chain (D-1555; JOB-006: the dedupe key names the next
-/// run's day, so a rerun or a task retry queues it once).
+/// run's day, so a rerun or a task retry queues it once). A continuation instead resumes the
+/// original run's open charges from its stored step, without scheduling another night.
+/// Stale steps are harmless after the page and its successor commit (L-0715).
 ///
 /// # Errors
 /// A fixed sentence when the queueing or the run fails; the task's own retries rerun it.
@@ -952,21 +954,19 @@ pub async fn run_reconcile(
     pool: &PgPool,
     stripe: &impl ReconcileStripe,
     id_secret: &SecretString,
-    _payload: &Value,
+    payload: &Value,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
     let failed = HandlerError("reconcile could not finish");
-    let next = now + RECONCILE_EVERY;
-    let mut task = NewTask::new(RECONCILE_KIND, json!({}), next);
-    let day = next.as_second().div_euclid(86_400);
-    task.dedupe_key = Some(format!("{RECONCILE_KIND}.{day}"));
-    let mut conn = pool.acquire().await.map_err(|_| failed)?;
-    enqueue(&mut conn, &task).await.map_err(|_| failed)?;
-    drop(conn);
-    reconcile(pool, stripe, id_secret, now)
+    if let Some(step) = payload.get("step") {
+        let step = serde_json::from_value(step.clone()).map_err(|_| failed)?;
+        return progress::advance(pool, stripe, id_secret, step, None)
+            .await
+            .map_err(|_| failed);
+    }
+    progress::start(pool, stripe, id_secret, now)
         .await
-        .map_err(|_| failed)?;
-    Ok(())
+        .map_err(|_| failed)
 }
 
 /// One ledger line of a statement (FEE-030).
@@ -1043,4 +1043,34 @@ pub async fn business_statement(
         .collect();
     let totals = MoneyView::from_entries(lines.iter().map(|l| (l.kind, l.amount_cents)));
     Ok(Statement { lines, totals })
+}
+
+mod progress;
+
+/// List and fold each Stripe page once before entering the open-charge pass.
+async fn listed(
+    pool: &PgPool,
+    stripe: &impl ReconcileStripe,
+    id_secret: &SecretString,
+    (now, checked_at): (Timestamp, Timestamp),
+) -> Result<ReconcileReport, MoneyEventError> {
+    // A failed list retry still sees the growing outage, without moving the original window.
+    let since = read_from(pool, checked_at).await?.min(now - LOOKBACK);
+    let mut report = ReconcileReport::default();
+    let mut cursor: Option<String> = None;
+    loop {
+        let page = stripe
+            .list_charges_page(since, cursor.as_deref(), PAGE_SIZE)
+            .await
+            .map_err(|_| MoneyEventError::Stripe)?;
+        one_page(pool, stripe, id_secret, (&page.charges, now), &mut report).await?;
+        match page.next {
+            None => break,
+            Some(next) if cursor.as_deref() == Some(next.as_str()) => {
+                return Err(MoneyEventError::Stripe);
+            }
+            Some(next) => cursor = Some(next),
+        }
+    }
+    Ok(report)
 }

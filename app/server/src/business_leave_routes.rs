@@ -12,8 +12,9 @@
 //! `leave` already ended every session. Each ended pick's PICK-047 or PICK-046 text was queued by
 //! `picks::api::end_for_leaving` inside `leave` (the sender T669's ended pending pick uses), so
 //! nothing here queues a second one. A detach failure is counted in `Left::detach_failed` and
-//! logged once by `leave`; the cards stay marked removed. `GET /b/pause-reason` shows the question
-//! to the owner or a "Confirm and billing" member while `pause_ask_due` holds, else a 303 to the
+//! logged once by `leave`. The cards stay removed and the worker retries unconfirmed detaches.
+//! `GET /b/pause-reason` shows the question to the owner or a "Confirm and billing" member
+//! while `pause_ask_due` holds, else a 303 to the
 //! home; its `POST` stores the answer through `pause_reason` (which re-checks both) and answers 303
 //! to the home. The answer never changes routing or fees (D-463).
 //!
@@ -29,12 +30,12 @@ use std::sync::Arc;
 
 use askhava_adapters::api::{AdapterError, StripeCardDetach};
 use askhava_businesses::api::{PAUSE_ASK_AFTER_DAYS, ReasonAnswer, pause_ask_due, reason_asked};
-use askhava_core::api::{Clock, Environment, Settings, SystemClock, check_base_url};
+use askhava_core::api::{Clock, Environment, Registry, Settings, SystemClock, check_base_url};
 use askhava_portals::api::{
     BUSINESS_HOME_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal, CardDetach, CookieJar,
-    CsrfField, CsrfForm, LEAVE_ROUTE, LeaveError, LeaveScreen, Need, PAUSE_REASON_ROUTE,
-    SESSION_COOKIE, WebSecurity, business_principal, csrf_token, leave, leave_page, no_store,
-    pause_reason, refuse_cross_site, signed_out,
+    CsrfField, CsrfForm, DETACH_KIND, LEAVE_ROUTE, LeaveError, LeaveScreen, Need,
+    PAUSE_REASON_ROUTE, SESSION_COOKIE, WebSecurity, business_principal, csrf_token, leave,
+    leave_page, no_store, pause_reason, refuse_cross_site, run_card_detach, signed_out,
 };
 use axum::Router;
 use axum::extract::{FromRef, State};
@@ -95,6 +96,14 @@ impl CardDetach for ServedDetach {
             }
         }
     }
+}
+
+/// BIZ-051: the worker uses the same adapter and per-card idempotency key as the route.
+pub(crate) fn register_detach(registry: &mut Registry, detach: ServedDetach) {
+    registry.register(DETACH_KIND, move |pool, task| {
+        let client = detach.clone();
+        async move { run_card_detach(&pool, &client, &task.payload).await }
+    });
 }
 
 /// BIZ-051, SEC-032: the detach from the Stripe settings `release_sink` reads: the secret key,

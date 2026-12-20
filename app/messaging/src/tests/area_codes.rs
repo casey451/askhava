@@ -78,6 +78,15 @@ fn td_qh_06_every_canadian_code_has_a_zone() {
     }
 }
 
+/// L-2049, QH-003: 418 spans Eastern and Atlantic time in Canada.
+#[test]
+fn quebec_418_includes_both_clocks() {
+    let table = AreaCodes::embedded().expect("area codes");
+    let zones = table.zones_for("+14185550123").expect("Quebec");
+    assert_eq!(zones, ["America/Halifax", "America/Toronto"]);
+    assert!(roams("418"));
+}
+
 /// TD-QH-06: 257 (British Columbia) and every Canadian code get the roaming line.
 #[test]
 fn td_qh_06_canadian_codes_get_the_roaming_line() {
@@ -136,5 +145,15 @@ fn td_qh_06_new_ontario_codes_are_textable_in_both_zones() {
             !sends(&phone, "2026-07-15T17:30:00-07:00"),
             "{code} Toronto 20:30"
         );
+    }
+}
+
+/// L-2043, QH-003, TXT-033: both Idaho numbers supply both clocks to message formatters.
+#[test]
+fn idaho_overlay_has_both_time_zones() {
+    let table = AreaCodes::embedded().expect("table");
+    for phone in ["+12085550100", "+19865550100"] {
+        let zones = table.zones_for(phone).expect("Idaho");
+        assert_eq!(zones, ["America/Denver", "America/Los_Angeles"]);
     }
 }

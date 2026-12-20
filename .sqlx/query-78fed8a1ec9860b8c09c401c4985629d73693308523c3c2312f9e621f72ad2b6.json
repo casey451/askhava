@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE payments.reconcile_progress SET step = gen_random_uuid()\n           WHERE step = $1 RETURNING step AS \"next!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "next!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payments.reconcile_progress",
+            "name": "step"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "78fed8a1ec9860b8c09c401c4985629d73693308523c3c2312f9e621f72ad2b6"
+}

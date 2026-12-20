@@ -780,13 +780,13 @@ const NEED_OBJECTS: &[&str] = &[
 const LEAD_FILLER: &[&str] = &[
     "please", "pls", "plz", "ok", "okay", "actually", "sorry", "oh", "hi", "hey", "hello", "so",
     "well", "yeah", "yes", "i", "we", "can", "could", "would", "you", "id", "like", "to", "want",
-    "just", "bueno", "pues", "hola", "si", "por", "favor", "porfa", "oye",
+    "just", "bueno", "pues", "hola", "por", "favor", "porfa", "oye",
 ];
 /// Words trimmed from the end of a clause before it is matched ("never mind thank you",
 /// "I don't need it anymore"). "now" and "today" are not here: "I don't need it now" is a request.
 const TAIL_FILLER: &[&str] = &[
-    "please", "pls", "plz", "thanks", "thank", "you", "thx", "ty", "gracias", "anymore", "after",
-    "all", "mas", "ya", "por", "favor", "porfa",
+    "please", "pls", "plz", "thanks", "thank", "you", "thx", "ty", "gracias", "anymore", "mas",
+    "ya", "por", "favor", "porfa",
 ];
 /// The trimmed words that make a bare cancel word intent: "please cancel", "cancelar por favor".
 const POLITE: &[&str] = &["please", "pls", "plz", "por", "favor", "porfa"];
@@ -869,7 +869,7 @@ fn shows_intent(words: &str) -> bool {
 /// `words` folded with [`LEAD_FILLER`] and [`TAIL_FILLER`] trimmed, and whether a trimmed word
 /// was a polite one.
 fn trimmed(words: &str) -> (String, bool) {
-    let folded = fold(words);
+    let folded = fold_intent(words);
     let mut t: Vec<&str> = folded.split(' ').filter(|w| !w.is_empty()).collect();
     let mut polite = false;
     while let Some(first) = t.first().copied()
@@ -878,11 +878,21 @@ fn trimmed(words: &str) -> (String, bool) {
         polite |= POLITE.contains(&first);
         t.remove(0);
     }
-    while let Some(last) = t.last().copied()
-        && TAIL_FILLER.contains(&last)
-    {
-        polite |= POLITE.contains(&last);
-        t.pop();
+    // JOB-019: keep polite commands ("please cancel all") as intent. A quantity
+    // after a need phrase may instead narrow the work still requested.
+    let command = t
+        .first()
+        .is_some_and(|word| CANCEL_ALONE.contains(word) || matches!(*word, "close" | "cerrar"));
+    while let Some(last) = t.last().copied() {
+        // D-1203: only the pair "after all" is ordinary filler.
+        if t.ends_with(&["after", "all"]) {
+            t.truncate(t.len() - 2);
+        } else if TAIL_FILLER.contains(&last) || (command && last == "all") {
+            polite |= POLITE.contains(&last);
+            t.pop();
+        } else {
+            break;
+        }
     }
     (t.join(" "), polite)
 }
@@ -908,4 +918,18 @@ pub fn number_named(words: &str, open: &[i64]) -> Option<i64> {
         .filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()))
         .filter_map(|t| t.parse::<i64>().ok())
         .find(|n| open.contains(n))
+}
+
+/// JOB-019, L-1883: translate the affirmative sí to an existing filler before
+/// accent folding. A conditional si stays part of the clause, even after hola.
+fn fold_intent(words: &str) -> String {
+    if !words.contains(['í', 'Í', '\u{301}']) {
+        return fold(words);
+    }
+    let lower = words.to_lowercase().replace("i\u{301}", "í");
+    let tokens: Vec<_> = lower
+        .split(|c: char| !c.is_alphanumeric() && !matches!(c, '\'' | '’'))
+        .map(|word| if word == "sí" { "yes" } else { word })
+        .collect();
+    fold(&tokens.join(" "))
 }

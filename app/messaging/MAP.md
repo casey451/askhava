@@ -40,6 +40,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/retries.rs`: Text retries and what happens when they run out.
 - `src/rules.rs`: Quiet hours: when a text or a business email may go.
 - `src/scorecard_inputs.rs`: OPS-046's first-six-weeks email figures and the daily deferral check.
+- `src/send_cleanup.rs`: Recover known text refusals, blocks and holds by claimed attempt.
 - `src/send_window.rs`: When a non-urgent text to a homeowner may go, judged where her number may be read.
 - `src/sender_held.rs`: The hold on a phone waiting for the owner's approval.
 - `src/sender_pending.rs`: The sender-directory steps of a "LINK <PIN>" reply.

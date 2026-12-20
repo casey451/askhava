@@ -839,3 +839,65 @@ async fn request_without_consent_still_holds_and_alerts(mut db: Db) {
             .expect("audit")
     );
 }
+
+/// L-1662, INT-002, INT-037, CALL-022: naming equipment near a switch supplies no smoke.
+#[test]
+fn smoke_equipment_near_wiring_does_not_trigger_an_electrical_emergency() {
+    for (words, expected) in [
+        ("Install a smoke detector by the switch", Check::Clear),
+        ("Replace smoke-detector next to outlet", Check::Clear),
+        ("Switch and smoke‑alarm installation", Check::Clear),
+        ("100 Smoketree\nAve", Check::Clear),
+        ("Replace smoke alarms near the breaker panel", Check::Clear),
+        (
+            "Cambiar detector de humo junto al interruptor",
+            Check::Clear,
+        ),
+        ("Smoke alarm beeping by the outlet", Check::BeepQuestion),
+        ("Smoke detector by switch chirps, low battery", Check::Clear),
+    ] {
+        assert_eq!(check(words, false), expected, "{words}");
+        assert!(!crate::emergency::safety_call_trigger(words), "{words}");
+    }
+}
+
+/// Independent danger evidence still takes precedence over the equipment name.
+#[test]
+fn smoke_equipment_keeps_active_electrical_and_alarm_reports() {
+    for (words, hazard) in [
+        (
+            "Smoke detector by the switch is smoking",
+            Hazard::Electrical,
+        ),
+        ("Smoke alarm and smoke from the panel", Hazard::Electrical),
+        ("A plug is burning under a smoke alarm", Hazard::Electrical),
+        ("Smoke detector by a sparking outlet", Hazard::Electrical),
+        ("Smoke alarm by the switch going off", Hazard::CoAlarm),
+    ] {
+        assert_eq!(check(words, false), Check::Match(hazard), "{words}");
+        assert!(crate::emergency::safety_call_trigger(words), "{words}");
+    }
+}
+
+/// INT-002, L-1662: punctuation folded to a space must not turn a smoke
+/// report and an independent sentence into a device name.
+#[test]
+fn smoke_equipment_exclusions_stop_at_clause_boundaries() {
+    for words in [
+        "Outlet emitting smoke. Detector is broken",
+        "Switch producing smoke, alarm is dead",
+        "Smoke\nDetector broken near the switch",
+        "Smoke! Alarm by outlet failed",
+        "Breaker giving off smoke; detector needs service",
+    ] {
+        assert_eq!(
+            check(words, false),
+            Check::Match(Hazard::Electrical),
+            "{words}"
+        );
+        assert!(crate::emergency::safety_call_trigger(words), "{words}");
+    }
+    let report = "I see smoke. Alarm is broken.";
+    assert_eq!(check(report, false), Check::Match(Hazard::SmokeFire));
+    assert!(crate::emergency::safety_call_trigger(report));
+}

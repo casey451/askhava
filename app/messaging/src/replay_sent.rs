@@ -378,6 +378,7 @@ async fn mark_locked(
     .await)?;
     let entry = AuditEntry::status_change(Actor::System, ("messaging.outbox", row), from, "sent");
     db(audit(&mut tx, &entry).await)?;
+    crate::handlers::catch_up(&mut tx, row, sid, sent_at).await;
     db(tx.commit().await)?;
     Ok(ReplaySent::Marked)
 }

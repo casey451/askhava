@@ -236,6 +236,10 @@ async fn calls(port: u16) -> Vec<(Value, String)> {
 /// The `worker` binary's registry in dev, Twilio at the stand-in on `port`, with `owner` as
 /// `ASKHAVA_OWNER_PHONE` when given.
 fn worker(port: u16, owner: Option<&str>, clock: Arc<dyn Clock>) -> Registry {
+    worker_omitting(port, owner, clock, "")
+}
+
+fn worker_omitting(port: u16, owner: Option<&str>, clock: Arc<dyn Clock>, omit: &str) -> Registry {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("t484-{port}"));
     std::fs::create_dir_all(&dir).expect("storage dir");
     let base = format!("http://127.0.0.1:{port}/twilio");
@@ -271,6 +275,7 @@ fn worker(port: u16, owner: Option<&str>, clock: Arc<dyn Clock>) -> Registry {
     if let Some(owner) = owner {
         pairs.push(("ASKHAVA_OWNER_PHONE".to_owned(), owner.to_owned()));
     }
+    pairs.retain(|(key, _)| key != omit);
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");
     let stream =
         offdb_stream::OffDbStream::from_settings(&settings, pairs.clone(), clock).expect("stream");
@@ -578,4 +583,148 @@ async fn td_fee_30_a_filed_stripe_answer_is_stored_once_and_read(pool: PgPool) {
         Ok(false),
         "the newest is in force"
     );
+}
+
+/// PICK-048: the decision on the owner page is the decision used by the charge gate.
+async fn assert_decision(db: &mut PgConnection, reference: &str, allows: bool, when: Timestamp) {
+    let latest = askhava_quotes::api::latest_stripe_answer(db)
+        .await
+        .expect("read")
+        .expect("filed");
+    assert_eq!(latest.reference, reference);
+    assert_eq!(latest.answered_on, "2026-10-30");
+    assert_eq!(latest.filed_at, when);
+    assert_eq!(latest.allows, allows);
+    assert_eq!(stripe_answer_filed(db).await, Ok(allows));
+    let page = owner_settings_page_with(db, "fake-csrf", None)
+        .await
+        .expect("settings");
+    assert!(page.contains(reference));
+}
+
+/// L-2921: both directions at the same clock instant and an older clock
+/// still put the last filing in force. A later clock keeps its own time.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn stripe_answers_follow_filing_order_across_clock_ties(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let jar = signed_in(&mut db).await;
+    let owner = principal(&mut db, &jar, 60).await;
+    let tick = |us| at(60) + SignedDuration::from_micros(us);
+    for (reference, allows, clock, effective) in [
+        ("FIRST-YES", true, at(60), at(60)),
+        ("THEN-NO", false, at(60), tick(1)),
+        ("THEN-YES", true, at(60), tick(2)),
+        ("OLDER-NO", false, at(59), tick(3)),
+        ("LATER-YES", true, at(61), at(61)),
+    ] {
+        let form = StripeAnswerForm {
+            answered_on: "2026-10-30".to_owned(),
+            reference: reference.to_owned(),
+            allows: if allows { "yes" } else { "no" }.to_owned(),
+        };
+        let result = owner_file_stripe_answer(&mut db, &owner, &form, clock).await;
+        assert_eq!(result, Ok(SettingsNotice::StripeAnswerFiled));
+        assert_decision(&mut db, reference, allows, effective).await;
+    }
+}
+
+/// L-2921: force an actual wait on the first filing's outer audit transaction.
+/// The second writer must see the first commit after acquiring the lock.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn concurrent_stripe_filings_follow_commits(pool: PgPool) {
+    use askhava_quotes::api::file_stripe_answer;
+    let mut first = pool.begin().await.expect("filing transaction");
+    let mut second = pool.acquire().await.expect("second writer");
+    askhava_integration::set_app_role(&mut second)
+        .await
+        .expect("app");
+    let day = "2026-10-30".parse().expect("day");
+    file_stripe_answer(&mut first, (day, "EARLY-YES", true), at(60))
+        .await
+        .expect("first filing");
+    let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *second)
+        .await
+        .expect("pid");
+    let release = async {
+        let wait = "SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))";
+        while !sqlx::query_scalar::<_, bool>(wait)
+            .bind(pid)
+            .fetch_one(&mut *first)
+            .await
+            .expect("waiting writer")
+        {
+            tokio::task::yield_now().await;
+        }
+        first.commit().await.expect("first commit");
+    };
+    let filing = file_stripe_answer(&mut second, (day, "FINAL-NO", false), at(60));
+    let ((), result) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(release, filing)
+    })
+    .await
+    .expect("second writer waited for first commit");
+    result.expect("second filing");
+    let when = at(60) + SignedDuration::from_micros(1);
+    assert_decision(&mut second, "FINAL-NO", false, when).await;
+}
+
+/// PICK-048, L-2921: historical UUID order is not evidence of a later approval.
+/// A new filing supersedes both, and an exhausted clock cannot append another.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn legacy_stripe_tie_denies_until_refiled(pool: PgPool) {
+    use askhava_quotes::api::{AutoConfirmError, file_stripe_answer};
+    let mut db = pool.acquire().await.expect("conn");
+    let legacy = "INSERT INTO quotes.stripe_written_answer
+        (id, answered_on, reference, allows, filed_at)
+        VALUES ($1, '2026-10-30', 'OLD-YES', true, $3),
+               ($2, '2026-10-30', 'OLD-NO', false, $3)";
+    sqlx::query(legacy)
+        .bind(Uuid::from_u128(1))
+        .bind(Uuid::from_u128(2))
+        .bind(at(60).to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("legacy filings");
+    assert_decision(&mut db, "OLD-NO", false, at(60)).await;
+    let day = "2026-10-30".parse().expect("day");
+    file_stripe_answer(&mut db, (day, "NEW-YES", true), at(60))
+        .await
+        .expect("refile");
+    let next = at(60) + SignedDuration::from_micros(1);
+    assert_decision(&mut db, "NEW-YES", true, next).await;
+    file_stripe_answer(&mut db, (day, "LIMIT-NO", false), Timestamp::MAX)
+        .await
+        .expect("final representable filing");
+    let refused = file_stripe_answer(&mut db, (day, "OVER", true), Timestamp::MAX).await;
+    assert_eq!(refused, Err(AutoConfirmError::Database));
+    assert_eq!(stripe_answer_filed(&mut db).await, Ok(false));
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM quotes.stripe_written_answer").await,
+        4
+    );
+}
+
+/// L-1472, OPS-028, OPS-035: dev can still start without the main line.
+/// Neither owner handler may assume the first pool number is safe to show.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn owner_calls_without_a_known_main_number_dial_nothing(pool: PgPool) {
+    let fake = stand_in();
+    let clock = Arc::new(ManualClock::new(at(60)));
+    let registry = worker_omitting(fake.1, Some(CASEY), clock.clone(), "ASKHAVA_MAIN_NUMBER");
+    let mut db = pool.acquire().await.expect("conn");
+    let (alert, _) = alerted(&mut db).await;
+    let jar = signed_in(&mut db).await;
+    let owner = principal(&mut db, &jar, 60).await;
+    let form = BridgeForm {
+        alert: alert.to_string(),
+        press: Uuid::from_u128(0x1472).to_string(),
+    };
+    assert_eq!(
+        owner_bridge_press(&mut db, &owner, &form, at(60)).await,
+        Ok(true)
+    );
+    queue_call(&mut db, alert).await;
+    assert_eq!(run_due(&pool, &registry, &clock).await, vec![false, false]);
+    assert!(calls(fake.1).await.is_empty());
 }

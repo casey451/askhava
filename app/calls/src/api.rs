@@ -67,7 +67,7 @@ pub use crate::rules::{
 };
 pub use crate::safety_key_retry::{
     SAFETY_KEY_LOST_ALERT, SAFETY_KEY_RETRY_ATTEMPTS, SAFETY_KEY_RETRY_KIND,
-    queue_safety_key_retry, run_safety_key_retry, safety_key_lost,
+    queue_safety_key_retry, recover_safety_key_alerts, run_safety_key_retry, safety_key_lost,
 };
 pub use crate::safety_switch::{
     SAFETY_CONDITIONS, SAFETY_SWITCH_ACTION, SwitchChange, safety_approval, safety_switch,
@@ -88,10 +88,10 @@ pub use crate::voice::{
     safety_script, safety_twiml,
 };
 pub use crate::whos_calling::{
-    JobLanguage, JobSms, LINE_WAIT_ATTEMPTS, WHOS_CALLING_EMAIL_TEMPLATE, WHOS_CALLING_KIND,
-    WHOS_CALLING_TEMPLATE, WhosCalling, WhosCallingSent, generic_name, her_language, her_sms,
-    queue_whos_calling, run_whos_calling, run_whos_calling_consented, run_whos_calling_in,
-    send_whos_calling,
+    CallRelease, JobLanguage, JobSms, LINE_WAIT_ATTEMPTS, WHOS_CALLING_EMAIL_TEMPLATE,
+    WHOS_CALLING_KIND, WHOS_CALLING_TEMPLATE, WhosCalling, WhosCallingSent, generic_name,
+    her_language, her_sms, queue_whos_calling, run_whos_calling, run_whos_calling_consented,
+    run_whos_calling_in, send_whos_calling,
 };
 
 /// Whether job `job` ever had a masked line, open or closed (CALL-001, CALL-010, D-1688): the
@@ -138,3 +138,5 @@ pub async fn job_line(
     .map(|row| row.map(|r| (r.id, r.pool_number)))
     .map_err(|_| CallsError::Database)
 }
+
+pub use crate::voice::recover_safety_dials;

@@ -229,6 +229,17 @@ pub async fn recheck_after_hours(
     now: Timestamp,
 ) -> Result<bool, SwitchError> {
     let mut tx = locked(conn, business).await?;
+    let removed = recheck_locked(&mut tx, business, now).await?;
+    db(tx.commit().await)?;
+    Ok(removed)
+}
+
+/// BIZ-007: run the last-cover check in the transaction holding the business lock.
+async fn recheck_locked(
+    tx: &mut PgConnection,
+    business: Uuid,
+    now: Timestamp,
+) -> Result<bool, SwitchError> {
     let q = sqlx::query_scalar!(
         "UPDATE businesses.business b SET after_hours = false WHERE b.id = $1 AND b.after_hours \
          AND NOT EXISTS (SELECT 1 FROM businesses.emergency_switch s \
@@ -241,11 +252,10 @@ pub async fn recheck_after_hours(
     let Some(owner) = db(q.fetch_optional(&mut *tx).await)? else {
         return Ok(false);
     };
-    log(&mut tx, business, "businesses.after_hours_removed").await?;
+    log(tx, business, "businesses.after_hours_removed").await?;
     let owner = owner.ok_or(SwitchError::UnknownMember)?;
     let off = (AFTER_HOURS_OFF_KIND, business, owner);
-    queue(&mut tx, off, Some(OFF_REMOVED), now).await?;
-    db(tx.commit().await)?;
+    queue(tx, off, Some(OFF_REMOVED), now).await?;
     Ok(true)
 }
 
@@ -278,6 +288,7 @@ pub async fn set_emergency_emails(
     on: bool,
     now: Timestamp,
 ) -> Result<(), SwitchError> {
+    let mut tx = locked(conn, by.business).await?;
     let q = sqlx::query!(
         "INSERT INTO businesses.emergency_switch (member_id, business_id, switch_on) \
          SELECT id, business_id, $3 FROM businesses.team_member \
@@ -289,13 +300,13 @@ pub async fn set_emergency_emails(
         by.business,
         on
     );
-    if db(q.execute(&mut *conn).await)?.rows_affected() == 0 {
+    if db(q.execute(&mut *tx).await)?.rows_affected() == 0 {
         return Err(SwitchError::UnknownMember);
     }
     if !on {
-        recheck_after_hours(conn, by.business, now).await?;
+        recheck_locked(&mut tx, by.business, now).await?;
     }
-    Ok(())
+    db(tx.commit().await)
 }
 
 /// BIZ-042: queues the test emergency email to `by` (switch on only) and records the send.
@@ -326,40 +337,45 @@ pub async fn send_emergency_test(
 
 /// BIZ-042, D-362: stores the answer to "Did your phone alert you with Do Not Disturb or Sleep
 /// on?". A Yes needs a test sent since the switch went on; a Yes from the owner or a "Confirm and
-/// billing" person clears a suspension (a "Cards and quotes" person's never does, D-2012); a No
-/// clears the Yes and may remove the tick.
+/// billing" person clears only an earlier suspension (D-2012). A No clears the Yes and may
+/// remove the tick. The answer and its effect commit together under the business lock (L-2773).
 ///
 /// # Errors
-/// [`SwitchError::NoTest`] or `Database`.
+/// [`SwitchError::NoTest`], `UnknownMember` or `Database`.
 pub async fn record_alert_answer(
     conn: &mut PgConnection,
     by: Acting,
     yes: bool,
     now: Timestamp,
 ) -> Result<(), SwitchError> {
+    let mut tx = locked(conn, by.business).await?;
+    let member = crate::api::lock_member_seat(&mut tx, by.business, by.member)
+        .await
+        .map_err(|_| SwitchError::Database)?
+        .ok_or(SwitchError::UnknownMember)?;
     let q = sqlx::query!(
         "UPDATE businesses.emergency_switch SET yes_at = $3 WHERE member_id = $1 \
-         AND business_id = $2 AND switch_on AND test_sent_at IS NOT NULL",
+         AND business_id = $2 AND switch_on AND test_sent_at <= $4",
         by.member,
         by.business,
-        yes.then_some(now.to_sqlx()) as _
+        yes.then_some(now.to_sqlx()) as _,
+        now.to_sqlx() as _
     );
-    if db(q.execute(&mut *conn).await)?.rows_affected() == 0 {
+    if db(q.execute(&mut *tx).await)?.rows_affected() == 0 {
         return Err(SwitchError::NoTest);
     }
     if !yes {
-        recheck_after_hours(conn, by.business, now).await?;
-        return Ok(());
+        recheck_locked(&mut tx, by.business, now).await?;
+    } else if member.owner || member.roles.confirm_and_billing() {
+        let clear = sqlx::query!(
+            "UPDATE businesses.business SET after_hours_suspended_at = NULL \
+             WHERE id = $1 AND after_hours_suspended_at < $2",
+            by.business,
+            now.to_sqlx() as _
+        );
+        db(clear.execute(&mut *tx).await)?;
     }
-    let q = sqlx::query!(
-        "UPDATE businesses.business b SET after_hours_suspended_at = NULL WHERE b.id = $1 \
-         AND b.after_hours_suspended_at IS NOT NULL AND EXISTS (SELECT 1 FROM \
-         businesses.team_member m WHERE m.id = $2 AND m.business_id = b.id \
-         AND m.removed_at IS NULL AND (m.is_owner OR m.confirm_and_billing))",
-        by.business,
-        by.member
-    );
-    db(q.execute(conn).await).map(|_| ())
+    db(tx.commit().await)
 }
 
 /// BIZ-042, D-362: clears every Yes older than `life`, queues the re-test email and records it as

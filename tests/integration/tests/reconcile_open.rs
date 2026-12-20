@@ -531,3 +531,251 @@ async fn td_fee_49_a_pending_t066_refund_is_stored_as_pending(pool: PgPool) {
     assert_eq!(scalar(&pool, t066, "pending").await, 1, "sent through T066");
     assert_eq!(entries(&pool, "refund").await, 0);
 }
+
+/// An older unresolved prefix fills a retry page. Only the last charge can settle.
+async fn seed_retry_page(pool: &PgPool) -> FakeStripe {
+    pick(pool).await;
+    sqlx::query(
+        "INSERT INTO payments.reconcile_open (stripe_charge_id, stripe_intent_id, amount_cents,
+           refunded_cents, fee_cents, balance_transaction, first_seen, last_tried, tries, last_code)
+         SELECT 'ch_FakeT288n' || n, CASE WHEN n = 9 THEN 'pi_FakeT288' ELSE 'pi_Missing' || n END,
+           7500, 0, 248, 'txn_FakeT288n' || n, $1, $1::timestamptz + n * interval '1 second',
+           1, 'write-failed' FROM generate_series(1, 9) AS n",
+    )
+    .bind(jiff_sqlx::Timestamp::from(night(0)))
+    .execute(pool)
+    .await
+    .expect("older open charges");
+    let stripe = FakeStripe::with(vec![charge(9, "pi_FakeT288", None)]);
+    // This malformed listing must still affect the comparison after the final page.
+    stripe
+        .charges
+        .lock()
+        .expect("charges")
+        .push((night(10).as_second(), charge(10, "malformed", None)));
+    stripe
+}
+
+async fn next_retry_page(pool: &PgPool) -> serde_json::Value {
+    sqlx::query_scalar(
+        "SELECT payload FROM core.task WHERE kind = 'payments.reconcile'
+         AND payload ? 'step' ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("queued continuation")
+}
+
+async fn checkpoint(pool: &PgPool) -> Option<jiff_sqlx::Timestamp> {
+    sqlx::query_scalar("SELECT run_started_at FROM payments.reconcile_checkpoint")
+        .fetch_optional(pool)
+        .await
+        .expect("checkpoint")
+}
+
+/// L-0715, FEE-029, FEE-030: a later invocation resumes at the tail, even across midnight.
+/// A replay of a committed page neither fetches again nor counts a second time.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn retry_pages_keep_the_original_run_and_compare_only_once(pool: PgPool) {
+    use askhava_payments::api::run_reconcile;
+
+    let stripe = seed_retry_page(&pool).await;
+    let key = secret();
+    let root = serde_json::json!({});
+    run_reconcile(&pool, &stripe, &key, &root, night(10))
+        .await
+        .expect("listed");
+    let first = next_retry_page(&pool).await;
+    run_reconcile(&pool, &stripe, &key, &first, night(11))
+        .await
+        .expect("prefix");
+    assert_eq!(stripe.fetches(), 8);
+    assert!(checkpoint(&pool).await.is_none());
+    assert_eq!(alerts(&pool, MISMATCH_ALERT).await, 0);
+    assert_eq!(entries(&pool, "charge").await, 0);
+    let tail = next_retry_page(&pool).await;
+    assert_ne!(first, tail);
+    run_reconcile(&pool, &stripe, &key, &first, night(11))
+        .await
+        .expect("replay");
+    assert_eq!(stripe.fetches(), 8);
+    for _ in 0..2 {
+        run_reconcile(&pool, &stripe, &key, &tail, night(11))
+            .await
+            .expect("tail");
+    }
+    assert_eq!(stripe.fetches(), 9);
+    assert_eq!(
+        checkpoint(&pool).await.expect("finished").to_jiff(),
+        night(10)
+    );
+    let value: serde_json::Value =
+        sqlx::query_scalar("SELECT report FROM payments.reconcile_progress WHERE step IS NULL")
+            .fetch_one(&pool)
+            .await
+            .expect("final report");
+    let report: ReconcileReport = serde_json::from_value(value).expect("report");
+    assert_eq!(
+        (report.seen, report.malformed, report.retried, report.open),
+        (1, 1, 9, 8)
+    );
+    assert_eq!(report.stripe.charged, 7500);
+    assert_eq!(report.stripe, report.ledger);
+    assert!(!report.matched());
+    assert_eq!(entries(&pool, "charge").await, 1);
+    assert_eq!(alerts(&pool, MISMATCH_ALERT).await, 1);
+    assert_eq!(alerts(&pool, OPEN_CHARGE_ALERT).await, 8);
+    assert!(stripe.refunds().is_empty());
+}
+
+/// L-0715: a failed successor enqueue cannot leave the unread tail stranded.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn retry_page_rolls_back_if_its_successor_cannot_be_queued(pool: PgPool) {
+    use askhava_payments::api::run_reconcile;
+
+    let stripe = seed_retry_page(&pool).await;
+    let key = secret();
+    run_reconcile(&pool, &stripe, &key, &serde_json::json!({}), night(10))
+        .await
+        .expect("listed");
+    let first = next_retry_page(&pool).await;
+    sqlx::query(
+        "ALTER TABLE core.task ADD CONSTRAINT no_next CHECK (NOT (payload ? 'step')) NOT VALID",
+    )
+    .execute(&pool)
+    .await
+    .expect("deny next step");
+    assert!(
+        run_reconcile(&pool, &stripe, &key, &first, night(10))
+            .await
+            .is_err()
+    );
+    assert!(checkpoint(&pool).await.is_none());
+    assert_eq!(row(&pool, "ch_FakeT288n1").await.0, 1);
+    sqlx::query("ALTER TABLE core.task DROP CONSTRAINT no_next")
+        .execute(&pool)
+        .await
+        .expect("allow next step");
+    run_reconcile(&pool, &stripe, &key, &first, night(10))
+        .await
+        .expect("retry same page");
+    assert_eq!(row(&pool, "ch_FakeT288n1").await.0, 2);
+    let tail = next_retry_page(&pool).await;
+    assert_ne!(first, tail);
+    run_reconcile(&pool, &stripe, &key, &tail, night(10))
+        .await
+        .expect("tail");
+    assert_eq!(entries(&pool, "charge").await, 1);
+    assert_eq!(
+        checkpoint(&pool).await.expect("finished").to_jiff(),
+        night(10)
+    );
+}
+
+/// L-0719: two full alert pages and one more due row, one younger open
+/// row and one old settled row. All have already been tried this run.
+async fn alert_backlog(pool: &PgPool) -> PgPool {
+    sqlx::query(
+        "INSERT INTO payments.reconcile_open (stripe_charge_id, stripe_intent_id,
+             amount_cents, refunded_cents, fee_cents, balance_transaction, first_seen,
+             last_tried, tries, last_code, settled_at)
+         SELECT 'ch_Backlog' || n, 'pi_Backlog' || n, 7500, 0, 248, 'txn_Backlog' || n,
+             CASE WHEN n = 66 THEN $1::timestamptz + interval '1 day' ELSE $1 END,
+             $2::timestamptz, 1, 'not-found', CASE WHEN n = 67 THEN $2 END
+         FROM generate_series(1, 67) AS n",
+    )
+    .bind(jiff_sqlx::Timestamp::from(night(3)))
+    .bind(jiff_sqlx::Timestamp::from(night(10)))
+    .execute(pool)
+    .await
+    .expect("open rows");
+    sqlx::postgres::PgPoolOptions::new()
+        .after_connect(|db, _| Box::pin(askhava_integration::set_app_role(db)))
+        .connect_lazy_with(pool.connect_options().as_ref().clone())
+}
+
+/// Exactly the oldest eligible IDs have both a durable mark and one High alert.
+async fn assert_alert_page(pool: &PgPool, expected: usize) {
+    let marks: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM payments.reconcile_open WHERE alerted_at IS NOT NULL ORDER BY id",
+    )
+    .fetch_all(pool)
+    .await
+    .expect("marked");
+    let oldest: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM payments.reconcile_open WHERE settled_at IS NULL ORDER BY first_seen, id",
+    )
+    .fetch_all(pool)
+    .await
+    .expect("oldest");
+    assert_eq!(marks, oldest[..expected]);
+    let ids: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT subject_id FROM ops.alert WHERE kind = $1 AND subject_kind = $1
+         AND severity = 'high' ORDER BY subject_id",
+    )
+    .bind(OPEN_CHARGE_ALERT)
+    .fetch_all(pool)
+    .await
+    .expect("alerts");
+    assert_eq!(ids, marks);
+}
+
+/// L-0719, L-0715: an interrupted later page leaves earlier alerts committed.
+/// Resume with the same cutoff, even when a younger row is now seven days old.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn alert_pages_survive_interruption_and_replay(pool: PgPool) {
+    use askhava_payments::api::run_reconcile;
+
+    let app = alert_backlog(&pool).await;
+    let stripe = FakeStripe::with(vec![]);
+    let key = secret();
+    run_reconcile(&app, &stripe, &key, &serde_json::json!({}), night(10))
+        .await
+        .expect("first page");
+    assert_alert_page(&pool, 32).await;
+    let step = next_retry_page(&pool).await;
+    sqlx::query(
+        "ALTER TABLE ops.alert ADD CONSTRAINT refuse_open
+         CHECK (kind <> 'payments.reconcile_open') NOT VALID",
+    )
+    .execute(&pool)
+    .await
+    .expect("interrupt");
+    let next = || run_reconcile(&app, &stripe, &key, &step, night(11));
+    assert!(next().await.is_err());
+    assert_alert_page(&pool, 32).await;
+    assert!(checkpoint(&pool).await.is_none());
+    sqlx::query("ALTER TABLE ops.alert DROP CONSTRAINT refuse_open")
+        .execute(&pool)
+        .await
+        .expect("recover");
+    let (a, b) = tokio::join!(next(), next());
+    a.expect("retry");
+    b.expect("duplicate");
+    assert_alert_page(&pool, 64).await;
+    assert!(checkpoint(&pool).await.is_none());
+    let tail = next_retry_page(&pool).await;
+    run_reconcile(&app, &stripe, &key, &tail, night(11))
+        .await
+        .expect("finish");
+    assert_alert_page(&pool, 65).await;
+    let open: i64 = sqlx::query_scalar(
+        "SELECT (report->>'open')::bigint FROM payments.reconcile_progress WHERE step IS NULL",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("final report");
+    assert_eq!(open, 66);
+    assert_eq!(checkpoint(&pool).await.expect("done").to_jiff(), night(10));
+    assert_eq!(stripe.fetches(), 0);
+}
+
+/// L-0719: direct callers also page and take row locks without a worker step fence.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn concurrent_direct_runs_count_all_open_rows_and_alert_once(pool: PgPool) {
+    let app = alert_backlog(&pool).await;
+    let stripe = FakeStripe::with(vec![]);
+    let (a, b) = tokio::join!(run(&app, &stripe, 10), run(&app, &stripe, 10));
+    assert_eq!((a.open, b.open), (66, 66));
+    assert_alert_page(&pool, 65).await;
+}

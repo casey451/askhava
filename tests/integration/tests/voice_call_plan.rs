@@ -195,8 +195,8 @@ async fn place(pool: &PgPool, port: u16, call: &SafetyCall) -> String {
         secret: &key,
         public_base: BASE,
     };
-    let now = ts() + SignedDuration::from_mins(5);
-    match place_safety_call(pool, &vault(), &dialer, call, now).await {
+    let now = ManualClock::new(ts() + SignedDuration::from_mins(5));
+    match place_safety_call(pool, &vault(), &dialer, call, &now).await {
         Ok(SafetyOutcome::Placed(sid)) => sid,
         other => panic!("not placed: {other:?}"),
     }

@@ -236,12 +236,12 @@ struct Envelope {
     livemode: bool,
     #[serde(default)]
     account: Option<String>,
-    data: EnvelopeData,
-}
-
-#[derive(serde::Deserialize)]
-struct EnvelopeData {
-    object: Value,
+    // D-2073: a supported event can still need a High alert when data is
+    // absent or malformed. Only a named object field may supply its payload.
+    // Accepting a positional sequence here would let an array's first item
+    // stand in for that field.
+    #[serde(default)]
+    data: Value,
 }
 
 /// The event, when it is of this process's mode and account, has a well-formed `evt_…` ID and is
@@ -256,7 +256,7 @@ fn checked(account: &StripeAccount, body: &[u8]) -> Option<Event> {
     if !(ours && same_account && well_formed) {
         return None;
     }
-    let dispatch = dispatch_of(&e.kind, &e.data.object)?;
+    let dispatch = dispatch_of(&e.kind, e.data.get("object").unwrap_or(&Value::Null))?;
     Some(Event {
         id: e.id,
         kind: e.kind,

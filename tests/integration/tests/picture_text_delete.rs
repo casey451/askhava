@@ -524,3 +524,85 @@ async fn a_failed_discard_of_a_held_picture_is_retried(pool: PgPool) {
         "deleted by the retry"
     );
 }
+
+/// PRIV-014: the first two deletes fail. The last succeeds at the provider.
+struct PartialDiscard {
+    pool: PgPool,
+    fetched: AtomicU32,
+    discarded: AtomicU32,
+}
+
+impl PictureSource for PartialDiscard {
+    async fn fetch(&self, _: &str, _: u32) -> Result<Option<PreparedPicture>, PhotoError> {
+        self.fetched.fetch_add(1, Ordering::Relaxed);
+        // Lose the request binding between hold and the final locked check.
+        sqlx::query("DELETE FROM intake.intake_answer WHERE question_id = 'photo_pending'")
+            .execute(&self.pool)
+            .await
+            .expect("remove binding");
+        Ok(None)
+    }
+
+    async fn discard(&self, tail: &str) -> bool {
+        let index = self.discarded.fetch_add(1, Ordering::Relaxed);
+        assert_eq!(tail, format!("MM/ME{}", index + 1));
+        tail == "MM/ME3"
+    }
+}
+
+/// L-1823: reject one retry insert. The independent retry still queues, the
+/// last delete runs, and the parent fails even on its final attempt.
+async fn partial_cleanup(pool: PgPool, stale: bool, blocked: &str) {
+    let inbox = Uuid::new_v4();
+    if stale {
+        request(&pool, inbox).await;
+    }
+    let check = match blocked {
+        "ME1" => "ALTER TABLE core.task ADD CHECK (dedupe_key <> 'intake.picture_delete:ME1')",
+        _ => "ALTER TABLE core.task ADD CHECK (dedupe_key <> 'intake.picture_delete:ME2')",
+    };
+    sqlx::query(check)
+        .execute(&pool)
+        .await
+        .expect("block retry");
+    let keys = Arc::new(PictureKeys {
+        source: PartialDiscard {
+            pool: pool.clone(),
+            fetched: AtomicU32::new(0),
+            discarded: AtomicU32::new(0),
+        },
+        secret: secret(),
+    });
+    let task = askhava_core::api::Claimed {
+        id: 1,
+        kind: PICTURE_TEXT_KIND.to_owned(),
+        attempts: DEFAULT_MAX_ATTEMPTS,
+        payload: askhava_intake::api::picture_payload(inbox, "MM", &["ME1", "ME2", "ME3"]),
+    };
+    let result = run_picture_text_at(pool.clone(), Arc::clone(&keys), task, t0()).await;
+    assert!(result.is_err());
+    assert_eq!(
+        keys.source.fetched.load(Ordering::Relaxed),
+        u32::from(stale)
+    );
+    assert_eq!(keys.source.discarded.load(Ordering::Relaxed), 3);
+    assert_eq!(counts(&pool, blocked).await, (0, 0));
+    let retry = if blocked == "ME1" { "ME2" } else { "ME1" };
+    assert_eq!(delete_task(&pool, retry).await, (0, true));
+    assert_eq!(counts(&pool, "ME3").await, (0, 0));
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn discarded_text_continues_after_failed_delete_and_retry_write(pool: PgPool) {
+    partial_cleanup(pool, false, "ME1").await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_cleanup_of_stale_current_photo_still_drains_the_rest(pool: PgPool) {
+    partial_cleanup(pool, true, "ME1").await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_cleanup_in_stale_remainder_still_reaches_last_photo(pool: PgPool) {
+    partial_cleanup(pool, true, "ME2").await;
+}

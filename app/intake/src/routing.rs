@@ -4,7 +4,7 @@
 //! INT-018, INT-022, LIC-017, LIC-018; rust brain R1, R5, R11).
 //!
 //! [`route`] is the pure decision; [`apply`] carries it out in one transaction: the request closes,
-//! its jobs leave Intake (`ClosedEarly` or `NotCovered`), the one reply is queued, a request nobody
+//! eligible jobs move to `ClosedEarly` or `NotCovered`, the one reply is queued, a request nobody
 //! covers yet is logged as recruiting demand (OPS-041 reads it) and an audit row is written.
 //!
 //! T184 (D-1020): once the trade check passes, [`tell_coverage`] takes the `quotes::api::coverage`
@@ -174,9 +174,9 @@ pub fn move_refused(from_state: &str, to_state: &str) -> bool {
 #[must_use]
 pub fn asks_property_management(words: &str) -> bool {
     let folded = format!(" {} ", fold(words));
-    PROPERTY_MANAGEMENT
-        .iter()
-        .any(|p| folded.contains(&format!(" {p} ")))
+    let mut phrases = PROPERTY_MANAGEMENT.iter().chain(PLACEMENT);
+    let matched = |phrase: &&str| folded.contains(&format!(" {phrase} "));
+    phrases.any(matched) || asks_to_lease(&folded)
 }
 
 /// What the routing step needs to know about a request.
@@ -289,10 +289,9 @@ pub async fn trade_is_open(db: &mut PgConnection, trade: &str) -> Result<bool, I
         .map_err(|_| IntakeError::Database)
 }
 
-/// Carries out a non-[`Outcome::Continue`] outcome for `req` in one transaction, once: the request
-/// closes, its jobs move to Closed early or Not covered, the reply is queued, a trade nobody covers
-/// yet is logged as recruiting demand (a refused move or home watch request is not: recruiting
-/// cannot fill it, D-1008) and an audit row is written (OPS-041). Returns the queued reply, or
+/// In one transaction, closes `req` once, moves eligible jobs to Closed early or Not covered,
+/// queues the reply and writes the audit row (OPS-041). Recruiting demand includes trades nobody
+/// covers yet and excludes refused move and home watch requests (D-1008). Returns the reply, or
 /// `None` for [`Outcome::Continue`] and for a request that was already closed.
 ///
 /// # Errors
@@ -333,25 +332,26 @@ pub(crate) async fn apply_with<S: Sink>(
     (req, outcome): (&Request<'_>, Outcome),
     routing: &Routing<'_>,
 ) -> Result<Option<S::Out>, IntakeError> {
+    apply_scoped(db, sink, (req, outcome), routing, None).await
+}
+
+/// INT-017, INT-032, L-1865: a refusal, its demand record and the guarded reply
+/// commit together. A stale single-job decision has no effects.
+async fn apply_scoped<S: Sink>(
+    db: &mut PgConnection,
+    sink: &S,
+    (req, outcome): (&Request<'_>, Outcome),
+    routing: &Routing<'_>,
+    target: Option<Uuid>,
+) -> Result<Option<S::Out>, IntakeError> {
     let Some((status, template, action)) = effect(outcome) else {
         return Ok(None);
     };
     check_request(req, outcome)?;
-    let at = routing.msg.received_at;
-    if models::conversation_state(db, routing.conversation)
-        .await?
-        .is_none()
-    {
-        return Err(IntakeError::UnknownRequest);
-    }
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    let jobs = models::request_jobs(&mut tx, routing.conversation).await?;
-    if !models::close_request(&mut tx, routing.conversation, at).await? {
+    let Some(jobs) = route_jobs(&mut tx, routing, target, status).await? else {
         return Ok(None);
-    }
-    for job in &jobs {
-        leave_intake(&mut tx, *job, status, at).await?;
-    }
+    };
     if logs_demand(outcome) {
         log_demand(&mut tx, req, routing, &jobs).await?;
     }
@@ -396,7 +396,7 @@ fn effect(outcome: Outcome) -> Option<(JobStatus, &'static str, &'static str)> {
 /// INT-017, INT-032, CARD-001: tells the homeowner the coverage `quotes::api::coverage` counted
 /// for `job`, one job of the request: "We'll send this to the <N> <trade> businesses" (the
 /// singular for 1), the SPLIT offer, or, when nobody covers it, Not covered for that job alone
-/// ([`Why::NobodyCovers`]; the whole request through [`apply`] only when no other job of it is
+/// ([`Why::NobodyCovers`]; the request closes only when no other job of it is
 /// still live, so a SPLIT's other trade is never touched, D-1020). A request that was already
 /// closed, or a `job` already final, gets nothing. Returns the queued reply.
 ///
@@ -449,7 +449,10 @@ async fn tell_coverage_with<S: Sink>(
     routing: &Routing<'_>,
 ) -> Result<Option<S::Out>, IntakeError> {
     let (template, count) = match coverage {
-        Coverage::NotCovered => return not_covered(db, sink, (req, job), routing).await,
+        Coverage::NotCovered => {
+            let outcome = Outcome::NotCovered(Why::NobodyCovers);
+            return apply_job(db, sink, (req, outcome, job), routing).await;
+        }
         Coverage::Split => (SPLIT_TEMPLATE, None),
         Coverage::Send(1) => (COUNT_ONE_TEMPLATE, None),
         Coverage::Send(n) => (COUNT_MANY_TEMPLATE, Some(n.to_string())),
@@ -462,50 +465,62 @@ async fn tell_coverage_with<S: Sink>(
         .map(Some)
 }
 
-/// INT-017, D-1020: `job` is not covered. With another job of the request still live (not final)
-/// only `job` moves to Not covered, with its reply, demand row and audit row in one transaction,
-/// and the request stays open; otherwise the whole request goes through [`apply`]. A job already
-/// final, or a closed request, gets nothing.
-async fn not_covered<S: Sink>(
+/// INT-017, INT-032, L-1792: preserve the refusal reason for a single job, including
+/// its status, reply and recruiting policy. Only the last live job closes the request.
+pub(crate) async fn apply_job<S: Sink>(
     db: &mut PgConnection,
     sink: &S,
-    (req, job): (&Request<'_>, Uuid),
+    (req, outcome, job): (&Request<'_>, Outcome, Uuid),
     routing: &Routing<'_>,
 ) -> Result<Option<S::Out>, IntakeError> {
-    let outcome = Outcome::NotCovered(Why::NobodyCovers);
-    check_request(req, outcome)?;
-    let jobs = models::request_jobs(db, routing.conversation).await?;
-    if !jobs.contains(&job) {
-        return Err(IntakeError::UnknownRequest);
-    }
-    let mut live = Vec::new();
-    for other in jobs.into_iter().filter(|j| *j != job) {
-        if !status_of(db, other).await?.is_final() {
-            live.push(other);
-        }
-    }
-    if live.is_empty() {
-        return apply_with(db, sink, (req, outcome), routing).await;
-    }
-    if !open_request(db, routing.conversation).await? || status_of(db, job).await?.is_final() {
+    apply_scoped(db, sink, (req, outcome), routing, Some(job)).await
+}
+
+/// INT-032, JOB-004: take the homeowner and conversation locks in job-opening order,
+/// then all linked jobs in the UUID order of `request_jobs`. The last live job closes
+/// the request. Keep the full list for its request number, or just the partial job.
+async fn route_jobs(
+    tx: &mut PgConnection,
+    routing: &Routing<'_>,
+    target: Option<Uuid>,
+    status: JobStatus,
+) -> Result<Option<Vec<Uuid>>, IntakeError> {
+    let conversation = routing.conversation;
+    if !models::lock_homeowner_request(tx, conversation).await? {
         return Ok(None);
     }
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    leave_intake(&mut tx, job, JobStatus::NotCovered, routing.msg.received_at).await?;
-    log_demand(&mut tx, req, routing, &[job]).await?;
-    let queued = queue(&mut tx, sink, NOT_COVERED_TEMPLATE, routing, None).await?;
-    let entry = AuditEntry {
-        actor: Actor::System,
-        action: "intake.not_covered",
-        subject_kind: "intake.conversation",
-        subject_id: routing.conversation,
-        change: Change::Action,
-    };
-    audit(&mut tx, &entry)
-        .await
-        .map_err(|_| IntakeError::Audit)?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
-    Ok(Some(queued))
+    let jobs = models::request_jobs(tx, conversation).await?;
+    if target.is_some_and(|job| !jobs.contains(&job)) {
+        return Err(IntakeError::UnknownRequest);
+    }
+    let mut locked = Vec::with_capacity(jobs.len());
+    for &job in &jobs {
+        let from = askhava_jobs::api::lock_for_quote_change(tx, job)
+            .await
+            .map_err(|_| IntakeError::Job)?;
+        locked.push((job, from));
+    }
+    let at = routing.msg.received_at;
+    if let Some(job) = target {
+        let mut last = true;
+        for (id, from) in locked {
+            if id != job {
+                last &= from.is_final();
+            } else if !leave_intake(tx, job, (from, status), at).await? {
+                return Ok(None);
+            }
+        }
+        if !last {
+            return Ok(Some(vec![job]));
+        }
+    } else {
+        for (job, from) in locked {
+            leave_intake(tx, job, (from, status), at).await?;
+        }
+    }
+    Ok(models::close_request(tx, conversation, at)
+        .await?
+        .then_some(jobs))
 }
 
 /// Job `job`'s current status (JOB-001).
@@ -635,20 +650,20 @@ fn check_code(code: &str, error: IntakeError) -> Result<(), IntakeError> {
     if valid { Ok(()) } else { Err(error) }
 }
 
-/// Moves a job still in Intake (or Open) to `status`; a final or moved-on job is left alone.
+/// JOB-002, JOB-004: true only for an applied move. Skip a job that progressed beyond
+/// this particular destination or lost the guarded move to another writer.
 async fn leave_intake(
     db: &mut PgConnection,
     job: Uuid,
-    status: JobStatus,
+    (from, status): (JobStatus, JobStatus),
     at: Timestamp,
-) -> Result<(), IntakeError> {
-    let from = current(db, job).await.map_err(|_| IntakeError::Job)?.status;
-    if from.is_final() {
-        return Ok(());
+) -> Result<bool, IntakeError> {
+    if !from.can_move_to(status) {
+        return Ok(false);
     }
     move_to(db, job, (from, status), at, Actor::System)
         .await
-        .map(|_moved_or_moved_on| ())
+        .map(|moved| moved.applied().is_some())
         .map_err(|_| IntakeError::Job)
 }
 
@@ -714,9 +729,9 @@ impl Sink for ToOutbox<'_> {
 }
 
 /// TXT-011: only the explicitly linked coverage path uses a job-specific subject.
-struct LinkedOutbox<'a> {
-    secret: &'a SecretString,
-    job: Uuid,
+pub(crate) struct LinkedOutbox<'a> {
+    pub(crate) secret: &'a SecretString,
+    pub(crate) job: Uuid,
 }
 
 impl Sink for LinkedOutbox<'_> {
@@ -764,4 +779,46 @@ async fn queue<S: Sink>(
     let subject = [routing.conversation, routing.msg.inbox_id];
     let ids = (routing.conversation, routing.msg.contact);
     sink.deliver(db, ids, (template, &subject, body)).await
+}
+
+/// LIC-018, L-1858: tenant placement and owner requests to let a property.
+const PLACEMENT: &[&str] = &[
+    "find new tenants",
+    "find a new tenant",
+    "find new renters",
+    "find a new renter",
+    "finding tenants",
+    "finding new tenants",
+    "finding renters",
+    "finding new renters",
+    "tenant placement",
+    "buscar nuevos inquilinos",
+    "buscar un nuevo inquilino",
+    "buscar inquilinos nuevos",
+    "encontrar nuevos inquilinos",
+    "encontrar un nuevo inquilino",
+    "encontrar inquilinos nuevos",
+    "alquilar mi casa",
+    "alquilar mi propiedad",
+    "alquilar mi apartamento",
+    "rentar mi apartamento",
+];
+
+/// A homeowner describing a property they rent out may just want it cleaned.
+/// A separate request to lease it or place tenants still counts.
+fn asks_to_lease(folded: &str) -> bool {
+    [
+        " lease out ",
+        " rent out ",
+        " lease my house ",
+        " lease my home ",
+        " lease my property ",
+    ]
+    .iter()
+    .any(|phrase| {
+        folded.match_indices(*phrase).any(|(at, _)| {
+            let before = &folded[..at];
+            !before.ends_with(" i") && !before.ends_with(" we")
+        })
+    })
 }

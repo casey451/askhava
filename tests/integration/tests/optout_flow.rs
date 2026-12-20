@@ -805,3 +805,37 @@ async fn start_before_defer_keeps_opt_out_evidence_only(pool: PgPool) {
     let starts = "SELECT count(*) FROM messaging.optout_event WHERE action='start'";
     assert_eq!(count(&pool, starts).await, 1);
 }
+
+/// L-2280, CON-010, CON-035: a time slot alone leaves the conversation open,
+/// an explicit revocation lists the number and a slot request cannot lift it.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_con_05_slot_request_keeps_the_current_suppression_state(pool: PgPool) {
+    let vault = vault();
+    let mut db = pool.acquire().await.expect("connection");
+    let phone = "+19285550142";
+    let her = contact(&mut db, &vault, phone).await;
+    let slot = inbound(
+        her,
+        phone,
+        "Can you take me off the 3pm slot",
+        ProviderKeyword::None,
+    );
+    assert_eq!(on(&mut db, &vault, &slot, 0).await, Outcome::Open);
+    let both = inbound(
+        her,
+        phone,
+        "Can you take me off the 3pm slot and stop texting me",
+        ProviderKeyword::None,
+    );
+    assert!(matches!(
+        on(&mut db, &vault, &both, 60).await,
+        Outcome::OptedOut {
+            confirmation: Some(_),
+            ..
+        }
+    ));
+    assert_eq!(
+        on(&mut db, &vault, &slot, 120).await,
+        Outcome::Suppressed { alert: None }
+    );
+}

@@ -13,7 +13,8 @@
 // again reuses the same press ID, so the server answers from the same attempt. Nothing here
 // decides a payment: the release waits on Stripe's signed webhook (PICK-022). The fee is the
 // server's, read from the button, never sent. The button stays enabled; the server handles a
-// double press (A11Y-031). Fake data only in tests.
+// repeated press ID (A11Y-031). Overlapping presses share one in-flight attempt, including
+// the bank prompt and state read. Fake data only in tests.
 
 interface StripeCard {
   mount(selector: string): void;
@@ -46,6 +47,13 @@ interface PressReply {
 
 type StripeFactory = (key: string) => StripeClient;
 
+interface CardEntry {
+  stripe: StripeClient;
+  card: StripeCard;
+}
+
+const CARD_UNAVAILABLE = "We couldn't load the card form. Reload this page to try again.";
+
 function field(form: HTMLFormElement, name: string): HTMLInputElement | null {
   const found = form.elements.namedItem(name);
   return found instanceof HTMLInputElement ? found : null;
@@ -71,11 +79,16 @@ async function answer(reply: Promise<Response>): Promise<PressReply | null> {
   }
 }
 
-function send(form: HTMLFormElement): Promise<PressReply | null> {
+/** Capture the press ID and save choice before waiting for Stripe (FEE-016, L-0572). */
+function pressBody(form: HTMLFormElement): URLSearchParams {
   const body = new URLSearchParams();
   for (const [name, value] of new FormData(form)) {
     if (typeof value === "string") body.append(name, value);
   }
+  return body;
+}
+
+function send(form: HTMLFormElement, body: URLSearchParams): Promise<PressReply | null> {
   return answer(fetch(form.action, { method: "POST", body, headers: { accept: "application/json" } }));
 }
 
@@ -125,12 +138,16 @@ async function checkWithBank(stripe: StripeClient, form: HTMLFormElement, secret
   write(form, state);
 }
 
-async function show(stripe: StripeClient, form: HTMLFormElement, reply: PressReply | null): Promise<void> {
+async function show(stripe: StripeClient | undefined, form: HTMLFormElement, reply: PressReply | null): Promise<void> {
   if (reply === null) {
     say("confirm-error", TRY_AGAIN);
     return;
   }
   if (reply.state === "approve" && typeof reply.client_secret === "string") {
+    if (stripe === undefined) {
+      say("confirm-error", CARD_UNAVAILABLE);
+      return;
+    }
     write(form, reply);
     await checkWithBank(stripe, form, reply.client_secret);
     return;
@@ -143,36 +160,70 @@ function needsCard(form: HTMLFormElement): boolean {
   return form.dataset.paid !== "no" || field(form, "save_card")?.checked === true;
 }
 
-async function press(stripe: StripeClient, card: StripeCard, form: HTMLFormElement): Promise<void> {
-  say("confirm-error", "");
-  const method = field(form, "payment_method");
-  if (method === null) return;
-  method.value = "";
+async function press(entry: CardEntry | null, form: HTMLFormElement): Promise<void> {
+  const body = pressBody(form);
+  body.set("payment_method", "");
   if (needsCard(form)) {
+    if (entry === null) {
+      say("confirm-error", CARD_UNAVAILABLE);
+      return;
+    }
+    const { stripe, card } = entry;
     const made = await stripe.createPaymentMethod({ type: "card", card }).catch((): StripeResult => ({}));
     if (made.paymentMethod === undefined) {
       say("confirm-error", "Check the card number, expiry date and security code, then press the button again.");
       return;
     }
-    method.value = made.paymentMethod.id;
+    body.set("payment_method", made.paymentMethod.id);
   }
-  await show(stripe, form, await send(form));
+  await show(entry?.stripe, form, await send(form, body));
 }
 
+const pending = new WeakSet<HTMLFormElement>();
+
+/** A11Y-031: keep focus and the button enabled. A retry requires a new press after this one settles. */
+async function submit(form: HTMLFormElement, run: () => Promise<void>): Promise<void> {
+  if (pending.has(form)) return;
+  pending.add(form);
+  try {
+    say("confirm-error", "");
+    say("confirm-status", "Sending your confirmation. Stay on this page.");
+    await run();
+  } catch {
+    say("confirm-error", TRY_AGAIN);
+  } finally {
+    pending.delete(form);
+    if (document.getElementById("confirm-error")?.textContent) say("confirm-status", "");
+  }
+}
+
+/** Mounting can fail even when Stripe.js loaded. Only expose a mounted card. */
+function mountCard(form: HTMLFormElement): CardEntry | null {
+  try {
+    const factory = (window as unknown as { Stripe?: StripeFactory }).Stripe;
+    const key = form.dataset.stripeKey;
+    if (factory === undefined || !key) return null;
+    const stripe = factory(key);
+    const card = stripe.elements().create("card");
+    card.mount("#card-element");
+    return { stripe, card };
+  } catch {
+    return null;
+  }
+}
+
+/** FEE-014, FEE-045: handle the JSON response in-page even without Stripe.js.
+ * Only a $0 confirmation with no save request can proceed without the card form. */
 function start(): void {
   const form = document.getElementById("confirm-form");
-  const factory = (window as unknown as { Stripe?: StripeFactory }).Stripe;
-  const key = form?.dataset.stripeKey;
-  if (!(form instanceof HTMLFormElement) || factory === undefined || key === undefined) return;
-  const stripe = factory(key);
-  const card = stripe.elements().create("card");
-  card.mount("#card-element");
+  if (!(form instanceof HTMLFormElement)) return;
+  let entry: CardEntry | null = null;
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    press(stripe, card, form).catch(() => {
-      say("confirm-error", TRY_AGAIN);
-    });
+    void submit(form, () => press(entry, form));
   });
+  entry = mountCard(form);
+  if (entry === null && needsCard(form)) say("confirm-error", CARD_UNAVAILABLE);
 }
 
 start();

@@ -17,7 +17,8 @@
 
 use askhava_core::api::Guarded;
 use askhava_jobs::api::{
-    JobStatus, LineCloseReason, current, job_number, move_to, queue_line_close,
+    JobStatus, LineCloseReason, current, job_number, lock_for_quote_change, move_to,
+    queue_line_close,
 };
 use askhava_messaging::api::{Language, render};
 use askhava_ops::api::Actor;
@@ -50,6 +51,8 @@ const WHICH_QUESTION: &str = "close_which";
 pub enum Closing {
     /// These request numbers moved to Cancelled.
     Closed(Vec<i64>),
+    /// Every selected job became final before cancellation. Consume the command silently.
+    AlreadyFinal,
     /// "Close which?" went, listing these numbers; nothing closed (JOB-021).
     Which(Vec<i64>),
     /// The JOB-023 how-to-close line went, naming this number; nothing closed.
@@ -58,8 +61,8 @@ pub enum Closing {
     Nothing,
 }
 
-/// One open job of a request: ID, number and status.
-type Open = (Uuid, i64, JobStatus);
+/// One open job of a request: ID and number. Read the status again under lock to cancel.
+type Open = (Uuid, i64);
 
 /// Answers one homeowner text about closing (JOB-018 to JOB-023, D-005, D-1200, D-1201), in one
 /// transaction under the homeowner lock. Returns what it did and the text it queued, if any.
@@ -124,16 +127,14 @@ async fn answer_close_with<S: Sink>(
     let numbers: Vec<i64> = open.iter().map(|j| j.1).collect();
     let asked: &[i64] = if waiting { &numbers } else { &[] };
     let reading = close_reading(msg.inbound.words, asked);
-    let closing = decide(reading, &numbers, number_named(msg.inbound.words, &numbers));
+    let mut closing = decide(reading, &numbers, number_named(msg.inbound.words, &numbers));
     let mark = which_mark(&closing, waiting, msg.inbound.words);
     if let Some(choice) = mark {
         models::insert_plain(&mut tx, conversation, (WHICH_QUESTION, choice), at).await?;
     }
     if let Closing::Closed(numbers) = &closing {
         let actor = Actor::Homeowner(homeowner);
-        for (job, _, status) in open.iter().filter(|j| numbers.contains(&j.1)) {
-            cancel(&mut tx, *job, *status, (at, actor)).await?;
-        }
+        closing = cancel_selected(&mut tx, &open, numbers, (at, actor)).await?;
         close_when_final(&mut tx, conversation, at).await?;
     }
     let text = say(&mut tx, sink, (msg, conversation), &closing, &open).await?;
@@ -234,32 +235,58 @@ async fn open_jobs(db: &mut PgConnection, conversation: Uuid) -> Result<Vec<Open
         let status = current(db, job).await.map_err(|_| IntakeError::Job)?.status;
         if !status.is_final() {
             let number = job_number(db, job).await.map_err(|_| IntakeError::Job)?;
-            open.push((job, number, status));
+            open.push((job, number));
         }
     }
     open.sort_by_key(|j| j.1);
     Ok(open)
 }
 
-/// Moves job `job` from `status` to Cancelled (JOB-002, JOB-004, JOB-005, JOB-018); a job that
-/// moved on meanwhile is left as it is. An applied cancel queues the masked line's close in the
-/// same transaction, whatever status it left, so the business is told and her number shuts
-/// (CALL-009, CALL-010, D-4338).
+/// JOB-021, JOB-022: keep the original selection and order, confirming only applied moves.
+async fn cancel_selected(
+    db: &mut PgConnection,
+    open: &[Open],
+    selected: &[i64],
+    by: (Timestamp, Actor),
+) -> Result<Closing, IntakeError> {
+    let mut applied = Vec::new();
+    for &(job, number) in open {
+        if selected.contains(&number) && cancel(db, job, by).await? {
+            applied.push(number);
+        }
+    }
+    Ok(if applied.is_empty() {
+        Closing::AlreadyFinal
+    } else {
+        Closing::Closed(applied)
+    })
+}
+
+/// JOB-018, L-1635: lock the selected job before deciding which transition to make.
+/// A competing timer may have advanced it to another cancellable status or ended it.
+/// Only an applied cancellation closes the masked line (CALL-009, CALL-010, D-4338).
 async fn cancel(
     db: &mut PgConnection,
     job: Uuid,
-    status: JobStatus,
     (at, actor): (Timestamp, Actor),
-) -> Result<(), IntakeError> {
+) -> Result<bool, IntakeError> {
+    let status = lock_for_quote_change(db, job)
+        .await
+        .map_err(|_| IntakeError::Job)?;
+    if status.is_final() {
+        return Ok(false);
+    }
     let moved = move_to(db, job, (status, JobStatus::Cancelled), at, actor)
         .await
         .map_err(|_| IntakeError::Job)?;
-    if let Guarded::Applied(()) = moved {
-        queue_line_close(db, job, LineCloseReason::Cancelled, at)
-            .await
-            .map_err(|_| IntakeError::Job)?;
+    if let Guarded::MovedOn = moved {
+        // The row is still locked. A failed guard here must roll back the whole reply.
+        return Err(IntakeError::Job);
     }
-    Ok(())
+    queue_line_close(db, job, LineCloseReason::Cancelled, at)
+        .await
+        .map_err(|_| IntakeError::Job)?;
+    Ok(true)
 }
 
 /// Closes request `conversation` at `at` once every job it opened is final, so the next text
@@ -292,7 +319,7 @@ async fn say<S: Sink>(
         Closing::Closed(n) => (JOBS_CLOSED_TEMPLATE, list(n)),
         Closing::Which(n) => (CLOSE_WHICH_TEMPLATE, list(n)),
         Closing::Explained(n) => (CLOSE_MENTION_TEMPLATE, n.to_string()),
-        Closing::Nothing => return Ok(None),
+        Closing::AlreadyFinal | Closing::Nothing => return Ok(None),
     };
     let one = match closing {
         Closing::Closed(n) if n.len() == 1 => open.iter().find(|j| j.1 == n[0]).map(|j| j.0),
@@ -346,15 +373,8 @@ pub async fn close_from_page(
         return Ok(false);
     };
     models::lock_homeowner(&mut tx, homeowner).await?;
-    let status = current(&mut tx, job)
-        .await
-        .map_err(|_| IntakeError::Job)?
-        .status;
-    if status.is_final() {
-        return Ok(false);
-    }
-    cancel(&mut tx, job, status, (at, Actor::Homeowner(homeowner))).await?;
+    let applied = cancel(&mut tx, job, (at, Actor::Homeowner(homeowner))).await?;
     close_when_final(&mut tx, conversation, at).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
-    Ok(true)
+    Ok(applied)
 }

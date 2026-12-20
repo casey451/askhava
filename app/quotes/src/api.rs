@@ -118,12 +118,12 @@ pub use crate::month_cards::{last_month, last_month_cards};
 pub use crate::notes::{
     NOTE_LIMIT, NoteFlag, NoteProblem, NoteScreener, OFF_PLATFORM, check_note, screen_note,
 };
-pub use crate::notify::list_lines;
 pub use crate::notify::{
     CardsOut, Counts, LIST_PAGE, Listed, Notice, Reader, SLOW_AT_MOST, Sent, UPDATE_GAP,
     arizona_time, cards_out_text, first_quote_text, list_texts, list_texts_from, notice,
     notice_for, update_text, updated_line, which_job_text,
 };
+pub use crate::notify::{help_quote_summary, list_lines};
 pub use crate::open_cards::{OpenCardFacts, card_businesses, open_cards};
 pub use crate::photos::{
     CardPhoto, CardPhotoOutcome, HomeownerAnswer, LeftOff, PhotoAiGate, PhotoScreener, ScreenCheck,
@@ -406,7 +406,7 @@ pub async fn earliest_visit(
 /// PICK-042, D-3075: the quote a homeowner accepted, as her email and quote page show it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AcceptedQuote {
-    /// Its number on her quote page, from 1 in arrival order (PICK-008).
+    /// Its stable page number, assigned on first confirmation (PICK-008).
     pub number: usize,
     /// The price exactly as the business stored it (PICK-002, WORD-011).
     pub price: Price,
@@ -534,10 +534,10 @@ impl AcceptedQuote {
     }
 }
 
-/// PICK-042, PICK-008, D-3075: `business`'s confirmed, unwithdrawn quote on `job` with its page
-/// number, price, earliest visit day (Arizona) and words, through [`page_quotes`],
-/// [`quoted_prices`] and [`earliest_visit`]; none when there is no such quote or its price does
-/// not read back.
+/// PICK-042, PICK-008, D-3075, D-2632: the confirmed, unwithdrawn quote
+/// for this job and business. Read the number, price and words together so
+/// a later confirmation or edit cannot change the meaning of the selection.
+/// Return none if the quote, its shown number or a readable price is missing.
 ///
 /// # Errors
 ///
@@ -546,28 +546,44 @@ pub async fn accepted_quote(
     db: &mut sqlx::PgConnection,
     (job, business): (Uuid, Uuid),
 ) -> Result<Option<AcceptedQuote>, QuotesError> {
-    let page = page_quotes(db, job).await?;
-    let Some(at) = page
-        .iter()
-        .position(|q| q.business == business && !q.withdrawn)
-    else {
+    let row = sqlx::query!(
+        r#"SELECT shown_number AS "number!", original, earliest_visit::text AS "visit?",
+                  format, amount_cents, low_cents, high_cents, tier_names, tier_cents,
+                  period, setup_cents, hourly_rate_cents, hours_low, hours_high, confirm_on_site
+           FROM quotes.quote
+           WHERE job_id = $1 AND business_id = $2 AND confirmed
+             AND withdrawn_at IS NULL AND shown_number IS NOT NULL"#,
+        job,
+        business
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| QuotesError::Database)?;
+    let Some(row) = row else {
         return Ok(None);
     };
-    let prices = quoted_prices(db, job).await?;
-    let Some(price) = prices
-        .into_iter()
-        .find(|p| p.business == business)
-        .and_then(|p| p.price)
-    else {
-        return Ok(None);
+    let stored = StoredPrice {
+        business_id: business,
+        format: row.format,
+        amount_cents: row.amount_cents,
+        low_cents: row.low_cents,
+        high_cents: row.high_cents,
+        tier_names: row.tier_names,
+        tier_cents: row.tier_cents,
+        period: row.period,
+        setup_cents: row.setup_cents,
+        hourly_rate_cents: row.hourly_rate_cents,
+        hours_low: row.hours_low,
+        hours_high: row.hours_high,
+        confirm_on_site: row.confirm_on_site,
+        withdrawn: false,
     };
-    let visit = earliest_visit(db, (job, business)).await?;
-    let arizona = jiff::tz::TimeZone::fixed(jiff::tz::offset(-7));
-    Ok(Some(AcceptedQuote {
-        number: at + 1,
+    let number = usize::try_from(row.number).map_err(|_| QuotesError::Database)?;
+    Ok(stored.price().map(|price| AcceptedQuote {
+        number,
         price,
-        earliest_visit: visit.map(|v| v.to_zoned(arizona.clone()).date()),
-        original: page[at].original.clone(),
+        earliest_visit: row.visit.and_then(|day| day.parse().ok()),
+        original: row.original,
     }))
 }
 

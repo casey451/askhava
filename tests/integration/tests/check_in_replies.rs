@@ -254,6 +254,7 @@ async fn td_job_12_a_problem_keeps_its_scrubbed_words(pool: PgPool) {
     }
     assert_eq!(text(&hooks(&pool), 1, words).await, StatusCode::OK);
     assert_eq!(kept(&pool, job).await.len(), 1, "a resend keeps one row");
+    assert_eq!(answer_count(&pool, job).await, 1);
 }
 
 /// TD-JOB-12 (JOB-016, OPS-005): a PROBLEM holding a safety word raises the safety alert kind and
@@ -452,4 +453,52 @@ fn td_job_12_only_the_owner_session_reads_the_words() {
     for other in ["HomeownerSessionProof", "BusinessSessionProof"] {
         assert!(!source.contains(other), "{other} named");
     }
+}
+
+/// OPS-031: the audit row belongs to the applied answer.
+async fn answer_count(pool: &PgPool, job: Uuid) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE action = $1 AND subject_id = $2")
+        .bind(askhava_jobs::api::CHECK_IN_ANSWER)
+        .bind(job)
+        .fetch_one(pool)
+        .await
+        .expect("answers")
+}
+
+/// L-1628, JOB-016: leave the close uncommitted so selection sees Connected.
+/// Release it only when the answer's guarded move is waiting on the same job.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_lost_problem_race_keeps_only_the_receipt(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let job = connected_job(&mut db, days_ago(4)).await;
+    drop(db);
+    let mut close = pool.begin().await.expect("competing close");
+    let step = (JobStatus::Connected, JobStatus::Closed);
+    let moved = move_to(&mut close, job, step, ts(NOW), Actor::System).await;
+    assert!(moved.expect("close").applied().is_some());
+    let release = async {
+        let waiting = "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted
+                       AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))";
+        while !sqlx::query_scalar::<_, bool>(waiting)
+            .fetch_one(&mut *close)
+            .await
+            .expect("guarded move waiting")
+        {
+            tokio::task::yield_now().await;
+        }
+        close.commit().await.expect("finish competing close");
+    };
+    let route = hooks(&pool);
+    let delivery = text(&route, 101, "PROBLEM the drain leaks again");
+    let (code, ()) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(delivery, release)
+    })
+    .await
+    .expect("check-in raced the competing close");
+    assert_eq!(code, StatusCode::OK);
+    assert!(inbox_row(&pool, 101).await.is_some());
+    assert_eq!(status(&pool, job).await, "closed");
+    assert!(kept(&pool, job).await.is_empty());
+    assert!(problem_alerts(&pool).await.is_empty());
+    assert_eq!(answer_count(&pool, job).await, 0);
 }

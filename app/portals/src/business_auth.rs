@@ -79,7 +79,7 @@ use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
 use subtle::ConstantTimeEq;
 
 use crate::business_signup::CAPABILITY_ROUTE;
@@ -147,6 +147,20 @@ pub trait SignInMail: Send + Sync + 'static {
         to: SignInAddress,
         link: &SecretString,
     ) -> impl Future<Output = Result<(), PortalsError>> + Send;
+
+    /// A route owns its checkout. Provider-backed mailers return it before delivery
+    /// and use the pool again only to record the result. In-process mailers can
+    /// keep their existing connection-based implementation. Membership and
+    /// the per-member limit have already been checked by `send_one`.
+    fn send_link_pooled(
+        &self,
+        _pool: &PgPool,
+        mut db: PoolConnection<Postgres>,
+        to: SignInAddress,
+        link: &SecretString,
+    ) -> impl Future<Output = Result<(), PortalsError>> + Send {
+        async move { self.send_link(&mut db, to, link).await }
+    }
 }
 
 /// A boxed future, so the code traits can sit behind `dyn` in [`SignIn`]'s state.
@@ -192,20 +206,6 @@ pub trait CodeAddress: Send + Sync + 'static {
 trait Codes: Send + Sync {
     fn send<'a>(&'a self, key: &'a IdempotencyKey, to: &'a CodeTo) -> CodeFuture<'a, bool>;
     fn check<'a>(&'a self, to: &'a CodeTo, code: &'a str) -> CodeFuture<'a, Option<bool>>;
-}
-
-impl<V: VerifyAdapter + Send + Sync + 'static> Codes for V {
-    fn send<'a>(&'a self, key: &'a IdempotencyKey, to: &'a CodeTo) -> CodeFuture<'a, bool> {
-        Box::pin(async move {
-            self.send_code(key, to.address(), to.channel())
-                .await
-                .is_ok()
-        })
-    }
-
-    fn check<'a>(&'a self, to: &'a CodeTo, code: &'a str) -> CodeFuture<'a, Option<bool>> {
-        Box::pin(async move { self.check_code(to.address(), code).await.ok() })
-    }
 }
 
 /// The new-device code's parts: Verify, the composition's [`CodeAddress`] and the idempotency
@@ -339,24 +339,24 @@ pub async fn business_principal(
 }
 
 /// Ends every session of a removed member and uses up its unused links (SEC-004, SEC-024): the
-/// `businesses.member_removed` handler (TD-BIZ-06). Safe to run twice.
+/// `businesses.member_removed` handler also rechecks after-hours cover (BIZ-007, D-2008).
 ///
 /// # Errors
-///
-/// A payload with no member ID, or a database failure.
+/// A missing member or business ID, or a database failure. Safe to retry.
 pub async fn run_member_removed(pool: PgPool, task: Claimed) -> Result<(), HandlerError> {
-    let member = task.payload["member"]
-        .as_str()
-        .and_then(|id| Uuid::parse_str(id).ok())
-        .ok_or(HandlerError("portals.member_removed: no member"))?;
-    let mut db = pool
-        .acquire()
+    let id = |field: &str| task.payload[field].as_str()?.parse::<Uuid>().ok();
+    let member = id("member").ok_or(HandlerError("portals.member_removed: no member"))?;
+    let failed = HandlerError("portals.member_removed: database");
+    let mut db = pool.acquire().await.map_err(|_| failed)?;
+    let now = Timestamp::now();
+    models::end_member(&mut db, member, now)
         .await
-        .map_err(|_| HandlerError("portals.member_removed: database"))?;
-    models::end_member(&mut db, member, Timestamp::now())
+        .map_err(|_| failed)?;
+    let business = id("business").ok_or(HandlerError("portals.member_removed: no business"))?;
+    askhava_businesses::api::recheck_after_hours(&mut db, business, now)
         .await
         .map(|_| ())
-        .map_err(|_| HandlerError("portals.member_removed: database"))
+        .map_err(|_| failed)
 }
 
 /// The sign-in pages' state: the pool, clock, mail and web security every handler reads.
@@ -659,13 +659,14 @@ async fn notice_post<M: SignInMail>(
     let Ok(found) = businesses_of_mailbox(&mut db, n.person).await else {
         return failure("member lookup");
     };
+    drop(db);
     let now = state.clock.now();
     for business in found {
         let to = SignInAddress {
             business,
             mailbox: n.person,
         };
-        if send_one(state, &mut db, to, (now, Some(n.job)))
+        if send_one(&state.pool, state.mail.as_ref(), to, (now, Some(n.job)))
             .await
             .is_err()
         {
@@ -726,61 +727,60 @@ pub async fn signin_request<M: SignInMail>(
     let Ok(found) = state.mail.addresses(&mut db, email).await else {
         return failure("address lookup");
     };
+    drop(db);
     for to in found {
-        if send_one(&state, &mut db, to, (now, None)).await.is_err() {
+        if send_one(&state.pool, state.mail.as_ref(), to, (now, None))
+            .await
+            .is_err()
+        {
             return failure("link not sent");
         }
     }
     page(jar, "sent", ("", ""), false)
 }
 
-/// Stores and emails one link to the current member behind `to`, unless that member already got
-/// [`LINKS_PER_LIFE`] in the last 15 minutes (D-1725); a `next` job rides on the link as `?job=`
-/// (D-1761). The count and the insert commit together under the member's lock before the email
-/// goes, so simultaneous requests never pass the cap and no transaction waits on the mail call
-/// (SEC-014, D-1837).
+/// Send the current member a link with an optional `?job=` (D-1761). Commit the count
+/// and insert under the member lock before email so concurrent requests respect
+/// [`LINKS_PER_LIFE`] without holding a transaction during delivery (SEC-014, D-1725, D-1837).
 async fn send_one<M: SignInMail>(
-    state: &SignIn<M>,
-    db: &mut PgConnection,
+    pool: &PgPool,
+    mail: &M,
     to: SignInAddress,
-    (now, next): (Timestamp, Option<i64>),
+    timing: (Timestamp, Option<i64>),
 ) -> Result<(), PortalsError> {
-    mail_link(state.mail.as_ref(), db, to, (now, next)).await
+    let mut db = pool.acquire().await.map_err(|_| PortalsError::Database)?;
+    if let Some(link) = prepare_link(&mut db, to, timing).await? {
+        mail.send_link_pooled(pool, db, to, &link).await?;
+    }
+    Ok(())
 }
 
-/// SEC-004, SEC-025, SEC-026, BIZ-040 (T468, D-3743): stores and emails `to`'s normal sign-in
-/// link with no next job, for a caller outside a sign-in request (the owner's link at sign-up's
-/// activation). The same rules as a `POST` [`SIGNIN_ROUTE`]: nothing is sent when `to.mailbox` is
-/// not a current member of `to.business`, and nothing past [`LINKS_PER_LIFE`] links in
-/// [`LINK_LIFE`], counted under the member's lock (D-1725, D-1837). `M` must deliver the link
-/// only to `to.mailbox`'s own address, never to another (SEC-004).
+/// BIZ-040: the activation path shares the sign-in form's pooled delivery.
 ///
 /// # Errors
-///
-/// [`PortalsError::Database`] or [`PortalsError::BadLifetime`], or `M`'s send error.
-pub async fn send_sign_in_link<M: SignInMail>(
-    db: &mut PgConnection,
+/// As [`send_sign_in_link`].
+pub async fn send_sign_in_link_pooled<M: SignInMail>(
+    pool: &PgPool,
     mail: &M,
     to: SignInAddress,
     now: Timestamp,
 ) -> Result<(), PortalsError> {
-    mail_link(mail, db, to, (now, None)).await
+    send_one(pool, mail, to, (now, None)).await
 }
 
 /// The body of [`send_one`] and [`send_sign_in_link`]: the member check, the capped insert under
-/// the business's share lock (none for a business that left) and the member's lock, then the
-/// email through `mail` with no lock held (SEC-004, SEC-014, BIZ-051, D-1725, D-1837, C06).
-async fn mail_link<M: SignInMail>(
-    mail: &M,
+/// the business's share lock (none for a business that left) and the member's lock, then
+/// return the link with no lock held (SEC-004, SEC-014, BIZ-051, D-1725, D-1837, C06).
+async fn prepare_link(
     db: &mut PgConnection,
     to: SignInAddress,
     (now, next): (Timestamp, Option<i64>),
-) -> Result<(), PortalsError> {
+) -> Result<Option<SecretString>, PortalsError> {
     let team = members(db, to.business)
         .await
         .map_err(|_| PortalsError::Database)?;
     let Some(member) = team.into_iter().find(|m| m.mailbox == to.mailbox) else {
-        return Ok(());
+        return Ok(None);
     };
     let since = now
         .checked_sub(LINK_LIFE)
@@ -791,11 +791,11 @@ async fn mail_link<M: SignInMail>(
     let token = models::new_link_token()?;
     let ids = (member.id, to.business);
     if !admit_staying(db, &token, ids, (now, expires, since)).await? {
-        return Ok(());
+        return Ok(None);
     }
     let path = with_next(&token, next);
     let link = SecretString::from(format!("{}/b/sign-in/{path}", site()));
-    mail.send_link(db, to, &link).await
+    Ok(Some(link))
 }
 
 /// A link token's shape, 64 lower-case hex (SEC-025, D-4425): sign-in and action links ask it.
@@ -1269,6 +1269,42 @@ async fn admit_staying(
     }
     tx.commit().await.map_err(|_| PortalsError::Database)?;
     Ok(true)
+}
+
+/// SEC-004, SEC-025, SEC-026, BIZ-040 (T468, D-3743): stores and emails `to`'s normal sign-in
+/// link on a caller-owned connection. Routes use [`send_sign_in_link_pooled`] to release the
+/// checkout during delivery. As for [`SIGNIN_ROUTE`], nothing is sent when `to.mailbox` is
+/// not a current member of `to.business`, and nothing past [`LINKS_PER_LIFE`] links in
+/// [`LINK_LIFE`], counted under the member's lock (D-1725, D-1837). `M` must deliver the link
+/// only to `to.mailbox`'s own address, never to another (SEC-004).
+///
+/// # Errors
+///
+/// [`PortalsError::Database`] or [`PortalsError::BadLifetime`], or `M`'s send error.
+pub async fn send_sign_in_link<M: SignInMail>(
+    db: &mut PgConnection,
+    mail: &M,
+    to: SignInAddress,
+    now: Timestamp,
+) -> Result<(), PortalsError> {
+    if let Some(link) = prepare_link(db, to, (now, None)).await? {
+        mail.send_link(db, to, &link).await?;
+    }
+    Ok(())
+}
+
+impl<V: VerifyAdapter + Send + Sync + 'static> Codes for V {
+    fn send<'a>(&'a self, key: &'a IdempotencyKey, to: &'a CodeTo) -> CodeFuture<'a, bool> {
+        Box::pin(async move {
+            self.send_code(key, to.address(), to.channel())
+                .await
+                .is_ok()
+        })
+    }
+
+    fn check<'a>(&'a self, to: &'a CodeTo, code: &'a str) -> CodeFuture<'a, Option<bool>> {
+        Box::pin(async move { self.check_code(to.address(), code).await.ok() })
+    }
 }
 
 #[cfg(test)]

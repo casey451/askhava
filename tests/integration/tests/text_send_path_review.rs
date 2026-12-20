@@ -734,3 +734,79 @@ async fn tr_15_switch_off_changes_no_reply_reminder_language(pool: PgPool) {
 async fn tr_16_business_help_reply(pool: PgPool) {
     keyword_case(&pool, "+19285550108", "HELP", HELP_TEMPLATE, false).await;
 }
+
+/// QH-001, QH-004, L-2229: force the worker to wait inside the claim, after
+/// the initial window and phone checks. Advance only once it is blocked.
+async fn cross_during_claim(
+    pool: &PgPool,
+    before: &str,
+    after: &str,
+    exemption: Option<Exemption>,
+) {
+    let mut gate = pool.begin().await.expect("gate");
+    let contact = homeowner(&mut gate, "+19285550109").await;
+    let id = queue(&mut gate, contact, exemption).await;
+    gate.commit().await.expect("publish text");
+    let mut gate = pool.begin().await.expect("claim gate");
+    let pid: i32 = sqlx::query_scalar(
+        "SELECT pg_backend_pid() FROM messaging.outbox WHERE id = $1 FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_one(&mut *gate)
+    .await
+    .expect("lock row");
+    let clock = Arc::new(ManualClock::new(at(before)));
+    let carrier = Carrier::default();
+    let advance = async {
+        loop {
+            let waiting: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM pg_locks WHERE NOT granted AND $1 = ANY(pg_blocking_pids(pid)))",
+            )
+            .bind(pid)
+            .fetch_one(&mut *gate)
+            .await
+            .expect("observe worker");
+            if waiting {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        clock.set(at(after));
+        gate.commit().await.expect("release claim");
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(run(pool, &carrier, clock.clone(), false), advance);
+    })
+    .await
+    .expect("worker crossed boundary");
+    assert!(carrier.0.lock().expect("lock").is_empty());
+    assert_eq!(
+        status(pool, id).await,
+        ("queued".to_owned(), Some(at(MORNING)))
+    );
+    clock.set(at(MORNING));
+    run(pool, &carrier, clock, false).await;
+    assert_eq!(carrier.0.lock().expect("lock").len(), 1);
+    assert_eq!(status(pool, id).await.0, "sent");
+}
+
+/// TD-QH-01: local 20:00 closes the ordinary window.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn ordinary_text_rechecks_at_handoff(pool: PgPool) {
+    cross_during_claim(&pool, "2026-12-01T02:59:59Z", "2026-12-01T03:00:00Z", None).await;
+}
+
+/// TD-QH-01: a direct reply's exemption can expire while the claim waits.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn direct_reply_rechecks_at_handoff(pool: PgPool) {
+    let reply = Exemption::DirectReply {
+        inbound_at: at("2026-12-01T04:00:00Z"),
+    };
+    cross_during_claim(
+        &pool,
+        "2026-12-01T04:14:59Z",
+        "2026-12-01T04:15:00Z",
+        Some(reply),
+    )
+    .await;
+}

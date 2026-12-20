@@ -56,7 +56,9 @@ use askhava_picks::api::{record_terms_line, template_version, terms_line};
 use askhava_privacy::api::{
     CommonWords, InboundEmail, Known, NameMemory, ScrubbedText, Standing, keep_problem_words, scrub,
 };
-use askhava_quotes::api::{Reader, final_gate, list_texts, shown_quotes, which_job_text};
+use askhava_quotes::api::{
+    Reader, final_gate, help_quote_summary, list_texts, shown_quotes, which_job_text,
+};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::{Value, json};
@@ -861,12 +863,16 @@ pub(crate) async fn job_fields(
     };
     let mut fields = charge_job(db, job).await?;
     fields.urgent = fields.urgent || request_urgent(db, row.conversation_id).await?;
-    let reader = Reader {
-        wanted: Language::En,
-        spanish_on: false,
-    };
-    let list = list_texts(db, (job, &fields.number.to_string()), reader, &[]).await;
-    fields.list_line = list.ok().and_then(|lines| lines.into_iter().next());
+    // OPS-036: an optional quote read must not abort the inbound HELP transaction.
+    // Roll back just this savepoint on failure so the owner still gets the notice.
+    let mut read = db.begin().await.map_err(|_| IntakeError::Database)?;
+    match help_quote_summary(&mut read, job).await {
+        Ok(summary) => {
+            read.commit().await.map_err(|_| IntakeError::Database)?;
+            fields.list_line = Some(summary);
+        }
+        Err(_) => read.rollback().await.map_err(|_| IntakeError::Database)?,
+    }
     (fields.trade, fields.town) = (Some(row.trade), row.town);
     Ok(Some(fields))
 }

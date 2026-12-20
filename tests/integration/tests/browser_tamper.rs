@@ -787,7 +787,7 @@ async fn refuses(
 
 /// A Confirm press body with this `press` and card.
 fn pressing(press: impl std::fmt::Display, card: &str) -> String {
-    format!("&press={press}&payment_method={card}")
+    with_terms(format!("&press={press}&payment_method={card}"))
 }
 
 /// The confirms so far and the amount the last intent asked for, in cents.
@@ -3266,3 +3266,62 @@ async fn sec_033_planted_sentinels_appear_only_on_their_one_page(pool: PgPool) {
     all.push(("log".to_owned(), log));
     no_leaks(&all, &planted, &token, &confirm_page);
 }
+
+/// INT-044, CARD-013, L-0136. Pause the real decoder at its blocking thread's start.
+/// A current-thread runtime runs the request itself on its caller, so this hook waits
+/// only for blocking work. Build the request and warm the database pool beforehand.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn homeowner_decode_releases_the_only_slot_and_rechecks_the_card(pool: PgPool) {
+    use std::time::Duration;
+
+    let (jar, job, number, conversation) = photo_homeowner(&pool, "+19285550193").await;
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_secs(3))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("one checkout");
+    let folder = PhotoFolder::new();
+    let c = counted_with(&one, None, photo_parts(&one, &folder.0), Router::new());
+    let request = photo_post(&format!("/h/requests/{number}/photos"), &jar);
+    let (started, mut waiting) = tokio::sync::mpsc::unbounded_channel();
+    let upload = tokio::task::spawn_blocking(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .on_thread_start(move || {
+                started.send(std::thread::current()).expect("decoder");
+                std::thread::park_timeout(Duration::from_secs(15));
+            })
+            .build()
+            .expect("upload runtime");
+        runtime.block_on(send_request(&c.app, request)).status
+    });
+    let decoder = tokio::time::timeout(Duration::from_secs(8), waiting.recv())
+        .await
+        .expect("decode start")
+        .expect("blocking thread");
+    show_card(&one, job, conversation).await;
+    decoder.unpark();
+    assert_eq!(upload.await.expect("upload response"), 409);
+    assert!(photo_ids(&pool, job).await.is_empty());
+    one.close().await;
+}
+
+/// PRIV-014, L-0136. A failed preview cannot roll back tracking of the stored object.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn homeowner_failed_preview_keeps_the_photo_for_retention(pool: PgPool) {
+    let (jar, job, number, _) = photo_homeowner(&pool, "+19285550193").await;
+    let folder = PhotoFolder::new();
+    let c = counted_with(&pool, None, photo_parts(&pool, &folder.0), Router::new());
+    sqlx::query("ALTER TABLE privacy.photo_link ADD CONSTRAINT fail_link CHECK (false)")
+        .execute(&pool)
+        .await
+        .expect("reject preview links");
+    let request = photo_post(&format!("/h/requests/{number}/photos"), &jar);
+    assert_eq!(send_request(&c.app, request).await.status, 500);
+    assert_eq!(photo_ids(&pool, job).await.len(), 1);
+}
+
+#[path = "../../../app/server/tests/support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;

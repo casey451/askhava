@@ -387,8 +387,8 @@ async fn a_213_business_phone_gets_its_own_zones_quiet_hours(pool: PgPool) {
     assert_eq!(status(&pool, id).await.0, "sent");
 }
 
-/// QH-001, D-4764 (4): the clock is read for each row, so in a batch that starts at 7:59:20 p.m.
-/// the row reached after 8 p.m. is held to 8 a.m., never sent.
+/// QH-001, D-4764 (4), L-2229: with a row check and a handoff check 40 seconds
+/// apart, the first send is at 7:59:20 p.m. and the next row reaches 8 p.m.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn each_row_is_checked_against_its_own_send_time(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
@@ -408,7 +408,7 @@ async fn each_row_is_checked_against_its_own_send_time(pool: PgPool) {
         false,
     )
     .await;
-    let clock = StepClock(at("2026-11-11T02:58:40Z"), AtomicI64::new(0));
+    let clock = StepClock(at("2026-11-11T02:58:00Z"), AtomicI64::new(0));
     let calls = run(&pool, Arc::new(clock), (true, Some(BUSINESS_LINE))).await;
     assert_eq!(calls.len(), 1);
     assert_eq!(status(&pool, first).await.0, "sent");

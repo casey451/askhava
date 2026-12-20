@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE calls.safety_dial SET audited = true\n         WHERE alert_id = $1 AND outcome IS NOT NULL AND NOT audited\n         RETURNING message_id, script_version, outcome",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "calls.safety_dial",
+            "name": "message_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "script_version",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "calls.safety_dial",
+            "name": "script_version"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "outcome",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "calls.safety_dial",
+            "name": "outcome"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "ce6fbbfd56efdb0defa3e5bccdba434ab777b38f756a1e67fa5f9d549cb18955"
+}

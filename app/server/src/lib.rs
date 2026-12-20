@@ -22,7 +22,7 @@ use askhava_intake::api::rules::Settings as IntakeSettings;
 use askhava_payments::api::{Minter, stripe_webhook_routes};
 use askhava_portals::api::{
     Answer, ApprovalSecret, ConfirmRoute, ConfirmSettings, PickCodeKeys, SecretAnswer,
-    confirm_routes_with, feedback_routes, pick_flow_routes, quote_page_routes_with,
+    confirm_routes_for_env, feedback_routes, pick_flow_routes, quote_page_routes_with,
     security_headers,
 };
 use askhava_privacy::api::{SessionMint, Vault};
@@ -575,7 +575,7 @@ fn guarded_pages(pool: &PgPool, detach: business_leave_routes::ServedDetach) -> 
 /// T561), always,
 /// with the webhooks' vault and ID secret and the parts' Verify client.
 fn business_pages(
-    parts: BusinessParts,
+    (parts, environment): (BusinessParts, Environment),
     (pool, clock): (PgPool, Arc<dyn Clock>),
     (webhooks, voice, stripe): (
         &Option<Arc<inbound_text::Webhooks>>,
@@ -590,7 +590,7 @@ fn business_pages(
             settings: parts.confirm.clone(),
             approval: Arc::new(StripeApproval(hooks.stripe.clone())),
         };
-        confirm_routes_with(route, parts.confirm_codes.clone())
+        confirm_routes_for_env((route, parts.confirm_codes.clone()), environment)
     });
     let owner = owner_pages(
         &pool,
@@ -781,7 +781,7 @@ fn webhook_routes(
 /// "Nothing was picked" lines. `stripe` ([`release_sink::stripe_webhook`]) adds `payments`' Stripe
 /// webhook route, whose cleared picks [`release_sink::PickReleaser`] settles, mints and releases
 /// (PICK-022, SEC-039, D-1480, D-1739); serve with connect info, so the socket peer is known
-/// (SEC-040). `None` adds none. The business Confirm route (`portals::api::confirm_routes_with`,
+/// (SEC-040). `None` adds none. The business Confirm route (`portals::api::confirm_routes_for_env`,
 /// T261, D-3813) is merged from the same Stripe hooks, with the parts' Confirm settings
 /// ([`RouterParts::with_confirm_settings`]) and shared-inbox codes
 /// ([`RouterParts::with_confirm_codes`], T810). Inside the request-ID and security-headers layers, every route
@@ -799,7 +799,7 @@ pub fn build_router(pool: PgPool, test_control: Router, parts: impl Into<RouterP
     let clock = Arc::clone(&site.clock);
     let (webhooks, voice, pick_keys, stripe) = hooks;
     let business = business_pages(
-        business,
+        (business, site.environment),
         (pool.clone(), Arc::clone(&clock)),
         (&webhooks, &voice, &stripe),
     );
@@ -1474,6 +1474,14 @@ fn register_daily_lists(
             }
         },
     };
+    let check_clock = Arc::clone(&clock);
+    registry.register(
+        askhava_licensing::api::ACTIVE_CHECK_KIND,
+        move |pool, task| {
+            let now = check_clock.now();
+            async move { askhava_businesses::api::run_active_check(&pool, &task, now).await }
+        },
+    );
     let standing_clock = Arc::clone(&clock);
     registry.register(
         askhava_businesses::api::STANDING_KIND,
@@ -1577,11 +1585,11 @@ pub fn worker_registry<I>(
 where
     I: IntoIterator<Item = (String, String)>,
 {
-    let clock = Arc::clone(&stream.clock);
+    let (clock, stream) = (Arc::clone(&stream.clock), Arc::new(stream));
     let pairs: Vec<(String, String)> = pairs.into_iter().collect();
     let (photos, id_secret) = (Arc::new(stream.storage.clone()), stream.id_secret.clone());
     let senders = notice_senders(settings, &id_secret)?;
-    let mut registry = register_handlers(Arc::new(stream), texts, confirm);
+    let mut registry = register_handlers(Arc::clone(&stream), texts, confirm);
     if let Some(senders) = senders {
         register_notice_senders(&mut registry, senders, (Arc::clone(&clock), confirm));
     }
@@ -1595,7 +1603,7 @@ where
     register_business_handlers(&mut registry, settings, &clock, pairs.clone())?;
     register_email_due(&mut registry, settings, &clock, pairs.clone())?;
     register_paused_safety(&mut registry);
-    register_alert_checks(&mut registry, settings, &clock, pairs.clone())?;
+    register_alert_checks(&mut registry, settings, &stream, pairs.clone())?;
     watch_checks::register(&mut registry, settings, &clock)?;
     register_timer_backstop(&mut registry, Arc::clone(&clock));
     register_license_reapply(&mut registry, Arc::clone(&clock));
@@ -1617,6 +1625,8 @@ where
         stripe.clone(),
         pairs.clone(),
     )?;
+    let detach = business_leave_routes::card_detach(settings, pairs.clone())?;
+    business_leave_routes::register_detach(&mut registry, detach);
     payment_jobs::register(&mut registry, stripe, id_secret.clone(), Arc::clone(&clock));
     let export = (Arc::clone(&photos), id_secret.clone(), Arc::clone(&clock));
     askhava_recovery::api::register_export(&mut registry, settings, export)
@@ -1942,10 +1952,10 @@ fn register_optout_followup(
         )),
         None => None,
     };
-    registry.register(
-        askhava_messaging::api::SUPPRESSION_RECOVERY_KIND,
-        askhava_messaging::api::run_suppression_recovery,
-    );
+    use askhava_messaging::api::{DELIVERY_REFRESH_KIND, run_delivery_refresh};
+    use askhava_messaging::api::{SUPPRESSION_RECOVERY_KIND, run_suppression_recovery};
+    registry.register(SUPPRESSION_RECOVERY_KIND, run_suppression_recovery);
+    registry.register(DELIVERY_REFRESH_KIND, run_delivery_refresh);
     registry.register(OPTOUT_FOLLOWUP_KIND, move |pool, task| {
         run_optout_followup(pool, sender.clone(), task)
     });
@@ -2284,7 +2294,7 @@ async fn run_safety_call(
         secret: &p.secret,
         public_base,
     };
-    place_safety_call(&pool, vault, &dialer, &call, p.clock.now())
+    place_safety_call(&pool, vault, &dialer, &call, p.clock.as_ref())
         .await
         .map(|_| ())
         .map_err(|_| SAFETY_FAILED)
@@ -2323,8 +2333,8 @@ const OWNER_CALL_FAILED: askhava_core::api::HandlerError =
 
 /// T484 (OPS-028, OPS-035, D-3880, D-3890): registers `calls.owner_alert_call` (T204 queues it per
 /// critical alert) and `calls.owner_bridge` (the owner portal's press) beside the safety call. In
-/// test and live a missing `ASKHAVA_OWNER_PHONE` is an error naming the key; in dev and Ci both
-/// register and a run without it fails closed, dialling nothing.
+/// test and live the dialer must be complete. In dev and CI both handlers register
+/// but a run without a known alternate, owner phone or callback origin dials nothing.
 fn register_owner_calls(
     registry: &mut Registry,
     settings: &Settings,
@@ -2332,16 +2342,16 @@ fn register_owner_calls(
     pairs: Vec<(String, String)>,
 ) -> io::Result<()> {
     let owner_phone = settings.owner_phone().cloned();
-    let required = matches!(
+    let from = settings
+        .main_number()
+        .and_then(|main| twilio.pool().numbers().iter().find(|n| n.as_str() != main));
+    if matches!(
         settings.environment(),
         Environment::Test | Environment::Live
-    );
-    if owner_phone.is_none() && required {
-        return Err(io::Error::other("missing setting ASKHAVA_OWNER_PHONE"));
+    ) {
+        require_owner_dialer(settings, from.is_some())?;
     }
     let (_, voice, _) = twilio_clients(twilio).map_err(io::Error::other)?;
-    let main = settings.main_number().unwrap_or_default();
-    let from = twilio.pool().numbers().iter().find(|n| n.as_str() != main);
     let parts = Arc::new(OwnerCallParts {
         voice,
         from: from.cloned(),
@@ -2482,8 +2492,11 @@ fn register_whos_calling(
         let (keys, now) = (Arc::clone(&keys), clock.now());
         async move {
             let keys_ref = (&keys.0, &keys.1);
-            let sources: (askhava_calls::api::JobLanguage, askhava_calls::api::JobSms) =
-                (job_language, job_sms);
+            use askhava_calls::api::{CallRelease, JobLanguage, JobSms};
+            let sources: (JobLanguage, JobSms, CallRelease) =
+                (job_language, job_sms, |db, call| {
+                    Box::pin(askhava_picks::api::calling_release(db, call))
+                });
             askhava_calls::api::run_whos_calling_consented(pool, keys_ref, sources, task, now).await
         }
     });
@@ -3148,13 +3161,13 @@ fn register_business_clocked(registry: &mut Registry, clock: &Arc<dyn Clock>) {
 fn register_alert_checks(
     registry: &mut Registry,
     settings: &Settings,
-    clock: &Arc<dyn Clock>,
+    stream: &Arc<offdb_stream::OffDbStream<LocalStorage>>,
     pairs: Vec<(String, String)>,
 ) -> io::Result<()> {
     let limits = healthz::HealthLimits::from_pairs(pairs)?;
-    health_watch::register(registry, settings.environment(), limits, Arc::clone(clock));
-    no_handler_alert::register(registry, settings.environment(), Arc::clone(clock));
-    vendor_alerts::register(registry, settings.environment(), Arc::clone(clock));
+    health_watch::register(registry, settings.environment(), limits, Arc::clone(stream));
+    no_handler_alert::register(registry, settings.environment(), Arc::clone(&stream.clock));
+    vendor_alerts::register(registry, settings.environment(), Arc::clone(&stream.clock));
     Ok(())
 }
 
@@ -3398,7 +3411,14 @@ fn register_purge_handlers(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     let at = Arc::clone(clock);
     registry.register(
         askhava_businesses::api::COMPLAINT_HOLD_KIND,
-        move |pool, task| askhava_privacy::api::run_complaint_hold_at(pool, task, at.now()),
+        move |pool, task| {
+            let now = at.now();
+            async move {
+                let outcome =
+                    askhava_privacy::api::run_complaint_hold_at(pool.clone(), task.clone(), now);
+                alert_if_last(&pool, &task, outcome.await).await
+            }
+        },
     );
     let at = Arc::clone(clock);
     registry.register(askhava_privacy::api::PURGE_KIND, move |pool, task| {
@@ -3653,6 +3673,26 @@ pub fn shutdown_signal() -> io::Result<impl Future<Output = ()>> {
             _ = terminate.recv() => {}
         }
     })
+}
+
+/// L-1472, OPS-028, OPS-035: name only the setting that prevents both calls.
+/// Settings already validates phone and callback formats when present.
+fn require_owner_dialer(settings: &Settings, alternate: bool) -> io::Result<()> {
+    if settings.owner_phone().is_none() {
+        return Err(io::Error::other("missing setting ASKHAVA_OWNER_PHONE"));
+    }
+    if settings.public_base_url().is_none() {
+        return Err(io::Error::other("missing setting ASKHAVA_PUBLIC_BASE_URL"));
+    }
+    if settings.main_number().is_none() {
+        return Err(io::Error::other("missing setting ASKHAVA_MAIN_NUMBER"));
+    }
+    if !alternate {
+        return Err(io::Error::other(
+            "ASKHAVA_MASKED_NUMBERS needs a number other than ASKHAVA_MAIN_NUMBER",
+        ));
+    }
+    Ok(())
 }
 
 /// The job-text wiring (D-1302, D-1306): `job_text_keys` per environment and per half-set pair,
@@ -4015,6 +4055,66 @@ mod tests {
             message,
             "setting ASKHAVA_POSTAL_ADDRESS has an invalid value"
         );
+    }
+
+    /// Exercise the worker's owner-call registration with fake credentials.
+    fn owner_calls(env: &str, omit: &str, main_only: bool) -> std::io::Result<()> {
+        let main = "+19285550101";
+        let mut entries = settings_pairs(env);
+        if env != "live" {
+            entries.push(TWILIO[0]);
+        }
+        entries.extend([
+            TWILIO[1],
+            TOKEN,
+            BASE,
+            ("ASKHAVA_OWNER_PHONE", "+19285550150"),
+            ("ASKHAVA_MAIN_NUMBER", main),
+            (
+                "ASKHAVA_MASKED_POOL_SIZE",
+                if main_only { "1" } else { "10" },
+            ),
+            (
+                "ASKHAVA_MASKED_NUMBERS",
+                if main_only { main } else { NUMBERS },
+            ),
+        ]);
+        entries.retain(|(key, _)| *key != omit);
+        let all = pairs(env, &entries);
+        let settings = Settings::from_pairs(all.clone()).expect("settings");
+        let config = super::TwilioConfig::from_settings(&settings, all).expect("Twilio");
+        super::register_owner_calls(
+            &mut super::Registry::new(),
+            &settings,
+            (&config, &id_secret()),
+            vault_pairs(true, true),
+        )
+    }
+
+    /// L-1472, OPS-028, OPS-035: incomplete dialers cannot start a deployed worker.
+    #[test]
+    fn owner_calls_require_a_callback_and_a_non_main_caller() {
+        for env in ["test", "live"] {
+            for key in [
+                "ASKHAVA_OWNER_PHONE",
+                "ASKHAVA_PUBLIC_BASE_URL",
+                "ASKHAVA_MAIN_NUMBER",
+            ] {
+                let err = owner_calls(env, key, false).expect_err("missing key");
+                assert_eq!(err.to_string(), format!("missing setting {key}"));
+            }
+            let err = owner_calls(env, "", true).expect_err("main alone");
+            assert_eq!(
+                err.to_string(),
+                "ASKHAVA_MASKED_NUMBERS needs a number other than ASKHAVA_MAIN_NUMBER"
+            );
+            owner_calls(env, "", false).expect("complete dialer");
+        }
+        for env in ["dev", "ci"] {
+            owner_calls(env, "ASKHAVA_MAIN_NUMBER", false).expect("optional main");
+            owner_calls(env, "ASKHAVA_PUBLIC_BASE_URL", false).expect("optional callback");
+            owner_calls(env, "", true).expect("optional alternate");
+        }
     }
 
     /// T377 (D-2761; TXT-013, SEC-016): with a public base URL the texting client asks for status

@@ -63,6 +63,7 @@
 <p><label for="note">Note, if you want one</label></p>
 <p><textarea id="note" name="note" maxlength="500"{% if self.error_for("note").is_some() %} aria-invalid="true" aria-describedby="note-error"{% endif %}>{{ entered.note }}</textarea></p>
 {% if let Some(why) = self.error_for("note") %}<p id="note-error" class="error">{{ why }}</p>{% endif %}
+<input type="hidden" name="submission_id" value="{{ entered.submission_id }}">
 <p><button type="submit">Add expense</button></p>
 </form>
 {% endblock %}

@@ -582,7 +582,7 @@ async fn has_terms(pool: &PgPool, p: &Picked) -> bool {
 
 /// Test harness helper.
 fn press(card: &str) -> String {
-    format!("&press={}&payment_method={card}", Uuid::new_v4())
+    with_terms(format!("&press={}&payment_method={card}", Uuid::new_v4()))
 }
 
 use askhava_adapters::api::{CodeChannel, VerifyAdapter};
@@ -1022,3 +1022,7 @@ async fn p02_press_replay(pool: PgPool) {
     assert_eq!(verify.checks.load(Ordering::SeqCst), 1);
     assert_eq!(c.confirms(), charged);
 }
+
+#[path = "support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;

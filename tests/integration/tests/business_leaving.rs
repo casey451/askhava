@@ -25,8 +25,9 @@ use askhava_ops::api::Actor;
 use askhava_payments::api::{BusinessId, SavedCard, save_card, saved_card_of};
 use askhava_picks::api::{Backup, PagePick, bind_backup, choose_backup, page_pick};
 use askhava_portals::api::{
-    BUSINESS_SESSION_LIFE, BusinessPrincipal, CardDetach, CookieJar, LeaveError, LeaveScreen,
-    Realm, business_principal, leave, leave_page, pause_reason, start_session,
+    BUSINESS_SESSION_LIFE, BusinessPrincipal, CardDetach, CookieJar, DETACH_KIND, LeaveError,
+    LeaveScreen, Realm, business_principal, leave, leave_page, pause_reason, run_card_detach,
+    start_session,
 };
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -52,6 +53,23 @@ impl CardDetach for FakeDetach {
     ) -> impl Future<Output = Result<(), AdapterError>> + Send {
         self.0.lock().expect("lock").push(payment_method.to_owned());
         std::future::ready(Ok(()))
+    }
+}
+
+/// Complete the first detach, then allow the test to drop the request before the second.
+#[derive(Default)]
+struct Interrupted {
+    done: FakeDetach,
+    second: tokio::sync::Notify,
+}
+
+impl CardDetach for Interrupted {
+    async fn detach(&self, method: &str) -> Result<(), AdapterError> {
+        if self.done.0.lock().expect("lock").is_empty() {
+            return self.done.detach(method).await;
+        }
+        self.second.notify_one();
+        std::future::pending().await
     }
 }
 
@@ -247,6 +265,63 @@ async fn past_confirm(db: &mut PgConnection, who: Acting) -> Uuid {
         .await
         .expect("past Confirm");
     job
+}
+
+/// Durable, unfinished per-card work after the request has gone away.
+async fn detach_tasks(db: &mut PgConnection) -> Vec<serde_json::Value> {
+    sqlx::query_scalar("SELECT payload FROM core.task WHERE kind = $1 AND done_at IS NULL")
+        .bind(DETACH_KIND)
+        .fetch_all(db)
+        .await
+        .expect("queued")
+}
+
+/// L-0213: after the request vanishes between cards, the worker skips the finished card,
+/// detaches the other and does nothing on replay. The local departure stays committed.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn interrupted_leave_recovers_only_the_outstanding_card(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (who, jar, principal) = signed_in(&mut db, 0x228d1).await;
+    let job = quoted(&mut db, who.business).await;
+    money_and_links(&mut db, who, job).await;
+    record_session_step_up(&mut db, who, principal.session(), at(10))
+        .await
+        .expect("code");
+    let stripe = Interrupted::default();
+    tokio::select! {
+        result = leave(&mut db, &principal, (None, &stripe), at(11)) => panic!("{result:?}"),
+        () = stripe.second.notified() => {}
+    }
+    assert_eq!(stripe.done.0.lock().expect("lock").len(), 1);
+    assert!(
+        saved_card_of(&mut db, BusinessId(who.business))
+            .await
+            .expect("card")
+            .is_none()
+    );
+    assert!(
+        business_principal(&mut db, &jar, at(12))
+            .await
+            .expect("session")
+            .is_none()
+    );
+    let tasks = detach_tasks(&mut db).await;
+    drop(db);
+    assert_eq!(tasks.len(), 2);
+    for payload in &tasks {
+        assert!(!payload.to_string().contains("pm_"));
+        for _ in 0..2 {
+            run_card_detach(&pool, &stripe.done, payload)
+                .await
+                .expect("recover");
+        }
+    }
+    let mut done = stripe.done.0.into_inner().expect("calls");
+    done.sort();
+    assert_eq!(done, CARDS.map(str::to_owned));
+    let mut db = pool.acquire().await.expect("db");
+    let reasons = "SELECT count(*) FROM businesses.leave_reason WHERE business_id = $1";
+    assert_eq!(count(&mut db, reasons, who.business).await, 1);
 }
 
 /// TD-BIZ-32 (BIZ-051, PICK-047, PICK-051, SEC-038, D-446): leaving needs a fresh code, then
@@ -487,4 +562,127 @@ fn files_naming(dir: &Path, word: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// L-2922: a sent card for a business without a quote yet.
+async fn sent_card(db: &mut PgConnection, business: Uuid) -> Uuid {
+    let job = askhava_jobs::api::create(db, at(0), false, Actor::System)
+        .await
+        .expect("create");
+    let open = (JobStatus::Intake, JobStatus::Open);
+    let moved = move_to(db, job, open, at(1), Actor::System)
+        .await
+        .expect("open");
+    assert_eq!(moved, Guarded::Applied(()));
+    sqlx::query(
+        "INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at)
+         VALUES ($1, $2, false, $3)",
+    )
+    .bind(job)
+    .bind(business)
+    .bind(at(2).to_sqlx())
+    .execute(db)
+    .await
+    .expect("card");
+    job
+}
+
+fn first_price() -> askhava_quotes::api::Quote {
+    use askhava_quotes::api::{Format, Price, QuoteForm, QuoteRules, parse_quote};
+    let form = QuoteForm {
+        price: Price::Firm(32_500),
+        notes: "Parts included.".to_owned(),
+        original: "Parts included.".to_owned(),
+        ai_read: false,
+        earliest_visit: None,
+    };
+    let rules = QuoteRules {
+        format: Format::Firm,
+        construction_type: false,
+        license: askhava_licensing::api::LicenseKind::None,
+        handyman: false,
+        certified: false,
+    };
+    parse_quote(form, &rules).expect("price")
+}
+
+/// Require a real wait on the first transaction, then release it. The second
+/// operation must see its committed state before deciding whether to proceed.
+async fn overlap<T>(
+    mut first: sqlx::Transaction<'_, sqlx::Postgres>,
+    second: impl Future<Output = T>,
+) -> T {
+    let release = async {
+        let blocked = "SELECT EXISTS(SELECT 1 FROM pg_locks WHERE NOT granted
+                       AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))";
+        while !sqlx::query_scalar::<_, bool>(blocked)
+            .fetch_one(&mut *first)
+            .await
+            .expect("observe wait")
+        {
+            tokio::task::yield_now().await;
+        }
+        first.commit().await.expect("commit first");
+    };
+    let ((), result) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(release, second)
+    })
+    .await
+    .expect("second operation waited on first");
+    result
+}
+
+/// BIZ-051, L-2922: departure must enumerate the just-committed first quote.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn first_quote_before_departure_is_withdrawn(pool: PgPool) {
+    use askhava_quotes::api::{Submitted, submit_quote};
+    let mut db = pool.acquire().await.expect("db");
+    let (who, _, owner) = signed_in(&mut db, 0x2922).await;
+    record_session_step_up(&mut db, who, owner.session(), at(10))
+        .await
+        .expect("code");
+    let job = sent_card(&mut db, who.business).await;
+    let ids = (job, who.business);
+    let price = first_price();
+    let mut tx = pool.begin().await.expect("submit");
+    let saved = submit_quote(&mut tx, ids, &price, at(10))
+        .await
+        .expect("submit");
+    assert_eq!(saved, Submitted::Saved);
+    let stripe = FakeDetach::default();
+    let left = overlap(tx, leave(&mut db, &owner, (None, &stripe), at(11)))
+        .await
+        .expect("leave");
+    assert_eq!(left.quotes, 1);
+    let edit = submit_quote(&mut db, ids, &price, at(12))
+        .await
+        .expect("edit");
+    assert_eq!(edit, Submitted::NotTaking);
+    let withdrawn =
+        "SELECT count(*) FROM quotes.quote WHERE job_id = $1 AND withdrawn_at IS NOT NULL";
+    assert_eq!(count(&mut db, withdrawn, job).await, 1);
+}
+
+/// BIZ-051, L-2922: after enumeration a waiting schedule save cannot create
+/// a quote. This portal fixture has no saved cards to detach.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn departure_before_first_quote_refuses_the_save(pool: PgPool) {
+    use askhava_quotes::api::{Saved, Submitted, save_quote};
+    let mut db = pool.acquire().await.expect("db");
+    let (who, _, owner) = signed_in(&mut db, 0x2923).await;
+    record_session_step_up(&mut db, who, owner.session(), at(10))
+        .await
+        .expect("code");
+    let job = sent_card(&mut db, who.business).await;
+    let mut tx = pool.begin().await.expect("departure");
+    let left = leave(&mut tx, &owner, (None, &FakeDetach::default()), at(11))
+        .await
+        .expect("leave");
+    assert_eq!((left.quotes, left.cards), (0, 0));
+    let price = first_price();
+    let save = save_quote(&mut db, (job, who.business), &price, None, at(11));
+    let result = overlap(tx, save).await.expect("save");
+    assert_eq!(result, Saved::Stored(Submitted::NotTaking));
+    let all = "SELECT count(*) FROM quotes.quote WHERE job_id = $1";
+    assert_eq!(count(&mut db, all, job).await, 0);
 }

@@ -34,7 +34,7 @@
 
 use askhava_adapters::api::MaskedPool;
 use askhava_calls::api::{
-    Connected, assign_number, hold_line_assignments, job_line, pick_has_line,
+    CallsError, Connected, assign_number, hold_line_assignments, job_line, pick_has_line,
 };
 use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
 use askhava_jobs::api::lock_for_quote_change;
@@ -222,6 +222,32 @@ pub async fn accepted_pick(
     }))
 }
 
+/// TXT-027, D-4349: the current pick's release time for a delayed caller notice.
+/// Lock the pick through enqueue so a no-show cannot transfer its notice to a
+/// replacement. The request itself need not be open (D-6949).
+///
+/// # Errors
+/// [`askhava_calls::api::CallsError::Database`] on a failed read.
+pub async fn calling_release(
+    db: &mut PgConnection,
+    call: askhava_calls::api::WhosCalling,
+) -> Result<Option<Timestamp>, askhava_calls::api::CallsError> {
+    let released = sqlx::query_scalar!(
+        "SELECT r.released_at FROM picks.release r JOIN picks.pick p ON p.id = r.pick_id
+         WHERE r.pick_id = $1 AND r.job_id = $2 AND r.business_id = $3 AND r.contact_id = $4
+           AND p.status = ANY($5) AND p.ended_at IS NULL FOR SHARE OF p",
+        call.pick,
+        call.job,
+        call.business,
+        call.homeowner,
+        &release_shown_codes()
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| askhava_calls::api::CallsError::Database)?;
+    Ok(released.map(|at| at.to_jiff()))
+}
+
 /// The [`LINE_RETRY_KIND`] handler: opens the released job's masked line from `masked` for the
 /// release row's bound contact, only when this pick has no line of its own (one given at or after
 /// its release, so a reconnected job gets its second line; D-4349) and the pick is still `paid` or
@@ -266,8 +292,7 @@ pub async fn retry_line(
     {
         return Ok(());
     }
-    open_own_line(&mut tx, &masked, own, at).await?;
-    tx.commit().await.map_err(|_| RETRY_FAILED)
+    open_own_line(tx, &masked, own, at).await
 }
 
 /// CALL-001, CALL-009, D-4349: opens the line of a pick that has none of its own, for the
@@ -276,12 +301,12 @@ pub async fn retry_line(
 /// earlier connection's line is still open and nothing was opened: the retry fails and stays
 /// queued until the line is closed. Another business's open line fails in `assign_number`.
 async fn open_own_line(
-    conn: &mut PgConnection,
+    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
     masked: &MaskedPool,
     (job, business, homeowner): (Uuid, Uuid, Uuid),
     at: Timestamp,
 ) -> Result<(), HandlerError> {
-    let earlier = job_line(conn, (job, business, homeowner))
+    let earlier = job_line(&mut tx, (job, business, homeowner))
         .await
         .map_err(|_| RETRY_FAILED)?
         .map(|(id, _)| id);
@@ -290,13 +315,29 @@ async fn open_own_line(
         homeowner,
         business,
     };
-    let line = assign_number(conn, masked, connected, at)
+    assign_pick_line(tx, masked, connected, at, earlier)
         .await
-        .map_err(|_| RETRY_FAILED)?;
-    if earlier == Some(line.id()) {
-        return Err(RETRY_FAILED);
-    }
-    Ok(())
+        .map_err(|_| RETRY_FAILED)
+}
+
+/// CALL-017, OPS-004: both callers have only locked and read the job and pool.
+/// On NoFreePin the assignment savepoint contains just the deduplicated pool
+/// alert. Commit it under the existing locks, then report failure for retry.
+/// Any other error or a retry finding the previous line rolls back.
+pub(crate) async fn assign_pick_line(
+    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    masked: &MaskedPool,
+    job: Connected,
+    at: Timestamp,
+    earlier: Option<Uuid>,
+) -> Result<(), PicksError> {
+    let outcome = match assign_number(&mut tx, masked, job, at).await {
+        Ok(line) if Some(line.id()) != earlier => Ok(()),
+        Err(CallsError::NoFreePin) => Err(PicksError::Database),
+        _ => return Err(PicksError::Database),
+    };
+    tx.commit().await.map_err(|_| PicksError::Database)?;
+    outcome
 }
 
 /// CALL-009, CALL-010, D-4338, D-6194 V06 (T925): in the caller's transaction, takes `calls`'

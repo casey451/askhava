@@ -13,13 +13,15 @@ use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use askhava_core::api::brand;
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
 
 use crate::api::{
     DailyLimit, EmailError, EmailSent, EmailTo, Language, MailboxKind, PostalAddress,
-    queue_account_email, render, send_email,
+    queue_account_email, render,
 };
+
+use crate::email::{EmailConnection, send_email_on};
 
 /// The sign-in link email's template ID (en, draft es; D-491).
 pub const SIGNIN_LINK_TEMPLATE: &str = "business_signin_link";
@@ -72,6 +74,33 @@ impl<E: EmailAdapter + Send + Sync> SignInLinkSender<E> {
         link: &SecretString,
         now: Timestamp,
     ) -> Result<Uuid, EmailError> {
+        self.send_on(EmailConnection::Borrowed(db), (mailbox, address), link, now)
+            .await
+    }
+
+    /// SEC-026: return the checkout before delivering the in-memory link and
+    /// reacquire only to record the provider result.
+    ///
+    /// # Errors
+    /// As [`Self::send`].
+    pub async fn send_pooled(
+        &self,
+        (pool, db): (&PgPool, PoolConnection<Postgres>),
+        to: (Uuid, &SecretString),
+        link: &SecretString,
+        now: Timestamp,
+    ) -> Result<Uuid, EmailError> {
+        self.send_on(EmailConnection::Pooled(pool, db), to, link, now)
+            .await
+    }
+
+    async fn send_on(
+        &self,
+        mut connection: EmailConnection<'_>,
+        (mailbox, address): (Uuid, &SecretString),
+        link: &SecretString,
+        now: Timestamp,
+    ) -> Result<Uuid, EmailError> {
         let values = [("link", LINK_MARK)];
         let text = render(SIGNIN_LINK_TEMPLATE, Language::En, false, &values)
             .map_err(|_| EmailError::Template)?;
@@ -83,14 +112,28 @@ impl<E: EmailAdapter + Send + Sync> SignInLinkSender<E> {
             &[link_id(&self.secret, link)][..],
         );
         let lines = [text.body];
-        let (row, _) =
-            queue_account_email(db, (&self.secret, postal), ids, (&subject, &lines), now).await?;
+        let (row, _) = queue_account_email(
+            connection.db(),
+            (&self.secret, postal),
+            ids,
+            (&subject, &lines),
+            now,
+        )
+        .await?;
         let provider = WithLink {
             inner: &self.provider,
             link,
         };
         let to = EmailTo::Business(address.expose_secret());
-        match send_email(db, (&self.secret, &provider, self.limit), row, to, now).await? {
+        match send_email_on(
+            connection,
+            (&self.secret, &provider, self.limit),
+            row,
+            to,
+            now,
+        )
+        .await?
+        {
             EmailSent::Sent(_) | EmailSent::AlreadySent => Ok(row),
             EmailSent::Waiting(_) => Err(EmailError::Provider),
         }
@@ -143,7 +186,6 @@ impl<E: EmailAdapter + Send + Sync> EmailAdapter for WithLink<'_, E> {
 #[cfg(test)]
 mod tests {
     use askhava_core::api::MIGRATOR;
-    use sqlx::PgPool;
 
     use super::*;
 
@@ -196,5 +238,74 @@ mod tests {
             rows.iter()
                 .all(|b| b.contains(LINK_MARK) && !b.contains(&token))
         );
+    }
+
+    /// L-0200: verify the committed claim from outside the sending connection.
+    struct ObserveClaim(PgPool);
+
+    impl EmailAdapter for ObserveClaim {
+        async fn send_email(
+            &self,
+            _: &IdempotencyKey,
+            email: &Email<'_>,
+        ) -> Result<String, AdapterError> {
+            let waiting = sqlx::query_scalar!(
+                r#"SELECT count(*) AS "waiting!" FROM messaging.email_outbox WHERE status = 'sending'
+                   AND template_id = $1 AND claimed_at IS NOT NULL
+                   AND strpos(plain, $2) > 0 AND strpos(html, $2) > 0"#,
+                SIGNIN_LINK_TEMPLATE,
+                LINK_MARK
+            )
+            .fetch_one(&self.0)
+            .await
+            .expect("read claim");
+            assert_eq!(waiting, 1);
+            assert!(!email.text.contains(LINK_MARK) && !email.html.contains(LINK_MARK));
+            Ok("re_fake_1".to_owned())
+        }
+
+        async fn remove_suppression(
+            &self,
+            _: &IdempotencyKey,
+            _: &str,
+        ) -> Result<(), AdapterError> {
+            Ok(())
+        }
+    }
+
+    /// L-0200, SEC-026: only the placeholder is stored until the provider responds.
+    #[sqlx::test(migrator = "MIGRATOR")]
+    async fn pooled_signin_keeps_only_the_placeholder_until_sent(pool: PgPool) {
+        let secret = SecretString::from("fake-id-secret-for-tests".to_owned());
+        let postal = ("PO Box 1234, Faketown, AZ 00000", MailboxKind::PoBox);
+        let limit = DailyLimit::new(100, 90).expect("limit");
+        let sender = SignInLinkSender::new(secret, ObserveClaim(pool.clone()), postal, limit)
+            .expect("sender");
+        let link = SecretString::from(format!(
+            "https://example.test/b/sign-in/{}",
+            "ab".repeat(32)
+        ));
+        let address = SecretString::from("crew@x.example".to_owned());
+        let db = pool.acquire().await.expect("db");
+        let id = sender
+            .send_pooled(
+                (&pool, db),
+                (Uuid::from_u128(7), &address),
+                &link,
+                Timestamp::now(),
+            )
+            .await
+            .expect("sent");
+        let sent = sqlx::query_scalar!(
+            r#"SELECT count(*) AS "sent!" FROM messaging.email_outbox WHERE status = 'sent'
+               AND template_id = $1 AND provider_id = 're_fake_1' AND id = $2
+               AND claimed_at IS NULL AND plain IS NULL AND html IS NULL"#,
+            SIGNIN_LINK_TEMPLATE,
+            id
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("sent row");
+        assert_eq!(sent, 1);
     }
 }

@@ -859,12 +859,17 @@ pub async fn owner_refund(
     let mut conn = pool.acquire().await.map_err(store)?;
     let route = route_of(OWNER_REFUND_PRESS_ROUTE, pick);
     refund_gate(&mut conn, principal, &route, now).await?;
+    // L-0473: payments borrows this pool for its own transactions around Stripe.
+    drop(conn);
     let outcome = request_refund(pool, stripe, secret, (pick, RefundTrigger::Owner), now)
         .await
         .map_err(money_error)?;
     let entry = owner_entry(principal, OWNER_REFUND_ACTION, pick, Change::Action);
-    if audit_once(&mut conn, &entry).await.is_err() {
-        drop(conn);
+    let audited = match pool.acquire().await {
+        Ok(mut conn) => audit_once(&mut conn, &entry).await.is_ok(),
+        Err(_) => false,
+    };
+    if !audited {
         refund_audit_lost(pool, pick).await;
     }
     Ok(outcome)
@@ -996,6 +1001,10 @@ fn notice_line(notice: ReviewNotice) -> (&'static str, bool) {
             false,
         ),
         ReviewNotice::Evidence(OwnerSubmission::Recorded) => ("Marked as sent by you.", false),
+        ReviewNotice::Evidence(OwnerSubmission::InProgress) => (
+            "An automatic submission is in progress. Check Stripe and try again in a minute.",
+            false,
+        ),
         ReviewNotice::Evidence(OwnerSubmission::AlreadyIn) => {
             ("That evidence is already in.", false)
         }

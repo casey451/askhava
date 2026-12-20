@@ -31,8 +31,8 @@ pub use crate::alert_contact::alert_contact;
 pub use crate::alert_emails::{
     ALERT_ADDRESS, ALERT_EMAIL_TEMPLATE, ALERT_PUSH_KIND, AlertEmailSender, DAYTIME_EMAIL_TEMPLATE,
     EmailLimits, HOURLY_CHECKS_KIND, OWNER_ALERT_CALL_KIND, alert_lines, check_email_use,
-    daytime_lines, push_alerts, push_daytime, register_alert_emails, schedule_alert_push,
-    schedule_hourly_checks,
+    daytime_lines, ensure_alert_push, ensure_hourly_checks, push_alerts, push_daytime,
+    register_alert_emails, schedule_alert_push, schedule_hourly_checks,
 };
 pub use crate::business_eligibility::{
     BUSINESS_ELIGIBILITY_ACTION, BusinessEligibility, business_eligibility,
@@ -54,7 +54,9 @@ pub use crate::consent_alerts::{
     alert_kind, alert_percent, check_optout_rates, register_optout_rate_check,
     schedule_optout_rate_check, weekly_optout_rates,
 };
-pub use crate::consent_purge::{DeletedLog, delete_message_log, due_numbers, purge_optout_events};
+pub use crate::consent_purge::{
+    DeletedLog, delete_message_log, due_numbers, purge_optout_events, try_lock_message_log,
+};
 pub use crate::coverage_email::{
     COVERAGE_EMAIL_TEMPLATE, CoverageFacts, OWNER_INBOX, coverage_lines, queue_coverage_email,
     town_words, trade_subject,
@@ -64,13 +66,13 @@ pub use crate::email::{
     EmailEvent, EmailSent, EmailTo, FROM, MailboxKind, NewEmail, Notice, OnDomain, PostalAddress,
     REFUSED_ALERT, Recipient, Rendered, SETUP_ALERT, Sender, UpdateChannel, WEBHOOK_GRACE,
     WEBHOOKS_SILENT_ALERT, check_webhook_silence, email_log, email_status, next_reset, queue_email,
-    receive_email_event, render as render_email, reply_to, send_email, set_update_channel,
-    short_name, update_channel,
+    receive_email_event, render as render_email, reply_to, send_email, send_email_pooled,
+    set_update_channel, short_name, update_channel,
 };
 pub use crate::email_due::{
     BATCH as EMAIL_DUE_BATCH, BusinessAddresses, DueAddress, DueBusiness, EMAIL_DUE_KIND,
     EXPIRED_ALERT, EmailDrain, GIVEN_UP_ALERT, MARKED_ALERT, OWN_RETRY, RUN_BUDGET, SELF_SENDING,
-    register_email_due, run_email_due, schedule_email_due,
+    ensure_email_due, register_email_due, run_email_due, schedule_email_due,
 };
 pub use crate::email_timing::{
     NewNoticeLog, NoticeEntry, NoticeKind, ProviderStatus, Sending, mark_sent, notice_log,
@@ -119,14 +121,14 @@ pub use crate::optout_email::{
     WroteAgain, queue_optout_confirmation_email, queue_optout_wrote_again, render_wrote_again,
 };
 pub use crate::optout_records::{OptOutRecord, optout_records};
-pub use crate::outbox_sender::UrgencyRead;
-pub use crate::outbox_sender::UrgencySource;
 pub use crate::outbox_sender::WindowCheck;
 pub use crate::outbox_sender::{
     CLOSE_TEXTS, EXPIRED_ACTION, LinePhones, NoBusiness,
     OUTCOME_UNKNOWN_ALERT as SEND_OUTCOME_UNKNOWN_ALERT, OutboxSender, PhoneUnread, SEND_DUE_KIND,
-    SEND_EVERY, STALE_AFTER, expire_job_rows, register_send_due, run_send_due, schedule_send_due,
+    SEND_EVERY, STALE_AFTER, ensure_send_due, expire_job_rows, register_send_due, run_send_due,
+    schedule_send_due,
 };
+pub use crate::outbox_sender::{UrgencyRead, UrgencySource};
 pub use crate::purge::{
     BODY_DELETE_AFTER, DELETE_FAILED_ALERT as BODY_DELETE_FAILED_ALERT,
     DELETE_KIND as BODY_DELETE_KIND, SCAN_KIND as BODY_SCAN_KIND, queue_body_deletes,
@@ -143,7 +145,8 @@ pub use crate::replay_sent::{
     ReplayWindow, mark_replayed_sent, replay_match, replay_window,
 };
 pub use crate::retention::{
-    BODY_KEPT_FOR, CUT_KIND, LogEntry, cut_bodies, message_log, run_cut, run_cut_at, schedule_cut,
+    BODY_KEPT_FOR, CUT_KIND, LogEntry, cut_bodies, message_log, queued_consent_digest, run_cut,
+    run_cut_at, schedule_cut,
 };
 pub use crate::retries::{
     CALL_BACK_ALERT, GaveUp, IMPORTANT_TEMPLATES, NO_RUSH_CALL_BACK, RETRY_AFTER, Reach, Step,
@@ -382,3 +385,40 @@ pub async fn unsent_business_mailboxes(
     .await
     .map_err(|_| EmailError::Database)
 }
+
+pub use crate::purge::recover_body_delete_alerts;
+
+/// TXT-012, D-2307, L-0142: serialize a webhook and retries for its sender
+/// through the caller's transaction. Use every active blind index in stable
+/// order and a separate namespace from opt-out locks. Invalid senders continue
+/// to the normal refusal path so the inbox and retry evidence are preserved.
+///
+/// # Errors
+/// [`InboxError::Database`] when the indexes or lock are unavailable.
+pub async fn lock_inbound_sender(
+    db: &mut sqlx::PgConnection,
+    vault: &askhava_privacy::api::Vault,
+    from: &str,
+) -> Result<(), InboxError> {
+    let digests = match crate::optout::digests(vault, from) {
+        Ok(digests) => digests,
+        Err(OutboxError::BadPhone) => return Ok(()),
+        Err(_) => return Err(InboxError::Database),
+    };
+    let mut keys: Vec<_> = digests.into_iter().map(|(_, key)| key).collect();
+    keys.sort_unstable();
+    keys.dedup();
+    for key in keys {
+        sqlx::query!(
+            "SELECT pg_advisory_xact_lock(hashtextextended(encode($1::bytea, 'hex'), 14142))",
+            &key[..]
+        )
+        .execute(&mut *db)
+        .await
+        .map_err(|_| InboxError::Database)?;
+    }
+    Ok(())
+}
+
+/// L-2141: recovery of a final callback received before its text was marked sent.
+pub use crate::handlers::{DELIVERY_REFRESH_KIND, run_delivery_refresh};

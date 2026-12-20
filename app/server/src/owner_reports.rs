@@ -139,21 +139,21 @@ struct MinutesBody {
     other: String,
 }
 
-/// The expense entry form with its CSRF token (FEE-046).
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+/// FEE-046, A11Y-031: parse missing fields as empty strings so the existing
+/// owner and CSRF checks precede all expense validation. The owner ID comes
+/// only from the session. A missing submission ID cannot create a new form.
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 struct ExpenseBody {
-    #[serde(default)]
+    /// Checked by CsrfForm.
     csrf: String,
-    #[serde(default)]
+    /// One ID per form, shared by concurrent requests and lost-response retries.
+    submission_id: String,
+    /// Arizona purchase date. The portal parses the remaining fields together.
     spent_on: String,
-    #[serde(default)]
     vendor: String,
-    #[serde(default)]
     amount: String,
-    #[serde(default)]
     category: String,
-    #[serde(default)]
     note: String,
 }
 
@@ -381,13 +381,15 @@ async fn expense(
     CsrfForm(body): CsrfForm<ExpenseBody>,
 ) -> Response {
     let now = reports.clock.now();
-    if let Err(refused) = require_owner(&reports.pool, &jar, &site, now).await {
-        return *refused;
-    }
+    let principal = match require_owner(&reports.pool, &jar, &site, now).await {
+        Ok(principal) => principal,
+        Err(refused) => return *refused,
+    };
     let Some(csrf) = csrf_token(&jar) else {
         return failed("csrf token");
     };
     let form = ExpenseForm {
+        submission_id: body.submission_id,
         spent_on: body.spent_on,
         vendor: body.vendor,
         amount: body.amount,
@@ -395,9 +397,13 @@ async fn expense(
         note: body.note,
     };
     let basis = (reports.settings.set_aside, csrf.as_str());
-    match post_expense(&reports.pool, &form, basis, now).await {
+    match post_expense(&reports.pool, principal.owner(), &form, basis, now).await {
         Ok(ExpenseAnswer::Added(to)) => Redirect::to(&to).into_response(),
         Ok(ExpenseAnswer::Refused(html)) => (StatusCode::BAD_REQUEST, Html(html)).into_response(),
+        Err(OwnerToolError::Refused) => (
+            StatusCode::BAD_REQUEST,
+            "Check the expense list before opening a new form. This form cannot save another expense.",
+        ).into_response(),
         Err(_) => failed("owner expense"),
     }
 }

@@ -220,3 +220,27 @@ async fn td_con_32_a_known_name_that_is_an_opt_out_word_is_ignored(pool: PgPool)
     assert_eq!(read.text.as_str(), "[removed] says stop texting me");
     assert!(detect_opt_out(read.text.as_str()).is_some());
 }
+
+/// L-2282, CON-010: both the raw route verdict and the scrubbed fallback
+/// identify the same revocation, even when the scrub folds the apostrophe.
+#[test]
+fn apostrophe_revocations_survive_both_inbound_reads() {
+    use askhava_messaging::api::Detected;
+    let expected = Some(Detected::Phrase("en.dont_text_me"));
+    for raw in [
+        "I'm Bob, don\u{02BC}t text me!",
+        "Please don\u{FF07}t text me.",
+    ] {
+        assert_eq!(detect_opt_out(raw), expected);
+        assert_eq!(detect_opt_out(&scrubbed(raw)), expected);
+    }
+}
+
+/// L-2280, CON-010, CON-035: the route reads both versions. Neither
+/// should revoke consent for this appointment change.
+#[test]
+fn td_con_04_timed_slot_request_survives_the_scrub() {
+    let raw = "Can you take me off the 3pm slot?";
+    assert_eq!(detect_opt_out(raw), None);
+    assert_eq!(detect_opt_out(&scrubbed(raw)), None);
+}

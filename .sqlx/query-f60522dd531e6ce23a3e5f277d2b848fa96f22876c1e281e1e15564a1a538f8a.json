@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT 1 AS \"locked!\" FROM (SELECT\n             pg_advisory_xact_lock_shared(hashtextextended('messaging.delivery_counts', 21)),\n             pg_advisory_xact_lock(hashtextextended('messaging.delivery_counts.' || $1::text, 21))\n           ) AS lock",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "locked!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f60522dd531e6ce23a3e5f277d2b848fa96f22876c1e281e1e15564a1a538f8a"
+}

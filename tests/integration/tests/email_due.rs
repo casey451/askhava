@@ -11,12 +11,14 @@ use askhava_businesses::api::{
     Acting, PHONE_STOPPED_EMAIL, Roles, WELCOME_EMAIL, add_member, add_owner, create, leave,
     remove_member,
 };
-use askhava_core::api::{Claimed, Clock};
+use askhava_core::api::{
+    Claimed, Clock, DEFAULT_MAX_ATTEMPTS, Lease, Outcome, Registry, WorkerId, claim,
+};
 use askhava_messaging::api::{
     ALERT_EMAIL_TEMPLATE, CODE_MARK, COVERAGE_EMAIL_TEMPLATE, DailyLimit, EMAIL_DUE_KIND,
     EXPIRED_ALERT, EmailDrain, EmailSent, EmailTo, GIVEN_UP_ALERT, JOB_CARD_TEMPLATE, LINK_MARK,
     MARKED_ALERT, OWN_RETRY, OWNER_INBOX, REFUSED_ALERT, SELF_SENDING, SETUP_ALERT,
-    SIGNIN_LINK_TEMPLATE, run_email_due, send_email,
+    SIGNIN_LINK_TEMPLATE, ensure_email_due, register_email_due, run_email_due, send_email,
 };
 use askhava_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
 use base64::Engine as _;
@@ -364,6 +366,89 @@ async fn each_queued_email_goes_once_to_its_address_and_no_address_is_logged(poo
     }
 }
 
+/// Run the single due task under the queue's real claim and failure rules.
+async fn run_scheduled(f: &Fix, registry: &Registry, owner: WorkerId, now: i64) -> Outcome {
+    f.set(now);
+    let mut tasks = claim(&f.pool, owner, at(now), SignedDuration::from_mins(1), 10)
+        .await
+        .expect("claim");
+    assert_eq!(tasks.len(), 1);
+    let task = tasks.pop().expect("one run");
+    assert_eq!(task.kind, EMAIL_DUE_KIND);
+    registry
+        .run(&f.pool, &*f.clock, owner, task, Lease::WORKER)
+        .await
+        .expect("task result")
+}
+
+/// Fail only the successor inserts, leaving leased task updates and retries
+/// working. An independent schedule check must respect the retry delay.
+async fn exhaust_schedule(f: &Fix, registry: &Registry, owner: WorkerId) -> i64 {
+    let mut db = f.db().await;
+    ensure_email_due(&mut db, at(0)).await.expect("seed");
+    sqlx::query("ALTER TABLE core.task ADD CONSTRAINT refuse_next CHECK (kind <> 'messaging.email_due' OR attempts > 0) NOT VALID")
+        .execute(&mut *db).await.expect("stop scheduling");
+    let mut now = 0;
+    for _ in 1..DEFAULT_MAX_ATTEMPTS {
+        let Outcome::Retry(retry) = run_scheduled(f, registry, owner, now).await else {
+            panic!("expected backoff");
+        };
+        now = retry.as_second() - at(0).as_second();
+        ensure_email_due(&mut db, at(now - 1))
+            .await
+            .expect("still pending");
+    }
+    assert_eq!(run_scheduled(f, registry, owner, now).await, Outcome::Dead);
+    assert!(f.mail.calls().is_empty());
+    assert!(ensure_email_due(&mut db, at(now + 60)).await.is_err());
+    sqlx::query("ALTER TABLE core.task DROP CONSTRAINT refuse_next")
+        .execute(&mut *db)
+        .await
+        .expect("restore scheduling");
+    now + 120
+}
+
+/// JOB-006, L-2132: no restart. Two workers observe recovery at different
+/// minute keys. One run drains the backlog and leaves one successor.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn exhausted_chain_recovers_once_after_inserts_resume(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let email = card(&mut db, OWNER_INBOX, Uuid::new_v4(), 0).await;
+    let mut registry = Registry::new();
+    register_email_due(&mut registry, Some(Arc::clone(&f.drain)));
+    let owner = WorkerId::new(&pool).await.expect("worker");
+    let now = exhaust_schedule(&f, &registry, owner).await;
+    let mut other = f.db().await;
+    let (one, two) = tokio::join!(
+        ensure_email_due(&mut db, at(now)),
+        ensure_email_due(&mut other, at(now + 60))
+    );
+    one.expect("first worker");
+    two.expect("second worker");
+    drop(other);
+    assert_eq!(
+        run_scheduled(&f, &registry, owner, now + 60).await,
+        Outcome::Done
+    );
+    assert_eq!(status(&mut db, email).await, "sent");
+    assert_eq!(
+        run_scheduled(&f, &registry, owner, now + 120).await,
+        Outcome::Done
+    );
+    assert_eq!(f.mail.calls().len(), 1);
+    let counts: (i64, i64) = sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE dead_at IS NOT NULL),
+         count(*) FILTER (WHERE dead_at IS NULL AND done_at IS NULL)
+         FROM core.task WHERE kind = $1",
+    )
+    .bind(EMAIL_DUE_KIND)
+    .fetch_one(&mut *db)
+    .await
+    .expect("schedule");
+    assert_eq!(counts, (1, 1));
+}
+
 /// BIZ-043: a member's verified backup gets the notice queued to it; a removed backup does not.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn a_verified_backup_gets_its_notice_and_a_removed_one_does_not(pool: PgPool) {
@@ -547,23 +632,29 @@ async fn a_held_row_waits_for_its_time_and_a_dropped_row_never_goes(pool: PgPool
     assert_eq!(f.mail.calls().len(), 3, "the dropped row never goes");
 }
 
+/// Completed sends today, before the next drain takes any leases.
+async fn seed_sent(db: &mut PgConnection, n: i32, when: i64) {
+    sqlx::query(
+        "INSERT INTO messaging.email_outbox (idempotency_key, template_id, recipient_id, \
+         recipient_kind, subject_ids, class, status, provider_id, not_before, queued_at, sent_at) \
+         SELECT encode(sha256(n::text::bytea), 'hex'), 'job_card_notice', gen_random_uuid(), \
+         'business', '{}', 'notice', 'sent', 're_old', to_timestamp($1), to_timestamp($1), \
+         to_timestamp($1) FROM generate_series(1, $2::int) AS n",
+    )
+    .bind(at(when).as_second() as f64)
+    .bind(n)
+    .execute(db)
+    .await
+    .expect("sent today");
+}
+
 /// OPS-038: above the hold share a bulk row waits for the reset while a job card still goes.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn a_bulk_row_waits_above_the_hold_share_while_a_job_card_goes(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
     let (b, _, _, om, _) = team(&mut db, &f.vault).await;
-    sqlx::query(
-        "INSERT INTO messaging.email_outbox (idempotency_key, template_id, recipient_id, \
-         recipient_kind, subject_ids, class, status, provider_id, not_before, queued_at, sent_at) \
-         SELECT encode(sha256(n::text::bytea), 'hex'), 'job_card_notice', gen_random_uuid(), \
-         'business', '{}', 'notice', 'sent', 're_old', to_timestamp($1), to_timestamp($1), \
-         to_timestamp($1) FROM generate_series(1, 91) AS n",
-    )
-    .bind(at(0).as_second() as f64)
-    .execute(&mut *db)
-    .await
-    .expect("sent today");
+    seed_sent(&mut db, 91, 0).await;
     let bulk = row(
         &mut db,
         ("open_cards", "business", om, &[b]),
@@ -578,6 +669,211 @@ async fn a_bulk_row_waits_above_the_hold_share_while_a_job_card_goes(pool: PgPoo
     let s = state(&mut db, bulk).await;
     assert_eq!(s.0, "queued");
     assert!(s.3 > mins(1), "held until the reset");
+}
+
+/// OPS-038: one distinct bulk email, including a unique object in its key.
+async fn bulk_email(db: &mut PgConnection, member: Uuid, business: Uuid) -> Uuid {
+    row(
+        db,
+        (
+            "open_cards",
+            "business",
+            member,
+            &[business, Uuid::new_v4()],
+        ),
+        ("bulk", "Fake"),
+        0,
+    )
+    .await
+}
+
+/// L-2119: a second drain runs during the first bulk call, at exactly 90 of 100.
+/// Its bulk email waits through midnight UTC while its job card goes immediately.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn simultaneous_bulk_uses_one_place_and_leaves_job_cards_independent(pool: PgPool) {
+    let gate = Arc::new((Notify::new(), Notify::new()));
+    let mail = Rec {
+        gate: Some(Arc::clone(&gate)),
+        ..Rec::default()
+    };
+    let f = Fix::new(&pool, mail, SignedDuration::ZERO);
+    let mut db = f.db().await;
+    let (b, _, _, om, _) = team(&mut db, &f.vault).await;
+    seed_sent(&mut db, 90, 0).await;
+    let first = bulk_email(&mut db, om, b).await;
+    let second = async {
+        gate.0.notified().await;
+        let other = bulk_email(&mut db, om, b).await;
+        let job = card(&mut db, om, b, 0).await;
+        f.run_at(2).await;
+        assert_eq!(status(&mut db, job).await, "sent");
+        assert_eq!(status(&mut db, other).await, "queued");
+        assert_eq!(f.mail.calls().len(), 2);
+        gate.1.notify_one();
+        other
+    };
+    let (_, other) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(f.run_at(1), second)
+    })
+    .await
+    .expect("the provider call cannot hold the admission lock");
+    assert_eq!(status(&mut db, first).await, "sent");
+    let reset = askhava_messaging::api::next_reset(at(1)).as_second() - at(0).as_second();
+    assert_eq!(state(&mut db, other).await.3, reset);
+    f.run_at(reset).await;
+    assert_eq!(status(&mut db, other).await, "sent");
+    assert_eq!(f.mail.calls().len(), 3);
+}
+
+/// A definite failure frees its place. An unknown outcome keeps one place
+/// during backoff, and its own idempotent retry can still use it.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn bulk_retry_reuses_one_reservation_after_unknown_delivery(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let (b, _, _, om, _) = team(&mut db, &f.vault).await;
+    seed_sent(&mut db, 90, 0).await;
+    let refused = bulk_email(&mut db, om, b).await;
+    f.mail.plant([vendor(422), vendor(500)]);
+    f.run_at(1).await;
+    assert_eq!(status(&mut db, refused).await, "dropped");
+    let unsure = bulk_email(&mut db, om, b).await;
+    f.run_at(2).await;
+    assert_eq!(state(&mut db, unsure).await.2, Some(2));
+    let other = bulk_email(&mut db, om, b).await;
+    f.run_at(3).await;
+    assert_eq!(f.mail.calls().len(), 2);
+    f.run_at(62).await;
+    let calls = f.mail.calls();
+    assert_eq!(calls.len(), 3);
+    assert_eq!(calls[1].0, calls[2].0);
+    assert_eq!(status(&mut db, unsure).await, "sent");
+    assert_eq!(status(&mut db, other).await, "queued");
+}
+
+/// L-2119: a crashed send still owns one place, including while its lease is
+/// retaken. The retry uses it, and the rest of the leased batch waits.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn stale_bulk_reservation_recovers_at_the_boundary(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let (b, _, _, om, _) = team(&mut db, &f.vault).await;
+    seed_sent(&mut db, 90, 0).await;
+    let abandoned = bulk_email(&mut db, om, b).await;
+    let other = bulk_email(&mut db, om, b).await;
+    let lease = "UPDATE messaging.email_outbox SET status = 'sending', claimed_at = to_timestamp($2) WHERE id = $1";
+    exec(&mut db, lease, abandoned, 1).await;
+    f.run_at(mins(6)).await;
+    assert_eq!(f.mail.calls().len(), 1);
+    assert_eq!(status(&mut db, abandoned).await, "sent");
+    assert_eq!(state(&mut db, abandoned).await.2, Some(1));
+    assert_eq!(status(&mut db, other).await, "queued");
+}
+
+/// D-4327, OPS-038: return unstarted leases at midnight. The next run counts
+/// against the new day and an unknown result keeps that run's exact lease time.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn unstarted_bulk_lease_does_not_cross_utc_midnight(pool: PgPool) {
+    let f = Fix::new(&pool, Rec::default(), SignedDuration::from_secs(7));
+    let mut db = f.db().await;
+    let (b, _, _, om, _) = team(&mut db, &f.vault).await;
+    seed_sent(&mut db, 91, 0).await;
+    let id = bulk_email(&mut db, om, b).await;
+    let reset = askhava_messaging::api::next_reset(at(0)).as_second() - at(0).as_second();
+    f.run_at(reset - 2).await;
+    let s = state(&mut db, id).await;
+    assert_eq!((s.0.as_str(), s.2, s.4), ("queued", None, None));
+    assert!(f.mail.calls().is_empty());
+    f.mail.plant([vendor(500)]);
+    f.run_at(reset).await;
+    assert_eq!(f.mail.calls().len(), 1);
+    assert_eq!(state(&mut db, id).await.2, Some(reset));
+    f.run_at(reset + mins(2)).await;
+    assert_eq!(status(&mut db, id).await, "sent");
+}
+
+/// L-2119: first unsure is the idempotency deadline anchor, not the latest
+/// possible charge. The second day's uncertainty survives backoff and drop.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn overnight_unknown_retry_still_counts_after_recipient_leaves(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let (b, owner, member, om, mm) = team(&mut db, &f.vault).await;
+    let reset = askhava_messaging::api::next_reset(at(0)).as_second() - at(0).as_second();
+    let id = bulk_email(&mut db, mm, b).await;
+    f.mail.plant([vendor(500), vendor(500)]);
+    f.run_at(reset - 60).await;
+    seed_sent(&mut db, 90, reset).await;
+    f.run_at(reset).await;
+    assert_eq!(f.mail.calls().len(), 2);
+    assert_eq!(state(&mut db, id).await.2, Some(reset - 60));
+    let during = bulk_email(&mut db, om, b).await;
+    f.run_at(reset + 1).await;
+    assert_eq!(f.mail.calls().len(), 2);
+    assert_eq!(status(&mut db, during).await, "queued");
+    remove_member(&mut db, owner, member, at(reset + 2))
+        .await
+        .expect("removed");
+    f.run_at(reset + mins(2)).await;
+    assert_eq!(status(&mut db, id).await, "dropped");
+    let after = bulk_email(&mut db, om, b).await;
+    f.run_at(reset + mins(3)).await;
+    assert_eq!(f.mail.calls().len(), 2);
+    assert_eq!(status(&mut db, after).await, "queued");
+}
+
+/// A stale second-day send whose recipient has gone also keeps its possible
+/// charge when the drain retakes and drops it without another provider call.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn stale_unknown_retry_keeps_its_new_day_reservation(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let (b, owner, member, om, mm) = team(&mut db, &f.vault).await;
+    let reset = askhava_messaging::api::next_reset(at(0)).as_second() - at(0).as_second();
+    let id = bulk_email(&mut db, mm, b).await;
+    f.mail.plant([vendor(500)]);
+    f.run_at(reset - 60).await;
+    seed_sent(&mut db, 90, reset).await;
+    let lease = "UPDATE messaging.email_outbox SET status = 'sending', claimed_at = to_timestamp($2) WHERE id = $1";
+    exec(&mut db, lease, id, reset).await;
+    remove_member(&mut db, owner, member, at(reset + 1))
+        .await
+        .expect("removed");
+    f.run_at(reset + mins(6)).await;
+    let s = state(&mut db, id).await;
+    assert_eq!((s.0.as_str(), s.2), ("dropped", Some(reset - 60)));
+    let other = bulk_email(&mut db, om, b).await;
+    f.run_at(reset + mins(7)).await;
+    assert_eq!(status(&mut db, other).await, "queued");
+    assert_eq!(f.mail.calls().len(), 1);
+}
+
+/// If the provider accepted but the sent write failed, backing off must
+/// preserve both the retry deadline and capacity until a same-key retry.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_sent_write_does_not_admit_another_bulk_email(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let (b, _, _, om, _) = team(&mut db, &f.vault).await;
+    seed_sent(&mut db, 90, 0).await;
+    let id = bulk_email(&mut db, om, b).await;
+    sqlx::query("ALTER TABLE messaging.email_outbox ADD CONSTRAINT refuse_sent CHECK (status <> 'sent') NOT VALID")
+        .execute(&mut *db).await.expect("block sent write");
+    f.run_at(1).await;
+    sqlx::query("ALTER TABLE messaging.email_outbox DROP CONSTRAINT refuse_sent")
+        .execute(&mut *db)
+        .await
+        .expect("restore sent write");
+    assert_eq!(state(&mut db, id).await.2, Some(1));
+    let other = bulk_email(&mut db, om, b).await;
+    f.run_at(2).await;
+    assert_eq!(status(&mut db, other).await, "queued");
+    assert_eq!(f.mail.calls().len(), 1);
+    f.run_at(61).await;
+    let calls = f.mail.calls();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[0].0, calls[1].0);
+    assert_eq!(status(&mut db, id).await, "sent");
 }
 
 /// D-4196: a self-sending row is never taken unheld; a held welcome goes once after its time; a
@@ -1066,4 +1362,129 @@ async fn a_receipt_whose_pick_read_fails_backs_off_and_goes_later(pool: PgPool) 
     assert_eq!(status(&mut db, none).await, "dropped");
     let to: Vec<String> = f.mail.calls().into_iter().map(|c| c.1).collect();
     assert_eq!(to, [OWNER.to_owned()]);
+}
+
+fn paused_drain(pool: &PgPool) -> (Fix, Arc<(Notify, Notify)>) {
+    let gate = Arc::new((Notify::new(), Notify::new()));
+    let mail = Rec {
+        gate: Some(Arc::clone(&gate)),
+        ..Rec::default()
+    };
+    (Fix::new(pool, mail, SignedDuration::ZERO), gate)
+}
+
+/// L-2134: while the provider waits, the only connection can inspect the
+/// committed lease and run another drain. The untouched row is returned
+/// after the budget expires and a later run delivers it once.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn provider_releases_the_only_connection_and_unused_leases(pool: PgPool) {
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("one connection");
+    let (f, gate) = paused_drain(&one);
+    let mut db = f.db().await;
+    let (b, _, _, om, _) = team(&mut db, &f.vault).await;
+    for n in 0..2 {
+        card(&mut db, om, b, n).await;
+    }
+    drop(db);
+    let during = async {
+        gate.0.notified().await;
+        let active: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM messaging.email_outbox WHERE status='sending'",
+        )
+        .fetch_one(&one)
+        .await
+        .expect("independent query");
+        assert_eq!(active, 1);
+        f.run_at(2).await;
+        assert_eq!(f.mail.calls().len(), 1);
+        f.set(100);
+        gate.1.notify_one();
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(f.run_at(1), during);
+    })
+    .await
+    .expect("delivery released the checkout");
+    let free: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM messaging.email_outbox WHERE status='queued' AND claimed_at IS NULL",
+    )
+    .fetch_one(&one)
+    .await
+    .expect("unused leases");
+    assert_eq!(free, 1);
+    f.run_at(101).await;
+    f.run_at(102).await;
+    let calls = f.mail.calls();
+    assert_eq!(calls.len(), 2);
+    assert_ne!(calls[0].0, calls[1].0);
+}
+
+/// L-2134, D-4327: a delayed error from an older attempt must not back off
+/// the newer lease while its provider call is in flight.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn late_provider_error_cannot_release_a_new_email_lease(pool: PgPool) {
+    let (first, old) = paused_drain(&pool);
+    let (second, fresh) = paused_drain(&pool);
+    let mut db = first.db().await;
+    let her = homeowner(&mut db, &first.vault, Some(HOMEOWNER)).await;
+    let id = row(
+        &mut db,
+        ("pick_lapsed", "homeowner", her, &[Uuid::new_v4()]),
+        ("notice", "Fake"),
+        0,
+    )
+    .await;
+    first.mail.plant([vendor(503)]);
+    let replacement = async {
+        old.0.notified().await;
+        second.run_at(mins(6)).await;
+    };
+    let delayed = async {
+        let release = async {
+            fresh.0.notified().await;
+            old.1.notify_one();
+        };
+        tokio::join!(first.run_at(1), release);
+        let s = state(&mut db, id).await;
+        assert_eq!((s.0.as_str(), s.4), ("sending", Some(mins(6))));
+        fresh.1.notify_one();
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(delayed, replacement);
+    })
+    .await
+    .expect("both provider calls completed");
+    assert_eq!(status(&mut db, id).await, "sent");
+    assert_eq!(first.mail.calls()[0].0, second.mail.calls()[0].0);
+}
+
+/// D-4327, L-2134: alert storage is independent of a known provider response.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_alert_does_not_reopen_a_refusal_or_mark_setup_unsure(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let (b, _, _, om, _) = team(&mut db, &f.vault).await;
+    sqlx::query(
+        "ALTER TABLE ops.alert ADD CONSTRAINT reject_email_alert CHECK \
+         (kind NOT IN ('messaging.email_refused', 'messaging.email_provider_setup'))",
+    )
+    .execute(&mut *db)
+    .await
+    .expect("block alert writes");
+    let refused = card(&mut db, om, b, 0).await;
+    let setup = card(&mut db, om, b, 2).await;
+    f.mail.plant([vendor(422), vendor(401)]);
+    f.run_at(1).await;
+    assert_eq!(status(&mut db, refused).await, "dropped");
+    f.run_at(2).await;
+    let s = state(&mut db, setup).await;
+    assert_eq!((s.0.as_str(), s.1, s.2, s.3), ("queued", 1, None, 62));
+    f.run_at(62).await;
+    assert_eq!(status(&mut db, setup).await, "sent");
+    assert_eq!(status(&mut db, refused).await, "dropped");
+    assert_eq!(f.mail.calls().len(), 3);
 }

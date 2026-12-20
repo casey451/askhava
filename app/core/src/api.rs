@@ -31,6 +31,7 @@ pub use crate::logging::{
     metrics_filter, request_span, scrub_breadcrumb, scrub_event, scrub_text, sentry_options,
     subscriber as log_subscriber,
 };
+pub use crate::money::parse_dollar_cents;
 pub use crate::queue_health::{QueueHealth, queue_health};
 pub use crate::rate_limit::{
     CF_CONNECTING_IP, CLOUDFLARE_RANGES, ClientIpPolicy, DEFAULT_CLIENT_IP_HEADER,
@@ -45,12 +46,14 @@ pub use crate::settings::{
     DEFAULT_GOLDEN_TARGET_PERCENT, DEFAULT_SPOT_CHECK_EVERY_DAYS, Environment, OwnerFlagLimits,
     Settings, SettingsError, Vendor, check_base_url,
 };
-pub use crate::task_queries::{task_has_key, unfinished};
+pub use crate::task_queries::{
+    dead_health_slot, has_live_task, missing_task_hour, task_dedupe_key, task_has_key, unfinished,
+};
 pub use crate::tasks::{
     ClaimTick, Claimed, DEFAULT_MAX_ATTEMPTS, HandlerError, HandlerFuture, LEASE_EXPIRED, Lease,
     NO_HANDLER, NewTask, Outcome, REAP_EVERY, Ran, Registry, TIMED_OUT, TaskError,
-    WORKER_CONCURRENCY, Worker, WorkerId, backoff, claim, enqueue, fail, finish, reap_expired,
-    release_leases, renew, wait,
+    WORKER_CONCURRENCY, Worker, WorkerId, backoff, claim, enqueue, enqueue_if_idle, fail, finish,
+    reap_expired, release_leases, renew, wait,
 };
 pub use crate::test_control::{TEST_CONTROL_COMPILED, TestControl, TestControlError};
 pub use crate::text_fold::{
@@ -122,30 +125,25 @@ pub async fn dead_without_handler(
     Ok(rows.into_iter().map(|r| (r.kind, r.count)).collect())
 }
 
-/// OPS-004, JOB-006, D-2640: each task kind with tasks dead-lettered at or after `since` whose
-/// last error is not [`NO_HANDLER`] (that check is [`dead_without_handler`]'s), with the UTC day
-/// number (`dead_at` seconds / 86,400) and how many died that day, in kind and day order. Kinds,
-/// days and counts only, never a payload; the server's hourly check reads it (T366).
+/// OPS-004, JOB-006, D-2640: consume the oldest pending UTC day and kind with
+/// its count of ordinary dead letters. Migration 0250 retains the count across
+/// downtime and timer revival. Commit only with the alert or its prior audit mark.
 ///
 /// # Errors
-/// [`TaskError::Db`] when the read fails.
-pub async fn dead_by_kind_since(
-    db: &mut sqlx::PgConnection,
-    since: jiff::Timestamp,
-) -> Result<Vec<(String, i64, i64)>, TaskError> {
-    use jiff_sqlx::ToSqlx;
-    let rows = sqlx::query!(
-        r#"SELECT kind, floor(extract(epoch FROM dead_at) / 86400)::bigint AS "day!",
-                  count(*) AS "count!"
-           FROM core.task WHERE dead_at >= $1 AND (last_error IS NULL OR last_error <> $2)
-           GROUP BY 1, 2 ORDER BY 1, 2"#,
-        since.to_sqlx() as _,
-        NO_HANDLER,
+/// [`TaskError::Db`] when the queue cannot be reached.
+pub async fn take_dead_day(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+) -> Result<Option<(String, i64, i64)>, TaskError> {
+    let row = sqlx::query!(
+        r#"DELETE FROM core.pending_dead_day
+           WHERE (utc_day, kind) = (SELECT utc_day, kind FROM core.pending_dead_day
+                                    ORDER BY utc_day, kind LIMIT 1 FOR UPDATE SKIP LOCKED)
+           RETURNING kind, utc_day, deaths"#,
     )
-    .fetch_all(db)
+    .fetch_optional(&mut **tx)
     .await
     .map_err(|_| TaskError::Db)?;
-    Ok(rows.into_iter().map(|r| (r.kind, r.day, r.count)).collect())
+    Ok(row.map(|r| (r.kind, r.utc_day, r.deaths)))
 }
 
 /// What [`revive_dead`] found for a dedupe key (JOB-006, D-2640).
@@ -204,4 +202,85 @@ pub async fn revive_dead(
         Some(false) => Revival::Alive,
         None => Revival::Missing,
     })
+}
+
+/// OPS-004, JOB-006: mark a task's specific alert once, in the caller's alert transaction.
+/// The handler can do this before the final failure is recorded. If that write fails or
+/// the worker times out, the unmarked dead task remains available to the hourly check.
+///
+/// # Errors
+/// [`TaskError::Db`] when the update fails.
+pub async fn claim_task_alert(
+    db: &mut sqlx::PgConnection,
+    id: i64,
+    kind: &str,
+) -> Result<bool, TaskError> {
+    let marked = sqlx::query!(
+        "UPDATE core.task SET terminal_alerted = true
+         WHERE id = $1 AND kind = $2 AND NOT terminal_alerted AND done_at IS NULL",
+        id,
+        kind
+    )
+    .execute(db)
+    .await
+    .map_err(|_| TaskError::Db)?;
+    Ok(marked.rows_affected() == 1)
+}
+
+/// OPS-004, JOB-006: dead tasks still awaiting their individual alert, oldest first.
+/// Expose only the task ID and optional alert UUID, never the entire payload. Racing
+/// checks must each call [`claim_task_alert`] before raising an alert.
+///
+/// # Errors
+/// [`TaskError::Db`] when the read fails.
+pub async fn pending_task_alerts(
+    db: &mut sqlx::PgConnection,
+    kind: &str,
+) -> Result<Vec<(i64, Option<String>)>, TaskError> {
+    let rows = sqlx::query!(
+        "SELECT id, CASE WHEN payload->>'alert' ~*
+           '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           THEN payload->>'alert' END AS alert_id
+         FROM core.task WHERE kind = $1 AND dead_at IS NOT NULL AND NOT terminal_alerted
+         ORDER BY dead_at, id LIMIT 64",
+        kind
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| TaskError::Db)?;
+    Ok(rows.into_iter().map(|r| (r.id, r.alert_id)).collect())
+}
+
+/// JOB-006, OPS-004: lock a single-chain task through its successor transaction.
+/// A replay after commit but before queue completion must not enqueue a second
+/// successor or apply the old observation again. The caller passes its transaction.
+///
+/// # Errors
+/// [`TaskError::Db`] if the claim or queue cannot be read.
+pub async fn may_chain_task(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    task: &Claimed,
+) -> Result<bool, TaskError> {
+    let current = sqlx::query_scalar!(
+        "SELECT id FROM core.task WHERE id = $1 AND kind = $2 AND attempts = $3
+         AND lease_owner IS NOT NULL AND done_at IS NULL AND dead_at IS NULL FOR UPDATE",
+        task.id,
+        task.kind.as_str(),
+        task.attempts
+    )
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(|_| TaskError::Db)?;
+    if current.is_none() {
+        return Ok(false);
+    }
+    // A new READ COMMITTED snapshot sees a successor committed while waiting.
+    sqlx::query_scalar!(
+        r#"SELECT NOT EXISTS (SELECT 1 FROM core.task WHERE kind = $1 AND id > $2) AS "latest!""#,
+        task.kind.as_str(),
+        task.id
+    )
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(|_| TaskError::Db)
 }

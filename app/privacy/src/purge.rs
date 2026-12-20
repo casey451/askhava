@@ -359,30 +359,30 @@ pub fn register_photo_deletes<S>(
     });
 }
 
-/// PRIV-009, OPS-001, D-2162: a delete task that failed on its last attempt is dead-lettered and,
-/// its dedupe key kept, never queued again, so it raises one High [`PHOTO_DELETE_FAILED_ALERT`]
-/// (no subject: the payload names no job); `outcome` is returned unchanged.
+/// PRIV-009, OPS-001, D-2162: store the terminal marker and High alert together.
+/// The task ID is the only recovery key. The object name never enters the alert.
+/// A competing delivery or sweep that finds a committed mark does nothing.
 ///
 /// # Errors
-/// `outcome`'s own error, or `ALERT_FAILED` when the alert could not be stored.
-async fn alert_if_last(
-    pool: &PgPool,
-    task: &Claimed,
-    outcome: Result<(), HandlerError>,
-) -> Result<(), HandlerError> {
-    if outcome.is_ok() || task.attempts < DELETE_ATTEMPTS {
-        return outcome;
+/// `ALERT_FAILED` leaves an unmarked dead task eligible for the next check.
+async fn store_delete_alert(db: &mut PgConnection, id: i64) -> Result<(), HandlerError> {
+    let mut tx = sqlx::Acquire::begin(db).await.map_err(|_| ALERT_FAILED)?;
+    let claimed = askhava_core::api::claim_task_alert(&mut tx, id, PHOTO_DELETE_KIND)
+        .await
+        .map_err(|_| ALERT_FAILED)?;
+    if !claimed {
+        return Ok(());
     }
     let alert = NewAlert {
         kind: PHOTO_DELETE_FAILED_ALERT,
         severity: Severity::High,
         subject: None,
     };
-    let mut conn = pool.acquire().await.map_err(|_| ALERT_FAILED)?;
-    raise_alert(&mut conn, &alert)
+    raise_alert(&mut tx, &alert)
         .await
         .map_err(|_| ALERT_FAILED)?;
-    outcome
+    // A failed alert rolls back the claim so the hourly check can retry it.
+    tx.commit().await.map_err(|_| ALERT_FAILED)
 }
 
 /// PRIV-007, D-079: clears contact `id`'s name, email, address and on-site contact, its email
@@ -477,4 +477,38 @@ pub async fn delete_my_data(
     }
     tx.commit().await.map_err(db_err)?;
     Ok(DELETE_CONFIRMATION)
+}
+
+/// PRIV-009, OPS-001, D-2162: a delete task that failed on its last attempt is dead-lettered and,
+/// its dedupe key kept, never queued again, so it raises one High [`PHOTO_DELETE_FAILED_ALERT`]
+/// (no subject: the payload names no job); `outcome` is returned unchanged.
+///
+/// # Errors
+/// `outcome`'s own error, or `ALERT_FAILED` when the alert could not be stored.
+async fn alert_if_last(
+    pool: &PgPool,
+    task: &Claimed,
+    outcome: Result<(), HandlerError>,
+) -> Result<(), HandlerError> {
+    if outcome.is_ok() || task.attempts < DELETE_ATTEMPTS {
+        return outcome;
+    }
+    let mut conn = pool.acquire().await.map_err(|_| ALERT_FAILED)?;
+    store_delete_alert(&mut conn, task.id).await?;
+    outcome
+}
+
+/// PRIV-009, OPS-004: retry only the High alert for unmarked dead photo deletes.
+/// The queue supplies task IDs, without reading any object names or retrying storage.
+///
+/// # Errors
+/// A fixed handler error when the queue or alert store cannot be reached.
+pub async fn recover_photo_delete_alerts(db: &mut PgConnection) -> Result<(), HandlerError> {
+    let pending = askhava_core::api::pending_task_alerts(db, PHOTO_DELETE_KIND)
+        .await
+        .map_err(|_| ALERT_FAILED)?;
+    for (id, _) in pending {
+        store_delete_alert(db, id).await?;
+    }
+    Ok(())
 }

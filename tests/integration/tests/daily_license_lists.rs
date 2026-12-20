@@ -19,12 +19,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use askhava_adapters::api::{AdapterError, LicenseLists, LicenseSource};
-use askhava_businesses::api::{active_license_numbers, create};
-use askhava_core::api::{Claimed, Lease, SettingsError, WorkerId, claim, finish};
+use askhava_businesses::api::{active_license_numbers, create, run_active_check};
+use askhava_core::api::{
+    Claimed, DEFAULT_MAX_ATTEMPTS, Lease, Outcome, SettingsError, WorkerId, claim, fail, finish,
+};
 use askhava_licensing::api::{
-    ActiveLicenses, CITY_HEADER, DAILY_LISTS_KIND, DailyList, DailyListSettings, FailureLimits,
-    ImportError, LIST_HOUR_KEY, LIST_RETRY_KEY, LOOKUP_BATCH_KEY, ListFailureAlert, ListRun,
-    ROC_HEADER, check_license, latest_check_active, run_daily_list, schedule_daily_lists,
+    ACTIVE_CHECK_KIND, ActiveLicenses, CITY_HEADER, DAILY_LISTS_KIND, DailyList, DailyListSettings,
+    FailureLimits, ImportError, LIST_HOUR_KEY, LIST_RETRY_KEY, LOOKUP_BATCH_KEY, ListFailureAlert,
+    ListRun, ROC_HEADER, check_license, latest_check_active, run_daily_list, schedule_daily_lists,
 };
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
@@ -412,6 +414,91 @@ async fn queued_roc(pool: &PgPool, run_at: Timestamp) -> Claimed {
     }
 }
 
+/// L-1985: after a successful import, checking another page must use only the database.
+struct Offline;
+
+impl LicenseSource for Offline {
+    async fn fetch_daily_list(&self, _: &str) -> Result<Vec<u8>, AdapterError> {
+        panic!("an imported list needs no second download")
+    }
+
+    async fn lookup_license(&self, _: &str) -> Result<Vec<u8>, AdapterError> {
+        panic!("a recorded list needs no live fallback")
+    }
+}
+
+async fn active_checks(pool: &PgPool, day: &str) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(DISTINCT business_id) FROM licensing.license_check
+         WHERE list_date = $1::text::date AND status = 'active'",
+    )
+    .bind(day)
+    .fetch_one(pool)
+    .await
+    .expect("daily checks")
+}
+
+/// TD-LIC-28, LIC-007, LIC-039: resume at the third business even when the source is
+/// down. A delayed copy of the same task on the next day must download a fresh list.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn recorded_roc_checks_resume_offline_until_rollover(pool: PgPool) {
+    let lists = source(&fixtures());
+    let six = first_day(&pool, &lists).await;
+    for number in ACTIVE {
+        bound(&pool, number, false, six).await;
+    }
+    let now = hour(six, 24);
+    let start = queued_roc(&pool, now).await;
+    let one_page = DailyListSettings {
+        sweep_budget: SignedDuration::ZERO,
+        ..settings()
+    };
+    let first = run_daily_list(&pool, (&lists, &Active), &start, (now, one_page))
+        .await
+        .expect("first page");
+    assert_eq!(active_checks(&pool, "2026-11-03").await, 2);
+    assert_eq!(first.next_run, hour(now, 1));
+    let next = queued_roc(&pool, first.next_run).await;
+    let done = run_daily_list(
+        &pool,
+        (&Offline, &Active),
+        &next,
+        (first.next_run, one_page),
+    )
+    .await
+    .expect("local continuation");
+    let stored = done.recorded.expect("existing ROC list");
+    assert!(stored.already_imported);
+    assert_eq!(stored.recorded, first.recorded.expect("import").recorded);
+    assert_eq!(active_checks(&pool, "2026-11-03").await, 3);
+    assert!(done.alerts.is_empty() && done.lookups == 0);
+    assert_eq!(done.next_run, hour(now, 24));
+
+    let fresh = run_daily_list(&pool, (&lists, &Active), &next, (done.next_run, settings()))
+        .await
+        .expect("new day");
+    assert!(!fresh.recorded.expect("new import").already_imported);
+    assert_eq!(active_checks(&pool, "2026-11-04").await, 3);
+}
+
+/// LIC-007: a cursor without a matching import cannot skip businesses on a fresh download.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn missing_import_discards_the_check_cursor(pool: PgPool) {
+    let lists = source(&fixtures());
+    let six = first_day(&pool, &lists).await;
+    let id = bound(&pool, ACTIVE[0], false, six).await;
+    let now = hour(six, 24);
+    let mut task = queued_roc(&pool, now).await;
+    task.payload["after"] = json!(id);
+    task.payload["swept_on"] = json!("2026-11-03");
+    let run = run_daily_list(&pool, (&lists, &Active), &task, (now, settings()))
+        .await
+        .expect("download");
+    assert!(!run.recorded.expect("new import").already_imported);
+    let checks = "SELECT count(*) FROM licensing.license_check WHERE list_date = '2026-11-03'";
+    assert_eq!(count(&pool, checks).await, 1);
+}
+
 /// TD-LIC-28, D-3416: lookups that hang past the handler's timeout lose nothing: the next run (with
 /// the cursor past the batch) and the 12-hour alert are committed first; the retry raises nothing
 /// and repeats no lookup; a run's lookups stop at its time budget.
@@ -518,4 +605,189 @@ async fn td_lic_28_a_list_back_before_the_run_hour_is_the_previous_days(pool: Pg
     .await
     .expect("days");
     assert_eq!(days, "2026-11-02,2026-11-03,2026-11-04");
+}
+
+/// L-1988: the first business by ID rejects every new check. The others must still be visited.
+async fn failed_business(pool: &PgPool, lists: &LicenseLists) -> (Timestamp, Uuid) {
+    let six = first_day(pool, lists).await;
+    for number in ACTIVE {
+        bound(pool, number, false, six).await;
+    }
+    let first: Uuid = sqlx::query_scalar(
+        "SELECT business_id FROM licensing.license_check ORDER BY business_id LIMIT 1",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("first business");
+    sqlx::raw_sql(
+        "CREATE FUNCTION public.refuse_first() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+            IF NEW.business_id = (SELECT business_id FROM licensing.license_check
+                                   ORDER BY business_id LIMIT 1) THEN
+                RAISE EXCEPTION 'one check failed';
+            END IF;
+            RETURN NEW;
+         END $$;
+         CREATE TRIGGER refuse_first BEFORE INSERT ON licensing.license_check
+           FOR EACH ROW EXECUTE FUNCTION public.refuse_first();",
+    )
+    .execute(pool)
+    .await
+    .expect("fault");
+    let now = hour(six, 24);
+    let start = queued_roc(pool, now).await;
+    let runs = run_due(pool, lists, now).await;
+    assert_eq!(
+        of(&runs, DailyList::Roc).expect("roc").next_run,
+        hour(now, 24)
+    );
+    run_daily_list(pool, (lists, &Active), &start, (now, settings()))
+        .await
+        .expect("replay");
+    assert_eq!(active_checks(pool, "2026-11-03").await, 2);
+    (now, first)
+}
+
+/// The only additional work due should be the failed business, identified by ID alone.
+async fn retry_due(pool: &PgPool, owner: WorkerId, now: Timestamp, id: Uuid) -> Claimed {
+    let mut tasks = claim(pool, owner, now, Lease::WORKER.length, 10)
+        .await
+        .expect("claim");
+    assert_eq!(tasks.len(), 1);
+    let task = tasks.pop().expect("retry");
+    assert_eq!(task.kind, ACTIVE_CHECK_KIND);
+    assert_eq!(task.payload, json!({"business": id}));
+    task
+}
+
+/// L-1988: exhaust the isolated task. Without reseeding, tomorrow's daily chain survives
+/// and checks the other businesses again.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn active_check_exhaustion_keeps_the_daily_successor(pool: PgPool) {
+    let lists = source(&fixtures());
+    let (now, id) = failed_business(&pool, &lists).await;
+    let owner = WorkerId::new(&pool).await.expect("worker");
+    let mut due = now;
+    for attempt in 1..=DEFAULT_MAX_ATTEMPTS {
+        let task = retry_due(&pool, owner, due, id).await;
+        let error = run_active_check(&pool, &task, due)
+            .await
+            .expect_err("persistent");
+        let outcome = fail(&pool, owner, &task, due, error.0)
+            .await
+            .expect("failed");
+        if attempt == DEFAULT_MAX_ATTEMPTS {
+            assert_eq!(outcome, Outcome::Dead);
+        } else {
+            let Outcome::Retry(next) = outcome else {
+                panic!("expected retry")
+            };
+            due = next;
+        }
+    }
+    let pending = "SELECT count(*) FROM core.task WHERE kind = 'licensing.daily_lists'
+                   AND payload->>'list' = 'roc' AND done_at IS NULL AND dead_at IS NULL";
+    assert_eq!(count(&pool, pending).await, 1);
+    let runs = run_due(&pool, &lists, hour(now, 24)).await;
+    assert!(
+        of(&runs, DailyList::Roc)
+            .expect("tomorrow")
+            .recorded
+            .is_some()
+    );
+    assert_eq!(active_checks(&pool, "2026-11-04").await, 2);
+    assert_eq!(count(&pool, pending).await, 1);
+}
+
+/// L-1988: the failed business catches up from the stored list exactly once.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn active_check_recovers_once_without_refetch(pool: PgPool) {
+    let (now, id) = failed_business(&pool, &source(&fixtures())).await;
+    let owner = WorkerId::new(&pool).await.expect("worker");
+    let task = retry_due(&pool, owner, now, id).await;
+    sqlx::query("DROP TRIGGER refuse_first ON licensing.license_check")
+        .execute(&pool)
+        .await
+        .expect("heal");
+    for _ in 0..2 {
+        run_active_check(&pool, &task, now).await.expect("retry");
+    }
+    let sql = "SELECT count(*) FROM licensing.license_check WHERE list_date = '2026-11-03'";
+    assert_eq!(count(&pool, sql).await, 3);
+    assert_eq!(active_checks(&pool, "2026-11-03").await, 3);
+}
+
+/// L-1988: even the first page read can fail. The next daily task already exists.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn active_page_failure_cannot_break_the_schedule(pool: PgPool) {
+    struct BrokenPage;
+    impl ActiveLicenses for BrokenPage {
+        async fn active_after(
+            &self,
+            _: &mut PgConnection,
+            _: Option<Uuid>,
+            _: u32,
+        ) -> Result<Vec<(Uuid, String)>, ImportError> {
+            Err(ImportError::Database)
+        }
+    }
+
+    let lists = source(&fixtures());
+    let now = hour(first_day(&pool, &lists).await, 24);
+    let start = queued_roc(&pool, now).await;
+    let run = run_daily_list(&pool, (&lists, &BrokenPage), &start, (now, settings())).await;
+    assert!(run.is_err());
+    let next = queued_roc(&pool, hour(now, 24)).await;
+    assert!(next.payload["after"].is_null());
+    assert!(next.payload["failing_since"].is_null());
+}
+
+/// LIC-039, L-1981: a missing ROC list at 11 p.m. leaves one business for
+/// midnight. Cover that tail first, then the whole earlier page exactly once.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn fallback_wraps_after_midnight_without_skipping_the_head(pool: PgPool) {
+    let dir = fixtures();
+    let lists = source(&dir);
+    let six = first_day(&pool, &lists).await;
+    let mut ids = Vec::new();
+    for number in ACTIVE {
+        ids.push(bound(&pool, number, false, six).await);
+    }
+    ids.sort_unstable();
+    std::fs::remove_file(dir.join("roc")).expect("missing ROC list");
+    let start = queued_roc(&pool, hour(six, 24)).await;
+    let late = at("2026-11-04T06:00:00Z");
+    let first = run_daily_list(&pool, (&lists, &Active), &start, (late, settings()))
+        .await
+        .expect("before midnight");
+    assert_eq!(first.lookups, 2);
+    let mut next = queued_roc(&pool, first.next_run).await;
+    next.payload
+        .as_object_mut()
+        .expect("legacy")
+        .remove("wrap_at");
+    let midnight = hour(late, 1);
+    for expected in [2, 0] {
+        let run = run_daily_list(&pool, (&lists, &Active), &next, (midnight, settings()))
+            .await
+            .expect("midnight and replay");
+        assert_eq!(run.lookups, expected);
+    }
+    let checked = fallback_checks(&pool).await;
+    assert_eq!(checked, [ids[0], ids[2]], "the tail gets priority");
+    for (n, expected) in [(1, 1), (2, 0)] {
+        let now = hour(midnight, n);
+        let task = queued_roc(&pool, now).await;
+        let run = run_daily_list(&pool, (&lists, &Active), &task, (now, settings()))
+            .await
+            .expect("finish the head");
+        assert_eq!(run.lookups, expected);
+    }
+    assert_eq!(fallback_checks(&pool).await, ids);
+}
+
+/// Every recorded lookup on the new Arizona day, including any duplicates.
+async fn fallback_checks(pool: &PgPool) -> Vec<Uuid> {
+    let seen = "SELECT business_id FROM licensing.license_check
+                WHERE list_date = '2026-11-04' AND status = 'inactive' ORDER BY business_id";
+    sqlx::query_scalar(seen).fetch_all(pool).await.expect("IDs")
 }

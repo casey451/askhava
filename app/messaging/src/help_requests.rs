@@ -20,13 +20,13 @@ use askhava_core::api::{
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
-use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, types::Uuid};
 
 use crate::api::{
     ALERT_ADDRESS, DailyLimit, EmailError, EmailSent, EmailTo, MailboxKind, PostalAddress,
-    queue_account_email, send_email,
+    queue_account_email,
 };
+use crate::email::{EmailConnection, send_email_on};
 
 /// The `core.task` kind of one HELP notification (OPS-036).
 pub const HELP_NOTICE_KIND: &str = "messaging.help_notice";
@@ -54,7 +54,8 @@ pub struct HelpNotice {
     pub town: Option<String>,
     /// Whether the job is urgent or an emergency.
     pub urgent: bool,
-    /// The quote list's first line, if any quote was shown.
+    /// The name-free quote summary, including an explicit empty result. A missing
+    /// value means the details were unavailable or no summary was requested.
     pub list_line: Option<String>,
     /// The message after the scrubber and the CARD-008 gate.
     pub message: String,
@@ -127,7 +128,7 @@ pub fn help_lines(notice: &HelpNotice) -> (String, Vec<String>) {
         ),
         format!(
             "Quotes: {}",
-            notice.list_line.as_deref().unwrap_or("none yet")
+            notice.list_line.as_deref().unwrap_or("details unavailable")
         ),
         format!("Message: {}", notice.message),
         format!(
@@ -177,14 +178,14 @@ impl<E: EmailAdapter + Send + Sync> HelpSender<E> {
     }
 }
 
-/// OPS-036, OPS-035: emails `notice` to the alert address at once, keyed by its request, so a
-/// rerun sends it once; [`Ran::WaitUntil`] while the provider holds it (D-7418).
+/// OPS-036: share request identity and D-7418 holds between direct and worker sends.
+/// The worker owns its checkout so `send_email_on` can release it during provider I/O.
 ///
 /// # Errors
 ///
 /// An [`EmailError`] from queueing or sending.
-pub async fn send_help_notice<E: EmailAdapter + Send + Sync>(
-    db: &mut PgConnection,
+async fn send_help_notice_on<E: EmailAdapter + Send + Sync>(
+    mut connection: EmailConnection<'_>,
     sender: &HelpSender<E>,
     notice: &HelpNotice,
     now: Timestamp,
@@ -193,7 +194,7 @@ pub async fn send_help_notice<E: EmailAdapter + Send + Sync>(
     let keys = (&sender.secret, (sender.postal.0.as_str(), sender.postal.1));
     let ids = [notice.request];
     let (row, _) = queue_account_email(
-        db,
+        connection.db(),
         keys,
         (HELP_EMAIL_TEMPLATE, ALERT_ADDRESS, &ids),
         (&subject, &lines),
@@ -202,7 +203,7 @@ pub async fn send_help_notice<E: EmailAdapter + Send + Sync>(
     .await?;
     let to = EmailTo::Business(sender.address.expose_secret());
     let provider = (&sender.secret, &sender.provider, sender.limit);
-    match send_email(db, provider, row, to, now).await? {
+    match send_email_on(connection, provider, row, to, now).await? {
         EmailSent::Sent(_) | EmailSent::AlreadySent => Ok(Ran::Done),
         EmailSent::Waiting(until) => Ok(Ran::WaitUntil(until)),
     }
@@ -240,8 +241,23 @@ pub async fn run_help_notice<E: EmailAdapter + Send + Sync>(
     let Some(sender) = sender else {
         return Ok(Ran::Done);
     };
-    let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
-    send_help_notice(&mut conn, sender, &notice, now)
+    let conn = pool.acquire().await.map_err(|_| FAILED)?;
+    send_help_notice_on(EmailConnection::Pooled(pool, conn), sender, &notice, now)
         .await
         .map_err(|_| FAILED)
+}
+
+/// OPS-036, OPS-035: emails `notice` to the alert address at once, keyed by its request, so a
+/// rerun sends it once; [`Ran::WaitUntil`] while the provider holds it (D-7418).
+///
+/// # Errors
+///
+/// An [`EmailError`] from queueing or sending.
+pub async fn send_help_notice<E: EmailAdapter + Send + Sync>(
+    db: &mut PgConnection,
+    sender: &HelpSender<E>,
+    notice: &HelpNotice,
+    now: Timestamp,
+) -> Result<Ran, EmailError> {
+    send_help_notice_on(EmailConnection::Borrowed(db), sender, notice, now).await
 }

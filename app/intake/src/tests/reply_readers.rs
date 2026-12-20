@@ -304,3 +304,33 @@ fn every_safety_reader_reads_unclear_replies_as_unclear() {
         assert_eq!(urgency(w), row.soon, "how soon: {w}");
     }
 }
+
+/// INT-006, INT-015, D-7406, L-1666: a direct adjective stays with its
+/// emergency answer. A new clause and a leading numeric choice still decide.
+#[test]
+fn td_int_16_negated_emergency_modifiers_do_not_dispatch() {
+    for words in [
+        "not a real emergency",
+        "this isn't an actual emergency",
+        "not really an emergency",
+        "not actually an emergency",
+        "not actually a real emergency",
+        "not really a genuine emergency",
+        "no es una verdadera emergencia",
+        "no es una emergencia real",
+    ] {
+        assert_eq!(choice(words), None, "{words}");
+        let regular = format!("{words}, regular");
+        assert_eq!(choice(&regular), Some(Choice::Regular), "{regular}");
+    }
+    for words in [
+        "It's a real emergency",
+        "No, it's an actual emergency",
+        "No, actually an emergency",
+        "not a real emergency earlier, now an emergency",
+        "1 not an actual emergency",
+    ] {
+        assert_eq!(choice(words), Some(Choice::Emergency), "{words}");
+    }
+    assert_eq!(choice("2 a real emergency"), Some(Choice::Regular));
+}

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT contact_id FROM intake.consent_phone_wait\n             ORDER BY (row_number() OVER (ORDER BY contact_id) - 1\n                       + floor(extract(epoch FROM now()) / 86400) * $1::bigint) % count(*) OVER ()\n             LIMIT $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "contact_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "intake.consent_phone_wait",
+            "name": "contact_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ffc24169784940cddca7f2146220861096576d099b71f89c9d9a48a6c87d224f"
+}

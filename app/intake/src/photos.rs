@@ -3,7 +3,7 @@
 //! After the trade questions the request gets one [`PHOTO_ASK_TEMPLATE`] text: "A photo or two
 //! helps businesses quote. No photo is fine too.", the job type's photo asks (the set's `photos`,
 //! at most [`MAX_PHOTO_ASKS`], in order), the upload link on her portal page and PRIV-015's line;
-//! never while a 911 text waits for SAFE. Each photo is taken by `privacy::api::take_upload` or
+//! never while a 911 text waits for SAFE. Each photo is checked by `privacy::api::prepare_upload` or
 //! `take_picture_text` (the on-server checks); [`after_photo`] gives the one re-ask for a file that
 //! did not decode or is too small, the PRIV-025 reply for HEIC, else the preview text
 //! ([`PHOTO_CHECK_TEMPLATE`]) showing it as it will appear on the card. Her YES confirms it shows no
@@ -1143,4 +1143,32 @@ pub(crate) async fn page_photo_steps(
         mark_stage(db, (id, about.job), marker, msg.received_at).await?;
     }
     Ok(replies)
+}
+
+/// INT-044, CARD-013, SEC-019: recheck an upload after cleaning. Hold the same locks
+/// as the card and closing paths through storage. Return `None` for an unowned or
+/// missing job, `Some(false)` for a closed photo step and `Some(true)` to store.
+///
+/// # Errors
+/// An intake database error when the checks cannot complete.
+pub async fn lock_photo_upload(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    contact: Uuid,
+    job: Uuid,
+) -> Result<Option<bool>, IntakeError> {
+    let Some(request) = opener(tx, job, Some(contact)).await? else {
+        return Ok(None);
+    };
+    let open = models::lock_homeowner_request(tx, request).await?;
+    if opener(tx, job, Some(contact)).await? != Some(request) {
+        return Ok(None);
+    }
+    if !open || card_went_out(tx, job).await? {
+        return Ok(Some(false));
+    }
+    match askhava_jobs::api::lock_for_quote_change(tx, job).await {
+        Ok(status) => Ok(Some(!status.is_final())),
+        Err(askhava_jobs::api::JobsError::NotFound) => Ok(None),
+        Err(_) => Err(IntakeError::Database),
+    }
 }

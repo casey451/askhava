@@ -80,7 +80,7 @@ use askhava_adapters::api::{
 };
 use askhava_businesses::api::{
     Acting, InboxAnswer, ServiceArea, confirm_mailbox, email_check as inbox_facts, join_facts,
-    record_inbox_answer, save_service_area, send_sample_card, service_area, signup_mailbox,
+    record_inbox_answer, save_signup_area, send_sample_card, service_area, signup_mailbox,
     start_signup_check,
 };
 use askhava_businesses::api::{
@@ -116,7 +116,7 @@ use askhava_portals::api::{
     SIGNUP_ROUTE, Screen, SecurityEvent, SecurityEventKind, SignupConsent, SignupRefusal,
     admit_security_event, admit_sign_up, csrf_matches, csrf_token, ensure_pre_session, fee_numbers,
     is_cross_site, record_security_event, refusal_problem, sealed_signup_page,
-    security_event_client, submit_signup,
+    security_event_client, send_sign_in_link_pooled, submit_signup,
 };
 use askhava_portals::api::{
     CAPABILITY_ROUTE, CapabilityPage, CapabilityProblem, CapabilityStep, CapabilityValues,
@@ -125,7 +125,7 @@ use askhava_portals::api::{
 use askhava_portals::api::{
     CODE_SENDS_PER_IP, CsrfField, CsrfForm, DoneFacts, EMAIL_CHECK_ROUTE, EMAIL_RESEND_ROUTE,
     MailApp, SERVICE_AREA_ROUTE, SIGNIN_ROUTE, SignInAddress, WebSecurity, business_principal,
-    done_facts, email_check_page, no_store as no_store_layer, refuse_cross_site, send_sign_in_link,
+    done_facts, email_check_page, no_store as no_store_layer, refuse_cross_site,
 };
 use askhava_privacy::api::{
     BusinessContactError, BusinessPurpose, Vault, mailbox_for, normalize_phone,
@@ -540,7 +540,7 @@ trait Mails: Send + Sync {
         to: (Uuid, &'a SecretString),
         now: Timestamp,
     ) -> Sent<'a>;
-    fn link<'a>(&'a self, db: &'a mut PgConnection, to: SignInAddress, now: Timestamp) -> Sent<'a>;
+    fn link<'a>(&'a self, pool: &'a PgPool, to: SignInAddress, now: Timestamp) -> Sent<'a>;
 }
 
 /// The vault the code's address is opened in, the code mailer and the sign-in mailer.
@@ -569,9 +569,9 @@ impl<E: EmailAdapter + Send + Sync + 'static> Mails for Mailers<E> {
         })
     }
 
-    fn link<'a>(&'a self, db: &'a mut PgConnection, to: SignInAddress, now: Timestamp) -> Sent<'a> {
+    fn link<'a>(&'a self, pool: &'a PgPool, to: SignInAddress, now: Timestamp) -> Sent<'a> {
         Box::pin(async move {
-            let sent = send_sign_in_link(db, &self.link, to, now).await;
+            let sent = send_sign_in_link_pooled(pool, &self.link, to, now).await;
             sent.map_err(|_| ())
         })
     }
@@ -579,7 +579,7 @@ impl<E: EmailAdapter + Send + Sync + 'static> Mails for Mailers<E> {
 
 /// BIZ-016, BIZ-040, SEC-004, D-3743: what sign-up emails: the mailbox code, opened under
 /// `AccountEmail` and sent by `MailboxCodeSender` to the sign-up mailbox only, and the owner's
-/// normal sign-in link through `send_sign_in_link` and the server's [`SignInMailer`].
+/// normal sign-in link through `send_sign_in_link_pooled` and the server's [`SignInMailer`].
 pub struct SignupMail(Box<dyn Mails>);
 
 impl SignupMail {
@@ -923,15 +923,15 @@ impl Form {
         let Some(cookie) = binding_cookie(&self.secret, business) else {
             return failure("sign-up binding");
         };
-        let Ok(mut db) = self.pool.acquire().await else {
-            return failure("database");
-        };
-        let mut response = match licenses(&mut db, business, posted).await {
-            Ok(roc) => self.contact(&mut db, (business, roc), csrf, now).await,
-            Err(()) => failure("names or licenses"),
+        let mut response = match self.pool.acquire().await {
+            Ok(mut db) => match licenses(&mut db, business, posted).await {
+                Ok(roc) => self.contact(&mut db, (business, roc), csrf, now).await,
+                Err(()) => failure("names or licenses"),
+            },
+            Err(_) => failure("database"),
         };
         response.headers_mut().append(SET_COOKIE, cookie);
-        response
+        (no_store(), response).into_response()
     }
 
     /// BIZ-016, LIC-008, LIC-011, LIC-048, SEC-034, D-2954: one `signup_record` read decides the
@@ -1215,12 +1215,11 @@ async fn later_post(form: Arc<Form>, request: Request, later: Later) -> Response
     let Some(business) = bound_signup(&jar, &form.secret) else {
         return not_now("binding");
     };
-    let Ok(mut db) = form.pool.acquire().await else {
+    let Ok(db) = form.pool.acquire().await else {
         return failure("database");
     };
     let posted = Posted(&fields);
-    form.later(&mut db, (business, later), &posted, (ip, now))
-        .await
+    form.later(db, (business, later), &posted, (ip, now)).await
 }
 
 impl Form {
@@ -1229,11 +1228,12 @@ impl Form {
     /// The service area is taken once; the email steps only once it is saved (else the 403).
     async fn later(
         &self,
-        db: &mut PgConnection,
+        mut conn: PoolConnection<Postgres>,
         (business, later): (Uuid, Later),
         posted: &Posted<'_>,
         (ip, now): (IpAddr, Timestamp),
     ) -> Response {
+        let db = &mut *conn;
         match stored_business(db, business).await {
             Ok(b) if b.status.takes_identity_code() => {}
             Ok(_) => return not_now("status"),
@@ -1255,7 +1255,7 @@ impl Form {
             (Later::Resend, true) => self.email_code(db, business, (ip, now), csrf).await,
             (Later::Check, true) => {
                 let code = posted.get("code").trim();
-                self.email_checked(db, business, (code, csrf), now).await
+                self.email_checked(conn, business, (code, csrf), now).await
             }
         }
     }
@@ -1283,11 +1283,11 @@ impl Form {
                 return shown(self.page(Screen::ServiceArea(&entered), csrf));
             }
         };
-        let by = (Actor::Business(business), now);
-        if save_service_area(db, business, &area, by).await.is_err() {
+        let saved = self.save_area(db, (business, &area), (ip, now), csrf).await;
+        let Ok(response) = saved else {
             return failure("service area save");
-        }
-        self.email_code(db, business, (ip, now), csrf).await
+        };
+        response
     }
 
     /// BIZ-040, SEC-014: one email code send ([`send_signup_code`]), then the email code
@@ -1324,11 +1324,12 @@ impl Form {
     /// [`Form::activated`]) or waiting in `NeedsReview` (`Screen::Review`, the cookie kept).
     async fn email_checked(
         &self,
-        db: &mut PgConnection,
+        mut conn: PoolConnection<Postgres>,
         business: Uuid,
         (code, csrf): (&str, Asked<'_>),
         now: Timestamp,
     ) -> Response {
+        let db = &mut *conn;
         let Ok(mailbox) = signup_mailbox(db, business).await else {
             return failure("sign-up mailbox");
         };
@@ -1345,7 +1346,8 @@ impl Form {
             return failure("business");
         };
         if status.receives_cards() {
-            self.activated(db, (business, mailbox), csrf, now).await
+            drop(conn);
+            self.activated((business, mailbox), csrf, now).await
         } else if status.takes_identity_code() {
             shown(self.page(Screen::Review, csrf))
         } else {
@@ -1358,16 +1360,18 @@ impl Form {
     /// [`SIGNUP_COOKIE`].
     async fn activated(
         &self,
-        db: &mut PgConnection,
         (business, mailbox): (Uuid, Uuid),
         csrf: Asked<'_>,
         now: Timestamp,
     ) -> Response {
         let to = SignInAddress { business, mailbox };
-        if self.start.mail.0.link(db, to, now).await.is_err() {
+        if self.start.mail.0.link(&self.pool, to, now).await.is_err() {
             tracing::warn!("sign-up sign-in link not sent");
         }
-        let Some(facts) = done(db, business).await else {
+        let Ok(mut db) = self.pool.acquire().await else {
+            return failure("database");
+        };
+        let Some(facts) = done(&mut db, business).await else {
             return failure("done facts");
         };
         let mut response = shown(self.page(Screen::Done(&facts), csrf));
@@ -2151,6 +2155,25 @@ pub async fn send_signup_code(
     let mailbox = signup_mailbox(db, business).await.map_err(|_| failed(()))?;
     let code = SecretString::from(code);
     mail.0.code(db, (mailbox, &code), now).await.map_err(failed)
+}
+
+impl Form {
+    /// BIZ-058, BIZ-040: only the first insert starts a send, after commit. A competing
+    /// submission gets the same email screen unless the sign-up already moved on.
+    async fn save_area(
+        &self,
+        db: &mut PgConnection,
+        (business, area): (Uuid, &ServiceArea),
+        (ip, now): (IpAddr, Timestamp),
+        csrf: Asked<'_>,
+    ) -> Result<Response, BusinessesError> {
+        match save_signup_area(db, business, area, now).await {
+            Ok(true) => Ok(self.email_code(db, business, (ip, now), csrf).await),
+            Ok(false) => Ok(shown(self.page(Screen::EmailCode(None), csrf))),
+            Err(BusinessesError::MovedOn) => Ok(not_now("order")),
+            Err(error) => Err(error),
+        }
+    }
 }
 
 #[cfg(test)]

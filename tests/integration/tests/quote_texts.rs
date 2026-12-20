@@ -333,3 +333,20 @@ fn td_txt_14_arizona_time_and_the_area_code_zone() {
     );
     assert!(arizona_time(winter, &["Nowhere/None".to_owned()], false).is_err());
 }
+
+/// L-2049, TXT-033, D-1193: display each distinct local clock at release.
+#[test]
+fn quebec_418_shows_both_release_clocks() {
+    let table = askhava_messaging::api::AreaCodes::embedded().expect("table");
+    let zones = table.zones_for("+14185550123").expect("Quebec");
+    let winter = "2026-01-16T08:00:00-07:00".parse().expect("time");
+    let summer = "2026-07-16T08:00:00-07:00".parse().expect("time");
+    assert_eq!(
+        arizona_time(winter, zones, false).as_deref(),
+        Ok("8 a.m. Arizona time (11 a.m. AST, 10 a.m. EST)")
+    );
+    assert_eq!(
+        arizona_time(summer, zones, false).as_deref(),
+        Ok("8 a.m. Arizona time (12 p.m. ADT, 11 a.m. EDT)")
+    );
+}
