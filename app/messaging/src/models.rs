@@ -648,7 +648,10 @@ pub(crate) async fn listing(
 ) -> Result<Option<Listing>, OutboxError> {
     let (versions, hashes) = split_digests(digests);
     let row = sqlx::query!(
-        "SELECT s.since, s.event_id FROM messaging.suppression s \
+        "SELECT s.since AS \"since!\", s.event_id AS \"event_id!\" FROM ( \
+         SELECT since, event_id, index_version, digest FROM messaging.suppression \
+         UNION ALL SELECT since, request_id, index_version, digest \
+         FROM messaging.suppression_recovery WHERE NOT lifted) s \
          JOIN UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) \
          ON s.index_version = k.v AND s.digest = k.h \
          ORDER BY s.since, s.event_id LIMIT 1",
@@ -691,13 +694,23 @@ pub(crate) async fn put_suppression(
 }
 
 /// Takes the number with `digests` off the suppression list (CON-015).
+/// If START beats the recovery task, retain one event per lifted hold (CON-022, CON-035).
 pub(crate) async fn lift_suppression(
     db: &mut PgConnection,
     digests: &[(u16, [u8; 32])],
 ) -> Result<(), OutboxError> {
     let (versions, hashes) = split_digests(digests);
     sqlx::query!(
-        "DELETE FROM messaging.suppression s USING UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) \
+        "WITH matching AS (SELECT r.request_id FROM messaging.suppression_recovery r \
+         JOIN UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) \
+         ON r.index_version = k.v AND r.digest = k.h), \
+         lifted AS (DELETE FROM messaging.suppression_recovery p USING matching m \
+         WHERE p.request_id = m.request_id RETURNING p.*), \
+         logged AS (INSERT INTO messaging.optout_event \
+         (action, channel, detected, index_version, digest, effective_at) \
+         SELECT 'opt_out', channel, detected, index_version, digest, since \
+         FROM lifted WHERE ordinal = 1) \
+         DELETE FROM messaging.suppression s USING UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) \
          WHERE s.index_version = k.v AND s.digest = k.h",
         &versions,
         &hashes

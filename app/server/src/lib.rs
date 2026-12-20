@@ -1942,6 +1942,10 @@ fn register_optout_followup(
         )),
         None => None,
     };
+    registry.register(
+        askhava_messaging::api::SUPPRESSION_RECOVERY_KIND,
+        askhava_messaging::api::run_suppression_recovery,
+    );
     registry.register(OPTOUT_FOLLOWUP_KIND, move |pool, task| {
         run_optout_followup(pool, sender.clone(), task)
     });

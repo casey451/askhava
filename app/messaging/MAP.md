@@ -43,11 +43,12 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/send_window.rs`: When a non-urgent text to a homeowner may go, judged where her number may be read.
 - `src/sender_held.rs`: The hold on a phone waiting for the owner's approval.
 - `src/sender_pending.rs`: The sender-directory steps of a "LINK <PIN>" reply.
-- `src/service.rs`: The text outbox and the sender directory.
+- `src/service.rs`: The text outbox, carrier handoff and the sender directory.
 - `src/signin_mail.rs`: The business sign-in link email.
 - `src/spanish_switch.rs`: The stored owner-portal "Spanish conversations" switch and the records it rests on.
 - `src/status.rs`: A text's delivery status and how Twilio's status names fold into it.
 - `src/suppression_backlog.rs`: How many opt-out listings the suppression re-keying batch still has to move.
+- `src/suppression_recovery.rs`: Holds failed help-form and carrier opt-outs by blind index and recovers them from an ID-only task.
 - `src/suppression_rekey.rs`: Re-keying the suppression list to the active `VAULT_INDEX_KEY` version, and retiring an older version.
 - `src/suppression_versions.rs`: The start check that no `VAULT_INDEX_KEY` version is retired while an opt-out is held under it.
 - `src/templates.rs`: The template registry: fixed English and Spanish texts chosen by ID and language.

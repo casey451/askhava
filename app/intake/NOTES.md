@@ -577,3 +577,5 @@
 - [AI-029] (never 135) The page AI hand-off shows nothing from its step, applies a marker at most once, nothing during a 911 hold or after an age stop or opt-out, and purges held words: `tests/integration/tests/ai_page_handoff.rs`.
 - [AI-029 PRIV-008] (task 1006) `run_ai_turn` refuses a page hand-off (session set: no call, nothing queued); `read_page`/`apply_page` for another session make no call and show nothing, the apply purging the words; a text scope runs a page step inline: `ai_page_handoff.rs` (`a_text_scope_never_hands_off_a_page_step`, `a_page_hand_off_runs_only_for_its_own_session`, D-7460).
 - [AI-029 INT-043] (task 1000) `web_dispatch::page_retry(db, request, message)` -> `PageRetry::{New, Waiting, Applied}`: `Waiting` when the message's `ai_turn.<id>` marker's latest choice is `waiting` (`models::latest_answer`), else `Applied` on its `page_turn` marker; the chat page calls it under `lock_chat_page`.
+
+- [INT-002 CALL-022] (rules) L-1673. Emergency screening removes complete equipment phrases, including their English and Spanish plural forms. Each exclusion ends on a word boundary so a longer word cannot hide a hazard.

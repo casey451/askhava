@@ -469,3 +469,4 @@
 - [PRIV-016 PRIV-028] (never 48) Routes are merged before the layers in `build_router()`, so every route gets the request ID and the route-template span (PRIV-016, PRIV-028).
 - [SEC-016] (never 3) SEC-016: the voice route answers nothing before `verify_webhook` passed, Guarded by `tests/inbound_voice.rs`.
 - [-] (never 22) The worker gives back its leases after the drain on every signal (rust brain R14).
+- [CON-014 CON-035] (fix) L-2219, L-2506: `register_optout_followup` always registers `messaging.suppression_recovery`. Its worker needs only the request ID and a database connection. No phone or message is queued. Tests in `tests/integration/tests/optout_flow.rs`.

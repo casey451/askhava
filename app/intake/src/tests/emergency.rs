@@ -36,6 +36,15 @@ const MATCHES: &[(&str, Hazard)] = &[
     ("la alarma está sonando", Hazard::CoAlarm),
     ("smoke in the kitchen", Hazard::SmokeFire),
     ("outlet caught fire", Hazard::SmokeFire),
+    (
+        "There is a fire. Alarming heat in the hallway.",
+        Hazard::SmokeFire,
+    ),
+    ("I see smoke. Alarming noise outside.", Hazard::SmokeFire),
+    ("fire alarms and a fire", Hazard::SmokeFire),
+    ("smoke by the smoke detectors", Hazard::SmokeFire),
+    ("Hay humo junto al detector de humos", Hazard::SmokeFire),
+    ("Las alarmas de humos fallan. Hay humo.", Hazard::SmokeFire),
     ("en llamas", Hazard::SmokeFire),
     ("outlet is sparking", Hazard::Electrical),
     ("breaker panel is smoking", Hazard::Electrical),
@@ -145,6 +154,17 @@ fn td_int_01_no_false_matches() {
         "car alarm going off next door",
         "phone line down since Monday",
         "my fire alarm keeps chirping",
+        "fire alarm fire alarm",
+        "fire alarms and smoke detectors",
+        "fire pits, fire tables, fire sprinklers and fire extinguishers",
+        "detectores de humo y alarmas de humo",
+        "Cambiar el detector de humos",
+        "Cambiar los detectores de humos",
+        "Cambiar la alarma de humos",
+        "Cambiar las alarmas de humos",
+        "spark plugs and shock absorbers",
+        "car alarms going off",
+        "internet lines down",
     ] {
         assert_eq!(check(words, false), Check::Clear, "{words}");
     }
@@ -298,6 +318,7 @@ fn td_int_10_negated_and_questions_are_not_safe() {
 #[test]
 fn td_int_13_negated_answers_are_not_today() {
     assert_ne!(urgency("not urgent"), Some(Urgency::Today));
+    assert_ne!(urgency("not urgently"), Some(Urgency::Today));
     assert_eq!(urgency("not today, in a few days"), Some(Urgency::FewDays));
     assert_eq!(urgency("by 12/1"), Some(Urgency::ByDay));
     assert_eq!(urgency("by Friday please"), Some(Urgency::ByDay));
