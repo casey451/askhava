@@ -9,14 +9,18 @@ This folder is reserved for documentation only. No application code or tests are
 | VALID | 3 | 114 | 372 | 0 | 489 |
 | ALREADY_FIXED | 9 | 49 | 29 | 0 | 87 |
 | NOT_A_BUG | 0 | 28 | 1059 | 9 | 1096 |
-| DUPLICATE | 1 | 63 | 309 | 0 | 373 |
-| UNSURE | 5 | 197 | 274 | 0 | 476 |
+| DUPLICATE | 1 | 63 | 310 | 0 | 374 |
+| UNSURE | 5 | 197 | 297 | 0 | 499 |
 
-- Last L-ID checked: L-2892
-- Checkpoint (UTC): 2026-12-20T00:06:44Z
+- Last L-ID checked: L-0099
+- Checkpoint (UTC): 2026-12-20T00:07:26Z
 - Historical checkpoint (L-0651, 2026-12-19T19:40:14.976Z): first bounded source-review checkpoint; 3 reports adjudicated. Security-category candidates were not processed in this checkpoint; only ordinary correctness reports were reviewed. No tests were executed. Main reviewed: `b493d96794f172ccc0124067cf0ec479e40fc71c`.
 
-## Checkpoint through L-2892
+## Checkpoint through L-0099
+
+2545 logged. Defensive referrals for priorities 552–575 from batch 023 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `b71881052be3087309490d10e1d6148c281634a7`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Documentation only. Unverified security claims require human review. No testing. [L-0152](low/L-0152.md) (UNSURE), [L-0263](low/L-0263.md) (UNSURE), [L-0335](low/L-0335.md) (UNSURE), [L-0476](low/L-0476.md) (UNSURE), [L-0645](low/L-0645.md) (UNSURE), [L-0702](low/L-0702.md) (UNSURE), [L-0735](low/L-0735.md) (UNSURE), [L-0916](low/L-0916.md) (UNSURE), [L-0989](low/L-0989.md) (UNSURE), [L-1202](low/L-1202.md) (UNSURE), [L-1393](low/L-1393.md) (UNSURE), [L-1402](low/L-1402.md) (UNSURE), [L-1430](low/L-1430.md) (UNSURE), [L-2003](low/L-2003.md) (UNSURE), [L-2105](low/L-2105.md) (UNSURE), [L-2211](low/L-2211.md) (UNSURE), [L-2463](low/L-2463.md) (UNSURE), [L-2534](low/L-2534.md) (UNSURE), [L-0015](low/L-0015.md) (UNSURE), [L-0029](low/L-0029.md) (UNSURE), [L-0033](low/L-0033.md) (UNSURE), [L-0078](low/L-0078.md) (UNSURE), [L-0099](low/L-0099.md) (UNSURE).
+
+## Prior checkpoint through L-2892
 
 2521 logged. Ordinary priorities 2801–2824 from batch 113 at `c689622aa5174f7c5047997243ecd85ce1d98c15`, reviewed at main `b71881052be3087309490d10e1d6148c281634a7`. Board `80e1c0b4fa1b0d1f29297299170b521dee1d7839`. Source and test inspection only. [L-2472](low/L-2472.md) (VALID), [L-2543](low/L-2543.md) (VALID), [L-2574](low/L-2574.md) (VALID), [L-2718](low/L-2718.md) (VALID), [L-2724](low/L-2724.md) (VALID), [L-2866](low/L-2866.md) (VALID), [L-2871](low/L-2871.md) (UNSURE).
 
