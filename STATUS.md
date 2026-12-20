@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-20T03:35:27Z by runner 66f90c15ba14 (actions).
+Updated 2026-12-20T03:37:37Z by runner 52ce8a361691 (actions).
 
-**Building: T299 in progress since 03:15Z; 898 of 1003 done; week 72% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Building: T299 in progress since 03:15Z; 898 of 1003 done; week 73% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 898 of 1003 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T299 claimed 03:15Z, lease until 06:35Z
-- **Week:** 72% used, 62.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:24Z, 10 min before this update
+- **Week:** 73% used, 62.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
+- **Last run:** 03:37Z, 0 min before this update
 - **Keeper:** last ran 03:19Z, next wake 06:18Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ T1020 needs git write methods push_task_branch and delete_ready on HermesGit (ru
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1020 (since 2026-12-20T02:18:58Z, no attempt used; a plan change fixes it): outside ownership: runner/hermes_intake.py
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 8 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
