@@ -29,8 +29,7 @@ pub const HEIC_ERROR: &str =
 /// The error for a file over the byte limit (PRIV-025).
 pub const TOO_BIG_ERROR: &str = "That photo is too big. Choose a photo under 15 MB.";
 /// The error for a file over the pixel limits: 8,000 pixels a side, 40 megapixels (PRIV-025).
-pub const TOO_MANY_PIXELS_ERROR: &str =
-    "That photo has too many pixels. Choose a smaller photo, under 8,000 pixels on each side.";
+pub const TOO_MANY_PIXELS_ERROR: &str = "That photo has too many pixels. Choose a smaller photo with at most 8,000 pixels on each side and at most 40 megapixels in total.";
 
 /// What the page shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
