@@ -171422,8 +171422,8 @@
     "T1019",
     "T1021"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "BLOCKED",
+   "attempts": 1,
    "slug": "hermes-intake-cycle",
    "type": "harness",
    "stage": "checkpoint",
@@ -171436,10 +171436,42 @@
     7456,
     7457
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   }
+   "reason": "plan gap reported: PLAN GAP: outside ownership: runner/hermes_intake.py\nT1020 needs git write methods push_task_branch and delete_ready on HermesGit (runner/hermes_intake.py ~95-121) and CliGit (~531-589); the file is owned by T1019/T1021, not T1020. D-7430 (docs/decisions.md:3868) says they come with T1020. grep shows neither method exists in runner/, tests/ or scripts/. Existing Env methods (push_branch, delete_train_ref, delete_wip_ref) cannot build the patch commit or delete with --force-with-lease. Smallest fix: add runner/hermes_intake.py (and possibly tests/test_runner_hermes_intake.py) to T1020's owned p; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1020 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "last_failure": "PLAN GAP: outside ownership: runner/hermes_intake.py\nT1020 needs git write methods push_task_branch and delete_ready on HermesGit (runner/hermes_intake.py ~95-121) and CliGit (~531-589); the file is owned by T1019/T1021, not T1020. D-7430 (docs/decisions.md:3868) says they come with T1020. grep shows neither method exists in runner/, tests/ or scripts/. Existing Env methods (push_branch, delete_train_ref, delete_wip_ref) cannot build the patch commit or delete with --force-with-lease. Smallest fix: add runner/hermes_intake.py (and possibly tests/test_runner_hermes_intake.py) to T1020's owned paths. Reviewer confirmed.",
+   "plan_gap": {
+    "at": "2026-12-20T02:18:58Z",
+    "problems": [
+     "outside ownership: runner/hermes_intake.py"
+    ],
+    "paths": [
+     "runner/hermes_intake.py"
+    ]
+   },
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 22,
+     "head_sha": "771ce5946537d953b701625d9695b9ac05b1d8b3",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-20T02:15:16Z",
+     "ended_at": "2026-12-20T02:18:58Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 511207,
+       "turns": 12
+      },
+      "reviewer": {
+       "tokens": 221666,
+       "turns": 8
+      }
+     }
+    }
+   ]
   },
   {
    "id": "T1021",
@@ -171825,12 +171857,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T1022",
-   "at": "2026-12-20T02:09:14Z",
-   "cache_read_input_tokens": 3687051,
-   "cache_creation_input_tokens": 198701,
-   "output_tokens": 60587,
-   "input_tokens": 167
+   "task": "T1020",
+   "at": "2026-12-20T02:18:58Z",
+   "input_tokens": 39,
+   "cache_creation_input_tokens": 74787,
+   "cache_read_input_tokens": 649252,
+   "output_tokens": 8795
   },
   "source": "session_reading 2026-12-20T02:14:01Z (week)",
   "by_task": {
@@ -183120,17 +183152,27 @@
    },
    "T1020": {
     "estimated_bytes": 309706,
-    "estimated_tokens": 901864
+    "estimated_tokens": 901864,
+    "usage_counting": "message_id",
+    "input_tokens": 39,
+    "cache_creation_input_tokens": 74787,
+    "cache_read_input_tokens": 649252,
+    "output_tokens": 8795,
+    "worker_tokens": 511207,
+    "worker_turns": 12,
+    "reviewer_tokens": 221666,
+    "reviewer_turns": 8,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-19T22:42:45Z",
-    "tokens": 2201500
+    "tokens": 2350046
    },
    "week": {
     "start": "2026-12-18T18:24:37Z",
-    "tokens": 3571599
+    "tokens": 3720145
    }
   },
   "session_reading": {
@@ -183141,7 +183183,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T02:18:31Z",
+ "updated_at": "2026-12-20T02:18:59Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -183239,7 +183281,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "96a52a5b760a1a9e1c0393aad98321a47f13a1bd",
+ "runner_sha": "771ce5946537d953b701625d9695b9ac05b1d8b3",
  "starter": "actions",
  "smoke_runs": [
   {

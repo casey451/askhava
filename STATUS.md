@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-20T02:18:31Z by runner 96a52a5b760a (actions).
+Updated 2026-12-20T02:18:59Z by runner 771ce5946537 (actions).
 
-**Building: T1020 in progress since 02:15Z; 897 of 1003 done; week 64% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 02:18Z; 897 of 1003 done; week 64% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 897 of 1003 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 5: T1020 claimed 02:15Z, lease until 05:18Z
+- **Lane:** idle since 02:18Z (no task in progress)
 - **Week:** 64% used, 66.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
 - **Last run:** 02:18Z, 0 min before this update
 - **Keeper:** last ran 02:17Z, next wake 05:17Z
@@ -44,14 +44,18 @@ test result: FAILED. 69 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out;
 
 error: test failed, to rerun pass `-p askhava-integration --test browser_tamper`
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
+- BLOCKED T1020: plan gap reported: PLAN GAP: outside ownership: runner/hermes_intake.py
+T1020 needs git write methods push_task_branch and delete_ready on HermesGit (runner/hermes_intake.py ~95-121) and CliGit (~531-589); the file is owned by T1019/T1021, not T1020. D-7430 (docs/decisions.md:3868) says they come with T1020. grep shows neither method exists in runner/, tests/ or scripts/. Existing Env methods (push_branch, delete_train_ref, delete_wip_ref) cannot build the patch commit or delete with --force-with-lease. Smallest fix: add runner/hermes_intake.py (and possibly tests/test_runner_hermes_intake.py) to T1020's owned p; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1020 --plan-fix D-### --reason "..."` (D-2859)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T1020 (since 2026-12-20T02:18:58Z, no attempt used; a plan change fixes it): outside ownership: runner/hermes_intake.py
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
 - Strict plan check red: 7 problem(s) on tasks still to run (+124 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1020 | runner (harness): claim, branch and finish Hermes HX tasks i | BLOCKED | 1 | 3 min | 02:18Z | PLAN GAP: outside ownership: runner/hermes_intake.py / T1020 needs git write methods push_task_branch and delete_ready o |
 | T1022 | runner and tests (harness): a red smoke keeps every panic an | MERGE_PENDING | 1 | 102 min | 02:09Z |  |
 | T1021 | runner (harness): Hermes intake rule 6 counts only the test  | done | 3 | 64 min | 00:01Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
 | T299 | server and intake: the AI client built once per process and  | BLOCKED | 8 | 3 h 10 min | 22:42Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
@@ -108,7 +112,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 5: T1020 (lease until 2026-12-20T05:18:18Z)
 
 ## Last usage reading
-- {"task": "T1022", "at": "2026-12-20T02:09:14Z", "cache_read_input_tokens": 3687051, "cache_creation_input_tokens": 198701, "output_tokens": 60587, "input_tokens": 167}
+- {"task": "T1020", "at": "2026-12-20T02:18:58Z", "input_tokens": 39, "cache_creation_input_tokens": 74787, "cache_read_input_tokens": 649252, "output_tokens": 8795}
