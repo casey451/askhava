@@ -169109,8 +169109,8 @@
    "deps": [
     "T299"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "ai-page-handoff",
    "type": "build",
    "stage": "6",
@@ -169155,7 +169155,7 @@
      "note": "diagnose T1006 smoke red; done: found flaky hash-prefix case in tests/test_ci_proven.py; next: report; tests: 73 pass; turns: 4"
     }
    ],
-   "last_failure": "Worker reported PLAN GAP: outside ownership: app/messaging/src/optout.rs, app/messaging/src/api.rs (apply_page cannot re-check opt-out inside the caller's tx). Reviewer REFUTED it; no edits or commits were made. Ways inside owned paths: (1) messaging::api::optout_records(db, contact) (api.rs:121, optout_records.rs:37-69): no vault read, no lock; digests via privacy::api::phone_digests (as web_chat.rs:950 does in a tx); opted out when the last record is not a START (limit: only events since the contact was created; log in decisions). (2) privacy::api::phone_digests(tx, contact) then messaging::api::listing_key(vault, &digests) then messaging::api::still_unlisted(tx, &key) (api.rs:112-116); lock order matches web_chat.rs relock (1398-1400) -> opt_out (1483) -> lock_number (optout.rs:502-560); the inbound path (optout.rs:223-259) takes only the number lock, no reverse cycle; log the departure from still_unlisted's first-statement note in docs/decisions.md. Worker's design for the retry: separate page scope in TURN, page flag on HandOff, read_page reusing read with web_chat Some(session), apply_page on caller's tx (locked, waiting_safe/age-stop/opt-out checks, claim, trade_check with PageSink, purge held words every outcome), claim_pending RETURNING question_id purging held words (PRIV-008).",
+   "last_failure": "runner smoke red on 1f52055fb1be (bash scripts/smoke.sh, D-3530):\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n....................................                                     [100%]\n=================================== FAILURES ===================================\n________ test_another_tasks_train_tip_and_a_malformed_name_are_ignored _________\n\ntmp_path = PosixPath('/tmp/pytest-of-runner/pytest-0/test_another_tasks_train_tip_a0')\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3c57775f40>\n\n    def test_another_tasks_train_tip_and_a_malformed_name_are_ignored(tmp_path: Path,\n                                                                      monkeypatch: pytest.MonkeyPatch) -> None:\n        repo = make(tmp_path)\n        xs = [train(tmp_path, repo, ref) for ref in (name(repo, \"T641\"), name(repo, \"T64\"), name(repo) + \"0\",\n                                                     f\"claude/train/T640-{repo.main[:12].upper()}\", \"claude/train/T640-x\")]\n        api = by_sha({repo.c: [run(repo.c)], **{x: [run(x, id=12)] for x in xs}}, {11: [job(\"Checks\", \"failure\")],\n                                                                                  12: [job(\"Checks\")]})\n>       assert decide(tmp_path, monkeypatch, api, env=train_env(tmp_path)) == \"unproven: Checks on C is completed/failure\"\nE       AssertionError: assert 'proven=e907d...a7e3ea1d32fdb' == 'unproven: Ch...leted/failure'\nE         \nE         - unproven: Checks on C is completed/failure\nE         + proven=e907d8170bd3d81ab6febba42d7a7e3ea1d32fdb\n\n/home/runner/work/_temp/askhava-smoke/tests/test_ci_proven.py:397: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_ci_proven.py::test_another_tasks_train_tip_and_a_malformed_name_are_ignored - AssertionError: assert 'proven=e907d...a7e3ea1d32fdb' == 'unproven: Ch...leted/failure'\n  \n  - unproven: Checks on C is completed/failure\n  + proven=e907d8170bd3d81ab6febba42d7a7e3ea1d32fdb\n1 failed, 7144 passed, 19 skipped in 403.33s (0:06:43)",
    "history": [
     {
      "attempt": 1,
@@ -169179,12 +169179,31 @@
        "turns": 14
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 162,
+     "head_sha": "1f52055fb1be3fac865a5a9117ba07d2faee0d16",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-20T06:07:57Z",
+     "ended_at": "2026-12-20T07:35:43Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 9007411,
+       "turns": 96
+      },
+      "reviewer": {
+       "tokens": 2181222,
+       "turns": 43
+      }
+     }
     }
-   ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": ""
-   }
+   ]
   },
   {
    "id": "T1007",
@@ -172131,11 +172150,11 @@
  "usage": {
   "last_reading": {
    "task": "T1006",
-   "at": "2026-12-20T06:00:32Z",
-   "output_tokens": 26653,
-   "input_tokens": 106,
-   "cache_read_input_tokens": 3224201,
-   "cache_creation_input_tokens": 154197
+   "at": "2026-12-20T07:35:43Z",
+   "output_tokens": 78385,
+   "cache_read_input_tokens": 10807455,
+   "cache_creation_input_tokens": 302522,
+   "input_tokens": 271
   },
   "source": "session_reading 2026-12-20T06:01:28Z (week)",
   "by_task": {
@@ -183441,25 +183460,25 @@
     "estimated_bytes": 313603,
     "estimated_tokens": 913212,
     "usage_counting": "message_id",
-    "output_tokens": 26653,
-    "input_tokens": 106,
-    "cache_read_input_tokens": 3224201,
-    "cache_creation_input_tokens": 154197,
-    "worker_tokens": 2757256,
-    "worker_turns": 38,
-    "reviewer_tokens": 647901,
-    "reviewer_turns": 14,
+    "output_tokens": 105038,
+    "input_tokens": 377,
+    "cache_read_input_tokens": 14031656,
+    "cache_creation_input_tokens": 456719,
+    "worker_tokens": 11764667,
+    "worker_turns": 134,
+    "reviewer_tokens": 2829123,
+    "reviewer_turns": 57,
     "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-20T04:33:18Z",
-    "tokens": 717587
+    "tokens": 2179510
    },
    "week": {
     "start": "2026-12-18T18:24:37Z",
-    "tokens": 4437732
+    "tokens": 5899655
    }
   },
   "session_reading": {
@@ -183470,7 +183489,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T07:32:51Z",
+ "updated_at": "2026-12-20T07:35:45Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
