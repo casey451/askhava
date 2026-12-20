@@ -190,7 +190,7 @@ async fn claim(
     // A refund `refund_failed` reopened keeps its `re_…` until the next send, so that send never
     // replays the key whose success Stripe later failed (D-1545).
     let replay = row.as_ref().is_some_and(|r| r.stripe_refund_id.is_none());
-    let current = row.and_then(|r| RefundStatus::from_stored(&r.status).map(|s| (s, r.tries)));
+    let current = row.map(|r| (r.status, r.tries));
     let pending = current.is_some_and(|(s, _)| s.is_pending());
     let step = RefundStatus::next(current, disputed, retry_of);
     let (status, tries) = match step {
@@ -233,23 +233,23 @@ async fn charged_of(conn: &mut PgConnection, pick: Uuid) -> Result<Charged, Mone
 }
 
 struct StoredRefund {
-    status: String,
+    status: RefundStatus,
     tries: i32,
     stripe_refund_id: Option<String>,
 }
 
-/// Read after `charged_of` locks the pick, the lock shared by every refund writer.
 async fn stored_refund(
     conn: &mut PgConnection,
     pick: Uuid,
 ) -> Result<Option<StoredRefund>, MoneyEventError> {
-    db(sqlx::query_as!(
-        StoredRefund,
+    db(sqlx::query!(
         "SELECT status, tries, stripe_refund_id FROM payments.refund WHERE pick_id = $1",
         pick,
     )
     .fetch_optional(conn)
-    .await)
+    .await)?
+    .map(|r| StoredRefund::decode(&r.status, r.tries, r.stripe_refund_id))
+    .transpose()
 }
 
 async fn is_disputed(conn: &mut PgConnection, pick: Uuid) -> Result<bool, MoneyEventError> {
@@ -390,7 +390,7 @@ async fn record_answer(
         let row = stored_refund(conn, pick)
             .await?
             .ok_or(MoneyEventError::Database)?;
-        let status = RefundStatus::from_stored(&row.status).ok_or(MoneyEventError::Database)?;
+        let status = row.status;
         if let Some(outcome) = status.stale_answer(row.tries, try_no) {
             return Ok(outcome);
         }
@@ -836,4 +836,19 @@ pub async fn run_refund_check(
             .map_err(|_| failed)?;
     }
     Ok(())
+}
+
+impl StoredRefund {
+    /// Every writer reads under the pick lock. Invalid data must never start another send.
+    fn decode(
+        code: &str,
+        tries: i32,
+        stripe_refund_id: Option<String>,
+    ) -> Result<Self, MoneyEventError> {
+        Ok(Self {
+            status: RefundStatus::from_stored(code).ok_or(MoneyEventError::Database)?,
+            tries,
+            stripe_refund_id,
+        })
+    }
 }
