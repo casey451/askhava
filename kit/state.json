@@ -169138,6 +169138,11 @@
      "at": "2026-12-20T08:14:48Z",
      "attempt": 3,
      "note": "tests; done: clippy and fmt clean; next: run intake, ai_wiring and web-chat tests, then docs; tests: 7 pass; turns: 85"
+    },
+    {
+     "at": "2026-12-20T08:22:00Z",
+     "attempt": 3,
+     "note": "prehandin; done: committed d894c6f, tests green; next: prehandin and ally; tests: 39 integration files ok, intake 1081 ok; turns: 100"
     }
    ],
    "last_failure": "runner smoke red on 1f52055fb1be (bash scripts/smoke.sh, D-3530):\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n....................................                                     [100%]\n=================================== FAILURES ===================================\n________ test_another_tasks_train_tip_and_a_malformed_name_are_ignored _________\n\ntmp_path = PosixPath('/tmp/pytest-of-runner/pytest-0/test_another_tasks_train_tip_a0')\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3c57775f40>\n\n    def test_another_tasks_train_tip_and_a_malformed_name_are_ignored(tmp_path: Path,\n                                                                      monkeypatch: pytest.MonkeyPatch) -> None:\n        repo = make(tmp_path)\n        xs = [train(tmp_path, repo, ref) for ref in (name(repo, \"T641\"), name(repo, \"T64\"), name(repo) + \"0\",\n                                                     f\"claude/train/T640-{repo.main[:12].upper()}\", \"claude/train/T640-x\")]\n        api = by_sha({repo.c: [run(repo.c)], **{x: [run(x, id=12)] for x in xs}}, {11: [job(\"Checks\", \"failure\")],\n                                                                                  12: [job(\"Checks\")]})\n>       assert decide(tmp_path, monkeypatch, api, env=train_env(tmp_path)) == \"unproven: Checks on C is completed/failure\"\nE       AssertionError: assert 'proven=e907d...a7e3ea1d32fdb' == 'unproven: Ch...leted/failure'\nE         \nE         - unproven: Checks on C is completed/failure\nE         + proven=e907d8170bd3d81ab6febba42d7a7e3ea1d32fdb\n\n/home/runner/work/_temp/askhava-smoke/tests/test_ci_proven.py:397: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_ci_proven.py::test_another_tasks_train_tip_and_a_malformed_name_are_ignored - AssertionError: assert 'proven=e907d...a7e3ea1d32fdb' == 'unproven: Ch...leted/failure'\n  \n  - unproven: Checks on C is completed/failure\n  + proven=e907d8170bd3d81ab6febba42d7a7e3ea1d32fdb\n1 failed, 7144 passed, 19 skipped in 403.33s (0:06:43)",
@@ -183478,7 +183483,7 @@
    }
   }
  },
- "updated_at": "2026-12-20T08:14:48Z",
+ "updated_at": "2026-12-20T08:22:00Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -183576,7 +183581,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1fd51c82af79cfd23177cb865e9ff09e30898cde",
+ "runner_sha": "d894c6f2d17ac567e211ccdc63f0eb9b1c88698b",
  "starter": "actions",
  "smoke_runs": [
   {
