@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT count(*) AS \"count!\" FROM messaging.suppression WHERE index_version = $1",
+  "query": "SELECT (SELECT count(*) FROM messaging.suppression WHERE index_version = $1) + (SELECT count(*) FROM messaging.suppression_recovery WHERE index_version = $1) AS \"count!\"",
   "describe": {
     "columns": [
       {
@@ -19,5 +19,5 @@
       null
     ]
   },
-  "hash": "5ec5bd8905698308f8a7b207a291dcf73288dd0ef4500d9b12dad43203a02528"
+  "hash": "ec3b65b502f50722f662cd6628aab5805ddf2d635eca307cee23c4706686b803"
 }

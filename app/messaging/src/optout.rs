@@ -20,11 +20,10 @@
 //! (`tests/integration/tests/optout_flow.rs`).
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use askhava_adapters::api::{SentText, SmsAdapter};
 use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue as enqueue_task};
-use askhava_ops::api::{NewAlert, Severity, Switch, is_paused, raise_alert};
+use askhava_ops::api::{NewAlert, Severity, Switch, is_paused, raise_alert, raise_kind_once};
 use askhava_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -42,8 +41,6 @@ use crate::sender_pending::sender_line;
 use crate::service::{self, NewText, Relation, To};
 use crate::templates::{Language, Registry};
 
-/// Twilio's error code for a send to a number that opted out (CON-014).
-const OPTED_OUT_CODE: i64 = 21610;
 /// The alert kind raised for a possible emergency from an opted-out number (CON-017).
 const EMERGENCY_ALERT: &str = "messaging.opted_out_emergency";
 
@@ -70,7 +67,7 @@ pub enum RevokeChannel {
 
 impl RevokeChannel {
     /// The stored channel name.
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Text => "text",
             Self::Email => "email",
@@ -335,7 +332,10 @@ async fn opted_out_after(
         "SELECT EXISTS (SELECT 1 FROM messaging.optout_event e \
          JOIN UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) \
          ON e.index_version = k.v AND e.digest = k.h \
-         WHERE e.action = 'opt_out' AND e.effective_at > $3) AS \"later!\"",
+         WHERE e.action = 'opt_out' AND e.effective_at > $3) \
+         OR EXISTS (SELECT 1 FROM messaging.suppression_recovery p \
+         JOIN UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) \
+         ON p.index_version = k.v AND p.digest = k.h WHERE NOT p.lifted AND p.since > $3) AS \"later!\"",
         &versions,
         &hashes,
         received.to_sqlx() as _
@@ -575,7 +575,9 @@ async fn record(
 /// (CON-013, CON-035): a listed number gets only the confirmation of its current listing within 5
 /// minutes of it (`rules::may_send_to`), whatever the provider has blocked. A
 /// carrier refusal with 21610 lists the number and blocks the row, which is never retried
-/// (CON-014). The claim is stamped at `now`, so `outbox_sender`'s 5-minute sweep counts from the
+/// (CON-014). A failed suppression write defers the listing to durable recovery. If even
+/// recovery cannot be recorded, the claim stays nonretryable for the stale-send sweep.
+/// The claim is stamped at `now`, so `outbox_sender`'s 5-minute sweep counts from the
 /// sender's clock (D-2628). The number read for the list check is handed on to the claim, so the
 /// vault is read once here (D-3149), and with the number's digests `service::send_at` reads the
 /// list again after the claim, just before the carrier call, so an opt-out that commits between
@@ -602,34 +604,64 @@ pub async fn send_checked(
     if !rules::may_send_to(listing, &template, &subject, now) {
         return Err(OutboxError::Suppressed);
     }
-    let watch = Watch {
-        carrier,
-        opted_out: AtomicBool::new(false),
-    };
     let sent = service::send_at(
         db,
-        (secret, &watch),
+        (secret, carrier),
         id,
         (to, from),
         (Some(now), Some(&number), Some(&digests)),
     )
     .await;
-    if sent != Err(OutboxError::Carrier) || !watch.opted_out.load(Ordering::Relaxed) {
+    if !matches!(sent, Err(OutboxError::Blocked)) {
         return sent;
     }
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
-    if listing.is_none() {
-        record(
-            &mut tx,
-            &digests,
-            (RevokeChannel::Carrier, "carrier:21610", None),
+    if listing.is_some() {
+        models::block(db, id).await?;
+    } else if block_and_list(db, id, &digests, now).await.is_err() {
+        // Persist the original number's digests before retrying the block. A second
+        // block failure must not roll back recovery, and neither path releases the claim.
+        if let Err(error) = crate::suppression_recovery::defer_suppression(
+            db,
+            vault,
+            number.expose_secret(),
+            (RevokeChannel::Carrier, CARRIER_REFUSAL),
             now,
         )
-        .await?;
+        .await
+        {
+            tracing::error!("carrier opt-out could not be stored or deferred");
+            if raise_kind_once(db, "messaging.carrier_opt_out_failed", Severity::High)
+                .await
+                .is_err()
+            {
+                tracing::error!("carrier opt-out alert failed");
+            }
+            return Err(error);
+        }
+        models::block(db, id).await?;
     }
-    models::block(&mut tx, id).await?;
-    tx.commit().await.map_err(|_| OutboxError::Database)?;
     Err(OutboxError::Blocked)
+}
+
+const CARRIER_REFUSAL: &str = "carrier:21610";
+
+/// CON-014: either both writes commit, or the caller can defer suppression separately.
+async fn block_and_list(
+    db: &mut PgConnection,
+    id: Uuid,
+    digests: service::Digests<'_>,
+    now: Timestamp,
+) -> Result<(), OutboxError> {
+    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    record(
+        &mut tx,
+        digests,
+        (RevokeChannel::Carrier, CARRIER_REFUSAL, None),
+        now,
+    )
+    .await?;
+    models::block(&mut tx, id).await?;
+    tx.commit().await.map_err(|_| OutboxError::Database)
 }
 
 /// CON-028, D-3480: whether inbox row `inbox` is the text whose opt-out put `phone` on the list
@@ -663,7 +695,7 @@ pub async fn listed_by(
 
 /// The digests of `phone` under the homeowner-phone index key, one per key version, active first,
 /// so a number matches during a rotation (PRIV-024).
-fn digests(vault: &Vault, phone: &str) -> Result<Vec<(u16, [u8; 32])>, OutboxError> {
+pub(crate) fn digests(vault: &Vault, phone: &str) -> Result<Vec<(u16, [u8; 32])>, OutboxError> {
     let phone = normalize_phone(phone).map_err(|_| OutboxError::BadPhone)?;
     let digests = vault.blind_index(IndexPurpose::HomeownerPhone, &phone);
     if digests.is_empty() {
@@ -676,7 +708,7 @@ fn digests(vault: &Vault, phone: &str) -> Result<Vec<(u16, [u8; 32])>, OutboxErr
 /// transaction-scoped advisory lock (seed 4418, used by no other lock) per distinct digest of
 /// `digests`, in ascending byte order, so two transactions locking one number take its keys in the
 /// same order (CON-022, CON-035, D-079, D-4418).
-async fn lock_number(
+pub(crate) async fn lock_number(
     tx: &mut PgConnection,
     digests: &[(u16, [u8; 32])],
 ) -> Result<(), OutboxError> {
@@ -758,6 +790,9 @@ pub async fn still_unlisted(tx: &mut PgConnection, key: &ListingKey) -> Result<b
         "SELECT EXISTS (SELECT 1 FROM messaging.suppression s \
          JOIN UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) \
          ON s.index_version = k.v AND s.digest = k.h) \
+         OR EXISTS (SELECT 1 FROM messaging.suppression_recovery p \
+         JOIN UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) \
+         ON p.index_version = k.v AND p.digest = k.h WHERE NOT p.lifted) \
          OR EXISTS (SELECT 1 FROM messaging.suppression \
          WHERE index_version <> ALL ($1::smallint[])) AS \"held!\"",
         &versions,
@@ -767,32 +802,6 @@ pub async fn still_unlisted(tx: &mut PgConnection, key: &ListingKey) -> Result<b
     .await
     .map_err(|_| OutboxError::Database)?;
     Ok(!held)
-}
-
-/// The carrier, watched for a 21610 refusal (CON-014).
-struct Watch<'a, C> {
-    carrier: &'a C,
-    opted_out: AtomicBool,
-}
-
-impl<C: SmsAdapter + Sync> SmsAdapter for Watch<'_, C> {
-    async fn send_text(
-        &self,
-        key: &IdempotencyKey,
-        to: &str,
-        from: &str,
-        body: &str,
-    ) -> Result<SentText, AdapterError> {
-        let sent = self.carrier.send_text(key, to, from, body).await;
-        if let Err(AdapterError::Vendor {
-            code: Some(OPTED_OUT_CODE),
-            ..
-        }) = sent
-        {
-            self.opted_out.store(true, Ordering::Relaxed);
-        }
-        sent
-    }
 }
 
 /// The `core.task` kind of an inbound opt-out's email follow-up (CON-016, CON-030, D-2629,

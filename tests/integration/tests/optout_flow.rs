@@ -14,9 +14,11 @@
 use std::sync::{Arc, Mutex};
 
 use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use askhava_core::api::Claimed;
 use askhava_messaging::api::{
-    InboundText, Language, NewText, OutboxError, Outcome, ProviderKeyword, Relation, To, enqueue,
-    on_inbound_text, render, send, send_checked,
+    InboundText, Language, NewText, OutboxError, Outcome, ProviderKeyword, Relation,
+    SUPPRESSION_RECOVERY_KIND, To, enqueue, on_inbound_text, render, run_suppression_recovery,
+    send, send_checked,
 };
 use askhava_ops::api::{Actor, Switch, set_switch};
 use askhava_privacy::api::{NewContact, Vault, store_contact};
@@ -30,11 +32,11 @@ use sqlx::{Acquire, PgConnection, PgPool};
 const FROM: &str = "+19285550100";
 const NOW: i64 = 1_793_000_000;
 
-/// A fake carrier with no block of its own; with `opted_out` it refuses every send with 21610.
+/// A fake carrier with no block of its own; a configured refusal returns its vendor code.
 #[derive(Clone, Default)]
 struct FakeCarrier {
     sent: Arc<Mutex<Vec<(String, String)>>>,
-    opted_out: bool,
+    refusal: Option<i64>,
 }
 
 impl SmsAdapter for FakeCarrier {
@@ -47,10 +49,10 @@ impl SmsAdapter for FakeCarrier {
     ) -> Result<SentText, AdapterError> {
         let mut sent = self.sent.lock().expect("lock");
         sent.push((to.to_owned(), body.to_owned()));
-        if self.opted_out {
+        if let Some(code) = self.refusal {
             return Err(AdapterError::Vendor {
                 status: 400,
-                code: Some(21610),
+                code: Some(code),
             });
         }
         Ok(SentText {
@@ -432,7 +434,7 @@ async fn td_con_13_an_opt_out_while_texting_is_paused_is_never_confirmed_by_text
 async fn td_con_05_a_21610_refusal_is_never_retried(pool: PgPool) {
     let vault = vault();
     let carrier = FakeCarrier {
-        opted_out: true,
+        refusal: Some(21610),
         ..FakeCarrier::default()
     };
     let mut db = pool.acquire().await.expect("connection");
@@ -458,4 +460,344 @@ async fn td_con_05_a_21610_refusal_is_never_retried(pool: PgPool) {
     let raw = send(&mut db, (&secret(), &carrier), id, (to, FROM)).await;
     assert_eq!(raw, Ok(None), "a blocked row is never claimed");
     assert_eq!(carrier.calls(), 1, "never retried");
+}
+
+/// TD-CON-05: stop the first worker at the carrier event insert, after the refusal but
+/// before it can commit suppression. A second worker must see a row it cannot claim.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_con_05_no_claim_while_21610_is_being_recorded(pool: PgPool) {
+    let vault = vault();
+    let carrier = FakeCarrier {
+        refusal: Some(21610),
+        ..FakeCarrier::default()
+    };
+    let mut db = pool.acquire().await.expect("connection");
+    let her = contact(&mut db, &vault, "+19285550147").await;
+    let id = queue(&mut db, her, "first_quote", 4).await;
+    let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("worker pid");
+    let mut lock = pool.begin().await.expect("begin");
+    sqlx::query("LOCK TABLE messaging.optout_event IN SHARE MODE")
+        .execute(&mut *lock)
+        .await
+        .expect("pause event inserts");
+    let compete = async {
+        let mut other = pool.acquire().await.expect("second worker");
+        let accepting = FakeCarrier::default();
+        for _ in 0..200 {
+            let waiting: bool =
+                sqlx::query_scalar("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))")
+                    .bind(pid)
+                    .fetch_one(&mut *lock)
+                    .await
+                    .expect("blocking worker");
+            if waiting {
+                let second = try_send(&mut other, (&accepting, &vault), id, 1).await;
+                assert_eq!(second, Ok(None));
+                assert_eq!(accepting.calls(), 0);
+                lock.commit().await.expect("resume");
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+        panic!("carrier event insert never waited");
+    };
+    let (first, ()) = tokio::join!(try_send(&mut db, (&carrier, &vault), id, 0), compete);
+    assert_eq!(first, Err(OutboxError::Blocked));
+    assert_eq!(carrier.calls(), 1);
+}
+
+/// TD-CON-05: the carrier refuses the text but the suppression event cannot be stored.
+/// Exercise both a successful durable handoff and a failure of the recovery store too.
+async fn fail_carrier_event(pool: &PgPool, recovery_available: bool) -> Uuid {
+    let vault = vault();
+    let mut db = pool.acquire().await.expect("connection");
+    let her = contact(&mut db, &vault, "+19285550147").await;
+    let id = queue(&mut db, her, "first_quote", 4).await;
+    let carrier = FakeCarrier {
+        refusal: Some(21610),
+        ..FakeCarrier::default()
+    };
+    let mut lock = pool.begin().await.expect("begin");
+    sqlx::query("LOCK TABLE messaging.optout_event IN SHARE MODE")
+        .execute(&mut *lock)
+        .await
+        .expect("pause event inserts");
+    if !recovery_available {
+        sqlx::query("LOCK TABLE core.task IN SHARE MODE")
+            .execute(&mut *lock)
+            .await
+            .expect("pause task inserts");
+    }
+    sqlx::query("SET lock_timeout = '100ms'")
+        .execute(&mut *db)
+        .await
+        .expect("fail the blocked insert");
+    let result = try_send(&mut db, (&carrier, &vault), id, 0).await;
+    lock.rollback().await.expect("release lock");
+    let status: String = sqlx::query_scalar("SELECT status FROM messaging.outbox WHERE id = $1")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .expect("outbox state");
+    let alerts = "SELECT count(*) FROM ops.alert
+                  WHERE kind = 'messaging.carrier_opt_out_failed' AND severity = 'high'
+                    AND subject_kind IS NULL AND subject_id IS NULL AND resolved_at IS NULL";
+    assert_eq!(count(pool, alerts).await, i64::from(!recovery_available));
+    if recovery_available {
+        assert_eq!(result, Err(OutboxError::Blocked));
+        assert_eq!(status, "blocked");
+    } else {
+        assert_eq!(result, Err(OutboxError::Database));
+        assert_eq!(status, "sending");
+    }
+    let to = To::Homeowner {
+        vault: &vault,
+        relation: Relation::OpenRequest,
+    };
+    let again = send(&mut db, (&secret(), &carrier), id, (to, FROM)).await;
+    assert_eq!(again, Ok(None));
+    assert_eq!(carrier.calls(), 1);
+    her
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_con_05_21610_persistence_failure_is_not_retryable(pool: PgPool) {
+    fail_carrier_event(&pool, false).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_con_05_21610_deferred_suppression_recovers_once(pool: PgPool) {
+    let her = fail_carrier_event(&pool, true).await;
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM messaging.text_retry").await,
+        0
+    );
+    let vault = vault();
+    let mut db = pool.acquire().await.expect("connection");
+    let next = queue(&mut db, her, "first_quote", 5).await;
+    let carrier = FakeCarrier::default();
+    let pending = try_send(&mut db, (&carrier, &vault), next, 1).await;
+    assert_eq!(pending, Err(OutboxError::Suppressed));
+    let events = "SELECT count(*) FROM messaging.optout_event WHERE channel = 'carrier'";
+    assert_eq!(count(&pool, events).await, 0);
+    let (id, payload) = sqlx::query_as("SELECT id, payload FROM core.task WHERE kind = $1")
+        .bind(SUPPRESSION_RECOVERY_KIND)
+        .fetch_one(&pool)
+        .await
+        .expect("recovery task");
+    let task = Claimed {
+        id,
+        kind: SUPPRESSION_RECOVERY_KIND.to_owned(),
+        payload,
+        attempts: 1,
+    };
+    for _ in 0..2 {
+        run_suppression_recovery(pool.clone(), task.clone())
+            .await
+            .expect("recover");
+    }
+    assert_eq!(count(&pool, events).await, 1);
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM messaging.suppression").await,
+        1
+    );
+    let result = try_send(&mut db, (&carrier, &vault), next, 60).await;
+    assert_eq!(result, Err(OutboxError::Suppressed));
+    assert_eq!(carrier.calls(), 0);
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_con_05_ordinary_refusal_remains_retryable(pool: PgPool) {
+    let vault = vault();
+    let mut db = pool.acquire().await.expect("connection");
+    let her = contact(&mut db, &vault, "+19285550147").await;
+    let other = queue(&mut db, her, "first_quote", 5).await;
+    let mut carrier = FakeCarrier {
+        refusal: Some(21211),
+        ..FakeCarrier::default()
+    };
+    let refused = try_send(&mut db, (&carrier, &vault), other, 60).await;
+    assert_eq!(refused, Err(OutboxError::Carrier));
+    carrier.refusal = None;
+    let retried = try_send(&mut db, (&carrier, &vault), other, 120).await;
+    assert!(retried.expect("retry").is_some());
+}
+
+/// L-2506: isolate event failure while help intake still works. An unavailable
+/// recovery store must not change the public receipt or leak the phone.
+async fn fail_help_event(pool: &PgPool, phone: &str, recovery: bool) {
+    use askhava_portals::api::{HelpFormScreen, help_form_page, send_help_form};
+    let mut db = pool.acquire().await.expect("connection");
+    let mut lock = pool.begin().await.expect("begin");
+    sqlx::query("LOCK TABLE messaging.optout_event IN SHARE MODE")
+        .execute(&mut *lock)
+        .await
+        .expect("pause event inserts");
+    if !recovery {
+        sqlx::query("LOCK TABLE messaging.suppression_recovery IN SHARE MODE")
+            .execute(&mut *lock)
+            .await
+            .expect("pause recovery inserts");
+    }
+    sqlx::query("SET lock_timeout = '100ms'")
+        .execute(&mut *db)
+        .await
+        .expect("timeout");
+    let result = send_help_form(
+        &mut db,
+        &vault(),
+        ("No more texts please.", Some(phone)),
+        at(0),
+    )
+    .await;
+    lock.rollback().await.expect("unlock");
+    assert_eq!(result, Ok(HelpFormScreen::OptedOut));
+    let page = help_form_page(result.expect("receipt")).expect("page");
+    assert!(page.contains("received your request") && page.contains("reply STOP"));
+    assert!(!page.contains("stopped texting") && !page.contains(phone));
+    let requests = askhava_ops::api::open_help_requests(&mut db)
+        .await
+        .expect("requests");
+    assert_eq!(requests.len(), 1);
+    let payloads: Vec<String> = sqlx::query_scalar("SELECT payload::text FROM core.task")
+        .fetch_all(&mut *db)
+        .await
+        .expect("tasks");
+    assert!(payloads.iter().all(|p| !p.contains(&phone[2..])));
+}
+
+async fn help_recovery(pool: &PgPool) -> Claimed {
+    let (id, payload): (i64, serde_json::Value) =
+        sqlx::query_as("SELECT id, payload FROM core.task WHERE kind = $1")
+            .bind(SUPPRESSION_RECOVERY_KIND)
+            .fetch_one(pool)
+            .await
+            .expect("recovery queued");
+    assert_eq!(payload.as_object().expect("object").len(), 1);
+    Uuid::parse_str(payload["request"].as_str().expect("id")).expect("uuid");
+    Claimed {
+        id,
+        kind: SUPPRESSION_RECOVERY_KIND.to_owned(),
+        payload,
+        attempts: 1,
+    }
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn help_opt_out_replays_once_and_respects_start(pool: PgPool) {
+    let (vault, carrier) = (vault(), FakeCarrier::default());
+    let mut db = pool.acquire().await.expect("db");
+    let phone = "+19285550142";
+    let her = contact(&mut db, &vault, phone).await;
+    fail_help_event(&pool, phone, true).await;
+    let task = help_recovery(&pool).await;
+    let id = queue(&mut db, her, "first_quote", 9).await;
+    assert_eq!(
+        try_send(&mut db, (&carrier, &vault), id, 1).await,
+        Err(OutboxError::Suppressed)
+    );
+    for _ in 0..2 {
+        run_suppression_recovery(pool.clone(), task.clone())
+            .await
+            .expect("replay");
+    }
+    let events = "SELECT count(*) FROM messaging.optout_event WHERE channel = 'help_form'";
+    assert_eq!(count(&pool, events).await, 1);
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM messaging.suppression_recovery").await,
+        0
+    );
+    let start = inbound(her, phone, "START", ProviderKeyword::Start);
+    assert_eq!(on(&mut db, &vault, &start, 2).await, Outcome::Resubscribed);
+    run_suppression_recovery(pool.clone(), task)
+        .await
+        .expect("duplicate");
+    assert!(
+        try_send(&mut db, (&carrier, &vault), id, 3)
+            .await
+            .expect("sent")
+            .is_some()
+    );
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn start_before_help_recovery_lifts_pending_hold(pool: PgPool) {
+    let (vault, carrier) = (vault(), FakeCarrier::default());
+    let mut db = pool.acquire().await.expect("db");
+    let phone = "+19285550142";
+    let her = contact(&mut db, &vault, phone).await;
+    fail_help_event(&pool, phone, true).await;
+    let task = help_recovery(&pool).await;
+    let start = inbound(her, phone, "START", ProviderKeyword::Start);
+    assert_eq!(on(&mut db, &vault, &start, 2).await, Outcome::Resubscribed);
+    run_suppression_recovery(pool.clone(), task)
+        .await
+        .expect("replay");
+    let events = "SELECT count(*) FROM messaging.optout_event WHERE channel = 'help_form' AND action = 'opt_out'";
+    assert_eq!(count(&pool, events).await, 1);
+    let starts = "SELECT count(*) FROM messaging.optout_event WHERE action = 'start'";
+    assert_eq!(count(&pool, starts).await, 1);
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM messaging.suppression_recovery").await,
+        0
+    );
+    let id = queue(&mut db, her, "first_quote", 9).await;
+    assert!(
+        try_send(&mut db, (&carrier, &vault), id, 3)
+            .await
+            .expect("sent")
+            .is_some()
+    );
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn help_opt_out_escalates_double_failure(pool: PgPool) {
+    fail_help_event(&pool, "+19285550142", false).await;
+    let alerts = "SELECT count(*) FROM ops.alert WHERE kind='portals.help_opt_out_failed' AND subject_id IS NULL";
+    assert_eq!(count(&pool, alerts).await, 1);
+}
+
+/// CON-022: if START committed between the failed write and the durable handoff,
+/// preserve the original request in history without blocking any more messages.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn start_before_defer_keeps_opt_out_evidence_only(pool: PgPool) {
+    let (vault, carrier) = (vault(), FakeCarrier::default());
+    let mut db = pool.acquire().await.expect("db");
+    let phone = "+19285550142";
+    let her = contact(&mut db, &vault, phone).await;
+    // START records a change only for an already listed number.
+    let source = (
+        askhava_messaging::api::RevokeChannel::Portal,
+        "portal:switch",
+    );
+    assert!(
+        askhava_messaging::api::suppress(&mut db, &vault, phone, source, at(-60))
+            .await
+            .expect("prior portal opt-out")
+    );
+    let start = inbound(her, phone, "START", ProviderKeyword::Start);
+    assert_eq!(on(&mut db, &vault, &start, 2).await, Outcome::Resubscribed);
+    fail_help_event(&pool, phone, true).await;
+    let task = help_recovery(&pool).await;
+    let id = queue(&mut db, her, "first_quote", 9).await;
+    assert!(
+        try_send(&mut db, (&carrier, &vault), id, 3)
+            .await
+            .expect("sent")
+            .is_some()
+    );
+    run_suppression_recovery(pool.clone(), task)
+        .await
+        .expect("replay");
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM messaging.suppression").await,
+        0
+    );
+    let events = "SELECT count(*) FROM messaging.optout_event WHERE channel='help_form' AND action='opt_out'";
+    assert_eq!(count(&pool, events).await, 1);
+    let starts = "SELECT count(*) FROM messaging.optout_event WHERE action='start'";
+    assert_eq!(count(&pool, starts).await, 1);
 }

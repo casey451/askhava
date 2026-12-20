@@ -240,7 +240,8 @@ pub async fn retire_index_version(
     .map_err(database)?
     .rows_affected();
     let count = sqlx::query_scalar!(
-        "SELECT count(*) AS \"count!\" FROM messaging.suppression WHERE index_version = $1",
+        "SELECT (SELECT count(*) FROM messaging.suppression WHERE index_version = $1) + \
+         (SELECT count(*) FROM messaging.suppression_recovery WHERE index_version = $1) AS \"count!\"",
         old
     )
     .fetch_one(&mut *tx)

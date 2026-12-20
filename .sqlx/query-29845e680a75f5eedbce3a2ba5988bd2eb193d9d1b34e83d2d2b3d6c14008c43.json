@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH keys AS (SELECT * FROM UNNEST($1::smallint[], $2::bytea[]) WITH ORDINALITY AS k(v,h,n)) INSERT INTO messaging.suppression_recovery (request_id, ordinal, index_version, digest, channel, detected, since, lifted) SELECT $3, n::integer, v, h, $4, $5, $6, EXISTS ( SELECT 1 FROM messaging.optout_event e JOIN keys k ON (e.index_version,e.digest)=(k.v,k.h) LEFT JOIN messaging.inbox i ON i.id=e.inbox_id WHERE e.action='start' AND COALESCE(i.received_at,e.effective_at) >= $6) FROM keys WHERE NOT EXISTS ( SELECT 1 FROM messaging.optout_event e JOIN keys k ON (e.index_version,e.digest)=(k.v,k.h) WHERE e.action='opt_out' AND e.channel=$4 AND e.detected=$5 AND e.effective_at=$6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int2Array",
+        "ByteaArray",
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "29845e680a75f5eedbce3a2ba5988bd2eb193d9d1b34e83d2d2b3d6c14008c43"
+}

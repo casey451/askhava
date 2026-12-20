@@ -175,6 +175,9 @@ pub use crate::spanish_switch::{
 };
 pub use crate::status::DeliveryStatus;
 pub use crate::suppression_backlog::suppression_backlog;
+pub use crate::suppression_recovery::{
+    SUPPRESSION_RECOVERY_KIND, defer_suppression, run_suppression_recovery,
+};
 pub use crate::suppression_rekey::{
     INDEX_VERSION_RETIRED_ACTION, RekeyError, rekey_suppression_batch, retire_index_version,
 };
