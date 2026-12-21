@@ -227,6 +227,13 @@ fn the_email_index_matches_by_purpose() {
         email.sender.business,
         email_index(&vault, "other@example.com", true)
     );
+}
+
+/// L-0879 (PRIV-024, PRIV-026): outer whitespace around a bare or named sender does not change the
+/// email blind index; trailing non-whitespace junk after the closing bracket still does not match.
+#[test]
+fn the_email_index_trims_outer_whitespace_and_rejects_trailing_junk() {
+    let vault = vault();
     for from in [
         "office@example.com",
         "  office@example.com  ",
