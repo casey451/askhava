@@ -29,7 +29,7 @@ pub const DIALED_STATUS_PATH: &str = "/webhooks/twilio/voice/dialed-status";
 /// with the provider's machine detection so the log can say who answered (D-1690), and the dialed
 /// leg's `initiated` and final status callbacks posted to `status_url` (the public base plus
 /// [`DIALED_STATUS_PATH`], D-3118). No whisper `url` (CALL-023). `None` when `to` is not E.164 or
-/// `status_url` holds a character that would need escaping in XML, so nothing else reaches it.
+/// `status_url` is empty or contains a character forbidden by XML 1.0 or requiring escaping.
 /// The result holds a phone number: send it only as the webhook's reply, never log it (PRIV-016).
 #[must_use]
 pub fn dial_twiml(
@@ -42,7 +42,16 @@ pub fn dial_twiml(
     if !(8..=15).contains(&digits.len()) || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    if status_url.is_empty() || status_url.contains(['"', '\'', '<', '>', '&']) {
+    let forbidden = |ch| {
+        !matches!(
+            ch,
+            '\t' | '\n' | '\r' | '\u{20}'..='\u{d7ff}' | '\u{e000}'..='\u{fffd}' | '\u{10000}'..
+        )
+    };
+    if status_url.is_empty()
+        || status_url.contains(forbidden)
+        || status_url.contains(['"', '\'', '<', '>', '&'])
+    {
         return None;
     }
     let from = caller_id.as_str();
