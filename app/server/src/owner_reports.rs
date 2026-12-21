@@ -34,7 +34,7 @@ use axum::routing::{get, post};
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use crate::owner_signin::{OwnerSite, note_owner_site, require_owner};
 
@@ -230,6 +230,23 @@ async fn scorecard_answer(
     page_answer(status, page)
 }
 
+/// OPS-039, L-1521: the scorecard rendered on `db`, the connection the caller already holds,
+/// so a minutes `POST` renders the page on that same checkout. Reads only.
+async fn scorecard_on(
+    db: &mut PgConnection,
+    reports: &Reports,
+    jar: &CookieJar,
+    notice: Option<&MinutesNotice>,
+    status: StatusCode,
+) -> Response {
+    let now = reports.clock.now();
+    let (Some(csrf), Ok(inputs)) = (csrf_token(jar), reports.settings.inputs(now)) else {
+        return failed("scorecard inputs");
+    };
+    let page = owner_scorecard_page(db, &inputs, (&csrf, notice), now).await;
+    page_answer(status, page)
+}
+
 /// `GET` [`OWNER_SCORECARD_ROUTE`]: the pilot scorecard, for the owner only (OPS-039, SEC-034).
 async fn scorecard(
     State(reports): State<Reports>,
@@ -245,6 +262,7 @@ async fn scorecard(
 
 /// `POST` [`OWNER_SCORECARD_MINUTES_ROUTE`]: saves the week's minutes (OPS-039, SEC-042, D-4897);
 /// saved is the page with its saved line, refused the page with the values kept, as a 400.
+/// The page is rendered on the same connection that recorded or refused the form (L-1521).
 async fn minutes(
     State(reports): State<Reports>,
     Extension(site): Extension<OwnerSite>,
@@ -268,8 +286,7 @@ async fn minutes(
         Err(OwnerToolError::Refused) => (MinutesNotice::Refused(form), StatusCode::BAD_REQUEST),
         Err(_) => return failed("owner minutes"),
     };
-    drop(db);
-    scorecard_answer(&reports, &jar, Some(&notice), status).await
+    scorecard_on(&mut db, &reports, &jar, Some(&notice), status).await
 }
 
 /// `GET` [`OWNER_INTAKE_REPORT_ROUTE`]: the month's intake report against the golden-set target
