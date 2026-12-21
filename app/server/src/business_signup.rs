@@ -1502,8 +1502,9 @@ async fn checked_form(
 }
 
 impl<'a> Posted<'a> {
-    /// A11Y-012, CON-019, D-4052: keep email, phone, categories, pest attestation and E-SIGN
-    /// box from this post alone on the form again, never from anything stored.
+    /// A11Y-012, CON-019, D-4052: keep email, phone, categories, pest attestation, pest license
+    /// number, pest classes and E-SIGN box from this post alone on the form again, never from
+    /// anything stored.
     fn keep<'b>(&self, entered: &mut Entered<'b>, categories: &'b [&'b str])
     where
         'a: 'b,
@@ -1512,6 +1513,10 @@ impl<'a> Posted<'a> {
         entered.text_phone = self.get("text_phone");
         entered.categories = categories;
         entered.pest_license = self.get("pest_license") == "yes";
+        entered.pest_number = self.get("pest_number");
+        let pest_classes = self.all("pest_category");
+        entered.pest_wood_destroying = pest_classes.contains(&"wood_destroying");
+        entered.pest_weed_control = pest_classes.contains(&"weed_control");
         entered.consent = self.get("consent") == "yes";
     }
 }
