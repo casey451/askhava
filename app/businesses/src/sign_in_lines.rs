@@ -65,6 +65,11 @@ pub async fn sign_in_lines(
     .fetch_all(&mut *conn)
     .await
     .map_err(|_| BusinessesError::Database)?;
+    let texting_lines = if crate::api::business_not_left(&mut *conn, row.business_id).await? {
+        texting_lines
+    } else {
+        Vec::new()
+    };
     Ok(Some(SignInLines {
         business: row.business_id,
         mailbox: row.mailbox_id,

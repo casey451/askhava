@@ -131,3 +131,34 @@ async fn a_tick_by_a_removed_member_does_not_count(pool: PgPool) {
     assert!(listed(&mut db, owner).await.is_empty(), "the tick is void");
     assert_eq!(sign_in_lines(&mut db, cards.member).await, Ok(None));
 }
+
+/// L-1400 (CON-019, SEC-004): a removed business's line is not a sign-in texting destination,
+/// even when the member and their ticked consent row remain; the mailbox is still returned.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l1400_a_removed_business_gets_no_texting_line(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (_, cards) = team(&mut db, 0x77a0).await;
+    let line = ticked_line(&mut db, cards, cards, "928-555-0165").await;
+    assert_eq!(
+        listed(&mut db, cards).await,
+        [line],
+        "active business control"
+    );
+    sqlx::query("UPDATE businesses.business SET status = 'removed' WHERE id = $1")
+        .bind(cards.business)
+        .execute(&mut *db)
+        .await
+        .expect("removed");
+    let after = sign_in_lines(&mut db, cards.member).await.expect("read");
+    let after = after.expect("member row remains");
+    assert_eq!(
+        after.mailbox,
+        Uuid::from_u128(0x77a1),
+        "mailbox still known"
+    );
+    assert!(
+        after.texting_lines.is_empty(),
+        "a removed business gets no sign-in text: {:?}",
+        after.texting_lines
+    );
+}
