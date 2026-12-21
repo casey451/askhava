@@ -1,15 +1,16 @@
 # Ask Hava build status
 
-Updated 2026-12-20T15:54:46Z by runner b85c762e941a (manual).
+Updated 2026-12-21T16:24:23Z by runner b1c2b89f8de6 (manual).
 
-**Idle since 15:54Z; 901 of 1004 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 15:54Z; 901 of 1005 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 901 of 1004 build tasks (owner gates not counted)
+- **Tasks done:** 901 of 1005 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:54Z (no task in progress)
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:00Z, 53 min before this update
+- **Last run:** 15:54Z, 24 h 29 min before this update
 - **Keeper:** last ran 14:50Z, next wake 15:10Z
+- **WARNING:** no runner cycle logged for over 90 minutes before this update
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
@@ -17,52 +18,40 @@ Updated 2026-12-20T15:54:46Z by runner b85c762e941a (manual).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+110 on DONE tasks); first: T511: stored context_pct 63% but it measures 68%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+118 on DONE tasks); first: T635: stored context_pct 37% but it measures 41%; regenerate
 
 ## Last 24 hours
-| Task | Title | Result | Attempt | Took | Ended | Retry reason |
-|---|---|---|---|---|---|---|
-| T1000 | server, intake and site: the AI reading called from the veri | done | 2 | 115 min | 14:46Z | Second reviewer (head 4b26d2516c01ead0b21899acb00c58c3ec0f01a6) FINDINGS: tests/integration/tests/ai_wiring_chat.rs:507  |
-| T1000 | server, intake and site: the AI reading called from the veri | QUEUED | 1 | 82 min | 12:40Z |  |
-| T1020 | runner (harness): claim, branch and finish Hermes HX tasks i | BLOCKED | 2 | 5 min | 11:15Z | PLAN GAP: tests/test_runner_hermes_intake.py:175 owned by T1019/T1021, not T1020, asserts hermes_switch(kit/runner.json) |
-| T1006 | intake: the AI turn's hand-off covers the web chat's page si | done | 3 | 2 h 15 min | 10:01Z | runner smoke red on 1f52055fb1be (bash scripts/smoke.sh, D-3530): / .................................................... |
-| T1006 | intake: the AI turn's hand-off covers the web chat's page si | QUEUED | 2 | 87 min | 07:35Z |  |
-| T1006 | intake: the AI turn's hand-off covers the web chat's page si | QUEUED | 1 | 8 min | 06:00Z |  |
-| T299 | server and intake: the AI client built once per process and  | done | 9 | 77 min | 04:33Z | PLAN GAP: kit/tasks.json:64629 (T915 cites) says app/server/src/inbound_text.rs:882, which is a blank line on the T299 b |
-| T1020 | runner (harness): claim, branch and finish Hermes HX tasks i | BLOCKED | 1 | 3 min | 02:18Z |  |
-| T1022 | runner and tests (harness): a red smoke keeps every panic an | done | 1 | 102 min | 02:09Z |  |
-| T1021 | runner (harness): Hermes intake rule 6 counts only the test  | done | 3 | 64 min | 00:01Z | PLAN GAP: outside ownership: docs/reviews/hermes-intake-design.md / Whitespace inside an attribute slips past rule 6e(i) |
-| T299 | server and intake: the AI client built once per process and  | BLOCKED | 8 | 3 h 10 min | 22:42Z |  |
+- no attempt ended in the last 24 hours
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 448 of 736 (60.9%) · partial 283 · unstarted 5
-**Tasks merged (throughput only):** 901 of 1004
+**Requirements verified:** 488 of 736 (66.3%) · partial 243 · unstarted 5
+**Tasks merged (throughput only):** 901 of 1005
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 27 | 8 | 0 | 35 |
-| ai | 11 | 17 | 1 | 29 |
-| businesses | 36 | 21 | 1 | 58 |
+| accessibility | 32 | 3 | 0 | 35 |
+| ai | 15 | 13 | 1 | 29 |
+| businesses | 37 | 20 | 1 | 58 |
 | calls | 19 | 6 | 0 | 25 |
-| consent | 25 | 10 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 18 | 26 | 0 | 44 |
+| consent | 28 | 7 | 0 | 35 |
+| fees | 23 | 29 | 0 | 52 |
+| intake | 23 | 21 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
-| licensing | 25 | 23 | 0 | 48 |
+| licensing | 24 | 24 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 28 | 17 | 0 | 45 |
-| ops-recovery | 29 | 24 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
+| messaging | 32 | 13 | 0 | 45 |
+| ops-recovery | 32 | 21 | 1 | 54 |
+| privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 27 | 29 | 0 | 56 |
+| quotes-pick | 32 | 24 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 29 | 2 | 55 |
-| terms | 34 | 1 | 0 | 35 |
-| website | 26 | 4 | 0 | 30 |
+| security | 27 | 26 | 2 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 30 | 0 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
