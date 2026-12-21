@@ -30,7 +30,7 @@ use sqlx::{Connection, PgConnection};
 use crate::models::{self, IntakeError};
 use crate::order_dispatch::ask_open_again;
 use crate::rules::{CONSENT_CALL_TEMPLATE, CONSENT_TEMPLATE, Settings, language_from_code};
-use crate::service::{OptOutJobs, TextIn, audit_action, live_jobs, sole_cancel};
+use crate::service::{OptOutJobs, TextIn, audit_action, live_jobs, pick_error, sole_cancel};
 
 /// CON-001, CON-015, CON-005, TXT-011, D-2629: after the provider's START took contact
 /// `msg.contact` off the opt-out list, queues her open request's consent text again (the
@@ -156,7 +156,7 @@ pub async fn pause_on_repeat_cancel(
     }
     withdraw_paused(&mut tx, &jobs, actor, msg.received_at)
         .await
-        .map_err(|_| IntakeError::Database)?;
+        .map_err(|err| pick_error(&err))?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(Some(OptOutJobs {
         conversation,

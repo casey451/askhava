@@ -210,6 +210,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Portals uses the current phone list and texting availability to target text consent errors. Only a rendered checkbox can receive a summary link. Businesses still owns the consent write (D-7509).
 
+- Intake (D-7544). Withdrawal errors preserve the audit category through both cancellation paths.
 - Verified fixes (D-7501 through D-7503). Businesses and quotes batch historical lookups. Server records admission time separately from business time. Portals retains unsent drafts on repeated reply presses.
 
 - Payments computes net per paid introduction in wide integer cents and narrows only the final quotient. Portals displays the optional figure without recomputing tax or deductions (D-7511).
