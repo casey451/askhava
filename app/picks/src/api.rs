@@ -131,7 +131,8 @@ pub use crate::emergency_emails::{EmergencyPick, emergency_pick_plan, emergency_
 pub use crate::final_status_end::end_for_final;
 pub use crate::flag_inputs::{lapsed_businesses, picked_jobs, wins};
 pub use crate::handlers::{
-    CONFIRM_ENDS_KIND, notice_sent, run_confirm_ends, run_confirm_ends_at, run_pick_notice,
+    CONFIRM_ENDS_KIND, emergency_confirm_ends, notice_sent, run_confirm_ends, run_confirm_ends_at,
+    run_pick_notice,
 };
 pub use crate::handlers::{HOLD_END_TEMPLATE, hold_ask, hold_pick};
 pub use crate::missed_cards_run::{
