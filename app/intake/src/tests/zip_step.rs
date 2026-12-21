@@ -294,3 +294,21 @@ async fn td_priv_13_the_property_holds_only_contact_town_and_zip(mut db: Db) {
     .await;
     assert!(bad.is_err(), "only five digits");
 }
+
+/// TD-INT-38 (INT-049, L-1944): a delayed reply received before the minute-2
+/// question still uses the request's one retry when processed after the ask.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_38_out_of_order_zip_replies_get_only_one_retry(mut db: Db) {
+    let (contact, id, _) = asked(&mut db, "my sink is leaking", Settings::default()).await;
+    let request = (contact, id);
+    let first = reply(&mut db, request, 1, "not sure").await;
+    let ZipStep::AskedAgain(again) = first else {
+        panic!("{first:?}");
+    };
+    assert_eq!(again.template, ZIP_AGAIN_TEMPLATE);
+    assert_eq!(reply(&mut db, request, 3, "99999").await, ZipStep::Waiting);
+    assert!(matches!(
+        reply(&mut db, request, 4, "86403").await,
+        ZipStep::Stored(_)
+    ));
+}
