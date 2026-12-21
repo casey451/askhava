@@ -157,3 +157,17 @@ fn idaho_overlay_has_both_time_zones() {
         assert_eq!(zones, ["America/Denver", "America/Los_Angeles"]);
     }
 }
+
+/// L-2042, QH-003: northern Indiana spans Central and Eastern. Phoenix
+/// still determines the morning opening and Eastern the evening cutoff.
+#[test]
+fn indiana_574_has_both_clocks_and_keeps_the_send_window() {
+    let table = AreaCodes::embedded().expect("table");
+    let phone = "+15745550123";
+    let zones = table.zones_for(phone).expect("Indiana");
+    assert_eq!(zones, ["America/Chicago", "America/New_York"]);
+    assert!(!sends(phone, "2026-07-15T07:59:59-07:00"));
+    assert!(sends(phone, "2026-07-15T08:00:00-07:00"));
+    assert!(sends(phone, "2026-07-15T19:59:59-04:00"));
+    assert!(!sends(phone, "2026-07-15T20:00:00-04:00"));
+}
