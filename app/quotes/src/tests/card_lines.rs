@@ -273,3 +273,64 @@ fn td_card_07_fee_free_job_types_say_no_fee() {
     expected.sort_unstable();
     assert_eq!(checked, expected);
 }
+
+/// TD-CARD-11; CARD-008, L-2957: a stop typed inside a phone number or a spelled email does not
+/// split it into pieces each too short for the gate; an ordinary question still ends a sentence.
+#[test]
+fn l2957_a_stop_inside_a_contact_never_hides_it() {
+    for text in [
+        "The sink leaks at 928! 555! 0142",
+        "The sink leaks at 928? 555? 0142",
+        "The sink leaks, nine! two! eight! five!",
+        "The sink leaks, nine. two. eight. five.",
+        "The sink leaks, pat at! example dot! com",
+    ] {
+        let gated = final_gate(text);
+        assert!(gated.starts_with("The sink leaks"), "{gated}");
+        for left in ["0142", "555", "two", "eight", "example"] {
+            assert!(!gated.contains(left), "{text:?} left {gated:?}");
+        }
+    }
+    let plain = "Is the heater broken? It stopped at 5! The pilot is out.";
+    assert_eq!(final_gate(plain), plain);
+}
+
+/// TD-CARD-11; CARD-005, CARD-008, L-2959: a quote mark or bracket before a name or a street does
+/// not hide its capital letter.
+#[test]
+fn l2959_a_quoted_name_is_still_a_name() {
+    for text in [
+        "The sink leaks. Text \"Pat\" first",
+        "The sink leaks. Call (Pat) first",
+        "The sink leaks. Mrs. \u{201c}Lee\u{201d} is home",
+        "The sink leaks. It is 1234 (Canary) corner",
+    ] {
+        let gated = final_gate(text);
+        assert!(!gated.contains("Pat") && !gated.contains("Lee"), "{gated}");
+        assert!(!gated.contains("Canary"), "{gated}");
+    }
+}
+
+/// TD-CARD-11; CARD-008, L-2968: an address written word first (a P.O. box, a Spanish street) is
+/// cut from its first word; a breaker box or a street with no number stays.
+#[test]
+fn l2968_a_word_first_address_is_cut() {
+    for text in [
+        "The sink leaks. PO Box 4521",
+        "The sink leaks. P.O. Box 4521",
+        "The sink leaks. P. O. Box #4521",
+        "The sink leaks. Calle Luna 45",
+        "The sink leaks. Calle de la Luna 45",
+        "The sink leaks. avenida juarez 1200",
+    ] {
+        let gated = final_gate(text);
+        assert_eq!(gated, "The sink leaks.", "{text:?}");
+    }
+    for plain in [
+        "Breaker box 3 is humming.",
+        "Hay un hoyo en la calle con 3 metros de largo.",
+        "The fence faces the calle side.",
+    ] {
+        assert_eq!(final_gate(plain), plain);
+    }
+}

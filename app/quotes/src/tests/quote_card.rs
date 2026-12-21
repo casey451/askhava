@@ -233,3 +233,43 @@ fn td_pick_44_after_hours_line_only_when_ticked() {
     let es = texts(&night, CardLanguage::Spanish);
     assert_eq!(es[4], "Recibe solicitudes de emergencia de noche");
 }
+
+/// TD-PICK-29; PICK-003, PICK-004, L-3020, L-3021, L-3023: a summary may not add a word that
+/// changes the offer ("or", "will"), hide marks that reorder what she reads, or drop a word that
+/// limits it ("cannot", "excluding", "only").
+#[test]
+fn l3020_a_summary_never_changes_what_the_quote_says() {
+    for (original, summary) in [
+        (
+            "Fix the faucet, replace the valve",
+            "Fix the faucet or replace the valve",
+        ),
+        (
+            "Cambiar la llave, cambiar el tubo",
+            "Cambiar la llave o cambiar el tubo",
+        ),
+        ("We can start Monday", "We will start Monday"),
+        ("We cannot start Monday", "We start Monday"),
+        (
+            "Parts included excluding the valve",
+            "Parts included the valve",
+        ),
+        ("Nothing for the haul away", "For the haul away"),
+        (
+            "Labor covered only on weekdays",
+            "Labor covered on weekdays",
+        ),
+        (
+            "Repair unless the pipe is cracked",
+            "Repair the pipe is cracked",
+        ),
+        ("Trabajo excluye las piezas", "Trabajo las piezas"),
+        ("Labor 285, parts 90", "Labor \u{202e}285\u{202c}, parts 90"),
+        ("Labor 285, parts 90", "Labor 285, par\u{200b}ts 90"),
+    ] {
+        let got = check_summary(SummarySetting::On, original, summary);
+        assert_eq!(got, None, "{original} / {summary:?}");
+    }
+    let same = "We cannot start Monday";
+    assert!(check_summary(SummarySetting::On, same, same).is_some());
+}
