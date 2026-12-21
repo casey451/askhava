@@ -55,11 +55,17 @@ pub fn global() -> Arc<DbMetrics> {
 #[derive(Debug, Default)]
 pub struct DbMetrics {
     statements: AtomicU64,
-    acquires: AtomicU64,
-    wait_sum_us: AtomicU64,
-    wait_max_us: AtomicU64,
-    buckets: [AtomicU64; BUCKETS],
+    waits: Mutex<AcquireStats>,
     pool: Mutex<Option<PgPool>>,
+}
+
+/// Copy all wait counters together so a snapshot cannot split one acquire across intervals.
+#[derive(Debug, Clone, Copy, Default)]
+struct AcquireStats {
+    acquires: u64,
+    wait_sum_us: u64,
+    wait_max_us: u64,
+    buckets: [u64; BUCKETS],
 }
 
 /// One reading of [`DbMetrics`]: numbers only (SEC-001, PRIV-016).
@@ -124,18 +130,16 @@ impl DbMetrics {
     /// Reads every counter and the registered pool (D-3292).
     #[must_use]
     pub fn snapshot(&self) -> DbSnapshot {
+        let waits = *self.waits.lock().unwrap_or_else(PoisonError::into_inner);
         let bounds = WAIT_BUCKETS_US.iter().copied().map(Some).chain([None]);
         DbSnapshot {
             statements: self.statements.load(Ordering::Relaxed),
-            acquires: self.acquires.load(Ordering::Relaxed),
-            wait_sum_us: self.wait_sum_us.load(Ordering::Relaxed),
-            wait_max_us: self.wait_max_us.load(Ordering::Relaxed),
+            acquires: waits.acquires,
+            wait_sum_us: waits.wait_sum_us,
+            wait_max_us: waits.wait_max_us,
             buckets: bounds
-                .zip(&self.buckets)
-                .map(|(le_us, count)| WaitBucket {
-                    le_us,
-                    count: count.load(Ordering::Relaxed),
-                })
+                .zip(waits.buckets)
+                .map(|(le_us, count)| WaitBucket { le_us, count })
                 .collect(),
             pool: self.pool_snapshot(),
             acquire_timeouts: "not exposed",
@@ -157,10 +161,12 @@ impl DbMetrics {
 
     fn record_acquire(&self, wait_secs: f64) {
         let wait_us = micros(wait_secs);
-        self.acquires.fetch_add(1, Ordering::Relaxed);
-        self.wait_sum_us.fetch_add(wait_us, Ordering::Relaxed);
-        self.wait_max_us.fetch_max(wait_us, Ordering::Relaxed);
-        self.buckets[bucket_of(wait_us)].fetch_add(1, Ordering::Relaxed);
+        let bucket = bucket_of(wait_us);
+        let mut waits = self.waits.lock().unwrap_or_else(PoisonError::into_inner);
+        waits.acquires = waits.acquires.wrapping_add(1);
+        waits.wait_sum_us = waits.wait_sum_us.wrapping_add(wait_us);
+        waits.wait_max_us = waits.wait_max_us.max(wait_us);
+        waits.buckets[bucket] = waits.buckets[bucket].wrapping_add(1);
     }
 }
 
@@ -213,4 +219,43 @@ impl Visit for WaitVisitor {
     }
 
     fn record_debug(&mut self, _field: &Field, _value: &dyn std::fmt::Debug) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Barrier;
+    use std::thread;
+
+    use super::DbMetrics;
+
+    /// L-2629. A snapshot must never see just part of a one-millisecond acquire.
+    #[test]
+    fn concurrent_acquire_snapshots_keep_counts_and_waits_together() {
+        let metrics = DbMetrics::new();
+        let check = || {
+            let snapshot = metrics.snapshot();
+            let count = snapshot.acquires;
+            let total: u64 = snapshot.buckets.iter().map(|bucket| bucket.count).sum();
+            assert_eq!(total, count);
+            assert_eq!(snapshot.wait_sum_us, count * 1_000);
+            assert_eq!(snapshot.wait_max_us, if count == 0 { 0 } else { 1_000 });
+            count
+        };
+        assert_eq!(check(), 0);
+        let start = Barrier::new(5);
+        let write = || {
+            start.wait();
+            for _ in 0..25_000 {
+                metrics.record_acquire(0.001);
+            }
+        };
+        thread::scope(|scope| {
+            let writers = [(); 4].map(|()| scope.spawn(write));
+            start.wait();
+            while writers.iter().any(|writer| !writer.is_finished()) {
+                check();
+            }
+        });
+        assert_eq!(check(), 100_000);
+    }
 }
