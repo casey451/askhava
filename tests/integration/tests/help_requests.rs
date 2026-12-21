@@ -818,6 +818,7 @@ async fn assert_help_state(db: &mut PgConnection, request: Uuid, closed: bool, c
 
 /// The provider waits for independent work on the worker's only slot before replying.
 struct HelpProbe {
+    first_status: u16,
     pool: PgPool,
     keys: Arc<Mutex<Vec<String>>>,
     accepted: FakeMail,
@@ -841,7 +842,7 @@ impl EmailAdapter for HelpProbe {
             keys.push(key.as_str().to_owned());
             if keys.len() == 1 {
                 return Err(AdapterError::Vendor {
-                    status: 429,
+                    status: self.first_status,
                     code: None,
                 });
             }
@@ -881,6 +882,7 @@ async fn help_releases_the_only_connection_during_delivery(pool: PgPool) {
     let keys = Arc::new(Mutex::new(Vec::new()));
     let sent = Sent::default();
     let probe = HelpProbe {
+        first_status: 429,
         pool: one.clone(),
         keys: Arc::clone(&keys),
         accepted: FakeMail {
@@ -1009,4 +1011,83 @@ async fn assert_help_history(db: &mut PgConnection, contact: Uuid) {
             .iter()
             .any(|line| line == "Last text or email queued (template): first email")
     );
+}
+
+/// L-2156: one real HELP task and a local provider that refuses the first attempt.
+async fn help_provider_result(pool: &PgPool, first_status: u16) {
+    use askhava_core::api::Ran;
+
+    let mut db = pool.acquire().await.expect("seed");
+    let who = (Uuid::from_u128(0x1b1), Uuid::from_u128(0xb1));
+    business_help(&mut db, who, &words(SENTINEL), az(2, 10))
+        .await
+        .expect("help");
+    let task = Claimed {
+        id: 1,
+        kind: HELP_NOTICE_KIND.to_owned(),
+        payload: notices(&mut db).await.pop().expect("notification"),
+        attempts: 1,
+    };
+    drop(db);
+    let keys = Arc::new(Mutex::new(Vec::new()));
+    let probe = HelpProbe {
+        first_status,
+        pool: pool.clone(),
+        keys: Arc::clone(&keys),
+        accepted: FakeMail {
+            sent: Sent::default(),
+        },
+    };
+    let mail = HelpSender::new(
+        (
+            SecretString::from("fake-id-secret-for-tests-only-0123456789"),
+            probe,
+        ),
+        ("PO Box 100, Faketown, AZ 00000", MailboxKind::PoBox),
+        DailyLimit::new(1000, 80).expect("limit"),
+        SecretString::from("alerts@example.test"),
+    )
+    .expect("sender");
+    let run = |now| run_help_notice(pool, Some(&mail), &task, now);
+    let first = run(az(2, 10)).await;
+    let replay = run(az(2, 15)).await;
+    assert_eq!(replay, Ok(Ran::Done));
+    if first_status == 500 {
+        assert!(first.is_err());
+        assert_eq!(keys.lock().expect("calls").len(), 2);
+        assert_help_delivery(pool, "sent", 0).await;
+    } else {
+        assert_eq!(first, Ok(Ran::Done));
+        assert_eq!(keys.lock().expect("calls").len(), 1);
+        assert_help_delivery(pool, "dropped", 1).await;
+    }
+}
+
+async fn assert_help_delivery(pool: &PgPool, status: &str, alerts: i64) {
+    use askhava_messaging::api::{HELP_EMAIL_TEMPLATE, REFUSED_ALERT};
+    let rows: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT e.status, (SELECT count(*) FROM ops.alert a WHERE a.kind = $1 AND a.subject_id = e.id)
+         FROM messaging.email_outbox e WHERE e.template_id = $2",
+    )
+    .bind(REFUSED_ALERT)
+    .bind(HELP_EMAIL_TEMPLATE)
+    .fetch_all(pool)
+    .await
+    .expect("HELP delivery and refusal alerts");
+    assert_eq!(rows, [(status.to_owned(), alerts)]);
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn help_provider_400_ends_the_task_even_on_replay(pool: PgPool) {
+    help_provider_result(&pool, 400).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn help_provider_422_ends_the_task_even_on_replay(pool: PgPool) {
+    help_provider_result(&pool, 422).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn help_provider_500_still_retries(pool: PgPool) {
+    help_provider_result(&pool, 500).await;
 }
