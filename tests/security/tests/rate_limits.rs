@@ -360,3 +360,22 @@ async fn td_sec_02_an_alert_that_cannot_be_written_is_an_error_not_a_silent_refu
     );
     assert_eq!(ALERT_TRIES, 3, "a passing database fault gets more tries");
 }
+
+/// L-0383 (PICK-055, SEC-014): a non-positive configured Verify threshold clamps to one send a
+/// day, so it never refuses every valid code send.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0383_non_positive_verify_threshold_keeps_a_send(pool: PgPool) {
+    for threshold in [0, -9] {
+        let limit = verify_all(threshold);
+        assert_eq!(limit.scope, "portals.verify_daily_cap");
+        assert_eq!(limit.max, 1, "a non-positive threshold allows one send");
+    }
+    let first = admit_code_send(&pool, (ip(70), Some(id(300))), (at(3 * 86_400), 0)).await;
+    assert_eq!(first.expect("counted"), Admission::Admitted);
+    let second = admit_code_send(&pool, (ip(71), Some(id(301))), (at(3 * 86_400), 0)).await;
+    assert_eq!(
+        second.expect("counted"),
+        Admission::Refused(verify_all(1)),
+        "the clamped cap still stops the next send"
+    );
+}

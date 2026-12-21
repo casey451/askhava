@@ -56,10 +56,10 @@ pub const QUOTES_PER_BUSINESS: Limit = Limit::hourly("portals.quotes_per_busines
 pub const QUOTES_PER_IP: Limit = Limit::hourly("portals.quotes_per_ip", 60);
 
 /// The portal Verify sends for everyone per Arizona day; past `threshold` sends stop and a High
-/// alert is raised (PICK-055: the same configured threshold as the page pick's).
+/// alert is raised (PICK-055); a threshold below one counts as one so valid sends are not all refused.
 #[must_use]
 pub const fn verify_all(threshold: i32) -> Limit {
-    Limit::daily("portals.verify_daily_cap", threshold)
+    Limit::daily("portals.verify_daily_cap", at_least_one(threshold))
 }
 
 fn with_business(
@@ -291,6 +291,11 @@ pub async fn admit_quote(
     let mut checks = vec![(QUOTES_PER_BUSINESS, Key::Record(business))];
     checks.extend(ip.map(|ip| (QUOTES_PER_IP, Key::Ip(ip))));
     admit(pool, &checks, now).await
+}
+
+/// L-0383: a configured Verify threshold below one is one, never zero or negative.
+const fn at_least_one(threshold: i32) -> i32 {
+    if threshold < 1 { 1 } else { threshold }
 }
 
 #[cfg(test)]
