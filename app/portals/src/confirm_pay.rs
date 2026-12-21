@@ -73,8 +73,8 @@ use askhava_jobs::api::job_number;
 use askhava_messaging::api::{NoticeKind, notice_log, record_first_open};
 use askhava_ops::api::Actor;
 use askhava_payments::api::{
-    AUTHORIZATION_TEXT, AttemptStatus, ChargeError, ChargeOutcome, ConfirmError, Fee, FeeJob,
-    FeeMode, FeeQuote, FreeWinError, IntentStripe, PeriodJob, PickNow, PickedFee, Press,
+    AUTHORIZATION_TEXT, AttemptStatus, BusinessId, ChargeError, ChargeOutcome, ConfirmError, Fee,
+    FeeJob, FeeMode, FeeQuote, FreeWinError, IntentStripe, PeriodJob, PickNow, PickedFee, Press,
     RecurringCap, ReleaseSink, SavedCard, Service, SetupIntentRequest, StoredPickFee, StripeRefund,
     StripeWebhook, Tier, VisitTier, Waiver, accept_authorization, confirm_and_pay,
     end_intent_unless_charging, ensure_customer, fee_at_pick, fee_terms_in_force,
@@ -111,6 +111,7 @@ use crate::confirm_waiver::{
     ConfirmFee, ConfirmWaiverError, ConfirmedPick, decide_at_confirm, release_no_fee,
 };
 use crate::limits::{admit_code_send, admit_code_try};
+use crate::models::lock_first_card;
 use crate::pick_flow::VERIFY_DAILY_THRESHOLD;
 use crate::security::RequestSite as Site;
 use crate::security::{
@@ -2172,7 +2173,7 @@ async fn reconcile_ended_press(pool: &PgPool, pick: Uuid, at: Timestamp) -> Resu
 enum SavePlan {
     /// The box was not ticked.
     Not,
-    /// No saved card yet: `payments::api::save_card`.
+    /// No saved card yet: [`save_first_card`].
     New,
     /// A saved card exists and a step-up passed in the last 5 minutes: `change_saved_card`.
     Change,
@@ -2292,9 +2293,7 @@ async fn store_reported<S, R>(
     let keyed = !plan.stores() || card_key(&mut db, secret, mine, read.fingerprint.as_ref()).await;
     let stored = keyed
         && match plan {
-            SavePlan::New => save_card(&mut db, mine.fee.business, &card, now)
-                .await
-                .is_ok(),
+            SavePlan::New => save_first_card(&mut db, &mine.who, &card, now).await,
             SavePlan::Change => change_saved_card(&mut db, &mine.who, &card, now)
                 .await
                 .is_ok(),
@@ -2304,6 +2303,32 @@ async fn store_reported<S, R>(
         tracing::warn!("saved card: not stored");
     }
     stored
+}
+
+/// SEC-038, FEE-014, L-0253: stores `card` as the business's first saved card. The plan was made
+/// before the Stripe call, so the saved cards are read again under the business's first-card lock:
+/// once another press has saved one, this is a change of a saved card and needs its fresh code.
+async fn save_first_card(
+    db: &mut PgConnection,
+    who: &BusinessPrincipal,
+    card: &SavedCard,
+    now: Timestamp,
+) -> bool {
+    let business = who.business();
+    let Ok(mut tx) = sqlx::Connection::begin(&mut *db).await else {
+        return false;
+    };
+    if lock_first_card(&mut tx, business).await.is_err() {
+        return false;
+    }
+    let Ok(cards) = saved_cards(&mut tx, business).await else {
+        return false;
+    };
+    if cards.is_empty() {
+        let saved = save_card(&mut tx, BusinessId(business), card, now).await;
+        return saved.is_ok() && tx.commit().await.is_ok();
+    }
+    tx.rollback().await.is_ok() && change_saved_card(db, who, card, now).await.is_ok()
 }
 
 /// T541 (FEE-014, SEC-038): `reply` with what became of a ticked save box: saved, not saved, or
