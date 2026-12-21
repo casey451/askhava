@@ -253,3 +253,47 @@ async fn td_web_12_the_served_switch_shows_why_and_needs_a_fresh_same_site_post(
         "a cross-site off changes nothing"
     );
 }
+
+/// L-2073: a NUL in any provider field refuses the entire filing before
+/// an otherwise valid negative answer can turn off the business line.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn nul_in_each_filing_field_leaves_the_active_answer_unchanged(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (owner, now) = (Uuid::from_u128(0x527), Timestamp::now());
+    let yes = answer(true, "FAKE-T527-CAMPAIGN");
+    file_business_eligibility(&mut db, owner, &yes, now)
+        .await
+        .expect("filed");
+    let enabled = switch_on(&mut db, Audience::Business, (owner, now)).await;
+    assert_eq!(enabled, Ok(true));
+    let audits = "SELECT count(*) FROM ops.audit_log";
+    let before = count(&pool, audits).await;
+    let no = answer(false, "");
+    for bad in [
+        BusinessEligibility {
+            reference: "case\0number".to_owned(),
+            ..no.clone()
+        },
+        BusinessEligibility {
+            answer: "not\0allowed".to_owned(),
+            ..no.clone()
+        },
+        BusinessEligibility {
+            campaign_reference: "campaign\0number".to_owned(),
+            ..no.clone()
+        },
+    ] {
+        let result = file_business_eligibility(&mut db, owner, &bad, now).await;
+        assert_eq!(result, Err(ModeStateError::BadFiling));
+        assert_eq!(count(&pool, audits).await, before);
+        assert_eq!(
+            count(&pool, "SELECT count(*) FROM messaging.business_eligibility").await,
+            1
+        );
+        assert_eq!(lines(&mut db).await, (true, true));
+    }
+    file_business_eligibility(&mut db, owner, &no, now)
+        .await
+        .expect("blank campaign is allowed");
+    assert_eq!(lines(&mut db).await, (true, false));
+}
