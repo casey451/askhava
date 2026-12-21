@@ -427,3 +427,60 @@ async fn p04_four_totp_step_up(pool: PgPool) {
 }
 // BLOCKED: a deterministic two-request saturation barrier at the first internal acquisition
 // is not exposed by owner_passkey_sign_in or owner step_up. Do not use a sleep race.
+
+/// L-0163: an IP or account limiter refusal answers from the cached passkey flag with no
+/// database read behind the admission. Holding a lock on `portals.owner_factor` blocks
+/// `passkey_registered` without blocking the rate-limit tables, so the refusal must still
+/// answer promptly and match the wrong-password page byte for byte.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l0163_limiter_refusal_does_not_read_the_database(pool: PgPool) {
+    let bounded = small(&pool, 2).await;
+    let w = world(&bounded).await;
+    register_passkey(&w).await;
+    let jar = visitor(&w).await;
+    let wrong = "&password=wrong-password&code=000000";
+    let control = send(&w, ("POST", SIGN_IN), &jar, wrong, v4(1)).await;
+    assert_eq!(control.status, 401);
+    assert!(
+        control.text.contains("Use a passkey"),
+        "the control shows the registered passkey"
+    );
+    let limited = v4(2);
+    for _ in 0..5 {
+        let reply = send(&w, ("POST", SIGN_IN), &jar, wrong, limited).await;
+        assert_eq!(reply.status, 401);
+    }
+    for n in 0..14u8 {
+        let reply = send(&w, ("POST", SIGN_IN), &jar, wrong, v4(3 + n / 4)).await;
+        assert_eq!(reply.status, 401);
+    }
+    let mut held = bounded.acquire().await.expect("held connection");
+    sqlx::query("BEGIN")
+        .execute(&mut *held)
+        .await
+        .expect("begin");
+    sqlx::query("LOCK TABLE portals.owner_factor IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *held)
+        .await
+        .expect("lock owner_factor");
+    let ip_refusal = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        send(&w, ("POST", SIGN_IN), &jar, wrong, limited),
+    )
+    .await
+    .expect("IP refusal answers without reading owner_factor");
+    assert_eq!(ip_refusal.status, 401);
+    assert_eq!(ip_refusal.text, control.text);
+    let account_refusal = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        send(&w, ("POST", SIGN_IN), &jar, wrong, v4(9)),
+    )
+    .await
+    .expect("account refusal answers without reading owner_factor");
+    assert_eq!(account_refusal.status, 401);
+    assert_eq!(account_refusal.text, control.text);
+    sqlx::query("ROLLBACK")
+        .execute(&mut *held)
+        .await
+        .expect("rollback");
+}
