@@ -397,6 +397,13 @@ async fn email_update(
     now: Timestamp,
 ) -> Result<JobTextStep, IntakeError> {
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    // Keep the checked version stable through email and link commit.
+    // For PICK-045, due takes the pick lock before the job lock.
+    if text.template != "page_pick_done" {
+        lock_for_quote_change(&mut tx, text.job)
+            .await
+            .map_err(|_| IntakeError::Job)?;
+    }
     if !due(&mut tx, text).await? {
         return Ok(JobTextStep::Skipped(JobTextSkip::MovedOn));
     }

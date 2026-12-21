@@ -594,3 +594,56 @@ async fn bounced_first_quote_rechecks_status_after_the_vault_read(pool: PgPool) 
     assert!(texts(&mut db, contact, "first_quote").await.is_empty());
     assert!(retries(&mut db, job).await.is_empty());
 }
+
+/// Wait for this specific sender to block on the transaction moving its job.
+async fn sender_blocked(closer: &mut PgConnection, sender: i32) {
+    loop {
+        let waiting: bool =
+            sqlx::query_scalar("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))")
+                .bind(sender)
+                .fetch_one(&mut *closer)
+                .await
+                .expect("observe job lock");
+        if waiting {
+            return;
+        }
+        tokio::task::yield_now().await;
+    }
+}
+
+/// L-1726: the email-only worker sees the old version until the pending
+/// closure commits. It must wait and suppress both the email and its link.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn first_quote_email_waits_for_a_concurrent_job_move(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("sender");
+    let (contact, _, job) = homeowner(&mut db, 13, UpdateChannel::Email).await;
+    let sender = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("sender pid");
+    let mut closer = pool.begin().await.expect("close transaction");
+    let close = (JobStatus::QuotesReady, JobStatus::Closed);
+    let moved = move_to(&mut closer, job, close, at(1), Actor::System).await;
+    assert!(moved.expect("close").applied().is_some());
+
+    let step = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let worker = first(&mut db, (contact, job), at(2));
+        tokio::pin!(worker);
+        tokio::select! {
+            early = &mut worker => panic!("sender finished before the move committed: {early:?}"),
+            () = sender_blocked(&mut closer, sender) => {}
+        }
+        closer.commit().await.expect("commit close");
+        worker.await
+    })
+    .await
+    .expect("sender observed the move");
+    assert_eq!(step, JobTextStep::Skipped(JobTextSkip::MovedOn));
+    assert!(emails(&mut db, contact, "first_quote").await.is_empty());
+    let tokens: i64 = sqlx::query_scalar("SELECT count(*) FROM jobs.quote_token WHERE job_id = $1")
+        .bind(job)
+        .fetch_one(&mut *db)
+        .await
+        .expect("tokens");
+    assert_eq!(tokens, 0);
+}
