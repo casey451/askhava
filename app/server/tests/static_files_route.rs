@@ -45,6 +45,14 @@ async fn get(app: &Router, path: &str) -> Response {
     app.clone().oneshot(request).await.expect("infallible")
 }
 
+async fn get_if_none_match(app: &Router, path: &str, etag: &str) -> Response {
+    let request = Request::get(path)
+        .header("if-none-match", etag)
+        .body(Body::empty())
+        .expect("request");
+    app.clone().oneshot(request).await.expect("infallible")
+}
+
 fn header<'a>(response: &'a Response, name: &str) -> &'a str {
     response
         .headers()
@@ -136,6 +144,39 @@ async fn td_sec_62_the_stylesheet_route_stays_and_only_hashed_names_cache_long()
     assert!(!content_hashed("/static/portals/quote_page.js"));
     assert!(!content_hashed("/static/portals/.0123abcd.js"));
     assert!(!content_hashed("/static/portals/quote_page.notahash.js"));
+}
+
+/// L-1563: a conditional GET of a found content-hashed file answers 304 and keeps the year's
+/// immutable cache. Unhashed and missing files stay `no-cache` on the same revalidation.
+#[tokio::test]
+async fn l_1563_hashed_asset_revalidation_keeps_immutable_cache() {
+    let app = app(fake_folder("revalidate"));
+    let hashed = get(&app, "/static/portals/app.0123abcd.js").await;
+    assert_eq!(hashed.status(), StatusCode::OK);
+    assert_eq!(
+        header(&hashed, "cache-control"),
+        "public, max-age=31536000, immutable"
+    );
+    let etag = header(&hashed, "etag").to_owned();
+    assert!(!etag.is_empty(), "hashed file must send an ETag");
+    let hashed_304 = get_if_none_match(&app, "/static/portals/app.0123abcd.js", &etag).await;
+    assert_eq!(hashed_304.status(), StatusCode::NOT_MODIFIED);
+    assert_eq!(
+        header(&hashed_304, "cache-control"),
+        "public, max-age=31536000, immutable"
+    );
+
+    let plain = get(&app, "/static/portals/quote_page.js").await;
+    assert_eq!(plain.status(), StatusCode::OK);
+    let plain_etag = header(&plain, "etag").to_owned();
+    assert!(!plain_etag.is_empty(), "unhashed file must send an ETag");
+    let plain_304 = get_if_none_match(&app, "/static/portals/quote_page.js", &plain_etag).await;
+    assert_eq!(plain_304.status(), StatusCode::NOT_MODIFIED);
+    assert_eq!(header(&plain_304, "cache-control"), "no-cache");
+
+    let missing = get(&app, "/static/portals/gone.0123abcd.js").await;
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    assert_eq!(header(&missing, "cache-control"), "no-cache");
 }
 
 /// Fake allow-lists and accounts, so test and live start (SEC-036).
