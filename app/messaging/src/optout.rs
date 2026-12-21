@@ -237,7 +237,7 @@ async fn apply_inbound(
             by_provider,
         } => {
             let how = detected.map_or_else(|| "provider".to_owned(), rules::Detected::label);
-            let (event, added) = record(
+            let (event, added) = record_locked(
                 &mut tx,
                 &digests,
                 (RevokeChannel::Text, &how, Some(msg.inbox_id)),
@@ -517,7 +517,7 @@ pub async fn suppress(
 
 /// [`suppress`] for a number known only by its blind-index `digests` (one per key version, as
 /// `privacy::api::phone_digests` gives them), inside the caller's transaction `tx`: no vault and
-/// no plaintext read. `record` takes the number's opt-out lock first (D-4418); returns whether the
+/// no plaintext read. Locks the number before checking all key versions (D-4418) and returns whether the
 /// number was newly listed (CON-035, CON-022, D-4473). The web chat's entry (`web_chat`).
 ///
 /// # Errors
@@ -565,24 +565,24 @@ async fn listed_event(
     if digests.is_empty() {
         return Err(OutboxError::BadPhone);
     }
+    lock_number(tx, digests).await?;
     let listed = models::listing(&mut *tx, digests).await?.is_some();
-    let (event, added) = record(tx, digests, (channel, how, None), now).await?;
+    let (event, added) = record_locked(tx, digests, (channel, how, None), now).await?;
     Ok((event, added && !listed))
 }
 
 /// Logs an opt-out by `channel`, detected as `how`, with the inbound text `inbox` that carried it
 /// (texts only, CON-036, D-1853), and lists the number from `now` (a listed number keeps its
 /// earlier time, the repeat being logged only); returns the event's ID and whether it added a
-/// suppression row. The insert waits on a concurrent opt-out's uncommitted rows, so of two at once
-/// only the first adds any: that, not an earlier read, decides "newly listed" (CON-009, CON-022,
-/// CON-035, D-870); it first takes the number's opt-out lock, held to the commit (D-4418).
-async fn record(
+/// suppression row. The caller must hold the number's lock through commit (D-4418). A new
+/// row for a rotated key can belong to an existing listing, so callers reporting a new listing
+/// also check all versions under that lock before inserting (CON-009, CON-022, CON-035, D-870).
+async fn record_locked(
     db: &mut PgConnection,
     digests: &[(u16, [u8; 32])],
     (channel, how, inbox): (RevokeChannel, &str, Option<Uuid>),
     now: Timestamp,
 ) -> Result<(Uuid, bool), OutboxError> {
-    lock_number(db, digests).await?;
     let event = OptOutEvent {
         action: "opt_out",
         channel: channel.as_str(),
@@ -676,7 +676,8 @@ async fn block_and_list(
     now: Timestamp,
 ) -> Result<(), OutboxError> {
     let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
-    record(
+    lock_number(&mut tx, digests).await?;
+    record_locked(
         &mut tx,
         digests,
         (RevokeChannel::Carrier, CARRIER_REFUSAL, None),
@@ -769,7 +770,7 @@ impl std::fmt::Debug for ListingKey {
 
 /// The [`ListingKey`] of a contact whose homeowner-phone digests, as `privacy.contact_index` holds
 /// them, are `indexed`: `Some` only when it holds one digest under every version
-/// `vault.index_versions()` lists, the key then being exactly those, the set `record` computes
+/// `vault.index_versions()` lists, the key then being exactly those, the set `digests` computes
 /// from the number; `None` when a configured version's digest is missing (a rotation not yet run
 /// for it) or two differ under one version, and the sweep keeps the phone that run. Pure: no
 /// database, no vault plaintext read (CON-022, CON-035, PRIV-024, D-4280, D-4418).
@@ -795,7 +796,7 @@ pub fn listing_key(vault: &Vault, indexed: &[(u16, [u8; 32])]) -> Option<Listing
 /// Call it inside a READ COMMITTED transaction, as that transaction's first statement, holding no
 /// other lock, and make no outside call in that transaction: the read's snapshot is then taken
 /// after the lock is granted and sees every opt-out committed before it. Not closed (D-4418): an
-/// opt-out whose number was resolved before this transaction and whose `record` waits on this lock
+/// opt-out whose number was resolved before this transaction and whose writer waits on this lock
 /// commits after the clear, listed by digest and refused every text, with no vault phone behind it.
 ///
 /// # Errors
