@@ -87,6 +87,8 @@
 //! A ZIP reply, a trade answer, a "Which fits best?" reply, ALSO or SPLIT is never kept as words
 //! (INT-049). No words or ZIP are logged.
 
+use std::collections::BTreeMap;
+
 use askhava_catalog::api::category;
 use askhava_core::api::{Claimed, HandlerError, NewTask, arizona, enqueue as enqueue_task};
 use askhava_jobs::api::{JobStatus, create, current, job_number};
@@ -2435,26 +2437,42 @@ async fn scoped_rows(
 }
 
 /// Only known keyword, licensed-only or catalog labels can enter the matching set.
+/// Catalog fallback labels are read once per trade in this decode (L-1786, D-4618).
 async fn decode_pairs(tx: &mut PgConnection, rows: Vec<Pair>) -> Result<Vec<Pair>, IntakeError> {
     let mut pairs = Vec::new();
+    let mut catalog_by_trade = BTreeMap::new();
     for (trade, choice) in rows {
-        let known = stored_job_types_of(&trade);
-        let label = if let Some(label) = known.into_iter().find(|l| label_code(l) == choice) {
-            Some(label.to_owned())
-        } else {
-            catalog_labels(tx, &trade)
-                .await?
-                .into_iter()
-                .find(|l| label_code(l) == choice)
+        let Some(label) = decoded_label(tx, &mut catalog_by_trade, &trade, &choice).await? else {
+            continue;
         };
-        if let Some(label) = label {
-            let pair = (trade, label);
-            if !pairs.contains(&pair) {
-                pairs.push(pair);
-            }
+        let pair = (trade, label);
+        if !pairs.contains(&pair) {
+            pairs.push(pair);
         }
     }
     Ok(pairs)
+}
+
+/// Compiled-in labels first, then this decode's cached catalog labels for `trade`.
+async fn decoded_label(
+    tx: &mut PgConnection,
+    catalog_by_trade: &mut BTreeMap<String, Vec<String>>,
+    trade: &str,
+    choice: &str,
+) -> Result<Option<String>, IntakeError> {
+    let known = stored_job_types_of(trade);
+    if let Some(label) = known.into_iter().find(|l| label_code(l) == choice) {
+        return Ok(Some(label.to_owned()));
+    }
+    if !catalog_by_trade.contains_key(trade) {
+        catalog_by_trade.insert(trade.to_owned(), catalog_labels(tx, trade).await?);
+    }
+    Ok(catalog_by_trade
+        .get(trade)
+        .into_iter()
+        .flatten()
+        .find(|label| label_code(label) == choice)
+        .cloned())
 }
 
 /// A scope's generation is allocated under the existing request turn lock. Pair rows and its
@@ -2709,6 +2727,8 @@ async fn tell_routed<S: Seam>(
 
 /// D-4618: only actual catalog job types, never refused labels.
 async fn catalog_labels(tx: &mut PgConnection, trade: &str) -> Result<Vec<String>, IntakeError> {
+    #[cfg(test)]
+    tests::CATALOG_LABEL_READS.with(|n| n.set(n.get() + 1));
     let stored = category(tx, trade)
         .await
         .map_err(|_| IntakeError::Database)?
@@ -3542,7 +3562,72 @@ mod tests {
     use sqlx::types::Uuid;
 
     use super::hold_911;
-    use super::{replace_pairs, stored_pairs};
+    use super::{decode_pairs, replace_pairs, stored_pairs};
+
+    thread_local! {
+        /// Catalog label reads made by [`super::catalog_labels`] on this test thread (L-1786).
+        pub(super) static CATALOG_LABEL_READS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
+
+    fn pair_rows(rows: &[(&str, &str)]) -> Vec<(String, String)> {
+        rows.iter()
+            .map(|(trade, choice)| ((*trade).to_owned(), (*choice).to_owned()))
+            .collect()
+    }
+
+    async fn decoded(db: &mut Db, rows: &[(&str, &str)]) -> (Vec<(String, String)>, u32) {
+        CATALOG_LABEL_READS.with(|n| n.set(0));
+        let got = decode_pairs(db, pair_rows(rows)).await.expect("decode");
+        (got, CATALOG_LABEL_READS.with(std::cell::Cell::get))
+    }
+
+    /// L-1786, D-4618: catalog-only fallback labels decode in stored order, licensed-only labels
+    /// stay, and each distinct fallback trade reads the catalog once.
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn decode_pairs_reads_catalog_labels_once_per_fallback_trade(mut db: Db) {
+        askhava_catalog::api::load_embedded(&mut db)
+            .await
+            .expect("catalog");
+        let compiled_in = [
+            ("handyman", "door_repair"),
+            ("pool_repair", "gas_pool_heater"),
+        ];
+        let (compiled, reads) = decoded(&mut db, &compiled_in).await;
+        assert_eq!(
+            compiled,
+            pair_rows(&[
+                ("handyman", "door repair"),
+                ("pool_repair", "gas pool heater")
+            ])
+        );
+        assert_eq!(reads, 0);
+
+        let fallback = [
+            ("pool_repair", "pump_repair"),
+            ("pool_repair", "filter_repair"),
+            ("pool_repair", "pool_leak"),
+            ("pool_repair", "equipment_replacement"),
+            ("pool_repair", "gas_pool_heater"),
+            ("pool_repair", "pump_repair"),
+            ("pool_repair", "not_a_catalog_label"),
+            ("pool_cleaning", "weekly_pool_service"),
+            ("pool_cleaning", "chemical_balancing"),
+            ("handyman", "door_repair"),
+        ];
+        let (pool, reads) = decoded(&mut db, &fallback).await;
+        let expect = [
+            ("pool_repair", "pump repair"),
+            ("pool_repair", "filter repair"),
+            ("pool_repair", "pool leak"),
+            ("pool_repair", "equipment replacement"),
+            ("pool_repair", "gas pool heater"),
+            ("pool_cleaning", "weekly pool service"),
+            ("pool_cleaning", "chemical balancing"),
+            ("handyman", "door repair"),
+        ];
+        assert_eq!(pool, pair_rows(&expect));
+        assert_eq!(reads, 2);
+    }
 
     /// Same-clock replacements do not resurrect another job's old or boundary candidates.
     #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
