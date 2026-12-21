@@ -152,6 +152,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 - The messaging email drain checks for complete delivery markers within each field when it leases a row (L-2203, D-7517).
 - Provider calls (D-7480). Sign-in mail returns the pool connection after admission and reacquires it for recording the outcome. Departure commits one opaque recovery task per removed card. The server registers its handler with the same detach configuration. The payment form serializes submissions through bank approval and the final status refresh.
 
+- Payments constructs the nightly reconciliation task for both worker startup and recurring runs. The next 10 UTC determines its due time and daily key (L-0167, D-7521).
 - Verified fixes (D-7481). Payments reserves automatic evidence submissions and stores progress for open charge retries. Consent cleanup isolates failures by contact. The weekly check uses its scheduled week. Core records outstanding task deaths by day and kind. The worker restores alert checks independently of email delivery.
 - Voice call plans require a callback with a host before Twilio form construction (L-2560, D-7520).
 - Verified fixes (D-7482). Webhook monitoring bounds outstanding writes. Read checks recover missing hours. License sweeps schedule their next day before processing and isolate individual failures. Alert email returns its connection before delivery. Core tracks task-specific alerts so the hourly check can recover missed notifications.
