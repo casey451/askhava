@@ -819,30 +819,51 @@ const NEGATED: &[&str] = &[
     "no es emergencia",
     "no es una emergencia",
 ];
+/// Complete weekday and month names, plus the abbreviations people type (INT-030, D-292, D-982).
+/// Whole-word match only: "maybe" is not May (L-1663).
 const DAY_NAMES: &[&str] = &[
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
     "mon",
     "tue",
+    "tues",
     "wed",
+    "weds",
     "thu",
+    "thur",
+    "thurs",
     "fri",
     "sat",
     "sun",
-    "tomorrow",
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
     "jan",
     "feb",
     "mar",
     "apr",
-    "may",
     "jun",
     "jul",
     "aug",
     "sep",
+    "sept",
     "oct",
     "nov",
     "dec",
-    "next",
-    "end",
-    "manana",
     "lunes",
     "martes",
     "miercoles",
@@ -850,7 +871,17 @@ const DAY_NAMES: &[&str] = &[
     "viernes",
     "sabado",
     "domingo",
+    "febrero",
+    "marzo",
+    "mayo",
+    "junio",
+    "julio",
+    "septiembre",
+    "octubre",
+    "noviembre",
 ];
+/// Relative dates named after "by", "para" or "antes" (INT-030, D-982).
+const RELATIVE_DAYS: &[&str] = &["tomorrow", "next", "end", "manana"];
 
 /// The reply folded with its negated answers removed, and its first word (an option number counts
 /// only as the first word, so "by 12/1" is not answer 1).
@@ -865,12 +896,14 @@ fn answer_text(words: &str) -> (Folded, String) {
 }
 
 /// Whether a reply names a day to be done by: "by" then a number, day or month (D-292, D-982).
+/// Named days match complete names or explicit abbreviations; relative dates are separate (L-1663).
 fn names_a_day(text: &Folded) -> bool {
     let all: Vec<&str> = text.words().collect();
     all.windows(2).any(|pair| {
         matches!(pair[0], "by" | "para" | "antes")
             && (pair[1].starts_with(|c: char| c.is_ascii_digit())
-                || DAY_NAMES.iter().any(|d| pair[1].starts_with(d)))
+                || DAY_NAMES.contains(&pair[1])
+                || RELATIVE_DAYS.contains(&pair[1]))
     })
 }
 
