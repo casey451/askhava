@@ -570,3 +570,70 @@ async fn td_sec_46_password_tries_past_the_limit_are_refused_first(pool: PgPool)
         elsewhere.text
     );
 }
+
+/// The assembled owner routes over `pool` with a relying-party domain webauthn-rs refuses
+/// (`127.0.0.1`, L-0157), bootstrapping the owner as [`world`] does.
+async fn degraded_world(pool: &PgPool) -> World {
+    let mut db = pool.acquire().await.expect("db");
+    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
+    let base32 = enrolment.expect("bootstrap").totp_secret;
+    let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
+    let app = askhava_server::owner_signin::routes_for_domain(pool.clone(), "127.0.0.1");
+    let events = Events::default();
+    let guard = tracing::subscriber::set_default(events.clone());
+    World {
+        app,
+        pool: pool.clone(),
+        secret: secret.as_bytes().to_vec(),
+        events,
+        _guard: guard,
+    }
+}
+
+/// L-0157 (SEC-034, SEC-043, SEC-048): a relying-party domain webauthn-rs refuses still serves
+/// sign-out, sign-out everywhere, step-up and password sign-in; passkey challenge and answer 503.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l0157_a_bad_relying_party_domain_keeps_sign_out_and_password(pool: PgPool) {
+    let w = degraded_world(&pool).await;
+    let start = Timestamp::now() - SignedDuration::from_mins(5);
+    let laptop = owner_at(&w, start).await;
+    let phone = owner_at(&w, start + SignedDuration::from_secs(30)).await;
+    let out = post(&w, SIGN_OUT_ALL, &laptop, "", 9).await;
+    assert_eq!(
+        (out.status, out.location.as_str()),
+        (303, SIGN_IN),
+        "{}",
+        out.text
+    );
+    assert!(out.no_store);
+    refused(&get(&w, STEP_UP, &laptop).await, "the signed-out laptop");
+    refused(&get(&w, STEP_UP, &phone).await, "the other device");
+    let jar = visitor(&w).await;
+    let code = totp_code(&w.secret, Timestamp::now());
+    let signed = sign_in(&w, &jar, (PASSWORD, &code), 9).await;
+    assert_eq!(
+        (signed.status, signed.location.as_str()),
+        (303, STEP_UP),
+        "{}",
+        signed.text
+    );
+    let owner = absorb(jar, &signed);
+    let next = totp_code(&w.secret, Timestamp::now() + SignedDuration::from_secs(30));
+    let fresh = post(&w, STEP_UP, &owner, &format!("&code={next}"), 9).await;
+    assert_eq!(fresh.status, 200, "{}", fresh.text);
+    let out = post(&w, SIGN_OUT, &owner, "", 9).await;
+    assert_eq!((out.status, out.location.as_str()), (303, SIGN_IN));
+    let jar = visitor(&w).await;
+    let issued = post(&w, PASSKEY, &jar, "", 10).await;
+    assert_eq!(issued.status, 503, "the passkey challenge is unavailable");
+    assert!(issued.no_store);
+    let fake = format!(
+        "&password={}&challenge={}&passkey=%7B%22id%22%3A%22fake%22%7D",
+        PASSWORD.replace(' ', "+"),
+        Uuid::new_v4()
+    );
+    let answer = post(&w, SIGN_IN, &jar, &fake, 10).await;
+    assert_eq!(answer.status, 503, "the passkey answer is unavailable");
+    assert!(answer.no_store);
+    assert!(!answer.set.contains_key("__Host-askhava-session"));
+}
