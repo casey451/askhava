@@ -61,7 +61,7 @@
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="to" value="on">
 <p><label for="spanish-reviewed-on">Date of the professional translation review</label></p>
 {% if self.bad("spanish-reviewed-on") %}{% if let Some((_, line)) = error %}<p id="spanish-reviewed-on-error">Error: {{ line }}</p>
-{% endif %}{% endif %}<p><input type="date" id="spanish-reviewed-on" name="reviewed_on"{% if self.bad("spanish-reviewed-on") %} aria-describedby="spanish-reviewed-on-error spanish-missing"{% endif %}></p>
+{% endif %}{% endif %}<p><input type="date" id="spanish-reviewed-on" name="reviewed_on"{% if self.bad("spanish-reviewed-on") %} aria-invalid="true" aria-describedby="spanish-reviewed-on-error spanish-missing"{% endif %}></p>
 <p><label for="spanish-reviewer">Reviewer's name</label></p>
 <p><input type="text" id="spanish-reviewer" name="reviewer" maxlength="200"></p>
 <p><label for="spanish-versions">Texts the review covered</label></p>

@@ -323,10 +323,30 @@ async fn td_txt_28_the_served_switch_needs_a_fresh_factor_and_every_record(pool:
     ] {
         assert!(page.contains(named), "names {named}");
     }
+    // A11Y-030, L-0604: the refused date is marked invalid, and both description targets resolve.
+    assert!(
+        page.contains(
+            "id=\"spanish-reviewed-on\" name=\"reviewed_on\" aria-invalid=\"true\" \
+             aria-describedby=\"spanish-reviewed-on-error spanish-missing\""
+        ),
+        "the refused date is marked invalid and described"
+    );
+    assert!(
+        page.contains("id=\"spanish-reviewed-on-error\""),
+        "error target resolves"
+    );
+    assert!(
+        page.contains("id=\"spanish-missing\""),
+        "missing-list target resolves"
+    );
     assert_eq!(stored(&pool).await, (0, 0, 0), "nothing stored");
     let (status, page) = send(&app, ("POST", path), &fresh, &on_form(&records())).await;
     assert_eq!(status, 200, "{page}");
     assert!(page.contains("Saved. Spanish conversations are on."));
+    assert!(
+        !page.contains("spanish-reviewed-on\" name=\"reviewed_on\" aria-invalid"),
+        "a valid submission leaves no invalid marking on the date field"
+    );
     let mut db = pool.acquire().await.expect("db");
     assert!(spanish_switch(&mut db).await.expect("read").is_on());
     assert_eq!(stored(&pool).await, (1, 1, 0));
