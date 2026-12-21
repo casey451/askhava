@@ -53,12 +53,20 @@ pub struct CallPlan {
 impl CallPlan {
     /// A plan running `twiml` (sent inline) and posting its progress to `status_callback`;
     /// `None` when the script is empty or over [`MAX_TWIML`] characters, or the URL is not
-    /// `http(s)://`.
+    /// an HTTP(S) URL with a host.
     #[must_use]
     pub fn new(twiml: SecretString, status_callback: String) -> Option<Self> {
         let length = twiml.expose_secret().chars().count();
-        let web = status_callback.starts_with("https://") || status_callback.starts_with("http://");
-        ((1..=MAX_TWIML).contains(&length) && web).then_some(Self {
+        // Reject a missing authority before the URL parser can turn a path into a host.
+        let rest = status_callback
+            .strip_prefix("https://")
+            .or_else(|| status_callback.strip_prefix("http://"))?;
+        let authority = rest.split(['/', '\\', '?', '#']).next()?;
+        if authority.trim().is_empty() || !(1..=MAX_TWIML).contains(&length) {
+            return None;
+        }
+        let url = reqwest::Url::parse(&status_callback).ok()?;
+        url.has_host().then_some(Self {
             twiml,
             status_callback,
             detect_machine: false,
@@ -172,5 +180,43 @@ impl VoiceAdapter for TwilioVoice {
         let url = format!("{}/Calls/{call_sid}.json", self.http.account_url());
         let form = [("Status", "completed")];
         self.http.post_form(&url, &form, Some(idempotency)).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CallPlan, MAX_TWIML, SecretString};
+
+    fn plan(callback: &str) -> Option<CallPlan> {
+        CallPlan::new(SecretString::from("<Response/>"), callback.to_owned())
+    }
+
+    #[test]
+    fn call_plan_requires_a_callback_host() {
+        for callback in ["https:///path", "http://", "https://", "http://?id=1"] {
+            assert!(plan(callback).is_none(), "{callback}");
+        }
+    }
+
+    #[test]
+    fn call_plan_preserves_web_callbacks() {
+        for callback in [
+            "http://localhost:8080/status",
+            "https://voice.example.test/status?call=a%2Fb",
+        ] {
+            let accepted = plan(callback).expect("web callback");
+            assert_eq!(accepted.status_callback(), callback);
+        }
+        assert!(plan("ftp://voice.example.test/status").is_none());
+    }
+
+    #[test]
+    fn call_plan_bounds_the_script_in_characters() {
+        let callback = "https://voice.example.test/status";
+        for count in [0, 1, MAX_TWIML, MAX_TWIML + 1] {
+            let script = SecretString::from("é".repeat(count));
+            let accepted = CallPlan::new(script, callback.to_owned()).is_some();
+            assert_eq!(accepted, count == 1 || count == MAX_TWIML, "{count}");
+        }
     }
 }
