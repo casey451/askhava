@@ -937,6 +937,7 @@ mod tests {
     use askhava_core::api::brand;
     use askhava_payments::api::Tier;
     use jiff::SignedDuration;
+    use sqlx::types::Uuid;
 
     use super::{
         AccessibilityPage, BusinessFacts, BusinessHelpPage, BusinessPage, CityGuide, CoveragePage,
@@ -1099,6 +1100,7 @@ mod tests {
         let (code, name, plural) = (code.to_owned(), format!("Fake {code}"), plural.to_owned());
         let license_kind = kind.to_owned();
         CategoryListing {
+            id: Uuid::nil(),
             code,
             name,
             plural,

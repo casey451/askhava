@@ -7,7 +7,7 @@
 //! plural makes the list an error rather than a guessed name. Fake data only.
 
 use askhava_catalog::api::{
-    CatalogError, CategoryList, category_list, category_list_from, load_embedded, parse,
+    CatalogError, CategoryList, category, category_list, category_list_from, load_embedded, parse,
 };
 use askhava_integration::set_app_role;
 use sqlx::PgPool;
@@ -52,6 +52,14 @@ async fn the_list_holds_every_category_with_its_plural(pool: PgPool) {
         ("Plumbing repair", "plumbers")
     );
     assert_eq!(plumbing.license_kind, "roc");
+    let stored = category(
+        &mut pool.acquire().await.expect("connection"),
+        "plumbing_repair",
+    )
+    .await
+    .expect("stored")
+    .expect("plumbing");
+    assert_eq!(plumbing.id, stored.id);
 }
 
 /// TD-LIC-01, WEB-023: a switched-off category reads off and a switched-on one on.

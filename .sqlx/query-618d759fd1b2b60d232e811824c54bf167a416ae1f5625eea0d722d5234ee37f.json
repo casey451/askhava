@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT c.code, c.name, c.enabled, l.kind AS license_kind FROM catalog.category c JOIN catalog.license_rule l ON l.category_id = c.id ORDER BY c.code",
+  "query": "SELECT c.id, c.code, c.name, c.enabled, l.kind AS license_kind FROM catalog.category c JOIN catalog.license_rule l ON l.category_id = c.id ORDER BY c.code",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "catalog.category",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "code",
         "type_info": "Text",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "name",
         "type_info": "Text",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "enabled",
         "type_info": "Bool",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "license_kind",
         "type_info": "Text",
         "origin": {
@@ -55,8 +66,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "2faae250a3c2568d12bdbdccbc93633463c703643c4605d4942e5f6cdedf1d6c"
+  "hash": "618d759fd1b2b60d232e811824c54bf167a416ae1f5625eea0d722d5234ee37f"
 }

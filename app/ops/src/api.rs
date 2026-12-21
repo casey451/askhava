@@ -57,7 +57,9 @@ pub use crate::scorecard_inputs::{
     NotAFit, NotAFitCount, NotAFitReason, WEEK_MINUTES_MAX, WeekMinutes, minutes_for_week,
     not_a_fit_counts, record_minutes, record_not_a_fit,
 };
-pub use crate::service::{EXPORT_PAGE_MAX, export_audit, is_paused, raise_alert, raise_kind_once};
+pub use crate::service::{
+    EXPORT_PAGE_MAX, export_audit, is_paused, paused_trades, raise_alert, raise_kind_once,
+};
 pub use crate::status_banner::{BannerBy, banner_shown, clear_banner, show_banner};
 pub use crate::volume_check::{VOLUME_LOW_ALERT, VolumeLevel, check_volume, volume_level};
 

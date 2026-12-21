@@ -76,8 +76,8 @@ use askhava_messaging::api::{
 use askhava_ops::api::{
     Actor, AuditEntry, AuditRow, Change, DELIVERY_ALERT, Severity, Switch, VOLUME_HIGH_ALERT,
     VOLUME_LOW_ALERT, acknowledge_pushed_alert, alert_subject, audit, audit_once, banner_shown,
-    clear_banner, export_audit, is_paused, pushed_alerts, raise_alert_once, set_switch,
-    waiting_alerts,
+    clear_banner, export_audit, is_paused, paused_trades, pushed_alerts, raise_alert_once,
+    set_switch, waiting_alerts,
 };
 use askhava_payments::api::{
     DisputeView, FeeMode, MoneyEventError, OwnerSubmission, PickRefundState, RefundOutcome,
@@ -607,19 +607,15 @@ async fn pause_rows(conn: &mut PgConnection) -> Result<Vec<SwitchRow>, OwnerTool
         });
     }
     let list = category_list(conn).await.map_err(store)?;
-    for listing in list.categories.into_iter().filter(|c| c.enabled) {
-        let Some(stored) = category(conn, &listing.code).await.map_err(store)? else {
-            continue;
-        };
-        let on = is_paused(conn, Switch::Trade(stored.id))
-            .await
-            .map_err(store)?;
-        let label = listing.name;
+    let enabled: Vec<_> = list.categories.into_iter().filter(|c| c.enabled).collect();
+    let ids: Vec<_> = enabled.iter().map(|c| c.id).collect();
+    let paused = paused_trades(conn, &ids).await.map_err(store)?;
+    for listing in enabled {
         rows.push(SwitchRow {
             change: "pause_trade",
             target: listing.code,
-            label,
-            on,
+            label: listing.name,
+            on: paused.contains(&listing.id),
         });
     }
     Ok(rows)
@@ -1906,5 +1902,65 @@ impl SettingsError {
                 ..Kept::default()
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! Owner home pause rows: enabled-trade order, a missing trade switch reads running, and a
+    //! paused trade reads paused (OPS-003, L-0467). Fake data only.
+
+    use askhava_catalog::api::{category, category_list, load_embedded};
+    use askhava_ops::api::{Actor, Switch, set_switch};
+    use jiff::Timestamp;
+    use sqlx::PgPool;
+
+    use super::owner_home_page;
+
+    /// Trade codes on the pause list, in page order.
+    fn pause_targets(page: &str) -> Vec<String> {
+        let mut codes = Vec::new();
+        let needle =
+            "name=\"change\" value=\"pause_trade\"><input type=\"hidden\" name=\"target\" value=\"";
+        let mut rest = page;
+        while let Some(at) = rest.find(needle) {
+            rest = &rest[at + needle.len()..];
+            let end = rest.find('"').expect("target end");
+            codes.push(rest[..end].to_owned());
+            rest = &rest[end..];
+        }
+        codes
+    }
+
+    /// OPS-003, L-0467: the home page lists enabled trades in code order, shows a never-set trade
+    /// switch as running, and shows a paused trade as paused.
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn owner_home_pause_rows_keep_enabled_order_and_switch_states(pool: PgPool) {
+        let mut db = pool.acquire().await.expect("db");
+        load_embedded(&mut db).await.expect("catalog");
+        let list = category_list(&mut db).await.expect("list");
+        let enabled: Vec<_> = list.categories.into_iter().filter(|c| c.enabled).collect();
+        let plumbing = category(&mut db, "plumbing_repair")
+            .await
+            .expect("plumbing")
+            .expect("stored");
+        set_switch(
+            &mut db,
+            Switch::Trade(plumbing.id),
+            true,
+            Actor::Owner(plumbing.id),
+        )
+        .await
+        .expect("pause plumbing");
+        let now: Timestamp = "2026-11-10T17:15:00Z".parse().expect("time");
+        let page = owner_home_page(&mut db, "fake-csrf", 4, now)
+            .await
+            .expect("page");
+        let want: Vec<String> = enabled.iter().map(|c| c.code.clone()).collect();
+        assert_eq!(pause_targets(&page), want);
+        assert!(page.contains("Plumbing repair is paused."));
+        assert!(page.contains("Heating and cooling repair is running."));
+        assert!(!page.contains("Junk removal is paused."));
+        assert!(!page.contains("Junk removal is running."));
     }
 }
