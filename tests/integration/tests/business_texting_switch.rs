@@ -214,13 +214,11 @@ async fn card_sent(
             .await
             .expect("card")
     );
-    let (id, payload) = sqlx::query_as(
-        "SELECT id, payload FROM core.task WHERE kind = $1 ORDER BY id DESC LIMIT 1",
-    )
-    .bind(BUSINESS_NOTICE_KIND)
-    .fetch_one(&mut *db)
-    .await
-    .expect("task");
+    let (id, payload) = sqlx::query_as(NEWEST_TASK)
+        .bind(BUSINESS_NOTICE_KIND)
+        .fetch_one(&mut *db)
+        .await
+        .expect("task");
     let secret = SecretString::from(ID_SECRET.to_owned());
     let links = IdSecret::new(1, secret.clone()).expect("links");
     let sender = NoticeSender::new((secret, links), POSTAL, MailboxKind::PoBox).expect("sender");
