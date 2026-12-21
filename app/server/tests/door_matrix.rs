@@ -1143,7 +1143,8 @@ async fn business_jar(pool: &PgPool, team: Team) -> CookieJar {
     let routes = Router::new()
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
-    let state = SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail));
+    let state =
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail));
     let app = state.into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let asked = request(

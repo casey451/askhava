@@ -132,7 +132,11 @@ async fn world(pool: &PgPool) -> World {
         sent: Mutex::default(),
     });
     let clock = Arc::new(ManualClock::new(start()));
-    let app = signin_app(SignIn::new(pool.clone(), clock.clone(), Arc::clone(&mail)));
+    let app = signin_app(SignIn::new_link_only_for_tests(
+        pool.clone(),
+        clock.clone(),
+        Arc::clone(&mail),
+    ));
     World {
         x,
         y,

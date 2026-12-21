@@ -215,7 +215,8 @@ async fn session(w: &World, (who, mailbox): (Acting, Uuid), step_up: bool) -> Co
     let path = format!("/b/sign-in/{}", token.expect("a link emailed"));
     let pre = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let press = Router::new().route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
-    let app = SignIn::new(w.pool.clone(), Arc::new(SystemClock), mail).into_router(press);
+    let app = SignIn::new_link_only_for_tests(w.pool.clone(), Arc::new(SystemClock), mail)
+        .into_router(press);
     let pressed = app.oneshot(request((Method::POST, &path), &pre)).await;
     let pressed = pressed.expect("pressed");
     let cookies: Vec<&str> = pressed
