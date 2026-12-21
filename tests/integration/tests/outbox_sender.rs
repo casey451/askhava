@@ -700,6 +700,59 @@ async fn td_qh_05_an_unreadable_recipient_is_expired_and_the_next_row_goes(pool:
     assert_eq!(audits, 1);
 }
 
+/// L-2230: fail expiration and the first fallback hold. Sequence increments survive
+/// rollback, so the second hold can succeed without a timer or a second worker.
+async fn failed_fallback_hold(pool: &PgPool, persistent: bool) -> (Outcome, Option<Timestamp>) {
+    let carrier = fake(Mode::Accept);
+    let now = az(15, 10, 0);
+    let w = world(pool, carrier.clone(), now).await;
+    let nobody = Uuid::from_u128(0xdead);
+    let unreadable = queue_as(&w, (nobody, None), ("first_quote", 13), az(15, 9, 0)).await;
+    let good = queue(&w, "first_quote", 14, az(15, 9, 30)).await;
+    for ddl in [
+        "CREATE SEQUENCE messaging.hold_attempt",
+        "GRANT USAGE ON SEQUENCE messaging.hold_attempt TO askhava_app",
+        "ALTER TABLE messaging.outbox ADD CONSTRAINT reject_expiry_and_first_hold CHECK (\
+         CASE WHEN status = 'expired' THEN false \
+              WHEN status = 'queued' AND not_before IS NOT NULL \
+              THEN nextval('messaging.hold_attempt') > 1 ELSE true END) NOT VALID",
+    ] {
+        sqlx::query(ddl).execute(pool).await.expect("install fault");
+    }
+    if persistent {
+        sqlx::query(
+            "ALTER TABLE messaging.outbox ADD CONSTRAINT reject_all_holds \
+             CHECK (status <> 'queued' OR not_before IS NULL) NOT VALID",
+        )
+        .execute(pool)
+        .await
+        .expect("keep rejecting holds");
+    }
+    let owner = WorkerId::new(&w.app).await.expect("worker");
+    let mut db = w.app.acquire().await.expect("connection");
+    schedule_send_due(&mut db, now).await.expect("schedule");
+    drop(db);
+    let outcome = scheduled_sms(&w, owner, now).await;
+    assert_eq!(status(&w, unreadable).await, "queued");
+    assert_eq!(status(&w, good).await, "sent", "continue the batch");
+    assert_eq!(carrier.calls(), 1);
+    (outcome, not_before(&w, unreadable).await)
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_fallback_hold_is_retried_for_thirty_minutes(pool: PgPool) {
+    let (outcome, held) = failed_fallback_hold(&pool, false).await;
+    assert_eq!(held, Some(az(15, 10, 30)));
+    assert_eq!(outcome, Outcome::Done);
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn persistent_fallback_hold_failure_retries_the_task_after_the_batch(pool: PgPool) {
+    let (outcome, held) = failed_fallback_hold(&pool, true).await;
+    assert_eq!(held, None);
+    assert!(matches!(outcome, Outcome::Retry(_)));
+}
+
 /// TD-QH-05 (QH-004, D-3146): a direct reply queued with `enqueue_exempt` goes at night within 15
 /// minutes of her own text, and after 15 minutes it is held to 8 a.m.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]

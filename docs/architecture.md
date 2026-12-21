@@ -183,6 +183,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 - Messaging (D-7550). The email worker commits a pre-delivery drop and its required alert together, after verifying the queued lease.
 - Licensing (D-7551). The ROC fallback batch includes prior lookup time and throttle delays when dating each subsequent lookup.
 - Portals (D-7553). Data request link reuse checks the homeowner’s own request IDs against unused, unexpired links in two reads.
+- Messaging (D-7555). The SMS worker retries a failed delay write once while the row is still queued and due, preserving concurrent claims and newer delays.
 - Verified fixes (D-7483). Calls keeps dial evidence separately from audit delivery and commits each safety key with its effects. The chat code check gives back its database connection before provider work. Worker tasks stop at the earlier of their timeout and last confirmed lease expiry.
 
 - Messaging skips the contact lookup for finished texts on retry exhaustion. The transactional write still checks for competing changes (L-2271, D-7519).

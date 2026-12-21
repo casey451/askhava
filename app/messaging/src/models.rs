@@ -441,6 +441,27 @@ pub(crate) async fn due(
         .collect())
 }
 
+/// D-3149: defer a failed step only while still due. A concurrent claim
+/// or a newer hold takes precedence, including on a repeated write.
+pub(crate) async fn hold_failed_if_due(
+    db: &mut PgConnection,
+    id: Uuid,
+    now: Timestamp,
+    until: Timestamp,
+) -> Result<bool, OutboxError> {
+    sqlx::query!(
+        "UPDATE messaging.outbox SET not_before = $3 WHERE id = $1 AND status = 'queued' \
+         AND (not_before IS NULL OR not_before <= $2)",
+        id,
+        now.to_sqlx() as _,
+        until.to_sqlx() as _
+    )
+    .execute(db)
+    .await
+    .map(|result| result.rows_affected() == 1)
+    .map_err(|_| OutboxError::Database)
+}
+
 /// QH-004, QH-008, D-6192 TR-10: whether queued row `id`'s stored exemption still holds at
 /// `now`, read again for each row at its own send instant, so an exemption that ran out after the
 /// batch was read never sends the row in quiet hours.
