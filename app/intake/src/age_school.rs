@@ -79,18 +79,45 @@ const ERRAND_LINKS: &[&str] = &["a", "para"];
 const ERRAND_ADVERBS: &[&str] = &[
     "ya", "ahora", "ahorita", "hoy", "aqui", "luego", "rapido", "tambien", "solo",
 ];
+/// The sender's own children: after "mi" or "mis" they make her a parent, so the verb may stand
+/// further off ([`own_child`], D-7583).
+#[rustfmt::skip]
+const OWN_CHILDREN: &[&str] = &[
+    "hijo", "hija", "hijos", "hijas", "nieto", "nieta", "nietos", "nietas", "hijastro", "hijastra",
+    "hijastros", "hijastras",
+];
+/// Adults and groups only an adult collects at a school ("recoger a mi esposa", D-7583).
+#[rustfmt::skip]
+const COLLECTED: &[&str] = &[
+    "esposa", "esposo", "marido", "mujer", "suegra", "suegro", "alumno", "alumna", "alumnos",
+    "alumnas", "estudiantes",
+];
+/// Words that may stand between a determiner and any person noun ("a los dos niños", D-7583);
+/// never an open list, so "mi hermano chico" stays a sibling.
+const NOUN_MODIFIERS: &[&str] = &[
+    "otro", "otra", "otros", "otras", "dos", "tres", "cuatro", "cinco",
+];
+/// Words that start another phrase, so they never stand between "mi" and an own child.
+const PHRASE_WORDS: &[&str] = &[
+    "a", "al", "de", "del", "y", "con", "por", "para", "el", "la", "los", "las",
+];
+/// Words that bring in another subject or clause: none may stand between a first-person verb and
+/// its errand ("estoy esperando que pase mi mamá a recoger ...", D-7583); nor may a possessive.
+const ERRAND_BLOCKERS: &[&str] = &["que", "quien", "porque", "cuando", "si", "mientras"];
+/// The most words between a first-person verb and its errand (D-7583).
+const MAX_ERRAND_GAP: usize = 6;
 /// The possessives of [`PERSON_DETERMINERS`]: a cut right after one is a name, never a street.
 const POSSESSIVES: &[&str] = &["mi", "mis", "su", "sus", "tu", "tus"];
 /// Words before a person noun after `por` or `a` ("por mi hija", "por los niños", D-7415).
 const PERSON_DETERMINERS: &[&str] = &[
     "mi", "mis", "su", "sus", "tu", "tus", "el", "la", "los", "las",
 ];
-/// The children and family a parent picks up or drops off, folded (D-7415). Never a sibling: a
-/// pupil takes a brother to school too, and a stated school level must still stop (L-3386).
+/// The children a parent picks up or drops off, folded (D-7415). Never a sibling, niece or nephew:
+/// a pupil takes one to school too, and a stated school level must still stop (L-3386, D-7583).
 #[rustfmt::skip]
 const PERSON_NOUNS: &[&str] = &[
     "hijo", "hija", "hijos", "hijas", "nino", "nina", "ninos", "ninas", "nieto", "nieta", "nietos",
-    "nietas", "sobrino", "sobrina", "sobrinos", "sobrinas", "chico", "chica", "chicos", "chicas",
+    "nietas", "chico", "chica", "chicos", "chicas",
     "muchacho", "muchacha", "muchachos", "muchachas", "hijastro", "hijastra", "hijastros",
     "hijastras", "nene", "nena", "nenes", "nenas", "bebe", "bebes",
 ];
@@ -450,34 +477,33 @@ fn es_level(w: &[Word], k: usize, lead_first: bool) -> Option<AgeStop> {
     }
     let passes = gerund(next)
         || matches!(next, "a" | "de")
-        || (next == "por" && !w[k + 1].clause_end && names_person(w, k + 2))
+        || (next == "por" && !w[k + 1].clause_end && names_person(w, k + 2, PERSON_NOUNS))
         || (next == "para" && !w[k + 1].clause_end && infinitive_errand(w, k + 2))
         || PICKUP.contains(&next);
     (!passes).then_some(*stop)
 }
 
 /// Whether the clause from `from` (after an optional `y` or `pero`, to the next clause end) is a
-/// pick-up or drop-off (D-6102, D-7415). Each form is read as one run of words, never as words
-/// that only share the clause (L-3383): a first-person verb and its errand ([`first_person_errand`]);
-/// a first-person errand verb and the personal `a` before a person ("recojo a mi hija"; never
-/// "llevo a cabo", L-3384, L-3386); or, after a first-person lead (`lead_first`), a verbless `a`
-/// or `para` errand ("a recoger a mi hijo").
+/// pick-up or drop-off (D-6102, D-7415, D-7583): a first-person verb that leads to its errand
+/// ([`near_errand`], [`far_errand`]; never words that only share the clause, L-3383) or, after a
+/// first-person lead (`lead_first`), a verbless `a` or `para` errand ("a recoger a mi hijo").
 fn clause_passes(w: &[Word], from: usize, lead_first: bool) -> bool {
     let start = (from + usize::from(matches!(key(w, from), "y" | "pero"))).min(w.len());
     let end = (start..w.len())
         .find(|&j| w[j].clause_end)
         .map_or(w.len(), |j| j + 1);
-    let errand = (start..end).any(|j| {
-        first_person_errand(w, j)
-            || (ERRAND_FIRST.contains(&key(w, j)) && !w[j].clause_end && personal_a(w, j + 1))
-    });
-    errand || (lead_first && linked_errand(w, start))
+    (start..end).any(|j| near_errand(w, j) || far_errand(w, j))
+        || (lead_first && linked_errand(w, start))
 }
 
-/// Whether a [`FIRST_PERSON`] verb at `j`, then at most two [`ERRAND_ADVERBS`], leads straight to
-/// `por` before a person or to a linked errand ("vengo por mi hija", "voy a recoger a mi hijo"),
-/// all in one clause (INT-038, L-3383).
-fn first_person_errand(w: &[Word], j: usize) -> bool {
+/// Whether a first-person verb at `j` stands right before its errand (INT-038, L-3383, L-3384): an
+/// [`ERRAND_FIRST`] verb and the personal `a` ("recojo a mi hija", never "llevo a cabo"), or a
+/// [`FIRST_PERSON`] verb, at most two [`ERRAND_ADVERBS`], then `por` before a person or a linked
+/// errand ("vengo por la niña", "voy a recoger a mi hijo").
+fn near_errand(w: &[Word], j: usize) -> bool {
+    if ERRAND_FIRST.contains(&key(w, j)) {
+        return !w[j].clause_end && personal_a(w, j + 1, PERSON_NOUNS);
+    }
     if !FIRST_PERSON.contains(&key(w, j)) {
         return false;
     }
@@ -488,8 +514,43 @@ fn first_person_errand(w: &[Word], j: usize) -> bool {
     if w[j..at].iter().any(|x| x.clause_end) {
         return false;
     }
-    let por = key(w, at) == "por" && !w[at].clause_end && names_person(w, at + 1);
+    let por = key(w, at) == "por" && !w[at].clause_end && names_person(w, at + 1, PERSON_NOUNS);
     por || linked_errand(w, at)
+}
+
+/// Whether a first-person verb at `j` reaches its errand over at most [`MAX_ERRAND_GAP`] words of
+/// the clause, none of them a [`blocks`] word (INT-038, D-7583): her own child ([`own_child`],
+/// "paso a las 3 por mi hijo") or, after a [`FIRST_PERSON`] verb, a linked errand with the
+/// personal `a` ("estoy esperando para recoger a mi hija").
+fn far_errand(w: &[Word], j: usize) -> bool {
+    let going = FIRST_PERSON.contains(&key(w, j));
+    if !(going || ERRAND_FIRST.contains(&key(w, j))) || w[j].clause_end {
+        return false;
+    }
+    let gap = w[j + 1..]
+        .iter()
+        .take(MAX_ERRAND_GAP)
+        .take_while(|x| !blocks(x))
+        .count();
+    (j + 1..=j + 1 + gap).any(|at| {
+        own_child(w, at) || (going && linked_errand(w, at) && matches!(key(w, at + 2), "a" | "al"))
+    })
+}
+
+/// Whether `x` ends the reach of a first-person verb (D-7583): an [`ERRAND_BLOCKERS`] word, a
+/// possessive, a scrubber cut or a clause end.
+fn blocks(x: &Word) -> bool {
+    let key = x.key.as_str();
+    x.cut || x.clause_end || ERRAND_BLOCKERS.contains(&key) || POSSESSIVES.contains(&key)
+}
+
+/// `por` or `a` at `j` right before "mi" or "mis" and one of [`OWN_CHILDREN`] (INT-038, D-7583).
+fn own_child(w: &[Word], j: usize) -> bool {
+    matches!(key(w, j), "por" | "a")
+        && !w[j].clause_end
+        && matches!(key(w, j + 1), "mi" | "mis")
+        && !w[j + 1].clause_end
+        && OWN_CHILDREN.contains(&key(w, j + 2))
 }
 
 /// `a` or `para` at `j`, then an errand with its person ("a recoger a mi hijo", INT-038, D-7415).
@@ -498,30 +559,66 @@ fn linked_errand(w: &[Word], j: usize) -> bool {
 }
 
 /// `recoger` or `dejar` at `j` right before its person, with or without the personal `a`; never
-/// `dejar de` (to quit) or a thing left or collected (INT-038, L-3387).
+/// `dejar de` (to quit) or a thing left or collected (INT-038, L-3387). After `recoger` the
+/// personal `a` may also name a [`COLLECTED`] adult or group (D-7583).
 fn infinitive_errand(w: &[Word], j: usize) -> bool {
     ERRAND.contains(&key(w, j))
         && !w[j].clause_end
-        && (personal_a(w, j + 1) || names_person(w, j + 1))
+        && (personal_a(w, j + 1, PERSON_NOUNS)
+            || personal_a(w, j + 1, objects(key(w, j)))
+            || names_person(w, j + 1, PERSON_NOUNS))
 }
 
-/// The personal `a` at `j` before a person; a bare scrubber cut after it is a name ("dejo a
-/// [removed]"; INT-038, L-3384).
-fn personal_a(w: &[Word], j: usize) -> bool {
-    key(w, j) == "a"
-        && !w[j].clause_end
-        && (names_person(w, j + 1) || w.get(j + 1).is_some_and(|x| x.cut))
+/// The nouns the personal `a` may name after the infinitive `verb` besides [`PERSON_NOUNS`].
+fn objects(verb: &str) -> &'static [&'static str] {
+    if verb == "recoger" {
+        COLLECTED
+    } else {
+        PERSON_NOUNS
+    }
 }
 
-/// Whether the words from `j` name a person, inside one clause (D-7415): a [`PERSON_NOUNS`] word,
-/// alone or after one [`PERSON_DETERMINERS`] word ("mi hija", "los niños"), or a scrubber cut
-/// right after a possessive. A bare cut or one after an article may be a street ("por [removed]"),
-/// so it names none (L-3388); nor do "favor", "ahora", "eso", "la tarde".
-fn names_person(w: &[Word], j: usize) -> bool {
-    let noun = |at: usize| PERSON_NOUNS.contains(&key(w, at));
-    let cut = || w.get(j + 1).is_some_and(|x| x.cut);
-    let after = |list: &[&str]| list.contains(&key(w, j)) && !w[j].clause_end;
-    noun(j) || (after(PERSON_DETERMINERS) && noun(j + 1)) || (after(POSSESSIVES) && cut())
+/// The personal `a` at `j` before one of `nouns`, or `al` ("al niño", D-7583); a bare scrubber cut
+/// after `a` is a name ("dejo a [removed]"; INT-038, L-3384).
+fn personal_a(w: &[Word], j: usize, nouns: &[&str]) -> bool {
+    if w.get(j).is_none_or(|x| x.clause_end) {
+        return false;
+    }
+    match key(w, j) {
+        "a" => names_person(w, j + 1, nouns) || w.get(j + 1).is_some_and(|x| x.cut),
+        "al" => noun_after(w, j, nouns),
+        _ => false,
+    }
+}
+
+/// Whether the words from `j` name one of `nouns`, inside one clause (D-7415): alone, after a
+/// [`PERSON_DETERMINERS`] word ("mi hija", "los niños"), or as a scrubber cut right after a
+/// possessive. A bare cut or one after an article may be a street ("por [removed]"), so it names
+/// none (L-3388); nor do "favor", "ahora", "eso", "la tarde".
+fn names_person(w: &[Word], j: usize, nouns: &[&str]) -> bool {
+    if nouns.contains(&key(w, j)) {
+        return true;
+    }
+    if !PERSON_DETERMINERS.contains(&key(w, j)) || w[j].clause_end {
+        return false;
+    }
+    let cut = POSSESSIVES.contains(&key(w, j)) && w.get(j + 1).is_some_and(|x| x.cut);
+    cut || noun_after(w, j, nouns)
+}
+
+/// Whether one of `nouns` follows the determiner at `j` with at most two words between (D-7583):
+/// [`NOUN_MODIFIERS`] before any noun ("mis dos hijos"), any word but a [`PHRASE_WORDS`] or
+/// [`blocks`] one between "mi" or "mis" and an own child ("mi querido hijo").
+fn noun_after(w: &[Word], j: usize, nouns: &[&str]) -> bool {
+    let mine = matches!(key(w, j), "mi" | "mis");
+    let closed = |x: &Word| !x.clause_end && NOUN_MODIFIERS.contains(&x.key.as_str());
+    let open = |x: &Word| !blocks(x) && !PHRASE_WORDS.contains(&x.key.as_str());
+    (j + 1..=j + 3).any(|at| {
+        let noun = key(w, at);
+        nouns.contains(&noun)
+            && (w[j + 1..at].iter().all(closed)
+                || (mine && OWN_CHILDREN.contains(&noun) && w[j + 1..at].iter().all(open)))
+    })
 }
 
 /// INT-038, D-6102, L-1611: only a complete errand immediately after the school

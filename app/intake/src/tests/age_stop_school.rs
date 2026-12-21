@@ -548,7 +548,7 @@ school_vectors! {
     l3384_traigo_a_end: "Estoy en la prepa y traigo a" => U18;
     l3386_takes_a_brother: "Estoy en la secundaria y llevo a mi hermano" => U18;
     l3386_fetches_a_sister: "Estoy en la prepa, voy por mi hermana" => U18;
-    l3386_takes_a_niece: "Estoy en la secundaria y llevo a mi sobrina" => NO;
+    l3386_takes_a_niece: "Estoy en la secundaria y llevo a mi sobrina" => U18;
     l3387_quits_studying: "Estoy en la secundaria y voy a dejar de estudiar" => U18;
     l3387_verbless_quit: "Voy a la primaria, a dejar de jugar" => U13;
     l3387_para_quit: "voy a la secundaria para dejar de trabajar" => U18;
@@ -567,4 +567,72 @@ fn l3388_a_scrubbed_street_is_no_person() {
     let got = scrubbed("Estoy en la secundaria, estoy por 2150 Mesquite", None);
     assert!(got.contains("por [removed]"), "{got}");
     assert_eq!(age_stop(&got), U18, "{got}");
+}
+
+// D-7583 (narrows D-7415 and D-6102): a parent's errand may stand further from its verb; a pupil's
+// sentence about someone else's errand, a sibling, niece or nephew or an unnamed person stops.
+school_vectors! {
+    l3383_own_child_after_a_time: "Estoy en la primaria, paso a las 3 por mi hijo" => NO;
+    l3383_own_child_gets_lunch: "Estoy en la secundaria y voy a dejar el almuerzo a mi hijo" => NO;
+    l3383_own_children_today_at_two: "Estoy en la prepa, vengo hoy a las 2 por mis hijas" => NO;
+    l3383_own_grandchild_gets_uniform: "Estoy en la primaria y llevo el uniforme a mi nieto" => NO;
+    l3383_brother_gets_lunch: "Estoy en la secundaria y voy a dejar el almuerzo a mi hermano" => U18;
+    l3383_cut_after_a_time: "Estoy en la primaria, paso a las 3 por [removed]" => U13;
+    l3383_no_person: "Estoy en la primaria, vengo a recoger" => U13;
+    l3383_with_her_mother: "Estoy en la secundaria, voy con mi mamá por mi hijo" => U18;
+    l3383_que_blocks: "Estoy en la prepa, voy a decirle que no a mi hijo" => U18;
+    l3383_six_word_gap: "Estoy en la prepa, paso hoy muy temprano a las 3 por mi hijo" => NO;
+    l3383_seven_word_gap: "Estoy en la prepa, paso hoy muy muy temprano a las 3 por mi hijo" => U18;
+    l3383_waiting_to_collect: "Estoy en la primaria, estoy esperando para recoger a mi hija" => NO;
+    l3383_going_to_go_collect: "Estoy en la primaria y voy a ir a recoger a mi hija" => NO;
+    l3383_collected_by_a_cut_name: "Estoy en la secundaria, estoy lista y me va a recoger mi [removed]" => U18;
+    l3384_al_nino: "Estoy en la primaria, voy a recoger al niño" => NO;
+    l3384_para_recoger_al_nino: "voy a la secundaria para recoger al niño" => NO;
+    l3384_dejo_al_nino: "Estoy en la primaria y dejo al niño" => NO;
+    l3384_dejar_al_otro_nino: "Estoy en la primaria y voy a dejar al otro niño" => NO;
+    l3384_al_place: "Estoy en la secundaria y llevo al parque mi bici" => U18;
+    l3384_two_children: "Estoy en la primaria y recojo a mis dos hijos" => NO;
+    l3384_other_child: "Estoy en la primaria, voy a recoger a mi otro hijo" => NO;
+    l3386_little_brother: "Estoy en la secundaria y llevo a mi hermano chico" => U18;
+    l3386_fetches_a_nephew: "Estoy en la prepa, voy por mi sobrino" => U18;
+    l3386_collects_a_sister: "Estoy en la prepa, voy a recoger a mi hermana" => U18;
+    l3387_collects_a_wife: "Estoy en la secundaria, vengo a recoger a mi esposa" => NO;
+    l3387_collects_pupils: "Estoy en la primaria y voy a recoger a los alumnos" => NO;
+    l3387_leaves_a_wife: "Estoy en la secundaria y voy a dejar a mi esposa" => U18;
+}
+
+vault_vectors! {
+    l3383_vault_al: "al";
+    l3383_vault_porque: "porque";
+    l3383_vault_cuando: "cuando";
+    l3383_vault_si: "si";
+    l3383_vault_mientras: "mientras";
+    l3383_vault_quien: "quien";
+    l3383_vault_otro: "otro";
+    l3383_vault_otra: "otra";
+    l3383_vault_otros: "otros";
+    l3383_vault_otras: "otras";
+    l3383_vault_hijo: "hijo";
+    l3383_vault_hija: "hija";
+    l3383_vault_hijos: "hijos";
+    l3383_vault_hijas: "hijas";
+    l3383_vault_hijastro: "hijastro";
+    l3383_vault_hijastra: "hijastra";
+    l3383_vault_hijastros: "hijastros";
+    l3383_vault_hijastras: "hijastras";
+    l3383_vault_esposa: "esposa";
+    l3383_vault_esposo: "esposo";
+    l3383_vault_marido: "marido";
+    l3383_vault_mujer: "mujer";
+    l3383_vault_suegra: "suegra";
+    l3383_vault_suegro: "suegro";
+    l3383_vault_alumno: "alumno";
+    l3383_vault_alumna: "alumna";
+    l3383_vault_alumnos: "alumnos";
+    l3383_vault_alumnas: "alumnas";
+    l3383_vault_estudiantes: "estudiantes";
+    l3383_vault_ahorita: "ahorita";
+    l3383_vault_luego: "luego";
+    l3383_vault_rapido: "rapido";
+    l3383_vault_tambien: "tambien";
 }
