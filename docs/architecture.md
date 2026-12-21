@@ -168,6 +168,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 - Verified fixes (D-7481). Payments reserves automatic evidence submissions and stores progress for open charge retries. Consent cleanup isolates failures by contact. The weekly check uses its scheduled week. Core records outstanding task deaths by day and kind. The worker restores alert checks independently of email delivery.
 - Voice call plans require a callback with a host before Twilio form construction (L-2560, D-7520).
 - Business texting eligibility validates all three filing strings for database-compatible text before beginning the filing transaction (L-2073, D-7527).
+- Site (D-7539). The 404 banner cache uses the latest claim time to order completed reads.
 - Verified fixes (D-7482). Webhook monitoring bounds outstanding writes. Read checks recover missing hours. License sweeps schedule their next day before processing and isolate individual failures. Alert email returns its connection before delivery. Core tracks task-specific alerts so the hourly check can recover missed notifications.
 - Messaging serializes the prior listing check and suppression write with START under the phone lock, including portal requests (L-2216, D-7518).
 - Charge recovery completes rollback on locked no-work results before the caller can wait for another provider page (L-0629, D-7524).
