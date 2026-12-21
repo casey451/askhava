@@ -260,11 +260,8 @@ pub fn link_token(secret: &IdSecret, kind: LinkKind, record: Uuid, salt: &LinkSa
 /// (CON-005) and `messaging`'s Spanish template version (D-3844) both build on (T971).
 #[must_use]
 pub fn sha256_hex(text: &str) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(64);
-    for byte in Sha256::digest(text.as_bytes()) {
-        out.push(char::from(HEX[usize::from(byte >> 4)]));
-        out.push(char::from(HEX[usize::from(byte & 0x0f)]));
-    }
-    out
+    Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }

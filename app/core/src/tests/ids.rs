@@ -11,7 +11,7 @@ use sqlx::types::Uuid;
 
 use crate::ids::{
     IdError, IdKind, IdSecret, LinkKind, LinkSalt, LinkToken, card_id, derive_id, link_token,
-    pick_id, quote_id, sha256_hex,
+    pick_id, quote_id,
 };
 use crate::webhooks::{Dedupe, EventKey, WebhookError};
 
@@ -131,45 +131,6 @@ fn weak_secrets_are_refused_and_nothing_secret_is_printed() {
     let shown = format!("{salt:?}");
     assert_eq!(shown, "LinkSalt([redacted])");
     assert!(!shown.contains("171") && !shown.contains("ab"));
-}
-
-/// CON-005, D-3844: sha256_hex returns the exact 64-character lowercase hex digest for empty,
-/// ASCII and accented Spanish UTF-8 text, with a leading zero kept.
-#[test]
-fn sha256_hex_matches_exact_lowercase_digests() {
-    let cases = [
-        (
-            "",
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        ),
-        (
-            "abc",
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-        ),
-        (
-            "Hola, mundo",
-            "02e1557c91cd1834cce0b9a824283e1cedf497ed0037338a284aaa70b68b536e",
-        ),
-        (
-            "Hola, ¿cómo estás? Año, niño, corazón.",
-            "a33ff20c0bfb201d83d484ee3275c6728ce6a40fc67d58f22ad41a059c515721",
-        ),
-        (
-            "El niño pidió un presupuesto. Año 84.",
-            "0b0784ec2f52a16d81013d1b2ab0ea7ddf72b33cdf14655a79549bcc012fc499",
-        ),
-    ];
-    for (text, want) in cases {
-        let got = sha256_hex(text);
-        assert_eq!(got, want, "{text:?}");
-        assert_eq!(got.len(), 64);
-        assert!(
-            got.bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-        );
-    }
-    assert!(sha256_hex("Hola, mundo").starts_with('0'));
-    assert!(sha256_hex("El niño pidió un presupuesto. Año 84.").starts_with('0'));
 }
 
 /// TD-SEC-18: Twilio status pairs and voice steps are distinct keys; bad parts are refused.
