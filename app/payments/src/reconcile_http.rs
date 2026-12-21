@@ -96,7 +96,9 @@ pub(crate) mod tests {
 
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpStream;
+    use std::path::{Path, PathBuf};
     use std::process::{Child, Command, Stdio};
+    use std::time::Duration;
 
     use askhava_adapters::api::{IdempotencyKey, ListedCharge, PaymentsAdapter, StripePayments};
     use jiff::Timestamp;
@@ -118,23 +120,36 @@ pub(crate) mod tests {
 
     /// Starts the stand-in with `--port 0` and reads its base URL from the "listening" line.
     pub(crate) fn stand_in() -> StandIn {
-        let mut child = Command::new("python3")
+        let mut command = Command::new("python3");
+        command
             .args(["-m", "stand_ins.server", "--port", "0"])
-            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        start_stand_in(command)
+    }
+
+    /// Spawns `command`, wraps the child at once, then reads the listening URL (L-0724).
+    /// A failed read or parse still drops [`StandIn`], which kills and reaps the child.
+    ///
+    /// # Panics
+    ///
+    /// Panics when spawn, the stdout pipe, the read, or the listening-line parse fails.
+    fn start_stand_in(mut command: Command) -> StandIn {
+        let child = command
             .stdout(Stdio::piped())
             .spawn()
             .expect("python3 starts the stand-in");
+        let mut server = StandIn(child, String::new());
+        let stdout = server.0.stdout.take().expect("piped stdout");
         let mut line = String::new();
-        let stdout = child.stdout.take().expect("piped stdout");
         BufReader::new(stdout)
             .read_line(&mut line)
             .expect("listening line");
-        let base = line
+        server.1 = line
             .trim_end()
             .strip_prefix("stand-ins listening on ")
             .expect("the stand-in's listening line")
             .to_owned();
-        StandIn(child, base)
+        server
     }
 
     impl StandIn {
@@ -290,5 +305,84 @@ pub(crate) mod tests {
         assert_eq!(scripted(&[a, b, a]).await, Err(super::AdapterError::Decode));
         let complete = scripted(&[b, Some("ch_filtered"), a, None]).await;
         assert_eq!(complete.expect("all charges"), ["ch_b", "ch_a", "ch_final"]);
+    }
+
+    /// A dummy child that records its pid, then runs `rest`. Fake data only.
+    fn dummy_child(pid_file: &Path, rest: &str) -> Command {
+        let mut command = Command::new("python3");
+        command.env("L0724_PID_FILE", pid_file).args([
+            "-c",
+            &format!(
+                "import os,time; open(os.environ['L0724_PID_FILE'],'w').write(str(os.getpid())); {rest}"
+            ),
+        ]);
+        command
+    }
+
+    /// Unique pid-file path for one L-0724 startup case.
+    fn temp_pid_file(label: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "l0724-{label}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ))
+    }
+
+    /// Waits until the dummy child has written its pid.
+    fn wait_pid(path: &Path) -> u32 {
+        for _ in 0..50 {
+            if let Ok(text) = std::fs::read_to_string(path)
+                && let Ok(pid) = text.trim().parse()
+            {
+                return pid;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        panic!("stand-in startup test: child never wrote its pid");
+    }
+
+    /// True while `/proc/<pid>` still names a live or unreaped process.
+    fn pid_alive(pid: u32) -> bool {
+        Path::new(&format!("/proc/{pid}")).exists()
+    }
+
+    /// Best-effort kill so a failed assertion cannot leave a dummy child behind.
+    fn reap_if_alive(pid: u32) {
+        if pid_alive(pid) {
+            let _ = Command::new("kill")
+                .args(["-KILL", &pid.to_string()])
+                .status();
+        }
+    }
+
+    /// L-0724: a malformed listening line must kill and reap the child, not leak it.
+    #[test]
+    fn malformed_stand_in_startup_kills_and_reaps_the_child() {
+        let pid_file = temp_pid_file("malformed");
+        let command = dummy_child(
+            &pid_file,
+            "print('not-a-listening-line', flush=True); time.sleep(60)",
+        );
+        let panicked =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| start_stand_in(command)));
+        let pid = wait_pid(&pid_file);
+        let _ = std::fs::remove_file(&pid_file);
+        let alive = pid_alive(pid);
+        reap_if_alive(pid);
+        assert!(panicked.is_err(), "malformed readiness must fail startup");
+        assert!(!alive, "malformed child {pid} still running or unreaped");
+    }
+
+    /// L-0724: dropping a started stand-in still kills and reaps the child.
+    #[test]
+    fn stand_in_drop_kills_and_reaps_the_child() {
+        let server = stand_in();
+        let pid = server.0.id();
+        assert!(pid_alive(pid), "stand-in {pid} should be running");
+        drop(server);
+        assert!(!pid_alive(pid), "stand-in {pid} still running or unreaped");
     }
 }
