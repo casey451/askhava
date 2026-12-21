@@ -39,7 +39,8 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::models::CallsError;
-use crate::pins::{arizona_day, stored_pin};
+use crate::pins::arizona_day;
+use crate::routing::JobPin;
 
 /// Refused LINK replies a phone may send per Arizona day before every LINK from it is refused
 /// unread (CALL-025's per-call PIN count, D-3079).
@@ -197,7 +198,7 @@ async fn matching_request(
         return Ok(None);
     }
     let live = sqlx::query!(
-        "SELECT r.id, r.line_id FROM calls.link_request r \
+        "SELECT r.id, p.pin FROM calls.link_request r \
          JOIN calls.number_pool p ON p.id = r.line_id \
          WHERE r.business_id = $1 AND p.business_id = $1 AND p.closed_at IS NULL \
          AND r.used_at IS NULL AND r.expires_at > $2 ORDER BY r.requested_at FOR UPDATE OF r",
@@ -209,7 +210,8 @@ async fn matching_request(
     .map_err(|_| CallsError::Database)?;
     let mut matched = Vec::new();
     for row in live {
-        if stored_pin(conn, row.line_id).await?.map(|p| p.digits()) == Some(pin.to_owned()) {
+        let stored = row.pin.as_deref().and_then(JobPin::parse);
+        if stored.is_some_and(|p| p.digits() == pin) {
             matched.push(row.id);
         }
     }
