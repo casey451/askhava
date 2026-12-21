@@ -10,6 +10,7 @@ mod conversation;
 mod emergency;
 mod emergency_screen_shapes;
 mod emergency_streets;
+mod golden_run;
 mod intake_timeouts;
 mod job_texts;
 mod page_timing_safety;

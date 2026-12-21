@@ -88,12 +88,30 @@ pub fn reaches(row: &GoldenRow, bank: &QuestionBank) -> bool {
     routed && first.is_some_and(|q| q.id == row.question)
 }
 
+/// Counts [`score`] calls in this crate's tests (L-1686).
+#[cfg(test)]
+static SCORE_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Resets the test-only [`score`] call counter (L-1686).
+#[cfg(test)]
+pub(crate) fn reset_score_calls() {
+    SCORE_CALLS.store(0, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// How many times [`score`] has run since the last reset (L-1686).
+#[cfg(test)]
+pub(crate) fn score_calls() -> usize {
+    SCORE_CALLS.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 /// The run's counts for `version` (OPS-040).
 ///
 /// # Errors
 ///
 /// [`IntakeError::Catalog`] when the bank or the golden set does not load.
 pub fn score(version: &str, at: Timestamp) -> Result<GoldenResultRow, IntakeError> {
+    #[cfg(test)]
+    SCORE_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let bank = question_bank().map_err(|_| IntakeError::Catalog)?;
     let rows = golden_rows()?;
     let right = rows.iter().filter(|r| reaches(r, &bank)).count();
@@ -107,7 +125,8 @@ pub fn score(version: &str, at: Timestamp) -> Result<GoldenResultRow, IntakeErro
 }
 
 /// OPS-040, D-493: runs the golden set for `version` unless it already has a stored run, and
-/// returns the new run; `None` when the version was already run.
+/// returns the new run; `None` when the version was already run. A stored version skips scoring
+/// (L-1686); the insert still uses `ON CONFLICT DO NOTHING` for concurrent start-up.
 ///
 /// # Errors
 ///
@@ -117,6 +136,9 @@ pub async fn run_golden_for(
     version: &str,
     at: Timestamp,
 ) -> Result<Option<GoldenResultRow>, IntakeError> {
+    if models::golden_exists(db, version).await? {
+        return Ok(None);
+    }
     let row = score(version, at)?;
     Ok(models::insert_golden(db, &row).await?.then_some(row))
 }
