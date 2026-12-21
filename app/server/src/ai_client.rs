@@ -86,7 +86,7 @@ pub async fn ai_from_settings(
 ) -> io::Result<Option<SharedAi>> {
     let endpoint = AiEndpointConfig::from_settings(settings, pairs.iter().cloned())
         .map_err(io::Error::other)?;
-    let config = AiConfig::from_pairs(pairs.iter().cloned()).map_err(io::Error::other)?;
+    // L-3419: AI-only settings wait until a credential enables the client.
     let wire = match endpoint.endpoint().map_err(io::Error::other)? {
         AiEndpoint::StandIn(client) => Wire::StandIn(client),
         AiEndpoint::Api(client) => Wire::Api(client),
@@ -103,6 +103,7 @@ pub async fn ai_from_settings(
         key_missing(pool, ID_SECRET).await;
         return Ok(None);
     };
+    let config = AiConfig::from_pairs(pairs.iter().cloned()).map_err(io::Error::other)?;
     let transport = AdapterTransport::new(wire, secret);
     Ok(Some(
         Arc::new(TurnClient::new(transport, config)) as SharedAi
