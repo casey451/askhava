@@ -144,3 +144,17 @@ fn td_pick_03_every_disguise_of_a_contact_bounces() {
         }
     }
 }
+
+/// PICK-052, L-3009, D-7425: an off-platform phrase is refused however its letters are disguised
+/// (an invisible mark inside a word, fullwidth letters), and an ordinary accented note passes.
+#[test]
+fn l3009_a_disguised_off_platform_phrase_is_refused() {
+    for phrase in crate::api::OFF_PLATFORM {
+        for hidden in askhava_core::api::text_disguises(phrase) {
+            let note = format!("We can start Monday, {hidden}");
+            assert!(crate::api::check_note(&note).is_err(), "{note:?}");
+        }
+    }
+    let plain = "Llevamos nuestro propio jabón y podemos empezar el lunes.";
+    assert_eq!(crate::api::check_note(plain), Ok(()));
+}
