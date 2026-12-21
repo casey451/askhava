@@ -114,9 +114,9 @@ fn td_biz_26_postal_address_is_a_box_never_empty() {
 fn l2078_a_street_unit_is_not_a_mailbox() {
     let (po, private) = (MailboxKind::PoBox, MailboxKind::PrivateMailbox);
     let refused = [
-        ("12 Test Way #4, Faketown, AZ 00000", private),
-        ("12 Test Way Apt # 4, Faketown, AZ 00000", private),
-        ("12 Shopmbay Way, Faketown, AZ 00000", private),
+        ("12 Test Way #4", private),
+        ("12 Test Way Apt # 4", private),
+        ("12 Shopmbay Way", private),
         ("100 Test Way PMB, Faketown, AZ", private),
         ("12 Tempo Boxwood Ln, Faketown, AZ 00000", po),
         ("12 Depo Box Way, Faketown, AZ 00000", po),
