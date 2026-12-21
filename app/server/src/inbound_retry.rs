@@ -2,8 +2,8 @@
 //! CON-018, QH-001; D-801, D-2307, D-3135 to D-3139, D-3172, D-3173; T336).
 //!
 //! The route (`inbound_text`) answers such a text 200, raises T325's alert and queues one
-//! `messaging.inbound_retry` task (`inbound_text::RETRY_KIND`) whose payload is the inbox row ID
-//! and the webhook's `OptOutType` code (D-3172). [`run_retry`] reads the row's MessageSid, reads
+//! `messaging.inbound_retry` task (`inbound_text::RETRY_KIND`) whose payload is the inbox row ID,
+//! the webhook's `OptOutType` code and a picture text's media SIDs (D-3172, L-0147). [`run_retry`] reads the row's MessageSid, reads
 //! the body back from Twilio's copy (`SmsBodyRead::fetch_message_body`, outside any transaction)
 //! and runs `inbound_text::rerun`, the route's steps after the inbox insert, in one transaction.
 //! The body is held only in memory, as a `SecretString`, and is never stored or logged (D-801).
@@ -108,7 +108,7 @@ pub async fn run_retry<R: SmsBodyRead + Sync>(
     keys: &RetryKeys,
     task: &Claimed,
 ) -> Result<(), HandlerError> {
-    let (inbox, provider) = payload(task)?;
+    let (inbox, provider, media) = payload(task)?;
     let mut conn = pool.acquire().await.map_err(|_| DB_FAILED)?;
     let found = inbox_message(&mut conn, inbox).await;
     let Some((sid, received_at)) = found.map_err(|_| DB_FAILED)? else {
@@ -120,6 +120,7 @@ pub async fn run_retry<R: SmsBodyRead + Sync>(
     let MessageBody::Body(message) = read.map_err(|_| VENDOR_FAILED)? else {
         return Ok(());
     };
+    let attempt_media = crate::inbound_text::Media::from_sids(sid, media.clone());
     let found = (inbox, received_at, message.from.as_str());
     let (mut tx, newer) = admit(pool, reader, &keys.vault, found).await?;
     let now = keys.clock.now();
@@ -140,13 +141,14 @@ pub async fn run_retry<R: SmsBodyRead + Sync>(
         vault: &keys.vault,
         intake: keys.intake,
     };
-    let outcome = rerun(&ctx, &mut tx, &fields, (inbox, now, reach)).await;
+    let outcome = rerun(&ctx, &mut tx, &fields, (inbox, now, reach, &attempt_media)).await;
     let run = Run {
         inbox,
         provider,
         reach,
         held,
         now,
+        media,
     };
     settle(&mut tx, outcome, &run).await?;
     tx.commit().await.map_err(|_| DB_FAILED)?;
@@ -156,14 +158,23 @@ pub async fn run_retry<R: SmsBodyRead + Sync>(
     Ok(())
 }
 
-/// The task's inbox row ID and the webhook's `OptOutType` it carries (CON-030, D-3172).
-fn payload(task: &Claimed) -> Result<(Uuid, ProviderKeyword), HandlerError> {
+/// The task's inbox row ID, `OptOutType` and media SIDs (L-0147, CON-030, D-3172).
+fn payload(task: &Claimed) -> Result<(Uuid, ProviderKeyword, Vec<String>), HandlerError> {
     let inbox = task.payload["inbox"]
         .as_str()
         .and_then(|id| id.parse::<Uuid>().ok())
         .ok_or(BAD_PAYLOAD)?;
     let provider = ProviderKeyword::from_opt_out_type(task.payload["opt_out_type"].as_str());
-    Ok((inbox, provider))
+    let media = task.payload["media"]
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok((inbox, provider, media))
 }
 
 /// One try's facts for [`settle`].
@@ -173,6 +184,7 @@ struct Run {
     reach: Reach,
     held: Option<Timestamp>,
     now: Timestamp,
+    media: Vec<String>,
 }
 
 /// What follows a run (D-2307, D-3172): a database error fails the claim (the transaction rolls
@@ -185,17 +197,19 @@ async fn settle(db: &mut PgConnection, outcome: Rerun, run: &Run) -> Result<(), 
         Rerun::Failed(step, error, retry) => {
             tracing::warn!(step, error, "inbound retry step failed");
             if retry {
-                queue_next_try(db, (run.inbox, run.provider), run.now)
+                queue_next_try(db, (run.inbox, run.provider, &run.media), run.now)
                     .await
                     .map_err(|_| DB_FAILED)?;
             }
             Ok(())
         }
         Rerun::Stopped => match (run.reach, run.held) {
-            (Reach::Night, Some(until)) => queue_held(db, (run.inbox, run.provider), until)
-                .await
-                .map(|_| ())
-                .map_err(|_| DB_FAILED),
+            (Reach::Night, Some(until)) => {
+                queue_held(db, (run.inbox, run.provider, &run.media), until)
+                    .await
+                    .map(|_| ())
+                    .map_err(|_| DB_FAILED)
+            }
             _ => Ok(()),
         },
         Rerun::Done if run.reach == Reach::Screen => Ok(()),

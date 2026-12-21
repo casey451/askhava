@@ -56,9 +56,9 @@
 //! `crate::` item.
 //!
 //! T336 (D-2307, D-3135 to D-3139): a text stopped by `Halt::Failed` also queues one [`RETRY_KIND`]
-//! task (payload its inbox row ID only, deduped per row) for `inbound_retry`, which reads the body
-//! back from Twilio and runs [`rerun`]: the same steps after the inbox insert. A listed sender's
-//! failure (`Halt::Settled`) and a `BadWebhook` delivery are not retried. Each step is safe to run
+//! task (payload its inbox row ID, `OptOutType` and media SIDs only, deduped per row) for
+//! `inbound_retry`, which reads the body back from Twilio and runs [`rerun`]: the same steps after
+//! the inbox insert. A listed sender's failure (`Halt::Settled`) and `BadWebhook` are not retried. Each step is safe to run
 //! again: the sender lookup and store are keyed by phone, the reads write audit rows only,
 //! `on_received_read` is retried only when it listed nothing (an `Open` or `Resubscribed` repeat
 //! writes nothing), the HELP reply, the business auto reply, the paused emergency claim and the
@@ -138,8 +138,8 @@ pub const FAILED_ALERT: &str = "messaging.inbound_text_failed";
 const HELP_TIMES: (u32, u32) = (2, 24);
 /// The sole-word HELP words the reader flags (CON-018).
 const HELP_WORDS: [&str; 3] = ["help", "info", "ayuda"];
-/// The `core.task` kind that retries a text a module error stopped, payload `{"inbox"}` only
-/// (TXT-012, D-801, D-2307).
+/// The `core.task` kind that retries a text a module error stopped, payload `{"inbox"}` plus
+/// `opt_out_type` and media SIDs when present (TXT-012, D-801, D-2307).
 pub const RETRY_KIND: &str = "messaging.inbound_retry";
 /// The wait before each of the three tries: 5 minutes, 30 minutes, 2 hours (D-2307).
 pub const RETRY_WAITS: [SignedDuration; 3] = [
@@ -418,7 +418,7 @@ async fn text(
     match &done {
         Err(Halt::Failed(step, _)) => {
             failure_alert(db, inbox_id, step).await?;
-            queue_retry(db, (inbox_id, fields.provider), now).await?;
+            queue_retry(db, (inbox_id, fields.provider, &media.sids), now).await?;
         }
         Err(Halt::Settled(step, _)) => failure_alert(db, inbox_id, step).await?,
         _ => {}
@@ -432,7 +432,7 @@ async fn text(
 /// queued once. An insert error is `Halt::Database`.
 async fn queue_retry(
     db: &mut PgConnection,
-    inbox: (Uuid, ProviderKeyword),
+    inbox: (Uuid, ProviderKeyword, &[String]),
     now: Timestamp,
 ) -> Step<()> {
     queue_try(db, inbox, (1, now + RETRY_WAITS[0]))
@@ -440,24 +440,24 @@ async fn queue_retry(
         .map(|_| ())
 }
 
-/// CON-030, D-866, D-3172: a retry's payload: the inbox row ID and, when Twilio's Advanced
-/// Opt-Out matched, its `OptOutType` (`STOP` or `START`), so the retry never re-matches the body.
+/// CON-030, D-866, D-3172, L-0147: a retry's payload: the inbox row ID, Twilio's `OptOutType`
+/// (`STOP` or `START`) and, for a picture text, its media SIDs (see [`retry_payload_with`]).
 #[must_use]
-pub fn retry_payload(inbox_id: Uuid, provider: ProviderKeyword) -> serde_json::Value {
-    match provider {
-        ProviderKeyword::OptOut => json!({ "inbox": inbox_id, "opt_out_type": "STOP" }),
-        ProviderKeyword::Start => json!({ "inbox": inbox_id, "opt_out_type": "START" }),
-        ProviderKeyword::None => json!({ "inbox": inbox_id }),
-    }
+pub fn retry_payload(
+    inbox_id: Uuid,
+    provider: ProviderKeyword,
+    media: &[String],
+) -> serde_json::Value {
+    retry_payload_with(inbox_id, provider, media)
 }
 
 /// Queues try `n` of inbox row `inbox_id` at `at`; true when it was new (D-2307).
 async fn queue_try(
     db: &mut PgConnection,
-    (inbox_id, provider): (Uuid, ProviderKeyword),
+    (inbox_id, provider, media): (Uuid, ProviderKeyword, &[String]),
     (n, at): (usize, Timestamp),
 ) -> Step<bool> {
-    let mut task = NewTask::new(RETRY_KIND, retry_payload(inbox_id, provider), at);
+    let mut task = NewTask::new(RETRY_KIND, retry_payload(inbox_id, provider, media), at);
     task.max_attempts = RETRY_CLAIMS;
     task.dedupe_key = Some(retry_key(inbox_id, n));
     enqueue_task(db, &task)
@@ -489,7 +489,7 @@ pub fn retry_key(inbox_id: Uuid, n: usize) -> String {
 )]
 pub async fn queue_next_try(
     db: &mut PgConnection,
-    inbox: (Uuid, ProviderKeyword),
+    inbox: (Uuid, ProviderKeyword, &[String]),
     now: Timestamp,
 ) -> Result<bool, Rerun> {
     for n in 2..=RETRY_WAITS.len() {
@@ -515,10 +515,10 @@ pub async fn queue_next_try(
 )]
 pub async fn queue_held(
     db: &mut PgConnection,
-    (inbox_id, provider): (Uuid, ProviderKeyword),
+    (inbox_id, provider, media): (Uuid, ProviderKeyword, &[String]),
     until: Timestamp,
 ) -> Result<bool, Rerun> {
-    let mut task = NewTask::new(RETRY_KIND, retry_payload(inbox_id, provider), until);
+    let mut task = NewTask::new(RETRY_KIND, retry_payload(inbox_id, provider, media), until);
     task.max_attempts = RETRY_CLAIMS;
     task.dedupe_key = Some(format!("{RETRY_KIND}:{inbox_id}:held"));
     enqueue_task(db, &task)
@@ -535,14 +535,14 @@ pub async fn queue_held(
     dead_code,
     reason = "only inbound_retry calls it; the test crates that compile this file by #[path] do not (D-3136)"
 )]
-pub async fn rerun(
+pub(crate) async fn rerun(
     ctx: &Ctx<'_>,
     db: &mut PgConnection,
     fields: &Fields<'_>,
-    (inbox_id, now, reach): (Uuid, Timestamp, Reach),
+    (inbox_id, now, reach, media): (Uuid, Timestamp, Reach, &Media),
 ) -> Rerun {
     let at = (inbox_id, now, now);
-    match handle(ctx, db, (fields, &Media::default()), at, reach).await {
+    match handle(ctx, db, (fields, media), at, reach).await {
         Err(Halt::Ends(STOPPED)) => Rerun::Stopped,
         Ok(_) | Err(Halt::Ends(_)) => Rerun::Done,
         Err(Halt::Failed(step, error)) => Rerun::Failed(step, error, true),
@@ -849,9 +849,9 @@ async fn picture_reply(
     Ok(replied)
 }
 
-/// A homeowner picture text's Twilio SIDs, read from the delivery (INT-044, SEC-041; T675).
+/// A homeowner picture text's Twilio SIDs, from the delivery or a retry payload (INT-044, SEC-041, L-0147, T675).
 #[derive(Default)]
-struct Media {
+pub(crate) struct Media {
     /// The delivery's `MessageSid`.
     message: String,
     /// The media SIDs kept, at most `intake::api::MAX_PICTURES`.
@@ -1450,4 +1450,44 @@ async fn receive_locked(
         .await?;
     }
     receive_inbound(db, hook, now).await
+}
+
+/// L-0147, CON-030, D-3172: the retry payload, with the picture text's media SIDs only when there
+/// are any, so a text with no media keeps its payload unchanged.
+fn retry_payload_with(
+    inbox_id: Uuid,
+    provider: ProviderKeyword,
+    media: &[String],
+) -> serde_json::Value {
+    let mut payload = match provider {
+        ProviderKeyword::OptOut => json!({ "inbox": inbox_id, "opt_out_type": "STOP" }),
+        ProviderKeyword::Start => json!({ "inbox": inbox_id, "opt_out_type": "START" }),
+        ProviderKeyword::None => json!({ "inbox": inbox_id }),
+    };
+    if !media.is_empty()
+        && let Some(map) = payload.as_object_mut()
+    {
+        map.insert("media".to_owned(), json!(media));
+    }
+    payload
+}
+
+impl Media {
+    /// L-0147, INT-044, SEC-041: a retry's media from the inbox row's MessageSid and the task's
+    /// media SIDs; a bad message SID or any non-`ME` SID is ignored.
+    #[allow(
+        dead_code,
+        reason = "only inbound_retry calls it; the test crates that compile this file by #[path] do not (D-3136)"
+    )]
+    pub(crate) fn from_sids(message: String, sids: Vec<String>) -> Self {
+        if !(is_sid(&message, "MM") || is_sid(&message, "SM")) {
+            return Media::default();
+        }
+        let sids = sids
+            .into_iter()
+            .filter(|sid| is_sid(sid, "ME"))
+            .take(MAX_PICTURES)
+            .collect();
+        Media { message, sids }
+    }
 }
