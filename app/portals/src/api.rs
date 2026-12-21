@@ -129,12 +129,12 @@ pub use crate::confirm_pay::{
 pub use crate::confirm_waiver::{
     ConfirmFee, ConfirmWaiverError, ConfirmedPick, decide_at_confirm, join_dates, release_no_fee,
 };
-pub use crate::data_download::more_held_items;
 pub use crate::data_download::{
     ANSWER_WITHIN, Acted, DATA_CODE_ROUTE, DATA_REQUEST_ROUTE, DOWNLOAD_ROUTE, DataRequest,
     DataRequestKind, DeleteError, DownloadOwner, HeldItem, RequestError, Section, confirm_request,
     delete_her_data, download_file, open_request, own_conversation_item, resend_request_code,
 };
+pub use crate::data_download::{download_file_for_contact, more_held_items};
 pub use crate::data_request_link::{
     DATA_LINK_LIFE, DATA_LINK_ROUTE, LinkPage, LinkScreen, LinkSent, confirm_data_link,
     data_link_page, number_listed, open_data_link, send_request_link,

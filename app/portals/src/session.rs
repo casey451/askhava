@@ -345,6 +345,14 @@ pub fn csrf_matches(jar: &CookieJar, presented: &str) -> bool {
         .is_some_and(|expected| bool::from(expected.as_bytes().ct_eq(presented.as_bytes())))
 }
 
+impl Session {
+    /// L-0114, SEC-046: the signed-in homeowner's own contact; `None` in any other realm.
+    #[must_use]
+    pub fn homeowner_contact(&self) -> Option<Uuid> {
+        (self.realm == Realm::Homeowner).then_some(self.actor_id)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     //! A session proves only its own realm (TD-SEC-25; SEC-046).
