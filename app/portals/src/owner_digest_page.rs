@@ -1,6 +1,6 @@
 //! The owner digest page (OPS-030, OPS-033, PRIV-006, SEC-005, D-5318, D-5319, T815). `GET`
 //! [`OWNER_DIGEST_ROUTE`] shows T524's [`owner_digest_view`]: the last week's digest as counts and
-//! job or business numbers, the monthly-review flags, the help requests due in the next 4 days
+//! job or business numbers, the monthly-review flags, help requests overdue or due in the next 4 days
 //! and the week's PROBLEM reply words, read under the owner session's proof only. The owner's
 //! view marks the newest pre-render digest row opened only after a successful same-origin GET
 //! render (`ops::api::digest_opened`), so OPS-033's reminder stops; other requests mark nothing.
@@ -275,6 +275,48 @@ mod tests {
                 .await
                 .expect("first already opened")
         );
+    }
+
+    /// L-0601, OPS-033: overdue and upcoming help share the same section.
+    /// The existing four-day cutoff is exclusive, down to the minute shown.
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn overdue_help_is_named_in_the_rendered_digest(pool: PgPool) {
+        use super::{DigestInputs, owner_digest_view, page};
+        use askama::Template;
+        use askhava_core::api::OwnerFlagLimits;
+        use askhava_ops::api::{Asker, HelpLimits, open_help_request};
+        use sqlx::types::Uuid;
+
+        let mut db = pool.acquire().await.expect("db");
+        let now: Timestamp = "2026-11-02T19:00:00Z".parse().expect("Arizona noon");
+        let day = SignedDuration::from_hours(24);
+        let limit = now + SignedDuration::from_hours(96);
+        let minute = SignedDuration::from_mins(1);
+        for due in [now - day, now, limit - minute, limit, limit + minute] {
+            let help = (Uuid::new_v4(), now - day - day, due);
+            open_help_request(&mut db, Asker::Email, help, HelpLimits::default())
+                .await
+                .expect("open help request");
+        }
+        let inputs = DigestInputs {
+            limits: OwnerFlagLimits::default(),
+            restore_actions: ["fake.passed", "fake.failed"],
+        };
+        let view = owner_digest_view(&mut db, None, now, &inputs)
+            .await
+            .expect("digest");
+        let html = page(view).render().expect("page");
+        let (_, section) = html.split_once(r#"<ul id="due-soon">"#).expect("help");
+        let (items, _) = section.split_once("</ul>").expect("end of help");
+        assert_eq!(items.matches("<li>").count(), 3);
+        for due in [
+            "Sun Nov 1, 12:00 PM",
+            "Mon Nov 2, 12:00 PM",
+            "Fri Nov 6, 11:59 AM",
+        ] {
+            assert!(items.contains(due), "{items}");
+        }
+        assert!(html.contains("<h2>Overdue or due in the next 4 days</h2>"));
     }
 
     #[test]

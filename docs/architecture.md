@@ -172,6 +172,8 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Verified fixes (D-7495 through D-7497). Catalog locks served choices. Intake ties eligibility to the current request. Portals reads quote state from one snapshot. Businesses rechecks coverage and locks before recording complaints.
 
+- The owner digest reads open help deadlines through the ops API. Portals includes overdue requests in the same list as upcoming deadlines and displays the times in Arizona local time (D-7510).
+
 - Verified fixes (D-7498 through D-7500). Payments checks report ranges and propagates ledger failures. Intake commits notifications and timers with their triggering writes. Messaging checks settlement ownership. Privacy processes local photo listings in pages.
 
 - Verified fixes (D-7501 through D-7503). Businesses and quotes batch historical lookups. Server records admission time separately from business time. Portals retains unsent drafts on repeated reply presses.
