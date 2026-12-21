@@ -396,3 +396,22 @@ async fn l0384_owner_ip_limits_group_ipv6_by_prefix(pool: PgPool) {
         "the password path keys the same /64 bucket"
     );
 }
+
+/// L-0383 (PICK-055, SEC-014): a non-positive configured Verify threshold clamps to one send a
+/// day, so it never refuses every valid code send.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0383_non_positive_verify_threshold_keeps_a_send(pool: PgPool) {
+    for threshold in [0, -9] {
+        let limit = verify_all(threshold);
+        assert_eq!(limit.scope, "portals.verify_daily_cap");
+        assert_eq!(limit.max, 1, "a non-positive threshold allows one send");
+    }
+    let first = admit_code_send(&pool, (ip(70), Some(id(300))), (at(3 * 86_400), 0)).await;
+    assert_eq!(first.expect("counted"), Admission::Admitted);
+    let second = admit_code_send(&pool, (ip(71), Some(id(301))), (at(3 * 86_400), 0)).await;
+    assert_eq!(
+        second.expect("counted"),
+        Admission::Refused(verify_all(1)),
+        "the clamped cap still stops the next send"
+    );
+}
