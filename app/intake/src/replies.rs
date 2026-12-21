@@ -373,7 +373,7 @@ async fn in_request(
         && let Some(raw) = raw.filter(|_| list_ask(msg.inbound.words).is_none())
         && name_address_open(tx, msg.contact).await?
     {
-        let mut reply = answer_name_address(tx, secret, (msg, raw), settings).await?;
+        let mut reply = answer_name_address(tx, secret, (msg, raw, said), settings).await?;
         if let Reply::Handled(handled) = &mut reply {
             stop_after(tx, secret, msg, handled, spanish_on).await?;
         }
@@ -488,12 +488,11 @@ fn clear(words: &str) -> bool {
 /// its raw text goes to `take_name_address` (which queues T255's `address_arrived` itself) and
 /// [`Taken::Again`] asks once more; [`Taken::Ended`] sends nothing; [`Taken::Stored`] hands off to
 /// step 12, `order_dispatch::show_card_step`, whose card text joins the texts (INT-041, D-4880;
-/// nothing when that step is skipped, an error when it fails). A SAFE
-/// after a 911 text is never her answer: the question is asked once more.
+/// skipped if not due, error on failure). SAFE after a 911 text repeats the question.
 async fn answer_name_address(
     tx: &mut PgConnection,
     secret: &SecretString,
-    (msg, raw): (&TextIn<'_>, RawReply<'_>),
+    (msg, raw, mention): (&TextIn<'_>, RawReply<'_>, Option<Queued>),
     settings: Settings,
 ) -> Result<Reply, IntakeError> {
     let asked = if reads_as_address(raw.raw.expose_secret()) {
@@ -502,6 +501,7 @@ async fn answer_name_address(
         Asked::Other
     };
     let mut handled = receive_answer(tx, secret, msg, settings, asked).await?;
+    handled.texts.extend(mention);
     let Some(conversation) = handled.conversation else {
         return Ok(Reply::Handled(handled));
     };
