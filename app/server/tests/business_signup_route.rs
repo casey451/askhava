@@ -1308,7 +1308,8 @@ async fn signed_in_page(pool: &PgPool, text: &str) -> (String, String) {
         axum::routing::post(signin_post::<NoLinks>),
     );
     let clock = Arc::new(SystemClock);
-    let app = SignIn::new(pool.clone(), clock, Arc::new(NoLinks)).into_router(routes);
+    let app =
+        SignIn::new_link_only_for_tests(pool.clone(), clock, Arc::new(NoLinks)).into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let pre: Vec<String> = jar
         .iter()
