@@ -13,12 +13,14 @@ use std::path::Path;
 use std::sync::Arc;
 
 use askhava_core::api::{
-    Clock, Lease, ManualClock, NewTask, RATE_LIMIT_PRUNE_BATCH, RATE_LIMIT_PRUNE_KIND, Registry,
-    Settings, WorkerId, claim, enqueue, prune_rate_limit_batch, rate_limit_prune_cutoff,
-    schedule_rate_limit_prune,
+    Claimed, Clock, HandlerError, Lease, ManualClock, NewTask, RATE_LIMIT_PRUNE_BATCH,
+    RATE_LIMIT_PRUNE_KIND, Registry, Settings, TaskError, WorkerId, claim, enqueue,
+    prune_rate_limit_batch, rate_limit_prune_cutoff, schedule_rate_limit_prune,
 };
 use askhava_picks::api::ConfirmSettings;
-use askhava_portals::api::{SESSION_SWEEP_KIND, schedule_session_sweep, session_sweep_batch};
+use askhava_portals::api::{
+    SESSION_SWEEP_KIND, run_session_sweep_on, schedule_session_sweep, session_sweep_batch,
+};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 use sqlx::PgPool;
@@ -153,6 +155,66 @@ async fn window(pool: &PgPool, bucket: &str, start: Timestamp) {
         .execute(pool)
         .await
         .expect("window");
+}
+
+fn sweep_task() -> Claimed {
+    Claimed {
+        id: 1,
+        kind: SESSION_SWEEP_KIND.to_owned(),
+        payload: json!({}),
+        attempts: 1,
+    }
+}
+
+/// L-0553 (SEC-004, D-2207): a next-sweep time past `Timestamp::MAX` returns a fixed task error
+/// before enqueueing, and the handler rejects that schedule with its fixed time error.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l_0553_session_sweep_rejects_timestamp_max(pool: PgPool) {
+    let mut conn = pool.acquire().await.expect("conn");
+    assert_eq!(
+        schedule_session_sweep(&mut conn, Timestamp::MAX).await,
+        Err(TaskError::Db)
+    );
+    drop(conn);
+    assert_eq!(
+        pending(&pool, SESSION_SWEEP_KIND).await,
+        0,
+        "no task queued"
+    );
+    let run = Timestamp::from_second(START).expect("start");
+    let outcome = run_session_sweep_on(pool.clone(), sweep_task(), (Timestamp::MAX, run)).await;
+    assert_eq!(
+        outcome,
+        Err(HandlerError("session sweep time is out of range"))
+    );
+    assert_eq!(
+        pending(&pool, SESSION_SWEEP_KIND).await,
+        0,
+        "no task queued"
+    );
+}
+
+/// L-0553 (SEC-004, D-2207): a cutoff before `Timestamp::MIN` returns a fixed time error and
+/// deletes no sessions or queues a sweep when checked subtraction would underflow.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l_0553_session_sweep_rejects_cutoff_timestamp_min(pool: PgPool) {
+    let run = Timestamp::from_second(START).expect("start");
+    session(&pool, run - DAY * 2).await;
+    let outcome = run_session_sweep_on(pool.clone(), sweep_task(), (run, Timestamp::MIN)).await;
+    assert_eq!(
+        outcome,
+        Err(HandlerError("session sweep time is out of range"))
+    );
+    assert_eq!(
+        pending(&pool, SESSION_SWEEP_KIND).await,
+        0,
+        "no task queued"
+    );
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM portals.session").await,
+        1,
+        "no cleanup"
+    );
 }
 
 /// TD-SEC-54 (SEC-004, D-2207).

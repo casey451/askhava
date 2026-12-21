@@ -37,6 +37,8 @@ pub const SWEEP_KIND: &str = "portals.session_sweep";
 /// The most sessions one sweep statement deletes (D-2207).
 pub const SWEEP_BATCH: i64 = 5_000;
 const DAY: SignedDuration = SignedDuration::from_hours(24);
+/// The sweep handler's fixed error when a sweep time cannot be represented (L-0553).
+const SWEEP_TIME: HandlerError = HandlerError("session sweep time is out of range");
 
 /// Why a session step failed. No variant carries a token, an ID or a value (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -250,12 +252,12 @@ pub async fn sweep_batch(pool: &PgPool, before: Timestamp, most: i64) -> Result<
 ///
 /// # Errors
 ///
-/// [`TaskError::Db`].
+/// [`TaskError::Db`] when the next day is out of range or the enqueue fails.
 pub async fn schedule_session_sweep(
     db: &mut PgConnection,
     now: Timestamp,
 ) -> Result<(), TaskError> {
-    let run_at = now + DAY;
+    let run_at = now.checked_add(DAY).map_err(|_| TaskError::Db)?;
     let day = run_at.as_second() / 86_400;
     let mut task = NewTask::new(SWEEP_KIND, serde_json::json!({}), run_at);
     task.dedupe_key = Some(format!("{SWEEP_KIND}:{day}"));
@@ -286,20 +288,20 @@ pub async fn run_session_sweep_at(
 ///
 /// # Errors
 ///
-/// A fixed [`HandlerError`] when a database call fails.
+/// A fixed [`HandlerError`] when a sweep time is out of range or a database call fails.
 pub async fn run_session_sweep_on(
     pool: PgPool,
     _task: Claimed,
     (schedule_now, cutoff_now): (Timestamp, Timestamp),
 ) -> Result<(), HandlerError> {
     let failed = HandlerError("session sweep database call failed");
+    let before = sweep_cutoff(schedule_now, cutoff_now)?;
     {
         let mut conn = pool.acquire().await.map_err(|_| failed)?;
         schedule_session_sweep(&mut conn, schedule_now)
             .await
             .map_err(|_| failed)?;
     }
-    let before = cutoff_now - DAY;
     let full = u64::try_from(SWEEP_BATCH).unwrap_or(u64::MAX);
     loop {
         let deleted = sweep_batch(&pool, before, SWEEP_BATCH)
@@ -309,6 +311,14 @@ pub async fn run_session_sweep_on(
             return Ok(());
         }
     }
+}
+
+/// Validates both sweep times before any enqueue or cleanup (L-0553): returns the expiry cutoff
+/// `DAY` before `cutoff_now`, and rejects an unrepresentable next run or cutoff with
+/// [`SWEEP_TIME`].
+fn sweep_cutoff(schedule_now: Timestamp, cutoff_now: Timestamp) -> Result<Timestamp, HandlerError> {
+    let _next = schedule_now.checked_add(DAY).map_err(|_| SWEEP_TIME)?;
+    cutoff_now.checked_sub(DAY).map_err(|_| SWEEP_TIME)
 }
 
 /// Gives a page without a session its pre-session cookie, keeping one the browser already has,
