@@ -37,8 +37,18 @@ async fn main() -> io::Result<()> {
     askhava_server::install_crypto_provider()?;
     let (settings, _log_guard) = askhava_server::start_up()?;
     let pairs = askhava_server::env_pairs()?;
-    if let Some(done) = run_command(&settings, pairs.clone()).await {
-        return done;
+    if std::env::args().nth(1).as_deref() == Some("migrate") {
+        return run_migrations(&settings).await;
+    }
+    if std::env::args().nth(1).as_deref() == Some("bootstrap-owner") {
+        return bootstrap_owner(&settings).await;
+    }
+    if std::env::args().nth(1).as_deref() == Some("replay") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        return askhava_server::replay_drill(&settings, pairs, &args).await;
+    }
+    if let Some("rotate-keys" | "retire-index-version") = std::env::args().nth(1).as_deref() {
+        return rotate_keys(&settings, pairs).await;
     }
     // The security-event cap and the SEC-040 client address, once per process (T319, D-3134).
     let client_ip =
@@ -68,6 +78,15 @@ async fn main() -> io::Result<()> {
     let app = ai
         .into_iter()
         .fold(app, |app, ai| app.layer(axum::Extension(ai)));
+    serve_until_stop(listener, app, watch).await
+}
+
+/// Serves `app` until SIGINT/SIGTERM or the liveness watch fails.
+async fn serve_until_stop(
+    listener: TcpListener,
+    app: axum::Router,
+    watch: impl std::future::Future<Output = io::Error>,
+) -> io::Result<()> {
     let serve = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
@@ -76,23 +95,6 @@ async fn main() -> io::Result<()> {
     tokio::select! {
         served = serve.into_future() => served,
         failed = watch => Err(failed),
-    }
-}
-
-/// Runs `migrate`, `bootstrap-owner`, `replay` or a rotate-keys command; `None` means serve.
-async fn run_command(
-    settings: &askhava_core::api::Settings,
-    pairs: Vec<(String, String)>,
-) -> Option<io::Result<()>> {
-    match std::env::args().nth(1).as_deref() {
-        Some("migrate") => Some(run_migrations(settings).await),
-        Some("bootstrap-owner") => Some(bootstrap_owner(settings).await),
-        Some("replay") => {
-            let args: Vec<String> = std::env::args().skip(2).collect();
-            Some(askhava_server::replay_drill(settings, pairs, &args).await)
-        }
-        Some("rotate-keys" | "retire-index-version") => Some(rotate_keys(settings, pairs).await),
-        _ => None,
     }
 }
 
