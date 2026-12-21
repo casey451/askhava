@@ -47,7 +47,7 @@ use askhava_core::api::{
 };
 use askhava_intake::api::{ADDRESS_IN_KIND, job_homeowner};
 use askhava_jobs::api::current;
-use askhava_ops::api::{NewAlert, Severity, raise_alert, safe_mode_on};
+use askhava_ops::api::{Severity, raise_alert_once, safe_mode_on};
 use askhava_payments::api::{
     MoneyEventError, PickNow, Releasable, ReleaseError, ReleaseSink, StripeAccount, StripeWebhook,
     late_success, reclear_release,
@@ -273,7 +273,7 @@ async fn email_chosen(pool: &PgPool, pick: Uuid) -> Result<bool, ReleaseError> {
     Ok(choice.email_chosen())
 }
 
-/// The job's homeowner contact through `intake` (D-1602); with none, one High
+/// The job's homeowner contact through `intake` (D-1602); with none, one open High
 /// [`NO_CONTACT_ALERT`] about the pick and `None` (the release is `MovedOn` and nothing
 /// retries it; a person acts on the alert, D-2017).
 async fn contact_of(pool: &PgPool, pick: Uuid, job: Uuid) -> Result<Option<Uuid>, ReleaseError> {
@@ -282,12 +282,7 @@ async fn contact_of(pool: &PgPool, pick: Uuid, job: Uuid) -> Result<Option<Uuid>
         .await
         .map_err(|_| ReleaseError::Database)?;
     if found.is_none() {
-        let alert = NewAlert {
-            kind: NO_CONTACT_ALERT,
-            severity: Severity::High,
-            subject: Some(("pick", pick)),
-        };
-        raise_alert(&mut conn, &alert)
+        raise_alert_once(&mut conn, NO_CONTACT_ALERT, Severity::High, ("pick", pick))
             .await
             .map_err(|_| ReleaseError::Database)?;
     }

@@ -767,3 +767,63 @@ async fn td_pick_49_a_failed_vault_read_recovers_and_shows_once(pool: PgPool) {
         .expect("opened");
     assert!(had_line(&after, job).await);
 }
+
+/// L-1540. Create the job directly, without an intake request naming the homeowner.
+async fn replay_without_contact(pool: &PgPool) -> Uuid {
+    let business = new_business(pool).await;
+    let mut db = pool.acquire().await.expect("db");
+    let job = askhava_jobs::api::create(&mut db, now(), false, Actor::System)
+        .await
+        .expect("job");
+    drop(db);
+    quoted_job(pool, job, &[business]).await;
+    let pick = page_picked(pool, job, 1).await;
+    zero_fee(pool, (business, job)).await;
+    let sink = sink(pool, vault());
+    let clear = || cleared_free(pool, pick, (business, job));
+    let (a, b) = (clear().await, clear().await);
+    let (first, second) = tokio::join!(sink.settle_and_release(a), sink.settle_and_release(b));
+    let replay = sink.settle_and_release(clear().await).await;
+    for result in [first, second, replay] {
+        assert!(matches!(result.expect("settlement"), Released::MovedOn));
+    }
+    let mut db = pool.acquire().await.expect("db");
+    assert!(
+        !askhava_picks::api::is_released(&mut db, pick)
+            .await
+            .expect("release")
+    );
+    assert!(!had_line(pool, job).await);
+    pick
+}
+
+/// Concurrent settlement and a later replay leave one open High alert for each affected pick.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn missing_contact_replays_raise_one_open_high_alert_per_pick(pool: PgPool) {
+    let picks = [
+        replay_without_contact(&pool).await,
+        replay_without_contact(&pool).await,
+    ];
+    let all = tasks(&pool).await;
+    let mut db = pool.acquire().await.expect("db");
+    let alerts = askhava_ops::api::waiting_alerts(&mut db)
+        .await
+        .expect("alerts");
+    let missing: Vec<_> = alerts
+        .iter()
+        .map(|a| &a.subject)
+        .filter(|s| s.kind == askhava_server::release_sink::NO_CONTACT_ALERT)
+        .collect();
+    for pick in picks {
+        assert_eq!(count(&all, BUSINESS_NOTICE_KIND, pick), 0);
+        assert_eq!(count(&all, LINE_RETRY_KIND, pick), 0);
+        let rows: Vec<_> = missing
+            .iter()
+            .filter(|s| s.subject_id == Some(pick))
+            .collect();
+        assert_eq!(rows.len(), 1, "one open alert for pick {pick}");
+        assert_eq!(rows[0].subject_kind.as_deref(), Some("pick"));
+        assert_eq!(rows[0].severity, "high");
+    }
+    assert_eq!(missing.len(), picks.len());
+}
