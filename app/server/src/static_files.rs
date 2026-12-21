@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use askhava_core::api::{Environment, Settings};
 use axum::Router;
 use axum::extract::Request;
-use axum::http::{HeaderValue, header};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use tower_http::services::ServeDir;
@@ -91,11 +91,13 @@ pub fn router(root: &StaticRoot) -> Router {
         .layer(axum::middleware::from_fn(cache_control))
 }
 
-/// Middleware: a year's cache for a found content-hashed file, `no-cache` for anything else.
+/// Middleware: a year's cache for a found content-hashed file and its 304, `no-cache` otherwise.
 async fn cache_control(request: Request, next: Next) -> Response {
     let hashed = content_hashed(request.uri().path());
     let mut response = next.run(request).await;
-    let value = if hashed && response.status().is_success() {
+    let status = response.status();
+    let found = status.is_success() || status == StatusCode::NOT_MODIFIED;
+    let value = if hashed && found {
         LONG_CACHE
     } else {
         REVALIDATE
