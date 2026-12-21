@@ -994,3 +994,73 @@ async fn oversized_message_copy_keeps_the_retry_pending(pool: PgPool) {
             .any(|l| l.contains(marker))
     );
 }
+
+/// L-0147, INT-044: a retried picture text keeps the MMS media its delivery carried, so the
+/// retry marks the text on her open request and queues its picture task with the same SIDs.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0147_a_retry_keeps_the_picture_text_media(pool: PgPool) {
+    let (server, clock) = (stand_in(), clock_at(MORNING));
+    introduce(&pool, &clock, server.1).await;
+    let raw = json!({
+        "from": HER,
+        "to": ASK_HAVA,
+        "body": "here are the photos",
+        "media": ["image/png"],
+        "picture_fixture": true
+    })
+    .to_string();
+    let parsed = stand_in_call(server.1, "POST /_stand_in/twilio/inbound", &raw).await;
+    let names = ["MessageSid", "From", "To", "Body", "NumMedia", "MediaUrl0"];
+    let fields: Vec<(String, String)> = names
+        .iter()
+        .filter_map(|n| {
+            parsed["params"][n]
+                .as_str()
+                .map(|v| ((*n).to_owned(), v.to_owned()))
+        })
+        .collect();
+    let sid = sid_of(&fields);
+    let media_sid = parsed["params"]["MediaUrl0"]
+        .as_str()
+        .expect("media url")
+        .rsplit('/')
+        .next()
+        .expect("media SID")
+        .to_owned();
+    assert_eq!(
+        post(&hooks(&pool, &clock, OTHER_SEAL), &fields).await,
+        StatusCode::OK
+    );
+    let id = inbox(&pool, &sid).await;
+    let tasks = retries(&pool).await;
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(
+        tasks[0].1,
+        json!({ "inbox": id, "media": [media_sid.clone()] }),
+        "the retry keeps the media SIDs the delivery carried"
+    );
+    clock.advance(SignedDuration::from_mins(5));
+    run_due(&pool, &worker(server.1, &clock, SEAL), &clock).await;
+    let choice = id.simple().to_string();
+    let pending: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM intake.intake_answer \
+         WHERE question_id = 'photo_pending' AND choice = $1",
+    )
+    .bind(&choice)
+    .fetch_one(&pool)
+    .await
+    .expect("photo pending");
+    assert_eq!(
+        pending, 1,
+        "the retry marks the picture text on her open request"
+    );
+    let pictures: Vec<serde_json::Value> =
+        sqlx::query_scalar("SELECT payload FROM core.task WHERE kind = 'intake.picture_text'")
+            .fetch_all(&pool)
+            .await
+            .expect("picture task");
+    assert_eq!(
+        pictures,
+        vec![json!({ "inbox": id, "message": sid, "media": [media_sid] })]
+    );
+}
