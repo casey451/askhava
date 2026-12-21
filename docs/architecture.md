@@ -173,6 +173,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 - Messaging serializes the prior listing check and suppression write with START under the phone lock, including portal requests (L-2216, D-7518).
 - Charge recovery completes rollback on locked no-work results before the caller can wait for another provider page (L-0629, D-7524).
 - Timer recovery classifies and revives each task under one row lock inside the audit transaction (L-2616, D-7529).
+- Core (D-7540). Pool wait snapshots copy the acquisition statistics before inspecting the pool.
 - Verified fixes (D-7483). Calls keeps dial evidence separately from audit delivery and commits each safety key with its effects. The chat code check gives back its database connection before provider work. Worker tasks stop at the earlier of their timeout and last confirmed lease expiry.
 
 - Messaging skips the contact lookup for finished texts on retry exhaustion. The transactional write still checks for competing changes (L-2271, D-7519).
