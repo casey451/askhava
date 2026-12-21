@@ -148,6 +148,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Verified fixes (D-7481). Payments reserves automatic evidence submissions and stores progress for open charge retries. Consent cleanup isolates failures by contact. The weekly check uses its scheduled week. Core records outstanding task deaths by day and kind. The worker restores alert checks independently of email delivery.
 - Verified fixes (D-7482). Webhook monitoring bounds outstanding writes. Read checks recover missing hours. License sweeps schedule their next day before processing and isolate individual failures. Alert email returns its connection before delivery. Core tracks task-specific alerts so the hourly check can recover missed notifications.
+- Portals (D-7548). Confirm always enforces the deadline and account rules. Only categories requiring an ROC license read the stored number and freshness record.
 - Verified fixes (D-7483). Calls keeps dial evidence separately from audit delivery and commits each safety key with its effects. The chat code check gives back its database connection before provider work. Worker tasks stop at the earlier of their timeout and last confirmed lease expiry.
 
 - Verified fixes (D-7484). Account notices and photo preparation release pooled connections during slow work. License standing checks isolate failures, signup keeps the committed binding and the health worker recovers interrupted observations from shared storage.

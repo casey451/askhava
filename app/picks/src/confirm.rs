@@ -206,14 +206,14 @@ pub async fn check_at_confirm(
     facts: StoredFacts,
     (now, deadline): (Timestamp, Timestamp),
 ) -> Result<Result<(), Refusal>, PicksError> {
-    if now >= deadline {
-        return Ok(Err(Refusal::Expired));
+    if let Err(reason) = facts.check_window_and_account(now, deadline) {
+        return Ok(Err(reason));
     }
-    if !account_confirms(facts.account) {
-        return Ok(Err(Refusal::Account));
+
+    if end_date_pauses(facts.license_ends_on, facts.bond_cancelled_on, now) {
+        return Ok(Err(Refusal::License));
     }
-    let dated = end_date_pauses(facts.license_ends_on, facts.bond_cancelled_on, now);
-    if dated || !fresh_active(conn, (business, number), now).await? {
+    if !fresh_active(conn, (business, number), now).await? {
         return Ok(Err(Refusal::License));
     }
     Ok(Ok(()))
@@ -663,4 +663,26 @@ pub fn bounce_grace(
             .all(|o| matches!(o, EmailOutcome::Bounced | EmailOutcome::Failed));
     (all_bounced && !emergency && !granted && now < due)
         .then(|| add_business_minutes(due, rules.bounce_grace_minutes))
+}
+
+impl StoredFacts {
+    /// PICK-020, D-4897: check the Confirm window and stored account for every trade.
+    /// Trades requiring an ROC class also need the license checks in [`check_at_confirm`].
+    ///
+    /// # Errors
+    /// [`Refusal::Expired`] at or past the deadline, otherwise [`Refusal::Account`]
+    /// if the account cannot confirm.
+    pub fn check_window_and_account(
+        self,
+        now: Timestamp,
+        deadline: Timestamp,
+    ) -> Result<(), Refusal> {
+        if now >= deadline {
+            return Err(Refusal::Expired);
+        }
+        if !account_confirms(self.account) {
+            return Err(Refusal::Account);
+        }
+        Ok(())
+    }
 }
