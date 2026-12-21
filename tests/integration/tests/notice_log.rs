@@ -258,3 +258,69 @@ async fn td_biz_21_the_log_is_never_deleted(pool: PgPool) {
         .await;
     assert!(gone.is_err(), "the app role deleted the notice log");
 }
+
+/// L-2137: a provider failure stands alone or supersedes a delay only for its own notice.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn provider_send_failure_is_shown_per_address(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let (business, job) = (Uuid::new_v4(), Uuid::new_v4());
+    homeowner_on(&mut db, job).await;
+    sqlx::query(
+        "INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at) \
+         VALUES ($1, $2, false, $3)",
+    )
+    .bind(job)
+    .bind(business)
+    .bind(az(9, 0).to_sqlx())
+    .execute(&mut *db)
+    .await
+    .expect("card");
+    let mut addresses = Vec::new();
+    for (n, name, event) in [
+        (0, "failed", "email.failed"),
+        (1, "delayed", "email.delivery_delayed"),
+        (2, "delivered", "email.delivered"),
+    ] {
+        let mailbox = Uuid::new_v4();
+        addresses.push((mailbox, format!("{name}@fakeco.example")));
+        let notice = NewNoticeLog {
+            business,
+            job,
+            kind: NoticeKind::Card,
+            mailbox,
+            email: Some(email(&mut db, n, event).await),
+        };
+        record_notice(&mut db, &notice, Sending::Sent(az(9, 0)))
+            .await
+            .expect("notice");
+    }
+    sqlx::query(
+        "INSERT INTO messaging.email_event (provider_id, kind, event_at, received_at) \
+         VALUES ('re_log_1', 'email.failed', $1, $1)",
+    )
+    .bind(az(9, 2).to_sqlx())
+    .execute(&mut *db)
+    .await
+    .expect("failure after delay");
+    let NoticeLogPage::Shown(page) = notice_log_page(&mut db, business, (job, 1042), &addresses)
+        .await
+        .expect("page")
+    else {
+        panic!("own job refused");
+    };
+    let failure = "The email provider could not send this message";
+    for (name, status) in [
+        ("failed", failure),
+        ("delayed", failure),
+        ("delivered", "Delivered to your mail server"),
+    ] {
+        let address = format!("to {name}@fakeco.example");
+        let row = page
+            .split("</li>")
+            .find(|row| row.contains(&address))
+            .expect("address in log");
+        assert!(row.contains(status), "{address} should show {status}");
+    }
+    assert_eq!(page.matches(failure).count(), 2);
+    assert!(!page.contains("Delayed by your mail server"));
+}
