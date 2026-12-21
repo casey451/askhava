@@ -180,6 +180,8 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Verified fixes (D-7507). Quotes supplies confirmed wording and structured price ranges together for the homeowner download. Portals masks free text and formats the recorded amounts. AI validates the terms link at the write boundary and shares that rule with the owner form.
 
+- Pilot scorecard pre-launch (L-0530, D-7510; OPS-039): when `now` is before `ScorecardInputs::pilot_start`, `portals::scorecard::owner_scorecard_page` renders a pre-launch state, skips the reversed pilot window and every color, and still shows the weekly minutes form. At the launch instant the page shows week 1.
+
 ## 3. Modules, what each owns, and its tables
 
 Each module owns its files and its tables, and no module reaches into another's tables (`BUILD_BRIEF.md:126`). Each module's tables live in a Postgres schema named after it (D-091). "Calls" lists the lower crates whose `api` it may use, which are exactly the path dependencies in its `Cargo.toml`; `core` is always allowed and is not repeated.

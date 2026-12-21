@@ -9,9 +9,10 @@
 <ul><li><a href="#recruiting">Enter whole minutes in both boxes, up to 10,080 (one full week).</a></li></ul>
 </div>{% endif %}
 <h1>Pilot scorecard</h1>
-<p>Pilot week {{ pilot_week }}. Green means a figure has reached its go line. Amber means it's between its go and stop lines. Red means it's past its stop line. Figures with no line have no color. This page only shows the numbers. It never acts on them.</p>
-<div role="status" aria-live="polite">{% if saved %}<p id="minutes-saved">Your minutes for this week are saved.</p>{% endif %}</div>
-<h2>Paid introductions this month</h2>
+{% if pre_launch %}<p id="pre-launch">The pilot has not started yet. Week 1 starts at launch. Figures are not graded before then.</p>
+{% else %}<p>Pilot week {{ pilot_week }}. Green means a figure has reached its go line. Amber means it's between its go and stop lines. Red means it's past its stop line. Figures with no line have no color. This page only shows the numbers. It never acts on them.</p>
+{% endif %}<div role="status" aria-live="polite">{% if saved %}<p id="minutes-saved">Your minutes for this week are saved.</p>{% endif %}</div>
+{% if !pre_launch %}<h2>Paid introductions this month</h2>
 <p id="ladder">{{ paid_month.text }} paid introductions{% if let Some(c) = paid_month.color %} ({{ c }}){% endif %}, {{ rung }}. Monthly targets: {{ ladder[0] }} for the pilot, {{ ladder[1] }} for $20,000 a year and {{ ladder[2] }} for $50,000 a year.</p>
 {% for s in scopes %}<h2>{{ s.title }}</h2>
 <div role="region" tabindex="0" aria-label="{{ s.title }}"><table class="scorecard">
@@ -41,7 +42,7 @@
 <ul>{% for (b, q) in t.per_pick %}<li>Business {{ b }}: {{ q }} quotes per pick</li>{% endfor %}
 {% for (r, n) in t.not_a_fit %}<li>"Not a fit" cards, {{ r }}: {{ n }}</li>{% endfor %}
 {% for (r, n) in t.refunds %}<li>Refund requests, {{ r }}: {{ n }}</li>{% endfor %}</ul>
-{% endfor %}{% endfor %}<h2>Your minutes this week</h2>
+{% endfor %}{% endfor %}{% endif %}<h2>Your minutes this week</h2>
 <form method="post" action="{{ minutes_route }}" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 {% if refused.is_some() %}<p id="minutes-error" class="field-error">Error: Enter whole minutes in both boxes, up to 10,080 (one full week).</p>

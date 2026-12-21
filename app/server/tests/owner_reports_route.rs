@@ -258,6 +258,10 @@ async fn td_sec_48_the_owner_sees_each_report(pool: PgPool) {
     let scorecard = get(&w, SCORECARD, &w.jar).await.text;
     assert!(scorecard.contains(&format!(r#"action="{MINUTES}""#)));
     assert!(scorecard.contains(&format!(r#"name="csrf" value="{}""#, csrf(&w.jar))));
+    assert!(
+        scorecard.contains("Pilot week"),
+        "with no launch date the current Arizona week is week one"
+    );
     let money = get(&w, &format!("{MONEY}?month=2026-10"), &w.jar)
         .await
         .text;
@@ -418,5 +422,65 @@ fn the_pushed_trades_and_report_settings_parse() {
             ReportSettings::from_settings(&settings(&[])).expect("defaults")
         ),
         "the defaults are the unset settings"
+    );
+}
+
+/// The assembled router with `ASKHAVA_LAUNCH_DATE` set to `launch`.
+fn app_with_launch(pool: &PgPool, launch: Timestamp) -> Router {
+    let stamp = launch.to_string();
+    let reports =
+        ReportSettings::from_settings(&settings(&[("ASKHAVA_LAUNCH_DATE", stamp.as_str())]))
+            .expect("reports");
+    let parts = RouterParts::from((None, None, None, None)).with_report_settings(reports);
+    build_router(pool.clone(), Router::new(), parts)
+}
+
+/// L-0530 (OPS-039, D-019): immediately before launch the served scorecard is pre-launch; at
+/// launch it shows week one.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l_0530_the_served_scorecard_is_pre_launch_until_launch(pool: PgPool) {
+    let w = world(&pool).await;
+    let ahead = Timestamp::now() + SignedDuration::from_hours(1);
+    let before = World {
+        app: app_with_launch(&pool, ahead),
+        pool: w.pool.clone(),
+        jar: w.jar.clone(),
+        events: w.events.clone(),
+        _guard: w._guard,
+    };
+    let page = get(&before, SCORECARD, &before.jar).await;
+    assert_eq!(page.status, 200, "{}", page.text);
+    assert!(
+        !page.text.contains("Pilot week 1"),
+        "before launch the served page must not show week one: {}",
+        page.text
+    );
+    assert!(
+        page.text.contains("The pilot has not started yet"),
+        "pre-launch state: {}",
+        page.text
+    );
+    assert!(
+        !page.text.contains("sc-green")
+            && !page.text.contains("sc-amber")
+            && !page.text.contains("sc-red"),
+        "no grading before launch: {}",
+        page.text
+    );
+
+    let launched_at = Timestamp::now() - SignedDuration::from_secs(1);
+    let at = World {
+        app: app_with_launch(&pool, launched_at),
+        pool: before.pool.clone(),
+        jar: before.jar.clone(),
+        events: before.events.clone(),
+        _guard: before._guard,
+    };
+    let launched = get(&at, SCORECARD, &at.jar).await;
+    assert_eq!(launched.status, 200, "{}", launched.text);
+    assert!(
+        launched.text.contains("Pilot week 1"),
+        "at launch the served page shows week one: {}",
+        launched.text
     );
 }
