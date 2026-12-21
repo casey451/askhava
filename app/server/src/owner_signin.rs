@@ -124,16 +124,10 @@ struct Issued {
 }
 
 /// The owner routes `build_router` merges, with the relying party from the brand file's domain
-/// (D-3844). A domain webauthn-rs refuses serves no owner route, logged once.
+/// (D-3844). L-0157: a refused domain still serves sign-out, step-up and password sign-in; its
+/// passkey challenge and answer answer 503.
 pub fn routes(pool: PgPool) -> Router {
-    let domain = brand().domain();
-    match OwnerAuth::new(domain, &format!("https://{domain}")) {
-        Ok(auth) => served(pool, Arc::new(SystemClock), auth),
-        Err(error) => {
-            tracing::error!(%error, "owner sign-in not served");
-            Router::new()
-        }
-    }
+    routes_for_domain(pool, brand().domain())
 }
 
 /// The routes over `pool`, timed by `clock`, behind `no-store` and the cross-site refusal.
@@ -315,6 +309,9 @@ async fn sign_in(
             challenge,
             credential,
         } => {
+            if !owner.auth.passkey_available() {
+                return passkey_unavailable();
+            }
             let answer = (password, challenge, credential);
             owner_passkey_sign_in(&owner.pool, jar.clone(), answer, &owner.auth, now).await
         }
@@ -345,6 +342,9 @@ async fn passkey_options(
     CsrfForm(_): CsrfForm<ButtonForm>,
 ) -> Response {
     let now = owner.clock.now();
+    if !owner.auth.passkey_available() {
+        return passkey_unavailable();
+    }
     if !passed(admit_owner_passkey_challenge(&owner.pool, site.client, now).await) {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     }
@@ -470,4 +470,23 @@ async fn sign_out_all(
         Ok(jar) => (jar, see_other(OWNER_SIGNIN_ROUTE)).into_response(),
         Err(_) => failed("owner sign-out"),
     }
+}
+
+/// The owner routes for `domain`, as [`routes`] uses the brand's domain (D-3844, L-0157). When
+/// webauthn-rs refuses `domain`, passkey challenge and answer answer 503, while sign-out, step-up
+/// and password sign-in stay served.
+pub fn routes_for_domain(pool: PgPool, domain: &str) -> Router {
+    let auth = match OwnerAuth::new(domain, &format!("https://{domain}")) {
+        Ok(auth) => auth,
+        Err(error) => {
+            tracing::error!(%error, "owner passkey relying party unavailable");
+            OwnerAuth::unavailable()
+        }
+    };
+    served(pool, Arc::new(SystemClock), auth)
+}
+
+/// L-0157: the 503 a passkey challenge or answer returns when the relying party is unavailable.
+fn passkey_unavailable() -> Response {
+    StatusCode::SERVICE_UNAVAILABLE.into_response()
 }

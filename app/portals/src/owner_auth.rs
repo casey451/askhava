@@ -197,7 +197,7 @@ pub struct OwnerEnrolment {
 /// The passkey relying party: Ask Hava's domain and origin (D-098).
 #[derive(Debug)]
 pub struct OwnerAuth {
-    webauthn: Webauthn,
+    webauthn: Option<Webauthn>,
 }
 
 impl OwnerAuth {
@@ -214,7 +214,7 @@ impl OwnerAuth {
             .rp_name(askhava_core::api::brand().display_name())
             .build();
         Ok(Self {
-            webauthn: webauthn.map_err(|_| OwnerAuthError::Passkey)?,
+            webauthn: Some(webauthn.map_err(|_| OwnerAuthError::Passkey)?),
         })
     }
 }
@@ -406,7 +406,7 @@ async fn passkey_ok(
     let (Some(state), Some(answer)) = (state, answer) else {
         return Ok(false);
     };
-    let Ok(result) = auth.webauthn.finish_passkey_authentication(&answer, &state) else {
+    let Ok(result) = auth.finish_passkey_authentication(&answer, &state) else {
         return Ok(false);
     };
     for (factor, json) in db(m::passkeys(conn, owner).await)? {
@@ -805,12 +805,13 @@ pub async fn passkey_sign_in_options(
     auth: &OwnerAuth,
     now: Timestamp,
 ) -> Result<Option<(Uuid, String)>, OwnerAuthError> {
+    let webauthn = auth.passkey()?;
     db(m::sweep_challenges(conn, now).await)?;
     let keys = owner_passkeys(conn).await?;
     if keys.is_empty() {
         return Ok(None);
     }
-    let started = auth.webauthn.start_passkey_authentication(&keys);
+    let started = webauthn.start_passkey_authentication(&keys);
     let (options, state) = started.map_err(|_| OwnerAuthError::Passkey)?;
     let state = serde_json::to_value(&state).map_err(|_| OwnerAuthError::Passkey)?;
     let row = (state, now + CHALLENGE_LIFE, MAX_LIVE_SIGN_IN_CHALLENGES);
@@ -841,7 +842,7 @@ pub async fn passkey_registration_options(
         .collect();
     let shown = format!("{} owner", askhava_core::api::brand().display_name());
     let started =
-        auth.webauthn
+        auth.passkey()?
             .start_passkey_registration(principal.owner, "owner", &shown, Some(known));
     let (options, state) = started.map_err(|_| OwnerAuthError::Passkey)?;
     let state = serde_json::to_value(&state).map_err(|_| OwnerAuthError::Passkey)?;
@@ -870,7 +871,7 @@ pub async fn finish_passkey_registration(
     let (Some(state), Some(answer)) = (state, answer) else {
         return Err(OwnerAuthError::Passkey);
     };
-    let key = auth.webauthn.finish_passkey_registration(&answer, &state);
+    let key = auth.passkey()?.finish_passkey_registration(&answer, &state);
     let key = key.map_err(|_| OwnerAuthError::Passkey)?;
     let json = serde_json::to_value(&key).map_err(|_| OwnerAuthError::Passkey)?;
     let mut tx = db(conn.begin().await)?;
@@ -951,4 +952,43 @@ async fn password_change_keeps_the_runtime_responsive() {
     .await;
     responder.await.expect("response");
     assert_eq!(result.as_deref(), Ok("fake result"));
+}
+
+/// L-0157: an auth without a relying party says so and refuses passkey helpers.
+#[test]
+fn unavailable_owner_auth_refuses_passkeys() {
+    let auth = OwnerAuth::unavailable();
+    assert!(!auth.passkey_available());
+    assert!(auth.passkey().is_err());
+}
+
+impl OwnerAuth {
+    /// L-0157: the passkey relying party when available, else [`OwnerAuthError::Passkey`].
+    fn passkey(&self) -> Result<&Webauthn, OwnerAuthError> {
+        self.webauthn.as_ref().ok_or(OwnerAuthError::Passkey)
+    }
+
+    /// L-0157: finishes a passkey answer only when the relying party is available.
+    fn finish_passkey_authentication(
+        &self,
+        answer: &PublicKeyCredential,
+        state: &PasskeyAuthentication,
+    ) -> Result<webauthn_rs::prelude::AuthenticationResult, OwnerAuthError> {
+        self.passkey()?
+            .finish_passkey_authentication(answer, state)
+            .map_err(|_| OwnerAuthError::Passkey)
+    }
+
+    /// L-0157, SEC-043: whether passkey sign-in and challenges can run.
+    #[must_use]
+    pub fn passkey_available(&self) -> bool {
+        self.webauthn.is_some()
+    }
+
+    /// L-0157, SEC-043: owner auth with no passkey relying party, so password sign-in, step-up,
+    /// sign-out and sign-out everywhere stay served while passkey routes answer 503.
+    #[must_use]
+    pub fn unavailable() -> Self {
+        Self { webauthn: None }
+    }
 }
