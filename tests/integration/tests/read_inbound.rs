@@ -227,4 +227,43 @@ fn the_email_index_matches_by_purpose() {
         email.sender.business,
         email_index(&vault, "other@example.com", true)
     );
+    for from in [
+        "office@example.com",
+        "  office@example.com  ",
+        "Biz Test <Office@Example.com>",
+        "  Biz Test <Office@Example.com>  ",
+        "\tBiz Test <Office@Example.com>\n",
+    ] {
+        let email = read(&body(from, "hi", "pass"), NOW, None).expect("signed");
+        assert_eq!(
+            email.sender.business,
+            email_index(&vault, "office@example.com", true),
+            "business match for {from:?}"
+        );
+        assert_eq!(
+            email.sender.homeowner,
+            email_index(&vault, "office@example.com", false),
+            "homeowner match for {from:?}"
+        );
+        assert_ne!(
+            email.sender.business, email.sender.homeowner,
+            "purpose separation for {from:?}"
+        );
+    }
+    for from in [
+        "Biz Test <Office@Example.com> extra",
+        "  Biz Test <Office@Example.com> extra  ",
+    ] {
+        let email = read(&body(from, "hi", "pass"), NOW, None).expect("signed");
+        assert_ne!(
+            email.sender.business,
+            email_index(&vault, "office@example.com", true),
+            "trailing junk must not match business for {from:?}"
+        );
+        assert_ne!(
+            email.sender.homeowner,
+            email_index(&vault, "office@example.com", false),
+            "trailing junk must not match homeowner for {from:?}"
+        );
+    }
 }
