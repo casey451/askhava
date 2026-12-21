@@ -15,7 +15,7 @@
 //! T384 (PICK-051): [`ShownCard`] (read by [`shown_card`]) adds "Updated <time>" in Arizona time
 //! after the business's own words for an edited quote, on the homeowner's card and the preview.
 
-use askhava_core::api::brand;
+use askhava_core::api::{brand, is_invisible};
 use askhava_licensing::api::{CardLanguage, CardLine};
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -140,17 +140,50 @@ pub fn switch_on(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Summary(String);
 
-/// Words a summary may use that the business did not write: they carry no price, scope or claim.
+/// Words a summary may use that the business did not write: they carry no price, scope or claim, so
+/// "or" and "will" are not among them (L-3020).
 const LINKING_WORDS: &[&str] = &[
-    "a", "an", "and", "the", "of", "to", "for", "in", "on", "at", "with", "is", "it", "this",
-    "will", "be", "by", "or", "y", "el", "la", "los", "las", "de", "del", "en", "un", "una", "con",
-    "por", "para", "o", "es",
+    "a", "an", "and", "the", "of", "to", "for", "in", "on", "at", "with", "is", "it", "this", "be",
+    "by", "y", "el", "la", "los", "las", "de", "del", "en", "un", "una", "con", "por", "para",
+    "es",
 ];
 
-/// Words that carry a "no": a summary may not drop one from a clause it uses (PICK-004).
+/// Words that carry a "no" or a limit: a summary may not drop one from a clause it uses (PICK-004,
+/// L-3023).
 const NEGATIONS: &[&str] = &[
-    "no", "not", "t", "without", "none", "never", "nor", "except", "excluded", "sin", "nunca",
-    "ni", "nada", "excepto",
+    "no",
+    "not",
+    "t",
+    "without",
+    "none",
+    "never",
+    "nor",
+    "except",
+    "excluded",
+    "sin",
+    "nunca",
+    "ni",
+    "nada",
+    "excepto",
+    "cannot",
+    "nothing",
+    "neither",
+    "nobody",
+    "unless",
+    "only",
+    "exclude",
+    "excludes",
+    "excluding",
+    "excluido",
+    "excluida",
+    "excluye",
+    "excluyendo",
+    "tampoco",
+    "nadie",
+    "salvo",
+    "solo",
+    "sólo",
+    "solamente",
 ];
 
 fn words(text: &str) -> impl Iterator<Item = String> + '_ {
@@ -211,10 +244,14 @@ fn adds_nothing(original: &str, summary: &str) -> bool {
 /// PICK-003, PICK-004: the summary to show, or none: none while the setting is off, and none when
 /// it adds a word or number the business did not write beyond [`LINKING_WORDS`], reorders the
 /// business's words, or drops a number, a negation or a clause's last word from a clause it uses
-/// (D-1112).
+/// (D-1112). A summary holding an invisible or text-direction mark is refused too, since what she
+/// reads would not be the words checked (D-7425, L-3021).
 #[must_use]
 pub fn check_summary(setting: SummarySetting, original: &str, summary: &str) -> Option<Summary> {
     if setting == SummarySetting::Off || summary.trim().is_empty() {
+        return None;
+    }
+    if summary.contains(is_invisible) {
         return None;
     }
     adds_nothing(original, summary).then(|| Summary(summary.trim().to_owned()))
