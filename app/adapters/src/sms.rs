@@ -479,8 +479,11 @@ fn read_answer(status: u16, bytes: &[u8]) -> Result<MessageBody, AdapterError> {
 #[cfg(test)]
 mod tests {
     use std::io::{BufRead, BufReader, Write};
-    use std::net::{TcpListener, TcpStream};
+    use std::net::{SocketAddr, TcpListener, TcpStream};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
+    use std::thread::JoinHandle;
+    use std::time::{Duration, Instant};
 
     use askhava_core::api::{Settings, TEST_CONTROL_COMPILED};
 
@@ -492,34 +495,120 @@ mod tests {
     const ME: &str = "ME00000000000000000000000000000001";
     type Seen = Arc<Mutex<Vec<String>>>;
 
+    /// A recording fake Twilio that releases its socket, worker and hang delay on drop.
+    struct FakeTwilio {
+        base: String,
+        seen: Seen,
+        port: u16,
+        stop: Arc<AtomicBool>,
+        worker: Option<JoinHandle<()>>,
+    }
+
+    impl FakeTwilio {
+        /// Stops the worker, joins it, and checks teardown finished without the hang delay.
+        fn teardown(mut self) {
+            let started = Instant::now();
+            self.stop_worker();
+            assert!(
+                started.elapsed() < Duration::from_secs(2),
+                "teardown waited for the hang delay"
+            );
+            let addr = SocketAddr::from(([127, 0, 0, 1], self.port));
+            let still_open = TcpStream::connect_timeout(&addr, Duration::from_millis(200));
+            assert!(still_open.is_err(), "listener still open after teardown");
+        }
+
+        fn stop_worker(&mut self) {
+            self.stop.store(true, Ordering::SeqCst);
+            if let Some(worker) = self.worker.take() {
+                let _ = worker.join();
+            }
+        }
+    }
+
+    impl Drop for FakeTwilio {
+        fn drop(&mut self) {
+            self.stop_worker();
+        }
+    }
+
     /// A recording fake Twilio answering `status` and `body`, or nothing for 5 s when `hang`.
-    fn fake(status: &'static str, body: Vec<u8>, hang: bool) -> (String, Seen) {
+    fn fake(status: &'static str, body: Vec<u8>, hang: bool) -> FakeTwilio {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let seen = Seen::default();
-        let record = Arc::clone(&seen);
-        std::thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                answer(stream, &record, status, &body, hang);
-            }
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker = std::thread::spawn({
+            let record = Arc::clone(&seen);
+            let stop = Arc::clone(&stop);
+            move || serve(listener, stop, record, status, body, hang)
         });
-        (format!("http://127.0.0.1:{port}/twilio"), seen)
+        FakeTwilio {
+            base: format!("http://127.0.0.1:{port}/twilio"),
+            seen,
+            port,
+            stop,
+            worker: Some(worker),
+        }
+    }
+
+    /// Accepts until `stop`, polling so teardown can interrupt a wait with no request.
+    fn serve(
+        listener: TcpListener,
+        stop: Arc<AtomicBool>,
+        record: Seen,
+        status: &'static str,
+        body: Vec<u8>,
+        hang: bool,
+    ) {
+        listener.set_nonblocking(true).unwrap();
+        while !stop.load(Ordering::SeqCst) {
+            match listener.accept() {
+                Ok((stream, _)) => {
+                    stream.set_nonblocking(false).unwrap();
+                    answer(stream, &record, status, &body, hang, Some(stop.as_ref()));
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(_) => break,
+            }
+        }
     }
 
     /// Records one request head, then answers `status` and `body` (after 5 s when `hang`).
-    fn answer(mut stream: TcpStream, record: &Seen, status: &str, body: &[u8], hang: bool) {
+    fn answer(
+        mut stream: TcpStream,
+        record: &Seen,
+        status: &str,
+        body: &[u8],
+        hang: bool,
+        stop: Option<&AtomicBool>,
+    ) {
         let mut head = String::new();
         let mut reader = BufReader::new(stream.try_clone().unwrap());
         while reader.read_line(&mut head).is_ok_and(|n| n > 2) {}
         record.lock().unwrap().push(head);
         if hang {
-            std::thread::sleep(std::time::Duration::from_secs(5));
+            wait_hang(stop);
         }
         let head = format!(
             "HTTP/1.1 {status}\r\nlocation: http://127.0.0.1:9/x\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
             body.len()
         );
         let _ = stream.write_all(&[head.as_bytes(), body].concat());
+    }
+
+    /// Sleeps up to 5 s, returning early when `stop` is set so teardown need not wait.
+    fn wait_hang(stop: Option<&AtomicBool>) {
+        let until = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < until {
+            if stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     /// The texting client for `env`, `mode` and API base `base`; `None` if config refuses.
@@ -589,7 +678,9 @@ mod tests {
     /// canonical is a refusal; none of these sends a request.
     #[tokio::test]
     async fn stand_in_selector_refuses_without_a_request() {
-        let (base, seen) = fake("200 OK", b"x".to_vec(), false);
+        let fake = fake("200 OK", b"x".to_vec(), false);
+        let base = fake.base.clone();
+        let seen = Arc::clone(&fake.seen);
         let url = canonical(MM, ME);
         let sandbox = sms("ci", "sandbox", &base).unwrap();
         assert!(sandbox.fetch_stand_in_media(&url).await.is_none());
@@ -621,21 +712,24 @@ mod tests {
     /// With test control built in, the bytes come from the configured root with Basic auth.
     #[tokio::test]
     async fn stand_in_media_reads_the_configured_root() {
-        let (base, seen) = fake("200 OK", b"fake-png".to_vec(), false);
-        let got = sms("ci", "stand_in", &base)
+        fake("200 OK", b"unused".to_vec(), false).teardown();
+        let fake = fake("200 OK", b"fake-png".to_vec(), false);
+        let got = sms("ci", "stand_in", &fake.base)
             .unwrap()
             .fetch_stand_in_media(&canonical(MM, ME))
             .await;
         if !TEST_CONTROL_COMPILED {
             assert_eq!(got, Some(Err(FetchError::AddressRefused)));
+            fake.teardown();
             return;
         }
         assert_eq!(got, Some(Ok(b"fake-png".to_vec())));
-        let head = seen.lock().unwrap()[0].to_ascii_lowercase();
+        let head = fake.seen.lock().unwrap()[0].to_ascii_lowercase();
         let path =
             format!("get /twilio/2010-04-01/accounts/{AC}/messages/{MM}/media/{ME} http/1.1");
         assert!(head.starts_with(&path.to_ascii_lowercase()), "{head}");
         assert!(head.contains("authorization: basic "));
+        fake.teardown();
     }
 
     /// Status, redirect (never followed), the size cap and the timeout are typed refusals.
@@ -654,22 +748,24 @@ mod tests {
             ("200 OK", b"1234".to_vec(), true, FetchError::TimedOut),
         ];
         for (status, body, hang, want) in cases {
-            let (base, seen) = fake(status, body, hang);
-            let client = sms("ci", "stand_in", &base).unwrap();
+            let fake = fake(status, body, hang);
+            let client = sms("ci", "stand_in", &fake.base).unwrap();
             assert_eq!(client.http.get_media(MM, ME, &small).await, Err(want));
-            assert_eq!(seen.lock().unwrap().len(), 1);
+            assert_eq!(fake.seen.lock().unwrap().len(), 1);
+            fake.teardown();
         }
-        let (base, _) = fake("200 OK", b"1234".to_vec(), false);
-        let client = sms("ci", "stand_in", &base).unwrap();
+        let fake = fake("200 OK", b"1234".to_vec(), false);
+        let client = sms("ci", "stand_in", &fake.base).unwrap();
         assert_eq!(
             client.http.get_media(MM, ME, &small).await,
             Ok(b"1234".to_vec())
         );
+        fake.teardown();
     }
 
     fn answer_message(mut stream: TcpStream, status: &str, body: &[u8], chunked: bool) {
         if !chunked {
-            answer(stream, &Seen::default(), status, body, false);
+            answer(stream, &Seen::default(), status, body, false, None);
             return;
         }
         let mut head = String::new();
