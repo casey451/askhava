@@ -490,3 +490,38 @@ async fn lifetime_first_wins_are_ranked_once_per_scorecard(pool: PgPool) {
     .expect("ranking executions");
     assert_eq!(executions, 1);
 }
+
+/// L-0530 (OPS-039): immediately before launch the scorecard is pre-launch and ungraded; at the
+/// launch instant it shows week one.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l_0530_a_future_pilot_start_is_pre_launch_not_week_one(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    plant(&mut db).await;
+    let mut before = inputs();
+    before.pilot_start = now() + HOUR;
+    let html = owner_scorecard_page(&mut db, &before, ("fake-csrf", None), now())
+        .await
+        .expect("page");
+    assert!(
+        !html.contains("Pilot week 1"),
+        "before launch the page must not show week one: {html}"
+    );
+    assert!(
+        html.contains("The pilot has not started yet"),
+        "pre-launch state: {html}"
+    );
+    assert!(
+        !html.contains("sc-green") && !html.contains("sc-amber") && !html.contains("sc-red"),
+        "no grading before launch: {html}"
+    );
+
+    let mut at_launch = inputs();
+    at_launch.pilot_start = now();
+    let launched = owner_scorecard_page(&mut db, &at_launch, ("fake-csrf", None), now())
+        .await
+        .expect("page");
+    assert!(
+        launched.contains("Pilot week 1"),
+        "at launch the page shows week one: {launched}"
+    );
+}

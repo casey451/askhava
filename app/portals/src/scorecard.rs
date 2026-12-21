@@ -16,7 +16,9 @@
 //! decides nothing: a GET reads only, and no color raises an alert, a task or a change (D-396,
 //! D-446). The one write is [`owner_record_minutes`], the weekly minutes form, through
 //! `ops::api::record_minutes`. `portals` cannot read `Settings`, so the serving route (T305,
-//! D-2128) passes [`ScorecardInputs`]. Counts, code names and record IDs only.
+//! D-2128) passes [`ScorecardInputs`]. Counts, code names and record IDs only. Before
+//! [`ScorecardInputs::pilot_start`] the page is pre-launch: it skips the reversed pilot window
+//! and every color (L-0530, D-7510).
 
 use askama::Template;
 use askhava_businesses::api::{
@@ -69,7 +71,8 @@ pub struct ScorecardInputs {
     pub lines: ScorecardLines,
     /// `Settings::sales_tax_set_aside_basis_points()`, for net per paid introduction.
     pub set_aside_basis_points: u16,
-    /// The pilot's first instant; pilot week 1 starts here.
+    /// The pilot's first instant; pilot week 1 starts here. Before this instant the page is
+    /// pre-launch (L-0530).
     pub pilot_start: Timestamp,
     /// The pushed trades' code names, for OPS-047's figures.
     pub pushed: Vec<String>,
@@ -165,6 +168,8 @@ struct PanelTrade {
 #[derive(Template)]
 #[template(path = "scorecard.html")]
 struct ScorecardView<'a> {
+    /// True while `now` is before the pilot start: no week number and no graded figures.
+    pre_launch: bool,
     pilot_week: u32,
     scopes: Vec<Scope>,
     ladder: [u32; 3],
@@ -546,6 +551,7 @@ fn arizona_monday(t: Timestamp) -> Result<Timestamp, OwnerToolError> {
 }
 
 /// The page's week and pilot windows, the Arizona month's start and the pilot week at `now`.
+/// The caller takes the pre-launch path when `start` is after `now` (L-0530).
 fn windows(
     now: Timestamp,
     start: Timestamp,
@@ -559,6 +565,44 @@ fn windows(
     let pilot_week = now.duration_since(start).as_secs().max(0) / WEEK.as_secs() + 1;
     let pilot_week = u32::try_from(pilot_week).map_err(db)?;
     Ok((week, (start, now), month.timestamp(), pilot_week))
+}
+
+/// L-0530: the minutes notice fields shared by the launched and pre-launch pages.
+fn notice_fields(notice: Option<&MinutesNotice>) -> (bool, Option<&MinutesForm>) {
+    let saved = notice == Some(&MinutesNotice::Saved);
+    let refused = match notice {
+        Some(MinutesNotice::Refused(form)) => Some(form),
+        _ => None,
+    };
+    (saved, refused)
+}
+
+/// OPS-039, L-0530: the pre-launch scorecard. No scorecard read and no color; the minutes form
+/// stays so the owner can still record this week's minutes.
+fn pre_launch_page(
+    (csrf, notice): (&str, Option<&MinutesNotice>),
+) -> Result<String, OwnerToolError> {
+    let (saved, refused) = notice_fields(notice);
+    ScorecardView {
+        pre_launch: true,
+        pilot_week: 0,
+        scopes: Vec::new(),
+        ladder: [0, 0, 0],
+        paid_month: Cell {
+            text: String::new(),
+            color: None,
+        },
+        rung: "",
+        lists: Vec::new(),
+        email: None,
+        panels: Vec::new(),
+        csrf,
+        minutes_route: OWNER_SCORECARD_MINUTES_ROUTE,
+        saved,
+        refused,
+    }
+    .render()
+    .map_err(db)
 }
 
 /// One scope per trade after the total, each row the week's and the pilot's figure.
@@ -617,6 +661,7 @@ async fn ladder(
 /// OPS-039, CALL-024, OPS-046, OPS-047: the owner's pilot scorecard at `now`, every measure per
 /// trade and in total for the week and the pilot to date, colored against `inputs.lines`, with
 /// the minutes form (`csrf` its token) and what `notice` says of the last form sent. Reads only.
+/// Before `inputs.pilot_start` the page is pre-launch and ungraded (L-0530).
 ///
 /// # Errors
 ///
@@ -627,6 +672,9 @@ pub async fn owner_scorecard_page(
     (csrf, notice): (&str, Option<&MinutesNotice>),
     now: Timestamp,
 ) -> Result<String, OwnerToolError> {
+    if now < inputs.pilot_start {
+        return pre_launch_page((csrf, notice));
+    }
     let (week, pilot, month, pilot_week) = windows(now, inputs.pilot_start)?;
     let trades = read!(jobs_by_trade(c, now));
     let mut all: Vec<Uuid> = trades.iter().flat_map(|t| t.jobs.iter().copied()).collect();
@@ -642,7 +690,9 @@ pub async fn owner_scorecard_page(
         let figures = read!(trade_figures(c, &pushed, w));
         panels.push((when, figures.into_iter().map(panel_trade).collect()));
     }
+    let (saved, refused) = notice_fields(notice);
     ScorecardView {
+        pre_launch: false,
         pilot_week,
         scopes,
         ladder: inputs.lines.ladder(),
@@ -653,11 +703,8 @@ pub async fn owner_scorecard_page(
         panels,
         csrf,
         minutes_route: OWNER_SCORECARD_MINUTES_ROUTE,
-        saved: notice == Some(&MinutesNotice::Saved),
-        refused: match notice {
-            Some(MinutesNotice::Refused(form)) => Some(form),
-            _ => None,
-        },
+        saved,
+        refused,
     }
     .render()
     .map_err(db)
