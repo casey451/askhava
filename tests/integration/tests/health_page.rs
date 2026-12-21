@@ -9,6 +9,7 @@
 //! rate (TD-OPS-10's page figures); the OPS-009 spot-check shows 10 distinct cards of the window and
 //! words a window of fewer or none; and a sentinel secret read through `Settings::from_pairs`
 //! reaches the page as its name and flags only, its value, length and hash nowhere.
+//! L-0356: each figure group names the window of every figure it shows.
 
 use std::collections::BTreeSet;
 
@@ -243,16 +244,16 @@ async fn page(pool: &PgPool) -> (String, BTreeSet<Uuid>) {
 async fn td_ops_02_the_page_shows_every_ops_008_figure(pool: PgPool) {
     let (html, _) = page(&pool).await;
     for want in [
-        "Texts to homeowners delivered</dt><dd>2 of 3 (66.6%)",
-        "Failed texts to homeowners</dt><dd>1",
-        "Texts to businesses delivered</dt><dd>1 of 1 (100.0%)",
-        "Emails to businesses</dt><dd>3 sent; 2 delivered (66.6%), 1 bounced (33.3%), 0 complaints (0.0%)",
-        "Emails to homeowners</dt><dd>0 sent; 0 delivered (none sent)",
+        "Texts to homeowners delivered, last 7 days</dt><dd>2 of 3 (66.6%)",
+        "Failed texts to homeowners, last 7 days</dt><dd>1",
+        "Texts to businesses delivered, last 7 days</dt><dd>1 of 1 (100.0%)",
+        "Emails to businesses, last 7 days</dt><dd>3 sent; 2 delivered (66.6%), 1 bounced (33.3%), 0 complaints (0.0%)",
+        "Emails to homeowners, last 7 days</dt><dd>0 sent; 0 delivered (none sent)",
         "Emails sent today</dt><dd>3 of the daily limit of 100",
         "Emails sent this month</dt><dd>4 of the monthly limit of 3000",
-        "first opened by the business</dt><dd>20 minutes",
-        "card to quote</dt><dd>60 minutes",
-        "Job cards quoted within 6 hours</dt><dd>100.0%",
+        "first opened by the business, last 7 days</dt><dd>20 minutes",
+        "card to quote, last 7 days</dt><dd>60 minutes",
+        "Job cards quoted within 6 hours, last 7 days</dt><dd>100.0%",
         "ended without a quote</dt><dd>9 of 12 (75.0%)",
         "Failed charges, last 7 days</dt><dd>1",
         "Charges still pending</dt><dd>1",
@@ -409,4 +410,101 @@ async fn ops_009_spot_check_respects_the_supported_range(pool: PgPool) {
             Err(OwnerToolError::Refused)
         );
     }
+}
+
+/// The health-figure groups: each `<h2>` followed by a `health-figures` list.
+fn health_figure_groups(html: &str) -> Vec<(&str, Vec<&str>)> {
+    let mut groups = Vec::new();
+    for chunk in html.split("<h2>").skip(1) {
+        let Some((title, rest)) = chunk.split_once("</h2>") else {
+            continue;
+        };
+        if !rest.contains("class=\"health-figures\"") {
+            continue;
+        }
+        let list = rest
+            .split("class=\"health-figures\">")
+            .nth(1)
+            .and_then(|s| s.split("</dl>").next())
+            .unwrap_or("");
+        let labels = list
+            .split("<dt>")
+            .skip(1)
+            .filter_map(|part| part.split("</dt>").next())
+            .collect();
+        groups.push((title, labels));
+    }
+    groups
+}
+
+fn group_named<'a>(
+    groups: &'a [(&'a str, Vec<&'a str>)],
+    prefix: &str,
+) -> &'a (&'a str, Vec<&'a str>) {
+    groups
+        .iter()
+        .find(|(title, _)| title.starts_with(prefix))
+        .unwrap_or_else(|| panic!("missing group {prefix}"))
+}
+
+fn shows_window(title: &str, label: &str, window: &str) -> bool {
+    title.contains(window) || label.contains(window)
+}
+
+fn assert_group_windows(title: &str, labels: &[&str]) {
+    for label in labels {
+        if label.contains("today") {
+            assert!(
+                shows_window(title, label, "today"),
+                "day figure {label:?} under {title:?} names no day window"
+            );
+        } else if label.contains("this month") {
+            assert!(
+                shows_window(title, label, "this month"),
+                "month figure {label:?} under {title:?} names no month window"
+            );
+        } else {
+            assert!(
+                shows_window(title, label, "last 7 days"),
+                "weekly figure {label:?} under {title:?} names no 7-day window"
+            );
+        }
+    }
+}
+
+/// L-0356, OPS-008: a weekly heading never covers a day or month figure, each
+/// texts-and-emails and quote-timing figure names its window, and planted values stay.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l_0356_each_health_group_names_its_figures_windows(pool: PgPool) {
+    let (html, _) = page(&pool).await;
+    for want in [
+        "2 of 3 (66.6%)",
+        "1 of 1 (100.0%)",
+        "3 sent; 2 delivered (66.6%), 1 bounced (33.3%), 0 complaints (0.0%)",
+        "3 of the daily limit of 100",
+        "4 of the monthly limit of 3000",
+        "20 minutes",
+        "60 minutes",
+        "100.0%",
+        "9 of 12 (75.0%)",
+    ] {
+        assert!(html.contains(want), "missing value {want:?}");
+    }
+
+    let groups = health_figure_groups(&html);
+    for (title, labels) in &groups {
+        if title.contains("last 7 days") {
+            for label in labels {
+                assert!(
+                    !label.contains("today") && !label.contains("this month"),
+                    "weekly heading {title:?} covers {label:?}"
+                );
+            }
+        }
+    }
+
+    let (messages_title, message_labels) = group_named(&groups, "Texts and emails");
+    assert_group_windows(messages_title, message_labels);
+    let (timing_title, timing_labels) = group_named(&groups, "Quote timing");
+    assert_group_windows(timing_title, timing_labels);
 }
