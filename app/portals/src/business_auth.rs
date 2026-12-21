@@ -670,7 +670,7 @@ async fn notice_post<M: SignInMail>(
             .await
             .is_err()
         {
-            return failure("link not sent");
+            tracing::warn!("sign-in link was not sent");
         }
     }
     page(jar, "sent", ("", ""), false)
@@ -723,19 +723,19 @@ pub async fn signin_request<M: SignInMail>(
     let Ok(mut db) = state.pool.acquire().await else {
         return failure("database");
     };
-    let now = state.clock.now();
+    let (now, mut deliveries) = (state.clock.now(), Vec::new());
     let Ok(found) = state.mail.addresses(&mut db, email).await else {
         return failure("address lookup");
     };
     drop(db);
     for to in found {
-        if send_one(&state.pool, state.mail.as_ref(), to, (now, None))
-            .await
-            .is_err()
-        {
-            return failure("link not sent");
-        }
+        let (pool, mail) = (state.pool.clone(), Arc::clone(&state.mail));
+        deliveries.push(tokio::spawn(deliver_link(pool, mail, to, (now, None))));
     }
+    wait_for_reply(deliveries).await;
+    // The floor hides whether any address was on file and how slow the mail is.
+    // Sends that outlast the floor finish in the background and log a failure.
+    // The reply is the same page either way (SEC-004, SEC-026).
     page(jar, "sent", ("", ""), false)
 }
 
@@ -1305,6 +1305,36 @@ impl<V: VerifyAdapter + Send + Sync + 'static> Codes for V {
     fn check<'a>(&'a self, to: &'a CodeTo, code: &'a str) -> CodeFuture<'a, Option<bool>> {
         Box::pin(async move { self.check_code(to.address(), code).await.ok() })
     }
+}
+
+/// How long [`signin_request`] takes to reply whether or not the address is on file (SEC-004,
+/// SEC-026, L-0201): all sends start at once, and the reply waits at most this long for them.
+const REPLY_WINDOW: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// Sends one link off the request (L-0201); a failed or slow send never changes the reply.
+async fn deliver_link<M: SignInMail>(
+    pool: PgPool,
+    mail: Arc<M>,
+    to: SignInAddress,
+    timing: (Timestamp, Option<i64>),
+) {
+    if send_one(&pool, mail.as_ref(), to, timing).await.is_err() {
+        tracing::warn!("sign-in link was not sent");
+    }
+}
+
+/// Waits for the started deliveries until the reply window ends; any still running keep going
+/// in the background, and the reply is never sent before the window ends (SEC-004, SEC-026,
+/// L-0201).
+async fn wait_for_reply(deliveries: Vec<tokio::task::JoinHandle<()>>) {
+    let reply_at = tokio::time::Instant::now() + REPLY_WINDOW;
+    let drain = async {
+        for delivery in deliveries {
+            let _ = delivery.await;
+        }
+    };
+    let _ = tokio::time::timeout_at(reply_at, drain).await;
+    tokio::time::sleep_until(reply_at).await;
 }
 
 #[cfg(test)]

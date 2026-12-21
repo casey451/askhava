@@ -420,3 +420,132 @@ async fn td_a11y_02_a_failed_submit_keeps_the_value(pool: PgPool) {
     assert!(!page.contains("disabled"));
     assert!(w.mail.links().is_empty());
 }
+
+/// A mail side whose one on-file address gets `owner@x.example`; every send takes `delay`.
+struct SlowMail {
+    business: Uuid,
+    delay: std::time::Duration,
+}
+
+impl SignInMail for SlowMail {
+    async fn addresses(
+        &self,
+        _db: &mut PgConnection,
+        address: &str,
+    ) -> Result<Vec<SignInAddress>, PortalsError> {
+        Ok(if address == "owner@x.example" {
+            vec![SignInAddress {
+                business: self.business,
+                mailbox: Uuid::from_u128(0xa1),
+            }]
+        } else {
+            Vec::new()
+        })
+    }
+
+    async fn send_link(
+        &self,
+        _db: &mut PgConnection,
+        _to: SignInAddress,
+        _link: &SecretString,
+    ) -> Result<(), PortalsError> {
+        tokio::time::sleep(self.delay).await;
+        Ok(())
+    }
+}
+
+/// L-0201 (SEC-004, SEC-026): on-file and unknown addresses answer together, and a slow mail send
+/// does not hold the reply.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0201_slow_send_does_not_mark_on_file_addresses(pool: PgPool) {
+    let w = world(&pool).await;
+    let clock = Arc::new(ManualClock::new(start()));
+    let mail = Arc::new(SlowMail {
+        business: w.x,
+        delay: std::time::Duration::from_millis(600),
+    });
+    let routes = Router::new().route(
+        SIGNIN_ROUTE,
+        get(signin_form).post(signin_request::<SlowMail>),
+    );
+    let app = SignIn::new(pool, clock, mail).into_router(routes);
+    let mut browser = Browser::default();
+    let started = std::time::Instant::now();
+    let (on_file, _) = browser
+        .press(&app, "/b/sign-in", "/b/sign-in", "&email=owner@x.example")
+        .await;
+    let on_file_time = started.elapsed();
+    assert!(on_file.contains("Check your email"), "same sent page");
+    let started = std::time::Instant::now();
+    let (unknown, _) = browser
+        .press(&app, "/b/sign-in", "/b/sign-in", "&email=nobody@x.example")
+        .await;
+    let unknown_time = started.elapsed();
+    assert!(unknown.contains("Check your email"), "same sent page");
+    assert!(
+        on_file_time < std::time::Duration::from_millis(500),
+        "a slow send held the reply: {on_file_time:?}"
+    );
+    let diff = on_file_time.abs_diff(unknown_time);
+    assert!(
+        diff < std::time::Duration::from_millis(150),
+        "reply time marks on-file: on-file {on_file_time:?}, unknown {unknown_time:?}"
+    );
+}
+
+/// A mail side whose one on-file address gets `owner@x.example`; every send fails.
+struct FailingMail {
+    business: Uuid,
+}
+
+impl SignInMail for FailingMail {
+    async fn addresses(
+        &self,
+        _db: &mut PgConnection,
+        address: &str,
+    ) -> Result<Vec<SignInAddress>, PortalsError> {
+        Ok(if address == "owner@x.example" {
+            vec![SignInAddress {
+                business: self.business,
+                mailbox: Uuid::from_u128(0xa1),
+            }]
+        } else {
+            Vec::new()
+        })
+    }
+
+    async fn send_link(
+        &self,
+        _db: &mut PgConnection,
+        _to: SignInAddress,
+        _link: &SecretString,
+    ) -> Result<(), PortalsError> {
+        Err(PortalsError::Database)
+    }
+}
+
+/// L-0201 (SEC-004, SEC-026): a failed link send still answers the same sent page as an unknown
+/// address, so a 500 does not reveal which emails are on file.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0201_send_failure_keeps_the_same_sent_page(pool: PgPool) {
+    let w = world(&pool).await;
+    let clock = Arc::new(ManualClock::new(start()));
+    let mail = Arc::new(FailingMail { business: w.x });
+    let routes = Router::new().route(
+        SIGNIN_ROUTE,
+        get(signin_form).post(signin_request::<FailingMail>),
+    );
+    let app = SignIn::new(pool, clock, mail).into_router(routes);
+    let mut browser = Browser::default();
+    let (on_file, _) = browser
+        .press(&app, "/b/sign-in", "/b/sign-in", "&email=owner@x.example")
+        .await;
+    assert!(
+        on_file.contains("Check your email"),
+        "the sent page, not an error: {on_file}"
+    );
+    let (unknown, _) = browser
+        .press(&app, "/b/sign-in", "/b/sign-in", "&email=nobody@x.example")
+        .await;
+    assert_eq!(on_file, unknown, "the reply is identical either way");
+}
