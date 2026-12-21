@@ -323,7 +323,20 @@ async fn again<S: Sink>(
         .await?
         .ok_or(IntakeError::UnknownRequest)?;
     models::lock_homeowner(&mut tx, homeowner).await?;
-    if models::latest_answer(&mut tx, conversation, ZIP_ASKS).await? != Some("asked".to_owned()) {
+    // A delayed reply can put the retry marker earlier than the original ask.
+    let may_retry = sqlx::query_scalar!(
+        r#"SELECT (EXISTS (SELECT 1 FROM intake.intake_answer
+                           WHERE conversation_id = $1 AND question_id = $2 AND choice = 'asked')
+               AND NOT EXISTS (SELECT 1 FROM intake.intake_answer
+                               WHERE conversation_id = $1 AND question_id = $2 AND choice = 'again'))
+                  AS "may_retry!""#,
+        conversation,
+        ZIP_ASKS
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    if !may_retry {
         return Ok(ZipStep::Waiting);
     }
     let queued = ask(
