@@ -270,21 +270,20 @@ where
         .first_unsure_at
         .is_some_and(|t| now - GIVE_UP_AFTER >= t)
     {
-        return drop_with_alert(db, (row.id, leased), GIVEN_UP_ALERT)
-            .await
-            .map(|()| None);
+        drop_leased(db, row.id, leased, DropAlert::Row(GIVEN_UP_ALERT)).await?;
+        return Ok(None);
     }
     if row.first_unsure_at.is_none() && now - EXPIRE_AFTER >= row.queued_at {
-        expire_unsent(db, row.id, leased).await?;
+        drop_leased(db, row.id, leased, DropAlert::Expired).await?;
         return Ok(None);
     }
     if row.marked {
         if EXPIRED_MARKS.contains(&row.template_id.as_str()) {
-            return drop_leased(db, row.id, leased).await.map(|_| None);
+            drop_leased(db, row.id, leased, DropAlert::None).await?;
+            return Ok(None);
         }
-        return drop_with_alert(db, (row.id, leased), MARKED_ALERT)
-            .await
-            .map(|()| None);
+        drop_leased(db, row.id, leased, DropAlert::Row(MARKED_ALERT)).await?;
+        return Ok(None);
     }
     let address;
     let to = if row.homeowner {
@@ -297,7 +296,8 @@ where
         };
         let resolved = drain.resolver.address(db, due).await;
         let DueAddress::To(to) = resolved.map_err(|_| EmailError::Database)? else {
-            return drop_leased(db, row.id, leased).await.map(|_| None);
+            drop_leased(db, row.id, leased, DropAlert::None).await?;
+            return Ok(None);
         };
         address = to;
         EmailTo::Business(address.expose_secret())
@@ -332,7 +332,9 @@ async fn drain_one<E: EmailAdapter + Sync, R: BusinessAddresses + Sync>(
             complete(&mut conn, row.id, times, Some(reply)).await
         }
         Ok(_) => return Ok(conn),
-        Err(EmailError::NoAddress) => drop_leased(&mut conn, row.id, times.0).await.map(drop),
+        Err(EmailError::NoAddress) => {
+            drop_leased(&mut conn, row.id, times.0, DropAlert::None).await
+        }
         Err(error) => Err(error),
     };
     if result.is_err() {
@@ -375,53 +377,45 @@ async fn complete(
     Ok(())
 }
 
+/// Pre-delivery alerts are either per row or shared across expired emails.
+enum DropAlert {
+    None,
+    Row(&'static str),
+    Expired,
+}
+
 /// Address resolution may outlive the queued lease. Only the drain that
-/// still owns it may discard the row and erase its rendered message.
+/// still owns it may discard the row. Commit the alert and erasure together
+/// so a failed alert leaves the unsent row available for retry (L-2135).
 async fn drop_leased(
     db: &mut PgConnection,
     id: Uuid,
     leased: Timestamp,
-) -> Result<bool, EmailError> {
+    alert: DropAlert,
+) -> Result<(), EmailError> {
     use sqlx::Connection;
     let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
     let (status, _, matching) = models::locked_email(&mut tx, id, Some(leased)).await?;
-    if !matching || status != "queued" {
-        return Ok(false);
+    if !matching || status != "queued" || !models::drop_email(&mut tx, id).await? {
+        return Ok(());
     }
-    let dropped = models::drop_email(&mut tx, id).await?;
-    tx.commit().await.map_err(|_| EmailError::Database)?;
-    Ok(dropped)
-}
-
-/// Drops row `id` and, if this call dropped it, raises one High `kind` alert naming the row only.
-async fn drop_with_alert(
-    db: &mut PgConnection,
-    (id, leased): (Uuid, Timestamp),
-    kind: &'static str,
-) -> Result<(), EmailError> {
-    if drop_leased(db, id, leased).await? {
-        let alert = NewAlert {
-            kind,
-            severity: Severity::High,
-            subject: Some((EMAIL_ROW, id)),
-        };
-        raise_alert(db, &alert)
-            .await
-            .map_err(|_| EmailError::Database)?;
+    match alert {
+        DropAlert::None => {}
+        DropAlert::Row(kind) => {
+            let alert = NewAlert {
+                kind,
+                severity: Severity::High,
+                subject: Some((EMAIL_ROW, id)),
+            };
+            raise_alert(&mut tx, &alert)
+                .await
+                .map_err(|_| EmailError::Database)?;
+        }
+        DropAlert::Expired => {
+            raise_kind_once(&mut tx, EXPIRED_ALERT, Severity::High)
+                .await
+                .map_err(|_| EmailError::Database)?;
+        }
     }
-    Ok(())
-}
-
-/// An expired unsent email raises one alert by kind across the queue.
-async fn expire_unsent(
-    db: &mut PgConnection,
-    id: Uuid,
-    leased: Timestamp,
-) -> Result<(), EmailError> {
-    if drop_leased(db, id, leased).await? {
-        raise_kind_once(db, EXPIRED_ALERT, Severity::High)
-            .await
-            .map_err(|_| EmailError::Database)?;
-    }
-    Ok(())
+    tx.commit().await.map_err(|_| EmailError::Database)
 }
