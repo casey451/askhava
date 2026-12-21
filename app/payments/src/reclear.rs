@@ -292,9 +292,29 @@ mod tests {
         assert_eq!(cleared(&mut db, pick).await, Err(ReleaseError::Database));
     }
 
+    /// L-0699: the same app role and pick first reach the fee lookup (`NoFeeDecision`); after
+    /// `pick_fee` SELECT is revoked, intent lookup still answers `WrongIntent` and the fee read
+    /// is `Database`, so an earlier grant failure cannot stand in for the fee-read error.
     #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
     async fn td_int_39_a_failed_fee_read_is_a_database_error(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
+        let pick = Uuid::from_u128(61);
+        sqlx::query!("SET ROLE askhava_app")
+            .execute(&mut *db)
+            .await
+            .expect("role");
+        assert_eq!(
+            Releasable::from_stored_success(&mut db, pick).await,
+            Err(ReleaseError::WrongIntent)
+        );
+        assert_eq!(
+            cleared(&mut db, pick).await,
+            Err(ReleaseError::NoFeeDecision)
+        );
+        sqlx::query!("RESET ROLE")
+            .execute(&mut *db)
+            .await
+            .expect("reset");
         sqlx::query!("REVOKE SELECT ON payments.pick_fee FROM askhava_app")
             .execute(&mut *db)
             .await
@@ -303,7 +323,10 @@ mod tests {
             .execute(&mut *db)
             .await
             .expect("role");
-        let pick = Uuid::from_u128(61);
+        assert_eq!(
+            Releasable::from_stored_success(&mut db, pick).await,
+            Err(ReleaseError::WrongIntent)
+        );
         assert_eq!(cleared(&mut db, pick).await, Err(ReleaseError::Database));
     }
 
