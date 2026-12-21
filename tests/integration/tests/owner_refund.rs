@@ -45,6 +45,7 @@ fn secret() -> SecretString {
 #[derive(Default)]
 struct FakeStripe {
     sent: Mutex<Vec<String>>,
+    fail_first: Mutex<bool>,
 }
 
 impl PaymentsAdapter for FakeStripe {
@@ -69,6 +70,9 @@ impl PaymentsAdapter for FakeStripe {
         _: &IdempotencyKey,
         intent: &str,
     ) -> Result<StripeRefund, AdapterError> {
+        if std::mem::take(&mut *self.fail_first.lock().expect("lock")) {
+            return Err(AdapterError::NotSent);
+        }
         self.sent.lock().expect("lock").push(intent.to_owned());
         Ok(StripeRefund {
             id: "re_FakeT205".to_owned(),
@@ -433,4 +437,41 @@ async fn td_fee_74_the_evidence_press_is_scoped_to_its_pick(pool: PgPool) {
     let log = owner_audit_log_page(&mut db, 0).await.expect("log");
     assert!(log.contains(OWNER_EVIDENCE_ACTION) && log.contains(&format!("picks.pick {p}")));
     assert!(log.contains("<td>Owner</td>"));
+}
+
+/// L-0474 (SEC-006, FEE-026): a press that refunds nothing writes no owner audit row, and the
+/// later press that actually refunds writes the one row about the pick.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0474_owner_refund_audit_follows_the_refund(pool: PgPool) {
+    let (pick, _) = charged(&pool, "L").await;
+    let stripe = FakeStripe::default();
+    *stripe.fail_first.lock().expect("lock") = true;
+    let mut db = pool.acquire().await.expect("db");
+    let jar = signed_in(&mut db).await;
+    let fresh = owner(&mut db, &jar, 10).await;
+    drop(db);
+    let failed = owner_refund(&pool, (&stripe, &secret()), &fresh, pick, at(10)).await;
+    assert_eq!(failed, Ok(RefundOutcome::Failed));
+    assert_eq!(
+        owner_rows(&pool, OWNER_REFUND_ACTION, pick).await,
+        0,
+        "a failed try writes no owner refund audit row"
+    );
+    let (blocked_pick, blocked_intent) = charged(&pool, "L2").await;
+    open(&pool, "dp_FakeT205L2", &blocked_intent).await;
+    let blocked = owner_refund(&pool, (&stripe, &secret()), &fresh, blocked_pick, at(20)).await;
+    assert_eq!(blocked, Ok(RefundOutcome::Blocked));
+    assert_eq!(
+        owner_rows(&pool, OWNER_REFUND_ACTION, blocked_pick).await,
+        0,
+        "a blocked try writes no owner refund audit row"
+    );
+    let refunded = owner_refund(&pool, (&stripe, &secret()), &fresh, pick, at(30)).await;
+    assert_eq!(
+        refunded,
+        Ok(RefundOutcome::Refunded("re_FakeT205".to_owned()))
+    );
+    assert_eq!(owner_rows(&pool, OWNER_REFUND_ACTION, pick).await, 1);
+    assert_eq!(ledger_rows(&pool, "refund").await, 1);
+    assert_eq!(stripe.sent.lock().expect("lock").len(), 1);
 }

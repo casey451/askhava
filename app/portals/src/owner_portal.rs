@@ -842,8 +842,8 @@ async fn refund_gate(
 /// FEE-026, SEC-006, SEC-043, D-3883: after a fresh factor, refunds `pick`'s charge in full once
 /// through `payments::api::request_refund` with [`RefundTrigger::Owner`]; a replayed press sends
 /// nothing and books no second ledger row, and a disputed charge is `Blocked` there. One owner
-/// audit row about the pick, written once however often it is pressed; a failed audit write after
-/// the refund never hides it: the outcome is answered and Casey alerted (L-0472).
+/// audit row about the pick is written once only when its refund succeeded; a failed audit write
+/// never hides the refund: the outcome is answered and Casey alerted (L-0472, L-0474).
 ///
 /// # Errors
 ///
@@ -866,7 +866,7 @@ pub async fn owner_refund(
         .map_err(money_error)?;
     let entry = owner_entry(principal, OWNER_REFUND_ACTION, pick, Change::Action);
     let audited = match pool.acquire().await {
-        Ok(mut conn) => audit_once(&mut conn, &entry).await.is_ok(),
+        Ok(mut conn) => refund_audited(&mut conn, &entry, pick, &outcome).await,
         Err(_) => false,
     };
     if !audited {
@@ -1907,4 +1907,30 @@ impl SettingsError {
             },
         }
     }
+}
+
+/// L-0474: writes the owner refund audit row only when the pick's refund succeeded. A press
+/// that was blocked, failed or is still in flight writes no row; a later press after success
+/// writes a missing row (L-0472).
+async fn refund_audited(
+    conn: &mut PgConnection,
+    entry: &AuditEntry,
+    pick: Uuid,
+    outcome: &RefundOutcome,
+) -> bool {
+    let needed = match outcome {
+        RefundOutcome::Refunded(_) => true,
+        RefundOutcome::Blocked | RefundOutcome::Failed => false,
+        RefundOutcome::Unchanged => !matches!(
+            refund_state(&mut *conn, pick).await,
+            Ok(PickRefundState::NoRefund
+                | PickRefundState::InFlight
+                | PickRefundState::Failed
+                | PickRefundState::Blocked)
+        ),
+    };
+    if !needed {
+        return true;
+    }
+    audit_once(conn, entry).await.is_ok()
 }
