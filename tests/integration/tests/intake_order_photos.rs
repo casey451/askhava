@@ -908,3 +908,33 @@ async fn td_int_49_a_media_url_off_twilio_is_refused(pool: PgPool) {
     assert!(kit.fetched().is_empty(), "nothing fetched");
     assert!(photos(&kit).await.is_empty());
 }
+
+/// L-1820: a crash after enqueue but before completion must not fork the held picture poll.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn replayed_held_picture_keeps_one_successor_per_poll(pool: PgPool) {
+    let kit = setup(&pool, 405, ("handyman", "door repair"), false).await;
+    let message = mm(4);
+    let url = media_url(&message, &me(4));
+    assert_eq!(
+        picture(&kit, (&message, NO_TRADE), &[&url], 0).await,
+        StatusCode::OK
+    );
+    let (id, payload) = due(&kit, 1).await.pop().expect("parent task");
+    let parent = Claimed {
+        id,
+        kind: PICTURE_TEXT_KIND.to_owned(),
+        payload,
+        attempts: 1,
+    };
+    run_picture_text_at(pool.clone(), Arc::clone(&kit.keys), parent, at(1))
+        .await
+        .expect("enqueue before crash");
+    assert_eq!(run(&kit, 6, 2).await, [Ok(())], "reclaim the parent");
+    assert!(due(&kit, 15).await.is_empty());
+    let first = due(&kit, 16).await;
+    assert_eq!(first.len(), 1, "original deadline");
+    assert_eq!(due(&kit, 21).await, first, "no second poll on replay");
+    assert_eq!(run(&kit, 16, 1).await, [Ok(())]);
+    assert!(due(&kit, 30).await.is_empty());
+    assert_eq!(due(&kit, 31).await.len(), 1, "successor can poll again");
+}

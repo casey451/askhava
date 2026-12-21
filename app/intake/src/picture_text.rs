@@ -14,8 +14,8 @@
 //! stand-ins.
 //!
 //! A request with no job yet (her first text named no trade) holds the picture: nothing is kept or
-//! deleted, and the task queues itself again [`HOLD_EVERY`] (each under its own dedupe key with
-//! its due time) until the job opens; once the request closes, or [`HOLD_FOR`] after the picture
+//! deleted. Each poll queues one successor after [`HOLD_EVERY`], keyed by inbox and parent task
+//! ID so replay preserves its deadline. Once the request closes, or [`HOLD_FOR`] after the picture
 //! text, it keeps nothing and deletes the media at the provider ([`PictureSource::discard`]). With
 //! a job, each media is taken once: a `photo_media` row per media SID records its outcome, so a
 //! rerun fetches nothing twice. A store error or a failed fetch retries the task (nothing is
@@ -236,7 +236,7 @@ pub async fn run_picture_text_at<P: PictureSource + Send + Sync>(
         Hold::Wait => {
             let due = now + HOLD_EVERY;
             let mut next = NewTask::new(PICTURE_TEXT_KIND, task.payload.clone(), due);
-            next.dedupe_key = Some(format!("{PICTURE_TEXT_KIND}:{}:{due}", picture.inbox));
+            next.dedupe_key = Some(format!("{PICTURE_TEXT_KIND}:{}:{}", picture.inbox, task.id));
             let queued = enqueue(&mut db, &next).await;
             queued.map(|_| ()).map_err(|_| HandlerError(FAILED))
         }
