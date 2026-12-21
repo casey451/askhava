@@ -383,3 +383,29 @@ async fn td_fee_70_package_two_reaches_the_confirm_page(pool: PgPool) {
     assert!(confirm.contains("Your $800.00 quote makes this a medium job."));
     assert!(confirm.contains("Confirm and pay $75"));
 }
+
+/// PICK-053, D-3645, L-0516: malformed duplicates do not clear the last
+/// numeric package prompt. The second quote is firm and has no packages.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn package_prompt_ignores_malformed_duplicate_choices(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, token) = ready(&mut db).await;
+    let page = Page::new(&pool, token);
+    for query in [
+        "?choose=1&choose=oops",
+        "?choose=oops&choose=1",
+        "?choose=1&lang=es&choose=oops",
+        "?lang=es&choose=2&choose=1&choose=",
+    ] {
+        let shown = page.quote_page(query).await;
+        assert_choose_error_summary(&shown);
+        assert!(shown.contains(r#"id="quote-1-tier-error""#), "{query}");
+        assert!(!shown.contains(r#"id="quote-2-tier-error""#), "{query}");
+    }
+    for query in ["?choose=oops", "?choose=1&choose=2"] {
+        let shown = page.quote_page(query).await;
+        assert!(!shown.contains("tier-summary"), "{query}");
+        assert!(!shown.contains("tier-error"), "{query}");
+    }
+    assert_eq!(picks(&mut db, job).await, 0);
+}
