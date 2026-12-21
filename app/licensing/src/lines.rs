@@ -176,10 +176,11 @@ pub fn licensed_lines(
         return Ok(since_line(facts, since, &agency).into_iter().collect());
     }
     let date = format_date(words, facts.checked_on)?;
+    // Insert the supplied number last so any placeholders in it stay literal.
     let text = checked
         .replace("{agency}", &agency)
-        .replace("{number}", &facts.number)
-        .replace("{date}", &date);
+        .replace("{date}", &date)
+        .replace("{number}", &facts.number);
     let link = all
         .links
         .get(link_key)
