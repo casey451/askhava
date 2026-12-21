@@ -77,3 +77,27 @@ pub async fn audited_ids(
     .await
     .map_err(|_| OpsError::Database)
 }
+
+impl crate::models::AuditRow {
+    /// PRIV-031: IDs of audit rows for this action by a homeowner on their own record.
+    ///
+    /// # Errors
+    /// [`OpsError::Database`] if the read fails.
+    pub async fn homeowner_action_ids(
+        db: &mut PgConnection,
+        action: &str,
+        (kind, contact): (&str, Uuid),
+    ) -> Result<Vec<i64>, OpsError> {
+        sqlx::query_scalar!(
+            "SELECT id FROM ops.audit_log
+             WHERE subject_kind = $1 AND subject_id = $2 AND action = $3
+               AND actor_kind = 'homeowner' AND actor_id = $2",
+            kind,
+            contact,
+            action
+        )
+        .fetch_all(db)
+        .await
+        .map_err(|_| OpsError::Database)
+    }
+}
