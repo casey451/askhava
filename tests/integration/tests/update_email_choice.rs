@@ -443,3 +443,89 @@ async fn td_txt_38_nothing_is_stored_or_changed_for_what_is_not_there(pool: PgPo
             .expect("bounce")
     );
 }
+
+/// L-0906: in this test database only, pause SELECT after it has a statement
+/// snapshot. The simple view remains writable by the normal address store.
+async fn gate_address_reads(pool: &PgPool) {
+    sqlx::raw_sql(
+        "ALTER TABLE privacy.update_email RENAME TO update_email_data;
+         CREATE VIEW privacy.update_email AS
+         SELECT * FROM privacy.update_email_data
+         WHERE EXISTS (SELECT FROM pg_advisory_xact_lock(906));",
+    )
+    .execute(pool)
+    .await
+    .expect("gate address reads");
+}
+
+/// The reader must be waiting for this transaction, not just scheduled.
+async fn wait_for_address_snapshot(writer: &mut sqlx::PgConnection, pid: i32) {
+    let waiting = async {
+        loop {
+            let blocked: bool =
+                sqlx::query_scalar("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))")
+                    .bind(pid)
+                    .fetch_one(&mut *writer)
+                    .await
+                    .expect("reader lock");
+            if blocked {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), waiting)
+        .await
+        .expect("reader reached the address snapshot");
+}
+
+async fn concurrent_address_read(pool: &PgPool, contact: Uuid, replace: bool) {
+    let vault = vault();
+    let first = UpdateAddress::parse("first@example.test").expect("first");
+    let mut reader = pool.acquire().await.expect("reader");
+    let old = store_update_address(&mut reader, &vault, contact, &first, at(3))
+        .await
+        .expect("store");
+    let pid = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *reader)
+        .await
+        .expect("reader pid");
+    let mut writer = pool.begin().await.expect("writer");
+    sqlx::query("SELECT pg_advisory_xact_lock(906)")
+        .execute(&mut *writer)
+        .await
+        .expect("hold gate");
+    let change = async {
+        wait_for_address_snapshot(&mut writer, pid).await;
+        let next = if replace {
+            let new = UpdateAddress::parse("second@example.test").expect("second");
+            let row = store_update_address(&mut writer, &vault, contact, &new, at(4)).await;
+            Some(row.expect("replace"))
+        } else {
+            sqlx::query("DELETE FROM privacy.update_email WHERE contact_id = $1")
+                .bind(contact)
+                .execute(&mut *writer)
+                .await
+                .expect("delete");
+            None
+        };
+        writer.commit().await.expect("release gate");
+        next
+    };
+    let read = read_update_address(&mut reader, &vault, contact);
+    let (result, next) = tokio::join!(read, change);
+    let opened = result.expect("coherent read").expect("address at snapshot");
+    assert_eq!(opened.status.row, old);
+    assert!(opened.address.expose_secret() == "first@example.test");
+    assert_eq!(state(pool, contact).await.map(|s| s.row), next);
+}
+
+/// TXT-018, PRIV-003: replacing or deleting a row after the read starts
+/// cannot separate the sealed address from its original row ID.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn update_address_read_keeps_one_snapshot(pool: PgPool) {
+    let (_, contact) = open_job(&pool, 0x906).await;
+    gate_address_reads(&pool).await;
+    concurrent_address_read(&pool, contact, true).await;
+    concurrent_address_read(&pool, contact, false).await;
+}
