@@ -360,3 +360,39 @@ async fn td_sec_02_an_alert_that_cannot_be_written_is_an_error_not_a_silent_refu
     );
     assert_eq!(ALERT_TRIES, 3, "a passing database fault gets more tries");
 }
+
+/// L-0384, SEC-020, SEC-040: owner per-address limits key an IPv6 client by its /64, so one
+/// host cannot spread its tries across its own prefix; a different /64 keeps its own bucket.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0384_owner_ip_limits_group_ipv6_by_prefix(pool: PgPool) {
+    use std::net::Ipv6Addr;
+
+    use askhava_portals::api::admit_owner_ip;
+
+    let in_prefix = |n: u16| IpAddr::V6(Ipv6Addr::new(0x2001, 0x0db8, 0, 0, 0, 0, 0, n));
+    let max = u16::try_from(OWNER_TRIES_PER_IP.max).expect("cap");
+    let mut outcomes = Vec::new();
+    for n in 1..=max {
+        let ask = admit_owner_ip(&pool, in_prefix(n), at(0)).await;
+        outcomes.push(ask.expect("counted"));
+    }
+    assert_eq!(admitted(&outcomes), OWNER_TRIES_PER_IP.max as usize);
+    let refused = admit_owner_ip(&pool, in_prefix(99), at(0)).await;
+    assert_eq!(
+        refused.expect("counted"),
+        Admission::Refused(OWNER_TRIES_PER_IP),
+        "a new address in the same /64 shares the bucket"
+    );
+    let other = IpAddr::V6(Ipv6Addr::new(0x2001, 0x0db8, 0, 1, 0, 0, 0, 1));
+    assert_eq!(
+        admit_owner_ip(&pool, other, at(0)).await.expect("counted"),
+        Admission::Admitted,
+        "a different /64 has its own bucket"
+    );
+    let blocked = admit_owner_password(&pool, in_prefix(100), at(0)).await;
+    assert_eq!(
+        blocked.expect("counted"),
+        Admission::Refused(OWNER_TRIES_PER_IP),
+        "the password path keys the same /64 bucket"
+    );
+}
