@@ -90,7 +90,7 @@ use askhava_privacy::api::{
     DEFAULT_MIN_SHORT_SIDE, HomeownerSessionProof, MAX_PHOTO_BYTES, PhotoError, PhotoSeal,
     PhotoTaken, UsPhone, find_by_phone, issue_link, open_link, photo_path, prepare_upload,
 };
-use askhava_quotes::api::{page_quotes, shown_quotes, withdrawn_quotes};
+use askhava_quotes::api::held_quotes;
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{
@@ -592,35 +592,35 @@ async fn request_items(
     Ok(items)
 }
 
-/// PRIV-031: the quotes shown on her jobs (`quotes::api::shown_quotes`), each with its business's
-/// public name, time and wording (`page_quotes`, `businesses::api::public_names`), then each
-/// withdrawn quote still held on her jobs (`quotes::api::withdrawn_quotes`), its words prefixed
-/// "Withdrawn: " (D-5399, D-5526).
+/// PRIV-031, D-5399, D-5526: the confirmed quotes still held on her jobs.
+/// The download includes withdrawn quotes marked as such. The public page
+/// still hides their words. Never use these records for a quote page.
 async fn quote_items(db: &mut PgConnection, contact: Uuid) -> Result<Vec<HeldItem>, &'static str> {
-    let mut quotes = Vec::new();
     let jobs = jobs_of_contact(db, contact).await.map_err(|_| "jobs")?;
-    for job in &jobs {
-        let shown = shown_quotes(db, *job).await.map_err(|_| "shown quotes")?;
-        let page = page_quotes(db, *job).await.map_err(|_| "quotes")?;
-        quotes.extend(
-            (page.into_iter())
-                .filter(|q| !q.withdrawn && shown.contains(&q.business))
-                .map(|q| (q.business, q.received_at, q.original, "")),
-        );
+    let held = held_quotes(db, &jobs).await.map_err(|_| "quotes")?;
+    if held.is_empty() {
+        return Ok(Vec::new());
     }
-    let withdrawn = withdrawn_quotes(db, &jobs).await.map_err(|_| "withdrawn")?;
-    quotes.extend(
-        withdrawn
-            .into_iter()
-            .map(|q| (q.business, q.received_at, q.original, "Withdrawn: ")),
-    );
-    let ids: Vec<Uuid> = quotes.iter().map(|q| q.0).collect();
+
+    // One public name per business, even when several of her jobs
+    // have quotes from that business. Keep the quotes in arrival order.
+    let mut ids: Vec<_> = held.iter().map(|q| q.business).collect();
+    ids.sort_unstable();
+    ids.dedup();
     let names = public_names(db, &ids).await.map_err(|_| "business names")?;
-    let items = quotes.into_iter().map(|(business, at, original, mark)| {
-        let name = (names.iter().find(|(id, _)| *id == business))
+
+    // L-0262: use the stored amount, never parse it back out of the words.
+    // The name and wording still pass through the full contact mask.
+    // A price-shaped digit run in a message might also be a phone number.
+    let items = held.into_iter().map(|quote| {
+        let original = HeldItem::quote_words(quote.original, quote.range);
+        let mark = if quote.withdrawn { "Withdrawn: " } else { "" };
+        let name = names
+            .iter()
+            .find(|(id, _)| *id == quote.business)
             .map_or(CARD_FALLBACK_NAME[0], |(_, name)| name.as_str());
         let words = format!("{mark}Quote from {name}: {original}");
-        item(contact, Section::Quotes, at, words)
+        item(contact, Section::Quotes, quote.received_at, words)
     });
     Ok(items.collect())
 }
