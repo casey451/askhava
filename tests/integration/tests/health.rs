@@ -6,10 +6,13 @@
 //! the two states and an age. The liveness watch ends (the binary then exits non-zero) only after
 //! its check has failed for the whole limit, on Tokio's paused clock. All data is fake.
 
+use std::future::pending;
 use std::sync::Arc;
 use std::time::Duration;
 
-use askhava_core::api::{ClaimTick, NewTask, enqueue};
+use askhava_core::api::{
+    ClaimTick, HandlerError, NewTask, Registry, SystemClock, Worker, WorkerId, enqueue,
+};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use jiff::{SignedDuration, Timestamp};
@@ -142,6 +145,105 @@ async fn td_ops_24_a_worker_that_stops_ticking_exits(pool: PgPool) {
     let watch = watch_worker(pool, tick, LivenessLimit::default());
     let ended = tokio::time::timeout(Duration::from_secs(200), watch).await;
     assert!(ended.is_ok(), "the stuck worker's watch ended");
+}
+
+/// L-0026: a watchdog failure cancels the claim loop, drains the running handler and releases
+/// its lease before the original liveness error leaves the worker.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l_0026_watchdog_failure_releases_worker_leases(pool: PgPool) {
+    let mut registry = Registry::new();
+    registry.register("test.hang", |_, _| async {
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        Ok::<(), HandlerError>(())
+    });
+    let worker = Worker {
+        pool: pool.clone(),
+        registry: Arc::new(registry),
+        clock: Arc::new(SystemClock),
+        owner: WorkerId::new(&pool).await.expect("worker id"),
+    };
+    enqueue(
+        &mut pool.acquire().await.expect("connection"),
+        &NewTask::new("test.hang", json!({}), Timestamp::now()),
+    )
+    .await
+    .expect("enqueue")
+    .expect("new task");
+    let tick = ClaimTick::default();
+    let watch_pool = pool.clone();
+    let watch = async move {
+        loop {
+            let leased: i64 =
+                sqlx::query_scalar("SELECT count(*) FROM core.task WHERE lease_owner IS NOT NULL")
+                    .fetch_one(&watch_pool)
+                    .await
+                    .expect("lease count");
+            if leased > 0 {
+                return std::io::Error::other("probe liveness failure");
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    let result = liveness::run_worker_watched(
+        &worker,
+        pending(),
+        watch,
+        Duration::from_millis(50),
+        Duration::from_secs(5),
+        &tick,
+    )
+    .await;
+    assert_eq!(
+        result.expect_err("liveness error").to_string(),
+        "probe liveness failure"
+    );
+    let (leased, attempts): (i64, i64) = sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE lease_owner IS NOT NULL)::bigint, \
+         coalesce(sum(attempts), 0)::bigint FROM core.task",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("task state");
+    assert_eq!(
+        (leased, attempts),
+        (0, 0),
+        "lease released and attempt given back"
+    );
+}
+
+/// L-0026: an unavailable database cannot hold cleanup past its hard deadline, and the original
+/// liveness error still leaves the worker.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l_0026_watchdog_failure_has_a_cleanup_deadline(pool: PgPool) {
+    let worker = Worker {
+        pool: unreachable_pool(),
+        registry: Arc::new(Registry::new()),
+        clock: Arc::new(SystemClock),
+        owner: WorkerId::new(&pool).await.expect("worker id"),
+    };
+    let tick = ClaimTick::default();
+    let watch = async {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        std::io::Error::other("probe liveness failure")
+    };
+    let started = tokio::time::Instant::now();
+    let result = liveness::run_worker_watched(
+        &worker,
+        pending(),
+        watch,
+        Duration::from_millis(50),
+        Duration::from_millis(100),
+        &tick,
+    )
+    .await;
+    assert_eq!(
+        result.expect_err("liveness error").to_string(),
+        "probe liveness failure"
+    );
+    assert!(
+        started.elapsed() < Duration::from_millis(800),
+        "cleanup stayed within its hard deadline"
+    );
 }
 
 /// TD-OPS-24: the 3 minutes is a setting; a bad value is refused naming the key, never the value.

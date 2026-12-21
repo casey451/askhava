@@ -7,12 +7,14 @@
 //! exits non-zero, so the On Failure policy restarts it. One good check resets the clock
 //! ([`FailClock`]). The error and its one log line name no value.
 
+use std::future::Future;
 use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use askhava_core::api::ClaimTick;
+use askhava_core::api::{ClaimTick, Worker};
 use sqlx::PgPool;
+use tokio::sync::oneshot;
 use tokio::time::Instant;
 
 /// The setting for how long a liveness check may fail before the process exits (OPS-049).
@@ -95,6 +97,43 @@ pub async fn watch_worker(pool: PgPool, tick: Arc<ClaimTick>, limit: LivenessLim
         moved
     };
     watch(&pool, limit, moved).await
+}
+
+/// OPS-049, L-0026: runs the worker beside its liveness watch. A watchdog failure signals the
+/// worker to stop claiming, drains within `drain`, releases its leases, and returns the original
+/// liveness error; `cleanup_deadline` bounds that cleanup.
+///
+/// # Errors
+///
+/// The liveness watch's error after cleanup, or the worker's own error when it stops first.
+pub async fn run_worker_watched(
+    worker: &Worker,
+    shutdown: impl Future<Output = ()>,
+    watch: impl Future<Output = io::Error>,
+    drain: Duration,
+    cleanup_deadline: Duration,
+    tick: &ClaimTick,
+) -> io::Result<()> {
+    let (stop, stopped) = oneshot::channel();
+    let worker_shutdown = async move {
+        tokio::pin!(shutdown);
+        tokio::select! {
+            () = &mut shutdown => {}
+            _ = stopped => {}
+        }
+    };
+    let mut run = std::pin::pin!(worker.run_watched(worker_shutdown, drain, tick));
+    let failed = tokio::select! {
+        ran = &mut run => return ran.map(|_| ()).map_err(io::Error::other),
+        failed = watch => failed,
+    };
+    let _ = stop.send(());
+    match tokio::time::timeout(cleanup_deadline, &mut run).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(_)) => tracing::warn!("the worker could not release its leases on liveness exit"),
+        Err(_) => tracing::warn!("the worker cleanup timed out on liveness exit"),
+    }
+    Err(failed)
 }
 
 async fn watch(
