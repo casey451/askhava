@@ -715,26 +715,75 @@ async fn leave_step_up_read_failure_is_a_database_error(pool: PgPool) {
     );
 }
 
+/// Wait for this backend to block on the fixture's transaction.
+async fn wait_for_lock(holder: &mut PgConnection, waiter: i32) {
+    let sql = "SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))";
+    while !sqlx::query_scalar::<_, bool>(sql)
+        .bind(waiter)
+        .fetch_one(&mut *holder)
+        .await
+        .expect("lock wait")
+    {
+        tokio::task::yield_now().await;
+    }
+}
+
 /// Wait for the other backend to block on our transaction before committing.
 async fn commit_when_waiting(mut tx: sqlx::Transaction<'_, sqlx::Postgres>, waiter: i32) {
-    let blocked = async {
-        loop {
-            let waiting: bool =
-                sqlx::query_scalar("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))")
-                    .bind(waiter)
-                    .fetch_one(&mut *tx)
-                    .await
-                    .expect("lock wait");
-            if waiting {
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-    };
-    tokio::time::timeout(std::time::Duration::from_secs(10), blocked)
-        .await
-        .expect("the other operation waited for the business lock");
+    tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        wait_for_lock(&mut tx, waiter),
+    )
+    .await
+    .expect("the other operation waited for the business lock");
     tx.commit().await.expect("commit first operation");
+}
+
+/// L-0281: a waiting pick on the later job must not move its lock ahead
+/// of the earlier quoted job during departure.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn departure_locks_quoted_jobs_in_order_before_ending_picks(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("departure");
+    let (who, _, principal) = signed_in(&mut db, 0x281).await;
+    let mut jobs = [
+        quoted(&mut db, who.business).await,
+        quoted(&mut db, who.business).await,
+    ];
+    jobs.sort_unstable();
+    let [first, second] = jobs;
+    let picked = page_pick(&mut db, (second, false), 1, Actor::System, at(7)).await;
+    assert!(matches!(picked, Ok(PagePick::Picked(_))));
+    record_session_step_up(&mut db, who, principal.session(), at(10))
+        .await
+        .expect("code");
+    let waiter = writer_pid(&mut db).await;
+    let mut gate = pool.begin().await.expect("gate");
+    let lock = "SELECT id FROM jobs.job WHERE id = $1 FOR UPDATE NOWAIT";
+    sqlx::query(lock)
+        .bind(first)
+        .fetch_one(&mut *gate)
+        .await
+        .expect("hold earlier job");
+    let stripe = FakeDetach::default();
+    let left = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let departure = leave(&mut db, &principal, (None, &stripe), at(11));
+        tokio::pin!(departure);
+        tokio::select! {
+            early = &mut departure => panic!("departure skipped the earlier job: {early:?}"),
+            () = wait_for_lock(&mut gate, waiter) => {}
+        }
+        sqlx::query(lock)
+            .bind(second)
+            .fetch_one(&mut *gate)
+            .await
+            .expect("the later job must still be lockable");
+        gate.commit().await.expect("release jobs");
+        departure.await.expect("leave")
+    })
+    .await
+    .expect("departure completed");
+    assert_eq!(left.quotes, 2);
+    assert_eq!(left.picks, vec![(second, Backup::NoBackup)]);
 }
 
 /// BIZ-054, L-0701: the first writer on the business row determines whether
