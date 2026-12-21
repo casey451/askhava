@@ -124,3 +124,124 @@ async fn delete_my_data_with_nothing_kept_leaves_the_rest(pool: PgPool) {
     assert_eq!(said, Ok(DELETE_CONFIRMATION));
     assert_eq!(kept(&pool, &[theirs, OTHER_JOB]).await, 2);
 }
+
+/// PRIV-011, L-0871: with no photos to queue, more jobs cost no extra statements.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn deletion_statement_count_is_independent_of_job_count(pool: PgPool) {
+    use askhava_core::api::{DbMetrics, log_subscriber};
+    use std::sync::Arc;
+
+    let one = contact(&pool, "Fakey Testerson", "(928) 555-0157").await;
+    let many = contact(&pool, "Mocky Placeholder", "(928) 555-0158").await;
+    let jobs = [(); 50].map(|()| Uuid::new_v4());
+    for id in jobs.into_iter().chain([HER_JOB, OTHER_JOB]) {
+        keep(&pool, id).await;
+    }
+    let mut db = app(&pool).await;
+    let metrics = Arc::new(DbMetrics::new());
+    let subscriber = log_subscriber(tracing::Level::INFO, std::io::sink, &metrics);
+    let _guard = tracing::subscriber::set_default(subscriber);
+    sqlx::query("SELECT 1")
+        .execute(&mut db)
+        .await
+        .expect("warm-up");
+    tracing::callsite::rebuild_interest_cache();
+
+    let before = metrics.snapshot().statements;
+    assert_eq!(
+        delete_my_data(&mut db, one, &[HER_JOB]).await,
+        Ok(DELETE_CONFIRMATION)
+    );
+    let after = metrics.snapshot().statements;
+    assert!(after > before, "statement counting is active");
+    assert_eq!(kept(&pool, &jobs).await, 50);
+    let start = metrics.snapshot().statements;
+    assert_eq!(
+        delete_my_data(&mut db, many, &jobs).await,
+        Ok(DELETE_CONFIRMATION)
+    );
+    let count = metrics.snapshot().statements - start;
+    assert_eq!(kept(&pool, &jobs).await, 0);
+    assert_eq!(kept(&pool, &[HER_JOB]).await, 0);
+    assert_eq!(kept(&pool, &[OTHER_JOB]).await, 1);
+    assert_eq!(count, after - before);
+}
+
+async fn photo_state(pool: &PgPool, her: Uuid) -> (bool, Vec<String>, Vec<String>) {
+    let named = sqlx::query_scalar("SELECT name IS NOT NULL FROM privacy.contact WHERE id = $1")
+        .bind(her)
+        .fetch_one(pool)
+        .await
+        .expect("contact");
+    let stored = sqlx::query_scalar("SELECT storage_key FROM privacy.photo ORDER BY storage_key")
+        .fetch_all(pool)
+        .await
+        .expect("photos");
+    let queued =
+        sqlx::query_scalar("SELECT payload->>'name' FROM core.task WHERE kind = $1 ORDER BY 1")
+            .bind(askhava_privacy::api::PHOTO_DELETE_KIND)
+            .fetch_all(pool)
+            .await
+            .expect("tasks");
+    (named, stored, queued)
+}
+
+/// PRIV-009, PRIV-011, L-0871: a failed object enqueue rolls back the whole
+/// request. Retrying with duplicate job IDs queues each of her objects once.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn deletion_is_atomic_and_queues_each_photo_once(pool: PgPool) {
+    let her = contact(&pool, "Fakey Testerson", "(928) 555-0157").await;
+    let second = Uuid::new_v4();
+    let jobs = [HER_JOB, second, HER_JOB];
+    keep(&pool, HER_JOB).await;
+    for (job, key) in [
+        (HER_JOB, "photos/a"),
+        (second, "photos/b"),
+        (OTHER_JOB, "photos/c"),
+    ] {
+        sqlx::query(
+            "INSERT INTO privacy.photo (id, job_id, key_version, storage_key, stored_at)
+             VALUES (gen_random_uuid(), $1, 1, $2, now())",
+        )
+        .bind(job)
+        .bind(key)
+        .execute(&pool)
+        .await
+        .expect("photo");
+    }
+    sqlx::query(
+        "ALTER TABLE core.task ADD CONSTRAINT refuse_photo
+         CHECK (kind <> 'privacy.photo_delete' OR payload->>'name' <> 'photos/b')",
+    )
+    .execute(&pool)
+    .await
+    .expect("block second object");
+    let mut db = app(&pool).await;
+    assert_eq!(
+        delete_my_data(&mut db, her, &jobs).await,
+        Err(askhava_privacy::api::VaultError::Database)
+    );
+    // Flush the queued rollback on this connection before inspecting state or taking DDL locks.
+    sqlx::query("SELECT 1")
+        .execute(&mut db)
+        .await
+        .expect("rollback");
+    let (named, stored, queued) = photo_state(&pool, her).await;
+    assert!(named);
+    assert_eq!(stored, ["photos/a", "photos/b", "photos/c"]);
+    assert!(queued.is_empty());
+    assert_eq!(kept(&pool, &jobs).await, 1);
+    sqlx::query("ALTER TABLE core.task DROP CONSTRAINT refuse_photo")
+        .execute(&pool)
+        .await
+        .expect("allow retry");
+    assert_eq!(
+        delete_my_data(&mut db, her, &jobs).await,
+        Ok(DELETE_CONFIRMATION)
+    );
+    let (named, stored, queued) = photo_state(&pool, her).await;
+    assert!(!named);
+    assert_eq!(stored, ["photos/c"]);
+    assert_eq!(queued, ["photos/a", "photos/b"]);
+    assert_eq!(kept(&pool, &jobs).await, 0);
+}
