@@ -68,7 +68,7 @@ use askhava_catalog::api::{Catalog, parse as parse_catalog};
 use askhava_core::api::{Clock, Settings, SystemClock, arizona_time};
 use askhava_jobs::api::{finished_counts, job_facts, job_number};
 use askhava_licensing::api::{CityRecord, ClassMap};
-use askhava_messaging::api::{SendingNumber, load_lines, still_away};
+use askhava_messaging::api::{NoticeEntry, SendingNumber, load_lines, still_away};
 use askhava_ops::api::{Actor, away_until};
 use askhava_payments::api::{
     Fee, FeeMode, FeeQuote, JobCodes, JobFeeFacts, Period as FeePeriod, Statement, StoredPickFee,
@@ -82,16 +82,16 @@ use askhava_portals::api::{
     CookieJar, CsrfField, CsrfForm, EMERGENCY_SWITCH_ROUTE, HomeExtras, InboxSwitch,
     JOB_RELEASE_ROUTE, JOB_TYPES_ROUTE, JobFacts, JobTypesOutcome, JobTypesPage, LinksChangeError,
     NOT_A_FIT_ROUTE, NOTICE_SETTINGS_ROUTE, Need, NotAFitChoice, NotAFitOutcome, NotAFitState,
-    NoticeAddress, NoticeLogPage, OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE,
-    RefusedReply, SESSION_COOKIE, STATEMENT_ROUTE, SecurityEvent, SecurityEventKind, SwitchStep,
+    NoticeAddress, OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE, RefusedReply,
+    SESSION_COOKIE, STATEMENT_ROUTE, SecurityEvent, SecurityEventKind, SwitchStep,
     WHY_CHARGED_ROUTE, WebSecurity, WhyCharged, YourNumbers, admit_security_event,
     answer_not_a_fit, billing_page, business_home_page_with, business_principal, change_channel,
     complaints_page, csrf_token, emergency_switch_page_with_box, inbox_shared, job_release_page,
-    job_types_page, no_store, not_a_fit_action, not_a_fit_page, notice_log_page,
-    notice_settings_page, parse_reason, post_step, posted_choice, record_security_event,
-    refuse_cross_site, reply_to_complaint, save_home_links, save_open_cards_times,
-    security_event_client, shown_offer, signed_out, statement_csv, why_charged_page,
-    why_charged_page_without_basis, within,
+    job_types_page, no_store, not_a_fit_action, not_a_fit_page, notice_log_entries,
+    notice_log_view, notice_settings_page, parse_reason, post_step, posted_choice,
+    record_security_event, refuse_cross_site, reply_to_complaint, save_home_links,
+    save_open_cards_times, security_event_client, shown_offer, signed_out, statement_csv,
+    why_charged_page, why_charged_page_without_basis, within,
 };
 use askhava_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use askhava_quotes::api::{Period, Price, accepted_quote, card_holders, quote_numbers};
@@ -1031,14 +1031,14 @@ async fn own_pick_job(
         .map(|f| f.job))
 }
 
-/// BIZ-045, SEC-024: every notice address of `business` (each purpose's, then any returned one)
-/// by mailbox ID, opened from the vault on the route's own connection `db`, so the notice log
-/// never holds one connection while it waits for another (L-0046); an address the vault no
-/// longer holds is left out.
+/// BIZ-045, SEC-024, SEC-047: the notice addresses of `business` (each purpose's and any returned
+/// one) that `entries` name, and no other (L-3170), by mailbox ID, opened from the vault on the
+/// route's own connection `db`, so the notice log never holds one connection while it waits for
+/// another (L-0046); an address the vault no longer holds is left out.
 async fn log_addresses(
     db: &mut PgConnection,
     vault: &Vault,
-    business: Uuid,
+    (business, entries): (Uuid, &[NoticeEntry]),
 ) -> Option<Vec<(Uuid, String)>> {
     let mut ids: Vec<Uuid> = returned_mailboxes(db, business).await.ok()?;
     for purpose in [
@@ -1051,6 +1051,7 @@ async fn log_addresses(
     }
     ids.sort_unstable();
     ids.dedup();
+    ids.retain(|id| entries.iter().any(|e| e.mailbox == *id));
     let mut list = Vec::with_capacity(ids.len());
     for id in ids {
         match read_business_mailbox(db, vault, BusinessPurpose::AccountEmail, id).await {
@@ -1089,17 +1090,21 @@ async fn notice_log(
     let (Some(vault), Ok(number)) = (portal.vault.get(), job_number(&mut db, job).await) else {
         return failed("no vault or job number");
     };
-    let Some(addresses) = log_addresses(&mut db, vault, who.business()).await else {
+    let entries = match notice_log_entries(&mut db, who.business(), job).await {
+        Ok(Some(entries)) => entries,
+        Ok(None) => {
+            drop(db);
+            return denied(&portal, &site, &who).await;
+        }
+        Err(_) => return failed("notice log"),
+    };
+    let own = (who.business(), entries.as_slice());
+    let Some(addresses) = log_addresses(&mut db, vault, own).await else {
         return failed("notice addresses");
     };
     let number = u32::try_from(number).unwrap_or(0);
-    let page = notice_log_page(&mut db, who.business(), (job, number), &addresses).await;
-    match page {
-        Ok(NoticeLogPage::Shown(html)) => Html(html).into_response(),
-        Ok(NoticeLogPage::NotFound) => {
-            drop(db);
-            denied(&portal, &site, &who).await
-        }
+    match notice_log_view(number, &entries, &addresses) {
+        Ok(html) => Html(html).into_response(),
         Err(_) => failed("notice log page"),
     }
 }
