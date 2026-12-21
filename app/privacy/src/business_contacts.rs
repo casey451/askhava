@@ -727,20 +727,22 @@ mod tests {
     /// One mailbox left on v1 that shares `address` with a v2 mailbox, as mid-deploy (D-3517).
     async fn duplicate_pair(db: &mut PgConnection, address: &str) -> (Uuid, Uuid) {
         let old = mailbox_for(db, &v1(), address).await.expect("mint v1");
-        sqlx::query("DELETE FROM privacy.business_mailbox_index WHERE mailbox_id = $1")
-            .bind(old)
-            .execute(&mut *db)
-            .await
-            .expect("unindex");
+        sqlx::query!(
+            "DELETE FROM privacy.business_mailbox_index WHERE mailbox_id = $1",
+            old,
+        )
+        .execute(&mut *db)
+        .await
+        .expect("unindex");
         let new = mailbox_for(db, &v2(), address).await.expect("mint v2");
         let (version, digest) = email_index(&v1(), address, true)[0];
-        sqlx::query(
+        sqlx::query!(
             "INSERT INTO privacy.business_mailbox_index (purpose, key_version, digest, mailbox_id) \
              VALUES ('email', $1, $2, $3)",
+            i32::from(version),
+            &digest[..],
+            old,
         )
-        .bind(i32::from(version))
-        .bind(&digest[..])
-        .bind(old)
         .execute(&mut *db)
         .await
         .expect("reindex v1");
@@ -748,8 +750,8 @@ mod tests {
     }
 
     async fn candidate_mailboxes(db: &mut PgConnection) -> i64 {
-        sqlx::query_scalar(
-            "SELECT count(*) FROM privacy.business_mailbox WHERE key_version < 2 OR id IN \
+        sqlx::query_scalar!(
+            "SELECT count(*) AS \"n!\" FROM privacy.business_mailbox WHERE key_version < 2 OR id IN \
              (SELECT mailbox_id FROM privacy.business_mailbox_index WHERE key_version < 2)",
         )
         .fetch_one(db)
@@ -761,7 +763,7 @@ mod tests {
         std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
 
     async fn backend_pid(db: &mut PgConnection) -> i32 {
-        sqlx::query_scalar("SELECT pg_backend_pid()")
+        sqlx::query_scalar!(r#"SELECT pg_backend_pid() AS "pid!""#)
             .fetch_one(db)
             .await
             .expect("backend pid")
@@ -839,8 +841,7 @@ mod tests {
 
     async fn recover_duplicates(db: &mut PgConnection, skipped_ids: &[(Uuid, Uuid)]) {
         for (old, _) in skipped_ids {
-            sqlx::query("DELETE FROM privacy.business_mailbox WHERE id = $1")
-                .bind(old)
+            sqlx::query!("DELETE FROM privacy.business_mailbox WHERE id = $1", old)
                 .execute(&mut *db)
                 .await
                 .expect("recover");

@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM privacy.business_mailbox WHERE key_version < 2 OR id IN (SELECT mailbox_id FROM privacy.business_mailbox_index WHERE key_version < 2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4be8041ccc5455bb131ac5a9f60409e935d68f035c85da0363534be9754a253a"
+}
