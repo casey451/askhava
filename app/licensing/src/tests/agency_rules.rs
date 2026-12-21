@@ -221,14 +221,33 @@ fn pest_jobs_go_only_to_attested_pest_licensees() {
 #[test]
 fn pest_attestation_needs_the_box_and_a_number() {
     assert!(PestAttestation::new(false, "PMB-0000", false, false).is_err());
-    for bad in ["", "   ", "PMB 0000", "PMB#0", "123456789012345678901"] {
+    for bad in [
+        "",
+        "   ",
+        "PMB 0000",
+        "PMB#0",
+        "123456789012345678901",
+        "-",
+        "---",
+    ] {
         assert!(
             PestAttestation::new(true, bad, false, false).is_err(),
             "{bad:?}"
         );
     }
+    let twenty = "-".repeat(20);
+    assert!(
+        PestAttestation::new(true, &twenty, false, false).is_err(),
+        "twenty hyphens"
+    );
     let ok = PestAttestation::new(true, " PMB-0000 ", false, true).expect("attestation");
     assert_eq!(ok.number(), "PMB-0000");
+    assert_eq!(
+        PestAttestation::new(true, "PMB-0000", false, false)
+            .expect("attestation")
+            .number(),
+        "PMB-0000"
+    );
     assert!(ok.holds(PestRecordCategory::WeedControl));
     assert!(!ok.holds(PestRecordCategory::WoodDestroying));
     assert!(!ok.is_paused());

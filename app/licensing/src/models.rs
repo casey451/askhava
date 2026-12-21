@@ -159,7 +159,7 @@ const MAX_NUMBER_LEN: usize = 20;
 
 impl PestAttestation {
     /// Builds the attestation from the sign-up form (LIC-047): the box must be ticked and the
-    /// number given (letters, digits and `-`, at most 20).
+    /// number given (letters, digits and `-`, at most 20, with at least one letter or digit).
     ///
     /// # Errors
     ///
@@ -175,7 +175,8 @@ impl PestAttestation {
             && number.len() <= MAX_NUMBER_LEN
             && number
                 .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '-');
+                .all(|c| c.is_ascii_alphanumeric() || c == '-')
+            && number.chars().any(|c| c.is_ascii_alphanumeric());
         if !ticked || !well_formed {
             return Err(LicensingError::AttestationIncomplete);
         }
