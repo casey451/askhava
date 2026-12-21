@@ -6,6 +6,7 @@ use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
 
 use crate::email::{DailyLimit, MailboxKind, Notice, PostalAddress, Recipient, next_reset, render};
+use crate::models::EmailError;
 use crate::retries::{NO_RUSH_CALL_BACK, Step, Urgency, call_back_due, next_step};
 use crate::templates::{Audience, Language};
 
@@ -105,6 +106,35 @@ fn td_biz_26_postal_address_is_a_box_never_empty() {
     assert!(PostalAddress::new("12 Test Way", MailboxKind::PrivateMailbox).is_err());
     assert!(PostalAddress::new("P.O. Box 9", MailboxKind::PoBox).is_ok());
     assert!(PostalAddress::new("100 Test Way PMB 12", MailboxKind::PrivateMailbox).is_ok());
+}
+
+/// SEC-028, TD-BIZ-26 (L-2078, L-2342): a home or suite address never passes as a mailbox: a bare
+/// `#` unit and letters inside another word name no box, and a box needs its number.
+#[test]
+fn l2078_a_street_unit_is_not_a_mailbox() {
+    let (po, private) = (MailboxKind::PoBox, MailboxKind::PrivateMailbox);
+    let refused = [
+        ("12 Test Way #4, Faketown, AZ 00000", private),
+        ("12 Test Way Apt # 4, Faketown, AZ 00000", private),
+        ("12 Shopmbay Way, Faketown, AZ 00000", private),
+        ("100 Test Way PMB, Faketown, AZ", private),
+        ("12 Tempo Boxwood Ln, Faketown, AZ 00000", po),
+        ("12 Depo Box Way, Faketown, AZ 00000", po),
+        ("PO Box, Faketown", po),
+    ];
+    for (line, kind) in refused {
+        let got = PostalAddress::new(line, kind);
+        assert_eq!(got, Err(EmailError::PostalAddress), "{line}");
+    }
+    let passed = [
+        ("P.O. Box 1234, Faketown, AZ 00000", po),
+        ("po box #1234, Faketown, AZ 00000", po),
+        ("100 Test Way, PMB #12, Faketown, AZ 00000", private),
+        ("100 Test Way PMB12, Faketown, AZ 00000", private),
+    ];
+    for (line, kind) in passed {
+        assert!(PostalAddress::new(line, kind).is_ok(), "{line}");
+    }
 }
 
 /// Each audience and language with its why-line, manage label and `lang` (SEC-028, A11Y-034).

@@ -110,9 +110,9 @@ const PROVIDER_PAUSE: SignedDuration = SignedDuration::from_mins(1);
 /// What kind of mailbox Ask Hava LLC's postal address is (SEC-028). There is no home-address kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MailboxKind {
-    /// A post office box ("PO Box" in the line).
+    /// A post office box ("PO Box" and its number in the line).
     PoBox,
-    /// A registered private mailbox ("PMB" or "#" in the line).
+    /// A registered private mailbox ("PMB" and its number in the line).
     PrivateMailbox,
 }
 
@@ -122,17 +122,29 @@ pub enum MailboxKind {
 pub struct PostalAddress(String);
 
 impl PostalAddress {
-    /// Checks `line` against `kind`: a `PoBox` line names a box, a `PrivateMailbox` line a PMB or
-    /// `#` unit (SEC-028).
+    /// Checks `line` against `kind`: a `PoBox` line names a box, a `PrivateMailbox` line a PMB,
+    /// each as whole words with its number; a bare `#` unit is a street address (SEC-028, L-2078).
     ///
     /// # Errors
     ///
     /// [`EmailError::PostalAddress`] for an empty line or one that is not that kind of mailbox.
     pub fn new(line: &str, kind: MailboxKind) -> Result<Self, EmailError> {
         let folded = line.trim().to_ascii_lowercase().replace('.', "");
+        let words: Vec<&str> = folded
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .collect();
+        let number = |w: &str| w.starts_with(|c: char| c.is_ascii_digit());
         let fits = match kind {
-            MailboxKind::PoBox => folded.contains("po box"),
-            MailboxKind::PrivateMailbox => folded.contains("pmb") || folded.contains('#'),
+            MailboxKind::PoBox => words
+                .windows(3)
+                .any(|w| w[0] == "po" && w[1] == "box" && number(w[2])),
+            MailboxKind::PrivateMailbox => {
+                words.windows(2).any(|w| w[0] == "pmb" && number(w[1]))
+                    || words
+                        .iter()
+                        .any(|w| w.strip_prefix("pmb").is_some_and(number))
+            }
         };
         if fits {
             Ok(Self(line.trim().to_owned()))
