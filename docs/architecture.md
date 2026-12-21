@@ -165,6 +165,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 - Payments constructs the nightly reconciliation task for both worker startup and recurring runs. The next 10 UTC determines its due time and daily key (L-0167, D-7521).
 - Payments uses the payment method primary key to settle concurrent saves of the same card. Only the winning authorization persists (L-0777, D-7522).
 - Privacy (D-7531). Stated-name rotation skips concurrent erasures and fills unused batch slots so a deleted name cannot signal completion while others remain.
+- Businesses (D-7542). The daily pick retest worker releases member locks after each batch of up to 64 recipients.
 - Verified fixes (D-7481). Payments reserves automatic evidence submissions and stores progress for open charge retries. Consent cleanup isolates failures by contact. The weekly check uses its scheduled week. Core records outstanding task deaths by day and kind. The worker restores alert checks independently of email delivery.
 - Voice call plans require a callback with a host before Twilio form construction (L-2560, D-7520).
 - Business texting eligibility validates all three filing strings for database-compatible text before beginning the filing transaction (L-2073, D-7527).
