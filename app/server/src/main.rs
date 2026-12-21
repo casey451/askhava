@@ -288,6 +288,11 @@ fn set_echo(on: bool) -> io::Result<()> {
         .status()?;
     if status.success() {
         Ok(())
+    } else if on {
+        // Restore failed: typing may still be hidden, so the operator needs to put echo back.
+        Err(io::Error::other(
+            "could not turn terminal echo back on; restore the terminal if typing stays hidden",
+        ))
     } else {
         Err(io::Error::other("could not turn terminal echo off"))
     }
@@ -298,4 +303,145 @@ fn port_from_env() -> io::Result<u16> {
     let raw = std::env::var("PORT").map_err(|_| io::Error::other("PORT is not set"))?;
     raw.parse()
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "PORT is not a port number"))
+}
+
+#[cfg(test)]
+mod l1496_echo {
+    use super::{read_password, set_echo};
+    use std::fs;
+    use std::io::{IsTerminal, Write};
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
+    use std::process::{Command, Stdio};
+
+    const CHILD: &str = "ASKHAVA_L1496_ECHO";
+    const FAKE: &str = "fake-owner-pass-phrase";
+    const OFF: &str = "could not turn terminal echo off";
+    const ON: &str =
+        "could not turn terminal echo back on; restore the terminal if typing stays hidden";
+
+    fn shim_dir(script: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("time")
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("askhava-l1496-{}-{nanos}", std::process::id()));
+        fs::create_dir_all(&dir).expect("shim dir");
+        let stty = dir.join("stty");
+        fs::write(&stty, script).expect("shim");
+        let mut perms = fs::metadata(&stty).expect("meta").permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&stty, perms).expect("chmod");
+        dir
+    }
+
+    fn child_output(dir: &Path, mode: &str, test: &str, stdin: Option<&str>) -> String {
+        let exe = std::env::current_exe().expect("test binary");
+        let mut cmd = Command::new(exe);
+        cmd.env("PATH", dir)
+            .env(CHILD, mode)
+            .args(["--exact", test, "--ignored", "--nocapture"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if stdin.is_some() {
+            cmd.stdin(Stdio::piped());
+        }
+        let mut child = cmd.spawn().expect("child");
+        if let Some(line) = stdin {
+            let mut pipe = child.stdin.take().expect("stdin");
+            pipe.write_all(line.as_bytes()).expect("write");
+        }
+        let output = child.wait_with_output().expect("wait");
+        let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+        text.push_str(&String::from_utf8_lossy(&output.stderr));
+        text
+    }
+
+    fn run_set_echo(on: bool, script: &str) -> String {
+        let dir = shim_dir(script);
+        let mode = if on { "on" } else { "off" };
+        let text = child_output(&dir, mode, "l1496_echo::l1496_child_set_echo", None);
+        let _ = fs::remove_dir_all(dir);
+        text
+    }
+
+    fn error_line(output: &str) -> &str {
+        output
+            .lines()
+            .find_map(|line| line.strip_prefix("L1496_ERR:"))
+            .unwrap_or(output)
+    }
+
+    /// Spawned by the parent tests with a PATH whose `stty` fails or succeeds on demand.
+    #[test]
+    #[ignore = "child of the L-1496 parent tests"]
+    fn l1496_child_set_echo() {
+        let on = std::env::var(CHILD).expect("child env") == "on";
+        match set_echo(on) {
+            Ok(()) => println!("L1496_OK"),
+            Err(err) => println!("L1496_ERR:{err}"),
+        }
+    }
+
+    /// L-1496: a failed `stty -echo` and a failed `stty echo` name different operations, and the
+    /// restore failure tells the operator the terminal may still be silent. Messages stay value-free.
+    #[test]
+    fn l1496_failed_stty_names_each_direction() {
+        let fail = "#!/bin/sh\nexit 1\n";
+        let off = run_set_echo(false, fail);
+        let on = run_set_echo(true, fail);
+        assert_eq!(error_line(&off), OFF, "{off}");
+        assert_eq!(error_line(&on), ON, "{on}");
+        assert_ne!(error_line(&off), error_line(&on));
+        for text in [&off, &on] {
+            assert!(!text.contains(FAKE), "{text}");
+            assert!(!text.contains("Owner password"), "{text}");
+        }
+    }
+
+    /// Control: `stty` that fails only on `echo` still reports the restore, not the disable.
+    #[test]
+    fn l1496_restore_failure_is_not_reported_as_disable() {
+        let script = "#!/bin/sh\n[ \"$1\" = echo ] && exit 1\nexit 0\n";
+        let on = run_set_echo(true, script);
+        assert_eq!(error_line(&on), ON, "{on}");
+        let off = run_set_echo(false, script);
+        assert!(off.contains("L1496_OK"), "{off}");
+    }
+
+    /// A pipe is not a terminal: `read_password` still skips `stty` and reads the line as given.
+    #[test]
+    fn l1496_nonterminal_read_skips_stty() {
+        assert!(!std::io::stdin().is_terminal(), "need a non-terminal stdin");
+        let src = include_str!("main.rs");
+        let start = src.find("fn read_password()").expect("read_password");
+        let body = &src[start..src.find("fn set_echo").expect("set_echo")];
+        assert!(body.contains("io::stdin().is_terminal()"));
+        assert_eq!(body.matches("set_echo(").count(), 2);
+        let dir = shim_dir("#!/bin/sh\nexit 1\n");
+        let marker = dir.join("stty-ran");
+        let script = format!("#!/bin/sh\n: > '{}'\nexit 1\n", marker.display());
+        fs::write(dir.join("stty"), script).expect("rewrite shim");
+        let text = child_output(
+            &dir,
+            "pipe",
+            "l1496_echo::l1496_child_read_password",
+            Some(&format!("{FAKE}\n")),
+        );
+        assert!(text.contains(&format!("L1496_PIPE:{FAKE}")), "{text}");
+        assert!(!marker.exists(), "non-terminal read ran stty");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// Child for the non-terminal password read: stdin is a pipe holding one fake line.
+    #[test]
+    #[ignore = "child of the L-1496 non-terminal test"]
+    fn l1496_child_read_password() {
+        if std::env::var(CHILD).ok().as_deref() != Some("pipe") {
+            panic!("child env");
+        }
+        let password = read_password().expect("pipe read");
+        println!("L1496_PIPE:{password}");
+    }
 }
