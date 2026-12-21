@@ -32,12 +32,12 @@ use askhava_messaging::api::{
     BusinessAddresses, DueAddress, DueBusiness, JOB_CARD_TEMPLATE, OWNER_INBOX, RECEIPT_TEMPLATE,
 };
 use askhava_picks::api::{
-    CARD_APPROVAL_TEMPLATE, CARD_FIX_TEMPLATE, HOLD_END_TEMPLATE, INACTIVE_TEMPLATE,
-    LIVE_PICK_TEMPLATE, LOST_HIGHER_TEMPLATE, LOST_LOWER_TEMPLATE, LOST_OTHER_TYPE_TEMPLATE,
-    LOST_SAME_TEMPLATE, LOST_SEVERAL_HIGHER_TEMPLATE, LOST_SEVERAL_LOWER_TEMPLATE,
-    LOST_SEVERAL_SAME_TEMPLATE, LOST_TEMPLATE, PICK_NOTICE_EMERGENCY_TEMPLATE,
-    PICK_NOTICE_TEMPLATE, RELEASE_TEMPLATE, REMINDER_EMAIL_TEMPLATE, REMINDER_TEMPLATE,
-    WITHDRAWN_TEMPLATE, find_pick_business,
+    CARD_APPROVAL_TEMPLATE, CARD_FIX_TEMPLATE, DECISION_TEMPLATES, HOLD_END_TEMPLATE,
+    INACTIVE_TEMPLATE, LIVE_PICK_TEMPLATE, LOST_HIGHER_TEMPLATE, LOST_LOWER_TEMPLATE,
+    LOST_OTHER_TYPE_TEMPLATE, LOST_SAME_TEMPLATE, LOST_SEVERAL_HIGHER_TEMPLATE,
+    LOST_SEVERAL_LOWER_TEMPLATE, LOST_SEVERAL_SAME_TEMPLATE, LOST_TEMPLATE,
+    PICK_NOTICE_EMERGENCY_TEMPLATE, PICK_NOTICE_TEMPLATE, RELEASE_TEMPLATE,
+    REMINDER_EMAIL_TEMPLATE, REMINDER_TEMPLATE, WITHDRAWN_TEMPLATE, find_pick_business,
 };
 use askhava_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use secrecy::SecretString;
@@ -89,14 +89,7 @@ fn purpose_of(template: &str) -> Option<NoticePurpose> {
         | REMINDER_TEMPLATE
         | REMINDER_EMAIL_TEMPLATE => Some(NoticePurpose::Money),
         // `picks::api::decision_template`'s 96-hour refund decisions, queued under `Money`.
-        "unreachable_refunded"
-        | "unreachable_no_talked"
-        | "unreachable_no_attempts"
-        | "unreachable_no_one_attempt"
-        | "unreachable_no_too_close"
-        | "unreachable_no_notice"
-        | "unreachable_no_reply"
-        | "unreachable_no_emailed" => Some(NoticePurpose::Money),
+        base if DECISION_TEMPLATES.contains(&base) => Some(NoticePurpose::Money),
         WELCOME_EMAIL | PHONE_STOPPED_EMAIL => Some(NoticePurpose::Account),
         _ => None,
     }
@@ -238,4 +231,43 @@ async fn named_businesses(
         }
     }
     Ok(named)
+}
+
+#[cfg(test)]
+mod tests {
+    use askhava_payments::api::{RefundDecision, RefundReason, Unmet};
+    use askhava_picks::api::{DECISION_TEMPLATES, decision_template};
+
+    use super::*;
+
+    #[test]
+    fn every_refund_decision_template_is_a_money_notice() {
+        let paid = RefundDecision::Refund(RefundReason::Unreachable);
+        let decisions = [
+            paid,
+            RefundDecision::NoRefund(Unmet::Talked),
+            RefundDecision::NoRefund(Unmet::TooFewAttempts(0)),
+            RefundDecision::NoRefund(Unmet::TooFewAttempts(1)),
+            RefundDecision::NoRefund(Unmet::AttemptsTooClose),
+            RefundDecision::NoRefund(Unmet::NoMissedCallNotice),
+            RefundDecision::NoRefund(Unmet::DoneOrProblemReply),
+            RefundDecision::NoRefund(Unmet::EmailedAndAgreed),
+            RefundDecision::NotYet,
+            RefundDecision::NoRefund(Unmet::AlreadyRefunded),
+            RefundDecision::NoRefund(Unmet::NothingCharged),
+        ];
+        let mut seen = Vec::new();
+        for decision in decisions {
+            let Some(template) = decision_template(decision) else {
+                continue;
+            };
+            assert_eq!(
+                purpose_of(template),
+                Some(NoticePurpose::Money),
+                "{template}"
+            );
+            seen.push(template);
+        }
+        assert_eq!(seen.as_slice(), DECISION_TEMPLATES);
+    }
 }

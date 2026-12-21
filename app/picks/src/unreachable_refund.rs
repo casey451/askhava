@@ -61,6 +61,34 @@ pub const REMINDERS_AFTER: [SignedDuration; 2] = [
     SignedDuration::from_hours(24),
     SignedDuration::from_hours(48),
 ];
+/// FEE-022, D-336: the 96-hour refund decision email's template for a refunded pick.
+const UNREACHABLE_REFUNDED_TEMPLATE: &str = "unreachable_refunded";
+/// FEE-022, D-336: the decision email's template when a person talked to the business.
+const UNREACHABLE_NO_TALKED_TEMPLATE: &str = "unreachable_no_talked";
+/// FEE-022, D-336: the decision email's template when the business made no call attempt.
+const UNREACHABLE_NO_ATTEMPTS_TEMPLATE: &str = "unreachable_no_attempts";
+/// FEE-022, D-336: the decision email's template when only one call attempt counted.
+const UNREACHABLE_NO_ONE_ATTEMPT_TEMPLATE: &str = "unreachable_no_one_attempt";
+/// FEE-022, D-336: the decision email's template when attempts were too close together.
+const UNREACHABLE_NO_TOO_CLOSE_TEMPLATE: &str = "unreachable_no_too_close";
+/// FEE-022, D-336: the decision email's template when no missed-call notice was sent.
+const UNREACHABLE_NO_NOTICE_TEMPLATE: &str = "unreachable_no_notice";
+/// FEE-022, D-336: the decision email's template after a DONE or PROBLEM reply.
+const UNREACHABLE_NO_REPLY_TEMPLATE: &str = "unreachable_no_reply";
+/// FEE-022, D-336: the decision email's template when the homeowner agreed by email.
+const UNREACHABLE_NO_EMAILED_TEMPLATE: &str = "unreachable_no_emailed";
+/// FEE-022, D-336: every template [`decision_template`] can return, for the queued-email drain's
+/// purpose map (L-0094).
+pub const DECISION_TEMPLATES: &[&str] = &[
+    UNREACHABLE_REFUNDED_TEMPLATE,
+    UNREACHABLE_NO_TALKED_TEMPLATE,
+    UNREACHABLE_NO_ATTEMPTS_TEMPLATE,
+    UNREACHABLE_NO_ONE_ATTEMPT_TEMPLATE,
+    UNREACHABLE_NO_TOO_CLOSE_TEMPLATE,
+    UNREACHABLE_NO_NOTICE_TEMPLATE,
+    UNREACHABLE_NO_REPLY_TEMPLATE,
+    UNREACHABLE_NO_EMAILED_TEMPLATE,
+];
 
 /// A released pick as these steps see it (IDs, the job number and the public business name).
 #[derive(Debug, Clone, Copy)]
@@ -169,16 +197,22 @@ pub fn send_at(
 #[must_use]
 pub const fn decision_template(decision: RefundDecision) -> Option<&'static str> {
     match decision {
-        RefundDecision::Refund(_) => Some("unreachable_refunded"),
+        RefundDecision::Refund(_) => Some(UNREACHABLE_REFUNDED_TEMPLATE),
         RefundDecision::NotYet
         | RefundDecision::NoRefund(Unmet::AlreadyRefunded | Unmet::NothingCharged) => None,
-        RefundDecision::NoRefund(Unmet::Talked) => Some("unreachable_no_talked"),
-        RefundDecision::NoRefund(Unmet::TooFewAttempts(0)) => Some("unreachable_no_attempts"),
-        RefundDecision::NoRefund(Unmet::TooFewAttempts(_)) => Some("unreachable_no_one_attempt"),
-        RefundDecision::NoRefund(Unmet::AttemptsTooClose) => Some("unreachable_no_too_close"),
-        RefundDecision::NoRefund(Unmet::NoMissedCallNotice) => Some("unreachable_no_notice"),
-        RefundDecision::NoRefund(Unmet::DoneOrProblemReply) => Some("unreachable_no_reply"),
-        RefundDecision::NoRefund(Unmet::EmailedAndAgreed) => Some("unreachable_no_emailed"),
+        RefundDecision::NoRefund(Unmet::Talked) => Some(UNREACHABLE_NO_TALKED_TEMPLATE),
+        RefundDecision::NoRefund(Unmet::TooFewAttempts(0)) => {
+            Some(UNREACHABLE_NO_ATTEMPTS_TEMPLATE)
+        }
+        RefundDecision::NoRefund(Unmet::TooFewAttempts(_)) => {
+            Some(UNREACHABLE_NO_ONE_ATTEMPT_TEMPLATE)
+        }
+        RefundDecision::NoRefund(Unmet::AttemptsTooClose) => {
+            Some(UNREACHABLE_NO_TOO_CLOSE_TEMPLATE)
+        }
+        RefundDecision::NoRefund(Unmet::NoMissedCallNotice) => Some(UNREACHABLE_NO_NOTICE_TEMPLATE),
+        RefundDecision::NoRefund(Unmet::DoneOrProblemReply) => Some(UNREACHABLE_NO_REPLY_TEMPLATE),
+        RefundDecision::NoRefund(Unmet::EmailedAndAgreed) => Some(UNREACHABLE_NO_EMAILED_TEMPLATE),
     }
 }
 
