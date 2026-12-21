@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "DELETE FROM privacy.photo WHERE job_id = $1 RETURNING storage_key",
+  "query": "DELETE FROM privacy.photo WHERE job_id = ANY($1) RETURNING storage_key",
   "describe": {
     "columns": [
       {
@@ -17,12 +17,12 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "36966e29cc035acb3c79913b0702f8468b27f114c11753abe83f9c5e7fc83178"
+  "hash": "e4789878f6672f798d072f2a62000a7e0f08c7a24e508b16dee1948cce5fda06"
 }

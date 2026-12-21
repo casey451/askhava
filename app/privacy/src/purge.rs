@@ -39,7 +39,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::conversation_email::forget_conversation_email;
-use crate::message_body::delete_job_words;
+use crate::message_body::delete_words_for_keys;
 use crate::models::{HoldSource, VaultError};
 use crate::update_email::forget_update_address;
 
@@ -208,17 +208,27 @@ pub async fn purge_photos_at(
     now: Timestamp,
 ) -> Result<u64, VaultError> {
     let mut tx = sqlx::Acquire::begin(db).await.map_err(db_err)?;
+    let count = purge_job_photos(&mut tx, std::slice::from_ref(&job), now).await?;
+    tx.commit().await.map_err(db_err)?;
+    Ok(count)
+}
+
+/// PRIV-009: remove the photo rows together and enqueue each object's delete in the same transaction.
+async fn purge_job_photos(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    jobs: &[Uuid],
+    now: Timestamp,
+) -> Result<u64, VaultError> {
     let names = sqlx::query_scalar!(
-        "DELETE FROM privacy.photo WHERE job_id = $1 RETURNING storage_key",
-        job
+        "DELETE FROM privacy.photo WHERE job_id = ANY($1) RETURNING storage_key",
+        jobs
     )
-    .fetch_all(&mut *tx)
+    .fetch_all(&mut **tx)
     .await
     .map_err(db_err)?;
     for name in &names {
-        queue_object_delete(&mut tx, name, "purged", now).await?;
+        queue_object_delete(tx, name, "purged", now).await?;
     }
-    tx.commit().await.map_err(db_err)?;
     Ok(u64::try_from(names.len()).unwrap_or(u64::MAX))
 }
 
@@ -468,16 +478,12 @@ pub async fn delete_my_data(
 ) -> Result<&'static str, VaultError> {
     let mut tx = sqlx::Acquire::begin(db).await.map_err(db_err)?;
     purge_contact(&mut tx, id).await?;
-    for job in jobs {
-        purge_photos(&mut tx, *job).await?;
-        delete_job_words(&mut tx, *job).await?;
-    }
-    let asked = help_requests_of_homeowner(&mut tx, id)
+    purge_job_photos(&mut tx, jobs, Timestamp::now()).await?;
+    let mut keys = help_requests_of_homeowner(&mut tx, id)
         .await
         .map_err(|_| VaultError::Database)?;
-    for request in asked {
-        delete_job_words(&mut tx, request).await?;
-    }
+    keys.extend_from_slice(jobs);
+    delete_words_for_keys(&mut tx, &keys).await?;
     tx.commit().await.map_err(db_err)?;
     Ok(DELETE_CONFIRMATION)
 }
