@@ -927,16 +927,18 @@ const REGULAR_WORDS: &[&str] = &["regular", "normal"];
 /// The choice in a reply to the INT-006 text (INT-006, INT-015, D-982, D-7406): 1 or "emergency",
 /// 2 or "regular" or "normal", a number counting only as the first word. A negated answer word
 /// ("not an emergency", "this isn't normal", "no es normal") never counts, in either order
-/// ("emergency, not regular" is an emergency); a not-sure reply, or one that still names both,
-/// is `None`, so the choice is asked again (INT-015).
+/// ("emergency, not regular" is an emergency); a question, not-sure or hedged reply, or one that
+/// still names both, is `None`, so the choice is asked again (INT-015).
 #[must_use]
 pub fn choice(words: &str) -> Option<Choice> {
     let owned = reply_words::fold_words(words);
     let all: Vec<&str> = owned.iter().map(String::as_str).collect();
+    if reply_words::asks(words, &all) || reply_words::unsure(&all) || reply_words::hedged(&all) {
+        return None;
+    }
     match reply_words::bare(&all).first() {
         Some(&"1") => return Some(Choice::Emergency),
         Some(&"2") => return Some(Choice::Regular),
-        _ if reply_words::unsure(&all) => return None,
         _ => {}
     }
     let regular = REGULAR_WORDS.iter().any(|w| reply_words::plain(&all, w));
