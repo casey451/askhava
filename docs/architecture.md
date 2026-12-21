@@ -164,6 +164,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Verified fixes (D-7491). Messaging records pending settlement in messaging.send_cleanup. Payments owns expense submission identity. Businesses resolves the served terms before confirmation. Quote writes share the departure lock.
 
+- Privacy (D-7541). Name detection reuses the end of the visible text when checking multiple sign-offs.
 - Verified fixes (D-7492). Payments checks the current attempt before release. The worker watches the registered SMS chain. Privacy records pending deletion alerts through core task markers.
 
 - Verified fixes (D-7493). Businesses rechecks signup and responder eligibility. Messaging links callbacks and sends under one lock and retries delivery reporting separately. Calls records stop receipts before suppression.
