@@ -500,3 +500,29 @@ async fn expense_validation_falls_back_for_an_unusable_month(pool: PgPool) {
     }
     assert_eq!(expenses(&pool).await, 0);
 }
+
+/// FEE-046, L-0400. Combining a credit and refund can reach the smallest
+/// signed balance without any individual entry exceeding the ledger limit.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn money_page_displays_the_minimum_signed_balance(pool: PgPool) {
+    sqlx::query(
+        "INSERT INTO payments.ledger_entry \
+         (kind, business_id, job_id, amount_cents, stripe_id, idempotency_key, recorded_at) VALUES \
+         ('credit', $1, NULL, 1, NULL, 'fake.credit', $2), \
+         ('refund', $1, $3, $4, 're_FakeMax', 'fake.refund', $2)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(jiff_sqlx::Timestamp::from(now()))
+    .bind(Uuid::new_v4())
+    .bind(i64::MAX)
+    .execute(&pool)
+    .await
+    .expect("ledger");
+    let html = money_view_page(&pool, november(), 860, "fake-csrf")
+        .await
+        .expect("page");
+    for label in ["Collected", "Left after tax and expenses"] {
+        let line = format!("<dt>{label}</dt><dd>-$92233720368547758.08</dd>");
+        assert!(html.contains(&line), "{html}");
+    }
+}

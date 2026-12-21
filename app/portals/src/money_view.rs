@@ -76,9 +76,9 @@ struct MoneyPage<'a> {
 }
 
 impl MoneyPage<'_> {
+    /// Formats one signed amount supplied by the money view.
     fn dollars(&self, cents: &i64) -> String {
-        let sign = if *cents < 0 { "-" } else { "" };
-        format!("{sign}${}.{:02}", cents.abs() / 100, cents.abs() % 100)
+        signed_dollars(*cents)
     }
 
     fn error_for(&self, field: &str) -> Option<&'static str> {
@@ -271,11 +271,26 @@ fn whole_dollars(whole: &str) -> Option<i64> {
     })
 }
 
+/// FEE-046: the magnitude of the minimum signed balance fits only in unsigned cents.
+fn signed_dollars(cents: i64) -> String {
+    let sign = if cents < 0 { "-" } else { "" };
+    let magnitude = cents.unsigned_abs();
+    format!("{sign}${}.{:02}", magnitude / 100, magnitude % 100)
+}
+
 #[cfg(test)]
 mod tests {
-    //! The form's parsing (FEE-046).
+    //! The form's parsing and balance display (FEE-046).
 
     use super::*;
+
+    #[test]
+    fn dollar_amounts_cover_the_signed_range() {
+        assert_eq!(signed_dollars(0), "$0.00");
+        assert_eq!(signed_dollars(-1), "-$0.01");
+        assert_eq!(signed_dollars(i64::MIN), "-$92233720368547758.08");
+        assert_eq!(signed_dollars(i64::MAX), "$92233720368547758.07");
+    }
 
     #[test]
     fn amounts_parse_to_cents_and_bad_ones_do_not() {
