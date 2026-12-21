@@ -49,12 +49,14 @@ fn td_call_04_a_person_answering_for_5_seconds_is_talked() {
 }
 
 /// TD-CALL-04, TD-FEE-13 (CALL-007, D-141): a machine answering for 90 seconds is never talking,
-/// past the 45-second mark or not; every machine result counts as a machine.
+/// past the 45-second mark or not; documented `machine_` results and `fax` count as a machine,
+/// while bare `machine_` and similar unknown labels stay unknown.
 #[test]
 fn td_call_04_a_machine_for_90_seconds_is_not_talked() {
     for detected in [
         "machine_start",
         "machine_end_beep",
+        "machine_end_silence",
         "machine_end_other",
         "fax",
     ] {
@@ -67,6 +69,17 @@ fn td_call_04_a_machine_for_90_seconds_is_not_talked() {
         assert!(!talked(call.answered));
         assert!(reached_report_mark(call.length()));
     }
+    for detected in ["machine_", "machinery", "machine"] {
+        let call = finished(
+            Caller::Business,
+            &callback("completed", "90", Some(detected)),
+        )
+        .unwrap();
+        assert_eq!(call.answered, AnsweredBy::Unknown, "{detected}");
+        assert!(!talked(call.answered));
+    }
+    assert_eq!(answered_by("completed", Some("human")), AnsweredBy::Person);
+    assert_eq!(answered_by("completed", Some("fax")), AnsweredBy::Machine);
 }
 
 /// TD-CALL-04, TD-FEE-13 (CALL-007, D-141): a call the homeowner makes that the business answers
@@ -124,11 +137,18 @@ fn completed_call_requires_a_reported_duration() {
 }
 
 /// TD-CALL-04, TD-FEE-13 (CALL-007, D-141, D-1690): a connected call with no machine-detection
-/// result, `unknown` or any other word is logged as unknown and never counts as talking, so a
-/// voicemail the detector missed cannot deny the unreachable refund.
+/// result, `unknown`, bare `machine_` or any other word is logged as unknown and never counts as
+/// talking, so a voicemail the detector missed cannot deny the unreachable refund.
 #[test]
 fn td_call_04_an_answerer_nothing_detected_is_unknown_not_a_person() {
-    for detected in [None, Some("unknown"), Some("Human"), Some("")] {
+    for detected in [
+        None,
+        Some("unknown"),
+        Some("Human"),
+        Some(""),
+        Some("machine_"),
+        Some("machinery"),
+    ] {
         let call = finished(Caller::Business, &callback("completed", "30", detected)).unwrap();
         assert_eq!(call.answered, AnsweredBy::Unknown, "{detected:?}");
         assert!(!talked(call.answered));

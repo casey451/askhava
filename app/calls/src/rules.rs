@@ -35,9 +35,10 @@ pub enum AnsweredBy {
 }
 
 /// CALL-008, D-1690: who answered, from the voice provider's call status and answering-machine
-/// result. Only a `completed` call was answered; only `human` is a person; any `machine_…` or
-/// `fax` result is a machine; `unknown`, any other word or no result is [`AnsweredBy::Unknown`],
-/// since only a detected person shows the business talked to the homeowner (CALL-007).
+/// result. Only a `completed` call was answered; only `human` is a person; a `machine_` result
+/// with a non-empty suffix or `fax` is a machine; `unknown`, bare `machine_` or any other word or
+/// no result is [`AnsweredBy::Unknown`], since only a detected person shows the business talked
+/// to the homeowner (CALL-007).
 #[must_use]
 pub fn answered_by(call_state: &str, detected: Option<&str>) -> AnsweredBy {
     if call_state != "completed" {
@@ -45,7 +46,13 @@ pub fn answered_by(call_state: &str, detected: Option<&str>) -> AnsweredBy {
     }
     match detected {
         Some("human") => AnsweredBy::Person,
-        Some(d) if d.starts_with("machine") || d == "fax" => AnsweredBy::Machine,
+        Some(d)
+            if d == "fax"
+                || d.strip_prefix("machine_")
+                    .is_some_and(|rest| !rest.is_empty()) =>
+        {
+            AnsweredBy::Machine
+        }
         _ => AnsweredBy::Unknown,
     }
 }
