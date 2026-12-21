@@ -176,6 +176,8 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Verified fixes (D-7501 through D-7503). Businesses and quotes batch historical lookups. Server records admission time separately from business time. Portals retains unsent drafts on repeated reply presses.
 
+- Payments computes net per paid introduction in wide integer cents and narrows only the final quotient. Portals displays the optional figure without recomputing tax or deductions (D-7511).
+
 - Verified fixes (D-7504 through D-7506). T1024 owns the leave reason check. Intake preserves pending job text links and accounts for newly opened requests. Businesses serializes mailbox changes and checks current recipients.
 
 - Verified fixes (D-7507). Quotes supplies confirmed wording and structured price ranges together for the homeowner download. Portals masks free text and formats the recorded amounts. AI validates the terms link at the write boundary and shares that rule with the owner form.

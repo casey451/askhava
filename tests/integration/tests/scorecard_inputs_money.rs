@@ -509,3 +509,52 @@ async fn free_shares_keep_independent_starts_and_deduplicate_jobs(pool: PgPool) 
         [Some(Share { part: 0, whole: 1 }), None]
     );
 }
+
+/// OPS-039, L-0772. The tax product can overflow even when the rounded
+/// set-aside and the per-introduction net both fit.
+#[test]
+fn net_per_introduction_rounds_large_set_asides_up() {
+    let mut totals = LedgerTotals {
+        paid_introductions: 1,
+        fees_cents: 2_000_000_000_000_000,
+        stripe_fees_cents: 0,
+        refunds: 0,
+        refunded_cents: 0,
+        disputes: 0,
+    };
+    for extra in [0, 1] {
+        totals.fees_cents = 2_000_000_000_000_000 + extra;
+        assert_eq!(
+            totals.net_per_introduction_cents(5_000),
+            Some(1_000_000_000_000_000)
+        );
+    }
+    totals.fees_cents = i64::MAX;
+    assert_eq!(totals.net_per_introduction_cents(10_000), Some(0));
+}
+
+/// L-0772. Deductions may exceed signed cents before division. A negative
+/// refund subtotal represents reversals of earlier refunds.
+#[test]
+fn net_per_introduction_checks_only_the_final_quotient() {
+    let mut totals = LedgerTotals {
+        paid_introductions: 0,
+        fees_cents: 0,
+        stripe_fees_cents: i64::MAX,
+        refunds: 1,
+        refunded_cents: i64::MAX,
+        disputes: 0,
+    };
+    assert_eq!(totals.net_per_introduction_cents(0), None);
+    totals.paid_introductions = 2;
+    totals.fees_cents = 3;
+    // (3 - 2 * MAX) / 2 truncates toward zero.
+    assert_eq!(totals.net_per_introduction_cents(0), Some(2 - i64::MAX));
+    totals.paid_introductions = 1;
+    assert_eq!(totals.net_per_introduction_cents(0), None);
+    totals.refunded_cents = 4;
+    assert_eq!(totals.net_per_introduction_cents(0), Some(i64::MIN));
+    totals.stripe_fees_cents = 0;
+    totals.refunded_cents = -i64::MAX;
+    assert_eq!(totals.net_per_introduction_cents(0), None);
+}
