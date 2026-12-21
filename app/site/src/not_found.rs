@@ -60,9 +60,12 @@ impl BannerCache {
         }
     }
 
-    /// Keeps `shown`, read at `at`.
+    /// Keep the answer unless a newer read has already claimed the slot.
     pub(crate) fn keep(&self, at: Instant, shown: bool) {
-        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Some((at, shown));
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        if kept.is_none_or(|(current, _)| at >= current) {
+            *kept = Some((at, shown));
+        }
     }
 
     /// WEB-007: the banner answer, read from `pool` only when the kept one is stale.
@@ -251,5 +254,22 @@ mod tests {
                     || html.contains("We can't find that page.") && !html.contains(BANNER)
             );
         }
+    }
+
+    /// WEB-007, L-2480: a slow first read cannot replace the newer answer or shorten its window.
+    #[test]
+    fn late_banner_read_preserves_the_newer_answer_and_expiry() {
+        let cache = BannerCache::new(BANNER_WINDOW);
+        let first = Instant::now();
+        let second = first + Duration::from_secs(60);
+        assert_eq!(cache.claim(first), None);
+        assert_eq!(cache.claim(second), None);
+        cache.keep(second, true);
+        cache.keep(first, false);
+
+        let expiry = second + BANNER_WINDOW;
+        assert_eq!(cache.claim(expiry - Duration::from_secs(1)), Some(true));
+        assert_eq!(cache.claim(expiry), None);
+        assert_eq!(cache.claim(expiry), Some(true));
     }
 }
