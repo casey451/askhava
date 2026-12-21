@@ -1596,7 +1596,14 @@ mod tests {
         let (status, on) = call(&pool, env, request).await;
         assert_eq!(status, StatusCode::OK);
         let (env, request) = get(Environment::Live, &code);
-        let (_, off) = call(&pool, env, request).await;
+        let (status, off) = call(&pool, env, request).await;
+        assert_eq!(
+            status,
+            StatusCode::OK,
+            "a live request still renders the page"
+        );
+        off.find("<form")
+            .expect("the live page renders the chat form");
         assert!(on.contains(AI_LINE) && !off.contains(AI_LINE));
         let es = on.find("<div lang=\"es\"").expect("Spanish draft");
         let en = on.find("data-fixed=\"WEB-014\"").expect("English consent");
