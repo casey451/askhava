@@ -1585,3 +1585,46 @@ async fn producer_hold_cannot_clear_the_replacement_lease(pool: PgPool) {
 async fn producer_refusal_cannot_drop_the_replacement_lease(pool: PgPool) {
     superseded_producer(pool, 422).await;
 }
+
+/// L-2203, D-3750: markers must occur within one field, never across two.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn email_markers_are_checked_per_field(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let (business, _, _, mailbox, _) = team(&mut db, &f.vault).await;
+    for (whole, expected, total_alerts) in [(false, "sent", 0), (true, "dropped", 6)] {
+        let mut ids = Vec::new();
+        for mark in [LINK_MARK, CODE_MARK] {
+            let (left, right) = mark.split_at(mark.len() / 2);
+            let cases = if whole {
+                vec![
+                    [mark, "html", "text"],
+                    ["subject", mark, "text"],
+                    ["subject", "html", mark],
+                ]
+            } else {
+                vec![[left, right, "text"], ["subject", left, right]]
+            };
+            for [subject, html, plain] in cases {
+                let id = card(&mut db, mailbox, business, 0).await;
+                sqlx::query(
+                    "UPDATE messaging.email_outbox SET subject = $2, html = $3, plain = $4 WHERE id = $1",
+                )
+                .bind(id)
+                .bind(subject)
+                .bind(html)
+                .bind(plain)
+                .execute(&mut *db)
+                .await
+                .expect("set card fields");
+                ids.push(id);
+            }
+        }
+        f.run_at(1).await;
+        for id in ids {
+            assert_eq!(status(&mut db, id).await, expected);
+        }
+        assert_eq!(f.mail.calls().len(), 4);
+        assert_eq!(alerts(&mut db, MARKED_ALERT).await, total_alerts);
+    }
+}
