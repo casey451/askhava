@@ -15,8 +15,9 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use super::{
-    MoneyEventError, OpenWhy, RECONCILE_EVERY, RECONCILE_KIND, ReconcileReport, ReconcileStripe,
-    StripeCharge, add_totals, alert_open, complete, db, listed, open_rows, record, retry_charge,
+    MoneyEventError, OpenWhy, RECONCILE_KIND, ReconcileReport, ReconcileStripe, StripeCharge,
+    add_totals, alert_open, complete, db, listed, next_reconcile_task, open_rows, record,
+    retry_charge,
 };
 
 /// Leave over half the two-minute handler budget for the last call and the page commit.
@@ -170,12 +171,9 @@ async fn publish(
     db(tx.commit().await)
 }
 
-/// D-1555: only the regular task schedules tomorrow. Retry pages do not shift its time.
+/// D-1555: only the regular task schedules the next 10 UTC run. Retry pages do not shift its time.
 async fn schedule_night(pool: &PgPool, now: Timestamp) -> Result<(), MoneyEventError> {
-    let next = now + RECONCILE_EVERY;
-    let mut task = NewTask::new(RECONCILE_KIND, json!({}), next);
-    let day = next.as_second().div_euclid(86_400);
-    task.dedupe_key = Some(format!("{RECONCILE_KIND}.{day}"));
+    let task = next_reconcile_task(now).map_err(|_| MoneyEventError::Database)?;
     let mut conn = db(pool.acquire().await)?;
     enqueue(&mut conn, &task)
         .await

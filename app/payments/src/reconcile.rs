@@ -56,12 +56,12 @@ use std::collections::HashSet;
 use std::future::Future;
 
 use askhava_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter};
-use askhava_core::api::HandlerError;
+use askhava_core::api::{HandlerError, NewTask, TaskError};
 use askhava_ops::api::{NewAlert, Severity, raise_alert, raise_alert_once};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -1073,4 +1073,25 @@ async fn listed(
         }
     }
     Ok(report)
+}
+
+/// FEE-029: 10:00 UTC is 3:00 a.m. in Arizona.
+pub const RECONCILE_HOUR_UTC: i64 = 10;
+
+/// Build the first regular reconcile strictly after `now`. Startup and the
+/// nightly handler use the same UTC day for both the time and the dedupe key.
+///
+/// # Errors
+/// [`TaskError::Db`] if the next scheduled time cannot be represented.
+pub fn next_reconcile_task(now: Timestamp) -> Result<NewTask, TaskError> {
+    let day_seconds = RECONCILE_EVERY.as_secs();
+    let mut day = now.as_second().div_euclid(day_seconds);
+    let hour = RECONCILE_HOUR_UTC * 3_600;
+    if now.as_second().rem_euclid(day_seconds) >= hour {
+        day += 1;
+    }
+    let at = Timestamp::from_second(day * day_seconds + hour).map_err(|_| TaskError::Db)?;
+    let mut task = NewTask::new(RECONCILE_KIND, json!({}), at);
+    task.dedupe_key = Some(format!("{RECONCILE_KIND}.{day}"));
+    Ok(task)
 }

@@ -164,8 +164,9 @@ pub use crate::reclear::reclear_release;
 pub use crate::reconcile::{
     CATCH_UP_MARGIN, CHARGE_FAILED_ALERT, ChargePage, GAP_ALERT_AFTER, LOOKBACK, MISMATCH_ALERT,
     OPEN_ALERT_AFTER, OPEN_CHARGE_ALERT, OpenWhy, PAGE_SIZE, RECONCILE_ACTION, RECONCILE_EVERY,
-    RECONCILE_GAP_ALERT, RECONCILE_KIND, ReconcileReport, ReconcileStripe, Statement,
-    StatementLine, UNKNOWN_CHARGE_ALERT, business_statement, money_view, reconcile, run_reconcile,
+    RECONCILE_GAP_ALERT, RECONCILE_HOUR_UTC, RECONCILE_KIND, ReconcileReport, ReconcileStripe,
+    Statement, StatementLine, UNKNOWN_CHARGE_ALERT, business_statement, money_view,
+    next_reconcile_task, reconcile, run_reconcile,
 };
 pub use crate::refund_rules::{
     ATTEMPT_GAP, ATTEMPT_WINDOW, Answer, CallRecord, Caller, CancelFacts, Contact, DECIDE_AFTER,

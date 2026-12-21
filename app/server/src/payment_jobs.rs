@@ -13,15 +13,14 @@
 use std::sync::Arc;
 
 use askhava_adapters::api::StripePayments;
-use askhava_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
+use askhava_core::api::{Claimed, Clock, HandlerError, Registry, TaskError, enqueue};
 use askhava_payments::api::{
     CHECK_KIND, LATE_KIND, RECONCILE_KIND, REFUND_CHECK_KIND, RETRY_KIND, SUBMIT_KIND, TIMER_KIND,
-    run_charge_check, run_dispute_submit, run_late_refund, run_pay_timer, run_reconcile,
-    run_refund_check, run_refund_retry,
+    next_reconcile_task, run_charge_check, run_dispute_submit, run_late_refund, run_pay_timer,
+    run_reconcile, run_refund_check, run_refund_retry,
 };
 use jiff::Timestamp;
 use secrecy::SecretString;
-use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 
 /// The `payments` task kinds this module registers (D-2286).
@@ -36,9 +35,10 @@ pub const KINDS: [&str; 7] = [
 ];
 
 /// The UTC hour the nightly reconcile runs: 10:00 UTC is 3:00 a.m. in Arizona (FEE-029).
-pub const RECONCILE_HOUR_UTC: i64 = 10;
-
-const DAY_SECONDS: i64 = 86_400;
+/// This public name follows the payments schedule. A late handler must
+/// produce the same time and key as a worker starting after it, regardless
+/// of the delay between claiming and running the original task.
+pub const RECONCILE_HOUR_UTC: i64 = askhava_payments::api::RECONCILE_HOUR_UTC;
 
 /// What every registered run shares: the Stripe client, `ID_SECRET` (idempotency keys) and the
 /// worker clock.
@@ -96,16 +96,8 @@ async fn run(parts: Arc<Parts>, pool: PgPool, task: Claimed) -> Result<(), Handl
 /// or a start after a run already queued that night, queues nothing more (FEE-029, JOB-006).
 ///
 /// # Errors
-/// [`TaskError`] when the insert fails.
+/// [`TaskError`] if the next task cannot be dated or inserted.
 pub async fn schedule_reconcile(conn: &mut PgConnection, now: Timestamp) -> Result<(), TaskError> {
-    let today = now.as_second().div_euclid(DAY_SECONDS) * DAY_SECONDS;
-    let mut at = today + RECONCILE_HOUR_UTC * 3_600;
-    if at <= now.as_second() {
-        at += DAY_SECONDS;
-    }
-    let run_at = Timestamp::from_second(at).unwrap_or(now);
-    let mut task = NewTask::new(RECONCILE_KIND, json!({}), run_at);
-    let day = at.div_euclid(DAY_SECONDS);
-    task.dedupe_key = Some(format!("{RECONCILE_KIND}.{day}"));
+    let task = next_reconcile_task(now)?;
     enqueue(conn, &task).await.map(|_| ())
 }
