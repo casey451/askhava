@@ -128,30 +128,49 @@ pub async fn save_card(
     if customer_of(&mut tx, business).await?.is_none() {
         return Err(CardError::NoCustomer);
     }
-    let owner = sqlx::query_scalar!(
-        "SELECT business_id FROM payments.payment_method WHERE stripe_payment_method_id = $1",
-        card.payment_method(),
-    )
-    .fetch_optional(&mut *tx)
-    .await
-    .map_err(|_| CardError::Database)?;
-    match owner {
-        Some(id) if id == business.0 => return Ok(Saved::Already),
-        Some(_) => return Err(CardError::OtherBusiness),
-        None => {}
+    // A replay needs no new authorization, even temporarily.
+    if let Some(saved) = existing_card(&mut tx, business, card).await? {
+        return Ok(saved);
     }
-    insert_card(&mut tx, business, card, accepted_at).await?;
+    if !insert_card(&mut tx, business, card, accepted_at).await? {
+        // The other save won. Discard our acceptance before reading its owner.
+        tx.rollback().await.map_err(|_| CardError::Database)?;
+        // If no owner is visible, a successful replay cannot be established.
+        return existing_card(conn, business, card)
+            .await?
+            .ok_or(CardError::Database);
+    }
     tx.commit().await.map_err(|_| CardError::Database)?;
     Ok(Saved::New)
 }
 
-/// Inserts the authorization acceptance and then the card that rests on it (FEE-015).
+/// Classify a saved method identically on replay and after a concurrent save.
+async fn existing_card(
+    conn: &mut PgConnection,
+    business: BusinessId,
+    card: &SavedCard,
+) -> Result<Option<Saved>, CardError> {
+    let owner = sqlx::query_scalar!(
+        "SELECT business_id FROM payments.payment_method WHERE stripe_payment_method_id = $1",
+        card.payment_method(),
+    )
+    .fetch_optional(conn)
+    .await
+    .map_err(|_| CardError::Database)?;
+    match owner {
+        Some(id) if id == business.0 => Ok(Some(Saved::Already)),
+        Some(_) => Err(CardError::OtherBusiness),
+        None => Ok(None),
+    }
+}
+
+/// FEE-015: on a method conflict, return false so the caller rolls back this acceptance.
 async fn insert_card(
     tx: &mut PgConnection,
     business: BusinessId,
     card: &SavedCard,
     accepted_at: Timestamp,
-) -> Result<(), CardError> {
+) -> Result<bool, CardError> {
     let authorization = sqlx::query_scalar!(
         "INSERT INTO payments.card_authorization (business_id, version, text, accepted_at)
          VALUES ($1, $2, $3, $4) RETURNING id",
@@ -163,10 +182,11 @@ async fn insert_card(
     .fetch_one(&mut *tx)
     .await
     .map_err(|_| CardError::Database)?;
-    sqlx::query!(
+    let inserted = sqlx::query!(
         "INSERT INTO payments.payment_method (stripe_payment_method_id, business_id,
            authorization_id, method_type, usage, brand, last4, saved_at)
-         VALUES ($1, $2, $3, 'card', 'off_session', $4, $5, $6)",
+         VALUES ($1, $2, $3, 'card', 'off_session', $4, $5, $6)
+         ON CONFLICT (stripe_payment_method_id) DO NOTHING",
         card.payment_method(),
         business.0,
         authorization,
@@ -177,7 +197,7 @@ async fn insert_card(
     .execute(&mut *tx)
     .await
     .map_err(|_| CardError::Database)?;
-    Ok(())
+    Ok(inserted.rows_affected() == 1)
 }
 
 /// The audit action of an owner's fee-mode switch (FEE-007).
