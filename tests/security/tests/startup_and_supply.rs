@@ -51,7 +51,7 @@ csrf-peek server/src/chat_codes.rs posted_csrf check_token
 csrf-peek server/src/business_signin.rs has_code note_client
 names-refused server/src/business_signup.rs same_site
 names-refused server/src/homeowner_portal.rs upload_fields
-outbound-response adapters/src/base.rs post_form json json_with_request_id twilio_answer vendor_error
+outbound-response adapters/src/base.rs post_form json twilio_answer vendor_error
 outbound-response adapters/src/sms.rs fetch_message_from error_answer read_answer
 stored portals/src/owner_auth.rs owner_passkeys passkey_registration_options
 stored server/src/offdb_stream.rs verify_audit_chain
