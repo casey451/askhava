@@ -9,10 +9,10 @@ use askhava_adapters::api::{
     VerifyAdapter,
 };
 use askhava_businesses::api::{
-    ContactKind, HeardFrom, MaskedContact, RECORD_UPDATED_TEMPLATE, RecordContacts, RecordSeen,
-    SOMEONE_ELSE_LINE, SignUpForm, SignupSettings, Step, claim_launch_notice, fee_summary,
-    number_is_old, resume_on_new_record, review_target, review_target_line, send_code, sign_up,
-    waiting_on_record,
+    ContactKind, HeardFrom, LIST_DELAY_KEY, MaskedContact, RECORD_UPDATED_TEMPLATE,
+    REVIEW_TARGET_KEY, RecordContacts, RecordSeen, SOMEONE_ELSE_LINE, SignUpForm, SignupSettings,
+    Step, claim_launch_notice, fee_summary, number_is_old, resume_on_new_record, review_target,
+    review_target_line, send_code, sign_up, waiting_on_record,
 };
 use askhava_core::api::brand;
 use askhava_jobs::api::{JobStatus, create, move_to};
@@ -336,6 +336,32 @@ fn td_biz_10_review_target_letter_step_and_delay() {
     );
     let old = signup_page(Screen::NumberOld(3), &parts(false, PageLanguage::En)).expect("page");
     assert!(old.contains("about 3 days after you make them"));
+}
+
+/// L-0156 (BIZ-026, BIZ-027): unrelated pairs are ignored; an invalid recognized value names the
+/// key and never echoes the raw value.
+#[test]
+fn l0156_signup_settings_ignore_unrelated_and_name_invalid_keys() {
+    let unrelated = vec![
+        (
+            "ZZ_UNRELATED".to_owned(),
+            "not-a-number-SECRETVALUE".to_owned(),
+        ),
+        ("HOME".to_owned(), "x".to_owned()),
+        (REVIEW_TARGET_KEY.to_owned(), "7".to_owned()),
+        (LIST_DELAY_KEY.to_owned(), "5".to_owned()),
+    ];
+    let settings = SignupSettings::from_pairs(unrelated).expect("unrelated ignored");
+    assert_eq!(settings.review_target_days, 7);
+    assert_eq!(settings.list_delay_days, 5);
+
+    let bad = vec![(REVIEW_TARGET_KEY.to_owned(), "nope-SECRETVALUE".to_owned())];
+    let err = SignupSettings::from_pairs(bad)
+        .expect_err("invalid recognized")
+        .to_string();
+    assert!(err.contains(REVIEW_TARGET_KEY), "{err}");
+    assert!(!err.contains("nope-SECRETVALUE"), "{err}");
+    assert!(!err.contains("SECRETVALUE"), "{err}");
 }
 
 /// TD-BIZ-07, TD-BIZ-11, TD-BIZ-12, TD-BIZ-27, TD-PICK-33 (BIZ-030, D-173, D-205, D-248): the

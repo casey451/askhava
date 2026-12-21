@@ -57,6 +57,7 @@ pub mod checkin;
 pub mod digest_email;
 pub mod email_due;
 pub mod email_provider;
+mod env_pairs;
 pub mod health_watch;
 pub mod healthz;
 pub mod help_forms;
@@ -88,6 +89,7 @@ pub mod voice_status;
 pub mod watch_checks;
 pub mod webhook_refusals;
 
+pub use env_pairs::env_pairs;
 use request_timeout::RequestTimeout;
 use static_files::StaticRoot;
 
@@ -105,10 +107,10 @@ pub fn install_crypto_provider() -> io::Result<()> {
 }
 
 /// Checks and installs the compiled-in brand file before anything renders (WORD-001, D-1932),
-/// then reads the settings from the process environment and starts the JSON log
+/// then reads the settings from [`env_pairs`] and starts the JSON log
 /// and Sentry, so a bad configuration stops the process before it serves or
 /// claims anything (SEC-002, SEC-036, PRIV-016, PRIV-017). Hold the guard
-/// for the life of `main`.
+/// for the life of `main`. Unrelated non-Unicode environment entries are ignored.
 ///
 /// # Errors
 ///
@@ -117,7 +119,9 @@ pub fn install_crypto_provider() -> io::Result<()> {
 pub fn start_up() -> io::Result<(Settings, LogGuard)> {
     let brand = Brand::embedded().map_err(io::Error::other)?;
     install_brand(brand).map_err(io::Error::other)?;
-    let settings = Settings::from_pairs(std::env::vars()).map_err(io::Error::other)?;
+    let pairs = env_pairs()?;
+    let settings = Settings::from_pairs(pairs.clone()).map_err(io::Error::other)?;
+    askhava_businesses::api::SignupSettings::from_pairs(pairs).map_err(io::Error::other)?;
     let guard = init_logging(&settings).map_err(io::Error::other)?;
     Ok((settings, guard))
 }
@@ -191,6 +195,8 @@ struct BusinessParts {
     reports: owner_reports::ReportSettings,
     owner_flags: OwnerFlagLimits,
     card_detach: business_leave_routes::ServedDetach,
+    /// BIZ-027: checked `ASKHAVA_BIZ_REVIEW_TARGET_DAYS`, else the default of 4.
+    review_target_days: Option<u32>,
 }
 
 impl RouterParts {
@@ -305,6 +311,14 @@ impl RouterParts {
     #[must_use]
     pub fn with_owner_flag_limits(mut self, limits: OwnerFlagLimits) -> Self {
         self.business.owner_flags = limits;
+        self
+    }
+
+    /// Adds the checked BIZ-027 review target (`ASKHAVA_BIZ_REVIEW_TARGET_DAYS`); without it
+    /// the owner home uses the default of 4.
+    #[must_use]
+    pub fn with_review_target_days(mut self, days: u32) -> Self {
+        self.business.review_target_days = Some(days);
         self
     }
 
@@ -509,6 +523,24 @@ impl ApprovalSecret for StripeApproval {
     }
 }
 
+/// The owner's pages from `parts`, including the checked BIZ-027 review target.
+fn owner_routes(
+    pool: &PgPool,
+    webhooks: Option<&Arc<inbound_text::Webhooks>>,
+    parts: &BusinessParts,
+) -> Router {
+    owner_pages(
+        pool,
+        webhooks,
+        (
+            parts.vault.clone(),
+            parts.reports.clone(),
+            parts.owner_flags,
+            parts.review_target_days,
+        ),
+    )
+}
+
 /// The owner's sign-in ([`owner_signin`], T303), home, settings and switches ([`owner_portal`],
 /// T310, the opt-out with `vault`), scorecard, intake report and money view
 /// ([`owner_reports`], T305, with `reports`), help requests (`portals`' T530), AI page
@@ -516,14 +548,22 @@ impl ApprovalSecret for StripeApproval {
 fn owner_pages(
     pool: &PgPool,
     webhooks: Option<&Arc<inbound_text::Webhooks>>,
-    (vault, reports, flags): (
+    (vault, reports, flags, review_days): (
         Option<Arc<Vault>>,
         owner_reports::ReportSettings,
         OwnerFlagLimits,
+        Option<u32>,
     ),
 ) -> Router {
+    let review_days = review_days
+        .unwrap_or(askhava_businesses::api::SignupSettings::default().review_target_days);
     let owner = owner_signin::routes(pool.clone())
-        .merge(owner_portal::routes(pool.clone(), vault, webhooks))
+        .merge(owner_portal::routes(
+            pool.clone(),
+            vault,
+            webhooks,
+            review_days,
+        ))
         .merge(owner_reports::routes(pool.clone(), reports))
         .merge(owner_ai_routes::routes(pool.clone()));
     let digest = askhava_portals::api::DigestInputs {
@@ -592,11 +632,7 @@ fn business_pages(
         };
         confirm_routes_for_env((route, parts.confirm_codes.clone()), environment)
     });
-    let owner = owner_pages(
-        &pool,
-        webhooks,
-        (parts.vault.clone(), parts.reports, parts.owner_flags),
-    );
+    let owner = owner_routes(&pool, webhooks, &parts);
     let tools = owner_tools::routes(pool.clone(), stripe, &parts.confirm, parts.report);
     let links = webhooks.filter(|_| parts.photos.is_some());
     let job_page = job_page_route::routes(pool.clone(), links.map(|hooks| &hooks.id_secret));
@@ -4175,5 +4211,127 @@ mod tests {
             let said = refused.expect_err("refused").to_string();
             assert!(said.starts_with("usage: server replay"), "{said}");
         }
+    }
+
+    /// L-0156: isolated Unix child so a crafted process environment cannot leak into other tests.
+    const L0156_CASE: &str = "L0156_STARTUP_CASE";
+    const L0156_CHILD: &str = "tests::l0156_startup_child";
+    const L0156_BAD_VALUE: &str = "nope-SECRETVALUE";
+
+    fn l0156_output(out: &std::process::Output) -> String {
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        )
+    }
+
+    #[cfg(unix)]
+    fn l0156_spawn(
+        case: &str,
+        extra: impl FnOnce(&mut std::process::Command),
+    ) -> std::process::Output {
+        let mut cmd = std::process::Command::new(std::env::current_exe().expect("test binary"));
+        cmd.env(L0156_CASE, case)
+            .env("ASKHAVA_APP_ENV", "ci")
+            .env("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none")
+            .args(["--exact", L0156_CHILD, "--nocapture"]);
+        extra(&mut cmd);
+        cmd.output().expect("spawn isolated startup child")
+    }
+
+    fn l0156_router() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("runtime");
+        runtime.block_on(async {
+            let pool = sqlx::postgres::PgPoolOptions::new()
+                .connect_lazy("postgres://fake@127.0.0.1:1/none")
+                .expect("lazy pool");
+            let _ = crate::owner_portal::routes(pool.clone(), None, None, 4);
+            let hooks: crate::Hooks = (None, None, None, None);
+            let _ = crate::build_router(pool, axum::Router::new(), hooks);
+        });
+    }
+
+    /// Child entry: runs only when the parent sets [`L0156_CASE`].
+    #[cfg(unix)]
+    #[test]
+    fn l0156_startup_child() {
+        let Ok(case) = std::env::var(L0156_CASE) else {
+            return;
+        };
+        match case.as_str() {
+            "unrelated" => {
+                let (_settings, _guard) =
+                    crate::start_up().expect("unrelated non-Unicode must not abort start-up");
+                l0156_router();
+                println!("l0156-ok");
+            }
+            "invalid-unicode" | "invalid-number" => match crate::start_up() {
+                Ok(_) => {
+                    eprintln!("recognized setting must fail start-up");
+                    std::process::exit(3);
+                }
+                Err(err) => {
+                    println!("{err}");
+                    std::process::exit(2);
+                }
+            },
+            other => panic!("unknown L-0156 case {other}"),
+        }
+    }
+
+    /// L-0156: unrelated non-Unicode names and values must not panic start-up or router construction.
+    #[cfg(unix)]
+    #[test]
+    fn l0156_unrelated_non_unicode_env_does_not_abort_startup() {
+        use std::ffi::OsString;
+        use std::os::unix::ffi::OsStringExt;
+        let out = l0156_spawn("unrelated", |cmd| {
+            cmd.env(
+                OsString::from_vec(b"ZZ_UNRELATED_\xff".to_vec()),
+                OsString::from_vec(b"value_\xfeSECRET".to_vec()),
+            );
+        });
+        let text = l0156_output(&out);
+        assert!(out.status.success(), "{text}");
+        assert!(text.contains("l0156-ok"), "{text}");
+        assert!(!text.contains("SECRET"), "{text}");
+        assert!(!text.contains('\u{fffd}'), "{text}");
+    }
+
+    /// L-0156: a recognized sign-up key with a non-Unicode value names the key, never the value.
+    #[cfg(unix)]
+    #[test]
+    fn l0156_non_unicode_recognized_setting_names_the_key() {
+        use std::ffi::OsString;
+        use std::os::unix::ffi::OsStringExt;
+        let raw = vec![0xff, 0xfe, b'S', b'E', b'C'];
+        let out = l0156_spawn("invalid-unicode", |cmd| {
+            cmd.env(
+                "ASKHAVA_BIZ_REVIEW_TARGET_DAYS",
+                OsString::from_vec(raw.clone()),
+            );
+        });
+        let text = l0156_output(&out);
+        assert!(!out.status.success(), "{text}");
+        assert!(text.contains("ASKHAVA_BIZ_REVIEW_TARGET_DAYS"), "{text}");
+        assert!(!text.contains("SEC"), "{text}");
+        assert!(!text.contains('\u{fffd}'), "{text}");
+    }
+
+    /// L-0156: a recognized sign-up key with an invalid number names the key, never the value.
+    #[cfg(unix)]
+    #[test]
+    fn l0156_invalid_recognized_setting_names_the_key() {
+        let out = l0156_spawn("invalid-number", |cmd| {
+            cmd.env("ASKHAVA_BIZ_REVIEW_TARGET_DAYS", L0156_BAD_VALUE);
+        });
+        let text = l0156_output(&out);
+        assert!(!out.status.success(), "{text}");
+        assert!(text.contains("ASKHAVA_BIZ_REVIEW_TARGET_DAYS"), "{text}");
+        assert!(!text.contains(L0156_BAD_VALUE), "{text}");
     }
 }

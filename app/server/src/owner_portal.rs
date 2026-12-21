@@ -37,11 +37,10 @@
 //! through `portals::count_problem_as_complaint` with the session's owner proof: a 303 to the
 //! list, a second press too; a refusal is a 400 with the list and its line. Each change
 //! writes its audit row in the owning crate (SEC-006, OPS-003). The BIZ-027 review target is the
-//! sign-up settings' `ASKHAVA_BIZ_REVIEW_TARGET_DAYS` read from the environment at start, else 4.
+//! checked sign-up setting `ASKHAVA_BIZ_REVIEW_TARGET_DAYS` passed in at start, else 4.
 
 use std::sync::Arc;
 
-use askhava_businesses::api::SignupSettings;
 use askhava_core::api::{Clock, SystemClock};
 use askhava_portals::api::{
     BridgeForm, ChangeForm, CookieJar, CsrfField, CsrfForm, OWNER_ALERT_ACK_ROUTE,
@@ -306,16 +305,18 @@ enum Page {
 }
 
 /// The routes `build_router` merges: `main`'s own `vault`, else the Twilio webhooks' vault, for
-/// the opt-out (CON-035); the review target from the environment's sign-up settings (BIZ-027).
-pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>, webhooks: Option<&Arc<Webhooks>>) -> Router {
+/// the opt-out (CON-035); `review_days` is the checked BIZ-027 sign-up setting.
+pub fn routes(
+    pool: PgPool,
+    vault: Option<Arc<Vault>>,
+    webhooks: Option<&Arc<Webhooks>>,
+    review_days: u32,
+) -> Router {
     let vault = match (vault, webhooks) {
         (Some(vault), _) => OwnerVault::Own(vault),
         (None, Some(hooks)) => OwnerVault::Hooks(Arc::clone(hooks)),
         (None, None) => OwnerVault::None,
     };
-    let review_days = SignupSettings::from_pairs(std::env::vars())
-        .unwrap_or_default()
-        .review_target_days;
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
     let state = Tools {
