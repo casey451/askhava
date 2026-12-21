@@ -180,6 +180,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 - Portals (D-7547). Business departure locks waiting picks first, then all affected jobs in UUID order before moving picks or withdrawing quotes.
 - Portals (D-7548). Confirm always enforces the deadline and account rules. Only categories requiring an ROC license read the stored number and freshness record.
 - Privacy (D-7549). Account deletion batches the authorized job IDs for photo removal and adds homeowner help request IDs only for message removal. Each returned object keeps its own deletion task.
+- Messaging (D-7550). The email worker commits a pre-delivery drop and its required alert together, after verifying the queued lease.
 - Verified fixes (D-7483). Calls keeps dial evidence separately from audit delivery and commits each safety key with its effects. The chat code check gives back its database connection before provider work. Worker tasks stop at the earlier of their timeout and last confirmed lease expiry.
 
 - Messaging skips the contact lookup for finished texts on retry exhaustion. The transactional write still checks for competing changes (L-2271, D-7519).
