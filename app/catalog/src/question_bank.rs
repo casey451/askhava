@@ -8,8 +8,12 @@
 //! earlier or names an answer number beyond the options (plus the extra "Not sure" answer), more than 3
 //! photo asks, photos without a `kb_trade`, and a set whose id covers a warranty or guarantee
 //! (LIC-042). The `kb_trade` file and photo-id checks stay in the script, which can read the trade files.
+//! The compiled-in catalog and bank are parsed once and shared by every reader (L-1721).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::LazyLock;
+#[cfg(test)]
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::Deserialize;
 
@@ -18,6 +22,16 @@ use crate::models::{Catalog, CatalogError};
 
 /// The reviewed question bank, compiled in.
 const EMBEDDED: &str = include_str!("../../../docs/catalog/question_bank.yaml");
+
+/// How many times `api::question_bank` parsed the compiled-in catalog and bank (L-1721).
+#[cfg(test)]
+pub(crate) static EMBEDDED_PARSE_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+/// Record one compiled-in parse of the catalog and question bank (L-1721).
+#[cfg(test)]
+pub(crate) fn note_embedded_parse() {
+    EMBEDDED_PARSE_COUNT.fetch_add(1, Ordering::SeqCst);
+}
 
 /// The fewest and most questions a set may hold (LIC-040).
 const QUESTIONS: std::ops::RangeInclusive<usize> = 3..=8;
@@ -93,6 +107,26 @@ pub struct QuestionBank {
 /// [`CatalogError::Invalid`] if the compiled-in file breaks a rule of [`parse_bank`].
 pub fn embedded_bank(catalog: &Catalog) -> Result<QuestionBank, CatalogError> {
     parse_bank(EMBEDDED, catalog)
+}
+
+/// Parses the compiled-in catalog and question bank once (LIC-040, L-1721).
+fn parse_embedded() -> Result<QuestionBank, CatalogError> {
+    #[cfg(test)]
+    note_embedded_parse();
+    embedded_bank(&crate::loader::embedded()?)
+}
+
+/// The validated compiled-in bank, parsed once and cloned for each reader (LIC-040, L-1721).
+///
+/// # Errors
+///
+/// [`CatalogError::Invalid`] if the compiled-in catalog or bank breaks a rule of [`parse_bank`].
+pub(crate) fn cached_embedded_bank() -> Result<QuestionBank, CatalogError> {
+    static PARSED: LazyLock<Result<QuestionBank, CatalogError>> = LazyLock::new(parse_embedded);
+    match PARSED.as_ref() {
+        Ok(bank) => Ok(bank.clone()),
+        Err(_) => Err(CatalogError::Invalid),
+    }
 }
 
 /// Parses and checks a question bank against the catalog: every set is well formed, names a category

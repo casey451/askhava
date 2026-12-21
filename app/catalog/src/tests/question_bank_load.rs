@@ -1,8 +1,12 @@
 //! The question bank loads and refuses malformed sets; no warranty is ever covered (TD-LIC-24,
-//! TD-LIC-16; LIC-040, LIC-041, LIC-042). Fake data only.
+//! TD-LIC-16; LIC-040, LIC-041, LIC-042). Fake data only. Compiled-in reads share one parse (L-1721).
 
+use std::sync::atomic::Ordering;
+use std::thread;
+
+use crate::api::question_bank;
 use crate::loader::{embedded, parse};
-use crate::question_bank::{embedded_bank, parse_bank};
+use crate::question_bank::{EMBEDDED_PARSE_COUNT, embedded_bank, parse_bank};
 
 const CAT: &str = "not_offered_at_launch: []\ncategories:\n  - id: c1\n    name: C one\n    group: g\n    \
     enabled: true\n    license: {kind: none}\n    handyman_allowed: false\n    construction_type: false\n    \
@@ -28,6 +32,43 @@ fn three() -> Vec<String> {
 
 fn refused(text: &str) -> bool {
     parse_bank(text, &parse(CAT).expect("catalog")).is_err()
+}
+
+/// L-1721, LIC-040: paired and concurrent `question_bank` reads parse the compiled-in files once;
+/// plumbing questions stay in bank order and the bank holds no contact question IDs.
+#[test]
+fn l_1721_paired_and_concurrent_reads_parse_the_bank_once() {
+    let first = question_bank().expect("bank");
+    let after_first = EMBEDDED_PARSE_COUNT.load(Ordering::SeqCst);
+    let second = question_bank().expect("bank");
+    assert_eq!(first, second);
+    thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                question_bank().expect("bank");
+            });
+        }
+    });
+    assert_eq!(
+        EMBEDDED_PARSE_COUNT.load(Ordering::SeqCst),
+        after_first,
+        "paired and concurrent reads must share one parse"
+    );
+    let plumbing: Vec<&str> = first.sets["plumbing_repair"]
+        .questions
+        .iter()
+        .map(|q| q.id.as_str())
+        .collect();
+    assert_eq!(
+        plumbing,
+        ["fixture", "leak_where", "shut_off", "foundation", "details"]
+    );
+    for set in first.sets.values() {
+        for question in &set.questions {
+            assert_ne!(question.id, "address_contact");
+            assert_ne!(question.id, "name_address_asked");
+        }
+    }
 }
 
 /// TD-LIC-24, LIC-040: the real bank loads with a set for every enabled category, each intake

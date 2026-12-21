@@ -77,13 +77,14 @@ pub fn zip_location(zip: &str) -> Result<Option<Centroid>, CatalogError> {
 }
 
 /// The question bank compiled into the build, checked against the compiled-in catalog: every enabled
-/// category has a set of 3 to 8 questions in both languages (LIC-040, TD-LIC-24).
+/// category has a set of 3 to 8 questions in both languages (LIC-040, TD-LIC-24). The compiled-in
+/// files are parsed once and shared by every reader (L-1721).
 ///
 /// # Errors
 ///
 /// [`CatalogError::Invalid`].
 pub fn question_bank() -> Result<QuestionBank, CatalogError> {
-    crate::question_bank::embedded_bank(&loader::embedded()?)
+    crate::question_bank::cached_embedded_bank()
 }
 
 /// Parses question-bank text against a parsed catalog, refusing a malformed set (LIC-040).
