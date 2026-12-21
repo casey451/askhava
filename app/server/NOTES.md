@@ -506,4 +506,3 @@
 - [FEE-046] (rules) L-0403. `owner_reports` passes the optional `viewed_month` from the expense form to the portal for redisplay on field errors. It has no role in the submitted expense or its idempotency key.
 - [-] (rules) L-0019, D-1592. rules_bridge rejects a missing or non-string call as bad_request and preserves the unsigned request ID. Only unsupported string names get unknown_call. See tests/rules_bridge_contract.rs and tests/contract/test_rules_bridge.py.
 - [PRIV-002 SEC-024] (fix) L-0027. `notice_directory` wires the old-address notice to privacy retention in the enqueue transaction. `tests/business_contacts.rs` covers enqueue between sweep selection and deletion, provider hold, retry and eventual cleanup.
-- [PICK-019 PICK-044] (fix) L-3350, L-3353, L-3356. `notice_accept_by` names the enforced deadline in an emergency pick notice, not 60 minutes from a late send. See `tests/emergency_accept_by.rs`.

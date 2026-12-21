@@ -245,29 +245,6 @@ async fn emergency_window(
     queue_window_end(tx, (pick, job), (from, due)).await
 }
 
-/// PICK-044, L-3350: when waiting emergency pick `pick`'s 60 clock minutes end, read from the job's
-/// own timer as [`notice_sent`] queues it, so a notice names the deadline the app enforces.
-///
-/// # Errors
-///
-/// [`PicksError::MovedOn`] when the pick no longer waits or its job left Awaiting confirm;
-/// [`PicksError::Job`] or [`PicksError::Database`].
-pub async fn emergency_confirm_ends(
-    db: &mut PgConnection,
-    pick: Uuid,
-) -> Result<Timestamp, PicksError> {
-    let (job, _) = models::lock_waiting(db, pick)
-        .await?
-        .ok_or(PicksError::MovedOn)?;
-    let row = current(db, job).await.map_err(|_| PicksError::Job)?;
-    if !awaits_confirm(row.status) {
-        return Err(PicksError::MovedOn);
-    }
-    timeout(JobStatus::AwaitingConfirm, row.timer_from, true)
-        .map(|end| end.at)
-        .ok_or(PicksError::Job)
-}
-
 /// One [`CONFIRM_ENDS_KIND`] task for pick `pick` on `job`, due at `due`, carrying the job's
 /// timer start `from` it fences on; deduped by the pick and `due`.
 async fn queue_window_end(

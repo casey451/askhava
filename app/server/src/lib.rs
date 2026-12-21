@@ -2742,7 +2742,7 @@ where
 
 /// The composition's send-time checks for a business notice (D-1715, D-1760, D-1828): CON-019's
 /// `businesses::api::may_text` read at the send ([`notice_may_text`]), PICK-019's "Accept by" from
-/// `picks::api::notice_sent` with the worker's Confirm window ([`notice_accept_by`]), and the pick email
+/// `picks::api::notice_sent` with the worker's Confirm window ([`accept_by`]), and the pick email
 /// ([`pick_email`]); a pick that moved on sends no pick notice, while a failed consent or pick
 /// email read is an error, never a refusal or "no email"; the task fails for the queue to retry (D-7403, D-7412).
 struct NoticeChecks {
@@ -2750,30 +2750,31 @@ struct NoticeChecks {
     waiver: PickWaiver,
 }
 
-/// PICK-019, PICK-044, D-1503, D-1828, D-7403 (L-1477): the pick notice's "Accept by" for a send at
-/// `now`, always the deadline the app enforces: a started window's end from `notice_sent`, or, on an
-/// emergency job, the end of the 60 clock minutes its job counts (`emergency_confirm_ends`, L-3350),
-/// however late the notice goes. A pick that moved on is `Ok(None)`: nothing sent; any other error
-/// is [`EmailError::Database`], so the notice task fails and is tried again rather than dropped.
+/// PICK-019, PICK-044, D-1503, D-1828, D-7403 (L-1477): the pick notice's "Accept by" from
+/// `notice_sent`'s answer for a send at `now`. A started window gives its end; `Ok(None)` is an
+/// emergency job, whose notice still goes, with `now` plus PICK-044's 60 clock minutes
+/// (`WindowRules::emergency_minutes`); only [`PicksError::MovedOn`] is a pick that moved on
+/// (`Ok(None)`: nothing sent); any other error is [`EmailError::Database`], so the notice task fails
+/// and is tried again rather than dropped.
 ///
 /// # Errors
 /// [`EmailError::Database`] for a failed read or write of the pick or its job.
 ///
+/// [`PicksError::MovedOn`]: askhava_picks::api::PicksError::MovedOn
 /// [`EmailError::Database`]: askhava_messaging::api::EmailError::Database
-pub async fn notice_accept_by(
-    conn: &mut sqlx::PgConnection,
-    pick: Uuid,
+fn accept_by(
+    sent: Result<Option<jiff::Timestamp>, askhava_picks::api::PicksError>,
     now: jiff::Timestamp,
-    confirm: askhava_picks::api::ConfirmSettings,
 ) -> Result<Option<jiff::Timestamp>, askhava_messaging::api::EmailError> {
     use askhava_messaging::api::EmailError;
-    use askhava_picks::api::{PicksError, emergency_confirm_ends, notice_sent};
-    let ends = match notice_sent(conn, pick, now, confirm).await {
-        Ok(None) => emergency_confirm_ends(conn, pick).await.map(Some),
-        sent => sent,
-    };
-    match ends {
-        Ok(due) => Ok(due),
+    use askhava_picks::api::{PicksError, WindowRules};
+    let emergency = jiff::SignedDuration::from_mins(WindowRules::default().emergency_minutes);
+    match sent {
+        Ok(Some(due)) => Ok(Some(due)),
+        Ok(None) => now
+            .checked_add(emergency)
+            .map(Some)
+            .map_err(|_| EmailError::Database),
         Err(PicksError::MovedOn) => Ok(None),
         Err(_) => Err(EmailError::Database),
     }
@@ -2817,7 +2818,10 @@ impl askhava_messaging::api::SendChecks for NoticeChecks {
         pick: Uuid,
         now: jiff::Timestamp,
     ) -> Result<Option<jiff::Timestamp>, askhava_messaging::api::EmailError> {
-        notice_accept_by(conn, pick, now, self.confirm).await
+        accept_by(
+            askhava_picks::api::notice_sent(conn, pick, now, self.confirm).await,
+            now,
+        )
     }
 
     async fn pick_email(
