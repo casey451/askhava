@@ -248,7 +248,8 @@ pub async fn backup_changed(
 /// pickable, inside the caller's transaction, once per pick. `paused` is the job's homeowner pause
 /// (CON-029), read by the caller: a paused job gets [`Backup::Done`] and no text. The new pick is
 /// a page pick with its fee, audit row and pick notice (PICK-037), so its business gets its own
-/// window; on an emergency job the job's 60 clock minutes restart from `at` (PICK-044).
+/// window; on an emergency job the job's 60 clock minutes restart from `at` and again
+/// at that notice's send (PICK-044, D-7580).
 ///
 /// The caller's contract: the pick is ended first with `ended_at` set, as `expired`, `cancelled`
 /// (other than `replaced` or `paused`, her own acts), or by `payments` as `payment_failed` or
@@ -292,9 +293,10 @@ pub async fn backup_choice(
 }
 
 /// PICK-044, PICK-047: on an emergency job still in Awaiting confirm, restarts `jobs`' 60 clock
-/// minutes from `at`, so the backup gets its own window (a non-emergency one starts at its
-/// notice's send, `handlers::notice_sent`; a job just moved from Quotes ready already counts
-/// from `at`).
+/// minutes from `at`, so the backup is not lapsed on the ended pick's time before its notice goes;
+/// its window, as any pick's, then starts at that notice's send (`handlers::notice_sent`, D-7580),
+/// from 8 a.m. at the earliest for a move at night (`handlers::run_pick_notice`). A job just moved
+/// from Quotes ready already counts from `at`.
 async fn own_window(tx: &mut PgConnection, job: Uuid, at: Timestamp) -> Result<(), PicksError> {
     let row = current(tx, job).await.map_err(|_| PicksError::Job)?;
     if !row.emergency || !awaits_confirm(row.status) || row.timer_from >= at {

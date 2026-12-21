@@ -18,11 +18,11 @@ use askhava_core::api::{
 };
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
+use askhava_jobs::api::{JobStatus, TIMER_KIND, current, move_to, record_job_facts};
 use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
 use askhava_messaging::api::BUSINESS_NOTICE_KIND;
 use askhava_ops::api::Actor;
-use askhava_picks::api::{ConfirmSettings, PICK_MADE_KIND, PagePick, page_pick};
+use askhava_picks::api::{CONFIRM_ENDS_KIND, ConfirmSettings, PICK_MADE_KIND, PagePick, page_pick};
 use askhava_privacy::api::{NewContact, Vault, store_contact};
 use askhava_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
@@ -235,10 +235,9 @@ async fn sent_card(db: &mut sqlx::PgConnection, job: Uuid, at: Timestamp) {
 }
 
 /// A business whose owner reads mailbox [`OWNER`] quotes her job (an emergency when `emergency`),
-/// which is picked on the page at [`PICKED`]; the worker then runs `picks.pick_made`, which queues
-/// the pick notice. The pick.
-async fn picked(pool: &PgPool, registry: &Registry, clock: &ManualClock, emergency: bool) -> Uuid {
-    let at = ts(PICKED);
+/// which is picked on the page at `at`; the queue keeps only the tasks of the kinds in `keep`. The
+/// job and the pick.
+async fn made(pool: &PgPool, emergency: bool, at: Timestamp, keep: &[&str]) -> (Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
     let business = create(&mut db, false, at).await.expect("business");
     add_owner(&mut db, business, OWNER, at)
@@ -252,12 +251,19 @@ async fn picked(pool: &PgPool, registry: &Registry, clock: &ManualClock, emergen
     let Ok(PagePick::Picked(pick)) = pick else {
         panic!("a page pick");
     };
-    sqlx::query("DELETE FROM core.task WHERE kind <> $1")
-        .bind(PICK_MADE_KIND)
+    sqlx::query("DELETE FROM core.task WHERE kind <> ALL($1)")
+        .bind(keep)
         .execute(&mut *tx)
         .await
-        .expect("only the pick event left");
+        .expect("only the kept kinds left");
     tx.commit().await.expect("commit");
+    (job, pick)
+}
+
+/// [`made`] at [`PICKED`]; the worker then runs `picks.pick_made`, which queues the pick notice.
+/// The pick.
+async fn picked(pool: &PgPool, registry: &Registry, clock: &ManualClock, emergency: bool) -> Uuid {
+    let (_, pick) = made(pool, emergency, ts(PICKED), &[PICK_MADE_KIND]).await;
     let made = run_one(pool, registry, clock, PICK_MADE_KIND).await;
     assert!(matches!(made, Outcome::Done));
     pick
@@ -289,6 +295,7 @@ async fn sent_notice(pool: &PgPool, emergency: bool) -> (Outcome, Vec<String>) {
 /// L-1477 (PICK-044, PICK-037, TD-PICK-26): an EMERGENCY pick's first email goes at the send, with
 /// the EMERGENCY subject and "Accept by" 60 clock minutes after it (11:02 a.m.); on main the real
 /// composition turned `notice_sent`'s "no business-hour window" into "moved on" and sent nothing.
+/// L-3350, D-7580: the enforced end, the Confirm-end task's and `jobs`' timer's, is that 11:02.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn l1477_an_emergency_pick_email_goes_at_the_send(pool: PgPool) {
     let (ran, subjects) = sent_notice(&pool, true).await;
@@ -304,6 +311,9 @@ async fn l1477_an_emergency_pick_email_goes_at_the_send(pool: PgPool) {
         "{}",
         subjects[0]
     );
+    let shown = [ts("2026-11-02T18:02:00Z")];
+    assert_eq!(open_tasks(&pool, CONFIRM_ENDS_KIND).await, shown);
+    assert_eq!(open_tasks(&pool, TIMER_KIND).await, shown);
 }
 
 /// Control (PICK-019, D-1503): a normal pick's email goes at the send with its 4 business hours'
@@ -381,4 +391,85 @@ async fn l1477_a_failed_read_retries_an_emergency_notice(pool: PgPool) {
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn l1477_a_failed_read_retries_a_normal_notice(pool: PgPool) {
     failed_read(&pool, false).await;
+}
+
+/// The run times of the open tasks of `kind`, soonest first.
+async fn open_tasks(pool: &PgPool, kind: &str) -> Vec<Timestamp> {
+    let rows: Vec<jiff_sqlx::Timestamp> = sqlx::query_scalar(
+        "SELECT run_at FROM core.task WHERE kind = $1 AND done_at IS NULL ORDER BY run_at",
+    )
+    .bind(kind)
+    .fetch_all(pool)
+    .await
+    .expect("queue");
+    rows.into_iter().map(|t| t.to_jiff()).collect()
+}
+
+/// Sets the clock to `at` and runs every task due then, as the worker would, until none is.
+async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock, at: &str) {
+    clock.set(ts(at));
+    let owner = WorkerId::new(pool).await.expect("worker");
+    let lease = SignedDuration::from_secs(60);
+    loop {
+        let tasks = claim(pool, owner, clock.now(), lease, 50).await;
+        let tasks = tasks.expect("claim");
+        if tasks.is_empty() {
+            return;
+        }
+        for task in tasks {
+            let run = registry.run(pool, clock, owner, task, Lease::WORKER).await;
+            run.expect("run");
+        }
+    }
+}
+
+/// `job`'s status and `pick`'s.
+async fn statuses(pool: &PgPool, (job, pick): (Uuid, Uuid)) -> (&'static str, String) {
+    let mut db = pool.acquire().await.expect("db");
+    let status = current(&mut db, job).await.expect("job").status.code();
+    let pick = sqlx::query_scalar("SELECT status FROM picks.pick WHERE id = $1")
+        .bind(pick)
+        .fetch_one(&mut *db)
+        .await
+        .expect("pick");
+    (status, pick)
+}
+
+/// L-3350, L-3353, L-3356 (PICK-044, QH-005, D-7580): an emergency picked at 9 p.m., whose notice
+/// is held to 8 a.m., still waits then; the notice, sent by a late worker at 8:05 a.m., says
+/// "Accept by 9:05 a.m.", and the pick ends at 9:05 a.m., not before.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3350_a_9_pm_emergency_pick_waits_for_its_morning_notice(pool: PgPool) {
+    let night = "2026-11-03T04:00:00Z";
+    let clock = Arc::new(ManualClock::new(ts(night)));
+    let registry = registry(Arc::clone(&clock) as Arc<dyn Clock>);
+    let ids = made(&pool, true, ts(night), &[PICK_MADE_KIND, TIMER_KIND]).await;
+    let waits = ("awaiting_confirm", "awaiting_confirm".to_owned());
+    run_due(&pool, &registry, &clock, night).await;
+    // `run_pick_notice` queues the notice at system time; here the worker's clock is that time.
+    sqlx::query("UPDATE core.task SET run_at = $1::timestamptz WHERE kind = $2")
+        .bind(night)
+        .bind(BUSINESS_NOTICE_KIND)
+        .execute(&pool)
+        .await
+        .expect("due now");
+    run_due(&pool, &registry, &clock, night).await;
+    assert_eq!(
+        open_tasks(&pool, BUSINESS_NOTICE_KIND).await,
+        [ts("2026-11-03T15:00:00Z")],
+        "held to 8 a.m."
+    );
+    run_due(&pool, &registry, &clock, "2026-11-03T14:59:59Z").await;
+    assert_eq!(statuses(&pool, ids).await, waits, "waits all night");
+    assert!(pick_emails(&pool).await.is_empty(), "nobody told yet");
+    run_due(&pool, &registry, &clock, "2026-11-03T15:05:00Z").await;
+    let subjects = pick_emails(&pool).await;
+    assert_eq!(subjects.len(), 1, "{subjects:?}");
+    let accept_by = "Accept by 9:05 a.m. Arizona time";
+    assert!(subjects[0].contains(accept_by), "{}", subjects[0]);
+    run_due(&pool, &registry, &clock, "2026-11-03T16:04:59Z").await;
+    assert_eq!(statuses(&pool, ids).await, waits, "until 9:05 a.m.");
+    run_due(&pool, &registry, &clock, "2026-11-03T16:05:00Z").await;
+    let ended = ("quotes_ready", "expired".to_owned());
+    assert_eq!(statuses(&pool, ids).await, ended);
 }
