@@ -55,3 +55,4 @@
 - [-] (task 177) T177 added the question bank loader and the no-warranty rule.
 - [LIC-002 LIC-003] (fix) L-1403: `lock_enabled_categories` returns only selected enabled rows and locks them in code order through sign-up commit. Test `tests/integration/tests/capability_offer.rs`.
 - [LIC-040] (fix) L-1721: `api::question_bank` parses the compiled-in catalog and bank once (`LazyLock`) and clones that validated bank for every reader, including `intake::job_answers` and the job-page pair reads. `parse_question_bank` still parses caller text. Test `src/tests/question_bank_load.rs`.
+- [WEB-015 WEB-023 OPS-003] (rules) L-0467: `CategoryListing` carries the stored category `id` so a caller can read trade pauses without a second `category` lookup.

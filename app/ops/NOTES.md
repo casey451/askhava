@@ -82,3 +82,4 @@
 - [OPS-010] (task 698) `AuditEntry::system_action(action, (kind, id))`: the system's `Change::Action` entry; `messaging::mode` (paused emergency and safety call claims) and `server::vendor_alerts` (webhook rows) build theirs with it (D-7136).
 - [OPS-032 OPS-036] (rules) L-0505. `help_requests.rs::set_help_closed` closes or reopens a request and updates its push reminder in one transaction or savepoint. If either write fails, the same transition can be retried. See `tests/integration/tests/help_requests.rs::td_ops_22_request_and_reminder_roll_back_together`.
 - [JOB-006 BIZ-050] (fix) L-2793. `audited_ids` in `audit_subjects.rs` reads just the distinct subject IDs with the requested action and subject kind among caller-supplied IDs. License replay batches its historical marker reads through this API.
+- [OPS-003] (rules) L-0467: `paused_trades` reads every listed trade switch in one statement; a trade never set is off, matching `is_paused`.
