@@ -53,6 +53,9 @@ const POSTAL: &str = "PO Box 0000, Lake Havasu City, AZ 86403";
 const NUMBER: &str = "+19285550126";
 /// Noon in Arizona (19:00 UTC), inside the send window.
 const NOON: &str = "2026-11-10T19:00:00Z";
+/// The newest stored task of a kind.
+const NEWEST_TASK: &str =
+    "SELECT id, payload FROM core.task WHERE kind = $1 ORDER BY id DESC LIMIT 1";
 
 fn key(byte: u8) -> String {
     format!("1:{}", STANDARD.encode([byte; 32]))
