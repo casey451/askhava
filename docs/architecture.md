@@ -141,6 +141,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Intake holds the job lock from the final version check through email-only enqueue and commit (L-1726, D-7523).
 - Verified fixes (L-1996, L-0711, L-1778, L-2723, D-7473). Intake records which property completed each request’s ZIP step. Licensing checks the request text separately from candidate labels. Businesses record applied class losses once per list date while rechecking offer eligibility. Payments report unresolved writes separately from differences in totals.
+- Intake (D-7533). A page close locks the homeowner before the request, matching other page turns. It checks the open request and session while holding both locks.
 - Verified fixes (L-1431, L-2168, L-0748, L-0658, D-7474). A payment-return task identifies the waiting job version and timer. Jobs checks older tasks through the core task key after the waiting pick is locked. Payments check refund attempts and timer deadlines again after provider calls. Messaging retains one safety-call allowance across a suspension until switch-on.
 - Safety call screening (D-7476) distinguishes CO compounds before folding punctuation. Locations and battery clues require whole phrases. The emergency text screen continues to check hazard stems.
 - Intake enforces the single ZIP retry by checking request markers under the homeowner lock (L-1944, D-7514). Message arrival order cannot restore a spent retry.

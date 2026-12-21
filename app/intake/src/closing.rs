@@ -11,7 +11,7 @@
 //! opt-out (bare "cancel" included) changes no job (D-005): `messaging` already answered it.
 //! [`close_from_page`] is the quote page's close button. A close moves the job to Cancelled from
 //! any status before Done (JOB-018), with its audit row, and closes the request once every job is
-//! final. [`answer_close_for_page`] first locks the request and runs `page_reply`'s session
+//! final. [`answer_close_for_page`] locks the homeowner, then the request, and runs the session
 //! check, so a refused session keeps nothing (D-6086, D-6091). `replies::reply_in` calls [`answer_close`] for a clear text in an open request, inside
 //! the reply's transaction, so its `begin` is a savepoint (D-4051, D-4064).
 
@@ -111,16 +111,16 @@ async fn answer_close_with<S: Sink>(
         });
     };
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let (homeowner, _) = models::conversation_state(&mut tx, conversation)
+        .await?
+        .ok_or(IntakeError::UnknownRequest)?;
+    models::lock_homeowner(&mut tx, homeowner).await?;
     if let Some(session) = page {
         page_check(&mut tx, session, conversation).await?;
     }
     if !in_scope {
         return Ok((Closing::Nothing, None));
     }
-    let (homeowner, _) = models::conversation_state(&mut tx, conversation)
-        .await?
-        .ok_or(IntakeError::UnknownRequest)?;
-    models::lock_homeowner(&mut tx, homeowner).await?;
     let open = open_jobs(&mut tx, conversation).await?;
     let at = msg.received_at;
     let waiting = still_waiting(&mut tx, conversation, at).await?;
@@ -143,8 +143,8 @@ async fn answer_close_with<S: Sink>(
 }
 
 /// TXT-034, CON-005, CON-021 (D-6086, D-6091): the page path's check, run in `tx` before any
-/// mark or cancel. It locks request `conversation` first (the request before the homeowner, as
-/// the web turn does, D-6062) and refuses a closed or missing one, then calls `page_reply`'s
+/// mark or cancel. With the homeowner already locked (D-7533), lock the request and
+/// refuse a closed or missing one before calling `page_reply`'s
 /// web-request check for chat session `session` (called, not copied); every refusal is
 /// [`IntakeError::UnknownRequest`]. The request is the sender's own (`open_conversation`).
 async fn page_check(
