@@ -2672,12 +2672,12 @@ mod tests {
         assert_eq!(states, ["try_later", "try_later", "ended", "ended", "paid"]);
     }
 
-    /// TD-SEC-70 (SEC-038, FEE-014, T541): each save outcome's words; only a change without a
-    /// code links the step-up page, under its own label; an unticked box, a decline or an end
-    /// keep their words.
+    /// TD-SEC-70 (SEC-038, FEE-014, T541, L-0255): each save outcome's words; only a change
+    /// without a code links the step-up page, under its own label; a linkless reply stays
+    /// linkless except that step-up exception; an existing portal link is kept otherwise;
+    /// an unticked box, a decline or an end keep their words.
     #[test]
     fn td_sec_70_the_reply_says_what_became_of_the_card() {
-        let state = |s: &'static str| said(s, "before", Some(PORTAL_LINK));
         let cases = [
             ("waiting", SavePlan::New, true, "before"),
             ("waiting", SavePlan::NeedsCode, false, PAID_CODE_LINE),
@@ -2694,20 +2694,37 @@ mod tests {
             ("declined", SavePlan::New, false, "before"),
             ("waiting", SavePlan::Not, false, "before"),
         ];
-        for (at, plan, saved, words) in cases {
-            let reply = with_save(state(at), plan, saved);
-            assert_eq!(reply.message, words, "{at} {plan:?}");
-            let coded = plan == SavePlan::NeedsCode && at != "approve";
-            let link = if coded {
-                BUSINESS_STEP_UP_ROUTE
-            } else {
-                PORTAL_LINK
-            };
-            assert_eq!(reply.link, Some(link));
-            assert_eq!(reply.link_label, coded.then_some(SAVE_CODE_LABEL));
+        for seeded in [None, Some(PORTAL_LINK)] {
+            for (at, plan, saved, words) in cases {
+                assert_save_words_and_link(at, plan, saved, words, seeded);
+            }
         }
         assert!(SavePlan::New.stores() && SavePlan::Change.stores());
         assert!(!SavePlan::Not.stores() && !SavePlan::NeedsCode.stores());
+    }
+
+    /// L-0255: `with_save` keeps a missing link missing, except the documented step-up exception.
+    fn assert_save_words_and_link(
+        at: &'static str,
+        plan: SavePlan,
+        saved: bool,
+        words: &'static str,
+        seeded: Option<&'static str>,
+    ) {
+        let reply = with_save(said(at, "before", seeded), plan, saved);
+        assert_eq!(reply.message, words, "{at} {plan:?} {seeded:?}");
+        let coded = plan == SavePlan::NeedsCode && at != "approve";
+        let link = if coded {
+            Some(BUSINESS_STEP_UP_ROUTE)
+        } else {
+            seeded
+        };
+        assert_eq!(reply.link, link, "{at} {plan:?} {seeded:?}");
+        assert_eq!(
+            reply.link_label,
+            coded.then_some(SAVE_CODE_LABEL),
+            "{at} {plan:?}"
+        );
     }
 
     #[test]
