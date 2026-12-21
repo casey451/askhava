@@ -429,6 +429,13 @@ pub struct Entered<'a> {
     pub categories: &'a [&'a str],
     /// The pest attestation was ticked in this post (LIC-047); never set from anything stored.
     pub pest_license: bool,
+    /// The pest license number as posted, shown again as the field's value (A11Y-012, LIC-047).
+    /// Never set from anything stored. Never log it.
+    pub pest_number: &'a str,
+    /// The wood-destroying pest class was ticked in this post (A11Y-012, LIC-047).
+    pub pest_wood_destroying: bool,
+    /// The weed-control pest class was ticked in this post (A11Y-012, LIC-047).
+    pub pest_weed_control: bool,
     /// The E-SIGN box was ticked in this post (CON-019); never set from anything stored.
     pub consent: bool,
 }
@@ -441,6 +448,8 @@ impl fmt::Debug for Entered<'_> {
             .field("notice", &self.notice)
             .field("categories", &self.categories)
             .field("pest_license", &self.pest_license)
+            .field("pest_wood_destroying", &self.pest_wood_destroying)
+            .field("pest_weed_control", &self.pest_weed_control)
             .field("consent", &self.consent)
             .finish_non_exhaustive()
     }
@@ -884,6 +893,15 @@ impl SignupView<'_> {
     /// A11Y-012: the category `code` was ticked in this post.
     fn category_ticked(&self, code: &str) -> bool {
         self.entered.categories.contains(&code)
+    }
+
+    /// A11Y-012, LIC-047: the pest class `code` was ticked in this post.
+    fn pest_category_ticked(&self, code: &str) -> bool {
+        match code {
+            "wood_destroying" => self.entered.pest_wood_destroying,
+            "weed_control" => self.entered.pest_weed_control,
+            _ => false,
+        }
     }
 
     /// A11Y-030: the summary link's target, the field the message sits beside.
