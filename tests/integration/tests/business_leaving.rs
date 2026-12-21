@@ -875,3 +875,42 @@ async fn concurrent_leave_does_not_report_a_pause_as_removal(pool: PgPool) {
     assert_eq!(result, Err(LeaveError::Database));
     assert_eq!(reason_asked(&mut db, who.business).await, Ok(false));
 }
+
+/// TD-BIZ-32 (BIZ-051, BIZ-054, L-2790): optional feedback cannot block departure.
+/// Strip NUL before trimming and counting the characters kept beside "Something else".
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_32_nul_in_optional_feedback_does_not_block_leaving(pool: PgPool) {
+    use askhava_businesses::api::OTHER_MAX;
+
+    let mut db = pool.acquire().await.expect("db");
+    let stripe = FakeDetach::default();
+    let tail = "é".repeat(OTHER_MAX - 2);
+    for (id, feedback, expected) in [
+        (0x2790, "\0".to_owned(), None),
+        (
+            0x2791,
+            format!("\0  a\0b{tail}x"),
+            Some(format!("ab{tail}")),
+        ),
+    ] {
+        let (who, _, owner) = signed_in(&mut db, id).await;
+        record_session_step_up(&mut db, who, owner.session(), at(10))
+            .await
+            .expect("code");
+        let answer = ReasonAnswer::parse("other", &feedback).expect("other choice");
+        leave(&mut db, &owner, (Some(&answer), &stripe), at(11))
+            .await
+            .expect("leave");
+        let status =
+            "SELECT count(*) FROM businesses.business WHERE id = $1 AND status = 'removed'";
+        assert_eq!(count(&mut db, status, who.business).await, 1);
+        let saved: (String, Option<String>) = sqlx::query_as(
+            "SELECT choice, other_words FROM businesses.leave_reason WHERE business_id = $1",
+        )
+        .bind(who.business)
+        .fetch_one(&mut *db)
+        .await
+        .expect("saved reason");
+        assert_eq!(saved, ("other".to_owned(), expected));
+    }
+}
