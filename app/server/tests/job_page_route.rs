@@ -10,7 +10,9 @@
 //! offers "Send a new quote" (D-5619). The page offers "Not a fit for us" with its four reasons,
 //! and a tap posted through T306's route is recorded, changes no routing or fee and links back to
 //! the page (PICK-057, T668, D-5387). People sign in through `portals`' emailed-link sign-in, as
-//! `cant_take_route.rs` does. Every name, phone, street, ID and key is fake.
+//! `cant_take_route.rs` does. A carded job whose UUID is 32 decimal digits redirects the same way;
+//! that case rewrites other modules' tables, so it is
+//! `tests/integration/tests/job_page_decimal_uuid.rs`. Every name, phone, street, ID and key is fake.
 
 use std::collections::BTreeSet;
 use std::net::SocketAddr;
