@@ -46,7 +46,13 @@ window.Stripe = (key) => {
   window.stripeCalls.push("init " + key);
   return {
     elements: () => ({ create: () => ({ mount: (at) => window.stripeCalls.push("mount " + at) }) }),
-    createPaymentMethod: async () => { window.stripeCalls.push("card"); await window.cardHeld; return { paymentMethod: { id: "pm_fake_card" } }; },
+    createPaymentMethod: async () => {
+      window.stripeCalls.push("card");
+      await window.cardHeld;
+      if (window.cardReject) throw new Error(window.cardReject);
+      if (window.cardResult) return window.cardResult;
+      return { paymentMethod: { id: "pm_fake_card" } };
+    },
     handleNextAction: async ({ clientSecret }) => { window.stripeCalls.push("3ds " + clientSecret); await window.bankHeld; return {}; },
   };
 };`;
@@ -298,6 +304,59 @@ test("L-0575: a failed retry removes the previous link as soon as the press star
   await expect(status).toBeEmpty();
   expect(posted).toHaveLength(2);
   expect(posted[1]).toContain("press=press-2");
+});
+
+const TRY_AGAIN = "We couldn't get an answer. Check your connection and press the button again.";
+const CARD_FIELDS = "Check the card number, expiry date and security code, then press the button again.";
+
+test("L-0574: a rejected payment-method request asks to retry and posts no card", async ({ page }) => {
+  const posted = await standIn(page, [{ state: "waiting", message: "Payment sent.", next_press: null }]);
+  await page.evaluate(() => {
+    (window as unknown as { cardReject: string }).cardReject = "provider outage detail 4242";
+  });
+  await page.getByRole("button", { name: "Confirm and pay $75" }).click();
+  await expect(page.locator("#confirm-error")).toHaveText(TRY_AGAIN);
+  await expect(page.locator("#confirm-error")).not.toContainText("Check the card number");
+  await expect(page.locator("#confirm-error")).not.toContainText("provider outage");
+  await expect(page.locator("#confirm-error")).not.toContainText("4242");
+  expect(posted).toEqual([]);
+});
+
+test("L-0574: a validation error keeps field guidance, hides provider text and posts no card", async ({ page }) => {
+  const posted = await standIn(page, [{ state: "waiting", message: "Payment sent.", next_press: null }]);
+  await page.evaluate(() => {
+    (window as unknown as { cardResult: object }).cardResult = {
+      error: { type: "validation_error", message: "Your card number is incomplete. raw-provider-detail" },
+    };
+  });
+  await page.getByRole("button", { name: "Confirm and pay $75" }).click();
+  await expect(page.locator("#confirm-error")).toHaveText(CARD_FIELDS);
+  await expect(page.locator("#confirm-error")).not.toContainText("incomplete");
+  await expect(page.locator("#confirm-error")).not.toContainText("raw-provider-detail");
+  expect(posted).toEqual([]);
+});
+
+test("L-0574: a non-validation Stripe error asks to retry and hides provider text", async ({ page }) => {
+  const posted = await standIn(page, [{ state: "waiting", message: "Payment sent.", next_press: null }]);
+  await page.evaluate(() => {
+    (window as unknown as { cardResult: object }).cardResult = {
+      error: { type: "api_connection_error", message: "provider outage detail 4242" },
+    };
+  });
+  await page.getByRole("button", { name: "Confirm and pay $75" }).click();
+  await expect(page.locator("#confirm-error")).toHaveText(TRY_AGAIN);
+  await expect(page.locator("#confirm-error")).not.toContainText("Check the card number");
+  await expect(page.locator("#confirm-error")).not.toContainText("provider outage");
+  expect(posted).toEqual([]);
+});
+
+test("L-0574: a successful payment method still posts and shows the server reply", async ({ page }) => {
+  const posted = await standIn(page, [{ state: "waiting", message: "Payment sent.", next_press: null }]);
+  await page.getByRole("button", { name: "Confirm and pay $75" }).click();
+  await expect(page.locator("#confirm-status")).toHaveText("Payment sent.");
+  await expect(page.locator("#confirm-error")).toHaveText("");
+  expect(posted).toHaveLength(1);
+  expect(posted[0]).toContain("payment_method=pm_fake_card");
 });
 
 test("L-0575: a card error replaces the previous waiting message without a second POST", async ({ page }) => {

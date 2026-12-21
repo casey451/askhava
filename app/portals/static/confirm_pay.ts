@@ -26,7 +26,7 @@ interface StripeElements {
 
 interface StripeResult {
   paymentMethod?: { id: string };
-  error?: { message?: string };
+  error?: { type?: string; message?: string };
 }
 
 interface StripeClient {
@@ -65,6 +65,7 @@ function say(id: string, words: string): void {
 }
 
 const TRY_AGAIN = "We couldn't get an answer. Check your connection and press the button again.";
+const CARD_FIELDS = "Check the card number, expiry date and security code, then press the button again.";
 
 /** The server's answer in the press reply's shape, or `null` when there is none to trust. */
 async function answer(reply: Promise<Response>): Promise<PressReply | null> {
@@ -171,9 +172,11 @@ async function press(entry: CardEntry | null, form: HTMLFormElement): Promise<vo
       return;
     }
     const { stripe, card } = entry;
-    const made = await stripe.createPaymentMethod({ type: "card", card }).catch((): StripeResult => ({}));
+    // L-0574: a rejection is a connection failure, not bad card details. Field guidance is only
+    // for Stripe's validation_error; never show the provider's own message.
+    const made = await stripe.createPaymentMethod({ type: "card", card });
     if (made.paymentMethod === undefined) {
-      say("confirm-error", "Check the card number, expiry date and security code, then press the button again.");
+      say("confirm-error", made.error?.type === "validation_error" ? CARD_FIELDS : TRY_AGAIN);
       return;
     }
     body.set("payment_method", made.paymentMethod.id);
