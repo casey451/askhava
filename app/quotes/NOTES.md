@@ -292,3 +292,4 @@
 - [CARD-010] (fix) L-2951. The final gate matches the carrier-restricted list on `core`'s `visible_text`, so an invisible mark, a fullwidth letter or a decomposed accent inside a listed word no longer hides it; every other word stays as written. See `src/tests/card_lines.rs`.
 - [PICK-004] (fix) L-3022. `check_summary` compares each word with the unbroken piece it stands in, so a summary can't re-sign, join or split a number, add a symbol or move a clause break, and one made only of linking words is refused. See `src/tests/quote_card.rs`.
 - [AI-016 CARD-014] (fix) L-3064. The second `ScreenCheck` instruction names license plates, as the first does. See `tests/integration/tests/card_photos.rs`.
+- [PICK-001 TXT-042 JOB-025] (fix) L-2971, L-2969. The every-window-ended task's dedupe key holds the end to the microsecond, so a later card ending within the same second is no longer dropped. See `tests/integration/tests/quote_window.rs`.
