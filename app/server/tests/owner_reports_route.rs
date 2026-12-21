@@ -5,10 +5,12 @@
 //! session or a business or homeowner session gets a 4xx linking to `/owner/sign-in`; every
 //! answer is `no-store`; a cross-site `POST` (by `Sec-Fetch-Site` or `Origin`) or one with a
 //! wrong CSRF token is a 403, changes nothing and is logged as a `csrf_rejected` security event.
-//! The owner's pass phrase, token, secret, vendor and amounts are fake.
+//! The owner's pass phrase, token, secret, vendor and amounts are fake. L-1521: a minutes `POST`
+//! renders the scorecard on the connection that saved or refused the week.
 
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use askhava_core::api::{MIGRATOR, Settings};
@@ -190,6 +192,67 @@ async fn week_minutes(w: &World) -> Option<(u32, u32)> {
     week.expect("minutes").map(|m| (m.recruiting(), m.other()))
 }
 
+/// A pool on `pool`'s database that counts every checkout (L-1521): `after_connect` for a
+/// new connection, `before_acquire` for one reused from the idle queue.
+async fn counted_pool(pool: &PgPool, checkouts: Arc<AtomicUsize>) -> PgPool {
+    let opened = Arc::clone(&checkouts);
+    sqlx::postgres::PgPoolOptions::new()
+        .after_connect(move |_, _| {
+            let opened = Arc::clone(&opened);
+            Box::pin(async move {
+                opened.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            })
+        })
+        .before_acquire(move |_, _| {
+            let checkouts = Arc::clone(&checkouts);
+            Box::pin(async move {
+                checkouts.fetch_add(1, Ordering::SeqCst);
+                Ok(true)
+            })
+        })
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("counted pool")
+}
+
+/// The signed-in owner world on `owner_reports`' routes alone, so the request-log writer
+/// cannot add a checkout while the minutes `POST` is counted (L-1521).
+async fn reports_world(pool: &PgPool) -> World {
+    let mut w = world(pool).await;
+    w.app = askhava_server::owner_reports::routes(pool.clone(), ReportSettings::default());
+    w
+}
+
+/// The scorecard figures, from the ladder through the minutes form (OPS-039).
+/// The saved or refused notice sits above this slice, so `GET` and `POST` match.
+fn scorecard_figures(html: &str) -> &str {
+    let start = html
+        .find("<h2>Paid introductions this month</h2>")
+        .expect("scorecard ladder");
+    let end = html
+        .find("<h2>Your minutes this week</h2>")
+        .expect("minutes form");
+    &html[start..end]
+}
+
+/// Empty-world scorecard values the minutes `POST` must still render (OPS-039).
+fn assert_empty_scorecard(html: &str) {
+    assert!(html.contains("<h1>Pilot scorecard</h1>"), "{html}");
+    let figures = scorecard_figures(html);
+    assert!(figures.contains("0 paid introductions"), "{figures}");
+    assert!(
+        figures.contains("Your minutes per paid introduction"),
+        "{figures}"
+    );
+    assert!(figures.contains("No data yet"), "{figures}");
+}
+
+/// Checkouts since `before`, after a request that must not touch the pool again.
+fn checkouts_since(checkouts: &AtomicUsize, before: usize) -> usize {
+    checkouts.load(Ordering::SeqCst) - before
+}
+
 /// The `security event` log lines captured, `[kind, route]` (SEC-048).
 #[derive(Clone, Default)]
 struct Events(Arc<Mutex<Vec<[String; 2]>>>);
@@ -311,6 +374,57 @@ async fn td_sec_48_the_owner_saves_minutes_and_an_expense(pool: PgPool) {
     assert!(refused.text.contains(month_field));
     let page = get(&w, &added.location, &w.jar).await.text;
     assert_eq!(page.matches(VENDOR).count(), 1, "one expense stored");
+}
+
+/// L-1521 (OPS-039): a saved or refused minutes `POST` renders the same scorecard values as
+/// `GET` and takes two pool checkouts: the owner session, then record and render.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l_1521_minutes_post_renders_on_the_recording_connection(pool: PgPool) {
+    let checkouts = Arc::new(AtomicUsize::new(0));
+    let w = reports_world(&counted_pool(&pool, Arc::clone(&checkouts)).await).await;
+    let before_get = checkouts.load(Ordering::SeqCst);
+    let shown = get(&w, SCORECARD, &w.jar).await;
+    assert_eq!(shown.status, 200, "{}", shown.text);
+    assert_eq!(checkouts_since(&checkouts, before_get), 2, "GET checkouts");
+    assert_empty_scorecard(&shown.text);
+
+    let before_save = checkouts.load(Ordering::SeqCst);
+    let saved = post(&w, MINUTES, &w.jar, "recruiting=90&other=45").await;
+    assert_eq!(saved.status, 200, "{}", saved.text);
+    assert_eq!(
+        checkouts_since(&checkouts, before_save),
+        2,
+        "saved POST checkouts"
+    );
+    assert!(saved.text.contains("Your minutes for this week are saved."));
+    assert_empty_scorecard(&saved.text);
+    let after_save = get(&w, SCORECARD, &w.jar).await;
+    assert_eq!(
+        scorecard_figures(&saved.text),
+        scorecard_figures(&after_save.text)
+    );
+    assert_eq!(week_minutes(&w).await, Some((90, 45)));
+
+    let before_refuse = checkouts.load(Ordering::SeqCst);
+    let bad = post(&w, MINUTES, &w.jar, "recruiting=lots&other=45").await;
+    assert_eq!(bad.status, 400, "{}", bad.text);
+    assert_eq!(
+        checkouts_since(&checkouts, before_refuse),
+        2,
+        "refused POST checkouts"
+    );
+    assert!(bad.text.contains(r#"value="lots""#), "the value is kept");
+    assert!(
+        bad.text.contains(r#"value="45""#),
+        "the other value is kept"
+    );
+    assert_empty_scorecard(&bad.text);
+    let after_refuse = get(&w, SCORECARD, &w.jar).await;
+    assert_eq!(
+        scorecard_figures(&bad.text),
+        scorecard_figures(&after_refuse.text)
+    );
+    assert_eq!(week_minutes(&w).await, Some((90, 45)), "nothing changed");
 }
 
 /// TD-SEC-48 (SEC-005, SEC-034): no session, a business session and a homeowner session get a
