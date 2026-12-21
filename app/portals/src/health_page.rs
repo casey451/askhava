@@ -190,11 +190,11 @@ fn text_lines(texts: &PerAudience<TextFigures>) -> Vec<Figure> {
     ] {
         let rate = percent(t.delivered_per_mille, "none sent");
         out.push(figure(
-            format!("Texts to {who} delivered"),
+            format!("Texts to {who} delivered, last 7 days"),
             format!("{} of {} ({rate})", t.delivered, t.sent),
         ));
         out.push(figure(
-            format!("Failed texts to {who}"),
+            format!("Failed texts to {who}, last 7 days"),
             t.failed.to_string(),
         ));
     }
@@ -209,7 +209,7 @@ fn email_lines(emails: &PerAudience<EmailFigures>) -> Vec<Figure> {
     ] {
         let share = |pick: fn((i64, i64, i64)) -> i64| percent(e.per_mille.map(pick), "none sent");
         out.push(figure(
-            format!("Emails to {who}"),
+            format!("Emails to {who}, last 7 days"),
             format!(
                 "{} sent; {} delivered ({}), {} bounced ({}), {} complaints ({})",
                 e.sent,
@@ -250,7 +250,7 @@ async fn messages(
         ),
     ));
     Ok(Section {
-        title: "Texts and emails, last 7 days",
+        title: "Texts and emails",
         figures,
     })
 }
@@ -270,19 +270,22 @@ async fn timing(
     let hours = inputs.quoted_within.as_secs() / 3600;
     let ended = percent(cards.without_quote_per_mille, "no cards yet");
     Ok(Section {
-        title: "Quote timing, last 7 days",
+        title: "Quote timing",
         figures: vec![
             figure(
-                "Median time from email sent to first opened by the business",
+                "Median time from email sent to first opened by the business, last 7 days",
                 minutes(t.to_first_open),
             ),
-            figure("Median time from card to quote", minutes(t.to_quote)),
             figure(
-                "Median time from pick to the business confirming",
+                "Median time from card to quote, last 7 days",
+                minutes(t.to_quote),
+            ),
+            figure(
+                "Median time from pick to the business confirming, last 7 days",
                 minutes(t.to_confirm),
             ),
             figure(
-                format!("Job cards quoted within {hours} hours"),
+                format!("Job cards quoted within {hours} hours, last 7 days"),
                 percent(t.quoted_within_per_mille, "no cards yet"),
             ),
             figure(
