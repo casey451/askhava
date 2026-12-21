@@ -63,7 +63,7 @@ pub const DATA_CODE_ROUTE: &str = "/h/my-data/code";
 pub const ANSWER_WITHIN: SignedDuration = SignedDuration::from_hours(30 * 24);
 
 /// The audit subject of a request's received row: her vault contact.
-const CONTACT_SUBJECT: &str = "privacy.contact";
+pub(super) const CONTACT_SUBJECT: &str = "privacy.contact";
 
 /// The audit subject of a request's confirmed row: the request, by its received row's ID.
 const REQUEST_SUBJECT: &str = "portals.data_request";
@@ -79,7 +79,7 @@ pub enum DataRequestKind {
 
 impl DataRequestKind {
     /// The audit actions for this request: received, then acted on.
-    fn actions(self) -> (&'static str, &'static str) {
+    pub(super) fn actions(self) -> (&'static str, &'static str) {
         match self {
             Self::Copy => ("portals.data_copy_requested", "portals.data_copy_confirmed"),
             Self::Delete => (
