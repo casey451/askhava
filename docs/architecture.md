@@ -159,6 +159,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 - Voice call plans require a callback with a host before Twilio form construction (L-2560, D-7520).
 - Verified fixes (D-7482). Webhook monitoring bounds outstanding writes. Read checks recover missing hours. License sweeps schedule their next day before processing and isolate individual failures. Alert email returns its connection before delivery. Core tracks task-specific alerts so the hourly check can recover missed notifications.
 - Messaging serializes the prior listing check and suppression write with START under the phone lock, including portal requests (L-2216, D-7518).
+- Charge recovery completes rollback on locked no-work results before the caller can wait for another provider page (L-0629, D-7524).
 - Verified fixes (D-7483). Calls keeps dial evidence separately from audit delivery and commits each safety key with its effects. The chat code check gives back its database connection before provider work. Worker tasks stop at the earlier of their timeout and last confirmed lease expiry.
 
 - Messaging skips the contact lookup for finished texts on retry exhaustion. The transactional write still checks for competing changes (L-2271, D-7519).
