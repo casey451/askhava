@@ -408,7 +408,7 @@ fn page_query(query: Option<&str>) -> (Option<usize>, CardLanguage) {
     let mut asked = (None, CardLanguage::English);
     for pair in pairs {
         if let Some(n) = pair.strip_prefix("choose=") {
-            asked.0 = n.parse().ok();
+            asked.0 = n.parse().ok().or(asked.0);
         } else if pair == "lang=es" {
             asked.1 = CardLanguage::Spanish;
         }
