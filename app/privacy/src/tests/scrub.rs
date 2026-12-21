@@ -463,3 +463,13 @@ fn a_pair_joining_to_a_phone_length_is_cut() {
         "write [removed] now"
     );
 }
+
+/// AI-020, L-0894: marked contacts do not count toward the final sign-off's word limit.
+#[test]
+fn repeated_sign_off_cues_preserve_ordinary_words_before_a_long_contact_tail() {
+    let earlier = "Thanks for fixing the sink. ".repeat(64);
+    let contacts = " fake@example.test".repeat(128);
+    let message = format!("{earlier}Thanks, Steve Smith{contacts}");
+    let expected = format!("{earlier}Thanks, {REMOVED}");
+    assert_eq!(run(&message).as_str(), expected);
+}
