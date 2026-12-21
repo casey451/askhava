@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO messaging.notice_log (business_id, job_id, kind, mailbox_id, sent_at,\n               first_opened_at, acted_at)\n             VALUES ('00000000-0000-4000-8000-000000000001', md5($1)::uuid, $2, gen_random_uuid(),\n               $3::text::timestamptz, NULLIF($4, '')::timestamptz, NULLIF($5, '')::timestamptz)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3972ca45ddbed5585951e7b7497876bfd646dc949e6b32d7107fcab3706c6e0f"
+}
