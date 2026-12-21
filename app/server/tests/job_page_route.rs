@@ -640,6 +640,83 @@ async fn td_card_16_the_one_not_found_answer(pool: PgPool) {
     );
 }
 
+/// Rewrites `old` to `new` on the job row, its number and its cards, with FK checks paused.
+async fn rekey_job(pool: &PgPool, old: Uuid, new: Uuid) {
+    let mut db = pool.acquire().await.expect("db");
+    sqlx::query("SET session_replication_role = replica")
+        .execute(&mut *db)
+        .await
+        .expect("replica");
+    sqlx::query("UPDATE jobs.job SET id = $1 WHERE id = $2")
+        .bind(new)
+        .bind(old)
+        .execute(&mut *db)
+        .await
+        .expect("job id");
+    sqlx::query("UPDATE jobs.job_number SET job_id = $1 WHERE job_id = $2")
+        .bind(new)
+        .bind(old)
+        .execute(&mut *db)
+        .await
+        .expect("job number");
+    sqlx::query("UPDATE quotes.job_card SET job_id = $1 WHERE job_id = $2")
+        .bind(new)
+        .bind(old)
+        .execute(&mut *db)
+        .await
+        .expect("job card");
+    sqlx::query("SET session_replication_role = DEFAULT")
+        .execute(&mut *db)
+        .await
+        .expect("origin");
+}
+
+/// TD-CARD-16 (D-5526, L-1445): a carded job whose UUID is 32 decimal digits, including a form
+/// with leading zeros, 303s from the compact and hyphenated paths to `/b/jobs/<number>`; an
+/// overflowing decimal string that is not 32 digits stays the one not-found answer.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_card_16_a_decimal_compact_uuid_redirects(pool: PgPool) {
+    catalog(&pool).await;
+    let (x, jar) = owner(&pool).await;
+    let (job, number) = carded(&pool, &[x.business]).await;
+    let decimal = Uuid::try_parse("12345678-1234-1234-1234-123456789012").expect("decimal uuid");
+    rekey_job(&pool, job, decimal).await;
+    let app = app(&pool);
+    let to = format!("/b/jobs/{number}");
+    for j in [
+        "12345678123412341234123456789012",
+        "12345678-1234-1234-1234-123456789012",
+    ] {
+        let moved = open(&app, j, &jar).await;
+        assert_eq!(
+            (moved.status, moved.location.as_deref()),
+            (303, Some(to.as_str())),
+            "{j}"
+        );
+    }
+    let leading = Uuid::try_parse("00000000-0000-4000-8000-000000000001").expect("leading");
+    rekey_job(&pool, decimal, leading).await;
+    for j in [
+        "00000000000040008000000000000001",
+        "00000000-0000-4000-8000-000000000001",
+    ] {
+        let moved = open(&app, j, &jar).await;
+        assert_eq!(
+            (moved.status, moved.location.as_deref()),
+            (303, Some(to.as_str())),
+            "{j}"
+        );
+    }
+    let unknown = open(&app, "9999999", &jar).await;
+    let overflow = open(&app, "9223372036854775808", &jar).await;
+    assert_eq!(
+        (overflow.status, &overflow.text),
+        (404, &unknown.text),
+        "overflow"
+    );
+    shows_none_of_her(&overflow.text);
+}
+
 /// TD-CARD-16 (PICK-024, PICK-051): with her business's accepted pick, the owner and a "Confirm
 /// and billing" member, also straight from a notice link's sign-in, get a 303 to the release view,
 /// and a "Cards and quotes" member the page with the closed line.
