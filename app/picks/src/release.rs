@@ -57,7 +57,7 @@ use askhava_jobs::api::{
     current, job_number, lock_for_quote_change, restart_timer, schedule_check_ins,
 };
 use askhava_ops::api::{NewAlert, Severity, raise_alert, raise_alert_once};
-use askhava_payments::api::charge_disputed;
+use askhava_payments::api::{PickRefundState, charge_disputed, refund_state};
 use askhava_privacy::api::{
     ContactDetails, Field, ReleaseBasis, ReleaseProof, Vault, read_for_release,
 };
@@ -635,6 +635,8 @@ async fn record(
 /// share-locks its `pick_intent` row) and job `job` is not final (its row lock through
 /// `jobs::api::lock_for_quote_change`). Lock order pick, payment, job: a dispute, cancel or close
 /// that committed first ends the claim, and one that waits on these locks commits after it.
+/// A refund of any status refuses too, read under that same `pick_intent` lock, which a refund
+/// claim takes `FOR UPDATE`: the proof was cleared before this transaction (FEE-026, L-3262).
 async fn claim_unchallenged(
     tx: &mut PgConnection,
     pick: Uuid,
@@ -644,6 +646,12 @@ async fn claim_unchallenged(
         .await
         .map_err(|_| PicksError::Database)?
     {
+        return Ok(false);
+    }
+    let refund = refund_state(tx, pick)
+        .await
+        .map_err(|_| PicksError::Database)?;
+    if refund != PickRefundState::NoRefund {
         return Ok(false);
     }
     let status = lock_for_quote_change(tx, job)
