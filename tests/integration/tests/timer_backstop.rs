@@ -382,3 +382,57 @@ async fn dead_letter_check_bounds_catch_up(pool: PgPool) {
         assert_eq!(raised.iter().any(|row| row.2 == newest), expected == 65);
     }
 }
+
+/// L-2616. The final failure is still uncommitted when the backstop checks this timer.
+/// The check must wait for the writer before deciding whether the timer can be revived.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn revival_waits_for_a_pending_final_failure(pool: PgPool) {
+    use askhava_core::api::{Revival, revive_dead};
+    use std::time::Duration;
+
+    let now: Timestamp = START.parse().expect("time");
+    let id = quotes_ready_job(&pool, now).await;
+    let mut reader = pool.acquire().await.expect("reader");
+    let job = current(&mut reader, id).await.expect("job");
+    let key = format!("{TIMER_KIND}.{id}.{}.{}", job.version, job.timer_version);
+    let reader_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *reader)
+        .await
+        .expect("reader pid");
+    let mut writer = pool.begin().await.expect("writer");
+    let writer_pid: i32 = sqlx::query_scalar(
+        "UPDATE core.task SET dead_at = now(), attempts = 5 WHERE dedupe_key = $1 RETURNING pg_backend_pid()",
+    )
+    .bind(&key)
+    .fetch_one(&mut *writer)
+    .await
+    .expect("pending death");
+
+    let mut check = tokio::spawn(async move { revive_dead(&mut reader, &key, now, 2).await });
+    let wait = async {
+        loop {
+            let blocked: bool = sqlx::query_scalar("SELECT $2 = ANY(pg_blocking_pids($1))")
+                .bind(reader_pid)
+                .bind(writer_pid)
+                .fetch_one(&pool)
+                .await
+                .expect("blockers");
+            if blocked {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::select! {
+        early = &mut check => panic!("answered before the final failure committed: {early:?}"),
+        result = tokio::time::timeout(Duration::from_secs(5), wait) => result.expect("writer blocks revival"),
+    }
+    writer.commit().await.expect("commit failure");
+    let answer = tokio::time::timeout(Duration::from_secs(5), check)
+        .await
+        .expect("check finished")
+        .expect("task")
+        .expect("revival");
+    assert_eq!(answer, Revival::Revived(1));
+    assert_eq!(timer_dead(&pool, id).await, Some(false));
+}
