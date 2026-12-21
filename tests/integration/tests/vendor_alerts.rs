@@ -395,3 +395,72 @@ async fn d_5876_a_stalled_webhook_under_the_time_limit_counts_as_an_error(pool: 
     run_at(&pool, now + SignedDuration::from_mins(2)).await;
     assert_eq!(alerts(&pool).await, (vec!["high".to_owned()], 1));
 }
+
+/// L-1567: the only checkout is held. Repeated successes occupy one slot,
+/// leaving 127 distinct errors in the bounded writer, including its active row.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn blocked_writer_bounds_outcomes_without_delaying_webhooks(pool: PgPool) {
+    let slow = PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("single connection");
+    let held = slow.acquire().await.expect("stall the writer");
+    let clock = Arc::new(ManualClock::new(start()));
+    let app = hooks(slow.clone(), clock.clone());
+    let stripe = askhava_payments::api::STRIPE_WEBHOOK_PATH;
+    tokio::time::timeout(Duration::from_secs(5), async {
+        for _ in 0..150 {
+            assert_eq!(send(&app, stripe).await, 200);
+        }
+        for _ in 0..150 {
+            assert_eq!(send(&app, inbound_text::INBOUND_PATH).await, 500);
+        }
+        clock.advance(SignedDuration::from_mins(5));
+        assert_eq!(send(&app, stripe).await, 200);
+    })
+    .await
+    .expect("responses must not wait for the database");
+    assert!(hook_rows(&pool).await.is_empty());
+    drop(held);
+
+    let rows = wait_rows(&slow, 128).await;
+    assert_eq!(rows.len(), 128);
+    assert_eq!(rows[0], row(WEBHOOK_OK_ACTION, STRIPE_HOOK));
+    assert_eq!(rows[1..], vec![row(WEBHOOK_ERROR_ACTION, SMS); 127]);
+
+    // A rejected success did not consume the next slot. This row also
+    // fences the FIFO so the final count detects any extra queued errors.
+    assert_eq!(send(&app, stripe).await, 200);
+    let final_rows = wait_rows(&slow, 129).await;
+    assert_eq!(final_rows.len(), 129);
+    assert_eq!(final_rows[128], row(WEBHOOK_OK_ACTION, STRIPE_HOOK));
+}
+
+/// L-1567: coalescing a success never permanently masks a failed audit write.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_success_write_can_retry_in_the_same_slot(pool: PgPool) {
+    let app = hooks(pool.clone(), Arc::new(ManualClock::new(start())));
+    let stripe = askhava_payments::api::STRIPE_WEBHOOK_PATH;
+    sqlx::query(
+        "ALTER TABLE ops.audit_log ADD CONSTRAINT reject_ok CHECK (action <> 'server.webhook_ok')",
+    )
+    .execute(&pool)
+    .await
+    .expect("block success writes");
+    assert_eq!(send(&app, stripe).await, 200);
+    assert_eq!(send(&app, inbound_text::INBOUND_PATH).await, 500);
+    assert_eq!(wait_rows(&pool, 1).await, [row(WEBHOOK_ERROR_ACTION, SMS)]);
+    sqlx::query("ALTER TABLE ops.audit_log DROP CONSTRAINT reject_ok")
+        .execute(&pool)
+        .await
+        .expect("restore writes");
+    assert_eq!(send(&app, stripe).await, 200);
+    assert_eq!(
+        wait_rows(&pool, 2).await,
+        [
+            row(WEBHOOK_ERROR_ACTION, SMS),
+            row(WEBHOOK_OK_ACTION, STRIPE_HOOK)
+        ]
+    );
+}

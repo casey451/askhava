@@ -14,8 +14,8 @@
 use askhava_ops::api::Actor;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{Connection, PgConnection};
 
 use crate::models::{self, BusinessesError, db};
 use crate::rules::Event;
@@ -247,4 +247,25 @@ pub async fn leave(
     now: Timestamp,
 ) -> Result<AccountStatus, BusinessesError> {
     apply(tx, business, Event::Remove, Actor::Business(business), now).await
+}
+
+/// BIZ-054, L-0701: store an answer or skip only while the business still
+/// qualifies. Resume, rule pauses and departure all update the locked row.
+///
+/// # Errors
+/// [`BusinessesError::UnknownBusiness`] or [`BusinessesError::Database`].
+pub async fn record_pause_reason(
+    conn: &mut PgConnection,
+    business: Uuid,
+    answer: Option<&ReasonAnswer>,
+    now: Timestamp,
+) -> Result<bool, BusinessesError> {
+    let mut tx = db(conn.begin().await)?;
+    models::lock_business(&mut tx, business).await?;
+    if !pause_ask_due(&mut tx, business, PAUSE_ASK_AFTER_DAYS, now).await? {
+        return Ok(false);
+    }
+    let saved = record_reason(&mut tx, business, (AskedBy::Paused, answer), now).await?;
+    db(tx.commit().await)?;
+    Ok(saved)
 }

@@ -9,7 +9,7 @@
 //! after its Stripe call and before it marks the evidence in. Every row is fake (fake UUIDs and
 //! fake Stripe IDs); no contact detail is seeded.
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey};
+use askhava_adapters::api::{AdapterError, EvidenceState, IdempotencyKey};
 use askhava_payments::api::{
     DISPUTE_FEE_CENTS, DisputeOpened, DisputeStripe, OwnerSubmission, disputes_of,
     mark_auto_submit, record_dispute, record_pick_owner_submission, run_dispute_submit,
@@ -45,9 +45,19 @@ struct Gate {
 struct FakeStripe {
     sent: Mutex<Vec<String>>,
     gate: Option<Gate>,
+    reading: Option<Gate>,
+    provider: Option<EvidenceState>,
 }
 
 impl DisputeStripe for FakeStripe {
+    async fn read_evidence_state(&self, _: &str, _: &str) -> Result<EvidenceState, AdapterError> {
+        if let Some(gate) = &self.reading {
+            gate.reached.notify_one();
+            gate.go.notified().await;
+        }
+        Ok(self.provider.unwrap_or(EvidenceState::Open))
+    }
+
     async fn submit_evidence(
         &self,
         _: &IdempotencyKey,
@@ -246,7 +256,7 @@ async fn td_fee_73_after_auto_submit_is_already_in(pool: PgPool) {
 }
 
 /// TD-FEE-73, FEE-050, D-229: the auto path held after its Stripe call while Casey presses books
-/// one countering fee: the press is `Recorded` and the auto path then records nothing.
+/// one countering fee. The owner sees `InProgress` until the automatic submission completes.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_fee_73_press_racing_auto_submit_books_one_fee(pool: PgPool) {
     let (p, _, _) = seeded(&pool).await;
@@ -262,11 +272,137 @@ async fn td_fee_73_press_racing_auto_submit_books_one_fee(pool: PgPool) {
         answer
     };
     let ((), answer) = tokio::join!(auto_submit(&pool, &stripe, "dp_FakeT722P"), pressed);
-    assert_eq!(answer, OwnerSubmission::Recorded);
+    assert_eq!(answer, OwnerSubmission::InProgress);
+    assert_eq!(
+        press(&pool, p, "dp_FakeT722P").await,
+        OwnerSubmission::AlreadyIn
+    );
     assert_eq!(stripe.sent.lock().expect("lock").len(), 1);
     assert_eq!(
         state(&pool, "dp_FakeT722P").await.1.as_deref(),
-        Some("owner")
+        Some("auto")
     );
     assert_eq!(countering(&pool).await, [("dp_FakeT722P".to_owned(), 1500)]);
+}
+
+/// L-0644: the worker has read eligibility but has not yet reserved the POST. An owner
+/// decision during that gap wins even if the provider returns a stale open status.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn owner_wins_before_automatic_reservation(pool: PgPool) {
+    let (p, _, _) = seeded(&pool).await;
+    let id = "dp_FakeT722P";
+    let stripe = FakeStripe {
+        reading: Some(Gate::default()),
+        ..FakeStripe::default()
+    };
+    let gate = stripe.reading.as_ref().expect("gate");
+    let owner = async {
+        gate.reached.notified().await;
+        let answer = press(&pool, p, id).await;
+        gate.go.notify_one();
+        answer
+    };
+    let ((), answer) = tokio::join!(auto_submit(&pool, &stripe, id), owner);
+    assert_eq!(answer, OwnerSubmission::Recorded);
+    assert_eq!(press(&pool, p, id).await, OwnerSubmission::AlreadyIn);
+    assert!(stripe.sent.lock().expect("lock").is_empty());
+    assert_eq!(state(&pool, id).await.1.as_deref(), Some("owner"));
+    assert_eq!(countering(&pool).await, [(id.to_owned(), 1500)]);
+}
+
+/// L-0644: cancel during the POST. The task must query Stripe on recovery. When the first
+/// request reached Stripe there is no second POST or unsupported attribution to the owner.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn interrupted_submission_recovers_from_stripe_state(pool: PgPool) {
+    let (p, q, _) = seeded(&pool).await;
+    let cases = [
+        (p, "dp_FakeT722P", EvidenceState::Submitted, 0, "verified"),
+        (q, "dp_FakeT722Q", EvidenceState::Open, 1, "auto"),
+    ];
+    for (pick, id, provider, expected, by) in cases {
+        let first = FakeStripe {
+            gate: Some(Gate::default()),
+            ..FakeStripe::default()
+        };
+        let gate = first.gate.as_ref().expect("gate");
+        tokio::select! {
+            () = auto_submit(&pool, &first, id) => panic!("the provider should still be pending"),
+            () = gate.reached.notified() => {}
+        }
+        assert_eq!(press(&pool, pick, id).await, OwnerSubmission::InProgress);
+        let mut db = pool.acquire().await.expect("conn");
+        let owner = askhava_payments::api::record_owner_submission(&mut db, id, at(DAY)).await;
+        assert_eq!(owner, Ok(false));
+        assert_eq!(state(&pool, id).await.0, None);
+        sqlx::query(
+            "UPDATE payments.dispute SET submit_until = now() - interval '1 second'
+                     WHERE stripe_dispute_id = $1",
+        )
+        .bind(id)
+        .execute(&mut *db)
+        .await
+        .expect("expire interrupted reservation");
+        drop(db);
+        let retry = FakeStripe {
+            provider: Some(provider),
+            ..FakeStripe::default()
+        };
+        run(&pool, &retry, id).await;
+        run(&pool, &retry, id).await;
+        assert_eq!(retry.sent.lock().expect("lock").len(), expected);
+        assert_eq!(state(&pool, id).await.1.as_deref(), Some(by));
+        assert_eq!(press(&pool, pick, id).await, OwnerSubmission::AlreadyIn);
+    }
+    assert_eq!(
+        countering(&pool).await,
+        [
+            ("dp_FakeT722P".to_owned(), 1500),
+            ("dp_FakeT722Q".to_owned(), 1500),
+        ]
+    );
+}
+
+/// FEE-027, L-0638: the fee-inclusive total must fit the ledger before any write.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn dispute_fee_must_fit_before_booking(pool: PgPool) {
+    use askhava_payments::api::{LedgerError, MoneyEventError};
+
+    let (_, intent) = charged(&pool, "Boundary").await;
+    let largest = i64::MAX - DISPUTE_FEE_CENTS;
+    let mut event = DisputeOpened {
+        dispute: "dp_FakeBoundary",
+        payment_intent: &intent,
+        amount_cents: largest + 1,
+        due_at: at(10 * DAY),
+    };
+    let counts = || {
+        sqlx::query_as::<_, (i64, i64, i64, i64, i64)>(
+            "SELECT (SELECT count(*) FROM payments.dispute),
+                    (SELECT count(*) FROM payments.ledger_entry),
+                    (SELECT count(*) FROM ops.audit_log),
+                    (SELECT count(*) FROM ops.alert),
+                    (SELECT count(*) FROM core.task)",
+        )
+        .fetch_one(&pool)
+    };
+    let before = counts().await.expect("initial counts");
+    assert_eq!(
+        record_dispute(&pool, &event, at(0)).await,
+        Err(MoneyEventError::Ledger(LedgerError::Amount))
+    );
+    assert_eq!(counts().await.expect("after rejected amount"), before);
+
+    event.amount_cents = largest;
+    assert_eq!(record_dispute(&pool, &event, at(0)).await, Ok(true));
+    let booked = counts().await.expect("after booking");
+    assert_eq!(record_dispute(&pool, &event, at(1)).await, Ok(false));
+    assert_eq!(counts().await.expect("after replay"), booked);
+    let amount: i64 = sqlx::query_scalar(
+        "SELECT amount_cents FROM payments.ledger_entry WHERE kind = 'dispute' AND stripe_id = $1",
+    )
+    .bind(event.dispute)
+    .fetch_one(&pool)
+    .await
+    .expect("ledger entry");
+    assert_eq!(amount, i64::MAX);
 }

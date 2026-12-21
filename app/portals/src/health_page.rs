@@ -378,13 +378,17 @@ fn account_lines(a: &AccountIds) -> Vec<Figure> {
 ///
 /// # Errors
 ///
-/// [`OwnerToolError::Database`] for a failed read, window or render.
+/// [`OwnerToolError::Refused`] for an invalid window and [`OwnerToolError::Database`]
+/// for a failed read or render.
 pub async fn owner_health_page(
     conn: &mut PgConnection,
     inputs: &HealthInputs,
     now: Timestamp,
 ) -> Result<String, OwnerToolError> {
-    let w = windows(now, inputs.spot_check_every_days).map_err(db)?;
+    if !(1..=askhava_core::api::MAX_SPOT_CHECK_EVERY_DAYS).contains(&inputs.spot_check_every_days) {
+        return Err(OwnerToolError::Refused);
+    }
+    let w = windows(now, inputs.spot_check_every_days).map_err(|_| OwnerToolError::Refused)?;
     let sections = vec![
         messages(conn, inputs, &w, now).await?,
         timing(conn, inputs, &w, now).await?,

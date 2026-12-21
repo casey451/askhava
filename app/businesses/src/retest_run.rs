@@ -65,11 +65,11 @@ pub async fn schedule_retests(
 pub async fn run_retests(pool: &PgPool, now: Timestamp) -> Result<(), HandlerError> {
     let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
     schedule_retests(&mut conn, now).await.map_err(|_| FAILED)?;
-    queue_pick_retests(&mut conn, PICK_ALERT_YES_LIFE, now)
-        .await
-        .map_err(|_| FAILED)?;
-    queue_emergency_retests(&mut conn, EMERGENCY_YES_LIFE, now)
-        .await
-        .map(|_| ())
-        .map_err(|_| FAILED)
+    let picks = queue_pick_retests(&mut conn, PICK_ALERT_YES_LIFE, now).await;
+    // A failed pick transaction (even a lost connection) must not skip the emergency pass.
+    drop(conn);
+    let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
+    let emergency = queue_emergency_retests(&mut conn, EMERGENCY_YES_LIFE, now).await;
+    picks.map_err(|_| FAILED)?;
+    emergency.map(|_| ()).map_err(|_| FAILED)
 }

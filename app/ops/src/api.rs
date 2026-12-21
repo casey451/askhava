@@ -28,7 +28,7 @@ pub use crate::alerts::{
     record_business_counts, record_daytime_push, record_delivery_counts, record_push,
     record_request_counts, set_away_until, vendor_quiet,
 };
-pub use crate::audit_subjects::{AuditSubject, audit_subjects};
+pub use crate::audit_subjects::{AuditSubject, audit_subjects, audited_ids};
 pub use crate::digest_rows::{
     DigestAlert, DigestRow, StatusChangeRow, TradeActive, digest_alerts, digest_opened,
     digest_reminded, digest_sent, latest_digest, system_status_changes, trade_active_counts,

@@ -6,7 +6,7 @@
 //! (confirm-on-site ticked or the diagnostic-visit format; a withdrawn quote counts in neither
 //! list, D-3155), both from `quotes::api::intake_report_ids`, grouped by the job's category and
 //! question set (the latest `jobs.job_facts` row through `jobs::api::report_facts`, the name
-//! through `catalog::api::category`, the set's version through `catalog::api::question_bank`), and
+//! through `catalog::api::category`, the set's version recorded at intake), and
 //! the latest stored golden-set run (T156, `intake::api::golden_results`) against the target the
 //! serving route passes in (`Settings::golden_target_percent`, default 90, D-493). IDs and counts
 //! only; no name, contact or note is read. A GET: reads only, writes nothing. The month comes as a
@@ -15,7 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use askama::Template;
-use askhava_catalog::api::{category, question_bank};
+use askhava_catalog::api::category;
 use askhava_core::api::arizona;
 use askhava_intake::api::{GoldenResultRow, golden_results};
 use askhava_jobs::api::{ReportFacts, report_facts};
@@ -80,16 +80,20 @@ fn golden(runs: &[GoldenResultRow], target: u32) -> Option<Golden> {
     })
 }
 
-/// OPS-040: counts the month's jobs into groups keyed by category code (`None` with no facts row).
-fn group(
-    ids: (&[Uuid], &[Uuid]),
-    facts: &BTreeMap<Uuid, ReportFacts>,
-) -> BTreeMap<Option<String>, Group> {
-    let mut groups: BTreeMap<Option<String>, Group> = BTreeMap::new();
+/// OPS-040: category code and version, both unknown when a job has no facts.
+type Groups = BTreeMap<(Option<String>, Option<i64>), Group>;
+
+/// Count each metric in the group selected at intake.
+fn group(ids: (&[Uuid], &[Uuid]), facts: &BTreeMap<Uuid, ReportFacts>) -> Groups {
+    let mut groups = Groups::new();
     for (jobs, more) in [(ids.0, false), (ids.1, true)] {
         for job in jobs {
             let f = facts.get(job);
-            let g = groups.entry(f.map(|f| f.category.clone())).or_default();
+            let key = (
+                f.map(|f| f.category.clone()),
+                f.and_then(|f| f.question_version),
+            );
+            let g = groups.entry(key).or_default();
             g.job_types
                 .extend(f.into_iter().flat_map(|f| f.job_types.clone()));
             *(if more {
@@ -105,23 +109,15 @@ fn group(
 /// OPS-040: each group's category name and question set, as the table shows them.
 async fn rows(
     conn: &mut PgConnection,
-    groups: BTreeMap<Option<String>, Group>,
+    groups: Groups,
 ) -> Result<Vec<(String, String, String, usize, usize)>, OwnerToolError> {
-    let bank = question_bank().map_err(db)?;
     let mut out = Vec::new();
-    for (code, g) in groups {
-        let (name, set) = match &code {
-            Some(c) => (
-                category(conn, c)
-                    .await
-                    .map_err(db)?
-                    .map_or_else(|| c.clone(), |k| k.name),
-                bank.sets
-                    .get(c)
-                    .map_or_else(|| "None".to_owned(), |s| format!("Version {}", s.version)),
-            ),
-            None => ("Not recorded".to_owned(), "None".to_owned()),
+    for ((code, version), g) in groups {
+        let name = match code {
+            Some(c) => category(conn, &c).await.map_err(db)?.map_or(c, |k| k.name),
+            None => "Not recorded".to_owned(),
         };
+        let set = version.map_or_else(|| "Unknown".to_owned(), |v| format!("Version {v}"));
         let types = g.job_types.into_iter().collect::<Vec<_>>().join(", ");
         out.push((name, set, types, g.no_quote, g.more_info));
     }

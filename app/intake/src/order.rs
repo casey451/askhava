@@ -618,6 +618,13 @@ pub(crate) async fn bank_turn(
         return Ok(BankTurn::Done);
     };
     let stored = job_bank_answers(db, (conversation, job)).await?;
+    // OPS-040: record the set on opening, never infer a historical version
+    // from a reply or from answers left by an earlier build.
+    if reply.is_none() && stored.is_empty() {
+        askhava_jobs::api::record_question_set(db, job, category, set.version)
+            .await
+            .map_err(|_| IntakeError::Database)?;
+    }
     let kept = description(db, job).await;
     let words = kept.map_err(|_| IntakeError::Quotes)?;
     let words = words.map(|w| w.text()).unwrap_or_default();
@@ -738,6 +745,25 @@ mod tests {
             BankTurn::Ask(prompt) => prompt.id,
             other => panic!("expected a question, got {other:?}"),
         }
+    }
+
+    /// OPS-040: opening the first question captures this job's set even without a reply.
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn opening_a_bank_records_the_set_only_for_that_job(pool: PgPool) {
+        use askhava_jobs::api::{record_job_facts, report_facts};
+
+        let mut db = pool.acquire().await.expect("db");
+        let (request, first, second) = request_with_two_jobs(&mut db).await;
+        ask(&mut db, (request, second), None).await;
+        for job in [first, second] {
+            record_job_facts(&mut db, job, PLUMBING, &["leak".to_owned()])
+                .await
+                .expect("facts");
+        }
+        let facts = report_facts(&mut db, &[first, second]).await.expect("read");
+        let version = super::question_bank().expect("bank").sets[PLUMBING].version;
+        assert_eq!(facts[&first].question_version, None);
+        assert_eq!(facts[&second].question_version, Some(i64::from(version)));
     }
 
     /// D-5553: the second job's reply is stored under its own prefix and replayed for it only.

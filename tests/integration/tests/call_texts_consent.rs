@@ -272,12 +272,13 @@ async fn open_line(db: &mut PgConnection, (job, homeowner, business): (Uuid, Uui
 async fn released_pick(
     db: &mut PgConnection,
     (job, business, homeowner): (Uuid, Uuid, Uuid),
+    released: Timestamp,
 ) -> Uuid {
     let at = az(1, 9, 0);
     let pick: Uuid = sqlx::query_scalar("INSERT INTO picks.pick (job_id, business_id, quote_number, channel, status, picked_at) VALUES ($1, $2, 1, 'page', 'paid', $3) RETURNING id")
         .bind(job).bind(business).bind(at.to_sqlx()).fetch_one(&mut *db).await.expect("pick");
     sqlx::query("INSERT INTO picks.release (pick_id, job_id, business_id, basis, released_at, contact_id, mail_chosen) VALUES ($1, $2, $3, 'paid', $4, $5, false)")
-        .bind(pick).bind(job).bind(business).bind(az(2, 9, 0).to_sqlx()).bind(homeowner)
+        .bind(pick).bind(job).bind(business).bind(released.to_sqlx()).bind(homeowner)
         .execute(&mut *db).await.expect("release");
     record_contact_choice(db, pick, ContactChoice::Call, at)
         .await
@@ -344,7 +345,7 @@ async fn whos_calling(
     let homeowner = contact(&mut db, false).await;
     open_line(&mut db, (job, homeowner, business)).await;
     let call = WhosCalling {
-        pick: Uuid::new_v4(),
+        pick: released_pick(&mut db, (job, business, homeowner), az(1, 9, 0)).await,
         job,
         job_number: askhava_jobs::api::job_number(&mut db, job)
             .await
@@ -370,7 +371,11 @@ async fn whos_calling(
     .expect("task");
     let keys = (&vault(), &secret());
     let claimed = task(WHOS_CALLING_KIND, payload);
-    let ran = run_whos_calling_consented(pool.clone(), keys, (LANGUAGE, sms), claimed, now).await;
+    let release: askhava_calls::api::CallRelease =
+        |db, call| Box::pin(askhava_picks::api::calling_release(db, call));
+    let ran =
+        run_whos_calling_consented(pool.clone(), keys, (LANGUAGE, sms, release), claimed, now)
+            .await;
     (ran, homeowner, call.pick)
 }
 
@@ -423,7 +428,7 @@ async fn missed_call(
     let business = business(&mut db).await;
     let homeowner = contact(&mut db, true).await;
     let line = open_line(&mut db, (job, homeowner, business)).await;
-    let pick = released_pick(&mut db, (job, business, homeowner)).await;
+    let pick = released_pick(&mut db, (job, business, homeowner), az(2, 9, 0)).await;
     sqlx::query("INSERT INTO calls.call_log (line_id, call_sid, caller, answered_by, length_seconds, reached_45s, ended_at) VALUES ($1, 'CA' || md5($1::text), 'business', 'nobody', 20, false, $2)")
         .bind(line).bind(az(2, 10, 0).to_sqlx()).execute(&mut *db).await.expect("call");
     let payload = json!({"pick": pick, "step": Step::BusinessCall.code()});

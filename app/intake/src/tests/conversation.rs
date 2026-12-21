@@ -594,3 +594,62 @@ async fn td_int_11_a_re_ask_sends_again(mut db: Db) {
     };
     assert_ne!(a.outbox_id, b.outbox_id);
 }
+
+/// L-1875, INT-007, INT-008: "stop" may describe the repair. An explicit
+/// cancellation or a separate STOP command still prevents opening a job.
+#[test]
+fn short_repair_descriptions_are_not_stop_commands() {
+    for words in [
+        "Please stop the leak!",
+        "stop the leak",
+        "The leak won't stop",
+        "Faucet doesn’t stop.",
+        "Water won’t stop",
+        "leak will not stop",
+        "Faucet won’t stop dripping",
+        "stop the water leak",
+        "Stop the dripping",
+        "Parar la fuga",
+        "stop sign is down",
+    ] {
+        assert!(!cancel_like(words), "{words}");
+        assert!(opens_job(words, false), "{words}");
+    }
+    for words in [
+        "STOP",
+        "please stop",
+        "stop my request",
+        "please cancel my request",
+        "cancel the leak",
+        "stop the leak repair",
+        "stop texting me",
+        "STOP. The leak",
+        "stop the leak, cancel",
+        "nevermind leak won't stop",
+        "cancel leak won't stop",
+    ] {
+        assert!(cancel_like(words), "{words}");
+        assert!(!opens_job(words, true), "{words}");
+    }
+    assert!(!opens_job("stop leaking", false));
+    let mut opted_out = inbound("please stop the leak");
+    opted_out.opt_out = true;
+    let plan = crate::rules::plan(false, &opted_out, Settings::default());
+    assert!(plan.texts.is_empty());
+    assert_eq!(plan.then, crate::rules::Then::Nothing);
+}
+
+/// The initial repair opens once and a follow-up for that trade finds it again.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn short_leak_request_opens_one_job(mut db: Db) {
+    let words = "please stop the leak";
+    let (id, _) = open_request(&mut db, 0x1875, words).await;
+    let first = begin_job(&mut db, &start(id, words, "plumbing", 1)).await;
+    let Ok(Opened::Created(job)) = first else {
+        panic!("{first:?}");
+    };
+    let again = start(id, "The leak won't stop", "plumbing", 2);
+    assert_eq!(begin_job(&mut db, &again).await, Ok(Opened::Existing(job)));
+    let stop = start(id, "stop my request", "plumbing", 3);
+    assert_eq!(begin_job(&mut db, &stop).await, Ok(Opened::Refused));
+}

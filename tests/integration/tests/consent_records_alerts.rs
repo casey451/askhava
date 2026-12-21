@@ -12,12 +12,17 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use askhava_core::api::{
+    Claimed, Clock, Lease, ManualClock, Outcome, Registry, WorkerId, claim, fail,
+};
 
 use askhava_integration::{is_permission_denied, set_app_role};
 use askhava_messaging::api::{
     Audience, BUSINESS_OPTOUT_ALERT, CONSENT_KEEP_YEARS, HOMEOWNER_OPTOUT_ALERT,
     OPTOUT_RATE_CHECK_KIND, OptOutRates, WEEK_SUBJECT, Week, WeekRate, check_optout_rates,
-    cut_bodies, schedule_optout_rate_check, weekly_optout_rates,
+    cut_bodies, register_optout_rate_check, schedule_optout_rate_check, weekly_optout_rates,
 };
 use askhava_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use base64::Engine as _;
@@ -382,4 +387,93 @@ async fn td_con_09_the_weekly_check_is_queued_once_per_week(pool: PgPool) {
     .await
     .expect("tasks");
     assert_eq!(runs, vec![("2026-11-16T07:00".to_owned(),)]);
+}
+
+/// Claim through the task queue to exercise the original dedupe key and retry times.
+async fn one_check(pool: &PgPool, owner: WorkerId, at: Timestamp) -> Claimed {
+    let mut tasks = claim(pool, owner, at, Lease::WORKER.length, 2)
+        .await
+        .expect("claim");
+    assert_eq!(tasks.len(), 1);
+    let task = tasks.pop().expect("one due week");
+    assert_eq!(task.kind, OPTOUT_RATE_CHECK_KIND);
+    task
+}
+
+/// A simulated retry moves run_at to a later reporting week. Startup also
+/// seeds the next Monday, which catch-up must leave as a single pending run.
+async fn seed_check(pool: &PgPool, owner: WorkerId, clock: &ManualClock, retry: bool) {
+    let mut db = pool.acquire().await.expect("db");
+    schedule_optout_rate_check(&mut db, midweek(0))
+        .await
+        .expect("first");
+    if retry {
+        let task = one_check(pool, owner, clock.now()).await;
+        let Outcome::Retry(at) = fail(pool, owner, &task, clock.now(), "interrupted")
+            .await
+            .expect("retry")
+        else {
+            panic!("expected retry");
+        };
+        clock.set(at);
+        schedule_optout_rate_check(&mut db, at)
+            .await
+            .expect("restart");
+    }
+}
+
+/// L-0936: each week crosses the threshold, including the still-open one.
+async fn catch_up(pool: &PgPool, weeks: i32, retry: bool) {
+    let clock = Arc::new(ManualClock::new(midweek(weeks)));
+    let mut registry = Registry::new();
+    register_optout_rate_check(&mut registry, clock.clone());
+    let owner = WorkerId::new(pool).await.expect("worker");
+    let vault = vault();
+    for n in 0..=weeks {
+        let at = midweek(n);
+        sent(pool, "homeowner", 1, at).await;
+        let number = digest(&vault, u32::try_from(n).expect("week"));
+        event(pool, "opt_out", &number, None, at).await;
+    }
+    seed_check(pool, owner, &clock, retry).await;
+    for n in 0..=weeks {
+        if n == weeks {
+            let next = Week::containing(clock.now()).end();
+            assert!(
+                claim(
+                    pool,
+                    owner,
+                    next - SignedDuration::from_secs(1),
+                    Lease::WORKER.length,
+                    1
+                )
+                .await
+                .expect("not due")
+                .is_empty()
+            );
+            clock.set(next);
+        }
+        let task = one_check(pool, owner, clock.now()).await;
+        let outcome = registry
+            .run(pool, clock.as_ref(), owner, task, Lease::WORKER)
+            .await;
+        assert_eq!(outcome, Ok(Outcome::Done));
+        let raised = alerts(pool, HOMEOWNER_OPTOUT_ALERT).await;
+        assert_eq!(raised.len(), usize::try_from(n + 1).expect("weeks"));
+        assert!(
+            raised
+                .iter()
+                .any(|(_, id, _)| *id == Week::containing(midweek(n)).id())
+        );
+    }
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn delayed_optout_check_crosses_one_more_arizona_monday(pool: PgPool) {
+    catch_up(&pool, 2, false).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn retried_optout_check_catches_up_across_several_mondays_and_restart(pool: PgPool) {
+    catch_up(&pool, 4, true).await;
 }

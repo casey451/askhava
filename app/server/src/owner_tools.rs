@@ -330,6 +330,7 @@ async fn evidence_press(
         Ok(answer) => {
             let status = match answer {
                 OwnerSubmission::NotThisPick => StatusCode::BAD_REQUEST,
+                OwnerSubmission::InProgress => StatusCode::CONFLICT,
                 OwnerSubmission::Recorded | OwnerSubmission::AlreadyIn => StatusCode::OK,
             };
             let notice = Some(ReviewNotice::Evidence(answer));

@@ -302,22 +302,22 @@ fn four_months(quote: FeeQuote, period: Period) -> Result<u64, FeeError> {
 
 /// FEE-003, FEE-043, D-033: the fee basis of a priced quote, or none for a set-tier visit.
 fn basis_of(quote: FeeQuote, job: FeeJob) -> Result<Option<u64>, FeeError> {
-    let range = |low: u64, high: u64| {
-        if low <= high {
-            Ok(Some(midpoint(low, high)))
-        } else {
-            Err(FeeError::Amounts)
-        }
-    };
     match quote {
         FeeQuote::Fixed(amount) => Ok(Some(amount)),
-        FeeQuote::Range { low, high } => range(low, high),
+        FeeQuote::Range { low, high } if low <= high => Ok(Some(midpoint(low, high))),
+        FeeQuote::Range { .. } => Err(FeeError::Amounts),
         FeeQuote::Hourly {
             rate,
             hours: Some((lo, hi)),
         } => {
+            // Check the hours first. At a zero rate even an inverted estimate
+            // would produce two equal prices.
+            if lo > hi {
+                return Err(FeeError::Amounts);
+            }
             let times = |h: u32| rate.checked_mul(u64::from(h)).ok_or(FeeError::Amounts);
-            range(times(lo)?, times(hi)?)
+            let (low, high) = (times(lo)?, times(hi)?);
+            Ok(Some(midpoint(low, high)))
         }
         FeeQuote::Hourly { hours: None, .. } if !job.diagnostic_visit => Err(FeeError::NeedsHours),
         FeeQuote::DiagnosticVisit { .. } if !job.diagnostic_visit => {

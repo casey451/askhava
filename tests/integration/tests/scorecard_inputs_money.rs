@@ -484,3 +484,28 @@ fn the_set_aside_setting_parses_with_its_default_and_refuses_out_of_range() {
         assert_eq!(rate(Some(bad)), refused, "{bad}");
     }
 }
+
+/// OPS-039, L-0775: pilot may start after Monday. Separate windows retain their
+/// inclusive starts, exclude the shared endpoint and count each job only once.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn free_shares_keep_independent_starts_and_deduplicate_jobs(pool: PgPool) {
+    use askhava_payments::api::free_shares;
+
+    let mut db = pool.acquire().await.expect("db");
+    entry(&mut db, "charge", (1, 10), 1, 7500).await;
+    entry(&mut db, "charge", (1, 11), 10, 7500).await;
+    entry(&mut db, "repeat-customer", (1, 12), 11, 0).await;
+    entry(&mut db, "charge", (1, 13), 12, 7500).await;
+    let jobs = [id(11), id(12), id(13), id(12)];
+    let read = free_shares(&mut db, &jobs, (at(10, 9), at(11, 9)), at(12, 9))
+        .await
+        .expect("both windows");
+    let week = Share { part: 1, whole: 2 };
+    let pilot = Share { part: 1, whole: 1 };
+    assert_eq!(read.for_jobs(&jobs), [Some(week), Some(pilot)]);
+    assert_eq!(read.for_jobs(&[id(13)]), [None, None]);
+    assert_eq!(
+        read.for_jobs(&[id(11)]),
+        [Some(Share { part: 0, whole: 1 }), None]
+    );
+}

@@ -6,8 +6,8 @@
 use askhava_businesses::api::{
     BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, Known, LICENSE_CHANGE_KIND,
     LargestJob, NewComplaint, REAPPLY_KIND, apply_lists, business, checklist_offer, create,
-    job_types, pause_self, pre_ticked, record_complaint, run_reapply, save_capability,
-    save_job_types, schedule_reapply,
+    job_types, pause_self, pre_ticked, reapply_license, record_complaint, run_reapply,
+    save_capability, save_job_types, schedule_reapply,
 };
 use askhava_catalog::api::{Catalog, parse, set_category_enabled};
 use askhava_licensing::api::{
@@ -233,6 +233,80 @@ async fn td_biz_48_lists_missed_are_applied_in_order(pool: sqlx::PgPool) {
     assert_eq!(standing(&mut db, id).await, paused("no_covered_job_type"));
 }
 
+/// TD-BIZ-48 (BIZ-050, L-2723): day two stopped after one business committed, before the
+/// list was marked. Day three restored electrical and the owner selected it before the retry.
+/// R-11 covers exactly the selectable electrical rows, so the restored class has nothing
+/// left to offer. R-37 also covers two jobs outside the checklist, causing a fresh notice.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_48_partial_retry_keeps_restored_choices(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    store_catalog(&mut db).await;
+    let both = [(NUMBER, "R-11"), (NUMBER, "R-37")];
+    record(&mut db, 1, &both).await;
+    let electrical = covered(&["R-11"], "electrical");
+    let id = bound(&mut db, NUMBER, electrical.clone()).await;
+    assert_eq!(apply(&mut db).await, 1);
+
+    record(&mut db, 2, &[(NUMBER, "R-37")]).await;
+    let maps = (map(), &catalog());
+    let classes: (&[&str], &[&str]) = (&["R-11", "R-37"], &["R-37"]);
+    let change = reapply_license(&mut db, id, maps, classes, (day(2), now())).await;
+    assert!(change.expect("first removal").paused);
+    assert_eq!(notices(&mut db).await.len(), 1);
+
+    record(&mut db, 3, &both).await;
+    let at = (Actor::Business(id), now());
+    let saved = save_job_types(&mut db, id, Known::default(), maps, &electrical, at).await;
+    assert_eq!(saved.expect("saved").code(), "active");
+    let restored = job_types(&mut db, id).await.expect("read");
+    assert!(!restored.is_empty());
+
+    assert_eq!(apply(&mut db).await, 2);
+    assert_eq!(job_types(&mut db, id).await.expect("read"), restored);
+    assert_eq!(standing(&mut db, id).await, ("active".to_owned(), None));
+    assert_eq!(notices(&mut db).await.len(), 1);
+    assert_eq!(apply(&mut db).await, 0);
+}
+
+/// TD-BIZ-48 (BIZ-050, LIC-002, L-2723): a mixed change with no electrical ticks and
+/// plumbing disabled has no first notice. Retrying can offer plumbing once it is enabled.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_48_retry_still_offers_newly_enabled_trade(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    store_catalog(&mut db).await;
+    let id = create(&mut db, false, now()).await.expect("business");
+    let maps = (map(), &catalog());
+    let classes: (&[&str], &[&str]) = (&["R-11"], &["R-37"]);
+    let when = (day(2), now());
+    set_category_enabled(&mut db, "plumbing_repair", false, Actor::Owner(OWNER))
+        .await
+        .expect("disabled");
+    reapply_license(&mut db, id, maps, classes, when)
+        .await
+        .expect("first pass");
+    assert!(notices(&mut db).await.is_empty());
+
+    set_category_enabled(&mut db, "plumbing_repair", true, Actor::Owner(OWNER))
+        .await
+        .expect("enabled");
+    for _ in 0..2 {
+        let change = reapply_license(&mut db, id, maps, classes, when)
+            .await
+            .expect("retry");
+        assert!(change.removed.is_empty() && !change.paused);
+        assert!(
+            change
+                .offered
+                .iter()
+                .any(|c| c.category == "plumbing_repair")
+        );
+    }
+    let tasks = notices(&mut db).await;
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0]["offered"][0][0], "plumbing_repair");
+    assert!(job_types(&mut db, id).await.expect("read").is_empty());
+}
+
 /// TD-BIZ-48 (BIZ-050, D-3355): a number missing from one list and back with fewer classes on a
 /// later one is compared with its last Active classes, so the lost R-37 unticks plumbing, pauses
 /// the business and queues one email.
@@ -417,4 +491,70 @@ async fn td_biz_48_the_run_is_queued_once_a_day(pool: sqlx::PgPool) {
     assert_eq!(at, ["2026-11-12T14:00:00Z", "2026-11-13T14:00:00Z"]);
     assert_eq!(due[1].1, format!("{REAPPLY_KIND}.2026-11-13"));
     assert_eq!(apply(&mut db).await, 0);
+}
+
+/// Long, mostly applied history. One list has only an unrelated audit row.
+/// Day 2 will occupy the last slot of the first batch, day 3 the first of the next.
+async fn earlier_history(db: &mut PgConnection) {
+    use askhava_businesses::api::{LIST_APPLIED, REAPPLY_BATCH};
+
+    sqlx::query(
+        "WITH history AS (
+             INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
+             SELECT 'roc', DATE '2026-11-01' - n, 0, 0
+             FROM generate_series(1, $1::integer) n RETURNING id, list_date
+         )
+         INSERT INTO ops.audit_log (actor_kind, action, subject_kind, subject_id)
+         SELECT 'system', CASE WHEN list_date = DATE '2026-10-31' THEN 'other' ELSE $2 END,
+                'licensing.list_import', id FROM history",
+    )
+    .bind(i32::try_from(REAPPLY_BATCH - 2).expect("history length"))
+    .bind(LIST_APPLIED)
+    .execute(db)
+    .await
+    .expect("applied history");
+}
+
+/// PostgreSQL's per-session execution counter for bulk marker reads only.
+async fn marker_reads(db: &mut PgConnection) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COALESCE(sum(generic_plans + custom_plans), 0)::bigint
+         FROM pg_prepared_statements WHERE statement LIKE $1",
+    )
+    .bind("SELECT DISTINCT subject_id FROM ops.audit_log%subject_id = ANY%")
+    .fetch_one(db)
+    .await
+    .expect("marker reads")
+}
+
+/// L-2793, D-3356: an applied list in the second batch protects choices from an
+/// older gap in the first. A newer loss still applies normally.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn license_replay_batches_history_before_applying_changes(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    store_catalog(&mut db).await;
+    let both = [(NUMBER, "R-11"), (NUMBER, "R-37")];
+    record(&mut db, 1, &both).await;
+    let id = bound(&mut db, NUMBER, covered(&["R-37"], "plumbing_repair")).await;
+    record(&mut db, 3, &both).await;
+    assert_eq!(apply(&mut db).await, 2);
+    let before = job_types(&mut db, id).await.expect("ticks");
+    assert!(!before.is_empty());
+    earlier_history(&mut db).await;
+    record(&mut db, 2, &[(NUMBER, "R-11")]).await;
+    let reads = marker_reads(&mut db).await;
+    assert_eq!(apply(&mut db).await, 2, "gap and late list");
+    assert_eq!(marker_reads(&mut db).await - reads, 2);
+    assert_eq!(job_types(&mut db, id).await.expect("read"), before);
+    assert!(notices(&mut db).await.is_empty());
+    assert_eq!(apply(&mut db).await, 0);
+    assert_eq!(
+        marker_reads(&mut db).await - reads,
+        4,
+        "two more on idle replay"
+    );
+    record(&mut db, 4, &[(NUMBER, "R-11")]).await;
+    assert_eq!(apply(&mut db).await, 1);
+    assert_eq!(standing(&mut db, id).await, paused("no_covered_job_type"));
+    assert_eq!(notices(&mut db).await.len(), 1);
 }

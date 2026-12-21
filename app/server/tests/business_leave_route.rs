@@ -767,3 +767,44 @@ async fn td_biz_62_the_adapter_detaches_at_a_local_fake_server(pool: PgPool) {
     let logged = lines.all();
     assert!(!logged.iter().any(|l| l.contains(FAKE_KEY)), "{logged:?}");
 }
+
+/// L-0212, SEC-038, SEC-048: a failed refusal write must surface a service
+/// error. The owner can still use the original session after recovery.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn leave_step_up_event_failure_does_not_redirect(pool: PgPool) {
+    let (who, jar, _) = owner(&pool).await;
+    cards(&pool, who).await;
+    let (detach, seen) = fake_detach(true);
+    let options = pool.connect_options().as_ref().clone();
+    let read_only = sqlx::postgres::PgPoolOptions::new()
+        .connect_with(options.options([("default_transaction_read_only", "on")]))
+        .await
+        .expect("read-only pool");
+    let impaired = app(&read_only, detach.clone());
+    let page = answer(&impaired, request(&Method::GET, LEAVE, &jar, "")).await;
+    assert_eq!(page.status, 200, "the session and business remain readable");
+    let press = answer(
+        &impaired,
+        request(&Method::POST, LEAVE, &jar, "&reason=fee"),
+    )
+    .await;
+    read_only.close().await;
+    let mut db = pool.acquire().await.expect("db");
+    assert_eq!((press.status, press.no_store), (500, true));
+    assert!(press.location.is_none());
+    assert!(press.set_cookies.is_empty());
+    assert!(!reason_asked(&mut db, who.business).await.expect("read"));
+    assert!(has_card(&mut db, who.business).await);
+    assert!(
+        seen.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_empty()
+    );
+    let app = app(&pool, detach);
+    let retried = answer(&app, request(&Method::POST, LEAVE, &jar, "&reason=fee")).await;
+    assert_eq!(retried.status, 303);
+    assert_eq!(
+        retried.location.as_deref(),
+        Some("/b/step-up?return=%2Fb%2Fleave")
+    );
+}

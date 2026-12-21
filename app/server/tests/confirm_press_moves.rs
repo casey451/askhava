@@ -268,7 +268,7 @@ impl Counted {
         let (method, body) = match card {
             Some(card) => (
                 Method::POST,
-                format!("&press={}&payment_method={card}", Uuid::new_v4()),
+                with_terms(format!("&press={}&payment_method={card}", Uuid::new_v4())),
             ),
             None => (Method::GET, String::new()),
         };
@@ -888,3 +888,7 @@ async fn td_job_19_a_zero_press_moves_first_and_a_cancelled_job_ends_the_pick(po
     assert!(win_unused(&pool, gone_free.business).await);
     assert_eq!(c.confirms(), 0);
 }
+
+#[path = "support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;

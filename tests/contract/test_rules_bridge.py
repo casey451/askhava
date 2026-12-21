@@ -94,6 +94,25 @@ def fixture_bridge():
     assert b.close() == 0
 
 
+@pytest.mark.parametrize("ending", ["", "\n"])
+def test_blank_lines_get_one_error_each_and_keep_following_ids(ending: str) -> None:
+    """D-481, L-0022: blank records count as input. EOF adds no response."""
+    args = {"from": "open", "to": "quotes_ready"}
+    first = json.dumps({"id": 31, "call": "transition", "args": args})
+    last = json.dumps({"id": 32, "call": "transition", "args": args})
+    lines = [first, "", " \t ", last]
+    out = subprocess.run(
+        [binary()], input="\n".join(lines) + ending, capture_output=True, text=True, check=True, timeout=10
+    )
+    answers = [json.loads(line) for line in out.stdout.splitlines()]
+    assert answers == [
+        {"ok": {"id": 31, "result": {"allowed": True}}},
+        {"error": {"id": None, "code": "bad_json"}},
+        {"error": {"id": None, "code": "bad_json"}},
+        {"ok": {"id": 32, "result": {"allowed": True}}},
+    ]
+
+
 def test_schema_names_args_and_result_for_every_call() -> None:
     calls = SCHEMA["$defs"]["calls"]
     assert sorted(SCHEMA["$defs"]["request"]["properties"]["call"]["enum"]) == sorted(calls)
@@ -145,8 +164,22 @@ def test_status_moves_and_cards_through_the_bridge(bridge: Checked) -> None:
 
 
 def test_envelope_errors_fit_the_schema() -> None:
-    lines = ["not json", '{"id": 1, "call": "fee"}', '{"id": 2, "call": "none", "args": {}}']
+    lines = [
+        "not json",
+        '{"id": 1, "call": "fee"}',
+        '{"id": 2, "call": "none", "args": {}}',
+        '{"id": 3, "name": "fee", "args": {}}',
+        '{"id": 4, "call": 42, "args": {}}',
+        '{"id": 5, "call": null, "args": {}}',
+    ]
     out = subprocess.run([binary()], input="\n".join(lines) + "\n", capture_output=True, text=True, check=True)
     answers = [json.loads(line) for line in out.stdout.splitlines()]
-    assert [a["error"]["code"] for a in answers] == ["bad_json", "bad_request", "unknown_call"]
+    assert [(a["error"]["id"], a["error"]["code"]) for a in answers] == [
+        (None, "bad_json"),
+        (1, "bad_request"),
+        (2, "unknown_call"),
+        (3, "bad_request"),
+        (4, "bad_request"),
+        (5, "bad_request"),
+    ]
     assert all(problems(a, SCHEMA["$defs"]["error"]) == [] for a in answers)

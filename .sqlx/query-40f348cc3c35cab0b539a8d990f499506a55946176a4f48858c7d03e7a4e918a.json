@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH batch AS (SELECT m.contact FROM (\n             SELECT c.contact_id AS contact, c.received_at AS at FROM messaging.inbox_contact c\n             UNION ALL\n             SELECT o.recipient_id, coalesce(o.sent_at, o.created_at) FROM messaging.outbox o\n           ) AS m\n           GROUP BY m.contact\n           HAVING max(m.at) < now() - interval '1827 days'\n           ORDER BY (row_number() OVER (ORDER BY m.contact) - 1\n                     + floor(extract(epoch FROM now()) / 86400) * $1::bigint) % count(*) OVER ()\n           LIMIT $1)\n           SELECT contact AS \"contact!\" FROM batch ORDER BY contact",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "contact!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "40f348cc3c35cab0b539a8d990f499506a55946176a4f48858c7d03e7a4e918a"
+}

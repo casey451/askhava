@@ -54,7 +54,7 @@ async fn unstick(pool: &PgPool) {
 /// Runs the oldest open health check run at the clock's time in `environment`.
 async fn run_next(pool: &PgPool, clock: &ManualClock, environment: Environment) {
     let (id, payload): (i64, Value) = sqlx::query_as(
-        "SELECT id, payload FROM core.task WHERE kind = $1 AND done_at IS NULL ORDER BY run_at LIMIT 1",
+        "SELECT id, payload FROM core.task WHERE kind = $1 AND done_at IS NULL AND dead_at IS NULL ORDER BY run_at LIMIT 1",
     )
     .bind(CHECK_KIND)
     .fetch_one(pool)
@@ -161,7 +161,12 @@ async fn td_ops_44_a_second_start_up_in_the_slot_queues_no_second_run(pool: PgPo
     assert_eq!(keys(&pool).await, [format!("{CHECK_KIND}.{slot}")]);
     let mut registry = Registry::new();
     let limits = HealthLimits::default();
-    health_watch::register(&mut registry, Environment::Test, limits, clock.clone());
+    health_watch::register(
+        &mut registry,
+        Environment::Test,
+        limits,
+        check_stream(clock.clone()),
+    );
     let owner = WorkerId::new(&pool).await.expect("owner");
     let tasks = claim(&pool, owner, clock.now(), Lease::WORKER.length, 10)
         .await
@@ -236,4 +241,221 @@ async fn td_ops_08_a_health_check_passing_at_10_minutes_never_pushes(pool: PgPoo
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_ops_08_a_health_check_still_failing_at_15_minutes_pushes(pool: PgPool) {
     assert_eq!(health_pushes_at_15(&pool, true).await, 1);
+}
+
+/// L-0065: an overdue check survives a restart. Whether startup precedes
+/// the delayed run or follows it, only its real successor can check again.
+async fn delayed_restart(pool: &PgPool, seed_first: bool) {
+    let clock = clock();
+    let slot = health_watch::slot_of(clock.now());
+    seed(pool, &clock).await;
+    run_next(pool, &clock, Environment::Test).await;
+    clock.advance(FIVE * 2);
+    plant_stuck(pool, clock.now()).await;
+    if seed_first {
+        seed(pool, &clock).await;
+        assert_eq!(keys(pool).await.len(), 2, "reuse the overdue task");
+    }
+    run_next(pool, &clock, Environment::Test).await;
+    if !seed_first {
+        seed(pool, &clock).await;
+    }
+    assert_eq!(
+        keys(pool).await,
+        [slot, slot + 1, slot + 4].map(|s| format!("{CHECK_KIND}.{s}"))
+    );
+    assert!(open_alerts(pool, clock.now()).await.is_empty());
+    run_next(pool, &clock, Environment::Test).await;
+    assert_eq!(open_alerts(pool, clock.now()).await, ["high"]);
+    unstick(pool).await;
+    run_next(pool, &clock, Environment::Test).await;
+    assert!(open_alerts(pool, clock.now()).await.is_empty());
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn restart_before_overdue_check_preserves_the_chain(pool: PgPool) {
+    delayed_restart(&pool, true).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn restart_after_overdue_check_preserves_the_chain(pool: PgPool) {
+    delayed_restart(&pool, false).await;
+}
+
+/// L-0065: the dead task keeps its dedupe key and the last failed observation.
+/// Concurrent starts in the dead slot and the next agree on a single replacement.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn restarting_a_dead_check_keeps_its_predecessor(pool: PgPool) {
+    let clock = clock();
+    seed(&pool, &clock).await;
+    plant_stuck(&pool, clock.now()).await;
+    run_next(&pool, &clock, Environment::Test).await;
+    let exhaust = "UPDATE core.task SET dead_at = now(), attempts = max_attempts
+                   WHERE kind = $1 AND done_at IS NULL AND dead_at IS NULL RETURNING id";
+    let original: i64 = sqlx::query_scalar(exhaust)
+        .bind(CHECK_KIND)
+        .fetch_one(&pool)
+        .await
+        .expect("exhaust check");
+    let mut first = pool.acquire().await.expect("connection");
+    let mut second = pool.acquire().await.expect("connection");
+    let (a, b) = tokio::join!(
+        schedule(&mut first, clock.now()),
+        schedule(&mut second, clock.now() + FIVE)
+    );
+    a.expect("first restart");
+    b.expect("second restart");
+    drop(first);
+    drop(second);
+    assert_eq!(keys(&pool).await.len(), 3);
+    clock.advance(FIVE);
+    sqlx::query(exhaust)
+        .bind(CHECK_KIND)
+        .execute(&pool)
+        .await
+        .expect("exhaust replacement");
+    seed(&pool, &clock).await;
+    let next: Value = sqlx::query_scalar(
+        "SELECT payload FROM core.task WHERE kind = $1 AND done_at IS NULL AND dead_at IS NULL",
+    )
+    .bind(CHECK_KIND)
+    .fetch_one(&pool)
+    .await
+    .expect("replacement");
+    assert_eq!(next["recover"], original);
+    clock.advance(FIVE);
+    run_next(&pool, &clock, Environment::Test).await;
+    assert_eq!(open_alerts(&pool, clock.now()).await, ["high"]);
+}
+
+/// A separate object store per test. A normal pass creates no objects.
+fn check_stream(
+    clock: Arc<ManualClock>,
+) -> Arc<offdb_stream::OffDbStream<askhava_adapters::api::LocalStorage>> {
+    let root = std::env::temp_dir().join(format!("health-{}", sqlx::types::Uuid::new_v4()));
+    let base = format!("file://{}", root.display());
+    Arc::new(offdb_stream::OffDbStream {
+        storage: askhava_adapters::api::LocalStorage::new(&base).expect("store"),
+        id_secret: secrecy::SecretString::from("health-test-secret".to_owned()),
+        clock,
+        purge_root: Some(root),
+    })
+}
+
+/// A fresh registry for each attempt prevents process memory from carrying a result.
+async fn observed_attempt(
+    pool: &PgPool,
+    stream: &Arc<offdb_stream::OffDbStream<askhava_adapters::api::LocalStorage>>,
+    stuck: bool,
+) -> Outcome {
+    let mut registry = Registry::new();
+    health_watch::register(
+        &mut registry,
+        Environment::Test,
+        HealthLimits::default(),
+        Arc::clone(stream),
+    );
+    let owner = WorkerId::new(pool).await.expect("owner");
+    let now = stream.clock.now();
+    let task = claim(pool, owner, now, Lease::WORKER.length, 50)
+        .await
+        .expect("claim")
+        .into_iter()
+        .find(|t| t.kind == CHECK_KIND)
+        .expect("health check");
+    if stuck {
+        plant_stuck(pool, now).await;
+    }
+    registry
+        .run(pool, stream.clock.as_ref(), owner, task, Lease::WORKER)
+        .await
+        .expect("run")
+}
+
+/// L-0064: reject only the alert transaction for the second failure. When the
+/// database and the stuck queue recover, keep that observation for one incident.
+async fn recover_observation(pool: &PgPool, exhaust: bool) {
+    let clock = Arc::new(clock());
+    let stream = check_stream(clock.clone());
+    seed(pool, &clock).await;
+    plant_stuck(pool, clock.now()).await;
+    run_next(pool, &clock, Environment::Test).await;
+    unstick(pool).await;
+    if exhaust {
+        sqlx::query("UPDATE core.task SET max_attempts = 1 WHERE kind = $1 AND done_at IS NULL")
+            .bind(CHECK_KIND)
+            .execute(pool)
+            .await
+            .expect("one claim");
+    }
+    sqlx::query(
+        "ALTER TABLE ops.alert ADD CONSTRAINT no_health CHECK (kind <> 'ops.health_check_failed')",
+    )
+    .execute(pool)
+    .await
+    .expect("fail persistence");
+    let outcome = observed_attempt(pool, &stream, true).await;
+    assert!(matches!(
+        (exhaust, outcome),
+        (true, Outcome::Dead) | (false, Outcome::Retry(_))
+    ));
+    assert!(open_alerts(pool, clock.now()).await.is_empty());
+    unstick(pool).await;
+    sqlx::query("ALTER TABLE ops.alert DROP CONSTRAINT no_health")
+        .execute(pool)
+        .await
+        .expect("restore writes");
+    clock.advance(FIVE);
+    seed(pool, &clock).await;
+    assert_eq!(observed_attempt(pool, &stream, false).await, Outcome::Done);
+    assert_eq!(open_alerts(pool, clock.now()).await, ["high"]);
+    clock.advance(FIVE);
+    assert_eq!(observed_attempt(pool, &stream, false).await, Outcome::Done);
+    assert!(open_alerts(pool, clock.now()).await.is_empty());
+    let total: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.alert WHERE kind = $1")
+        .bind(HEALTH_ALERT)
+        .fetch_one(pool)
+        .await
+        .expect("count");
+    assert_eq!(total, 1);
+    std::fs::remove_dir_all(stream.purge_root.as_ref().expect("test directory")).expect("cleanup");
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_retried_check_preserves_the_second_failed_observation(pool: PgPool) {
+    recover_observation(&pool, false).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_reseeded_check_recovers_the_dead_tasks_observation(pool: PgPool) {
+    recover_observation(&pool, true).await;
+}
+
+/// A crash between successor commit and finish leaves an older task retryable.
+/// Replaying it after a healthy successor must not reopen the incident.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_committed_observation_cannot_reopen_a_cleared_incident(pool: PgPool) {
+    let clock = Arc::new(clock());
+    let stream = check_stream(clock.clone());
+    seed(&pool, &clock).await;
+    plant_stuck(&pool, clock.now()).await;
+    run_next(&pool, &clock, Environment::Test).await;
+    unstick(&pool).await;
+    let old_key = format!("{CHECK_KIND}.{}", health_watch::slot_of(clock.now()));
+    assert_eq!(observed_attempt(&pool, &stream, true).await, Outcome::Done);
+    assert_eq!(open_alerts(&pool, clock.now()).await, ["high"]);
+    unstick(&pool).await;
+    clock.advance(FIVE);
+    assert_eq!(observed_attempt(&pool, &stream, false).await, Outcome::Done);
+    assert!(open_alerts(&pool, clock.now()).await.is_empty());
+    let before = keys(&pool).await;
+    sqlx::query("UPDATE core.task SET done_at = NULL WHERE dedupe_key = $1")
+        .bind(old_key)
+        .execute(&pool)
+        .await
+        .expect("simulate lost finish");
+    assert_eq!(observed_attempt(&pool, &stream, false).await, Outcome::Done);
+    assert_eq!(keys(&pool).await, before);
+    assert!(open_alerts(&pool, clock.now()).await.is_empty());
+    std::fs::remove_dir_all(stream.purge_root.as_ref().expect("test directory")).expect("cleanup");
 }

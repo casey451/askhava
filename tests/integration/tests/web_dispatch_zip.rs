@@ -351,7 +351,16 @@ async fn no_zip_is_asked_again_once_on_the_page_then_waits(mut db: Db) {
 /// Disabled trade receives the not-covered line, not a queue entry.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn a_trade_not_open_gets_the_not_covered_line_on_the_page(mut db: Db) {
-    setup(&mut db, &PLUMBERS).await;
+    disabled_handyman(&mut db).await;
+    let (x, _) = open(&mut db, 4, "my front door is sticking badly", 0).await;
+    let base = outbox(&mut db).await;
+    assert_eq!(send(&mut db, x, "86403", 4).await, [NOT_COVERED_TEMPLATE]);
+    assert_eq!(outbox(&mut db).await, base);
+}
+
+/// A disabled first trade closes the request after storing its ZIP.
+async fn disabled_handyman(db: &mut PgConnection) {
+    setup(db, &PLUMBERS).await;
     sqlx::query("RESET ROLE")
         .execute(&mut *db)
         .await
@@ -360,12 +369,68 @@ async fn a_trade_not_open_gets_the_not_covered_line_on_the_page(mut db: Db) {
         .execute(&mut *db)
         .await
         .expect("disable");
-    set_app_role(&mut db).await.expect("app");
-    let (x, _) = open(&mut db, 4, "my front door is sticking badly", 0).await;
+    set_app_role(db).await.expect("app");
+}
+
+/// INT-043, INT-049, L-1778: the code check starts at minute 7 but finishes after the
+/// previous request stores a ZIP and closes at minute 8. Neither timestamp proves ownership.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_late_zip_from_the_previous_request_does_not_advance_the_new_one(mut db: Db) {
+    disabled_handyman(&mut db).await;
+    let (old, _) = open(&mut db, 17, "my front door is sticking badly", 0).await;
+    let session = second_browser(&mut db, 18, 17).await;
+    let started = at(7);
+    assert_eq!(send(&mut db, old, "86403", 8).await, [NOT_COVERED_TEMPLATE]);
+    assert!(closed(&mut db, old).await);
+    let empty = SecretString::from(String::new());
+    let (checked, shown) = replay_18(&mut db, &empty, started).await.expect("verify");
+    let Checked::Verified(request, _) = checked else {
+        panic!("not verified")
+    };
+    assert_ne!(request, old.request);
+    assert_eq!(templates(&shown), [WEB_DESCRIBE_AGAIN_TEMPLATE]);
+    let new = Open {
+        request,
+        session,
+        contact: old.contact,
+    };
     let base = outbox(&mut db).await;
-    assert_eq!(send(&mut db, x, "86403", 4).await, [NOT_COVERED_TEMPLATE]);
+    assert_eq!(send(&mut db, new, SINK, 9).await, [ZIP_QUESTION_TEMPLATE]);
+    assert_eq!(markers(&mut db, request, "trade_reading").await, 1);
+    assert_eq!(
+        send(&mut db, new, "not sure", 10).await,
+        [ZIP_AGAIN_TEMPLATE]
+    );
+    assert_eq!(
+        send(&mut db, new, "86404", 11).await,
+        [COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE]
+    );
+    let linked = "SELECT count(*) FROM intake.intake_answer a
+                  JOIN intake.property p ON p.id = a.choice::uuid
+                  WHERE a.conversation_id = $1 AND a.question_id = 'zip_property'
+                    AND p.zip = '86404' AND p.town = 'lake_havasu_city'";
+    assert_eq!(count(&mut db, linked, request).await, 1);
     assert_eq!(outbox(&mut db).await, base);
 }
+
+/// INT-049: a request already at the trade question before the property link existed
+/// must not restart the ZIP step when the homeowner replies.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_preexisting_trade_question_resumes_without_a_property_link(mut db: Db) {
+    setup(&mut db, &PLUMBERS).await;
+    let (x, _) = open(&mut db, 5, "it is broken", 0).await;
+    assert_eq!(send(&mut db, x, "86403", 4).await, [TRADE_ASK_TEMPLATE]);
+    let removed = sqlx::query(
+        "DELETE FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = 'zip_property'",
+    )
+    .bind(x.request)
+    .execute(&mut *db)
+    .await
+    .expect("legacy fixture");
+    assert_eq!(removed.rows_affected(), 1);
+    assert_eq!(send(&mut db, x, "plumbing", 5).await, [WHICH_FITS_TEMPLATE]);
+}
+
 /// Missing trade gets the question, a trade-only answer gets the job-type question (INT-040), then a
 /// count without retaining vague words.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]

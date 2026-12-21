@@ -3,7 +3,7 @@
 //!
 //! A status moves only by [`crate::status::next`] and only if still in the status it was read in
 //! (JOB-004). Audit rows hold IDs, status codes and field names only, never a value (PRIV-028).
-//! The after-hours tick is stored as given; T150 adds the BIZ-007 conditions on it (D-491).
+//! Turning on after-hours requires current emergency cover under the business lock (BIZ-007).
 //! T182 added the self-pause and self-resume and the business's own quiet times (BIZ-010, D-085,
 //! D-968, D-969).
 //! T105 reports coverage to `ops` (OPS-006, D-493): a status move into or out of active, and a
@@ -435,7 +435,8 @@ pub async fn own_hours(
 ///
 /// # Errors
 ///
-/// [`BusinessesError::UnknownBusiness`], `Database` or `Audit`.
+/// [`BusinessesError::Refused`] when turning on after-hours without current cover,
+/// `UnknownBusiness`, `Database` or `Audit`.
 pub async fn set_ticks(
     conn: &mut PgConnection,
     id: Uuid,
@@ -443,14 +444,28 @@ pub async fn set_ticks(
     actor: Actor,
 ) -> Result<(), BusinessesError> {
     let mut tx = db(conn.begin().await)?;
+    models::lock_business(&mut tx, id).await?;
     let mut b = models::read(&mut tx, id).await?;
+    let now = Timestamp::now();
+    let enabling = ticks.after_hours && !b.after_hours;
+    if enabling
+        && !crate::emergency_switch::covered(
+            &mut tx,
+            id,
+            (now, crate::emergency_switch::EMERGENCY_YES_LIFE),
+        )
+        .await
+        .map_err(|_| BusinessesError::Database)?
+    {
+        return Err(BusinessesError::Refused);
+    }
     let changed = [
         ("overflow_on", b.overflow_on != ticks.overflow_on),
         ("speaks_spanish", b.speaks_spanish != ticks.speaks_spanish),
         ("insured", b.insurance != ticks.insurance),
         ("after_hours", b.after_hours != ticks.after_hours),
     ];
-    let ticked_on = (ticks.overflow_on && !b.overflow_on) || (ticks.after_hours && !b.after_hours);
+    let ticked_on = (ticks.overflow_on && !b.overflow_on) || enabling;
     (b.overflow_on, b.speaks_spanish) = (ticks.overflow_on, ticks.speaks_spanish);
     (b.insurance, b.after_hours) = (ticks.insurance, ticks.after_hours);
     models::update_ticks(&mut tx, &b).await?;
@@ -465,7 +480,7 @@ pub async fn set_ticks(
         .await?;
     }
     if ticked_on && b.status.receives_cards() {
-        queue_eligible(&mut tx, id, Timestamp::now()).await?;
+        queue_eligible(&mut tx, id, now).await?;
     }
     db(tx.commit().await)
 }
@@ -543,9 +558,9 @@ pub async fn set_job_types(
     db(tx.commit().await)
 }
 
-/// How many active businesses with the after-hours tick serve `town` and ticked a job type in the
-/// trade (catalog category) `category`, for the INT-033 count (BIZ-007, D-491). A paused business
-/// is not active, so it never counts. T150 narrows this with the per-person switch.
+/// INT-033, BIZ-007: current active, unsuspended after-hours businesses in this town and
+/// category with a covering member and a current Yes. For an explicit evaluation time and
+/// test lifetime use [`crate::api::covered_night_count`].
 ///
 /// # Errors
 ///
@@ -555,6 +570,5 @@ pub async fn night_count(
     category: &str,
     town: &str,
 ) -> Result<u32, BusinessesError> {
-    let n = models::night_count(conn, category, town).await?;
-    u32::try_from(n).map_err(|_| BusinessesError::Database)
+    models::night_count(conn, category, town).await
 }

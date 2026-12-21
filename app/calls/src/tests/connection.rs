@@ -106,11 +106,21 @@ fn td_call_04_unanswered_calls_log_nobody() {
         let call = finished(Caller::Business, &callback(status, "0", None)).unwrap();
         assert_eq!(call.answered, AnsweredBy::Nobody, "{status}");
         assert!(!talked(call.answered));
+        let mut params = callback(status, "0", None);
+        params.retain(|(k, _)| k != "CallDuration");
+        let call = finished(Caller::Business, &params).unwrap();
+        assert_eq!(call.length(), SignedDuration::ZERO, "{status}");
     }
-    let mut params = callback("no-answer", "0", None);
-    params.retain(|(k, _)| k != "CallDuration");
+}
+
+/// L-2366, CALL-008: only an explicit zero is a zero-length completed call.
+#[test]
+fn completed_call_requires_a_reported_duration() {
+    let mut params = callback("completed", "0", Some("human"));
     let call = finished(Caller::Business, &params).unwrap();
     assert_eq!(call.length(), SignedDuration::ZERO);
+    params.retain(|(k, _)| k != "CallDuration");
+    assert!(finished(Caller::Business, &params).is_none());
 }
 
 /// TD-CALL-04, TD-FEE-13 (CALL-007, D-141, D-1690): a connected call with no machine-detection

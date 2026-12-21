@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Environment, ManualClock};
+use askhava_core::api::{Clock, Environment, ManualClock};
 use askhava_intake::api::rules::Settings as IntakeSettings;
 use askhava_intake::api::{REQUESTS_ALL, REQUESTS_PER_PHONE};
 use askhava_integration::log_capture;
@@ -237,4 +237,38 @@ async fn int_002_a_failing_counter_never_changes_the_emergency(pool: PgPool) {
         !logged.contains("5550142") && !logged.contains("gas"),
         "{logged}"
     );
+}
+
+/// Business time is two hours ahead of the admission clock (D-5836).
+struct AdvancedClock;
+
+impl Clock for AdvancedClock {
+    fn now(&self) -> Timestamp {
+        at() + jiff::SignedDuration::from_hours(2)
+    }
+
+    fn real_now(&self) -> Timestamp {
+        at()
+    }
+}
+
+/// L-0146: both kinds of first text hit the same real hour even when the
+/// business clock has advanced. The safety reply still goes out.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn emergency_and_ordinary_requests_share_the_real_hour(pool: PgPool) {
+    let mut h = hooks(&pool);
+    Arc::get_mut(&mut h).expect("new hooks").clock = Arc::new(AdvancedClock);
+    let ordinary = text(&h, 1, HOME, "My kitchen faucet drips").await;
+    assert_eq!(ordinary, StatusCode::OK);
+    assert_eq!(text(&h, 2, &fake_phone(1), GAS).await, StatusCode::OK);
+    assert_eq!(count(&pool, REQUESTS).await, 2);
+    assert_eq!(count(&pool, SAFETY).await, 1);
+    let rows: Vec<(i64, i32)> = sqlx::query_as(
+        "SELECT extract(epoch FROM window_start)::bigint, hits FROM core.rate_limit WHERE bucket = $1",
+    )
+    .bind(format!("{}:all", REQUESTS_ALL.scope))
+    .fetch_all(&pool)
+    .await
+    .expect("hourly counts");
+    assert_eq!(rows, [(at().as_second(), 2)]);
 }

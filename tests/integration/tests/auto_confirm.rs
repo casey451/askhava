@@ -224,7 +224,8 @@ async fn save(db: &mut PgConnection, business: Uuid, card: &str, when: Timestamp
         .expect("saved");
 }
 
-async fn world(pool: PgPool) -> World {
+/// Keep the quote open so consent changes can complete before the page pick.
+async fn before_pick(pool: &PgPool) -> (Acting, BusinessPrincipal, Uuid) {
     let mut db = pool.acquire().await.expect("db");
     let (who, principal) = signed_in(&mut db).await;
     sqlx::query("INSERT INTO payments.customer (business_id, stripe_customer_id) VALUES ($1, $2)")
@@ -236,13 +237,12 @@ async fn world(pool: PgPool) -> World {
     save(&mut db, who.business, CARD, at(2)).await;
     let job = Uuid::from_u128(0x2090_000b);
     seed_job(&mut db, (job, who.business)).await;
-    let mut tx = sqlx::Connection::begin(&mut *db).await.expect("tx");
-    let picked = page_pick(&mut tx, (job, false), 1, Actor::System, at(PICKED)).await;
-    let Ok(PagePick::Picked(pick)) = picked else {
-        panic!("a page pick");
-    };
-    tx.commit().await.expect("commit");
-    drop(db);
+    (who, principal, job)
+}
+
+async fn world(pool: PgPool) -> World {
+    let (who, principal, job) = before_pick(&pool).await;
+    let pick = pick_quote(&pool, job).await;
     World {
         pool,
         who,
@@ -751,4 +751,68 @@ async fn td_fee_31_a_card_change_during_the_charge_charges_nothing(pool: PgPool)
         "calls: {calls:?}"
     );
     assert_eq!(w.void_notices().await, 1, "the business is told");
+}
+
+async fn pick_quote(pool: &PgPool, job: Uuid) -> Uuid {
+    let mut tx = pool.begin().await.expect("tx");
+    let picked = page_pick(&mut tx, (job, false), 1, Actor::System, at(PICKED)).await;
+    let Ok(PagePick::Picked(pick)) = picked else {
+        panic!("a page pick");
+    };
+    tx.commit().await.expect("commit");
+    pick
+}
+
+/// L-2916: the untick waits behind an uncommitted replacement. Before the fix
+/// it waited on the old tick, then missed the newly committed row entirely.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_fee_30_withdrawing_during_replacement_leaves_no_authorization(pool: PgPool) {
+    let (who, principal, job) = before_pick(&pool).await;
+    file_answer(&pool, true, at(4)).await;
+    let quote = (job, who.business);
+    let replacement = AutoConfirmTick {
+        member: who.member,
+        fee_cents: FEE,
+        authorization_version: AUTO_CONFIRM_VERSION,
+        payment_method: CARD.to_owned(),
+    };
+    let mut db = pool.acquire().await.expect("untick");
+    tick_auto_confirm(&mut db, quote, &replacement, at(10))
+        .await
+        .expect("first tick");
+    let mut tx = pool.begin().await.expect("replacement");
+    tick_auto_confirm(&mut tx, quote, &replacement, at(20))
+        .await
+        .expect("replace");
+    let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("untick session");
+    let release = async {
+        let waiting = "SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))";
+        while !sqlx::query_scalar::<_, bool>(waiting)
+            .bind(pid)
+            .fetch_one(&mut *tx)
+            .await
+            .expect("waiting on replacement")
+        {
+            tokio::task::yield_now().await;
+        }
+        tx.commit().await.expect("commit replacement");
+    };
+    let off = set_auto_confirm(&mut db, &principal, (job, FEE, false), at(30));
+    let ((), ended) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(release, off)
+    })
+    .await
+    .expect("untick waited for replacement");
+    assert_eq!(ended, Ok(()));
+    assert_eq!(auto_confirm_of(&mut db, quote, None).await, Ok(None));
+    drop(db);
+    let pick = pick_quote(&pool, job).await;
+    let stripe = FakeStripe::new(succeeded);
+    let proof = (pick, PickProof::PageCode, false);
+    let done = auto_confirm(&pool, &stripe, &secret(), proof, at(60)).await;
+    assert_eq!(done, Ok(AutoConfirmed::Skipped(Skip::NotTicked)));
+    assert!(stripe.calls().is_empty());
 }

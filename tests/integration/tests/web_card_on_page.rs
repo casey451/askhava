@@ -845,3 +845,20 @@ async fn page_stale_timer_cannot_approve_edit(pool: PgPool) {
         .expect("current timer");
     assert_eq!(approvals(&mut db, p).await, 1);
 }
+
+/// INT-041, L-1921: a rendered page card cannot auto-send after the request closes.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_timer_retires_after_request_close(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    setup(&mut db, &[DOOR, DOOR]).await;
+    let p = open(&mut db).await;
+    let original = shown(&mut db, p).await;
+    let timer = page_timer_task(&mut db, p).await;
+    let closed = askhava_intake::api::close_from_page(&mut db, p.job, at(12)).await;
+    assert_eq!(closed, Ok(true));
+    run_page_card_timer_at(pool, timer, at(41))
+        .await
+        .expect("timer");
+    assert_eq!(approvals(&mut db, p).await, 0);
+    assert_eq!(timers(&mut db, p).await, original);
+}

@@ -46,7 +46,7 @@ window.Stripe = (key) => {
   window.stripeCalls.push("init " + key);
   return {
     elements: () => ({ create: () => ({ mount: (at) => window.stripeCalls.push("mount " + at) }) }),
-    createPaymentMethod: async () => { window.stripeCalls.push("card"); return { paymentMethod: { id: "pm_fake_card" } }; },
+    createPaymentMethod: async () => { window.stripeCalls.push("card"); await window.cardHeld; return { paymentMethod: { id: "pm_fake_card" } }; },
     handleNextAction: async ({ clientSecret }) => { window.stripeCalls.push("3ds " + clientSecret); await window.bankHeld; return {}; },
   };
 };`;
@@ -59,9 +59,17 @@ function compiledScript(): string {
 type Reply = object | { status: number; body: string };
 
 /** Serves the stand-in page, fake Stripe.js and the script; answers presses from `replies`. */
-async function standIn(page: Page, replies: Reply[], paid = true): Promise<string[]> {
+async function standIn(
+  page: Page, replies: Reply[], paid = true, setup: "ready" | "missing" | "mount-failed" = "ready",
+): Promise<string[]> {
   const posted: string[] = [];
-  await page.route("https://js.stripe.com/v3/", (route) => route.fulfill({ contentType: "text/javascript", body: FAKE_STRIPE }));
+  await page.route("https://js.stripe.com/v3/", (route) => {
+    if (setup === "missing") return route.abort();
+    const broken = `window.Stripe = () => ({ elements: () => ({
+      create: () => ({ mount: () => { throw new Error("fake mount failure"); } })
+    }) });`;
+    return route.fulfill({ contentType: "text/javascript", body: setup === "ready" ? FAKE_STRIPE : broken });
+  });
   await page.route("**/static/portals/confirm_pay.js", (route) => route.fulfill({ contentType: "text/javascript", body: compiledScript() }));
   await page.route(`**${CONFIRM}`, async (route: Route) => {
     if (route.request().method() === "GET") return route.fulfill({ contentType: "text/html", body: confirmPage(paid) });
@@ -71,7 +79,7 @@ async function standIn(page: Page, replies: Reply[], paid = true): Promise<strin
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(next) });
   });
   await page.goto(CONFIRM);
-  await expect.poll(() => stripeCalls(page)).toContain("mount #card-element");
+  if (setup === "ready") await expect.poll(() => stripeCalls(page)).toContain("mount #card-element");
   return posted;
 }
 
@@ -98,6 +106,38 @@ function seedQuotePage(): string {
   return `/q/${token}`;
 }
 
+test("L-0572: overlapping submits share a card attempt until a deliberate retry", async ({ page }) => {
+  const posted = await standIn(page, [
+    { state: "declined", message: "Your card was declined.", next_press: "press-2" },
+    { state: "waiting", message: "Payment sent.", next_press: null },
+  ]);
+  await page.evaluate(() => {
+    const held = window as unknown as { cardHeld: Promise<void>; releaseCard: () => void };
+    held.cardHeld = new Promise((release) => { held.releaseCard = release; });
+  });
+  const button = page.locator("#confirm-button");
+  await button.focus();
+  await button.press("Enter");
+  await expect(page.getByRole("status")).toContainText("Sending your confirmation");
+  await expect(button).toBeEnabled();
+  await expect(button).toBeFocused();
+  await page.locator("#save-card").check();
+  await button.click();
+  expect((await stripeCalls(page)).filter((call) => call === "card")).toHaveLength(1);
+  expect(posted).toHaveLength(0);
+  await page.evaluate(() => { (window as unknown as { releaseCard: () => void }).releaseCard(); });
+  await expect(page.getByRole("alert")).toHaveText("Your card was declined.");
+  await expect(page.getByRole("status")).toHaveText("");
+  expect(posted).toHaveLength(1);
+  expect(posted[0]).toContain("press=press-1");
+  expect(posted[0]).not.toContain("save_card");
+  await button.click();
+  await expect(page.getByRole("status")).toHaveText("Payment sent.");
+  expect(posted).toHaveLength(2);
+  expect(posted[1]).toContain("press=press-2");
+  expect(posted[1]).toContain("save_card=yes");
+});
+
 test("TD-FEE-25 FEE-016: a decline shows at once and the next press uses the next attempt's press ID", async ({ page }) => {
   const posted = await standIn(page, [
     { state: "declined", message: "Your card was declined. Nothing was charged. Try again or use another card.", next_press: "press-2" },
@@ -116,7 +156,7 @@ test("TD-FEE-25 FEE-016: a decline shows at once and the next press uses the nex
 });
 
 test("TD-FEE-25 FEE-014: a bank approval runs Stripe's 3-D Secure step in the page", async ({ page }) => {
-  await standIn(page, [
+  const posted = await standIn(page, [
     { state: "approve", message: "Your bank wants to check this payment. Follow the steps in the window it opens.", next_press: null, client_secret: "pi_fake_secret_fake" },
   ]);
   // D-3100, D-3813: the fake bank step and the server's state answer are held until the lines
@@ -139,9 +179,18 @@ test("TD-FEE-25 FEE-014: a bank approval runs Stripe's 3-D Secure step in the pa
   await page.getByRole("button", { name: "Confirm and pay $75" }).click();
   await expect(page.locator("#confirm-status")).toHaveText(/Your bank wants to check/);
   await expect.poll(() => stripeCalls(page)).toContain("3ds pi_fake_secret_fake");
+  const button = page.locator("#confirm-button");
+  await button.click();
+  await expect(page.locator("#confirm-status")).toHaveText(/Your bank wants to check/);
   await page.evaluate(() => { (window as unknown as { releaseBank: () => void }).releaseBank(); });
   await expect(page.locator("#confirm-status")).toHaveText(/^Checking with your bank/);
   await expect.poll(() => stateAsks).toEqual(["GET"]);
+  await button.click();
+  await expect(page.locator("#confirm-status")).toHaveText(/^Checking with your bank/);
+  expect((await stripeCalls(page)).filter((call) => call === "card" || call.startsWith("3ds "))).toEqual([
+    "card", "3ds pi_fake_secret_fake",
+  ]);
+  expect(posted).toHaveLength(1);
   releaseState();
   await expect(page.locator("#confirm-status")).toHaveText(/as soon as Stripe confirms it/);
   await expect(page.locator("#confirm-error")).toHaveText("");
@@ -184,4 +233,81 @@ test("TD-SEC-04: a served page other than Confirm (the homeowner's quote page) l
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(loads.filter((url) => url.includes("stripe.com"))).toEqual([]);
   expect(await page.locator("script[src*='stripe']").count()).toBe(0);
+});
+
+for (const setup of ["missing", "mount-failed"] as const) {
+  test(`FEE-014 L-0573: paid Confirm stays on the form with Stripe ${setup}`, async ({ page }) => {
+    const posted = await standIn(page, [], true, setup);
+    await page.locator("#confirm-button").click();
+    await expect(page.getByRole("alert")).toContainText("Reload this page to try again");
+    await expect(page.locator("#confirm-button")).toBeEnabled();
+    await expect(page.locator('input[name="press"]')).toHaveValue("press-1");
+    expect(posted).toEqual([]);
+  });
+
+  test(`FEE-045 L-0573: $0 Confirm requires a working card form only to save with Stripe ${setup}`, async ({ page }) => {
+    const posted = await standIn(page, [{ state: "waiting", message: "Checking the job." }], false, setup);
+    const save = page.locator("#save-card");
+    await save.check();
+    await page.locator("#confirm-button").click();
+    await expect(page.getByRole("alert")).toContainText("Reload this page to try again");
+    await expect(save).toBeChecked();
+    expect(posted).toEqual([]);
+    await save.uncheck();
+    await page.locator("#confirm-button").click();
+    await expect(page.getByRole("status")).toHaveText("Checking the job.");
+    await expect(page.getByRole("alert")).toBeEmpty();
+    expect(posted).toHaveLength(1);
+    const body = new URLSearchParams(posted[0]);
+    expect(body.get("press")).toBe("press-1");
+    expect(body.get("payment_method")).toBe("");
+    expect(body.has("save_card")).toBe(false);
+  });
+}
+
+test("FEE-011: review a changed waiver from the code page without reposting", async ({ page }) => {
+  const posted = await standIn(page, [{
+    state: "try_later", message: "Nothing was charged. Check the introduction fee again before confirming.",
+    next_press: "press-2", link: "./confirm", link_label: "Review the fee",
+  }], false);
+  await page.evaluate((path) => { history.replaceState(null, "", path); }, CONFIRM + "/code");
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  await page.getByRole("link", { name: "Review the fee" }).click();
+  await expect(page).toHaveURL(CONFIRM);
+  expect(posted).toHaveLength(1);
+});
+
+test("L-0575: a failed retry removes the previous link as soon as the press starts", async ({ page }) => {
+  const posted = await standIn(page, [
+    { state: "try_later", message: "Review the fee before confirming.", next_press: "press-2", link: "./confirm" },
+    { status: 503, body: "" },
+  ]);
+  const button = page.locator("#confirm-button");
+  const status = page.getByRole("status");
+  await button.click();
+  await expect(status.getByRole("link")).toBeVisible();
+  await page.evaluate(() => {
+    const held = window as unknown as { cardHeld: Promise<void>; releaseCard: () => void };
+    held.cardHeld = new Promise((release) => { held.releaseCard = release; });
+  });
+  await button.click();
+  await expect(status).toContainText("Sending your confirmation");
+  await expect(status.locator("a")).toHaveCount(0);
+  await page.evaluate(() => { (window as unknown as { releaseCard: () => void }).releaseCard(); });
+  await expect(page.getByRole("alert")).toContainText("press the button again");
+  await expect(status).toBeEmpty();
+  expect(posted).toHaveLength(2);
+  expect(posted[1]).toContain("press=press-2");
+});
+
+test("L-0575: a card error replaces the previous waiting message without a second POST", async ({ page }) => {
+  const posted = await standIn(page, [{ state: "waiting", message: "Checking the job." }], false, "missing");
+  const button = page.locator("#confirm-button");
+  await button.click();
+  await expect(page.getByRole("status")).toHaveText("Checking the job.");
+  await page.locator("#save-card").check();
+  await button.click();
+  await expect(page.getByRole("alert")).toContainText("Reload this page to try again");
+  await expect(page.getByRole("status")).toBeEmpty();
+  expect(posted).toHaveLength(1);
 });

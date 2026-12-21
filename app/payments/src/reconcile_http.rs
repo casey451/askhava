@@ -32,20 +32,39 @@ fn charge_of(listed: ListedCharge) -> StripeCharge {
     }
 }
 
+/// FEE-029, L-0722: Stripe uses the last charge of any status as its
+/// cursor. A filtered page can be empty, but a cursor must never recur.
+async fn collect_pages<F>(
+    mut fetch: impl FnMut(Option<String>) -> F,
+) -> Result<Vec<StripeCharge>, AdapterError>
+where
+    F: Future<Output = Result<ChargePage, AdapterError>>,
+{
+    let mut all = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut after = None;
+    loop {
+        let page = fetch(after).await?;
+        if let Some(next) = &page.next
+            && !seen.insert(next.clone())
+        {
+            return Err(AdapterError::Decode);
+        }
+        all.extend(page.charges);
+        after = page.next;
+        if after.is_none() {
+            return Ok(all);
+        }
+    }
+}
+
 impl ReconcileStripe for StripePayments {
     async fn list_charges(&self, since: Timestamp) -> Result<Vec<StripeCharge>, AdapterError> {
-        let mut all = Vec::new();
-        let mut after: Option<String> = None;
-        loop {
-            let page = self
-                .list_charges_page(since, after.as_deref(), PAGE_SIZE)
-                .await?;
-            all.extend(page.charges);
-            match page.next {
-                Some(next) => after = Some(next),
-                None => return Ok(all),
-            }
-        }
+        collect_pages(|after| async move {
+            self.list_charges_page(since, after.as_deref(), PAGE_SIZE)
+                .await
+        })
+        .await
     }
 
     async fn list_charges_page(
@@ -226,5 +245,50 @@ pub(crate) mod tests {
             dispute: None,
         };
         assert!(!charge_of(listed).is_well_formed());
+    }
+
+    /// Every scripted response must be consumed exactly once. A repeated cursor
+    /// must fail without asking the provider for one more page.
+    async fn scripted(next: &[Option<&str>]) -> Result<Vec<String>, super::AdapterError> {
+        let mut steps = next.iter().copied();
+        let mut expected = None;
+        let result = super::collect_pages(|after| {
+            assert_eq!(after, expected);
+            let cursor = steps
+                .next()
+                .expect("no call beyond final or repeated cursor");
+            expected = cursor.map(str::to_owned);
+            let listed = ListedCharge {
+                id: cursor.unwrap_or("ch_final").to_owned(),
+                payment_intent: Some("pi_test".into()),
+                pick_id: None,
+                amount: 2500,
+                amount_refunded: 0,
+                balance_transaction: Some(("txn_test".into(), 25)),
+                dispute: None,
+            };
+            let page = super::ChargePage {
+                charges: if cursor == Some("ch_filtered") {
+                    Vec::new()
+                } else {
+                    vec![charge_of(listed)]
+                },
+                next: expected.clone(),
+            };
+            std::future::ready(Ok(page))
+        })
+        .await;
+        assert!(steps.next().is_none());
+        result.map(|charges| charges.into_iter().map(|c| c.id).collect())
+    }
+
+    /// TD-FEE-61, L-0722: repeated and alternating cursors return no partial list.
+    #[tokio::test]
+    async fn all_charges_rejects_repeated_cursors() {
+        let (a, b) = (Some("ch_a"), Some("ch_b"));
+        assert_eq!(scripted(&[a, a]).await, Err(super::AdapterError::Decode));
+        assert_eq!(scripted(&[a, b, a]).await, Err(super::AdapterError::Decode));
+        let complete = scripted(&[b, Some("ch_filtered"), a, None]).await;
+        assert_eq!(complete.expect("all charges"), ["ch_b", "ch_a", "ch_final"]);
     }
 }

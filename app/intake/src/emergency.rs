@@ -98,10 +98,13 @@ const GOING_OFF: &[&str] = &[
 ];
 const CHIRP_WORDS: &[&str] = &["chirp"];
 const BEEP_WORDS: &[&str] = &["beep", "pita", "pitando"];
-const BATTERY_WORDS: &[&str] = &[
+/// INT-037: only complete clues clear a beep. "Lower floor" gives a location.
+const BATTERY_CLUES: &[&str] = &[
     "battery",
-    "batteri",
+    "batterys", // Folded drops the apostrophe in "battery's dead".
+    "batteries",
     "bateria",
+    "baterias",
     "low",
     "every minute",
     "once a minute",
@@ -111,14 +114,27 @@ const BATTERY_WORDS: &[&str] = &[
 /// the fire features INT-002 names and a fire extinguisher (D-982).
 const NOT_SMOKE: &[&str] = &[
     "smoke detector",
+    "smoke detectors",
     "smoke alarm",
+    "smoke alarms",
     "detector de humo",
+    "detector de humos",
+    "detectores de humo",
+    "detectores de humos",
     "alarma de humo",
+    "alarma de humos",
+    "alarmas de humo",
+    "alarmas de humos",
     "fire alarm",
+    "fire alarms",
     "fire pit",
+    "fire pits",
     "fire table",
+    "fire tables",
     "fire sprinkler",
+    "fire sprinklers",
     "fire extinguisher",
+    "fire extinguishers",
 ];
 /// Words beginning with a smoke stem that name no smoke (D-982).
 const NOT_SMOKE_WORDS: &[&str] = &["smoker", "smokers", "smokeless", "nonsmoker"];
@@ -200,16 +216,20 @@ const ELECTRIC_PARTS: &[&str] = &[
     "interruptor",
 ];
 /// Parts that are not an electrical hazard however they are described (D-982).
-const NOT_ELECTRIC: &[&str] = &["spark plug"];
+const NOT_ELECTRIC: &[&str] = &["spark plug", "spark plugs"];
 const ELECTRIC_STEMS: &[&str] = &["spark", "smok", "chispa", "quema"];
 /// Burning as a whole word, so a stove "burner" is not burning (D-982).
 const BURNING: &[&str] = &["burn", "burns", "burning", "burned", "burnt"];
 /// Alarms that are never a CO or smoke alarm going off (D-982).
 const NOT_HOME_ALARM: &[&str] = &[
     "car alarm",
+    "car alarms",
     "burglar alarm",
+    "burglar alarms",
     "security alarm",
+    "security alarms",
     "alarm clock",
+    "alarm clocks",
 ];
 const POWER_LINE: &[&str] = &[
     "power line down",
@@ -252,8 +272,11 @@ const NOT_POWER_LINE: &[&str] = &[
     "telephone line",
     "telephone lines",
     "internet line",
+    "internet lines",
     "fiber line",
+    "fiber lines",
     "phone wire",
+    "phone wires",
 ];
 /// Street suffixes whose name before them is removed before matching (D-165).
 const STREET_SUFFIXES: &[&str] = &[
@@ -313,7 +336,7 @@ pub(crate) const WORD_LISTS: &[&[&str]] = &[
     GOING_OFF,
     CHIRP_WORDS,
     BEEP_WORDS,
-    BATTERY_WORDS,
+    BATTERY_CLUES,
     NOT_SMOKE,
     NOT_SMOKE_WORDS,
     FIRE_PHRASES,
@@ -348,12 +371,12 @@ pub fn check(words: &str, address_answer: bool) -> Check {
     if address_answer {
         return Check::Clear;
     }
-    let text = Folded::new(&strip_addresses(words));
+    let text = Folded::screen(&strip_addresses(words));
     if let Some(hazard) = hazard(&text) {
         return Check::Match(hazard);
     }
     let beeps = text.any_stem(BEEP_WORDS) && text.any_stem(ALARM_WORDS);
-    if beeps && !text.any_stem(CHIRP_WORDS) && !text.any_phrase(BATTERY_WORDS) {
+    if beeps && !text.any_stem(CHIRP_WORDS) && !text.any_whole_phrase(BATTERY_CLUES) {
         Check::BeepQuestion
     } else {
         Check::Clear
@@ -398,9 +421,9 @@ fn gas(text: &Folded) -> bool {
     (text.any_word(GAS_WORDS) && text.any_stem(GAS_SIGNS)) || text.any_phrase(GAS_PHRASES)
 }
 
-/// An electric part with a burning, spark or smoke word, no spark plug counted (INT-002, D-982).
+/// INT-002: spark plugs and smoke equipment names alone do not signal electrical damage.
 fn electrical(text: &Folded) -> bool {
-    let wiring = Folded::new(&text.without(NOT_ELECTRIC));
+    let wiring = Folded::new(&text.without_equipment(NOT_ELECTRIC));
     let damaged = wiring.any_word(BURNING) || wiring.smoke_or(ELECTRIC_STEMS);
     wiring.any_stem(ELECTRIC_PARTS) && damaged
 }
@@ -418,7 +441,7 @@ fn alarm_going_off(text: &Folded) -> bool {
 /// Smoke, fire, flames or something burning, the detectors and fire features aside (INT-002,
 /// D-982, D-4777).
 fn smoke_fire(text: &Folded) -> bool {
-    let fire = Folded::new(&text.without(NOT_SMOKE));
+    let fire = Folded::new(&text.without_equipment(&[]));
     let burning = fire.any_word(&["fire", "fires"]) || fire.any_phrase(FIRE_PHRASES);
     burning || fire.smoke_or(FIRE_STEMS) || burning_smell(&fire)
 }
@@ -460,22 +483,23 @@ fn place_burning(text: &Folded) -> bool {
             .any(|w| BURNING_PLACES_ES.contains(&w[0]) && w[1] == "se" && quem_word(w[2]))
 }
 
-/// Removes street-address patterns (INT-002, D-165, D-982, D-2202, D-3438): a street suffix and
-/// the street name before it, in any case. After a house number the name is up to
-/// [`MAX_STREET_WORDS`] words, hazard words too ("Flame Tree" after a house number); without one
-/// it is only the non-hazard words just before the suffix, and nothing when a hazard word comes
-/// right before them, so "gas meter whistling elm st" and "fire pit lane" keep their words.
+/// INT-002, D-165, D-982, D-2202, D-3438: strip a street name and suffix in any case.
+/// [`street_start`] protects hazard words. Keep line breaks between the remaining words.
 fn strip_addresses(words: &str) -> String {
-    let mut kept: Vec<&str> = Vec::new();
-    for token in words.split_whitespace() {
+    let mut kept = Vec::new();
+    let mut lines = Vec::new();
+    for (line, token) in line_tokens(words) {
         let bare = token.trim_matches(|c: char| !c.is_alphanumeric());
-        let is_suffix = STREET_SUFFIXES.contains(&bare.to_lowercase().as_str());
-        match is_suffix.then(|| street_start(&kept)).flatten() {
-            Some(start) => kept.truncate(start),
-            None => kept.push(token),
+        let suffix = STREET_SUFFIXES.contains(&bare.to_lowercase().as_str());
+        if let Some(start) = suffix.then(|| street_start(&kept)).flatten() {
+            kept.truncate(start);
+            lines.truncate(start);
+        } else {
+            kept.push(token);
+            lines.push(line);
         }
     }
-    kept.join(" ")
+    join_lines(kept, lines)
 }
 
 /// Where the street address ending at a suffix starts in `kept`, if the words before the suffix
@@ -563,8 +587,9 @@ fn hazard_word(word: &str) -> bool {
 }
 
 /// A message folded for matching: lower case, accents folded, apostrophes dropped, every other
-/// non-letter a space, padded with one space each side.
-struct Folded(String);
+/// non-letter a space, padded with one space each side. For the 911 screen,
+/// a second form also keeps clause boundaries for equipment exclusions.
+struct Folded(String, Option<String>);
 
 impl Folded {
     fn new(words: &str) -> Self {
@@ -583,10 +608,8 @@ impl Folded {
                 _ => ' ',
             })
             .collect();
-        Self(format!(
-            " {} ",
-            mapped.split_whitespace().collect::<Vec<_>>().join(" ")
-        ))
+        let text = mapped.split_whitespace().collect::<Vec<_>>().join(" ");
+        Self(format!(" {text} "), None)
     }
 
     fn words(&self) -> impl Iterator<Item = &str> {
@@ -616,12 +639,78 @@ impl Folded {
         list.iter().any(|p| self.0.contains(&format!(" {p}")))
     }
 
-    /// The text with every phrase of `list` removed.
-    fn without(&self, list: &[&str]) -> String {
-        list.iter().fold(self.0.clone(), |text, p| {
-            text.replace(&format!(" {p}"), " ")
-        })
+    /// Require both word boundaries, including after the last word.
+    fn any_whole_phrase(&self, list: &[&str]) -> bool {
+        list.iter().any(|p| self.0.contains(&format!(" {p} ")))
     }
+
+    /// INT-002, CALL-022: exclude whole phrases only. "fire alarming" still reports fire.
+    /// The folded text ends in a space, so the same boundary check works at the end and
+    /// between adjacent devices ("fire alarm fire alarm").
+    fn without(&self, list: &[&str]) -> String {
+        Self::remove(&self.0, list, &[])
+    }
+
+    /// An equipment name cannot span clauses. Keep ordinary folding for all
+    /// other matches, including gas phrases, and allow hyphenated device names.
+    fn screen(words: &str) -> Self {
+        let mut text = Self::new(words);
+        let boundary = [
+            '.', ',', ';', ':', '!', '?', '\n', '…', '—', '–', '。', '，', '！', '？',
+        ];
+        if words.contains(boundary) {
+            let clauses = words.split(boundary).map(|part| Self::new(part).0);
+            text.1 = Some(clauses.collect::<Vec<_>>().join("|"));
+        }
+        text
+    }
+
+    fn without_equipment(&self, other: &[&str]) -> String {
+        Self::remove(self.1.as_ref().unwrap_or(&self.0), NOT_SMOKE, other)
+    }
+
+    /// Check both lists against the original words. Removing one phrase first
+    /// could join unrelated words into another exclusion and hide a real hazard.
+    fn remove(text: &str, list: &[&str], other: &[&str]) -> String {
+        let mut rest = text.trim_start();
+        let mut kept = String::with_capacity(rest.len());
+        while let Some((word, tail)) = rest.split_once(' ') {
+            if let Some(after) = list
+                .iter()
+                .chain(other)
+                .find_map(|p| rest.strip_prefix(*p)?.strip_prefix(' '))
+            {
+                rest = after;
+            } else {
+                kept.push_str(word);
+                kept.push(' ');
+                rest = tail;
+            }
+        }
+        kept
+    }
+}
+
+/// Preserve line breaks for equipment names without changing which street
+/// names the address screen removes across multiple lines.
+fn line_tokens(words: &str) -> impl Iterator<Item = (usize, &str)> {
+    words
+        .split(['\n', '\r', '\u{2028}', '\u{2029}'])
+        .enumerate()
+        .flat_map(|(line, text)| text.split_whitespace().map(move |token| (line, token)))
+}
+
+fn join_lines(kept: Vec<&str>, lines: Vec<usize>) -> String {
+    let mut output = String::new();
+    let mut previous = 0;
+    for (token, line) in kept.into_iter().zip(lines) {
+        if !output.is_empty() {
+            output.push(if previous == line { ' ' } else { '\n' });
+        }
+        output.push_str(token);
+        previous = line;
+    }
+    output
 }
 
 /// The safe words of INT-025 (D-128).
@@ -711,7 +800,7 @@ impl Urgency {
 }
 
 /// Negated answers removed before "How soon?" is read, so "not urgent" is not "Today" (D-982);
-/// the choice reads its negations with [`reply_words::negated_at`] instead (D-7406).
+/// the choice reads its negations with [`reply_words::emergency_negated`] instead (D-7406).
 const NEGATED: &[&str] = &[
     "not urgent",
     "not that urgent",
@@ -766,7 +855,11 @@ const DAY_NAMES: &[&str] = &[
 /// The reply folded with its negated answers removed, and its first word (an option number counts
 /// only as the first word, so "by 12/1" is not answer 1).
 fn answer_text(words: &str) -> (Folded, String) {
-    let text = Folded::new(&Folded::new(words).without(NEGATED));
+    // The urgency options match stems, so their negations must too ("not urgently").
+    let answer = NEGATED.iter().fold(Folded::new(words).0, |text, p| {
+        text.replace(&format!(" {p}"), " ")
+    });
+    let text = Folded::new(&answer);
     let first = text.words().next().unwrap_or_default().to_owned();
     (text, first)
 }
@@ -847,8 +940,10 @@ pub fn choice(words: &str) -> Option<Choice> {
         _ => {}
     }
     let regular = REGULAR_WORDS.iter().any(|w| reply_words::plain(&all, w));
-    let emergency =
-        (0..all.len()).any(|i| all[i].starts_with("emergenc") && !reply_words::negated_at(&all, i));
+    let emergency = all
+        .iter()
+        .enumerate()
+        .any(|(i, word)| word.starts_with("emergenc") && !reply_words::emergency_negated(&all, i));
     match (regular, emergency) {
         (true, false) => Some(Choice::Regular),
         (false, true) => Some(Choice::Emergency),
@@ -926,12 +1021,73 @@ const CALL_WORDS: &[&str] = &[
 /// CALL-022's electrical-shock words: they count only beside an electric word or part, so
 /// "shocked by the price" or "la descarga del inodoro" never call.
 const SHOCK_WORDS: &[&str] = &["shock", "shocks", "shocked", "descarga", "descargas"];
-/// The electric words a shock word needs (the 911 list's parts plus these).
-const ELECTRIC_WORDS: &[&str] = &["electric", "electrica", "electrico", "corriente", "wire"];
+/// CALL-022, L-1671: complete electrical words and inflections beyond the
+/// singular ELECTRIC_PARTS. Prefixes would include "wireless" and "cordless".
+const ELECTRIC_WORDS: &[&str] = &[
+    "electric",
+    "electrical",
+    "electricity",
+    "electricidad",
+    "electrica",
+    "electricas",
+    "electrico",
+    "electricos",
+    "corriente",
+    "corrientes",
+    "wire",
+    "wires",
+    "wiring",
+    "wired",
+    "outlets",
+    "plugs",
+    "cords",
+    "switches",
+    "breakers",
+    "panels",
+    "paneles",
+    "enchufes",
+    "tomas",
+    "tomacorriente",
+    "tomacorrientes",
+    "cables",
+    "interruptores",
+];
 /// Phrases that name none of them.
-const NOT_CALL: &[&str] = &["spark plug", "shock absorber"];
-/// The CO words a going-off alarm needs before it calls (CALL-022: never a bare alarm).
-const CO_WORDS: &[&str] = &["carbon monoxide", "monoxido", "smoke", "humo", "fire alarm"];
+const NOT_CALL: &[&str] = &[
+    "spark plug",
+    "spark plugs",
+    "shock absorber",
+    "shock absorbers",
+];
+/// CALL-022, L-1670: keep compounds together before folding turns "co-op" into "co op".
+/// A hyphen may join CO to the device itself in either language.
+fn names_co(words: &str) -> bool {
+    // Sentence dashes separate reports, as in "going off—CO detected".
+    let hyphen = |c: char| matches!(c, '-' | '\u{2010}' | '\u{2011}' | '\u{fe63}' | '\u{ff0d}');
+    let boundary = |c: char| !c.is_alphanumeric() && !hyphen(c) && c != '_';
+    let device = |name: &str| {
+        matches!(
+            name,
+            "alarm" | "alarms" | "alarma" | "alarmas" | "detector" | "detectors" | "detectores"
+        )
+    };
+    words.to_lowercase().split(boundary).any(|word| {
+        let word = word.trim_matches(hyphen);
+        match word.split_once(hyphen) {
+            Some(("co", name) | (name, "co")) => device(name),
+            _ => word == "co",
+        }
+    })
+}
+
+/// CALL-022: voice qualifiers use complete words even when the text screen accepts stems.
+fn alarm_qualifies(words: &str, text: &Folded) -> bool {
+    text.any_word(&["monoxido", "smoke", "humo", "humos"])
+        || text.0.contains(" carbon monoxide ")
+        || text.0.contains(" fire alarm ")
+        || text.0.contains(" fire alarms ")
+        || names_co(words)
+}
 
 /// CALL-022, D-384, D-1705, D-7414: whether `words` may trigger the safety voice call. Only a
 /// 911-list match ([`check`] gives `Match`, so the INT-004 text and Casey's critical alert exist)
@@ -943,17 +1099,17 @@ const CO_WORDS: &[&str] = &["carbon monoxide", "monoxido", "smoke", "humo", "fir
 /// never a street name (D-165).
 #[must_use]
 pub fn safety_call_trigger(words: &str) -> bool {
-    let text = Folded::new(&strip_addresses(words));
-    let co = text.any_word(&["co"]) || text.any_phrase(CO_WORDS);
+    let stripped = strip_addresses(words);
+    let text = Folded::screen(&stripped);
     let found: Vec<Hazard> = hazards(&text).collect();
     let always = found.iter().any(|entry| match entry {
         Hazard::Gas | Hazard::SmokeFire | Hazard::Electrical => true,
-        Hazard::CoAlarm => co,
+        Hazard::CoAlarm => alarm_qualifies(&stripped, &text),
         Hazard::PowerLine => false,
     });
     let own = Folded::new(&text.without(NOT_CALL));
     let shock =
-        own.any_word(SHOCK_WORDS) && (own.any_stem(ELECTRIC_PARTS) || own.any_stem(ELECTRIC_WORDS));
+        own.any_word(SHOCK_WORDS) && (own.any_word(ELECTRIC_PARTS) || own.any_word(ELECTRIC_WORDS));
     let named = shock || own.any_word(CALL_WORDS) || own.any_word(BURNING);
     always || (!found.is_empty() && named)
 }

@@ -479,6 +479,12 @@ impl<'a> BankRun<'a> {
 pub(crate) fn read_choice(options: &[String], reply: &str) -> Option<Given> {
     let folded = fold(reply);
     if let Ok(n) = folded.parse::<usize>() {
+        // Folding erases minus signs. Check the original prefix, including
+        // keyboard dashes and spaces, without changing option words or suffixes.
+        let mut prefix = reply.chars().take_while(|c| !c.is_ascii_digit());
+        if prefix.any(|c| matches!(c, '-' | '\u{2010}'..='\u{2015}' | '−' | '﹣' | '－')) {
+            return None;
+        }
         let option = n.checked_sub(1).and_then(|i| options.get(i))?;
         return Some(if is_not_sure(option) {
             Given::NotSure

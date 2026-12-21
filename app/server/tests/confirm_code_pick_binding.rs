@@ -582,7 +582,7 @@ async fn has_terms(pool: &PgPool, p: &Picked) -> bool {
 
 /// Test harness helper.
 fn press(card: &str) -> String {
-    format!("&press={}&payment_method={card}", Uuid::new_v4())
+    with_terms(format!("&press={}&payment_method={card}", Uuid::new_v4()))
 }
 
 use askhava_adapters::api::{CodeChannel, VerifyAdapter};
@@ -906,7 +906,8 @@ async fn p02_other_member_same_pick(pool: PgPool) {
 async fn exhausted(pool: PgPool, resend: bool) {
     let a = picked(&pool, false).await;
     let verify = Verify::default();
-    let app = link_app(&pool, verify.clone());
+    let clock = Arc::new(ManualClock::new(now()));
+    let app = clocked_link_app(&pool, verify.clone(), clock.clone());
     let path = link(&pool, &a, false).await;
     let jar = ensure_pre_session(CookieJar::new()).expect("pre");
     assert_eq!(link_post(&app, &path, &jar, "").await.0, 200);
@@ -916,12 +917,23 @@ async fn exhausted(pool: PgPool, resend: bool) {
         }
         assert_ne!(link_post(&app, &path, &jar, "&code=000000").await.0, 303);
     }
+    if resend {
+        clock.advance(SignedDuration::from_mins(3));
+        expect_wait(&app, &path, &jar).await;
+        assert_eq!(verify.sends.load(Ordering::SeqCst), 2);
+    }
     let (status, session) = link_post(&app, &path, &jar, &format!("&code={RIGHT}")).await;
     assert_eq!(
         (verify.checks.load(Ordering::SeqCst), status == 303, session),
         (5, false, false)
     );
     assert!(live_link(&pool, &a, &path).await);
+    if resend {
+        // The refused resend must not extend the original ten-minute window.
+        clock.advance(SignedDuration::from_mins(8));
+        assert_eq!(link_post(&app, &path, &jar, "").await, (200, false));
+        assert_eq!(verify.sends.load(Ordering::SeqCst), 3);
+    }
 }
 /// SEC-055: local five-try limit even with permissive provider.
 #[sqlx::test(migrator = "MIGRATOR")]
@@ -990,6 +1002,7 @@ async fn p02_press_five_tries_and_resend(pool: PgPool) {
         let body = format!("{}&code=000000", press("pm_card_visa"));
         send(&c.app, (&Method::POST, &a.path()), &a.jar, &body).await;
     }
+    expect_wait(&c.app, &path, &a.jar).await;
     let body = format!("{}&code={RIGHT}", press("pm_card_visa"));
     send(&c.app, (&Method::POST, &a.path()), &a.jar, &body).await;
     assert_eq!(verify.sends.load(Ordering::SeqCst), 2);
@@ -1021,4 +1034,21 @@ async fn p02_press_replay(pool: PgPool) {
     send(&c.app, (&Method::POST, &a.path()), &a.jar, &replay).await;
     assert_eq!(verify.checks.load(Ordering::SeqCst), 1);
     assert_eq!(c.confirms(), charged);
+}
+
+#[path = "support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;
+
+/// L-0233: the same guidance is rendered for both Confirm purposes.
+async fn expect_wait(app: &Router, path: &str, jar: &CookieJar) {
+    let req = request((&Method::POST, path), jar, "");
+    let response = app.clone().oneshot(req).await.expect("resend");
+    assert_eq!(response.status(), 200);
+    let body = axum::body::to_bytes(response.into_body(), 128 * 1024)
+        .await
+        .expect("page");
+    let html = std::str::from_utf8(&body).expect("html");
+    assert!(html.contains("Wait 10 minutes before asking for a new code."));
+    assert!(!html.contains("Type it below."));
 }

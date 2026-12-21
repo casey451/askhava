@@ -279,31 +279,32 @@ pub async fn run_photo_delete<S: StorageDelete + Sync>(
 /// # Errors
 /// A fixed [`HandlerError`] for a storage or database failure.
 pub async fn sweep_orphans<S: StorageDelete + Sync>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     storage: &S,
+    idempotency: &IdempotencyKey,
     now: Timestamp,
 ) -> Result<u64, HandlerError> {
-    let names = storage
-        .list_objects(PHOTO_PREFIX)
-        .await
-        .map_err(|_| STORE_FAILED)?;
-    let rowed = sqlx::query_scalar!(
-        "SELECT storage_key FROM privacy.photo WHERE storage_key = ANY($1)",
-        &names
-    )
-    .fetch_all(&mut *db)
-    .await
-    .map_err(|_| DB_FAILED)?;
-    let mut queued = 0;
-    for name in names.iter().filter(|name| !rowed.contains(name)) {
-        let at = now + ORPHAN_MIN_AGE;
-        if queue_object_delete(db, name, "orphan", at)
+    // One buffered page gives the local traversal backpressure. Stop both sides
+    // on failure; a retry deduplicates deletes already enqueued for earlier pages.
+    let (pages, mut names) = tokio::sync::mpsc::channel(1);
+    let list = async {
+        storage
+            .sweep_photos(idempotency, (now - ORPHAN_MIN_AGE).into(), pages)
             .await
-            .map_err(|_| DB_FAILED)?
-        {
-            queued += 1;
+            .map_err(|_| STORE_FAILED)
+    };
+    let check = async {
+        let mut queued = 0;
+        while let Some(page) = names.recv().await {
+            // Bound SQL parameters even if another provider returns a larger page.
+            for chunk in page.chunks(askhava_adapters::api::PHOTO_PAGE_SIZE) {
+                let mut db = pool.acquire().await.map_err(|_| DB_FAILED)?;
+                queued += queue_orphans(&mut db, chunk, now).await?;
+            }
         }
-    }
+        Ok(queued)
+    };
+    let ((), queued) = tokio::try_join!(list, check)?;
     Ok(queued)
 }
 
@@ -340,6 +341,7 @@ pub fn register_photo_deletes<S>(
     S: StorageDelete + Send + Sync + 'static,
 {
     let store = Arc::clone(&storage);
+    let sweep_secret = secret.clone();
     registry.register(PHOTO_DELETE_KIND, move |pool, task| {
         let (store, secret) = (Arc::clone(&store), secret.clone());
         async move {
@@ -347,42 +349,43 @@ pub fn register_photo_deletes<S>(
             alert_if_last(&pool, &task, outcome).await
         }
     });
-    registry.register(ORPHAN_SWEEP_KIND, move |pool, _task| {
+    registry.register(ORPHAN_SWEEP_KIND, move |pool, task| {
+        let key = IdempotencyKey::derive(&sweep_secret, "photo.sweep", &[&task.id.to_string()]);
         let (store, now) = (Arc::clone(&storage), clock.now());
         async move {
             let mut conn = pool.acquire().await.map_err(|_| DB_FAILED)?;
-            schedule_orphan_sweep(&mut conn, now)
-                .await
-                .map_err(|_| DB_FAILED)?;
-            sweep_orphans(&mut conn, &*store, now).await.map(drop)
+            let scheduled = schedule_orphan_sweep(&mut conn, now).await;
+            drop(conn);
+            scheduled.map_err(|_| DB_FAILED)?;
+            sweep_orphans(&pool, &*store, &key, now).await.map(drop)
         }
     });
 }
 
-/// PRIV-009, OPS-001, D-2162: a delete task that failed on its last attempt is dead-lettered and,
-/// its dedupe key kept, never queued again, so it raises one High [`PHOTO_DELETE_FAILED_ALERT`]
-/// (no subject: the payload names no job); `outcome` is returned unchanged.
+/// PRIV-009, OPS-001, D-2162: store the terminal marker and High alert together.
+/// The task ID is the only recovery key. The object name never enters the alert.
+/// A competing delivery or sweep that finds a committed mark does nothing.
 ///
 /// # Errors
-/// `outcome`'s own error, or `ALERT_FAILED` when the alert could not be stored.
-async fn alert_if_last(
-    pool: &PgPool,
-    task: &Claimed,
-    outcome: Result<(), HandlerError>,
-) -> Result<(), HandlerError> {
-    if outcome.is_ok() || task.attempts < DELETE_ATTEMPTS {
-        return outcome;
+/// `ALERT_FAILED` leaves an unmarked dead task eligible for the next check.
+async fn store_delete_alert(db: &mut PgConnection, id: i64) -> Result<(), HandlerError> {
+    let mut tx = sqlx::Acquire::begin(db).await.map_err(|_| ALERT_FAILED)?;
+    let claimed = askhava_core::api::claim_task_alert(&mut tx, id, PHOTO_DELETE_KIND)
+        .await
+        .map_err(|_| ALERT_FAILED)?;
+    if !claimed {
+        return Ok(());
     }
     let alert = NewAlert {
         kind: PHOTO_DELETE_FAILED_ALERT,
         severity: Severity::High,
         subject: None,
     };
-    let mut conn = pool.acquire().await.map_err(|_| ALERT_FAILED)?;
-    raise_alert(&mut conn, &alert)
+    raise_alert(&mut tx, &alert)
         .await
         .map_err(|_| ALERT_FAILED)?;
-    outcome
+    // A failed alert rolls back the claim so the hourly check can retry it.
+    tx.commit().await.map_err(|_| ALERT_FAILED)
 }
 
 /// PRIV-007, D-079: clears contact `id`'s name, email, address and on-site contact, its email
@@ -477,4 +480,66 @@ pub async fn delete_my_data(
     }
     tx.commit().await.map_err(db_err)?;
     Ok(DELETE_CONFIRMATION)
+}
+
+/// PRIV-009, OPS-001, D-2162: a delete task that failed on its last attempt is dead-lettered and,
+/// its dedupe key kept, never queued again, so it raises one High [`PHOTO_DELETE_FAILED_ALERT`]
+/// (no subject: the payload names no job); `outcome` is returned unchanged.
+///
+/// # Errors
+/// `outcome`'s own error, or `ALERT_FAILED` when the alert could not be stored.
+async fn alert_if_last(
+    pool: &PgPool,
+    task: &Claimed,
+    outcome: Result<(), HandlerError>,
+) -> Result<(), HandlerError> {
+    if outcome.is_ok() || task.attempts < DELETE_ATTEMPTS {
+        return outcome;
+    }
+    let mut conn = pool.acquire().await.map_err(|_| ALERT_FAILED)?;
+    store_delete_alert(&mut conn, task.id).await?;
+    outcome
+}
+
+/// PRIV-009, OPS-004: retry only the High alert for unmarked dead photo deletes.
+/// The queue supplies task IDs, without reading any object names or retrying storage.
+///
+/// # Errors
+/// A fixed handler error when the queue or alert store cannot be reached.
+pub async fn recover_photo_delete_alerts(db: &mut PgConnection) -> Result<(), HandlerError> {
+    let pending = askhava_core::api::pending_task_alerts(db, PHOTO_DELETE_KIND)
+        .await
+        .map_err(|_| ALERT_FAILED)?;
+    for (id, _) in pending {
+        store_delete_alert(db, id).await?;
+    }
+    Ok(())
+}
+
+/// PRIV-009: one bounded lookup per page, then expected constant-time membership
+/// for each name. Live rows are checked again by the delete handler.
+async fn queue_orphans(
+    db: &mut PgConnection,
+    names: &[String],
+    now: Timestamp,
+) -> Result<u64, HandlerError> {
+    let rowed = sqlx::query_scalar!(
+        "SELECT storage_key FROM privacy.photo WHERE storage_key = ANY($1)",
+        names
+    )
+    .fetch_all(&mut *db)
+    .await
+    .map_err(|_| DB_FAILED)?;
+    let live: std::collections::HashSet<_> = rowed.into_iter().collect();
+    let at = now + ORPHAN_MIN_AGE;
+    let mut queued = 0;
+    for name in names.iter().filter(|name| !live.contains(*name)) {
+        if queue_object_delete(db, name, "orphan", at)
+            .await
+            .map_err(|_| DB_FAILED)?
+        {
+            queued += 1;
+        }
+    }
+    Ok(queued)
 }

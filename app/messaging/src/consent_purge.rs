@@ -29,25 +29,63 @@ pub struct DeletedLog {
 }
 
 /// Up to `limit` vault contacts whose last message (inbound or outbound) is strictly older than
-/// 1,827 days on the database clock, oldest ID first (CON-022, D-3155).
+/// 1,827 days, in ID order. Rotate one batch per UTC day to pass stuck IDs (CON-022).
 ///
 /// # Errors
 ///
 /// [`OutboxError::Database`].
 pub async fn due_numbers(db: &mut PgConnection, limit: i64) -> Result<Vec<Uuid>, OutboxError> {
     sqlx::query_scalar!(
-        r#"SELECT m.contact AS "contact!" FROM (
+        r#"WITH batch AS (SELECT m.contact FROM (
              SELECT c.contact_id AS contact, c.received_at AS at FROM messaging.inbox_contact c
              UNION ALL
              SELECT o.recipient_id, coalesce(o.sent_at, o.created_at) FROM messaging.outbox o
            ) AS m
            GROUP BY m.contact
            HAVING max(m.at) < now() - interval '1827 days'
-           ORDER BY m.contact
-           LIMIT $1"#,
+           ORDER BY (row_number() OVER (ORDER BY m.contact) - 1
+                     + floor(extract(epoch FROM now()) / 86400) * $1::bigint) % count(*) OVER ()
+           LIMIT $1)
+           SELECT contact AS "contact!" FROM batch ORDER BY contact"#,
         limit
     )
     .fetch_all(db)
+    .await
+    .map_err(|_| OutboxError::Database)
+}
+
+/// CON-022: exclude inserts via the writers' shared lock. Lock existing rows against
+/// sends and replays. Defer locked rows and in-flight sends until the next sweep to
+/// avoid waiting on writers that may need the suppression lock. Check activity in a
+/// subsequent READ COMMITTED statement for a fresh snapshot.
+///
+/// # Errors
+///
+/// [`OutboxError::Database`] if either lock query fails.
+pub async fn try_lock_message_log(
+    tx: &mut PgConnection,
+    contact: Uuid,
+) -> Result<bool, OutboxError> {
+    let locked = sqlx::query_scalar!(
+        r#"SELECT pg_try_advisory_xact_lock(hashtextextended($1::uuid::text, 942)) AS "locked!""#,
+        contact
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| OutboxError::Database)?;
+    if !locked {
+        return Ok(false);
+    }
+    sqlx::query_scalar!(
+        r#"WITH held AS (
+             SELECT id FROM messaging.outbox WHERE recipient_id = $1 AND status <> 'sending'
+             ORDER BY id FOR UPDATE SKIP LOCKED
+           )
+           SELECT (SELECT count(*) FROM held) =
+                  (SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1) AS "ready!""#,
+        contact
+    )
+    .fetch_one(tx)
     .await
     .map_err(|_| OutboxError::Database)
 }
@@ -81,7 +119,7 @@ pub async fn purge_optout_events(
 /// rows (with their retry, portal-notice and delivery-event rows) and its inbound texts' inbox and
 /// `inbox_contact` rows, each itself strictly older than 1,827 days on the database clock. A HELP
 /// is its inbox row and its reply's outbox row, so it goes here too (D-3155). Nothing goes while
-/// the number has a newer message. Runs in a savepoint of the caller's transaction.
+/// the number has a newer message or the log is busy. Runs in a savepoint of the caller's transaction.
 ///
 /// # Errors
 ///
@@ -91,7 +129,7 @@ pub async fn delete_message_log(
     contact: Uuid,
 ) -> Result<DeletedLog, OutboxError> {
     let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
-    if !log_due(&mut tx, contact).await? {
+    if !try_lock_message_log(&mut tx, contact).await? || !log_due(&mut tx, contact).await? {
         return Ok(DeletedLog::default());
     }
     let outbox = delete_outbox(&mut tx, contact).await?;

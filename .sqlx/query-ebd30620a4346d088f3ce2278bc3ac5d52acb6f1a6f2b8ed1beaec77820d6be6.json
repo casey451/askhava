@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT template_id AS \"template_id!\" FROM (\n               SELECT template_id, created_at AS queued_at, true AS is_text, id\n               FROM messaging.outbox\n               WHERE recipient_kind = 'homeowner' AND recipient_id = $1\n               UNION ALL\n               SELECT template_id, queued_at, false, id\n               FROM messaging.email_outbox\n               WHERE recipient_kind = 'homeowner' AND recipient_id = $1\n           ) AS history\n           ORDER BY queued_at DESC, is_text DESC, id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "template_id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ebd30620a4346d088f3ce2278bc3ac5d52acb6f1a6f2b8ed1beaec77820d6be6"
+}

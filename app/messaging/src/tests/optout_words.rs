@@ -379,3 +379,65 @@ fn td_con_05_a_listed_number_gets_only_the_confirmation() {
     assert!(!may_send_to(listed, HELP_TEMPLATE, &this, at(86_400)));
     assert!(may_send_to(None, HELP_TEMPLATE, &[], since));
 }
+
+/// L-2282, CON-010, CON-011: phone keyboards use several apostrophes in
+/// contractions. Keep the listed phrase's word boundaries and pattern ID.
+#[test]
+fn typographic_apostrophes_preserve_revocation_phrases() {
+    for mark in ['\'', '\u{2018}', '\u{2019}', '\u{02BC}', '\u{FF07}'] {
+        let text = format!("Please DON{mark}T TEXT ME!");
+        assert_eq!(
+            detect_opt_out(&text),
+            Some(Detected::Phrase("en.dont_text_me"))
+        );
+        for other in [
+            format!("I don{mark}t need a quote"),
+            format!("don{mark}t text meters"),
+            format!("undon{mark}t text me"),
+        ] {
+            assert_eq!(detect_opt_out(&other), None, "{other:?}");
+        }
+    }
+    assert_eq!(
+        detect_opt_out("stop\u{FF07}texting"),
+        Some(Detected::Phrase("en.stop_texting"))
+    );
+}
+
+/// L-2280, CON-010, CON-030: scheduling alone is ordinary, even then the
+/// carrier can report an opt-out. Mixed and ambiguous requests still opt out.
+#[test]
+fn td_con_04_take_me_off_a_timed_slot() {
+    for text in [
+        "Can you take me off the 3pm slot?",
+        "Please take me off the 11 AM slot.",
+        "Take me off the 12pm slot please",
+        "Could you please take me off the 8 am slot?",
+    ] {
+        assert_eq!(classify(text, ProviderKeyword::None), Classified::Other);
+        assert_eq!(
+            classify(text, ProviderKeyword::OptOut),
+            Classified::OptOut {
+                detected: None,
+                by_provider: true,
+            }
+        );
+    }
+    for text in [
+        "take me off",
+        "Take me off the text list",
+        "take me off the slot",
+        "take me off the 13pm slot",
+        "Take me off. The 3pm slot",
+        "Take me off\nthe 3pm slot",
+        "take me off the 3pm slot and take me off",
+        "STOP. Can you take me off the 3pm slot?",
+        "Take me off the 3pm slot, unsubscribe me",
+    ] {
+        assert_eq!(
+            detect_opt_out(text),
+            Some(Detected::Phrase("en.take_me_off")),
+            "{text}"
+        );
+    }
+}

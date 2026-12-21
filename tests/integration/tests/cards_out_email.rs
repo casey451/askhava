@@ -294,11 +294,14 @@ impl CodeStep for ChatVerify {
     }
 }
 
-/// Open a verified web-only request, and seed the ZIP via the real page ZIP route.
-async fn web_request(db: &mut PgConnection) -> Request {
-    let (conversation, session, her) = verify_web(db, "fake-t876-chat-session", ts(DAY)).await;
-    let at = ts(DAY);
-    let job = job(db, conversation, CLEANING, at).await;
+/// INT-049: each request must have its own verified ZIP, including a returning homeowner.
+async fn page_zip(
+    db: &mut PgConnection,
+    session: Uuid,
+    her: Uuid,
+    conversation: Uuid,
+    at: Timestamp,
+) {
     ask_zip_for_page(
         db,
         session,
@@ -316,6 +319,14 @@ async fn web_request(db: &mut PgConnection) -> Request {
     .await
     .expect("zip");
     assert!(matches!(zip, ZipStep::Stored(_)));
+}
+
+/// Open a verified web-only request, and seed the ZIP via the real page ZIP route.
+async fn web_request(db: &mut PgConnection) -> Request {
+    let (conversation, session, her) = verify_web(db, "fake-t876-chat-session", ts(DAY)).await;
+    let at = ts(DAY);
+    let job = job(db, conversation, CLEANING, at).await;
+    page_zip(db, session, her, conversation, at).await;
     Request {
         her,
         conversation,
@@ -644,6 +655,7 @@ async fn later_request(
     assert_eq!(her, earlier.her);
     assert_ne!(conversation, earlier.conversation);
     let job = job(db, conversation, CLEANING, later(DAY, 2)).await;
+    page_zip(db, session, her, conversation, later(DAY, 2)).await;
     let r = Request {
         her,
         conversation,

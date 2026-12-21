@@ -533,3 +533,56 @@ async fn td_priv_18_a_purge_kept_by_an_unfinished_hold_task_runs_again_by_itself
     );
     assert_eq!(run_due(&workers, &registry, later(4)).await, 0);
 }
+
+/// L-1643, PRIV-007: a delayed answer waiting behind the purge must use the
+/// post-lock processing time even when its transaction began before expiry.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn address_waiting_across_retention_cutoff_cannot_refill_contact(pool: PgPool) {
+    use askhava_intake::api::{Taken, take_name_address};
+    use askhava_privacy::api::{lock_retention_for_purge, purge_contact};
+
+    let (contact, request) = seeded(&pool).await;
+    let open = "UPDATE intake.conversation SET closed_at = NULL,
+                opened_at = now() - interval '179 days' WHERE id = $1";
+    run(&pool, open, Some(request)).await;
+    let mut tx = pool.begin().await.expect("purge");
+    lock_retention_for_purge(&mut tx)
+        .await
+        .expect("retention lock");
+    sqlx::query("SELECT id FROM intake.homeowner WHERE id = $1 FOR UPDATE")
+        .bind(HOMEOWNER)
+        .execute(&mut *tx)
+        .await
+        .expect("homeowner lock");
+    let writing = tokio::spawn({
+        let pool = pool.clone();
+        async move {
+            let mut db = app(&pool).await;
+            let raw = SecretString::from("Zelda 12 Test Street".to_owned());
+            let at = Timestamp::now() - SignedDuration::from_hours(1);
+            take_name_address(&mut db, &vault(), (request, Uuid::new_v4()), &raw, at).await
+        }
+    });
+    wait_for_waiters(&pool, 1).await;
+    // Put the fixture's exact expiry between the writer's transaction start
+    // and the lock release. No sleep or assumption about machine speed.
+    sqlx::query(
+        "UPDATE intake.conversation SET opened_at = clock_timestamp() - interval '4320 hours' WHERE id = $1",
+    )
+    .bind(request)
+    .execute(&mut *tx)
+    .await
+    .expect("cutoff");
+    assert!(purge_contact(&mut tx, contact).await.expect("cleared"));
+    tx.commit().await.expect("purge commit");
+    assert_eq!(writing.await.expect("writer"), Ok(Taken::Ended));
+    assert_eq!(cleared(&pool, contact).await, (true, true));
+    let wrote: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = 'address_contact')",
+    )
+    .bind(request)
+    .fetch_one(&pool)
+    .await
+    .expect("address marker");
+    assert!(!wrote);
+}

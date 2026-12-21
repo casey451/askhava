@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE calls.safety_dial SET outcome = $3, audited = false\n         WHERE alert_id = $1 AND message_id = $2 AND\n           (outcome IS NULL OR (outcome = $4 AND $3 = $5))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b6fd5d915d7020ead7e5a54a622e664691ce0ab9d8c79fd84e7429f0887921fe"
+}

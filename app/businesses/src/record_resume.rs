@@ -12,10 +12,10 @@
 //! the start-up seed asks `core::api::due_or_running` whether a run is live and keys by due time.
 //!
 //! [`run_resume_one`] holds itself to 8 a.m. Arizona before any lookup outside 8 a.m. to 8 p.m.
-//! Arizona; then it makes one `licensing::api::read_own_record` through
-//! [`crate::signup_record::signup_record`] (a failed, misread or missing record does nothing and
+//! Arizona. It releases its checkout for the license lookup and rechecks the binding
+//! afterwards (a failed, misread or missing record does nothing and
 //! waits for the next list) and, in one transaction, calls
-//! [`crate::signup::resume_on_new_record`] and [`crate::identity::send_code_seen`] with the record
+//! [`crate::signup::resume_wait`] and [`crate::identity::send_code_seen`] with the record
 //! held in memory, so the code goes only to the new record contact (D-1712). A text step whose
 //! record phone's area-code time is still outside 8 a.m. to 8 p.m. rolls back and re-queues under
 //! `<kind>.held.<business>.<list date>.<until>` (QH-001); an email or letter step is not held.
@@ -36,8 +36,8 @@ use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::identity::{RecordContacts, Step, next_step, send_code_seen};
 use crate::models::{self, BusinessesError, db};
-use crate::signup::{SignupError, resume_on_new_record, waiting_on_record};
-use crate::signup_record::{RecordFound, SignupRecord, signup_record};
+use crate::signup::{RecordWait, SignupError, record_wait, resume_wait};
+use crate::signup_record::{RecordFound, SignupRecord, record_target};
 
 /// The `core.task` kind of the daily resume run (BIZ-026).
 pub const RESUME_KIND: &str = "businesses.record_resume";
@@ -210,33 +210,50 @@ pub async fn run_resume_one<S: LicenseRecords, V: VerifyAdapter>(
     if let Some(until) = arizona_hold(clock.now()) {
         return hold(&mut conn, business, until).await;
     }
-    if !waiting_on_record(&mut conn, business)
+    let wait = record_wait(&mut conn, business).await.map_err(|_| FAILED)?;
+    let Some(wait) = wait else {
+        return Ok(());
+    };
+    let target = record_target(&mut conn, business)
         .await
-        .map_err(|_| FAILED)?
+        .map_err(|_| FAILED)?;
+    drop(conn);
+    let Some(record) = target.lookup(pool, parts.0).await.map_err(|_| FAILED)? else {
+        return Ok(());
+    };
+    let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
+    if target
+        != record_target(&mut conn, business)
+            .await
+            .map_err(|_| FAILED)?
     {
         return Ok(());
     }
-    let read = signup_record(&mut conn, parts.0, business).await;
-    let SignupRecord::Read(found) = read.map_err(|_| FAILED)? else {
+    let read = target
+        .complete(&mut conn, &record)
+        .await
+        .map_err(|_| FAILED)?;
+    let SignupRecord::Read(found) = read else {
         return Ok(());
     };
     let now = clock.now();
     if let Some(until) = arizona_hold(now) {
         return hold(&mut conn, business, until).await;
     }
-    resume_and_send(&mut conn, business, (&found, (parts.1, parts.2)), now).await
+    resume_and_send(&mut conn, wait, (&found, (parts.1, parts.2)), now).await
 }
 
 /// The resume on `found`'s new contact and its next code in one transaction, held when the
 /// step's text is outside the record phone's window at `now` (QH-001).
 async fn resume_and_send<V: VerifyAdapter>(
     conn: &mut PgConnection,
-    business: Uuid,
+    wait: RecordWait,
     (found, verify): (&RecordFound, (&V, &SecretString)),
     now: Timestamp,
 ) -> Result<(), HandlerError> {
     let mut tx = conn.begin().await.map_err(|_| FAILED)?;
-    let resumed = resume_on_new_record(&mut tx, verify.1, (business, found.seen())).await;
+    let business = wait.business;
+    let resumed = resume_wait(&mut tx, verify.1, wait, found.seen()).await;
     if !resumed.map_err(|_| FAILED)? {
         return Ok(());
     }

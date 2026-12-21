@@ -24,7 +24,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/lib.rs`: Messaging (`askhava-messaging`, layer 3): the text templates, quiet hours and the outbox, so far.
 - `src/mailbox_code_mail.rs`: The business mailbox code email.
 - `src/missed_cards.rs`: The monthly missed-cards account email's rule.
-- `src/mode.rs`: Web-and-email mode, number suspension and the one configured number per audience.
+- `src/mode.rs`: Controls texting availability and the per-homeowner safety call limit during a suspension.
 - `src/mode_state.rs`: The stored texting mode of each audience's line and the paused-emergency follow-up.
 - `src/models.rs`: The outbox, sender-directory, inbox, delivery-event, opt-out event and suppression rows and their queries, all in the `messaging` schema.
 - `src/open_cards_digest.rs`: When the daily open-cards email goes, and to whom.
@@ -40,14 +40,16 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/retries.rs`: Text retries and what happens when they run out.
 - `src/rules.rs`: Quiet hours: when a text or a business email may go.
 - `src/scorecard_inputs.rs`: OPS-046's first-six-weeks email figures and the daily deferral check.
+- `src/send_cleanup.rs`: Recover known text refusals, blocks and holds by claimed attempt.
 - `src/send_window.rs`: When a non-urgent text to a homeowner may go, judged where her number may be read.
 - `src/sender_held.rs`: The hold on a phone waiting for the owner's approval.
 - `src/sender_pending.rs`: The sender-directory steps of a "LINK <PIN>" reply.
-- `src/service.rs`: The text outbox and the sender directory.
+- `src/service.rs`: The text outbox, carrier handoff and the sender directory.
 - `src/signin_mail.rs`: The business sign-in link email.
 - `src/spanish_switch.rs`: The stored owner-portal "Spanish conversations" switch and the records it rests on.
 - `src/status.rs`: A text's delivery status and how Twilio's status names fold into it.
 - `src/suppression_backlog.rs`: How many opt-out listings the suppression re-keying batch still has to move.
+- `src/suppression_recovery.rs`: Holds failed help-form and carrier opt-outs by blind index and recovers them from an ID-only task.
 - `src/suppression_rekey.rs`: Re-keying the suppression list to the active `VAULT_INDEX_KEY` version, and retiring an older version.
 - `src/suppression_versions.rs`: The start check that no `VAULT_INDEX_KEY` version is retired while an opt-out is held under it.
 - `src/templates.rs`: The template registry: fixed English and Spanish texts chosen by ID and language.

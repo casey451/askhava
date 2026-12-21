@@ -272,3 +272,82 @@ async fn con_021_and_con_028_no_text_without_consent_or_after_an_opt_out(pool: P
     assert_eq!(step(&mut db, &text, DAY).await, none);
     assert!(bodies(&mut db, her).await.is_empty());
 }
+
+fn queued_token(body: &str) -> LinkToken {
+    let (_, rest) = body.split_once(&page()).expect("quote page");
+    LinkToken::parse(rest.get(..64).expect("token length")).expect("token")
+}
+
+async fn held_notice(db: &mut PgConnection, job: Uuid, until: Timestamp) -> JobText {
+    let key = format!("{TEXT_KIND}.{job}.all_quotes_in.{}", until.as_microsecond());
+    let payload: Value = sqlx::query_scalar("SELECT payload FROM core.task WHERE dedupe_key = $1")
+        .bind(key)
+        .fetch_one(db)
+        .await
+        .expect("held task");
+    assert!(!payload.to_string().contains(&page()));
+    parse_job_text(&payload).expect("event")
+}
+
+/// L-1735: two linked notices reach the morning window together. The second
+/// waits for the first carrier result before replacing the first token.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn linked_job_notices_wait_for_dispatch_before_replacement(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (her, job) = quotes_ready(&mut db, ARIZONA).await;
+    let all = all_quotes_in(&mut db, job).await;
+    let first = JobText {
+        job,
+        version: all.version,
+        template: "first_quote",
+        values: serde_json::json!({"job": all.values["job"]}),
+    };
+    for notice in [&first, &all] {
+        assert_eq!(
+            step(&mut db, notice, NIGHT).await,
+            JobTextStep::Held(ts(MORNING))
+        );
+    }
+    let JobTextStep::Queued(row) = step(&mut db, &first, MORNING).await else {
+        panic!("first quote");
+    };
+    let JobTextStep::Held(retry) = step(&mut db, &all, MORNING).await else {
+        panic!("all quotes must wait");
+    };
+    assert_eq!(step(&mut db, &all, MORNING).await, JobTextStep::Held(retry));
+    let pending = bodies(&mut db, her).await;
+    assert_eq!(pending.len(), 1);
+    let original = queued_token(&pending[0].1);
+    assert_eq!(resolve(&mut db, &original).await, Ok(Some(job)));
+    sqlx::query(
+        "UPDATE messaging.outbox SET status = 'sending', sending_since = now() WHERE id = $1",
+    )
+    .bind(row.outbox_id)
+    .execute(&mut *db)
+    .await
+    .expect("carrier claim");
+    let held = held_notice(&mut db, job, retry).await;
+    let Ok(JobTextStep::Held(next)) = job_text_step(&mut db, &keys(), &held, retry).await else {
+        panic!("carrier unsettled");
+    };
+    assert_eq!(resolve(&mut db, &original).await, Ok(Some(job)));
+    sqlx::query(
+        "UPDATE messaging.outbox SET status = 'sent', sent_at = now(), body = NULL, \
+                 provider_sid = 'SM11111111111111111111111111111111' WHERE id = $1",
+    )
+    .bind(row.outbox_id)
+    .execute(&mut *db)
+    .await
+    .expect("carrier accepted");
+    let held = held_notice(&mut db, job, next).await;
+    let Ok(JobTextStep::Queued(second)) = job_text_step(&mut db, &keys(), &held, next).await else {
+        panic!("second notice");
+    };
+    let body: String = sqlx::query_scalar("SELECT body FROM messaging.outbox WHERE id = $1")
+        .bind(second.outbox_id)
+        .fetch_one(&mut *db)
+        .await
+        .expect("second body");
+    assert_eq!(resolve(&mut db, &original).await, Ok(None));
+    assert_eq!(resolve(&mut db, &queued_token(&body)).await, Ok(Some(job)));
+}

@@ -10,9 +10,9 @@
 use std::collections::BTreeSet;
 
 use askhava_businesses::api::{
-    Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, Ticks, add_owner, apply, create,
+    Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, add_owner, apply, create,
     record_alert_answer, send_emergency_test, set_after_hours, set_emergency_emails, set_job_types,
-    set_ticks, set_towns, suspend_after_hours,
+    set_towns, suspend_after_hours,
 };
 use askhava_intake::api::rules::{Inbound, Settings};
 use askhava_intake::api::{
@@ -63,17 +63,23 @@ fn templates(texts: &[askhava_intake::api::Queued]) -> Vec<&'static str> {
 }
 
 /// One active HVAC business in the town with an owner (a fake mailbox) and no tick (BIZ-007).
-async fn hvac_business(db: &mut Db) -> Acting {
-    let id = create(db, false, az("09:00")).await.expect("create");
+async fn hvac_business(db: &mut Db, age: SignedDuration) -> Acting {
+    let id = create(db, false, az("09:00") - age).await.expect("create");
     let done = Checks {
         code_done: true,
         match_passed: true,
         flagged: false,
     };
-    apply(db, id, Event::Checked(done), Actor::System, az("09:01"))
-        .await
-        .expect("active");
-    let member = add_owner(db, id, Uuid::from_u128(0x39F), az("09:02"))
+    apply(
+        db,
+        id,
+        Event::Checked(done),
+        Actor::System,
+        az("09:01") - age,
+    )
+    .await
+    .expect("active");
+    let member = add_owner(db, id, Uuid::from_u128(0x39F), az("09:02") - age)
         .await
         .expect("owner");
     let actor = Actor::Business(id);
@@ -90,33 +96,17 @@ async fn hvac_business(db: &mut Db) -> Acting {
 }
 
 /// The owner turns the switch on, sends the test and answers Yes (D-2010).
-async fn owner_covers(db: &mut Db, owner: Acting) {
-    let at = az("09:03");
+async fn owner_covers(db: &mut Db, owner: Acting, at: Timestamp) {
     set_emergency_emails(db, owner, true, at).await.expect("on");
     send_emergency_test(db, owner, at).await.expect("test");
     record_alert_answer(db, owner, true, at).await.expect("yes");
 }
 
-/// One active HVAC business in the town that nobody covers, ticked through `set_ticks`.
-async fn ticked_uncovered_business(db: &mut Db) {
-    let owner = hvac_business(db).await;
-    let ticks = Ticks {
-        overflow_on: false,
-        speaks_spanish: false,
-        insurance: None,
-        after_hours: true,
-    };
-    let actor = Actor::Business(owner.business);
-    set_ticks(db, owner.business, ticks, actor)
-        .await
-        .expect("ticks");
-}
-
-/// One active HVAC business in the town with the after-hours tick, covered by its owner (BIZ-007).
-async fn after_hours_business(db: &mut Db) -> Acting {
-    let owner = hvac_business(db).await;
-    owner_covers(db, owner).await;
-    let life = (az("09:04"), EMERGENCY_YES_LIFE);
+/// A covered tick can outlive the owner's Yes (BIZ-007).
+async fn ticked_business(db: &mut Db, age: SignedDuration) -> Acting {
+    let owner = hvac_business(db, age).await;
+    owner_covers(db, owner, az("09:03") - age).await;
+    let life = (az("09:04") - age, EMERGENCY_YES_LIFE);
     set_after_hours(db, owner.business, true, life)
         .await
         .expect("tick");
@@ -169,7 +159,7 @@ async fn how(db: &mut Db, msg: &TextIn<'_>, id: Uuid) -> Answered {
 /// choice; "1" again chooses emergency and the job is released at once, before any trade question.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_13_urgent_at_night_count_choice_and_release(mut db: Db) {
-    after_hours_business(&mut db).await;
+    ticked_business(&mut db, SignedDuration::ZERO).await;
     let contact = Uuid::from_u128(0x39A);
     let opened = first(&mut db, contact, az("22:40"), "AC died, 92 inside").await;
     assert_eq!(templates(&opened.texts), ["consent"]);
@@ -200,7 +190,7 @@ async fn td_int_13_urgent_at_night_count_choice_and_release(mut db: Db) {
 /// SAFE and for the ZIP; it is released as soon as the ZIP is in, before the trade questions.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_12_release_waits_for_safe_and_the_zip(mut db: Db) {
-    after_hours_business(&mut db).await;
+    ticked_business(&mut db, SignedDuration::ZERO).await;
     let contact = Uuid::from_u128(0x39B);
     let opened = first(&mut db, contact, az("23:00"), "smell gas by the furnace").await;
     assert_eq!(templates(&opened.texts), ["emergency_911", "consent"]);
@@ -250,7 +240,7 @@ async fn td_int_15_no_after_hours_business_no_choice(mut db: Db) {
 /// choice; "2" and "3" get nothing; "4" asks the day.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_16_daytime_choice_and_answer_four(mut db: Db) {
-    after_hours_business(&mut db).await;
+    ticked_business(&mut db, SignedDuration::ZERO).await;
     let cases = [
         ("1", vec![CHOICE_TEMPLATE]),
         ("2", vec![]),
@@ -321,11 +311,11 @@ async fn urgent_at_night(db: &mut Db, contact: Uuid) -> Answered {
     how(db, &text(contact, az("22:42"), 1, "1"), id).await
 }
 
-/// TD-INT-41 (INT-033, BIZ-007, D-2010, D-2703): a business ticked through `set_ticks` that nobody
-/// covers is not counted: at 22:42 the homeowner gets the zero text and no choice.
+/// TD-INT-41 (INT-033, BIZ-007, D-2010, D-2703): a ticked business whose only Yes
+/// expired is not counted: at 22:42 the homeowner gets the zero text and no choice.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_41_a_ticked_business_nobody_covers_is_not_counted(mut db: Db) {
-    ticked_uncovered_business(&mut db).await;
+    ticked_business(&mut db, EMERGENCY_YES_LIFE).await;
     let asked = urgent_at_night(&mut db, Uuid::from_u128(0x3A8)).await;
     assert_eq!(templates(&asked.texts), [NIGHT_NONE_TEMPLATE]);
     assert_eq!(released(&mut db).await, 0);
@@ -335,7 +325,7 @@ async fn td_int_41_a_ticked_business_nobody_covers_is_not_counted(mut db: Db) {
 /// night cards is not counted: at 22:42 the homeowner gets the zero text and no choice.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_41_a_suspended_business_is_not_counted(mut db: Db) {
-    let owner = after_hours_business(&mut db).await;
+    let owner = ticked_business(&mut db, SignedDuration::ZERO).await;
     let newly = suspend_after_hours(&mut db, owner.business, az("20:00"))
         .await
         .expect("suspend");
@@ -343,4 +333,48 @@ async fn td_int_41_a_suspended_business_is_not_counted(mut db: Db) {
     let asked = urgent_at_night(&mut db, Uuid::from_u128(0x3A9)).await;
     assert_eq!(templates(&asked.texts), [NIGHT_NONE_TEMPLATE]);
     assert_eq!(released(&mut db).await, 0);
+}
+
+/// L-1904, INT-029, INT-049: a previous town and even a delayed ZIP for
+/// that old request cannot release a new emergency for the same homeowner.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn emergency_waits_for_this_requests_area_check(mut db: Db) {
+    use askhava_intake::api::{ZipStep, answer_zip};
+
+    let contact = Uuid::from_u128(0x1904);
+    let old = first(&mut db, contact, az("09:00"), "leaking tap").await;
+    let previous = old.conversation.expect("old request");
+    area_done(&mut db, previous, az("09:01")).await;
+    sqlx::query("UPDATE intake.conversation SET closed_at = $2 WHERE id = $1")
+        .bind(previous)
+        .bind(az("09:02").to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("close previous request");
+    let next = text(contact, az("10:00"), 2, "AC died, 92 inside");
+    let opened = receive_text(&mut db, &secret(), &next, Settings::default())
+        .await
+        .expect("return");
+    let request = opened.conversation.expect("current request");
+    assert_ne!(request, previous);
+    let pick = text(contact, az("10:01"), 3, "1");
+    let choice = answer_choice(&mut db, &pick, request)
+        .await
+        .expect("choice");
+    assert_eq!((choice.read, choice.released), (Some("emergency"), false));
+    assert_eq!(released(&mut db).await, 0);
+    for (id, inbox, time, expected, total) in [
+        (previous, 4, "10:02", false, 0),
+        (request, 5, "10:03", true, 1),
+        (previous, 6, "10:04", false, 1),
+    ] {
+        let reply = text(contact, az(time), inbox, "86404");
+        let step = answer_zip(&mut db, &secret(), (&reply, id), Settings::default()).await;
+        assert!(matches!(step, Ok(ZipStep::Stored(_))));
+        let sent = release_emergency(&mut db, request, az(time))
+            .await
+            .expect("release");
+        assert_eq!(sent, expected);
+        assert_eq!(released(&mut db).await, total);
+    }
 }

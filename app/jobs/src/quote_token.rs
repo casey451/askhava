@@ -142,3 +142,32 @@ async fn record(db: &mut PgConnection, job: Uuid, action: &'static str) -> Resul
         .map(|_| ())
         .map_err(|_| TokenError::Database)
 }
+
+/// SEC-037, PICK-046: reproduce the job's live link for another pending
+/// lapse notice. Keep its row locked until the caller commits the notice.
+/// Missing, revoked or mismatched tokens are never returned. Never log the result.
+///
+/// # Errors
+///
+/// [`TokenError::Database`] if the token row cannot be read.
+pub async fn locked_live(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    secret: &IdSecret,
+    job: Uuid,
+) -> Result<Option<LinkToken>, TokenError> {
+    let row = sqlx::query!(
+        "SELECT salt, token_hash FROM jobs.quote_token
+         WHERE job_id = $1 AND key_version = $2 AND revoked_at IS NULL FOR UPDATE",
+        job,
+        i32::from(secret.version()),
+    )
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(|_| TokenError::Database)?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let salt = LinkSalt::from_bytes(&row.salt).map_err(|_| TokenError::Database)?;
+    let token = link_token(secret, LinkKind::QuotePage, job, &salt);
+    Ok((token.hash().as_slice() == row.token_hash.as_slice()).then_some(token))
+}

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH eligible AS (SELECT m.id, m.business_id FROM businesses.team_member m JOIN businesses.email_check e ON e.member_id = m.id AND e.business_id = m.business_id WHERE m.removed_at IS NULL AND m.confirm_and_billing AND e.pick_alert_yes_at <= $1 ORDER BY m.business_id, m.is_owner DESC, m.id FOR SHARE OF m) UPDATE businesses.email_check c SET pick_alert_yes_at = NULL FROM eligible m WHERE m.id = c.member_id AND m.business_id = c.business_id AND c.pick_alert_yes_at <= $1 RETURNING c.member_id, c.business_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "member_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "businesses.email_check",
+            "name": "member_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "business_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "businesses.email_check",
+            "name": "business_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "3b213cb031c72341133b6d97618be71560c1cd211127e9db7354c42070af3b03"
+}

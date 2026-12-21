@@ -135,7 +135,7 @@ struct MapFile {
     commercial_only: Vec<String>,
     classes: Vec<ClassRow>,
     #[serde(default)]
-    scope_tags: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    scope_tags: ScopeTags,
     #[serde(default)]
     unclear: Vec<UnclearRow>,
 }
@@ -201,8 +201,8 @@ struct Category {
     opening: Opening,
 }
 
-/// One class row after its own grants are read, before `includes` are followed.
-struct Direct {
+struct Direct<'a> {
+    scope: Option<Scope<'a>>,
     grants: BTreeSet<JobTypeKey>,
     includes: Vec<String>,
     no_structural: bool,
@@ -233,8 +233,8 @@ impl ClassMap {
 
     /// LIC-043, LIC-035, LIC-045, LIC-046, D-392: reads a license map and a category catalog and
     /// resolves every class: its own grants (`all` the listed job types, `also` refused ones,
-    /// `only` the named ones), kept to its `scope` tags for a subclassification, then the classes
-    /// it includes; a row marked unclear is removed from the class and so never inherited; a
+    /// `only` the named ones) plus the classes it includes, all kept to the receiving scope.
+    /// A row marked unclear is removed from the class and so never inherited. A
     /// `no_structural` class loses [`STRUCTURAL_JOB_TYPES`].
     ///
     /// # Errors
@@ -396,13 +396,29 @@ fn read_categories(text: &str) -> Result<BTreeMap<String, Category>, ClassMapErr
     Ok(cats)
 }
 
-/// LIC-043, LIC-035, D-504: a class row's own grants, each job type checked against its category
-/// and, for a subclassification, kept only when one of its scope tags is in the row's scope.
-fn read_direct(
-    row: &ClassRow,
+type ScopeTags = BTreeMap<String, BTreeMap<String, Vec<String>>>;
+
+/// LIC-035: check the receiving scope against the category and job together.
+struct Scope<'a> {
+    accepted: &'a [String],
+    tags: &'a ScopeTags,
+}
+
+impl Scope<'_> {
+    fn allows(&self, (category, job): &JobTypeKey) -> bool {
+        self.tags
+            .get(category)
+            .and_then(|by_job| by_job.get(job))
+            .is_some_and(|tags| tags.iter().any(|tag| self.accepted.contains(tag)))
+    }
+}
+
+/// LIC-043, LIC-035, D-504: validate the named jobs here. Apply scope after includes.
+fn read_direct<'a>(
+    row: &'a ClassRow,
     cats: &BTreeMap<String, Category>,
-    tags: &BTreeMap<String, BTreeMap<String, Vec<String>>>,
-) -> Result<Direct, ClassMapError> {
+    tags: &'a ScopeTags,
+) -> Result<Direct<'a>, ClassMapError> {
     let mut grants = BTreeSet::new();
     for (cat_id, grant) in &row.job_types {
         let cat = cats
@@ -417,17 +433,14 @@ fn read_direct(
         }
         let all = cat.listed.iter().filter(|_| grant.all);
         for job_type in all.chain(named) {
-            let in_scope = row.scope.as_ref().is_none_or(|scope| {
-                tags.get(cat_id)
-                    .and_then(|by_job| by_job.get(job_type))
-                    .is_some_and(|t| t.iter().any(|tag| scope.contains(tag)))
-            });
-            if in_scope {
-                grants.insert((cat_id.clone(), job_type.clone()));
-            }
+            grants.insert((cat_id.clone(), job_type.clone()));
         }
     }
     Ok(Direct {
+        scope: row
+            .scope
+            .as_deref()
+            .map(|accepted| Scope { accepted, tags }),
         grants,
         includes: row.includes.iter().map(|c| norm(c)).collect(),
         no_structural: row.no_structural,
@@ -438,7 +451,7 @@ fn read_direct(
 /// less its unclear rows (so they are never inherited) and, for `no_structural`, structural work.
 fn resolve(
     name: &str,
-    direct: &BTreeMap<String, Direct>,
+    direct: &BTreeMap<String, Direct<'_>>,
     unclear: &BTreeMap<String, BTreeSet<JobTypeKey>>,
     done: &mut BTreeMap<String, BTreeSet<JobTypeKey>>,
     path: &mut Vec<String>,
@@ -458,6 +471,10 @@ fn resolve(
         set.extend(resolve(included, direct, unclear, done, path)?);
     }
     path.pop();
+    // L-1973: filter the local union, leaving each included class's cached grants intact.
+    if let Some(scope) = &row.scope {
+        set.retain(|key| scope.allows(key));
+    }
     if let Some(rows) = unclear.get(name) {
         set.retain(|key| !rows.contains(key));
     }
@@ -500,4 +517,30 @@ fn cents(amount: &str) -> Option<u64> {
         .ok()?
         .checked_mul(100)?
         .checked_add(cents.parse().ok()?)
+}
+
+/// LIC-035, L-1973: report invalid includes in the shipped catalog even though
+/// the runtime strips such grants from the receiving class.
+#[test]
+fn shipped_scoped_includes_only_name_in_scope_jobs() {
+    let file: MapFile = serde_saphyr::from_str(LICENSE_MAP).expect("license map");
+    let map = ClassMap::shipped().expect("resolved license map");
+    for row in &file.classes {
+        let Some(accepted) = row.scope.as_deref() else {
+            continue;
+        };
+        let scope = Scope {
+            accepted,
+            tags: &file.scope_tags,
+        };
+        for included in std::iter::once(&row.class).chain(&row.includes) {
+            for job in map.job_types(&[included]) {
+                assert!(
+                    scope.allows(&job),
+                    "{} inherits {job:?} from {included}",
+                    row.class
+                );
+            }
+        }
+    }
 }

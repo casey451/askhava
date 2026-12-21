@@ -20,7 +20,7 @@ use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool, Postgres, Transaction};
 
 use crate::conversation::{ADDRESS_CONTACT, ask_name_address};
 use crate::job_texts::job_homeowner;
@@ -178,25 +178,20 @@ async fn queue_address_in(
     Ok(id.is_some())
 }
 
-/// Queues one [`ADDRESS_IN_KIND`] event per pick of `conversation` whose release waits for the
-/// address, in its own transaction (INT-029, D-1739, D-3431); returns how many were new. Its one
-/// caller is `take_name_address`, after it stored her answer; a pick's event is deduped for good,
-/// so a second answer queues nothing for it.
+/// Queues each waiting pick's event in the same transaction as the contact and
+/// answer (INT-029, D-3431, L-1588). Repeated answers keep one event per pick.
 ///
 /// # Errors
-/// [`IntakeError::Database`]; nothing queued.
+/// [`IntakeError::Database`]. The caller must roll back the address save on error.
 pub(crate) async fn address_arrived(
-    db: &mut PgConnection,
+    tx: &mut Transaction<'_, Postgres>,
     conversation: Uuid,
     at: Timestamp,
-) -> Result<usize, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    let mut queued = 0;
-    for pick in waiting_picks(&mut tx, conversation).await? {
-        queued += usize::from(queue_address_in(&mut tx, pick, at).await?);
+) -> Result<(), IntakeError> {
+    for pick in waiting_picks(tx, conversation).await? {
+        queue_address_in(tx, pick, at).await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
-    Ok(queued)
+    Ok(())
 }
 
 /// The [`ADDRESS_IN_KIND`] payload: the pick ID only.

@@ -25,7 +25,7 @@
 //! the way out of `lift_no_cover`'s `license` hold. Every pause and resume is a system-actor
 //! status audit row, which the weekly digest counts (OPS-030, D-3882).
 
-use askhava_core::api::{HandlerError, NewTask, enqueue};
+use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
 use askhava_licensing::api::{
     DailyListSettings, FailureLimits, RocStanding, UnknownStanding, lock_checks, next_slot,
     recheck_paused, roc_standing, unknown_standing,
@@ -100,25 +100,51 @@ pub async fn run_standing(
     applied.map_err(|_| FAILED)
 }
 
+/// LIC-007, L-1988: retry one failed active check against the latest stored ROC list. Read
+/// the current status and bound number under the same check lock as the regular sweep.
+/// Like a paused recheck this is database-only and skips a check already recorded today.
+///
+/// # Errors
+///
+/// A malformed task or database failure. The worker retries this business independently.
+pub async fn run_active_check(
+    pool: &PgPool,
+    task: &Claimed,
+    now: Timestamp,
+) -> Result<(), HandlerError> {
+    let id = task.payload["business"]
+        .as_str()
+        .and_then(|text| Uuid::parse_str(text).ok())
+        .ok_or(HandlerError("invalid active license check task"))?;
+    let mut tx = pool.begin().await.map_err(|_| FAILED)?;
+    lock_checks(&mut tx, id).await.map_err(|_| FAILED)?;
+    let business = crate::models::read(&mut tx, id).await.map_err(|_| FAILED)?;
+    if business.status.receives_cards() {
+        recheck_paused(&mut tx, id, now).await.map_err(|_| FAILED)?;
+    }
+    tx.commit().await.map_err(|_| FAILED)
+}
+
 /// LIC-008, D-4310: warns or pauses every active business whose ROC status is unknown at `now`,
 /// then checks and resumes every business paused for `license` (the module doc has the rules).
 ///
 /// # Errors
 ///
-/// `Database`, `Audit` or `MovedOn`; what was done for earlier businesses stays.
+/// The first account error after both passes, or `Database` if a scan or connection fails.
 pub async fn apply_standing(
     conn: &mut PgConnection,
     now: Timestamp,
     lists: DailyListSettings,
 ) -> Result<(), BusinessesError> {
+    let mut first = None;
     for id in in_status(conn, AccountStatus::Active, None).await? {
-        stand(conn, id, now, lists).await?;
+        remember_failure(stand(conn, id, now, lists).await, conn, &mut first).await?;
     }
     let reason = Some(PauseReason::License);
     for id in in_status(conn, AccountStatus::Paused, reason).await? {
-        lift(conn, id, now, lists.run_hour).await?;
+        remember_failure(lift(conn, id, now, lists.run_hour).await, conn, &mut first).await?;
     }
-    Ok(())
+    first.map_or(Ok(()), Err)
 }
 
 /// LIC-008, D-4310, D-199: where an unknown ROC status stands at `now`, with the failure start
@@ -172,8 +198,7 @@ async fn stand(
     lists: DailyListSettings,
 ) -> Result<(), BusinessesError> {
     let mut tx = db(conn.begin().await)?;
-    let read = standing_locked(&mut tx, id, lists.run_hour).await;
-    let check = read?;
+    let check = standing_locked(&mut tx, id, lists.run_hour).await?;
     let stands = check.and_then(|c| standing_at(c, now, lists.limits));
     let (paused, spell) = match stands {
         Some((UnknownStanding::Warned, since, pause_at)) => (false, (since, pause_at)),
@@ -336,4 +361,19 @@ async fn set_reason(
     };
     let logged = audit(tx, &entry).await;
     logged.map(|_| ()).map_err(|_| BusinessesError::Audit)
+}
+
+/// LIC-008, L-2797: flush the failed account's rollback before continuing.
+/// A broken connection stops the scan. An isolated failure asks the worker
+/// to retry after all other warnings and resumptions have had their turn.
+async fn remember_failure(
+    result: Result<(), BusinessesError>,
+    conn: &mut PgConnection,
+    first: &mut Option<BusinessesError>,
+) -> Result<(), BusinessesError> {
+    if let Err(error) = result {
+        db(conn.ping().await)?;
+        first.get_or_insert(error);
+    }
+    Ok(())
 }

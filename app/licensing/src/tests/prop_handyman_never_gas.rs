@@ -30,7 +30,7 @@ const GAS_WORDS: [&str; 8] = [
 /// Smoke-alarm, fire-sprinkler and permit phrases as a homeowner might write them (LIC-021,
 /// LIC-022, D-2637), with D-7416's inflected wall-removal and roof wordings (each wall wording
 /// ends past the wall word, since "the wall tv" names a thing on the wall).
-const BLOCKED_PHRASES: [&str; 18] = [
+const BLOCKED_PHRASES: [&str; 21] = [
     "smoke alarm",
     "Smoke Detectors",
     "hardwired smoke detector",
@@ -49,6 +49,9 @@ const BLOCKED_PHRASES: [&str; 18] = [
     "take out a wall and",
     "tear down the load bearing wall now",
     "the wall was removed",
+    "replace my water heater and",
+    "water heater replacement today",
+    "instalar el calentador de agua ahora",
 ];
 
 /// The dashes a homeowner may type between two words (D-7416): hyphen, non-breaking hyphen, en

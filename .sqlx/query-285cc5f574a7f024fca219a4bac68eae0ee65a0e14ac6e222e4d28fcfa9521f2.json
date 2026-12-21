@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM core.pending_dead_day\n           WHERE (utc_day, kind) = (SELECT utc_day, kind FROM core.pending_dead_day\n                                    ORDER BY utc_day, kind LIMIT 1 FOR UPDATE SKIP LOCKED)\n           RETURNING kind, utc_day, deaths",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "core.pending_dead_day",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "utc_day",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "core.pending_dead_day",
+            "name": "utc_day"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "deaths",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "core.pending_dead_day",
+            "name": "deaths"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "285cc5f574a7f024fca219a4bac68eae0ee65a0e14ac6e222e4d28fcfa9521f2"
+}

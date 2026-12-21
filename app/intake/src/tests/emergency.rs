@@ -36,6 +36,15 @@ const MATCHES: &[(&str, Hazard)] = &[
     ("la alarma está sonando", Hazard::CoAlarm),
     ("smoke in the kitchen", Hazard::SmokeFire),
     ("outlet caught fire", Hazard::SmokeFire),
+    (
+        "There is a fire. Alarming heat in the hallway.",
+        Hazard::SmokeFire,
+    ),
+    ("I see smoke. Alarming noise outside.", Hazard::SmokeFire),
+    ("fire alarms and a fire", Hazard::SmokeFire),
+    ("smoke by the smoke detectors", Hazard::SmokeFire),
+    ("Hay humo junto al detector de humos", Hazard::SmokeFire),
+    ("Las alarmas de humos fallan. Hay humo.", Hazard::SmokeFire),
     ("en llamas", Hazard::SmokeFire),
     ("outlet is sparking", Hazard::Electrical),
     ("breaker panel is smoking", Hazard::Electrical),
@@ -73,6 +82,34 @@ fn td_int_01_the_911_list_matches_by_stem() {
         Check::Clear
     );
     assert_eq!(check("smoke alarm beeps every minute", false), Check::Clear);
+}
+
+/// INT-037: distinguish a location from a battery clue. A real alarm takes precedence.
+#[test]
+fn beeping_alarm_requires_a_whole_battery_clue() {
+    for words in [
+        "smoke alarm beeping on the lower floor",
+        "smoke alarm beeping upstairs",
+        "CO alarm beeping by the lowest stair",
+    ] {
+        assert_eq!(check(words, false), Check::BeepQuestion, "{words}");
+    }
+    for words in [
+        "CO alarm beeping, display reads LOW!",
+        "smoke alarm beeping once a minute downstairs",
+        "smoke alarm beeping, battery's dead",
+        "smoke alarm beeping, battery’s dead",
+        "smoke detector beeping, changed batteries",
+        "la alarma de humo pita, batería baja",
+        "el detector de humo está pitando, cambié las baterías",
+        "la alarma de humo pita cada minuto",
+    ] {
+        assert_eq!(check(words, false), Check::Clear, "{words}");
+    }
+    assert_eq!(
+        check("smoke alarm beeping, low battery, now going off", false),
+        Check::Match(Hazard::CoAlarm)
+    );
 }
 
 /// TD-INT-01 (INT-002, D-165): street names never match: not in the name-and-address answer, and
@@ -145,6 +182,17 @@ fn td_int_01_no_false_matches() {
         "car alarm going off next door",
         "phone line down since Monday",
         "my fire alarm keeps chirping",
+        "fire alarm fire alarm",
+        "fire alarms and smoke detectors",
+        "fire pits, fire tables, fire sprinklers and fire extinguishers",
+        "detectores de humo y alarmas de humo",
+        "Cambiar el detector de humos",
+        "Cambiar los detectores de humos",
+        "Cambiar la alarma de humos",
+        "Cambiar las alarmas de humos",
+        "spark plugs and shock absorbers",
+        "car alarms going off",
+        "internet lines down",
     ] {
         assert_eq!(check(words, false), Check::Clear, "{words}");
     }
@@ -298,6 +346,7 @@ fn td_int_10_negated_and_questions_are_not_safe() {
 #[test]
 fn td_int_13_negated_answers_are_not_today() {
     assert_ne!(urgency("not urgent"), Some(Urgency::Today));
+    assert_ne!(urgency("not urgently"), Some(Urgency::Today));
     assert_eq!(urgency("not today, in a few days"), Some(Urgency::FewDays));
     assert_eq!(urgency("by 12/1"), Some(Urgency::ByDay));
     assert_eq!(urgency("by Friday please"), Some(Urgency::ByDay));
@@ -789,4 +838,66 @@ async fn request_without_consent_still_holds_and_alerts(mut db: Db) {
             .await
             .expect("audit")
     );
+}
+
+/// L-1662, INT-002, INT-037, CALL-022: naming equipment near a switch supplies no smoke.
+#[test]
+fn smoke_equipment_near_wiring_does_not_trigger_an_electrical_emergency() {
+    for (words, expected) in [
+        ("Install a smoke detector by the switch", Check::Clear),
+        ("Replace smoke-detector next to outlet", Check::Clear),
+        ("Switch and smoke‑alarm installation", Check::Clear),
+        ("100 Smoketree\nAve", Check::Clear),
+        ("Replace smoke alarms near the breaker panel", Check::Clear),
+        (
+            "Cambiar detector de humo junto al interruptor",
+            Check::Clear,
+        ),
+        ("Smoke alarm beeping by the outlet", Check::BeepQuestion),
+        ("Smoke detector by switch chirps, low battery", Check::Clear),
+    ] {
+        assert_eq!(check(words, false), expected, "{words}");
+        assert!(!crate::emergency::safety_call_trigger(words), "{words}");
+    }
+}
+
+/// Independent danger evidence still takes precedence over the equipment name.
+#[test]
+fn smoke_equipment_keeps_active_electrical_and_alarm_reports() {
+    for (words, hazard) in [
+        (
+            "Smoke detector by the switch is smoking",
+            Hazard::Electrical,
+        ),
+        ("Smoke alarm and smoke from the panel", Hazard::Electrical),
+        ("A plug is burning under a smoke alarm", Hazard::Electrical),
+        ("Smoke detector by a sparking outlet", Hazard::Electrical),
+        ("Smoke alarm by the switch going off", Hazard::CoAlarm),
+    ] {
+        assert_eq!(check(words, false), Check::Match(hazard), "{words}");
+        assert!(crate::emergency::safety_call_trigger(words), "{words}");
+    }
+}
+
+/// INT-002, L-1662: punctuation folded to a space must not turn a smoke
+/// report and an independent sentence into a device name.
+#[test]
+fn smoke_equipment_exclusions_stop_at_clause_boundaries() {
+    for words in [
+        "Outlet emitting smoke. Detector is broken",
+        "Switch producing smoke, alarm is dead",
+        "Smoke\nDetector broken near the switch",
+        "Smoke! Alarm by outlet failed",
+        "Breaker giving off smoke; detector needs service",
+    ] {
+        assert_eq!(
+            check(words, false),
+            Check::Match(Hazard::Electrical),
+            "{words}"
+        );
+        assert!(crate::emergency::safety_call_trigger(words), "{words}");
+    }
+    let report = "I see smoke. Alarm is broken.";
+    assert_eq!(check(report, false), Check::Match(Hazard::SmokeFire));
+    assert!(crate::emergency::safety_call_trigger(report));
 }

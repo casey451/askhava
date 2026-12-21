@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH intro AS (SELECT kind, job_id, recorded_at, row_number() OVER\n           (PARTITION BY business_id ORDER BY recorded_at, seq) AS nth\n           FROM payments.ledger_entry WHERE kind IN\n           ('charge', 'free-first-win', 'repeat-customer', 'fee-free-job-type'))\n         SELECT job_id AS \"job!\",\n           count(*) FILTER (WHERE recorded_at >= $2 AND kind <> 'charge') AS \"week_free!\",\n           count(*) FILTER (WHERE recorded_at >= $2) AS \"week_all!\",\n           count(*) FILTER (WHERE recorded_at >= $3 AND kind <> 'charge') AS \"pilot_free!\",\n           count(*) FILTER (WHERE recorded_at >= $3) AS \"pilot_all!\"\n         FROM intro WHERE nth > 1 AND job_id = ANY($1)\n           AND recorded_at >= LEAST($2, $3) AND recorded_at < $4 GROUP BY job_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "job!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payments.ledger_entry",
+            "name": "job_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "week_free!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "week_all!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "pilot_free!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "pilot_all!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "b0640a94b69d272fcd57922336e5877514064c3d10a4e6344e8252e31b9a2a27"
+}

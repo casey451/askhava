@@ -19,9 +19,9 @@ pub use crate::email::{Email, EmailAdapter, ResendEmail};
 pub use crate::letters::{LettersAdapter, LobLetters, SentLetter};
 pub use crate::license_sources::{LicenseLists, LicenseRecords, LicenseSource};
 pub use crate::payments::{
-    CHARGE_PAGE_MAX, CardFacts, CardRead, Charge, ChargeList, ConfirmedIntent, IntentMetadata,
-    ListedCharge, PaymentIntent, PaymentsAdapter, SetUpIntent, StripePayments, StripeRefund,
-    ThreeDs, UnconfirmedIntent,
+    CHARGE_PAGE_MAX, CardFacts, CardRead, Charge, ChargeList, ConfirmedIntent, EvidenceState,
+    IntentMetadata, ListedCharge, PaymentIntent, PaymentsAdapter, SetUpIntent, StripePayments,
+    StripeRefund, ThreeDs, UnconfirmedIntent,
 };
 pub use crate::resend_config::ResendConfig;
 pub use crate::signatures::{
@@ -33,7 +33,7 @@ pub use crate::sms::{
     TwilioMessageReader, TwilioSms,
 };
 pub use crate::sms_list::{SENT_LOG_MAX_PAGES, SENT_LOG_PAGE_SIZE, SentMessage, SmsSentLog};
-pub use crate::storage::{LocalStorage, StorageAdapter, StorageDelete};
+pub use crate::storage::{LocalStorage, PHOTO_PAGE_SIZE, StorageAdapter, StorageDelete};
 pub use crate::verify::{CodeChannel, TwilioVerify, VerifyAdapter};
 pub use crate::voice::{CALL_EVENTS, CallPlan, CallState, MAX_TWIML, TwilioVoice, VoiceAdapter};
 pub use crate::web_link::WebLink;

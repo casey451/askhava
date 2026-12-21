@@ -25,8 +25,8 @@ use askhava_picks::api::{Step, UNREACHABLE_STEP_KIND, accepted_pick, contact_cho
 use askhava_privacy::api::{CommonWords, Known, NameMemory, keep_problem_words, scrub};
 use askhava_quotes::api::earliest_visit;
 use jiff::Timestamp;
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{Connection, PgConnection};
 
 use crate::models::{self, IntakeError};
 use crate::service::TextIn;
@@ -72,13 +72,13 @@ pub(crate) async fn check_in_reply(
         return Ok(Some(due.job));
     }
     let safety = has_safety_word(msg.inbound.words);
-    if answer == Answer::Problem {
-        keep_words(db, msg, due.job, safety).await?;
-    }
     let inbound = Inbound {
         inbox: msg.inbox_id,
         safety,
     };
+    if answer == Answer::Problem {
+        return answer_problem(db, msg, &due, inbound).await;
+    }
     let how = (answer, due.check, due.contact);
     let actor = Actor::Homeowner(msg.contact);
     // A job that moved on meanwhile changes nothing and raises nothing; the reply was still a
@@ -219,4 +219,29 @@ fn job_err(e: askhava_jobs::api::JobsError) -> IntakeError {
     } else {
         IntakeError::Job
     }
+}
+
+/// JOB-016, PRIV-006, L-1628: store first so a failed write still fails delivery.
+/// Only an applied close may retain the words. A competing move wins without
+/// sending this check-in reply on to intake or undoing the inbox receipt.
+async fn answer_problem(
+    db: &mut PgConnection,
+    msg: &TextIn<'_>,
+    due: &Due,
+    inbound: Inbound,
+) -> Result<Option<Uuid>, IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    keep_words(&mut tx, msg, due.job, inbound.safety).await?;
+    let how = (Answer::Problem, due.check, due.contact);
+    let who = (msg.received_at, Actor::Homeowner(msg.contact));
+    let answered = answer_check_in(&mut tx, due.job, how, inbound, who)
+        .await
+        .map_err(job_err)?;
+    if answered.applied().is_some() {
+        tx.commit().await
+    } else {
+        tx.rollback().await
+    }
+    .map_err(|_| IntakeError::Database)?;
+    Ok(Some(due.job))
 }

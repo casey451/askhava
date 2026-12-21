@@ -682,3 +682,32 @@ fn td_int_21_contracted_and_spanish_negations_ask() {
     }
     assert_eq!(keyword_answer(&leak_where, "water under a sink"), Some(1));
 }
+
+/// L-1836, INT-015: a negative answer cannot select a smell or resolve the
+/// prompt. A subsequent positive number still answers that same question.
+#[test]
+fn negative_smell_choices_leave_the_question_unanswered() {
+    let bank = bank();
+    let mut run = BankRun::new(
+        &bank.sets["hvac_repair"],
+        false,
+        false,
+        BankSettings::default(),
+    );
+    for reply in ["1", "5"] {
+        ask(&mut run, "", &AiTurn::default()).expect("bank question");
+        assert!(matches!(run.hear(reply), Heard::Stored(_)));
+    }
+    let smell = ask(&mut run, "", &AiTurn::default()).expect("smell");
+    assert_eq!(smell.id, "smell_kind");
+    let before = run.answers().to_vec();
+    for invalid in ["-1", " - 2 ", "(−3)", "–1", "－2", "0", "4"] {
+        assert_eq!(run.hear(invalid), Heard::Again, "{invalid}");
+        assert_eq!(run.answers(), before.as_slice());
+    }
+    assert_eq!(run.hear(" 2) "), Heard::Safety911);
+    assert_eq!(
+        read_choice(&smell.options, "Burning"),
+        Some(Given::Option(2))
+    );
+}

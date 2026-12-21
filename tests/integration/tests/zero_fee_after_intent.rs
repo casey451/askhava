@@ -234,7 +234,10 @@ impl World {
     /// not see is now due: its JSON answer.
     async fn press(&self, p: &Picked) -> String {
         switched_on(&self.hooks.pool, 0).await;
-        let body = format!("&press={}&payment_method=pm_card_fake754", Uuid::new_v4());
+        let body = with_terms(format!(
+            "&press={}&payment_method=pm_card_fake754",
+            Uuid::new_v4()
+        ));
         call(&self.route(), &Method::POST, p, &body).await.1
     }
 
@@ -638,3 +641,7 @@ async fn a_refused_success_on_the_picks_own_intent_alerts_once(pool: PgPool) {
     }
     assert!(w.sink.0.lock().expect("lock").is_empty());
 }
+
+#[path = "../../../app/server/tests/support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;

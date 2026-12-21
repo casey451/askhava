@@ -146,10 +146,7 @@ fn cents(typed: &str) -> Option<i64> {
     Some(whole.parse::<i64>().ok()? * 100 + part).filter(|c| *c > 0)
 }
 
-fn url_ok(typed: &str) -> bool {
-    let rest = typed.strip_prefix("https://").unwrap_or_default();
-    !rest.is_empty() && typed.len() <= 300 && !typed.chars().any(char::is_whitespace)
-}
+const URL_ERROR: &str = "Enter the terms page link, starting https://";
 
 fn version_ok(typed: &str) -> bool {
     let ok = |b: u8| b.is_ascii_digit() || b.is_ascii_lowercase();
@@ -176,8 +173,12 @@ fn need<T>(
 fn parse_terms(form: &TermsForm) -> Result<ProviderTerms, Vec<(&'static str, String)>> {
     let mut e = Vec::new();
     let url = form.url.trim();
-    let url_why = "Enter the terms page link, starting https://";
-    let url = need(&mut e, "url", url_ok(url).then(|| url.to_owned()), url_why);
+    let url = need(
+        &mut e,
+        "url",
+        ProviderTerms::valid_url(url).then(|| url.to_owned()),
+        URL_ERROR,
+    );
     let checked_on = need(&mut e, "checked_on", date(&form.checked_on), DATE_ERROR);
     let retention = need(
         &mut e,
@@ -296,6 +297,7 @@ async fn terms(conn: &mut PgConnection, form: &TermsForm, owner: sqlx::types::Uu
     };
     match record_provider_terms(conn, &terms, owner).await {
         Ok(()) => Ok(Ok("The provider's terms are recorded.")),
+        Err(ChecklistError::InvalidUrl) => Ok(Err(vec![("url", URL_ERROR.to_owned())])),
         Err(ChecklistError::FutureCheckedOn) => Ok(Err(vec![(
             "checked_on",
             "Enter today's date or an earlier date.".to_owned(),
@@ -315,9 +317,9 @@ async fn policy(conn: &mut PgConnection, form: &PolicyForm, owner: sqlx::types::
             let why = "That version name is already recorded. Use a new one.";
             Ok(Err(vec![("version", why.to_owned())]))
         }
-        Err(ChecklistError::Database | ChecklistError::FutureCheckedOn) => {
-            Err(OwnerToolError::Database)
-        }
+        Err(
+            ChecklistError::Database | ChecklistError::FutureCheckedOn | ChecklistError::InvalidUrl,
+        ) => Err(OwnerToolError::Database),
     }
 }
 

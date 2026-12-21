@@ -11,8 +11,7 @@
 //! `metadata.pick_id` is missing, empty or not a UUID is recorded with one High unreadable alert
 //! and releases nothing. TD-FEE-54 (FEE-052, D-2289): an early fraud warning before its pick's
 //! evidence row answers 500 with one alert for the pick however often it is resent, then is acted
-//! on once the row exists; one matching no pick commits its event row with one alert. All IDs are
-//! fake.
+//! on once the row exists. A missing pick records the event and one alert. All IDs are fake.
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
@@ -97,12 +96,13 @@ impl PaymentsAdapter for FakeStripe {
     }
 }
 
-/// Every pick the route released.
+/// Every completed release and an optional error to return on the next attempt.
 #[derive(Default, Clone)]
-struct Sink(Arc<Mutex<Vec<Uuid>>>);
+struct Sink(Arc<Mutex<Vec<Uuid>>>, Arc<Mutex<Option<ReleaseError>>>);
 
 impl ReleaseSink for Sink {
     async fn release(&self, cleared: Releasable) -> Result<(), ReleaseError> {
+        self.1.lock().expect("lock").take().map_or(Ok(()), Err)?;
         self.0.lock().expect("lock").push(cleared.pick());
         Ok(())
     }
@@ -136,9 +136,9 @@ fn hooks(pool: PgPool, refunds: &[(&str, &'static str)], sink: Sink) -> Hooks {
     })
 }
 
-/// Sends event `id` of `kind` about `object`, signed with the endpoint's secret.
-async fn send(hooks: &Hooks, id: &str, kind: &str, object: Value) -> StatusCode {
-    let body = json!({"id": id, "type": kind, "livemode": false, "data": {"object": object}});
+/// Sends a fixture as supplied, including an incomplete envelope, through
+/// the same stand-in route as a complete event.
+async fn send_envelope(hooks: &Hooks, body: &Value) -> StatusCode {
     let body = body.to_string();
     let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(SECRET.as_bytes()).expect("key");
     mac.update(format!("{NOW}.{body}").as_bytes());
@@ -663,4 +663,75 @@ async fn td_fee_54_an_unmatched_warning_alerts_once_and_queues_nothing(pool: PgP
     assert!(!rows.iter().any(|r| r.starts_with("task ")), "{rows:?}");
     let high = (FRAUD_WARNING_ALERT.to_owned(), "high".to_owned(), None);
     assert_eq!(alerts(&pool).await, vec![high]);
+}
+
+/// Sends event `id` of `kind` about `object`.
+async fn send(hooks: &Hooks, id: &str, kind: &str, object: Value) -> StatusCode {
+    let body = json!({"id": id, "type": kind, "livemode": false, "data": {"object": object}});
+    send_envelope(hooks, &body).await
+}
+
+/// L-0739, D-2073: only handled event types get a row and one High alert
+/// for missing or malformed data. A replay cannot add an alert or move money.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn missing_event_objects_are_recorded_once_without_payment_effects(pool: PgPool) {
+    let sink = Sink::default();
+    let hooks = hooks(pool.clone(), &[], sink.clone());
+    let ignored = json!({"id":"evt_Ignored","type":"customer.created","livemode":false});
+    let before = snapshot(&pool).await;
+    assert_eq!(send_envelope(&hooks, &ignored).await, StatusCode::OK);
+    assert_eq!(snapshot(&pool).await, before);
+    let events = [
+        json!({"id":"evt_Absent","type":"payment_intent.succeeded","livemode":false,"data":{}}),
+        json!({"id":"evt_Empty","type":"charge.dispute.created","livemode":false}),
+        json!({"id":"evt_Null","type":"refund.updated","livemode":false,"data":null}),
+        json!({"id":"evt_Bool","type":"refund.failed","livemode":false,"data":false}),
+        json!({"id":"evt_Text","type":"refund.failed","livemode":false,"data":"text"}),
+        json!({"id":"evt_Array","type":"refund.failed","livemode":false,"data":[]}),
+        json!({"id":"evt_First","type":"refund.failed","livemode":false,"data":[{"id":"re_1"}]}),
+    ];
+    for event in &events {
+        assert_eq!(send_envelope(&hooks, event).await, StatusCode::OK);
+        let once = snapshot(&pool).await;
+        assert_eq!(send_envelope(&hooks, event).await, StatusCode::OK);
+        assert_eq!(snapshot(&pool).await, once);
+    }
+    let rows = snapshot(&pool).await;
+    assert!(has(&rows, &format!("events {}", events.len())), "{rows:?}");
+    let high = (UNREADABLE_EVENT_ALERT.to_owned(), "high".to_owned(), None);
+    assert_eq!(alerts(&pool).await, vec![high; events.len()]);
+    assert!(sink.0.lock().expect("lock").is_empty());
+    assert!(
+        rows.iter()
+            .all(|r| r.starts_with("events ") || r.starts_with("alert ")),
+        "{rows:?}"
+    );
+}
+
+/// PICK-022, L-0757: even a sink failure with a proof refusal's name needs a retry.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_sink_is_retried_before_recording_the_event(pool: PgPool) {
+    charged(&pool, 8, None).await;
+    let sink = Sink::default();
+    *sink.1.lock().expect("lock") = Some(ReleaseError::WrongPick);
+    let hooks = hooks(pool.clone(), &[], sink.clone());
+    let object = json!({"id": "pi_Fake8", "metadata": {"pick_id": pick_of(8).to_string()}});
+    let deliver = || {
+        send(
+            &hooks,
+            "evt_FakeSink",
+            "payment_intent.succeeded",
+            object.clone(),
+        )
+    };
+    assert_eq!(deliver().await, StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(sink.0.lock().expect("lock").is_empty());
+    assert!(has(&snapshot(&pool).await, "events 0"));
+    assert!(alerts(&pool).await.is_empty(), "proof was valid");
+    assert_eq!(deliver().await, StatusCode::OK);
+    let completed = snapshot(&pool).await;
+    assert!(has(&completed, "events 1"));
+    assert_eq!(deliver().await, StatusCode::OK);
+    assert_eq!(snapshot(&pool).await, completed);
+    assert_eq!(*sink.0.lock().expect("lock"), vec![pick_of(8)]);
 }

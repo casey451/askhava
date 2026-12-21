@@ -360,3 +360,74 @@ async fn td_con_35_texting_off_shows_no_box_and_stores_nothing(pool: PgPool) {
     let calls = format!("{brand} never places recorded or automated calls to you.");
     assert!(page.contains(&calls), "{page}");
 }
+
+/// CON-019, BIZ-036, L-2895: one prepared statement reads both phones and
+/// their current permission. A prior version or removed member cannot consent.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn linked_phones_read_their_current_consents_together(pool: PgPool) {
+    use askhava_businesses::api::{
+        ConsentChannel, member_text_lines, record_consent_for, remove_member,
+    };
+    use sqlx::Connection;
+
+    let t = team(&pool).await;
+    let (owner, jar, first) = &t.owner;
+    let mut db = pool.acquire().await.expect("db");
+    let second = linked(&mut db, *owner, "+19285550188").await;
+    let business = owner.business;
+    for (member, line) in [(owner.member, *first), (t.member.0.member, second)] {
+        record_consent_for(
+            &mut db,
+            (business, member),
+            (line, 1),
+            &[ConsentChannel::Text],
+            true,
+            Timestamp::now(),
+        )
+        .await
+        .expect("consent");
+    }
+    let changed = SecretString::from("+19285550145".to_owned());
+    change_phone(
+        &mut db,
+        &ContactDirectory::new(vault()),
+        (*owner, *first),
+        &changed,
+    )
+    .await
+    .expect("new number");
+    db.clear_cached_statements().await.expect("fresh cache");
+    let lines = member_text_lines(&mut db, business, owner.member)
+        .await
+        .expect("phones");
+    assert_eq!(db.cached_statements_size(), 1, "no per-phone consent query");
+    assert_eq!(lines.len(), 2);
+    assert_eq!(
+        (lines[0].line, lines[0].number_version, lines[0].may_text),
+        (*first, 2, false)
+    );
+    assert_eq!(
+        (lines[1].line, lines[1].number_version, lines[1].may_text),
+        (second, 1, true)
+    );
+    for line in lines {
+        assert_eq!(
+            may_text(&mut db, business, line.line).await,
+            Ok(line.may_text)
+        );
+    }
+    remove_member(&mut db, *owner, t.member.0.member, Timestamp::now())
+        .await
+        .expect("remove");
+    drop(db);
+    texting_on(&pool).await;
+    let app = app(&pool);
+    let (_, _, html) = answer(&app, request(Method::GET, jar, "", false)).await;
+    assert_eq!(html.matches(BOX).count(), 2, "both require consent");
+    assert!(html.contains("ending in 0188") && !html.contains("+19285550188"));
+    let fields = posted(*first, 2, true);
+    let (_, _, html) = answer(&app, request(Method::POST, jar, &fields, false)).await;
+    assert_eq!(html.matches(BOX).count(), 1);
+    assert!(may(&pool, business, *first).await);
+    assert!(!may(&pool, business, second).await);
+}

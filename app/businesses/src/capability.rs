@@ -32,7 +32,7 @@ use askhava_licensing::api::{
     CityListStanding, ClassMap, Eligibility, HolderParts, Job, JobRequest, LicenseKind,
     eligibility_for_request,
 };
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use askhava_ops::api::{Actor, AuditEntry, Change, audit, audit_once};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
@@ -74,7 +74,7 @@ impl LargestJob {
             "none" => Some(Self::NoLimit),
             "1500" => Some(Self::Cents(150_000)),
             "5000" => Some(Self::Cents(500_000)),
-            "typed" => dollars(typed)
+            "typed" => askhava_core::api::parse_dollar_cents(typed)
                 .filter(|c| (1..=LARGEST_JOB_MAX_CENTS).contains(c))
                 .map(Self::Cents),
             _ => None,
@@ -125,17 +125,17 @@ pub fn whole_dollars(cents: u64) -> String {
     }
 }
 
-/// A typed dollar amount in cents: digits with optional `$`, commas and two decimals.
-fn dollars(text: &str) -> Option<u64> {
-    let t: String = text.trim().trim_start_matches('$').replace(',', "");
-    let (whole, part) = t.split_once('.').unwrap_or((&t, "00"));
-    let ok = |s: &str, max: usize| {
-        !s.is_empty() && s.len() <= max && s.bytes().all(|b| b.is_ascii_digit())
-    };
-    if !ok(whole, 8) || !ok(part, 2) || part.len() != 2 {
-        return None;
+/// BIZ-049, L-2713: a malformed limit must never change which cards arrive.
+#[test]
+fn typed_job_limits_require_exact_money() {
+    let typed = |s| LargestJob::parse("typed", s);
+    assert_eq!(typed("$2,500.07"), Some(LargestJob::Cents(250_007)));
+    assert_eq!(typed("0.01"), Some(LargestJob::Cents(1)));
+    let maximum = LargestJob::Cents(LARGEST_JOB_MAX_CENTS);
+    assert_eq!(typed("$10,000,000.00"), Some(maximum));
+    for bad in ["1,2", "$$12", "0", "10,000,000.01", "2,500.0"] {
+        assert_eq!(typed(bad), None, "{bad}");
     }
-    Some(whole.parse::<u64>().ok()? * 100 + part.parse::<u64>().ok()?)
 }
 
 /// The two capability answers matching reads (BIZ-049, CARD-001).
@@ -623,6 +623,7 @@ fn change_in(
 /// of `catalog` switched on in the stored catalog are offered (LIC-002, D-3101). OPS-006, D-4052:
 /// a removal from an active business reports the towns and trades it served before and serves
 /// now through `service::report_edit`, before any pause, so a trade it dropped is counted at once.
+/// Class losses apply once per business and list. Retries still check for new offers (L-2723).
 ///
 /// # Errors
 ///
@@ -640,6 +641,9 @@ pub async fn reapply_license(
     let stored = stored_enabled(&mut tx).await?;
     let on = |c: &str| stored.contains(c) && catalog.categories.iter().any(|d| d.id == c);
     let mut change = change_in(map, on, &ticks, classes);
+    if !claim_class_loss(&mut tx, id, list, classes).await? {
+        change.removed.clear();
+    }
     if !change.removed.is_empty() {
         let active = models::read(&mut tx, id)
             .await?
@@ -670,6 +674,31 @@ pub async fn reapply_license(
     }
     db(tx.commit().await)?;
     Ok(change)
+}
+
+/// BIZ-050, L-2723: a retry must never remove a tick saved after a later list restored a class.
+/// Claim even a loss with no current ticks under the business lock, in the same transaction as
+/// any removals, pause and notice. A retry may still offer a newly enabled category (LIC-002).
+/// Each ROC list has a unique date, so the business and date identify this application even if
+/// a late import changes which classes precede it.
+async fn claim_class_loss(
+    tx: &mut PgConnection,
+    id: Uuid,
+    list: Date,
+    (old, new): (&[&str], &[&str]),
+) -> Result<bool, BusinessesError> {
+    let kept: BTreeSet<String> = new.iter().map(|c| class_norm(c)).collect();
+    if old.iter().all(|c| kept.contains(&class_norm(c))) {
+        return Ok(true);
+    }
+    let digest = Sha256::digest(format!("{id}.{list}"));
+    let mut bytes = [0_u8; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    let subject = ("businesses.license_application", Uuid::from_bytes(bytes));
+    let entry = AuditEntry::system_action("businesses.class_loss_applied", subject);
+    audit_once(tx, &entry)
+        .await
+        .map_err(|_| BusinessesError::Audit)
 }
 
 /// D-393, BIZ-050: pauses an active (or self-paused) business for `NoCoveredJobType`; one in any

@@ -496,3 +496,46 @@ async fn an_identity_code_send_holds_no_connection_across_verify(pool: PgPool) {
     let step = send_code_pooled(&one, (&v, &s), id, seen, at(0)).await;
     assert_eq!(step.expect("sent"), Some(Step::Text));
 }
+
+/// L-1395, BIZ-040: a shared mailbox can bounce for two businesses at
+/// the same instant. Each owner's other addresses need their own notice.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_biz_13_shared_mailbox_gets_one_returned_notice_per_business(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let s = secret();
+    let mut businesses = [signed_up(&mut db).await, signed_up(&mut db).await];
+    for business in businesses {
+        let code = start_signup_check(&mut db, &s, business, at(0))
+            .await
+            .expect("check")
+            .expect("code");
+        assert!(
+            confirm_mailbox(&mut db, &s, (business, MAILBOX), &code, at(0))
+                .await
+                .expect("confirm")
+        );
+    }
+    for business in businesses {
+        let pair = (business, MAILBOX);
+        assert!(
+            mark_returned(&mut db, pair, Returned::Hard, at(1))
+                .await
+                .expect("returned")
+        );
+        assert!(
+            !mark_returned(&mut db, pair, Returned::Hard, at(2))
+                .await
+                .expect("repeat")
+        );
+    }
+    let tasks: Vec<(Uuid, Uuid)> = sqlx::query_as(
+        "SELECT (payload->>'business')::uuid, (payload->>'mailbox')::uuid \
+         FROM core.task WHERE kind = $1 ORDER BY 1",
+    )
+    .bind(askhava_businesses::api::RETURNED_KIND)
+    .fetch_all(&mut *db)
+    .await
+    .expect("returned tasks");
+    businesses.sort_unstable();
+    assert_eq!(tasks, businesses.map(|id| (id, MAILBOX)));
+}

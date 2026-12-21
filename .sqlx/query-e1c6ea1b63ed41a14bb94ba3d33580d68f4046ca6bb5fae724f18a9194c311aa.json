@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT stripe_payment_method_id FROM payments.payment_method WHERE business_id = $1 AND removed_at IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "stripe_payment_method_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payments.payment_method",
+            "name": "stripe_payment_method_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e1c6ea1b63ed41a14bb94ba3d33580d68f4046ca6bb5fae724f18a9194c311aa"
+}

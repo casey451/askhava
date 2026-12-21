@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (f.job_id) f.job_id, f.category, f.job_types,\n                  q.version AS \"question_version?\"\n           FROM jobs.job_facts f LEFT JOIN jobs.job_question_set q\n             ON q.job_id = f.job_id AND q.category = f.category\n           WHERE f.job_id = ANY($1) ORDER BY f.job_id, f.seq DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "job_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "jobs.job_facts",
+            "name": "job_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "category",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "jobs.job_facts",
+            "name": "category"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "job_types",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "jobs.job_facts",
+            "name": "job_types"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "question_version?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "jobs.job_question_set",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "9ad880604944ff83b5cb3c978f416394249afa8c0be42da93b56b2542b3b6f49"
+}

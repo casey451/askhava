@@ -311,6 +311,10 @@ struct ErrorCode {
     code: Option<i64>,
 }
 
+/// L-0963: one Message JSON resource, including metadata and escaped text.
+/// Allow 64 KiB for the envelope even with a fully escaped 1,600-character SMS.
+const MESSAGE_BYTES: usize = 64 * 1024;
+
 /// The Twilio Messages reader (D-2307): its own client with the shared client's limits (15-second
 /// timeout, no redirects, no environment proxy, SEC-032) and Basic auth from [`TwilioConfig`];
 /// stand-in, sandbox or live by the config's base URL (D-453).
@@ -395,12 +399,42 @@ impl TwilioMessageReader {
             }
         })?;
         let status = response.status().as_u16();
-        let bytes = response
-            .bytes()
-            .await
-            .map_err(|_| AdapterError::OutcomeUnknown)?;
-        Ok((status, bytes.to_vec()))
+        Ok((status, message_bytes(response).await?))
     }
+}
+
+/// Check both the advertised and actual bytes before buffering a chunk.
+/// An oversized error response keeps its status, never a partial error code.
+async fn message_bytes(mut response: reqwest::Response) -> Result<Vec<u8>, AdapterError> {
+    let status = response.status();
+    let oversized = || {
+        if status.is_success() {
+            AdapterError::Decode
+        } else {
+            AdapterError::Vendor {
+                status: status.as_u16(),
+                code: None,
+            }
+        }
+    };
+    if response
+        .content_length()
+        .is_some_and(|n| n > MESSAGE_BYTES as u64)
+    {
+        return Err(oversized());
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| AdapterError::OutcomeUnknown)?
+    {
+        if chunk.len() > MESSAGE_BYTES - bytes.len() {
+            return Err(oversized());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
 }
 
 /// An error status: `Ok(())` for 404 with 20404 (an unknown message), else `Vendor`; `None` for
@@ -490,6 +524,10 @@ mod tests {
 
     /// The texting client for `env`, `mode` and API base `base`; `None` if config refuses.
     fn sms(env: &str, mode: &str, base: &str) -> Option<TwilioSms> {
+        Some(twilio_clients(&config(env, mode, base)?).ok()?.0)
+    }
+
+    fn config(env: &str, mode: &str, base: &str) -> Option<TwilioConfig> {
         let pool: Vec<String> = (100..110).map(|n| format!("+1500555{n:04}")).collect();
         let pairs: Vec<(String, String)> = [
             ("ASKHAVA_APP_ENV", env),
@@ -509,8 +547,7 @@ mod tests {
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
         .collect();
         let settings = Settings::from_pairs(pairs.clone()).ok()?;
-        let config = TwilioConfig::from_settings(&settings, pairs).ok()?;
-        Some(twilio_clients(&config).ok()?.0)
+        TwilioConfig::from_settings(&settings, pairs).ok()
     }
 
     fn canonical(message: &str, media: &str) -> String {
@@ -628,5 +665,88 @@ mod tests {
             client.http.get_media(MM, ME, &small).await,
             Ok(b"1234".to_vec())
         );
+    }
+
+    fn answer_message(mut stream: TcpStream, status: &str, body: &[u8], chunked: bool) {
+        if !chunked {
+            answer(stream, &Seen::default(), status, body, false);
+            return;
+        }
+        let mut head = String::new();
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        while reader.read_line(&mut head).is_ok_and(|n| n > 2) {}
+        let _ = write!(
+            stream,
+            "HTTP/1.1 {status}\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+        );
+        for chunk in body.chunks(4096) {
+            let _ = write!(stream, "{:x}\r\n", chunk.len());
+            let _ = stream.write_all(chunk);
+            let _ = stream.write_all(b"\r\n");
+        }
+        let _ = stream.write_all(b"0\r\n\r\n");
+    }
+
+    /// Two reads, one through each API. With chunked encoding the reader
+    /// must count the chunks itself, including JSON whitespace after the object.
+    fn message_reader(status: &'static str, body: Vec<u8>, chunked: bool) -> TwilioMessageReader {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}/twilio", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten().take(2) {
+                answer_message(stream, status, &body, chunked);
+            }
+        });
+        TwilioMessageReader::new(&config("ci", "stand_in", &base).unwrap()).unwrap()
+    }
+
+    async fn assert_message_limit(chunked: bool) {
+        let mut json = br#"{"from":"fake","to":"test","body":"sample"}"#.to_vec();
+        json.resize(MESSAGE_BYTES, b' ');
+        let reader = message_reader("200 OK", json.clone(), chunked);
+        let Ok(MessageBody::Body(msg)) = reader.fetch_message_body(MM).await else {
+            panic!("expected message at the limit");
+        };
+        assert_eq!(msg.body.expose_secret(), "sample");
+        assert_eq!(reader.fetch_message_from(MM).await, Ok(Some("fake".into())));
+        json.push(b' ');
+        let reader = message_reader("200 OK", json, chunked);
+        assert_eq!(
+            reader.fetch_message_body(MM).await.unwrap_err(),
+            AdapterError::Decode
+        );
+        assert_eq!(
+            reader.fetch_message_from(MM).await,
+            Err(AdapterError::Decode)
+        );
+    }
+
+    /// TXT-020, D-3173: both readers reject the first extra byte. The
+    /// sender-only read cannot ignore excess bytes after a usable sender.
+    #[tokio::test]
+    async fn message_reads_are_bounded_with_or_without_content_length() {
+        for chunked in [false, true] {
+            assert_message_limit(chunked).await;
+        }
+    }
+
+    /// TXT-020: only a complete 404/20404 means the missing message is gone.
+    #[tokio::test]
+    async fn oversized_error_is_not_a_missing_message() {
+        let mut json = br#"{"code":20404}"#.to_vec();
+        let reader = message_reader("404 Not Found", json.clone(), false);
+        assert!(matches!(
+            reader.fetch_message_body(MM).await,
+            Ok(MessageBody::Gone)
+        ));
+        assert_eq!(reader.fetch_message_from(MM).await, Ok(None));
+        json.resize(MESSAGE_BYTES + 1, b' ');
+        let reader = message_reader("404 Not Found", json, true);
+        let vendor = AdapterError::Vendor {
+            status: 404,
+            code: None,
+        };
+        assert_eq!(reader.fetch_message_body(MM).await.unwrap_err(), vendor);
+        assert_eq!(reader.fetch_message_from(MM).await, Err(vendor));
     }
 }

@@ -318,7 +318,7 @@ fn disputed(won: bool) -> Statement {
             recorded_at: at(0),
         })
         .collect();
-    let totals = MoneyView::from_entries(entries);
+    let totals = MoneyView::from_entries(entries).expect("ledger totals");
     Statement { lines, totals }
 }
 

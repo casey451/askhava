@@ -953,7 +953,7 @@ mod tests {
                 },
             )
             .collect();
-        let totals = MoneyView::from_entries(entries);
+        let totals = MoneyView::from_entries(entries).expect("ledger totals");
         Statement { lines, totals }
     }
 

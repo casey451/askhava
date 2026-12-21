@@ -407,13 +407,45 @@ pub(crate) async fn action_link_business(
     token: &str,
     now: Timestamp,
 ) -> Result<Uuid, ActionLinkError> {
+    Ok(unused_target(db, (kind, object), token, now)
+        .await?
+        .business)
+}
+
+/// SEC-014, SEC-025, SEC-026: identifies a live Quote link for admission without consuming it
+/// or locking its row. Only [`use_action_link`] in the later submission transaction grants use.
+///
+/// # Errors
+///
+/// [`ActionLinkError::Ended`] for an invalid link, [`ActionLinkError::NotAllowed`] for a
+/// member no longer allowed to quote, or [`ActionLinkError::Store`] for a failed read.
+pub async fn quote_link_target(
+    db: &mut PgConnection,
+    job: Uuid,
+    token: &str,
+    now: Timestamp,
+) -> Result<ActionTarget, ActionLinkError> {
+    let target = unused_target(db, (ActionKind::Quote, job), token, now).await?;
+    match current_roles(db, target.member, target.business).await? {
+        Some((owner, roles)) if target.kind.allowed(owner, roles) => Ok(target),
+        _ => Err(ActionLinkError::NotAllowed),
+    }
+}
+
+/// The identity bound to an unused, unexpired link, before checking current roles.
+async fn unused_target(
+    db: &mut PgConnection,
+    (kind, object): (ActionKind, Uuid),
+    token: &str,
+    now: Timestamp,
+) -> Result<ActionTarget, ActionLinkError> {
     if !well_formed(token) {
         return Err(ActionLinkError::Ended);
     }
     for &sent in sends(kind) {
         let hash = Sha256::digest(binding(kind, object, token, sent).as_bytes()).to_vec();
-        let business = sqlx::query_scalar!(
-            "SELECT business_id FROM portals.login_link \
+        let row = sqlx::query!(
+            "SELECT member_id, business_id FROM portals.login_link \
              WHERE token_sha256 = $1 AND used_at IS NULL AND expires_at > $2",
             hash,
             now.to_sqlx(),
@@ -421,8 +453,13 @@ pub(crate) async fn action_link_business(
         .fetch_optional(&mut *db)
         .await
         .map_err(|_| PortalsError::Database)?;
-        if let Some(business) = business {
-            return Ok(business);
+        if let Some(row) = row {
+            return Ok(ActionTarget {
+                kind,
+                object,
+                member: row.member_id,
+                business: row.business_id,
+            });
         }
     }
     Err(ActionLinkError::Ended)

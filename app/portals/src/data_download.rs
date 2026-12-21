@@ -576,6 +576,20 @@ pub async fn own_conversation_item(
     }))
 }
 
+impl HeldItem {
+    /// PRIV-031, L-0262: append the stored price range to a quote, using
+    /// grouped dollars at each end. Both the original words and the result
+    /// still pass through the usual masking when the file is written.
+    #[must_use]
+    pub fn quote_words(mut original: String, range: Option<(u64, u64)>) -> String {
+        use crate::confirm_pay::money;
+        if let Some((low, high)) = range {
+            original.push_str(&format!(" Price range: {} to {}.", money(low), money(high)));
+        }
+        original
+    }
+}
+
 /// What stands in for a masked contact detail.
 const MASKED: &str = "[removed]";
 

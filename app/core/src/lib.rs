@@ -15,6 +15,7 @@ mod db_metrics;
 mod homeowner_terms;
 mod ids;
 mod logging;
+mod money;
 mod queue_health;
 mod rate_limit;
 mod settings;

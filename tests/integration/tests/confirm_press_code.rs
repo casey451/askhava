@@ -338,7 +338,9 @@ async fn press(w: &World, p: &Picked, code: Option<&str>) -> String {
         "&press={}&payment_method=pm_card_visa{code}",
         Uuid::new_v4()
     );
-    call(&w.app, (&Method::POST, ""), p, &body).await.1
+    call(&w.app, (&Method::POST, ""), p, &with_terms(body))
+        .await
+        .1
 }
 
 /// The owner's one sign-in address; the link it "emails" is kept.
@@ -748,4 +750,58 @@ async fn td_sec_82_quote_and_hold_links_act_by_the_link_alone(pool: PgPool) {
         assert!(!fresh_code_needed(kind, false, true));
     }
     assert!(fresh_code_needed(ActionKind::Confirm, true, true));
+}
+
+#[path = "../../../app/server/tests/support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;
+
+/// TD-TERMS-11, TERMS-033: the form, link, version, assent and stored digest
+/// identify the same English document. A repeated press keeps the first row.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn confirm_records_the_full_linked_business_terms_once(pool: PgPool) {
+    use sha2::{Digest, Sha256};
+
+    let p = picked(&pool).await;
+    let w = world(&pool, p.owner);
+    let text = include_str!("../../../docs/legal/business-terms.md");
+    let version = text
+        .lines()
+        .find_map(|s| s.strip_prefix("Version "))
+        .and_then(|s| s.split_whitespace().next())
+        .expect("version");
+    let digest: String = Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let line = format!("You're agreeing to business terms version {version}.");
+    let (status, shown) = page(&w, &p).await;
+    assert_eq!(status, 200);
+    assert!(shown.contains(&line));
+    assert!(shown.contains("href=\"/terms#business-terms\""));
+    assert!(shown.contains(&format!("name=\"terms_hash\" value=\"{digest}\"")));
+    let body = format!(
+        "&press={}&payment_method=pm_card_visa&terms_hash={digest}",
+        Uuid::new_v4()
+    );
+    for _ in 0..2 {
+        let (status, _) = call(&w.app, (&Method::POST, ""), &p, &body).await;
+        assert_eq!(status, 200);
+    }
+    assert_eq!(w.confirms(), 1);
+    let records: Vec<(String, String, String, String)> = sqlx::query_as(
+        "SELECT version, text_sha256, language, assent_line FROM businesses.terms_acceptance
+         WHERE pick_id = $1 AND person_id = $2 AND business_id = $3
+           AND document = 'business_terms' AND channel = 'confirm_page'",
+    )
+    .bind(p.pick)
+    .bind(p.owner)
+    .bind(p.business)
+    .fetch_all(&pool)
+    .await
+    .expect("row");
+    assert_eq!(
+        records,
+        vec![(version.to_owned(), digest, "en".to_owned(), line)]
+    );
 }

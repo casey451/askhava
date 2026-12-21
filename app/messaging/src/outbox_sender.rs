@@ -1,9 +1,9 @@
 //! The outbox sender: the `messaging.send_due` worker task that sends queued homeowner texts once
 //! (QH-001, QH-006, QH-008, TXT-011, TXT-014, TXT-021, CON-009, CON-030; D-558, D-2188, D-2628).
 //!
-//! Each run, at the worker clock's now, first sweeps every row still `sending` 5 minutes after its
-//! claim ([`STALE_AFTER`], a crash or a lost lease) to `unknown`, then takes the due queued
-//! homeowner rows (`not_before` passed or unset) in bounded batches, and last queues the next run.
+//! Each run queues the next run first, then sweeps a batch still `sending` 5 minutes after
+//! claim ([`STALE_AFTER`], a crash or a lost lease) to `unknown`. A failed settlement waits
+//! another 5 minutes in `sending` before another sweep. Only queued rows can go to the carrier.
 //! For each row, in order: a row queued while the homeowner line was paused, switched off or
 //! suspended (D-2188), and a CON-009 confirmation older than 5 minutes (CON-030), is marked
 //! `expired` with one audit row and never sent; then quiet hours are re-checked at this instant
@@ -50,7 +50,7 @@ use crate::business_notices::{SendChecks, held_until};
 use crate::email::{
     EmailClass, NewEmail, Notice, OnDomain, PostalAddress, Recipient, homeowner_email, queue_email,
 };
-use crate::mode::{LineSendError, Lines, SendingNumber, send_on_line};
+use crate::mode::{LineSendError, Lines, SendingNumber, send_line_at};
 use crate::mode_state::load_lines;
 use crate::models::{self, Due, EmailError, OutboxError};
 use crate::optout::texting_paused;
@@ -83,7 +83,7 @@ static MANAGE_URL: LazyLock<String> = LazyLock::new(|| OnDomain("/h").to_string(
 const RATE_HOLD: SignedDuration = SignedDuration::from_mins(1);
 /// The longest hold of a rate-limited row (D-4052).
 const RATE_HOLD_MAX: SignedDuration = SignedDuration::from_mins(15);
-const FAILED: HandlerError = HandlerError("outbox sender database call failed");
+pub(crate) const FAILED: HandlerError = HandlerError("outbox sender database call failed");
 
 /// Why [`LinePhones::phone`] gave no number (D-4913).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,7 +158,7 @@ pub struct OutboxSender<C, G = NoBusiness, P = NoBusiness> {
     carrier: C,
     vault: Vault,
     number: Option<SendingNumber>,
-    postal: Option<PostalAddress>,
+    pub(crate) postal: Option<PostalAddress>,
     clock: Arc<dyn Clock>,
     areas: AreaCodes,
     window: WindowCheck,
@@ -262,15 +262,15 @@ where
 ///
 /// The [`TaskError`] of the insert.
 pub async fn schedule_send_due(db: &mut PgConnection, run_at: Timestamp) -> Result<(), TaskError> {
-    let mut task = NewTask::new(SEND_DUE_KIND, json!({}), run_at);
-    task.dedupe_key = Some(format!("{SEND_DUE_KIND}:{}", run_at.as_second() / 60));
-    enqueue(db, &task).await.map(|_| ())
+    let task = send_task(run_at);
+    enqueue(db, &task).await?;
+    Ok(())
 }
 
 /// The [`SEND_DUE_KIND`] handler: the next run, then the stale sweep and the due sends, at the
 /// clock's now (TXT-011, QH-001, QH-006, QH-008, D-2628). The next run is queued first, so a failed
-/// run never ends the loop; a row whose step fails is logged by ID, held [`RETRY_LAST`] and
-/// skipped, never aborting the batch (D-3149). Safe to run twice or on two workers at once: a row
+/// batch can retry. A failed settlement waits [`STALE_AFTER`], a failed queued step
+/// [`RETRY_LAST`], never aborting the batch (D-3149). Safe on two workers at once: a row
 /// is claimed only from `queued`, in one statement.
 ///
 /// # Errors
@@ -283,10 +283,10 @@ pub async fn run_send_due<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
 ) -> Result<(), HandlerError> {
     let now = sender.clock.now();
     let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
-    schedule_send_due(&mut conn, now + SEND_EVERY)
-        .await
-        .map_err(|_| FAILED)?;
-    for id in models::stale_sending(&mut conn, now - STALE_AFTER, BATCH)
+    let scheduled = schedule_send_due(&mut conn, now + SEND_EVERY).await;
+    scheduled.map_err(|_| FAILED)?;
+    crate::send_cleanup::drain(&mut conn, &sender, now, BATCH).await?;
+    for (id, since) in models::stale_sending(&mut conn, (now - STALE_AFTER, now), BATCH)
         .await
         .map_err(|_| FAILED)?
     {
@@ -294,7 +294,9 @@ pub async fn run_send_due<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
             .await
             .is_err()
         {
-            tracing::warn!(outbox_id = %id, "an unknown-outcome row could not be settled");
+            let deferred =
+                models::defer_settlement(&mut conn, (id, since), now + STALE_AFTER).await;
+            tracing::warn!(outbox_id = %id, defer_failed = deferred.is_err(), "an unknown-outcome row could not be settled");
         }
     }
     let numbers = (sender.number.clone(), sender.business.clone());
@@ -402,7 +404,7 @@ async fn in_window<C: SmsAdapter + Sync, G, P>(
         Err(_) => return expire(db, row.id).await,
     }
     let keys = (&s.secret, &s.carrier, &s.vault);
-    match send_on_line(db, keys, lines, (row.id, to), now).await {
+    match send_line_at(db, keys, lines, (row.id, to), s.dispatch(now)).await {
         Ok(_) | Err(LineSendError::Paused) => Ok(()),
         Err(LineSendError::Outbox(e)) => after_error(db, s, row, e, now).await,
     }
@@ -469,7 +471,7 @@ async fn must_expire(
 }
 
 /// Marks row `id` `expired` with one system audit row, in one transaction (D-2188).
-async fn expire(db: &mut PgConnection, id: Uuid) -> Result<(), OutboxError> {
+pub(crate) async fn expire(db: &mut PgConnection, id: Uuid) -> Result<(), OutboxError> {
     let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
     if models::expire(&mut tx, id).await? {
         audit_expired(&mut tx, id).await?;
@@ -558,6 +560,12 @@ async fn after_error<C, G, P>(
         OutboxError::Carrier => refused(db, s, row, now).await,
         OutboxError::RateLimited => rate_limited(db, row, now).await,
         OutboxError::OutcomeUnknown => settle_unknown(db, s, (row.id, None), now).await,
+        OutboxError::ReceiptConflict => {
+            // The unknown-outcome alert and sent-log replay own reconciliation.
+            // Do not touch the settled row or a newer worker's claim.
+            tracing::warn!(outbox_id = %row.id, "late text receipt needs sent-log reconciliation");
+            Ok(())
+        }
         OutboxError::Database => Err(OutboxError::Database),
         _ => Ok(()),
     }
@@ -567,7 +575,7 @@ async fn after_error<C, G, P>(
 /// the footer's postal line, it is given up (email copy and portal line, or Casey's call-back, due
 /// as her job's urgency sets, D-4052). A business row's last refusal expires it: its notice has its
 /// own email (BIZ-037, D-4898).
-async fn refused<C, G, P>(
+pub(crate) async fn refused<C, G, P>(
     db: &mut PgConnection,
     s: &OutboxSender<C, G, P>,
     row: &Due,
@@ -609,7 +617,11 @@ async fn urgency<C, G, P>(
 /// no counted failure, so rate limits never give a text up. The hold comes from the row's current
 /// one: [`RATE_HOLD`] past the time from its queueing to that hold's end, at most
 /// [`RATE_HOLD_MAX`]; a row tried as soon as it is due thus waits 1, 2, 4, 8, then 15 minutes.
-async fn rate_limited(db: &mut PgConnection, row: &Due, now: Timestamp) -> Result<(), OutboxError> {
+pub(crate) async fn rate_limited(
+    db: &mut PgConnection,
+    row: &Due,
+    now: Timestamp,
+) -> Result<(), OutboxError> {
     let held = sqlx::query_scalar!(
         "SELECT not_before FROM messaging.outbox WHERE id = $1",
         row.id
@@ -631,7 +643,7 @@ fn rate_hold(queued_at: Timestamp, held: Option<Timestamp>) -> SignedDuration {
 }
 
 /// How long a refused row with no postal line to give it up waits before it is tried again.
-const RETRY_LAST: SignedDuration = SignedDuration::from_mins(30);
+pub(crate) const RETRY_LAST: SignedDuration = SignedDuration::from_mins(30);
 
 /// The email recipient of a homeowner's text copy, in the row's language (English when unknown).
 fn email_to(id: Uuid, language: Option<&str>) -> Recipient<'static> {
@@ -647,31 +659,78 @@ fn email_to(id: Uuid, language: Option<&str>) -> Recipient<'static> {
     }
 }
 
-/// TXT-011, TXT-014, D-558, D-2628: moves `sending` row `id` (with a cutoff: only one claimed
-/// before it) to `unknown`, dropping its body; an important text's copy is listed for the portal and
-/// emailed when an address and the postal line are on file, and one Normal alert is raised, all in
-/// one transaction. The email address is read before it (the vault refuses a read inside one).
+// JOB-006: startup and repair use the same minute key as a successor.
+fn send_task(run_at: Timestamp) -> NewTask {
+    let mut task = NewTask::new(SEND_DUE_KIND, json!({}), run_at);
+    task.dedupe_key = Some(format!("{SEND_DUE_KIND}:{}", run_at.as_second() / 60));
+    task
+}
+
+/// JOB-006, L-2228: seed only a missing SMS chain. A pending retry,
+/// lease or future successor already covers it. A dead or completed
+/// minute keeps its key, so the next minute can start a fresh chain.
+///
+/// # Errors
+/// [`TaskError::Db`] when the schedule cannot be checked or seeded.
+pub async fn ensure_send_due(db: &mut PgConnection, now: Timestamp) -> Result<(), TaskError> {
+    askhava_core::api::enqueue_if_idle(db, &send_task(now)).await
+}
+
+/// TXT-014, L-2235: check the audience before any homeowner vault read.
+/// A failed read leaves the address unresolved. Queue the same copy as for
+/// an address on file so the email drain can retry the lookup (D-7412).
+async fn copy_recipient(
+    db: &mut PgConnection,
+    vault: &Vault,
+    id: Uuid,
+) -> Result<Option<Uuid>, OutboxError> {
+    let contact = sqlx::query_scalar!(
+        "SELECT recipient_id FROM messaging.outbox WHERE id = $1 AND status = 'sending'
+         AND recipient_kind = 'homeowner' AND template_id = ANY($2::text[])",
+        id,
+        &IMPORTANT_TEMPLATES[..] as _
+    )
+    .fetch_optional(&mut *db)
+    .await
+    .map_err(|_| OutboxError::Database)?;
+    let Some(recipient) = contact else {
+        return Ok(None);
+    };
+    match homeowner_email(db, vault, recipient).await {
+        Ok(Some(_)) | Err(EmailError::AddressUnread) => Ok(Some(recipient)),
+        Ok(None) | Err(EmailError::NoAddress) => Ok(None),
+        Err(_) => Err(OutboxError::Database),
+    }
+}
+
+/// TXT-011, TXT-014, D-558, D-2628: settle an unknown outcome, clear the body,
+/// record the portal notice, queue any email copy and raise one Normal alert
+/// in one transaction. The vault read must precede that transaction.
 async fn settle_unknown<C, G, P>(
     db: &mut PgConnection,
     s: &OutboxSender<C, G, P>,
     (id, stale_before): (Uuid, Option<Timestamp>),
     now: Timestamp,
 ) -> Result<(), OutboxError> {
-    let Some((recipient, template, _)) = models::outbox_target(db, id).await? else {
-        return Ok(());
+    let copy = if s.postal.is_some() {
+        copy_recipient(db, &s.vault, id).await?
+    } else {
+        None
     };
-    let important = IMPORTANT_TEMPLATES.contains(&template.as_str());
-    let on_file = important
-        && s.postal.is_some()
-        && matches!(homeowner_email(db, &s.vault, recipient).await, Ok(Some(_)));
     let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    if crate::send_cleanup::known(&mut tx, id).await? {
+        return Ok(());
+    }
     let Some((text, language)) = models::mark_unknown(&mut tx, id, stale_before).await? else {
         return Ok(());
     };
-    if important {
+    if IMPORTANT_TEMPLATES.contains(&text.template_id.as_str()) {
         models::insert_portal_notice(&mut tx, id, &text, now).await?;
     }
-    if let (true, Some(postal), "homeowner") = (on_file, &s.postal, text.kind.as_str()) {
+    if let (Some(recipient), Some(postal)) = (copy, &s.postal) {
+        if text.kind != "homeowner" || text.recipient != recipient {
+            return Err(OutboxError::RecipientKind);
+        }
         let email = NewEmail {
             template_id: TEXT_FAILED_EMAIL,
             subject: &[id],
@@ -692,4 +751,52 @@ async fn settle_unknown<C, G, P>(
         .await
         .map_err(|_| OutboxError::Database)?;
     tx.commit().await.map_err(|_| OutboxError::Database)
+}
+
+/// QH-001, QH-004, QH-008, L-2229: the existing explicit-time APIs use
+/// `Fixed`. The worker also supplies its live clock and both-zone policy.
+#[derive(Clone, Copy)]
+pub(crate) enum Dispatch<'a> {
+    Fixed(Timestamp),
+    Worker(Timestamp, &'a dyn Clock, &'a AreaCodes, WindowCheck),
+}
+
+impl<C, G, P> OutboxSender<C, G, P> {
+    fn dispatch(&self, now: Timestamp) -> Dispatch<'_> {
+        Dispatch::Worker(now, self.clock.as_ref(), &self.areas, self.window)
+    }
+}
+
+impl Dispatch<'_> {
+    pub(crate) fn initial(self) -> Timestamp {
+        match self {
+            Self::Fixed(now) | Self::Worker(now, ..) => now,
+        }
+    }
+
+    /// No await between sampling this clock and the carrier handoff on Send.
+    /// Use the actual destination read by send_checked and the claimed exemption.
+    pub(crate) fn handoff(
+        self,
+        phone: &str,
+        exemption: models::QuietExempt,
+    ) -> (Timestamp, Result<Decision, OutboxError>) {
+        let Self::Worker(_, clock, areas, window) = self else {
+            return (self.initial(), Ok(Decision::Send));
+        };
+        let now = clock.now();
+        let exempt = match exemption {
+            models::QuietExempt::Until(end) => end > now,
+            models::QuietExempt::Always => true,
+            models::QuietExempt::None => false,
+        };
+        let decision = match quiet_hours((areas, window), phone, exempt, now) {
+            Ok(decision) => Ok(decision),
+            Err(QuietHoursError::Zone) => Ok(Decision::Hold {
+                until: now + RETRY_LAST,
+            }),
+            Err(_) => Err(OutboxError::BadPhone),
+        };
+        (now, decision)
+    }
 }

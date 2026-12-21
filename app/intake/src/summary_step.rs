@@ -8,7 +8,7 @@
 //! starts before she has the card (D-1278). An emergency job skips the step. [`answer_card`]
 //! reads her reply: SEND, OK, YES or ENVIAR approves the card at once; EDIT or CAMBIAR asks what
 //! to change (the caller then builds the new card and calls [`show_card`] again). With no reply
-//! the timer approves the card she was shown. Nothing waits on a reply (D-419).
+//! the timer approves the shown card only while her request stays open (D-419, L-1921).
 //!
 //! State is `intake_answer` rows under `card.<job>`: `shown.<digest>.<show>`, `edit`,
 //! `sent.<digest>`, the digest being 32 hex digits of the SHA256 of the card text, so no homeowner
@@ -292,7 +292,7 @@ pub async fn card_timer_step(
         return Ok(false);
     }
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    if state(&mut tx, t.conversation, t.job).await?.1 != shown_choice(&t.card, t.show) {
+    if !waiting_show(&mut tx, t.conversation, t.job, &t.card, t.show).await? {
         return Ok(false);
     }
     let approved = if t.watch {
@@ -592,10 +592,7 @@ pub async fn page_card_timer_step(
         return Ok(false);
     }
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    if state(&mut tx, t.conversation, t.job).await?.1 != shown_choice(&t.card, t.show) {
-        return Ok(false);
-    }
-    if !models::lock_conversation(&mut tx, t.conversation).await? {
+    if !waiting_show(&mut tx, t.conversation, t.job, &t.card, t.show).await? {
         return Ok(false);
     }
     let release = models::release_state(&mut tx, t.conversation).await?;
@@ -748,4 +745,21 @@ async fn edit_page_card(
         crate::handlers::page_reply(tx, (conversation, session), (CARD_EDIT_TEMPLATE, body))
             .await?,
     ))
+}
+
+/// INT-041, L-1921: both timer kinds lock the homeowner and then the request before
+/// reading the latest show. Closure retains card answers, so the show alone cannot
+/// authorize a new watch, a wait or an approval.
+async fn waiting_show(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    job: Uuid,
+    card: &str,
+    show: Timestamp,
+) -> Result<bool, IntakeError> {
+    if !models::lock_homeowner_request(tx, conversation).await? {
+        return Ok(false);
+    }
+    let current = models::latest_answer(tx, conversation, &question(job)).await?;
+    Ok(current == Some(shown_choice(card, show)))
 }

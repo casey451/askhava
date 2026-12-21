@@ -201,3 +201,25 @@ fn td_int_61_age_stop_review_missed_no_prefix_panics() {
     }
     assert!(runs > 1000, "only {runs} prefixes ran");
 }
+
+/// INT-038, L-1592: a first-person future birthday uses the age before the birthday.
+#[test]
+fn td_int_61_age_stop_spanish_future_birthday() {
+    check(&[
+        ("Cumpliré 13 en mayo", U13),
+        ("Gracias, cumplire 13 en junio", U13),
+        ("cumpliré 14 en mayo", U18),
+        ("cumplire 14 en junio", U18),
+        ("Cumpliré 13 años en mayo", U13),
+        ("cumplire 14 anos en junio.", U18),
+        ("voy a cumplir 13 años en mayo", U13),
+        ("cumpliré 18", U18),
+        ("cumpliré 19", NO),
+        ("cumpliré 13 en junio de trabajar aquí", NO),
+        ("cumpliré 13 años en mayo de trabajar aquí", NO),
+        ("cumpliré 13 años en esta casa", NO),
+        ("cumplire 10 años en esta casa", NO),
+        ("mi hija cumplirá 13 en mayo", NO),
+        ("cuando cumpla 13", NO),
+    ]);
+}

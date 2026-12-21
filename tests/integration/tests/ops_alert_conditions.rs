@@ -363,3 +363,255 @@ async fn the_app_role_cannot_rewrite_acknowledgements_or_add_a_safe_mode_row(poo
         assert!(sqlx::query(sql).execute(&mut *db).await.is_err(), "{sql}");
     }
 }
+
+/// L-2140: seed final texts in event-ID order with identical receipt times.
+/// The last SID can also represent an outbox row still awaiting its first final.
+async fn seed_line(pool: &PgPool, line: &str, first: i32, last: i32, failed_through: i32) {
+    sqlx::query(
+        "INSERT INTO messaging.outbox (idempotency_key, template_id, recipient_id,
+           recipient_kind, subject_ids, status, provider_sid, sent_at)
+         SELECT lpad(to_hex(n), 64, '0'), 'fake.text', gen_random_uuid(), $1, '{}',
+           'sent', 'SM' || lpad(n::text, 32, '0'), now()
+         FROM generate_series($2::int, $3::int) AS n",
+    )
+    .bind(line)
+    .bind(first)
+    .bind(last)
+    .execute(pool)
+    .await
+    .expect("audience");
+    sqlx::query(
+        "INSERT INTO messaging.delivery_event (provider_sid, status, received_at)
+         SELECT 'SM' || lpad(n::text, 32, '0'),
+           CASE WHEN n <= $3 THEN 'undelivered' ELSE 'delivered' END, now()
+         FROM generate_series($1::int, $2::int) AS n ORDER BY n",
+    )
+    .bind(first)
+    .bind(last - 1)
+    .bind(failed_through)
+    .execute(pool)
+    .await
+    .expect("ordered finals");
+}
+
+async fn final_callback(db: &mut PgConnection, n: i32, value: &str) {
+    let hook = status(&format!("SM{n:032}"), value);
+    receive_status(db, &hook, at(0)).await.expect("callback");
+}
+
+const OPEN_DELIVERY: &str =
+    "SELECT count(*) FROM ops.alert WHERE kind = 'ops.delivery_low' AND resolved_at IS NULL";
+
+/// L-2140, D-163: an old callback time still replaces the earlier final by ID.
+/// Apply the 200 limit after filtering unrelated events and superseded finals.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn latest_final_windows_skip_other_lines_and_count_each_sid_once(pool: PgPool) {
+    seed_line(&pool, "homeowner", 0, 201, 10).await;
+    seed_line(&pool, "business", 500, 1000, 999).await;
+    let mut db = pool.acquire().await.expect("callback");
+    // Eleven failures, but SID 0 is outside the last 200. A late non-final
+    // leaves SID 2 failed, and a replacement success for SID 11 occupies one slot.
+    final_callback(&mut db, 2, "sent").await;
+    final_callback(&mut db, 11, "read").await;
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 0);
+    final_callback(&mut db, 150, "failed").await;
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 1, "11 of 200");
+    for n in 1..=4 {
+        final_callback(&mut db, n, "delivered").await;
+    }
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 1, "7 of 200");
+    final_callback(&mut db, 5, "delivered").await;
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 0, "6 of 200");
+}
+
+/// Probe the locks from a separate connection without sleeping or waiting.
+async fn lock_available(pool: &PgPool, name: &str) -> bool {
+    sqlx::query_scalar("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 21))")
+        .bind(name)
+        .fetch_one(pool)
+        .await
+        .expect("probe")
+}
+
+/// L-2140, D-3910: two simultaneous sixth failures can count separately, but
+/// the shared alert transition stays fenced until the outer transaction commits.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn line_counts_are_independent_and_publish_one_delivery_alert(pool: PgPool) {
+    seed_line(&pool, "homeowner", 1, 6, 5).await;
+    seed_line(&pool, "business", 11, 16, 15).await;
+    let mut held = pool.begin().await.expect("outer transaction");
+    final_callback(&mut held, 6, "failed").await;
+    assert!(!lock_available(&pool, "messaging.delivery_counts.homeowner").await);
+    assert!(lock_available(&pool, "messaging.delivery_counts.business").await);
+    assert!(!lock_available(&pool, "ops.delivery").await);
+    held.rollback().await.expect("undo probe");
+    let mut h = pool.acquire().await.expect("homeowner");
+    let mut b = pool.acquire().await.expect("business");
+    tokio::join!(
+        final_callback(&mut h, 6, "failed"),
+        final_callback(&mut b, 16, "failed")
+    );
+    drop((h, b));
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 1);
+}
+
+/// TXT-013, L-2140: a final received before its SID is linked counts on the
+/// next report for that line. A repeat of the same status stays deduplicated.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn early_final_joins_the_line_when_the_send_is_marked(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("callback");
+    final_callback(&mut db, 6, "failed").await;
+    assert_eq!(
+        scalar(&pool, "SELECT count(*) FROM ops.delivery_line").await,
+        0
+    );
+    seed_line(&pool, "homeowner", 1, 6, 5).await;
+    final_callback(&mut db, 6, "failed").await;
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 0);
+    final_callback(&mut db, 1, "failed").await;
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 1);
+}
+
+/// L-2141: use an independent connection while the carrier call is in flight.
+struct AcceptSeventh(Option<PgPool>);
+
+impl askhava_adapters::api::SmsAdapter for AcceptSeventh {
+    async fn send_text(
+        &self,
+        _: &askhava_adapters::api::IdempotencyKey,
+        _: &str,
+        _: &str,
+        _: &str,
+    ) -> Result<askhava_adapters::api::SentText, askhava_adapters::api::AdapterError> {
+        if let Some(pool) = &self.0 {
+            let mut db = pool.acquire().await.expect("callback");
+            final_callback(&mut db, 7, "failed").await;
+            assert_eq!(scalar(pool, OPEN_DELIVERY).await, 0);
+        }
+        Ok(askhava_adapters::api::SentText {
+            sid: format!("SM{:032}", 7),
+            status: "queued".to_owned(),
+        })
+    }
+}
+
+async fn associate_seventh(pool: &PgPool, early: bool) -> Uuid {
+    use askhava_messaging::api::{NewText, Relation, To, enqueue, send};
+    seed_line(pool, "business", 1, 6, 5).await;
+    let mut db = pool.acquire().await.expect("sender");
+    let text = NewText {
+        template_id: "fake.text",
+        subject: &[Uuid::new_v4()],
+        recipient: Uuid::new_v4(),
+        relation: Relation::Business,
+        body: "fake status text",
+    };
+    let secret = SecretString::from("test-only-sid-secret");
+    let (id, _) = enqueue(&mut db, &secret, &text).await.expect("queued");
+    let carrier = AcceptSeventh(early.then(|| pool.clone()));
+    let dest = (To::Business("+19285550142"), "+15005550006");
+    let sent = send(&mut db, (&secret, &carrier), id, dest).await;
+    assert!(sent.expect("persist acceptance").is_some());
+    if !early {
+        assert_eq!(scalar(pool, OPEN_DELIVERY).await, 0);
+        final_callback(&mut db, 7, "failed").await;
+    }
+    id
+}
+
+async fn assert_sixth_failure_and_recovery(pool: &PgPool) {
+    let mut db = pool.acquire().await.expect("callback");
+    assert_eq!(scalar(pool, OPEN_DELIVERY).await, 1);
+    final_callback(&mut db, 7, "failed").await;
+    let raised = "SELECT count(*) FROM ops.delivery_alert WHERE audience='business'";
+    assert_eq!(scalar(pool, raised).await, 1);
+    assert_eq!(scalar(pool, OPEN_DELIVERY).await, 1);
+    final_callback(&mut db, 7, "delivered").await;
+    assert_eq!(scalar(pool, OPEN_DELIVERY).await, 0);
+}
+
+/// TXT-013, OPS-004: a sixth failure is counted at association without another callback.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn final_before_acceptance_reports_on_association(pool: PgPool) {
+    associate_seventh(&pool, true).await;
+    assert_sixth_failure_and_recovery(&pool).await;
+}
+
+/// TXT-013, OPS-004: association first still waits for and counts the callback.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn final_after_acceptance_reports_on_callback(pool: PgPool) {
+    associate_seventh(&pool, false).await;
+    assert_sixth_failure_and_recovery(&pool).await;
+}
+
+/// L-2141: failed monitoring can retry without erasing the SID or resending the SMS.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_early_report_retries_only_delivery_counts(pool: PgPool) {
+    use askhava_messaging::api::{DELIVERY_REFRESH_KIND, run_delivery_refresh};
+    sqlx::query(
+        "ALTER TABLE ops.alert ADD CONSTRAINT refuse_delivery CHECK (kind <> 'ops.delivery_low')",
+    )
+    .execute(&pool)
+    .await
+    .expect("defer delivery alert");
+    let id = associate_seventh(&pool, true).await;
+    let sent =
+        "SELECT count(*) FROM messaging.outbox WHERE status='sent' AND attempts=1 AND body IS NULL";
+    assert_eq!(scalar(&pool, sent).await, 1);
+    sqlx::query("ALTER TABLE ops.alert DROP CONSTRAINT refuse_delivery")
+        .execute(&pool)
+        .await
+        .expect("restore reports");
+    let (task_id, payload): (i64, serde_json::Value) =
+        sqlx::query_as("SELECT id,payload FROM core.task WHERE kind=$1")
+            .bind(DELIVERY_REFRESH_KIND)
+            .fetch_one(&pool)
+            .await
+            .expect("refresh");
+    assert_eq!(payload, serde_json::json!({"outbox":id}));
+    let task = askhava_core::api::Claimed {
+        id: task_id,
+        kind: DELIVERY_REFRESH_KIND.to_owned(),
+        payload,
+        attempts: 1,
+    };
+    for _ in 0..2 {
+        run_delivery_refresh(pool.clone(), task.clone())
+            .await
+            .expect("refresh");
+    }
+    assert_eq!(scalar(&pool, sent).await, 1);
+    assert_sixth_failure_and_recovery(&pool).await;
+}
+
+/// OPS-025: replaying an old final must not date a healthy line's current
+/// recovery before an acknowledgement that happened after the callback.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn early_report_uses_publication_time_for_recovery(pool: PgPool) {
+    use askhava_messaging::api::{DELIVERY_REFRESH_KIND, run_delivery_refresh};
+    seed_line(&pool, "business", 1, 6, 5).await;
+    let id: Uuid = sqlx::query_scalar("SELECT id FROM messaging.outbox WHERE provider_sid=$1")
+        .bind(format!("SM{:032}", 1))
+        .fetch_one(&pool)
+        .await
+        .expect("first text");
+    let check: jiff_sqlx::Timestamp = sqlx::query_scalar("SELECT clock_timestamp()")
+        .fetch_one(&pool)
+        .await
+        .expect("before publication");
+    let task = askhava_core::api::Claimed {
+        id: 1,
+        kind: DELIVERY_REFRESH_KIND.to_owned(),
+        payload: serde_json::json!({"outbox":id}),
+        attempts: 1,
+    };
+    run_delivery_refresh(pool.clone(), task)
+        .await
+        .expect("report");
+    let recovered: jiff_sqlx::Timestamp =
+        sqlx::query_scalar("SELECT recovered_at FROM ops.delivery_line WHERE audience='business'")
+            .fetch_one(&pool)
+            .await
+            .expect("current recovery");
+    assert!(recovered.to_jiff() >= check.to_jiff());
+}

@@ -19,13 +19,8 @@
 //! none is new, so a repeat keeps no second Approve link. Every recipient's address, and
 //! `notice_address_returned`'s gone address, is read through [`NoticeParts::address`] on the bare
 //! connection before that transaction opens (a vault read refuses inside one, D-752, D-4293).
-//! Addresses, the person's language, the linking member's name, the phone's last 4 digits and
-//! every link come through [`NoticeParts`], which the composition implements (`businesses` may not
-//! call `privacy` or `portals`; the Approve link is `portals::api::mint_action_link`'s, D-3112).
-//! The words of the four kinds that had none live here ([`address_changed_words`],
-//! [`after_hours_off_words`], [`returned_words`], [`phone_linked_words`], D-3687; cold read and
-//! copy panel, WORD-028, WORD-029). No address,
-//! name, number or link is stored or logged here.
+//! [`NoticeParts`] supplies contact reads, language, links and old-mailbox retention.
+//! Only the composition may call `privacy` and `portals` (D-3112). No contacts or links are logged.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -36,8 +31,7 @@ use askhava_messaging::api::{EmailError, EmailSent, EmailTo, queue_account_email
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
-use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool, types::Uuid};
 
 use crate::account_emails::{AccountMailer, NO_ACCOUNT_SENDER};
 use crate::backup_address::{BACKUP_CHANGED_KIND, backup_changed_words};
@@ -73,8 +67,7 @@ pub const NOTICE_KINDS: [&str; 10] = [
 const FAILED: HandlerError = HandlerError("business event email failed");
 const MALFORMED: HandlerError = HandlerError("business event email payload is malformed");
 
-/// What the composition supplies for these emails: vault reads, the person's language and the
-/// links `portals` makes. No value is stored or logged here.
+/// The composition supplies vault reads, retention, language and links.
 pub trait NoticeParts: Send + Sync + 'static {
     /// The address of mailbox `mailbox`, if one is on file.
     fn address(
@@ -110,10 +103,19 @@ pub trait NoticeParts: Send + Sync + 'static {
     ) -> impl Future<Output = Result<SecretString, HandlerError>> + Send;
     /// BIZ-007, BIZ-042: the link to the page that sends the test emergency email.
     fn retest_link(&self) -> String;
+    /// SEC-024: retain the old mailbox when a new change notice is queued.
+    /// Directories without expiring mailboxes have no retention step.
+    fn retain_old_mailbox(
+        &self,
+        _db: &mut PgConnection,
+        _mailbox: Uuid,
+        _now: Timestamp,
+    ) -> impl Future<Output = Result<(), HandlerError>> + Send {
+        std::future::ready(Ok(()))
+    }
 }
 
-/// SEC-024, D-3687: the email telling the old address that the notice address changed, in English
-/// or Spanish.
+/// SEC-024, D-3687: the change notice to the old address, in English or Spanish.
 #[must_use]
 pub fn address_changed_words(spanish: bool) -> [String; 2] {
     if spanish {
@@ -257,11 +259,9 @@ fn ids(task: &Claimed, field: &str) -> Result<Vec<Uuid>, HandlerError> {
         .ok_or(MALFORMED)
 }
 
-/// SEC-024, BIZ-040, BIZ-033, BIZ-042, BIZ-007, BIZ-050, SEC-018: sends `task`'s email to each of
-/// its recipients once; a kind not in [`NOTICE_KINDS`] or a malformed payload is an error. Every
-/// recipient is tried even when an earlier one fails, and the first failure is returned after the
-/// loop, so a held or failed main address never keeps the backup from its email (D-7412, L-2839).
-/// While the provider holds one, the task waits until the latest hold ends (D-7418).
+/// SEC-024, BIZ-040, BIZ-033, BIZ-042, BIZ-007, BIZ-050, SEC-018: send once per recipient.
+/// Try every address before returning the first error so a failed main never prevents a
+/// backup delivery (D-7412, L-2839). Wait for the latest provider hold (D-7418).
 ///
 /// # Errors
 /// [`NO_ACCOUNT_SENDER`] without a sender; a fixed sentence for a malformed payload, a missing
@@ -472,7 +472,7 @@ fn listed(task: &Claimed, spanish: bool) -> Result<(&'static str, [String; 2]), 
         BACKUP_CHANGED_KIND => ("business_backup_changed", backup_changed_words(spanish)),
         SAMPLE_CARD_KIND => ("business_sample_card", sample_card_words(spanish)),
         SAMPLE_PICK_KIND => ("business_sample_pick", sample_pick(task, spanish)?),
-        CHANGED_KIND => ("business_address_changed", address_changed_words(spanish)),
+        CHANGED_KIND => (ADDRESS_CHANGED, address_changed_words(spanish)),
         _ => return Err(HandlerError("not a business event email kind")),
     })
 }
@@ -780,6 +780,8 @@ pub fn license_unknown_words(
     [format!("{b}: We couldn't check your ROC license"), body]
 }
 
+const ADDRESS_CHANGED: &str = "business_address_changed";
+
 /// Stores `words` to `mailbox` (SEC-018: one row and one provider key per template, mailbox,
 /// business and task): the row and whether it is new.
 async fn queue<E, P: NoticeParts>(
@@ -791,15 +793,22 @@ async fn queue<E, P: NoticeParts>(
     let (postal, kind) = (mailer.postal.0.as_str(), mailer.postal.1);
     let lines: Vec<String> = body.split("\n\n").map(str::to_owned).collect();
     let ids = (template, mailbox, subject_ids.as_slice());
+    let now = mailer.clock.now();
     let (row, new) = queue_account_email(
         db,
         (&mailer.secret, (postal, kind)),
         ids,
         (subject, &lines),
-        mailer.clock.now(),
+        now,
     )
     .await
     .map_err(|_| FAILED)?;
+    if new && template == ADDRESS_CHANGED {
+        mailer
+            .directory
+            .retain_old_mailbox(db, mailbox, now)
+            .await?;
+    }
     Ok((row, new))
 }
 

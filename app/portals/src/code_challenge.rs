@@ -164,6 +164,7 @@ pub struct ConfirmCodeProof {
 
 /// SEC-055: serialize sends for exactly this purpose, pick and actor; reuse the newest
 /// live challenge with its original time and tries, otherwise insert a fresh challenge.
+/// False means the current challenge is out of tries and must not be sent again.
 ///
 /// # Errors
 /// [`sqlx::Error`] if the challenge store fails.
@@ -172,7 +173,7 @@ pub(crate) async fn open_confirm_challenge(
     purpose: Purpose,
     (pick, actor): (Uuid, Uuid),
     now: Timestamp,
-) -> Result<(), sqlx::Error> {
+) -> Result<bool, sqlx::Error> {
     let mut tx = pool.begin().await?;
     sqlx::query!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended('portals.code_challenge:' || $1::text || ':' || $2::uuid::text || ':' || $3::uuid::text, 0))) AS lock"#,
@@ -182,11 +183,11 @@ pub(crate) async fn open_confirm_challenge(
     )
     .fetch_one(&mut *tx)
     .await?;
-    let live = sqlx::query_scalar!(
-        r#"SELECT id FROM portals.code_challenge
+    let tries = sqlx::query_scalar!(
+        r#"SELECT tries FROM portals.code_challenge
            WHERE id = (SELECT max(id) FROM portals.code_challenge
                        WHERE purpose = $1 AND subject_id = $2 AND actor_id = $3)
-             AND used_at IS NULL AND sent_at > $4"#,
+             AND used_at IS NULL AND sent_at > $4 FOR UPDATE"#,
         purpose.as_str(),
         pick,
         actor,
@@ -194,7 +195,7 @@ pub(crate) async fn open_confirm_challenge(
     )
     .fetch_optional(&mut *tx)
     .await?;
-    if live.is_none() {
+    if tries.is_none() {
         sqlx::query!(
             r#"INSERT INTO portals.code_challenge (purpose, subject_id, actor_id, sent_at)
                VALUES ($1, $2, $3, $4)"#,
@@ -206,7 +207,8 @@ pub(crate) async fn open_confirm_challenge(
         .execute(&mut *tx)
         .await?;
     }
-    tx.commit().await
+    tx.commit().await?;
+    Ok(tries.is_none_or(|spent| i64::from(spent) < CODE_TRIES))
 }
 
 /// SEC-055: one atomic, committed reservation, before Verify; no live row means no check.

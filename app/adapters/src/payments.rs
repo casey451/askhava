@@ -816,6 +816,62 @@ impl PaymentsAdapter for StripePayments {
     }
 }
 
+/// FEE-027: the submission facts of a Stripe dispute, without its evidence or contact data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EvidenceState {
+    /// Stripe is awaiting a response and has no previous submission.
+    Open,
+    /// Stripe has at least one recorded submission.
+    Submitted,
+    /// No response is currently requested and none was submitted.
+    Closed,
+}
+
+#[derive(serde::Deserialize)]
+struct EvidenceStatus {
+    id: String,
+    payment_intent: Option<String>,
+    status: String,
+    evidence_details: SubmissionCount,
+}
+
+#[derive(serde::Deserialize)]
+struct SubmissionCount {
+    submission_count: u32,
+}
+
+impl StripePayments {
+    /// FEE-050, L-0644: check the exact dispute on this intent before submitting or retrying.
+    /// Draft evidence alone does not establish a submission.
+    ///
+    /// # Errors
+    /// An invalid ID, failed request, missing matching dispute or unrecognized status.
+    pub async fn dispute_evidence_state(
+        &self,
+        dispute: &str,
+        intent: &str,
+    ) -> Result<EvidenceState, AdapterError> {
+        if !is_vendor_id(dispute, "dp_") || !is_vendor_id(intent, "pi_") {
+            return Err(AdapterError::InvalidId);
+        }
+        let query = [("payment_intent", intent), ("limit", "100")];
+        let list: RawList<EvidenceStatus> = self.get_query(&["v1", "disputes"], &query).await?;
+        let row = list
+            .data
+            .into_iter()
+            .find(|d| d.id == dispute && d.payment_intent.as_deref() == Some(intent))
+            .ok_or(AdapterError::Decode)?;
+        if row.evidence_details.submission_count > 0 {
+            return Ok(EvidenceState::Submitted);
+        }
+        match row.status.as_str() {
+            "needs_response" | "warning_needs_response" => Ok(EvidenceState::Open),
+            "lost" | "won" | "warning_closed" | "prevented" => Ok(EvidenceState::Closed),
+            _ => Err(AdapterError::Decode),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     //! The two Confirm-page calls against a one-request scripted vendor that records the
@@ -1076,6 +1132,33 @@ mod tests {
         );
         let refused = stripe.fetch_charge("pi_fake3").await;
         assert!(matches!(refused, Err(AdapterError::InvalidId)));
+    }
+
+    /// L-0644: only a matching dispute on the expected intent can authorize another POST.
+    #[tokio::test]
+    async fn evidence_state_checks_the_dispute_and_intent_before_the_count() {
+        use super::EvidenceState;
+
+        let list = r#"{"has_more":false,"data":[
+            {"id":"dp_other","payment_intent":"pi_test","status":"under_review",
+             "evidence_details":{"submission_count":1}},
+            {"id":"dp_test","payment_intent":"pi_test","status":"needs_response",
+             "evidence_details":{"has_evidence":true,"submission_count":0}},
+            {"id":"dp_closed","payment_intent":"pi_test","status":"lost",
+             "evidence_details":{"submission_count":0}}]}"#;
+        for (id, intent, expected) in [
+            ("dp_test", "pi_test", Ok(EvidenceState::Open)),
+            ("dp_other", "pi_test", Ok(EvidenceState::Submitted)),
+            ("dp_closed", "pi_test", Ok(EvidenceState::Closed)),
+            ("dp_test", "pi_other", Err(AdapterError::Decode)),
+            ("dp_missing", "pi_test", Err(AdapterError::Decode)),
+        ] {
+            let (stripe, got) = scripted(list);
+            assert_eq!(stripe.dispute_evidence_state(id, intent).await, expected);
+            let request = got.recv().expect("status read");
+            assert!(request.starts_with("GET /stripe/v1/disputes?"));
+            assert!(request.contains(&format!("payment_intent={intent}")));
+        }
     }
 
     /// TD-FEE-61 (FEE-027): the evidence submit posts only the evidence fields and

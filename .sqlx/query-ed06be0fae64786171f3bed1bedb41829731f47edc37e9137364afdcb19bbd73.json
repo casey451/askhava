@@ -1,0 +1,103 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messaging.email_outbox SET status = 'sending', attempts = attempts + 1,\n             claimed_at = CASE WHEN date_trunc('day', claimed_at, 'UTC') =\n               date_trunc('day', $3::timestamptz, 'UTC') THEN claimed_at ELSE $3 END\n           WHERE id = $1 AND status = 'queued' AND recipient_kind = $2\n             AND not_before <= $3 AND NOT (class = 'bulk' AND $4)\n           RETURNING claimed_at AS \"lease_start!\", template_id, recipient_id,\n             subject_ids, subject, html, plain",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "lease_start!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "messaging.email_outbox",
+            "name": "claimed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "template_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "messaging.email_outbox",
+            "name": "template_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "recipient_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "messaging.email_outbox",
+            "name": "recipient_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "subject_ids",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "messaging.email_outbox",
+            "name": "subject_ids"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "subject",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "messaging.email_outbox",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "html",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "messaging.email_outbox",
+            "name": "html"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "plain",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "messaging.email_outbox",
+            "name": "plain"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "ed06be0fae64786171f3bed1bedb41829731f47edc37e9137364afdcb19bbd73"
+}

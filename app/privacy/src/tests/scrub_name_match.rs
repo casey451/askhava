@@ -129,3 +129,28 @@ fn words_that_are_not_the_name_keep_every_word() {
         assert_eq!(with_vault(vault, text), *text, "vault {vault:?}");
     }
 }
+
+/// L-1611: an errand exemption must not let the same name through elsewhere.
+#[test]
+fn only_pick_up_keeps_the_second_word() {
+    assert_eq!(
+        with_vault("Up", "Up is in school pick up line"),
+        "[removed] is in school pick up line"
+    );
+    assert_eq!(
+        with_vault("Up", "Pick. Up called"),
+        "Pick. [removed] called"
+    );
+    assert_eq!(
+        with_vault("Up", "school. Pick Up now"),
+        "school. Pick [removed] now"
+    );
+    assert_eq!(
+        with_vault("Up", "school\nPick Up now"),
+        "school Pick [removed] now"
+    );
+    assert_eq!(
+        with_vault("Up", "School Pick Up line"),
+        "School Pick Up line"
+    );
+}

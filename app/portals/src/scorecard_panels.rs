@@ -9,7 +9,7 @@
 //! calls that check, because a page read changes nothing (SEC-026). The OPS-047 figures take one
 //! trade's job IDs from `quotes::api::jobs_by_trade` (T477), then the median quote minutes and
 //! each business's quotes from `quotes::api`, that business's picks on those jobs in the window
-//! from `picks::api::diagnostic_share` (the trade's jobs each paired with the business), refund
+//! from `picks::api::picks_per_business` (one grouped read per trade), refund
 //! requests by reason from `payments::api::refund_reasons`, and not-a-fit answers by reason from
 //! `ops::api::not_a_fit_counts` (T479) for the Arizona month of the window's last second.
 //! Counts, code names and record IDs only, never a contact detail.
@@ -17,7 +17,7 @@
 use askhava_messaging::api::{EmailDay, email_days};
 use askhava_ops::api::{NotAFitReason, not_a_fit_counts};
 use askhava_payments::api::refund_reasons;
-use askhava_picks::api::diagnostic_share;
+use askhava_picks::api::picks_per_business;
 use askhava_quotes::api::{jobs_by_trade, median_quote_minutes, quotes_per_business};
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
@@ -147,7 +147,7 @@ pub async fn trade_figures(
 }
 
 /// OPS-047, D-3877: each business's quotes on `jobs` in the window with its picks on `jobs` in the
-/// window: `diagnostic_share`'s part with every job paired with that business.
+/// window. Keep the quote reader's order, including businesses with no picks.
 async fn business_quotes(
     db: &mut PgConnection,
     jobs: &[Uuid],
@@ -157,18 +157,16 @@ async fn business_quotes(
         .await
         .map_err(|_| DB)?
         .unwrap_or_default();
-    let mut rows = Vec::with_capacity(counts.len());
-    for (business, quotes) in counts {
-        let pairs: Vec<(Uuid, Uuid)> = jobs.iter().map(|job| (*job, business)).collect();
-        let picks = diagnostic_share(db, jobs, window, &pairs)
-            .await
-            .map_err(|_| DB)?
-            .map_or(0, |share| share.part);
-        rows.push(BusinessQuotes {
+    if counts.is_empty() {
+        return Ok(Vec::new());
+    }
+    let picks = picks_per_business(db, jobs, window).await.map_err(|_| DB)?;
+    Ok(counts
+        .into_iter()
+        .map(|(business, quotes)| BusinessQuotes {
             business,
             quotes,
-            picks,
-        });
-    }
-    Ok(rows)
+            picks: picks.get(&business).copied().unwrap_or_default(),
+        })
+        .collect())
 }

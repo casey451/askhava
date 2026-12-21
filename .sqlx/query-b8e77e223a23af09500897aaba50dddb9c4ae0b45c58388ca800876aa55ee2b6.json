@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.since AS \"since!\", s.event_id AS \"event_id!\" FROM ( SELECT since, event_id, index_version, digest FROM messaging.suppression UNION ALL SELECT since, request_id, index_version, digest FROM messaging.suppression_recovery WHERE NOT lifted) s JOIN UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) ON s.index_version = k.v AND s.digest = k.h ORDER BY s.since, s.event_id LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "since!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "event_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int2Array",
+        "ByteaArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "b8e77e223a23af09500897aaba50dddb9c4ae0b45c58388ca800876aa55ee2b6"
+}

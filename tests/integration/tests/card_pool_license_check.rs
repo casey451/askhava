@@ -181,12 +181,13 @@ async fn td_lic_33_a_recorded_list_checks_every_active_business_once(pool: PgPoo
     let first = count(&mut db, today, one).await + count(&mut db, today, two).await;
     assert_eq!(first, 1, "one page a run");
     let queued = "SELECT payload FROM core.task WHERE kind = 'licensing.daily_lists' \
-                  AND done_at IS NULL ORDER BY run_at DESC LIMIT 1";
+                  AND done_at IS NULL AND run_at = $1::text::timestamptz";
     for (now, next_run) in [
         ("2026-11-02T14:00:00Z", "2026-11-02T15:00:00Z"),
         ("2026-11-02T15:00:00Z", "2026-11-03T13:00:00Z"),
     ] {
         let payload: Value = sqlx::query_scalar(queued)
+            .bind(now)
             .fetch_one(&mut *db)
             .await
             .expect("next");

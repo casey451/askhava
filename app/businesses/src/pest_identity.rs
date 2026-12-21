@@ -75,7 +75,13 @@ pub async fn record_pest_match(
     now: Timestamp,
 ) -> Result<(PestIdentity, AccountStatus), SignupError> {
     let identity = pest_identity(conn, id, known).await?;
-    let passed = (identity == PestIdentity::Matched).then_some(true);
-    let status = record_match(conn, id, passed, None, now).await?;
+    let status = match identity {
+        PestIdentity::Matched => record_match(conn, id, Some(true), None, now).await?,
+        // A previous match may have committed before settlement. A nonmatch must
+        // neither erase that evidence nor settle against it.
+        PestIdentity::NoAttestation | PestIdentity::Paused | PestIdentity::CityListPending => {
+            crate::models::read(conn, id).await?.status
+        }
+    };
     Ok((identity, status))
 }

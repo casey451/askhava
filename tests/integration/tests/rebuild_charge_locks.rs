@@ -112,6 +112,33 @@ async fn td_ops_45_inside_a_callers_transaction_booked_then_already_booked(pool:
     assert_eq!(booked(&pool, pick).await, (1, Some(1), 1));
 }
 
+/// L-0634, OPS-016: a changed amount never overrides a refund or existing evidence.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_conflicting_amount_preserves_refunded_and_already_booked(pool: PgPool) {
+    let pick = Uuid::from_u128(0x647_0005);
+    hold(&pool, pick).await;
+    let mut conn = pool.acquire().await.expect("connection");
+    let now = Timestamp::now();
+    let mut charge = listed(pick);
+    charge.amount = 7499;
+    charge.amount_refunded = 1;
+    let refunded = rebuild_charge(&mut conn, &charge, now)
+        .await
+        .expect("refund");
+    assert_eq!(refunded, Rebuilt::Refunded(charge.id.clone()));
+    assert_eq!(booked(&pool, pick).await, (0, None, 0));
+    let booked_now = rebuild_charge(&mut conn, &listed(pick), now)
+        .await
+        .expect("book");
+    assert_eq!(booked_now, Rebuilt::Booked);
+    charge.amount_refunded = 0;
+    let replay = rebuild_charge(&mut conn, &charge, now)
+        .await
+        .expect("repeat");
+    assert_eq!(replay, Rebuilt::AlreadyBooked);
+    assert_eq!(booked(&pool, pick).await, (1, Some(1), 1));
+}
+
 /// TD-OPS-45, FEE-019, FEE-021, D-4292: with `record`'s locks held (the newest attempt row
 /// `FOR UPDATE`, then `pick_intent` `FOR SHARE`) `rebuild_charge` waits, no deadlock (40P01) is
 /// raised, and one evidence row and one `charge` entry are booked.

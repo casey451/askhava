@@ -73,7 +73,7 @@ async fn allowed(
 ) -> Result<(), EmailCheckError> {
     let q = sqlx::query!(
         "SELECT is_owner, step_up_at FROM businesses.team_member \
-         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR SHARE",
+         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR NO KEY UPDATE",
         by.member,
         by.business
     );
@@ -388,11 +388,23 @@ async fn may_request(
     now: Timestamp,
 ) -> Result<bool, EmailCheckError> {
     allowed(tx, by, member, now).await?;
+    // L-2706: self changes already hold the member. For another member,
+    // follow team management's owner-then-member order. Take the lock in
+    // a separate statement so the pending-row update sees the prior commit.
+    if by.member != member {
+        let q = sqlx::query!(
+            "SELECT id FROM businesses.team_member \
+             WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR NO KEY UPDATE",
+            member,
+            by.business
+        );
+        db(q.fetch_optional(&mut *tx).await)?.ok_or(EmailCheckError::UnknownMember)?;
+    }
     Ok(!is_main_address(tx, by.business, mailbox).await?)
 }
 
 /// SEC-038: begins the write's transaction with [`allowed`] checked in it, the acting member's row
-/// share-locked until it commits, so a removal or a lapsed code cannot land between the check and
+/// locked until it commits, so a removal or a lapsed code cannot land between the check and
 /// the write; a refusal is logged on `member` and committed alone, as [`checked`] does.
 async fn checked_tx(
     conn: &mut PgConnection,

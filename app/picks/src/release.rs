@@ -51,7 +51,7 @@
 
 use askhava_adapters::api::MaskedPool;
 use askhava_businesses::api::{NoticePurpose, notice_addresses};
-use askhava_calls::api::{Connected, WhosCalling, assign_number, queue_whos_calling};
+use askhava_calls::api::{Connected, WhosCalling, queue_whos_calling};
 use askhava_core::api::{NewTask, enqueue};
 use askhava_jobs::api::{
     current, job_number, lock_for_quote_change, restart_timer, schedule_check_ins,
@@ -70,7 +70,7 @@ use sqlx::{Acquire, PgConnection, PgPool};
 
 use crate::models::{self, PicksError, ReleaseTarget};
 use crate::money_notices::BUSINESS_NOTICE_KIND;
-use crate::settle::{LINE_RETRY_KIND, line_job_final};
+use crate::settle::{LINE_RETRY_KIND, assign_pick_line, line_job_final};
 use crate::status::{PickStatus, release_status};
 use crate::unreachable_steps::schedule_steps;
 
@@ -354,12 +354,12 @@ async fn open_line(
     };
     let mut tx = conn.begin().await.map_err(|_| PicksError::Database)?;
     if line_job_final(&mut tx, target.job).await? {
-        return Ok(());
+        Ok(())
+    } else {
+        // Avoid writes before assignment. On PIN exhaustion,
+        // assign_pick_line commits the pool alert even though the line failed.
+        assign_pick_line(tx, masked, job, at, None).await
     }
-    assign_number(&mut tx, masked, job, at)
-        .await
-        .map_err(|_| PicksError::Database)?;
-    tx.commit().await.map_err(|_| PicksError::Database)
 }
 
 /// Queues one [`LINE_RETRY_KIND`] task for the pick (deduped per pick, once ever) and, when

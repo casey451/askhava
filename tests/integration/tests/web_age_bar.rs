@@ -789,3 +789,19 @@ async fn verify_in_flight_cannot_open_after_age_stop(pool: PgPool) {
     assert_eq!(outbox_count(&pool).await, queued);
     assert_eq!(marker(&pool, &chat).await, (true, true));
 }
+
+/// L-1595, INT-038: the safety reply comes first and a range spanning 13
+/// stops this session without triggering the under-13 purge.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn emergency_before_spaced_minor_age_range(pool: PgPool) {
+    let (a, _, _) = two(&pool).await;
+    let shown = ours(&a.say("I'm 12 / 13 years old and I smell gas").await);
+    assert_eq!(
+        shown,
+        vec![
+            body(SAFETY_TEMPLATE, Language::En, false),
+            body(UNDER_18_TEMPLATE, Language::En, false)
+        ]
+    );
+    assert_eq!(marker(&pool, &a).await, (true, false));
+}

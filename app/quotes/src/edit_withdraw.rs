@@ -4,8 +4,8 @@
 //! [`save_quote`] (a first quote or an edit through `intake::submit_quote` and
 //! `models::upsert_quote`, which sets `edited_at`) and [`withdraw_quote`] (a guarded
 //! `UPDATE ... WHERE withdrawn_at IS NULL` setting `withdrawn_at`; the row is never deleted) each
-//! run in one transaction that first takes the job's row lock through
-//! `jobs::api::lock_for_quote_change`. A pick's status move updates that row, so neither commits
+//! take the job lock through `jobs::api::lock_for_quote_change`. Saves lock the business first.
+//! A pick's status move updates that job row, so neither commits
 //! after the move: both re-read the status and `models::edit_facts` under the lock and refuse
 //! once the job has left `JobStatus::takes_quote_edits` or any quote on it is unavailable. An
 //! edit keeps the quote's first `received_at`, so its place in arrival order. Showing an edit or
@@ -17,7 +17,7 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::formats::{VisitSchedule, store_schedule};
-use crate::intake::{Quote, Submitted, submit_quote};
+use crate::intake::{Quote, Submitted, lock_submission, submit_quote};
 use crate::models::{self, QuotesError};
 use crate::notes::{NoteProblem, check_note};
 use crate::scorecard_inputs::record_note_returned;
@@ -78,7 +78,9 @@ pub async fn save_quote(
         return Ok(Saved::NoteBack(problem));
     }
     let mut tx = db.begin().await.map_err(|_| QuotesError::Database)?;
-    lock(&mut tx, ids.0).await?;
+    if lock_submission(&mut tx, ids).await?.is_none() {
+        return Ok(Saved::Stored(Submitted::NotTaking));
+    }
     store_schedule(&mut tx, ids, None).await?;
     let done = submit_quote(&mut tx, ids, quote, now).await?;
     if done != Submitted::Saved {
@@ -89,12 +91,10 @@ pub async fn save_quote(
     Ok(Saved::Stored(done))
 }
 
-/// PICK-051, D-2912: withdraws `business`'s quote on `job` at `now`, before any pick: under the
-/// job's row lock, refused once the job has left the statuses that take edits or any quote on it
-/// is unavailable. The row stays; a later [`save_quote`] is an edit that clears the withdrawal.
+/// PICK-051, D-2912: withdraws under the job lock before a pick while edits
+/// are allowed. The row remains. A later [`save_quote`] clears the withdrawal.
 ///
 /// # Errors
-///
 /// [`QuotesError::Job`] or [`QuotesError::Database`].
 pub async fn withdraw_quote(
     db: &mut PgConnection,

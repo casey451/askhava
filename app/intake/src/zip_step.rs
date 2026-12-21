@@ -217,16 +217,16 @@ pub async fn answer_zip_for_page(
 }
 
 /// TXT-034, CON-005, CON-021 (D-6038, D-6039): the page path's check, run in `tx` before any page
-/// ZIP effect. It locks request `conversation` first (the request before the homeowner, as the
-/// takeover does) and refuses a closed or missing one, calls `page_reply`'s web-request check for
-/// chat session `session` (called, not copied), and refuses a sender who is not the request's
+/// ZIP effect. Lock the homeowner before the request as in web dispatch and job opening.
+/// Refuse a closed or missing request, call `page_reply`'s web-request check for
+/// chat session `session` and refuse a sender who is not the request's
 /// homeowner contact; every refusal is [`IntakeError::UnknownRequest`].
 async fn page_request_check(
     tx: &mut PgConnection,
     session: Uuid,
     (msg, conversation): (&TextIn<'_>, Uuid),
 ) -> Result<(), IntakeError> {
-    if !models::lock_conversation(tx, conversation).await? {
+    if !models::lock_homeowner_request(tx, conversation).await? {
         return Err(IntakeError::UnknownRequest);
     }
     page_reply(
@@ -262,7 +262,8 @@ async fn answer_zip_with<S: Sink>(
     }
 }
 
-/// Stores the property under the homeowner lock, in one transaction.
+/// INT-049, PRIV-028: store the property and link only its ID to this request under the
+/// homeowner lock. A prior request's ZIP can arrive while this one waits for verification.
 async fn store(
     db: &mut PgConnection,
     (msg, conversation): (&TextIn<'_>, Uuid),
@@ -274,7 +275,10 @@ async fn store(
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     models::lock_homeowner(&mut tx, homeowner).await?;
     let ids = (homeowner, msg.contact);
-    models::insert_property(&mut tx, ids, (town, zip), msg.received_at).await?;
+    let at = msg.received_at;
+    let property = models::insert_property(&mut tx, ids, (town, zip), at).await?;
+    let id = property.simple().to_string();
+    models::insert_plain(&mut tx, conversation, ("zip_property", &id), at).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)
 }
 

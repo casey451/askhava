@@ -340,3 +340,34 @@ async fn td_lic_27_switched_off_category_leaves_every_offer(pool: sqlx::PgPool) 
             .all(|c| c.category == "plumbing_repair")
     );
 }
+
+/// LIC-002, L-1403: a switch changed during link checks invalidates the entire
+/// selection, even with another open trade. File-only callers still see the file.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn signup_rechecks_choices_after_preflight(pool: sqlx::PgPool) {
+    use askhava_businesses::api::{
+        SignUpForm, SignupError, check_stored_signup, record_stored_signup, waitlisted,
+    };
+    use sqlx::Connection as _;
+
+    let mut conn = app(&pool).await;
+    let form = SignUpForm {
+        categories: vec!["plumbing_repair".to_owned(), "pool_cleaning".to_owned()],
+        mailbox_id: Some(Uuid::new_v4()),
+        heard_from: None,
+        g_code: None,
+    };
+    assert_eq!(check_stored_signup(&pool, map(), &form).await, Ok(false));
+    switch(&mut conn, "pool_cleaning", false).await;
+    assert_eq!(waitlisted(map(), &form), Ok(false));
+    let mut tx = conn.begin().await.expect("transaction");
+    assert_eq!(
+        record_stored_signup(&mut tx, map(), &form, now()).await,
+        Err(SignupError::BadCategories)
+    );
+    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM businesses.business")
+        .fetch_one(&mut *tx)
+        .await
+        .expect("businesses");
+    assert_eq!(rows, 0);
+}

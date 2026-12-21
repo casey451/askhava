@@ -7,6 +7,8 @@
 // imported after load loses its `rise` class first, so it appears with no motion (WEB-029, T608).
 
 const POLL_MS = 30_000;
+// Larger values overflow the signed 32-bit browser timer and can retry immediately.
+const MAX_TIMER_MS = 2_147_483_647;
 
 function byNumber(list: HTMLElement): Map<string, Element> {
   const found = new Map<string, Element>();
@@ -80,19 +82,38 @@ function summary(status: HTMLElement, batch: Batch): string {
     .join(" ");
 }
 
-async function refresh(list: HTMLElement, status: HTMLElement): Promise<boolean> {
+// A temporary failure leaves the last good list alone. Honor Retry-After in
+// seconds or as an HTTP date, never polling faster than the usual cadence.
+function retryDelay(response: Response): number | null {
+  const code = response.status;
+  if (code !== 408 && code !== 429 && code < 500) {
+    return null;
+  }
+  const hint = response.headers.get("Retry-After")?.trim();
+  if (!hint) {
+    return POLL_MS;
+  }
+  const delay = /^\d+$/u.test(hint) ? Number(hint) * 1000 : Date.parse(hint) - Date.now();
+  return Number.isNaN(delay) ? POLL_MS : Math.min(MAX_TIMER_MS, Math.max(POLL_MS, delay));
+}
+
+// Return the next delay, or null when the job is final or this page no longer applies.
+async function refresh(list: HTMLElement, status: HTMLElement): Promise<number | null> {
   const response = await fetch(window.location.href, {
     credentials: "same-origin",
     cache: "no-store",
     headers: { Accept: "text/html" },
   });
+  if (response.redirected) {
+    return null;
+  }
   if (!response.ok) {
-    return false;
+    return retryDelay(response);
   }
   const page = new DOMParser().parseFromString(await response.text(), "text/html");
   const fresh = page.getElementById("quotes");
   if (fresh === null) {
-    return false;
+    return null;
   }
   // This merge runs on every fetch, including the last one that finds the job no longer live,
   // so the final state is shown before polling stops.
@@ -106,7 +127,7 @@ async function refresh(list: HTMLElement, status: HTMLElement): Promise<boolean>
   }
   const live = fresh.getAttribute("data-live") === "true";
   list.dataset.live = String(live);
-  return live;
+  return live ? POLL_MS : null;
 }
 
 function start(): void {
@@ -117,9 +138,9 @@ function start(): void {
   }
   const tick = (): void => {
     refresh(list, status).then(
-      (live) => {
-        if (live) {
-          window.setTimeout(tick, POLL_MS);
+      (delay) => {
+        if (delay !== null) {
+          window.setTimeout(tick, delay);
         }
       },
       () => window.setTimeout(tick, POLL_MS),

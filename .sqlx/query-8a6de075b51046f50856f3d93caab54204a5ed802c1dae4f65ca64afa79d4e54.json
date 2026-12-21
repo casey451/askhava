@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH hours AS (\n               SELECT (payload->>'hour')::bigint AS period, max(id) AS latest,\n                      bool_and(dead_at IS NOT NULL) AS exhausted,\n                      bool_or(done_at IS NOT NULL) AS completed\n               FROM core.task\n               WHERE kind = $1 AND jsonb_typeof(payload->'hour') = 'number'\n                 AND payload->>'hour' ~ '^-?[0-9]{1,10}$'\n               GROUP BY 1\n           ), gaps AS (\n               SELECT period, latest FROM hours WHERE exhausted\n               UNION ALL\n               SELECT h.period + 1, NULL FROM hours h\n               WHERE h.completed AND NOT EXISTS (SELECT 1 FROM hours n WHERE n.period = h.period + 1)\n               UNION ALL\n               SELECT $2::bigint, NULL WHERE NOT EXISTS (SELECT 1 FROM hours)\n           )\n           SELECT period AS \"period!\", latest AS \"latest?\" FROM gaps\n           WHERE period <= $2 ORDER BY period LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "period!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "latest?",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "8a6de075b51046f50856f3d93caab54204a5ed802c1dae4f65ca64afa79d4e54"
+}

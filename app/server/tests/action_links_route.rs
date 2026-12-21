@@ -486,6 +486,73 @@ async fn removed_member_link(w: &World, now: Timestamp) -> String {
     path_of(&link)
 }
 
+/// Read the existing counts through the same public counter as admission.
+/// Each returned hit includes this test's increment, rolled back here. Include
+/// the previous hour in case the clock crossed the boundary during the POST.
+async fn assert_quote_hits(w: &World, expected: i32) {
+    use askhava_core::api::{RateDecision, ip_bucket, rate_limit_hit_on};
+    use askhava_portals::api::{QUOTES_PER_BUSINESS, QUOTES_PER_IP};
+
+    let business = format!("{}:id:{}", QUOTES_PER_BUSINESS.scope, w.team.business);
+    // The fixture has no client header or ConnectInfo.
+    let ip = ip_bucket(QUOTES_PER_IP.scope, std::net::Ipv4Addr::UNSPECIFIED.into());
+    let mut tx = w.pool.begin().await.expect("counter transaction");
+    let hour = SignedDuration::from_hours(1);
+    let now = Timestamp::now();
+    for bucket in [business, ip] {
+        let mut previous = 0;
+        for at in [now - hour, now] {
+            let decision = rate_limit_hit_on(&mut tx, &bucket, at, hour, i32::MAX)
+                .await
+                .expect("read admission count");
+            let RateDecision::Allowed { hits } = decision else {
+                panic!("unexpected counter limit");
+            };
+            previous += hits - 1;
+        }
+        assert_eq!(previous, expected);
+    }
+    tx.rollback()
+        .await
+        .expect("leave admission counts unchanged");
+}
+
+/// L-0009: one checkout must suffice even for overlapping submissions. A returned form
+/// keeps both admission hits while leaving the link usable for a later valid submission.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn quote_admission_with_one_connection(pool: PgPool) {
+    let single = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("pool of one");
+    let w = world(&single).await;
+    let removed = removed_member_link(&w, Timestamp::now()).await;
+    let refused = send(&w, (&Method::POST, &removed, &firm()), Site::Own).await;
+    assert_eq!(refused.status, 404, "a removed member cannot spend a hit");
+    assert_quote_hits(&w, 0).await;
+    let path = path_of(&live(&w, ActionKind::Quote, w.job).await);
+    let bounced = send(&w, (&Method::POST, &path, &phoned()), Site::Own).await;
+    assert_eq!(bounced.status, 200);
+    assert!(bounced.text.contains("id=\"notes-error\""));
+    assert!(unused(&w, &path).await);
+    assert_quote_hits(&w, 1).await;
+
+    let quote = firm();
+    let post = || send(&w, (&Method::POST, &path, &quote), Site::Own);
+    let (first, second) = tokio::join!(post(), post());
+    for reply in [first, second] {
+        assert_eq!(reply.status, 200);
+        assert!(reply.text.contains("Quotes so far: 1."));
+    }
+    assert!(!unused(&w, &path).await);
+    let mut db = single.acquire().await.expect("db");
+    let prices = quoted_prices(&mut db, w.job).await.expect("prices");
+    assert_eq!(prices.len(), 1);
+    assert_eq!(prices[0].price, Some(Price::VisitFee(32_500)));
+}
+
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_sec_44_the_quote_form_acts_once_and_bounces_a_phone_number(pool: PgPool) {
     let w = world(&pool).await;
@@ -2014,5 +2081,35 @@ async fn td_sec_80_a_shared_inbox_code_keeps_the_live_session(pool: PgPool) {
     assert!(
         held_at(&w, &jar, member, later).await,
         "the session is kept"
+    );
+}
+
+/// L-2922: even a live Quote link cannot authorize a departed account.
+/// Isolate the account transition without the portal's later link cleanup.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn departure_vetoes_a_still_unused_quote_link(pool: PgPool) {
+    let w = world(&pool).await;
+    let path = path_of(&live(&w, ActionKind::Quote, w.job).await);
+    let mut tx = pool.begin().await.expect("departure");
+    askhava_businesses::api::leave(&mut tx, w.team.business, Timestamp::now())
+        .await
+        .expect("left");
+    tx.commit().await.expect("commit removal");
+    assert!(unused(&w, &path).await);
+    let reply = send(&w, (&Method::POST, &path, &firm()), Site::Own).await;
+    assert_eq!(reply.status, 404);
+    assert!(unused(&w, &path).await);
+    let mut db = pool.acquire().await.expect("db");
+    assert!(
+        quoted_prices(&mut db, w.job)
+            .await
+            .expect("prices")
+            .is_empty()
+    );
+    assert!(
+        stored_facts(&mut db, w.job, w.team.business)
+            .await
+            .expect("facts")
+            .is_none()
     );
 }

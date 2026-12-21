@@ -146,7 +146,7 @@ pub use crate::models::{
 };
 pub use crate::money_view::{
     CSV_HEADER, Expense, ExpenseError, Month, NewExpense, OwnerMoneyView, add_expense,
-    money_view_csv, owner_money_view,
+    add_owner_expense, money_view_csv, owner_money_view,
 };
 pub use crate::off_session::{
     OffSessionCharge, OffSessionOutcome, OffSessionStripe, charge_off_session, saved_card_of,
@@ -194,8 +194,8 @@ pub use crate::rules::{
     period_fee_for,
 };
 pub use crate::scorecard_inputs::{
-    ChargeOutcomes, LedgerTotals, Share, charge_outcomes, free_share, ledger_totals, paying_again,
-    refund_reasons,
+    ChargeOutcomes, FreeShares, LedgerTotals, Share, charge_outcomes, free_share, free_shares,
+    ledger_totals, paying_again, refund_reasons,
 };
 pub use crate::service::{
     Authorized, CONFIRM_FEE_ACTION, CUSTOMER_ACTION, ConfirmError, Confirmed, FEE_MODE_ACTION,
@@ -230,4 +230,34 @@ pub async fn remove_saved_cards(
     .fetch_all(tx)
     .await
     .map_err(|_| CardError::Database)
+}
+
+/// BIZ-051, L-0213: an opaque task and audit identifier for one globally unique payment method.
+/// The Stripe ID stays out of the queue and logs.
+#[must_use]
+pub fn detach_id(method: &str) -> sqlx::types::Uuid {
+    // sha256_hex always returns 64 ASCII hex digits. The first 32 encode the 16 ID bytes.
+    let digest = askhava_core::api::sha256_hex(method);
+    sqlx::types::Uuid::parse_str(&digest[..32]).unwrap_or_default()
+}
+
+/// BIZ-051: resolves a queued detach only against the leaving business's removed methods.
+///
+/// # Errors
+///
+/// [`CardError::Database`] for a failed read.
+pub async fn removed_card_for_detach(
+    db: &mut sqlx::PgConnection,
+    business: BusinessId,
+    card: sqlx::types::Uuid,
+) -> Result<Option<String>, CardError> {
+    let removed = sqlx::query_scalar!(
+        "SELECT stripe_payment_method_id FROM payments.payment_method \
+         WHERE business_id = $1 AND removed_at IS NOT NULL",
+        business.0,
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| CardError::Database)?;
+    Ok(removed.into_iter().find(|id| detach_id(id) == card))
 }

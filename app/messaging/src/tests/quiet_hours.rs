@@ -45,6 +45,32 @@ fn td_qh_01_window_edges_in_arizona() {
     assert!(held("2026-07-15T20:00:00-07:00"));
 }
 
+/// L-2049, QH-001 to QH-003: 20:00 in Halifax closes the 418 window at
+/// 19:00 in Toronto. The next opening is 08:00 Arizona in both seasons.
+#[test]
+fn quebec_418_holds_at_atlantic_eight() {
+    let phone = "+14185550123";
+    for (last, close, next) in [
+        (
+            "2026-01-15T16:59:59-07:00",
+            "2026-01-15T17:00:00-07:00",
+            "2026-01-16T08:00:00-07:00",
+        ),
+        (
+            "2026-07-15T15:59:59-07:00",
+            "2026-07-15T16:00:00-07:00",
+            "2026-07-16T08:00:00-07:00",
+        ),
+    ] {
+        assert_eq!(at(phone, Kind::Other, last), Decision::Send);
+        assert_eq!(
+            at(phone, Kind::Other, close),
+            Decision::Hold { until: ts(next) }
+        );
+        assert_eq!(at(phone, Kind::Other, next), Decision::Send);
+    }
+}
+
 /// TD-QH-01, QH-001, QH-002: Pacific at 08:30 Arizona is held in January and sent in July.
 #[test]
 fn td_qh_01_pacific_january_held_july_sent() {
@@ -422,4 +448,27 @@ fn td_qh_02_closed_job_drops_except_closing_text() {
             Release::Send(4)
         ]
     );
+}
+
+/// L-2043, QH-001, QH-003: Pacific opens last in winter and Mountain closes first in summer.
+#[test]
+fn td_qh_01_idaho_overlay_observes_both_clocks() {
+    for phone in ["+12085550100", "+19865550100"] {
+        let send = |when| at(phone, Kind::Other, when);
+        assert_eq!(
+            send("2026-01-15T08:30:00-07:00"),
+            Decision::Hold {
+                until: ts("2026-01-15T09:00:00-07:00")
+            }
+        );
+        assert_eq!(send("2026-01-15T09:00:00-07:00"), Decision::Send);
+        assert_eq!(send("2026-07-15T08:00:00-07:00"), Decision::Send);
+        assert_eq!(send("2026-07-15T18:59:59-07:00"), Decision::Send);
+        assert_eq!(
+            send("2026-07-15T19:00:00-07:00"),
+            Decision::Hold {
+                until: ts("2026-07-16T08:00:00-07:00")
+            }
+        );
+    }
 }

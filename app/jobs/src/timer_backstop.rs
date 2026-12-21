@@ -13,7 +13,7 @@
 //!   [`TIMER_DEAD_ALERT`] about the job, unless one is open, and leaves it for Casey;
 //! - waiting, running or done: nothing, except on a Payment pending job (below).
 //!
-//! A Payment pending job's wait ends in a [`PAYMENT_RETURNED_KIND`] task its timer queued
+//! A Payment pending job's wait ends in a [`crate::payment_wait::PAYMENT_RETURNED_KIND`] task its timer queued
 //! (`payment_wait`, JOB-014, D-4349). When the job's own timer is alive (waiting, running or done)
 //! the backstop also looks at that task's key (job, version, timer version, `payment_wait.rs`'s
 //! format): dead, it is revived under the same [`MOST_REVIVALS`] cap, audit row and alert, so the
@@ -32,7 +32,7 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::models::{self, JobRow, JobsError};
-use crate::payment_wait::PAYMENT_RETURNED_KIND;
+use crate::payment_wait::payment_returned_key;
 use crate::rules::timeout;
 use crate::service::{queue_timer, timer_key};
 use crate::status::JobStatus;
@@ -160,12 +160,6 @@ async fn check_timer(
         Revival::Revived(_) => {}
     }
     revived(tx, id).await
-}
-
-/// The key `payment_wait::queue_payment_returned` gives job `id`'s wait task at `version` and
-/// timer version `timer` (JOB-014, D-4349); it must repeat that format.
-fn payment_returned_key(id: Uuid, version: i32, timer: i32) -> String {
-    format!("{PAYMENT_RETURNED_KIND}.{id}.{version}.{timer}")
 }
 
 /// OPS-004: raises one High [`TIMER_DEAD_ALERT`] about job `id` unless one is open, commits and

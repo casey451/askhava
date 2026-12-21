@@ -872,3 +872,77 @@ async fn page_blank_photo_reply_does_not_advance(mut db: Db) {
     assert_eq!(send(&mut db, x, "no", n + 2).await, [NAME_ADDRESS_TEMPLATE]);
     done(&mut db, x, base).await;
 }
+
+/// INT-032, D-1020: the first SMS can accept a page offer only if no later
+/// page reply has consumed it. The offer-producing page marker itself is exempt.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn split_after_page_to_sms_handoff(mut db: Db) {
+    use askhava_intake::api::rules::CONSENT_TEMPLATE;
+    use askhava_intake::api::{RawReply, Reply, ZIP_AGAIN_TEMPLATE, receive_raw_reply};
+
+    setup(&mut db, false, false).await;
+    for (k, words, consumed) in [
+        (1_u8, "SPLIT", false),
+        (2, "DIVIDIR", false),
+        (3, "SPLIT", true),
+        (4, "DIVIDIR", true),
+    ] {
+        let minute = i64::from(k) * 10;
+        let (x, _) = open(&mut db, k, DOOR, minute).await;
+        let before = outbox(&mut db).await;
+        let turn = minute + 4;
+        assert_eq!(
+            send(&mut db, x, "not sure", turn).await,
+            [ZIP_AGAIN_TEMPLATE]
+        );
+        // Seed the offer at the applied page turn, as in intake_order_two_jobs (D-4488).
+        sqlx::query(
+            "INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at) \
+             VALUES ($1, 'split_offer', 'plumbing_repair', to_timestamp($2))",
+        )
+        .bind(x.request)
+        .bind(at(turn).as_second())
+        .execute(&mut *db)
+        .await
+        .expect("offer");
+        if consumed {
+            assert!(send(&mut db, x, "not sure", turn + 1).await.is_empty());
+        }
+        let msg = TextIn {
+            inbox_id: Uuid::new_v4(),
+            contact: x.contact,
+            inbound: Inbound {
+                words,
+                opt_out: false,
+                help: false,
+                emergency: false,
+                ai_spanish: None,
+            },
+            received_at: at(turn + 2),
+        };
+        let raw = RawReply {
+            raw: &SecretString::from(words.to_owned()),
+            vault: &vault(),
+        };
+        let reply = receive_raw_reply(&mut db, &secret(), (&msg, raw), (Settings::default(), &[]))
+            .await
+            .expect("SMS handoff");
+        let Reply::Handled(handled) = reply else {
+            panic!("expected handled reply")
+        };
+        let templates: Vec<_> = handled.texts.iter().map(|q| q.template).collect();
+        let jobs = answers(&mut db, x.request, "job.%").await;
+        if consumed {
+            assert_eq!(jobs.len(), 1, "{words}: {jobs:?}");
+            assert_eq!(templates, [CONSENT_TEMPLATE]);
+        } else {
+            assert_eq!(jobs.len(), 2, "{words}: {jobs:?}");
+            assert_eq!(
+                markers(&mut db, x.request, "job.plumbing_repair.none").await,
+                1
+            );
+            assert_eq!(templates, [CONSENT_TEMPLATE, ZIP_QUESTION_TEMPLATE]);
+        }
+        assert_eq!(outbox(&mut db).await - before, templates.len() as i64);
+    }
+}

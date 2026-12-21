@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (SELECT count(*) FROM messaging.suppression WHERE index_version = $1) + (SELECT count(*) FROM messaging.suppression_recovery WHERE index_version = $1) AS \"count!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int2"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ec3b65b502f50722f662cd6628aab5805ddf2d635eca307cee23c4706686b803"
+}

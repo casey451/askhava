@@ -296,3 +296,89 @@ async fn td_ops_38_a_missing_timer_is_queued_again(pool: PgPool) {
         .expect("runs");
     assert_eq!(runs, 1);
 }
+
+/// L-1499: late checks cover every missed UTC day, including an already revived
+/// timer. A failed alert leaves its group pending and a resolution stays final.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn late_dead_letter_check_recovers_after_alert_failure(pool: PgPool) {
+    let now: Timestamp = START.parse().expect("time");
+    sqlx::query(
+        "INSERT INTO core.task (kind, run_at, dead_at, last_error) VALUES
+         ('test.a', now(), '2026-10-20 23:59Z', NULL),
+         ('test.a', now(), '2026-10-21 00:00Z', 'failed'),
+         ('test.a', now(), '2026-10-21 00:01Z', 'failed'),
+         ('test.b', now(), '2026-10-21 00:01Z', 'failed'),
+         ('test.missing', now(), '2026-10-21 00:01Z', $1)",
+    )
+    .bind(askhava_core::api::NO_HANDLER)
+    .execute(&pool)
+    .await
+    .expect("dead letters");
+    sqlx::raw_sql(
+        "UPDATE core.task SET dead_at = NULL WHERE kind = 'test.b';
+         ALTER TABLE ops.alert ADD CONSTRAINT test_fault CHECK (kind <> 'core.task_dead_letter')",
+    )
+    .execute(&pool)
+    .await
+    .expect("revive and block ordinary alert");
+    assert!(
+        no_handler_alert::run_check(&pool, Environment::Test, now)
+            .await
+            .is_err()
+    );
+    assert_eq!(alerts(&pool, no_handler_alert::ALERT).await.len(), 1);
+    sqlx::query("ALTER TABLE ops.alert DROP CONSTRAINT test_fault")
+        .execute(&pool)
+        .await
+        .expect("allow alert");
+    no_handler_alert::run_check(&pool, Environment::Test, now)
+        .await
+        .expect("retry");
+    let raised = alerts(&pool, no_handler_alert::DEAD_ALERT).await;
+    assert_eq!(raised.len(), 3);
+    let first: Timestamp = "2026-10-20T23:59:00Z".parse().expect("time");
+    let day = first.as_second().div_euclid(86_400);
+    for (kind, utc_day) in [("test.a", day), ("test.a", day + 1), ("test.b", day + 1)] {
+        assert!(raised.contains(&(
+            "high".to_owned(),
+            kind.to_owned(),
+            no_handler_alert::day_id(kind, utc_day),
+        )));
+    }
+    sqlx::raw_sql(
+        "UPDATE ops.alert SET resolved_at = now() WHERE kind = 'core.task_dead_letter';
+         INSERT INTO core.task (kind, run_at, dead_at) VALUES ('test.a', now(), '2026-10-20 23:59Z')",
+    )
+    .execute(&pool)
+    .await
+    .expect("late death for a resolved day");
+    no_handler_alert::run_check(&pool, Environment::Test, now)
+        .await
+        .expect("repeat");
+    assert!(alerts(&pool, no_handler_alert::DEAD_ALERT).await.is_empty());
+    assert_eq!(alerts(&pool, no_handler_alert::ALERT).await.len(), 1);
+}
+
+/// L-1499: resume oldest-first without replaying a completed page.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn dead_letter_check_bounds_catch_up(pool: PgPool) {
+    let now: Timestamp = START.parse().expect("time");
+    sqlx::query(
+        "INSERT INTO core.task (kind, run_at, dead_at)
+         SELECT 'test.page', now(), '2026-10-01 12:00Z'::timestamptz - n * interval '24 hours'
+         FROM generate_series(0, 64) AS n",
+    )
+    .execute(&pool)
+    .await
+    .expect("65 days");
+    for expected in [64, 65] {
+        no_handler_alert::run_check(&pool, Environment::Live, now)
+            .await
+            .expect("check");
+        let raised = alerts(&pool, no_handler_alert::DEAD_ALERT).await;
+        assert_eq!(raised.len(), expected);
+        let last: Timestamp = "2026-10-01T12:00:00Z".parse().expect("time");
+        let newest = no_handler_alert::day_id("test.page", last.as_second().div_euclid(86_400));
+        assert_eq!(raised.iter().any(|row| row.2 == newest), expected == 65);
+    }
+}

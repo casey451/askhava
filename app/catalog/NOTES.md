@@ -53,3 +53,4 @@
 - [WEB-015 WEB-023] (task 521) plural design (D-3879): the lower-case `plural` ("plumbers") is read only from the compiled-in `categories.yaml`, never stored (no migration; `Category` gains no field); `catalog::api::category_list` feeds `site`'s services and coverage pages.
 - [-] (task 021) T021 built the loader, the category/job-type/license-rule/fee-rule tables, the not-offered list and the owner's logged switch.
 - [-] (task 177) T177 added the question bank loader and the no-warranty rule.
+- [LIC-002 LIC-003] (fix) L-1403: `lock_enabled_categories` returns only selected enabled rows and locks them in code order through sign-up commit. Test `tests/integration/tests/capability_offer.rs`.

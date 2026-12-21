@@ -308,19 +308,19 @@ const CANCEL_PHRASES: &[&str] = &["never mind", "forget it", "olvidalo", "no qui
 /// The longest message that is cancel-like by holding a cancel word anywhere in it.
 const CANCEL_SHORT: usize = 4;
 
-/// Whether a message is cancel-like (INT-008): it starts with a cancel word, holds a cancel
-/// phrase, or is a short message holding a cancel word. "The leak will not stop" is a request.
+/// INT-008: cancellation phrases, leading cancel words and short messages with a cancel word.
+/// Keep a clear request to stop a physical problem eligible for a job (L-1875).
 #[must_use]
 pub fn cancel_like(words: &str) -> bool {
     let folded = fold(words);
     let tokens: Vec<&str> = folded.split(' ').filter(|t| !t.is_empty()).collect();
-    let has_word = tokens.iter().any(|t| CANCEL_WORDS.contains(t));
+    let short = tokens.len() <= CANCEL_SHORT && tokens.iter().any(|t| CANCEL_WORDS.contains(t));
     let first = tokens.first().is_some_and(|t| CANCEL_WORDS.contains(t));
     let padded = format!(" {folded} ");
     let phrase = CANCEL_PHRASES
         .iter()
         .any(|p| padded.contains(&format!(" {p} ")));
-    first || phrase || (has_word && tokens.len() <= CANCEL_SHORT)
+    phrase || ((first || short) && !repair_stop(words, &tokens))
 }
 
 /// Whether a message opens a new job (INT-007, INT-008, D-138): more than two words, or any length
@@ -780,13 +780,13 @@ const NEED_OBJECTS: &[&str] = &[
 const LEAD_FILLER: &[&str] = &[
     "please", "pls", "plz", "ok", "okay", "actually", "sorry", "oh", "hi", "hey", "hello", "so",
     "well", "yeah", "yes", "i", "we", "can", "could", "would", "you", "id", "like", "to", "want",
-    "just", "bueno", "pues", "hola", "si", "por", "favor", "porfa", "oye",
+    "just", "bueno", "pues", "hola", "por", "favor", "porfa", "oye",
 ];
 /// Words trimmed from the end of a clause before it is matched ("never mind thank you",
 /// "I don't need it anymore"). "now" and "today" are not here: "I don't need it now" is a request.
 const TAIL_FILLER: &[&str] = &[
-    "please", "pls", "plz", "thanks", "thank", "you", "thx", "ty", "gracias", "anymore", "after",
-    "all", "mas", "ya", "por", "favor", "porfa",
+    "please", "pls", "plz", "thanks", "thank", "you", "thx", "ty", "gracias", "anymore", "mas",
+    "ya", "por", "favor", "porfa",
 ];
 /// The trimmed words that make a bare cancel word intent: "please cancel", "cancelar por favor".
 const POLITE: &[&str] = &["please", "pls", "plz", "por", "favor", "porfa"];
@@ -854,8 +854,15 @@ fn close_target(tokens: &[&str], asked: &[i64]) -> Option<CloseTarget> {
 /// [`INTENT_WHOLE`], or one of its clauses (split at , . ; : ! ? and new lines) trims to an
 /// intent clause, a need phrase with an allowed ending, or a polite bare cancel word.
 fn shows_intent(words: &str) -> bool {
-    let (whole, _) = trimmed(words);
+    let (whole, polite) = trimmed(words);
+    // L-1881: "Cancel, please" is one polite command. Never borrow
+    // politeness from a different sentence or a clause with other content.
+    let sentence = words.trim_matches(|c: char| !c.is_alphanumeric());
     INTENT_WHOLE.contains(&whole.as_str())
+        || (polite
+            && CANCEL_ALONE.contains(&whole.as_str())
+            && sentence.contains(',')
+            && !sentence.contains(['.', ';', ':', '!', '?', '\n', '\r']))
         || words
             .split([',', '.', ';', ':', '!', '?', '\n'])
             .any(|clause| {
@@ -869,7 +876,7 @@ fn shows_intent(words: &str) -> bool {
 /// `words` folded with [`LEAD_FILLER`] and [`TAIL_FILLER`] trimmed, and whether a trimmed word
 /// was a polite one.
 fn trimmed(words: &str) -> (String, bool) {
-    let folded = fold(words);
+    let folded = fold_intent(words);
     let mut t: Vec<&str> = folded.split(' ').filter(|w| !w.is_empty()).collect();
     let mut polite = false;
     while let Some(first) = t.first().copied()
@@ -878,11 +885,21 @@ fn trimmed(words: &str) -> (String, bool) {
         polite |= POLITE.contains(&first);
         t.remove(0);
     }
-    while let Some(last) = t.last().copied()
-        && TAIL_FILLER.contains(&last)
-    {
-        polite |= POLITE.contains(&last);
-        t.pop();
+    // JOB-019: keep polite commands ("please cancel all") as intent. A quantity
+    // after a need phrase may instead narrow the work still requested.
+    let command = t
+        .first()
+        .is_some_and(|word| CANCEL_ALONE.contains(word) || matches!(*word, "close" | "cerrar"));
+    while let Some(last) = t.last().copied() {
+        // D-1203: only the pair "after all" is ordinary filler.
+        if t.ends_with(&["after", "all"]) {
+            t.truncate(t.len() - 2);
+        } else if TAIL_FILLER.contains(&last) || (command && last == "all") {
+            polite |= POLITE.contains(&last);
+            t.pop();
+        } else {
+            break;
+        }
     }
     (t.join(" "), polite)
 }
@@ -908,4 +925,72 @@ pub fn number_named(words: &str, open: &[i64]) -> Option<i64> {
         .filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()))
         .filter_map(|t| t.parse::<i64>().ok())
         .find(|n| open.contains(n))
+}
+
+/// JOB-019, L-1883: translate the affirmative sí to an existing filler before
+/// accent folding. A conditional si stays part of the clause, even after hola.
+fn fold_intent(words: &str) -> String {
+    if !words.contains(['í', 'Í', '\u{301}']) {
+        return fold(words);
+    }
+    let lower = words.to_lowercase().replace("i\u{301}", "í");
+    let tokens: Vec<_> = lower
+        .split(|c: char| !c.is_alphanumeric() && !matches!(c, '\'' | '’'))
+        .map(|word| if word == "sí" { "yes" } else { word })
+        .collect();
+    fold(&tokens.join(" "))
+}
+
+/// INT-007, INT-008, L-1875: only a complete repair phrase overrides the short
+/// cancellation heuristic. Keep separate commands such as "STOP. The leak"
+/// separate even though folding drops sentence punctuation.
+fn repair_stop(words: &str, tokens: &[&str]) -> bool {
+    let sentence = words.trim_matches(|c: char| !c.is_alphanumeric());
+    if sentence.contains([',', '.', ';', ':', '!', '?', '\n', '\r']) {
+        return false;
+    }
+    let tokens = tokens.strip_prefix(&["please"]).unwrap_or(tokens);
+    let tokens = tokens.strip_suffix(&["please"]).unwrap_or(tokens);
+    match tokens {
+        ["stop", rest @ ..] => matches!(
+            rest,
+            ["leak" | "leaking" | "dripping" | "flooding"]
+                | [
+                    "the" | "a" | "my" | "this" | "water" | "gas",
+                    "leak" | "leaking" | "dripping" | "flooding"
+                ]
+                | ["the" | "a" | "my" | "this", "water" | "gas", "leak"]
+                | ["sign", "is", "down"]
+        ),
+        ["parar", "la" | "una", "fuga" | "gotera"] => true,
+        [subject, "wont" | "doesnt", "stop"]
+        | [subject, "will" | "does", "not", "stop"]
+        | [
+            subject,
+            "wont" | "doesnt",
+            "stop",
+            "running" | "dripping" | "leaking",
+        ]
+        | [
+            "the" | "my" | "a" | "this",
+            subject,
+            "wont" | "doesnt",
+            "stop",
+        ] => matches!(
+            *subject,
+            "leak"
+                | "drip"
+                | "dripping"
+                | "leaking"
+                | "flooding"
+                | "water"
+                | "toilet"
+                | "faucet"
+                | "shower"
+                | "pump"
+                | "alarm"
+                | "fan"
+        ),
+        _ => false,
+    }
 }

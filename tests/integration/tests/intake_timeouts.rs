@@ -408,3 +408,61 @@ async fn td_int_08_call_back_alert_to_casey_by_urgency(mut db: Db) {
     let kinds = alerts(&mut db, urgent).await;
     assert_eq!(kinds, vec![CALL_BACK_URGENT_ALERT.to_owned()]);
 }
+
+/// INT-019, L-1699: a bare checkout must keep the heard marker, job timer and task pair together.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_failed_replacement_step_keeps_the_original_wait(mut db: Db) {
+    let from = az("02T10:00:00");
+    let (id, job) = request(&mut db, 0x8019, from).await;
+    let reply = text(0x8019, "under the sink", az("02T15:00:00"));
+    let original = current(&mut db, job).await.expect("job");
+    let pair = steps(&mut db, job).await;
+    for reject in [
+        "ALTER TABLE core.task ADD CONSTRAINT fail_step CHECK
+         (kind <> 'intake.no_reply' OR payload->>'step' <> 'remind') NOT VALID",
+        "ALTER TABLE core.task ADD CONSTRAINT fail_step CHECK
+         (kind <> 'intake.no_reply' OR payload->>'step' <> 'close') NOT VALID",
+    ] {
+        sqlx::query(reject)
+            .execute(&mut *db)
+            .await
+            .expect("block one step");
+        assert_eq!(
+            hear(&mut db, id, &reply).await,
+            Err(askhava_intake::api::IntakeError::Database)
+        );
+        assert_eq!(current(&mut db, job).await.expect("same wait"), original);
+        assert_eq!(steps(&mut db, job).await, pair);
+        assert_eq!(heard_and_timers(&mut db, reply.inbox_id, job).await, (0, 1));
+        sqlx::query("ALTER TABLE core.task DROP CONSTRAINT fail_step")
+            .execute(&mut *db)
+            .await
+            .expect("restore");
+    }
+    hear(&mut db, id, &reply).await.expect("retry");
+    assert_eq!(
+        current(&mut db, job).await.expect("job").timer_from,
+        reply.received_at
+    );
+    assert_eq!(heard_and_timers(&mut db, reply.inbox_id, job).await, (1, 2));
+    assert_eq!(
+        steps(&mut db, job).await,
+        vec![
+            ("remind".to_owned(), az("03T10:00:00")),
+            ("remind".to_owned(), az("03T15:00:00")),
+            ("close".to_owned(), az("05T10:00:00")),
+            ("close".to_owned(), az("05T15:00:00")),
+        ]
+    );
+}
+
+async fn heard_and_timers(db: &mut Db, inbox: Uuid, job: Uuid) -> (i64, i64) {
+    sqlx::query_as(
+        "SELECT (SELECT count(*) FROM intake.intake_answer WHERE inbox_id = $1 AND question_id = 'heard'),
+                (SELECT count(*) FROM core.task WHERE kind = $2 AND payload->>'job' = $3)",
+    )
+    .bind(inbox)
+    .bind(TIMER_KIND)
+    .bind(job.to_string())
+    .fetch_one(&mut **db).await.expect("heard markers and job timers")
+}

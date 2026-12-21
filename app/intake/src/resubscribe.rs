@@ -39,26 +39,29 @@ use crate::service::{OptOutJobs, TextIn, audit_action, live_jobs, sole_cancel};
 /// stores one consent record for that inbox row and the `intake.consent_sent` audit row, then
 /// (CON-031, INT-043, INT-005, D-4360, T691) re-asks her open question through
 /// `order_dispatch::ask_open_again`, text only, no row written. Answers the consent text's outbox
-/// row; `None` when she has no open request (nothing written). Never hears the text.
+/// row on success. A request closed while waiting consumes START without any writes.
+/// Only [`StartResult::NoRequest`] continues through the ordinary first-text path.
 ///
 /// # Errors
 ///
 /// [`IntakeError::Template`], [`IntakeError::Outbox`], [`IntakeError::Audit`],
 /// [`IntakeError::Database`] or `ask_open_again`'s; nothing is kept on an error.
-pub async fn restart_after_start(
+pub async fn on_start(
     db: &mut PgConnection,
     secret: &SecretString,
     msg: &TextIn<'_>,
     settings: Settings,
-) -> Result<Option<Uuid>, IntakeError> {
+) -> Result<StartResult, IntakeError> {
     let Some(id) = models::open_conversation(db, msg.contact).await? else {
-        return Ok(None);
+        return Ok(StartResult::NoRequest);
     };
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    if !models::lock_homeowner_request(&mut tx, id).await? {
+        return Ok(StartResult::Closed);
+    }
     let row = models::conversation(&mut tx, id)
         .await?
         .ok_or(IntakeError::UnknownRequest)?;
-    models::lock_homeowner(&mut tx, row.homeowner_id).await?;
     let template = if row.consent_template == CONSENT_CALL_TEMPLATE {
         CONSENT_CALL_TEMPLATE
     } else {
@@ -90,14 +93,11 @@ pub async fn restart_after_start(
         }
     }
     tx.commit().await.map_err(|_| IntakeError::Database)?;
-    Ok(Some(outbox))
+    Ok(StartResult::Restarted(outbox))
 }
 
-/// INT-043, INT-037, TD-INT-51, D-5149: whether `conversation` has had its ZIP question asked
-/// (a `zip` asked row) or already holds a property, so `ask_open_again` re-asks a question it
-/// has already put to her. False on the smoke or CO alarm path before its INT-037 answer: there
-/// the re-ask would put the first ZIP question (and its `zip` row under the START inbox ID) ahead
-/// of the INT-037 answer, so START keeps the consent text alone.
+/// INT-043, INT-037, TD-INT-51, D-5149: re-ask only after a ZIP question or property.
+/// Before the alarm answer, START sends consent alone and never asks the first ZIP question.
 ///
 /// # Errors
 ///
@@ -164,4 +164,32 @@ pub async fn pause_on_repeat_cancel(
         paused: true,
         task: None,
     }))
+}
+
+/// CON-015, L-1852: only a START with no request at the initial read may open one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartResult {
+    /// No open request at the initial read.
+    NoRequest,
+    /// The selected request closed before both locks were held. Never answer a replacement.
+    Closed,
+    /// The consent text's outbox ID, including a resend.
+    Restarted(Uuid),
+}
+
+/// Returns the consent text ID from [`on_start`], or `None` if no request could be restarted.
+///
+/// # Errors
+///
+/// As [`on_start`].
+pub async fn restart_after_start(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    msg: &TextIn<'_>,
+    settings: Settings,
+) -> Result<Option<Uuid>, IntakeError> {
+    match on_start(db, secret, msg, settings).await? {
+        StartResult::NoRequest | StartResult::Closed => Ok(None),
+        StartResult::Restarted(id) => Ok(Some(id)),
+    }
 }

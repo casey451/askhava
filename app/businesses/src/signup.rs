@@ -169,12 +169,13 @@ pub struct SignUpForm {
     pub g_code: Option<String>,
 }
 
-/// BIZ-019, BIZ-021, BIZ-053: checks the form; `true` when every choice is coming later, so the
-/// business joins the waitlist.
-///
-/// # Errors
-/// [`SignupError::NoEmail`], [`SignupError::BadCategories`] or [`SignupError::BadSourceCode`].
-pub fn waitlisted(map: &ClassMap, form: &SignUpForm) -> Result<bool, SignupError> {
+/// The same mailbox, source and category checks for both sources of switch state.
+/// A repeated choice counts once, but every distinct choice must still be listed.
+/// Only a form whose choices are all coming later belongs on the waitlist.
+fn check(
+    form: &SignUpForm,
+    list: impl FnOnce(&[&str]) -> Vec<(String, &'static str)>,
+) -> Result<bool, SignupError> {
     if form.mailbox_id.is_none() {
         return Err(SignupError::NoEmail);
     }
@@ -190,11 +191,11 @@ pub fn waitlisted(map: &ClassMap, form: &SignUpForm) -> Result<bool, SignupError
     let mut codes: Vec<&str> = form.categories.iter().map(String::as_str).collect();
     codes.sort_unstable();
     codes.dedup();
-    let listed = category_list(map, &codes);
+    let listed = list(&codes);
     if listed.is_empty() || listed.len() != codes.len() {
         return Err(SignupError::BadCategories);
     }
-    Ok(listed.iter().all(|(_, l)| *l == "Coming later"))
+    Ok(listed.iter().all(|(_, l)| *l == COMING_LATER))
 }
 
 /// The new business and whether its Stripe customer exists yet.
@@ -217,19 +218,18 @@ pub struct RecordedSignUp {
     pub waitlist: bool,
 }
 
-/// BIZ-001, BIZ-019, BIZ-021, BIZ-053 (L-0223, D-7423): writes the business, its sign-up row, its
-/// trades and the `businesses.signed_up` audit row on `tx`, the caller's transaction, committing
-/// nothing; the caller stores the rest and runs [`with_customer`] after its commit (R11).
+/// BIZ-001, BIZ-019, BIZ-021, BIZ-053: persist the classification from the checked form
+/// and write the sign-up audit in the caller's transaction. No provider calls here.
+/// Stored callers retain their category locks until that transaction commits.
 ///
 /// # Errors
-/// The [`waitlisted`] refusals (nothing written), or [`SignupError::Businesses`].
-pub async fn record_sign_up(
+/// A missing mailbox or a failure to store any part of the sign-up.
+async fn store_signup(
     tx: &mut PgConnection,
-    map: &ClassMap,
+    waitlist: bool,
     form: &SignUpForm,
     now: Timestamp,
 ) -> Result<RecordedSignUp, SignupError> {
-    let waitlist = waitlisted(map, form)?;
     let mailbox = form.mailbox_id.ok_or(SignupError::NoEmail)?;
     let status = if waitlist {
         AccountStatus::Waitlist
@@ -638,32 +638,32 @@ pub async fn resume_on_new_record(
     secret: &SecretString,
     (business, seen): (Uuid, RecordSeen<'_>),
 ) -> Result<bool, BusinessesError> {
+    let Some(wait) = record_wait(conn, business).await? else {
+        return Ok(false);
+    };
+    resume_wait(conn, secret, wait, seen).await
+}
+
+/// BIZ-026: snapshot the wait before looking up the record. The three contact
+/// keys and the start time stay in memory until the guarded restart.
+/// No transaction or row lock spans the external lookup.
+pub(crate) async fn record_wait(
+    conn: &mut PgConnection,
+    business: Uuid,
+) -> Result<Option<RecordWait>, BusinessesError> {
     let q = sqlx::query!(
-        "SELECT old_text_key AS \"p!\", old_mail_key AS \"e!\", old_letter_key AS \"a!\" \
-         FROM businesses.signup WHERE business_id = $1 AND waiting_on_record_since IS NOT NULL",
+        r#"SELECT old_text_key AS "p!", old_mail_key AS "e!", old_letter_key AS "a!",
+           waiting_on_record_since AS "since!: jiff_sqlx::Timestamp"
+           FROM businesses.signup WHERE business_id = $1
+             AND waiting_on_record_since IS NOT NULL AND NOT code_done"#,
         business
     );
-    let Some(row) = db(q.fetch_optional(&mut *conn).await)? else {
-        return Ok(false);
-    };
-    let old = [row.p, row.e, row.a];
-    let Some(step) = first_changed(seen, &old, &contact_keys(secret, business, seen)) else {
-        return Ok(false);
-    };
-    let before = match step {
-        Step::Text => None,
-        Step::Email => Some(Step::Text.code()),
-        Step::Letter => Some(Step::Email.code()),
-    };
-    let q = sqlx::query!(
-        "UPDATE businesses.signup SET waiting_on_record_since = NULL, old_text_key = NULL, \
-         old_mail_key = NULL, old_letter_key = NULL, identity_step = $3 \
-         WHERE business_id = $1 AND old_text_key = $2",
+    let row = db(q.fetch_optional(conn).await)?;
+    Ok(row.map(|row| RecordWait {
         business,
-        old[0],
-        before
-    );
-    Ok(db(q.execute(conn).await)?.rows_affected() == 1)
+        since: row.since,
+        keys: [row.p, row.e, row.a],
+    }))
 }
 
 /// BIZ-026: whether the sign-up is waiting on its record.
@@ -850,6 +850,65 @@ pub async fn claim_launch_notice(
     Ok(db(q.execute(conn).await)?.rows_affected() == 1)
 }
 
+/// BIZ-019, BIZ-021, BIZ-053: checks the form; `true` when every choice is coming later, so the
+/// business joins the waitlist.
+///
+/// # Errors
+/// [`SignupError::NoEmail`], [`SignupError::BadCategories`] or [`SignupError::BadSourceCode`].
+pub fn waitlisted(map: &ClassMap, form: &SignUpForm) -> Result<bool, SignupError> {
+    check(form, |codes| category_list(map, codes))
+}
+
+/// BIZ-021, LIC-002: preflight the served form against the same switches as the page.
+///
+/// # Errors
+/// The form refusals from [`waitlisted`] or a database error.
+pub async fn check_stored_signup(
+    pool: &PgPool,
+    map: &ClassMap,
+    form: &SignUpForm,
+) -> Result<bool, SignupError> {
+    let mut conn = db(pool.acquire().await)?;
+    let enabled = crate::capability::stored_enabled(&mut conn).await?;
+    check(form, |codes| stored_category_list(map, &enabled, codes))
+}
+
+/// BIZ-001, BIZ-019, BIZ-021, BIZ-053 (L-0223, D-7423): writes the business, its sign-up row, its
+/// trades and the `businesses.signed_up` audit row on `tx`, the caller's transaction, committing
+/// nothing; the caller stores the rest and runs [`with_customer`] after its commit (R11).
+///
+/// # Errors
+/// The [`waitlisted`] refusals (nothing written), or [`SignupError::Businesses`].
+pub async fn record_sign_up(
+    tx: &mut PgConnection,
+    map: &ClassMap,
+    form: &SignUpForm,
+    now: Timestamp,
+) -> Result<RecordedSignUp, SignupError> {
+    let waitlist = waitlisted(map, form)?;
+    store_signup(tx, waitlist, form, now).await
+}
+
+/// BIZ-021, LIC-002: revalidate under shared locks on the chosen switches in the same
+/// transaction as the sign-up. A missing or disabled choice refuses the whole form.
+///
+/// # Errors
+/// The form refusals from [`waitlisted`] or a database error.
+pub async fn record_stored_signup(
+    tx: &mut PgConnection,
+    map: &ClassMap,
+    form: &SignUpForm,
+    now: Timestamp,
+) -> Result<RecordedSignUp, SignupError> {
+    let enabled = askhava_catalog::api::lock_enabled_categories(tx, &form.categories)
+        .await
+        .map_err(|_| BusinessesError::Database)?
+        .into_iter()
+        .collect();
+    let waitlist = check(form, |codes| stored_category_list(map, &enabled, codes))?;
+    store_signup(tx, waitlist, form, now).await
+}
+
 /// BIZ-001, BIZ-019, BIZ-021, BIZ-053: records the sign-up, then creates the Stripe customer with
 /// no card (FEE-036), after the transaction commits (R11).
 ///
@@ -884,4 +943,44 @@ pub async fn with_customer(
         waitlist: recorded.waitlist,
         customer_ready: customer.is_ok(),
     }
+}
+
+/// BIZ-026, L-1415: the wait that a record lookup may resume. Not logged or queued.
+pub(crate) struct RecordWait {
+    pub(crate) business: Uuid,
+    since: jiff_sqlx::Timestamp,
+    keys: [String; 3],
+}
+
+/// BIZ-026, D-1712: the restart decision and the write must concern the same
+/// wait. Repeating "That number is old" can update only the email or address,
+/// even within one clock tick. Losing this comparison must not send a code.
+pub(crate) async fn resume_wait(
+    conn: &mut PgConnection,
+    secret: &SecretString,
+    wait: RecordWait,
+    seen: RecordSeen<'_>,
+) -> Result<bool, BusinessesError> {
+    let new = contact_keys(secret, wait.business, seen);
+    let Some(step) = first_changed(seen, &wait.keys, &new) else {
+        return Ok(false);
+    };
+    let before = match step {
+        Step::Text => None,
+        Step::Email => Some(Step::Text.code()),
+        Step::Letter => Some(Step::Email.code()),
+    };
+    let q = sqlx::query!(
+        "UPDATE businesses.signup SET waiting_on_record_since = NULL, old_text_key = NULL, \
+         old_mail_key = NULL, old_letter_key = NULL, identity_step = $3 \
+         WHERE business_id = $1 AND old_text_key = $2 AND old_mail_key = $4 \
+         AND old_letter_key = $5 AND waiting_on_record_since = $6 AND NOT code_done",
+        wait.business,
+        wait.keys[0],
+        before,
+        wait.keys[1],
+        wait.keys[2],
+        wait.since as _
+    );
+    Ok(db(q.execute(conn).await)?.rows_affected() == 1)
 }

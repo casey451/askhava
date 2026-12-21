@@ -633,3 +633,91 @@ impl Lines {
         }
     }
 }
+
+/// Count lookups even for an ordinary 404, which raises no alert.
+struct ObservedSource {
+    source: Option<LicenseLists>,
+    called: std::sync::atomic::AtomicBool,
+}
+
+impl askhava_adapters::api::LicenseRecords for ObservedSource {
+    async fn lookup_record(
+        &self,
+        list: &str,
+        number: &str,
+    ) -> Result<Vec<u8>, askhava_adapters::api::AdapterError> {
+        self.called.store(true, std::sync::atomic::Ordering::SeqCst);
+        askhava_adapters::api::LicenseRecords::lookup_record(&self.source, list, number).await
+    }
+}
+
+/// L-1423: neither a missing record nor a failed source may mask a missing sign-up.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn bound_license_without_signup_never_reads_the_record(pool: PgPool) {
+    use askhava_businesses::api::BusinessesError;
+
+    let fixtures = Fixtures::new();
+    let mut conn = catalog_and_lists(&pool).await;
+    let id = create(&mut conn, false, now())
+        .await
+        .expect("business only");
+    check_license(&mut conn, id, "ROC999999")
+        .await
+        .expect("checked");
+    for source in [Some(fixtures.source()), None] {
+        let observed = ObservedSource {
+            source,
+            called: std::sync::atomic::AtomicBool::new(false),
+        };
+        assert!(matches!(
+            signup_record(&mut conn, &observed, id).await,
+            Err(BusinessesError::UnknownBusiness)
+        ));
+        assert!(!observed.called.into_inner());
+    }
+    assert_eq!(unreadable_alerts(&pool).await, 0);
+}
+
+/// LIC-011, L-2020: a punctuation-only city identifier cannot select a contact.
+/// A usable comparison retains the list's formatting for the provider lookup.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn city_record_lookup_requires_a_usable_number(pool: PgPool) {
+    let fixtures = Fixtures::new();
+    let source = fixtures.source();
+    let mut conn = catalog_and_lists(&pool).await;
+    let city = format!("{CITY_LIST}---,Fake Yard Service,,,2020-03-01\n");
+    import_city_list(&mut conn, date(2026, 11, 13), &city)
+        .await
+        .expect("city list");
+    let id = business(&mut conn, &["house_cleaning"], None).await;
+    for (name, entered) in [
+        ("Fake Yard Service", Some("!!!")),
+        ("Fake Yard Service", None),
+        ("Fake Pool Folks", None),
+        ("Sample Yard Care LLC", Some("!!!")),
+    ] {
+        save_business_name(&mut conn, id, (name, None), entered)
+            .await
+            .expect("save");
+        assert_eq!(
+            city_match_number(&mut conn, (name, None), entered).await,
+            Ok(None)
+        );
+        assert!(matches!(
+            signup(&mut conn, &source, id).await,
+            SignupRecord::NoContact
+        ));
+    }
+    let names = ("Sample Yard Care LLC", None);
+    save_business_name(&mut conn, id, names, Some("cl 100001"))
+        .await
+        .expect("save");
+    let matched = city_match_number(&mut conn, names, Some("cl 100001"))
+        .await
+        .expect("match");
+    assert_eq!(matched.as_deref(), Some("CL-100001"));
+    assert!(matches!(
+        signup(&mut conn, &source, id).await,
+        SignupRecord::Read(_)
+    ));
+}

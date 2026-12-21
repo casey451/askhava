@@ -312,14 +312,24 @@ async fn td_txt_17_text_only_to_a_consented_phone_read_at_send(pool: PgPool) {
     );
     let to: Vec<Uuid> = emailed(&mut db, b).await.into_iter().map(|e| e.0).collect();
     assert_eq!(to, vec![Uuid::from_u128(0xc1)]);
+    let replay = send(&mut db, (&payload, 2), true, at(NOON)).await;
+    assert_eq!(
+        replay.expect("replay"),
+        NoticeOutcome::Sent {
+            emails: 0,
+            texts: 0
+        }
+    );
     let closed = send(&mut db, (&payload, 3), false, at(NOON));
     assert_eq!(
         closed.await.expect("sent"),
         NoticeOutcome::Sent {
-            emails: 2,
+            emails: 1,
             texts: 0
         }
     );
+    let to: Vec<_> = emailed(&mut db, b).await.into_iter().map(|e| e.0).collect();
+    assert_eq!(to, [0xc0, 0xc1].map(Uuid::from_u128));
 }
 
 /// TD-BIZ-14 (QH-005, CARD-020): a card notice due at 21:30 is held as a whole (no email, no text)
@@ -1464,4 +1474,31 @@ async fn the_real_hook_fails_on_a_read_error_and_is_none_only_with_no_fee(pool: 
     assert!(matches!(none, Ok(None)));
     let found = server::pick_email(&mut db, ask(pick), &settings).await;
     assert!(matches!(found, Ok(Some(_))));
+}
+
+/// L-2089: both phones are refused, but they share one mailbox.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refused_phones_count_one_new_fallback_per_mailbox(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let mailbox = Uuid::from_u128(0x610);
+    let (business, [owner, _, _]) = business(&mut db, 0x610).await;
+    let a = phone(&mut db, business, owner).await;
+    let b = phone(&mut db, business, owner).await;
+    let payload = json!({
+        "template": "release_notice", "text_template": "release_text", "business": business,
+        "pick": Uuid::from_u128(0x611), "to": [],
+        "texts": [{"mailbox": mailbox, "phone": a}, {"mailbox": mailbox, "phone": b}],
+        "values": {"job": 1042, "time": 1_794_340_800}
+    });
+    for emails in [1, 0] {
+        let result = send(&mut db, (&payload, 7), true, at(NOON)).await;
+        assert_eq!(
+            result.expect("send"),
+            NoticeOutcome::Sent { emails, texts: 0 }
+        );
+        let rows = emailed(&mut db, business).await;
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].0, mailbox);
+    }
+    assert_eq!(texted(&mut db, a).await + texted(&mut db, b).await, 0);
 }

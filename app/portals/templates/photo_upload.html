@@ -29,7 +29,7 @@
 <form method="post" enctype="multipart/form-data" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <label for="photo">Photo</label>
-<p id="photo-hint">A JPEG or PNG photo. Add one photo at a time.</p>
+<p id="photo-hint">A JPEG, PNG or WebP photo. Add one photo at a time.</p>
 {% if let Some(m) = error %}<p id="photo-error" class="field-error">Error: {{ m }}</p>
 {% endif %}<input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint{% if error.is_some() %} photo-error{% endif %}"{% if error.is_some() %} aria-invalid="true"{% endif %}>
 <button type="submit">Add photo</button>

@@ -81,7 +81,7 @@ fn td_fee_29_collected_set_aside_expenses_and_left_add_up() {
         ..MoneyView::default()
     };
     let spent = vec![];
-    let v = assemble(Month::new(2026, 10).unwrap(), ledger, spent, RATE);
+    let v = assemble(Month::new(2026, 10).unwrap(), ledger, spent, RATE).expect("owner totals");
     assert_eq!(
         (v.collected, v.set_aside, v.expenses_total),
         (19_900, 1_712, 0)
@@ -144,12 +144,9 @@ fn td_fee_29_the_monthly_csv_has_the_columns() {
         charges: 7_500,
         ..MoneyView::default()
     };
-    let csv = csv_of(&assemble(
-        Month::new(2026, 10).unwrap(),
-        ledger,
-        spent,
-        RATE,
-    ));
+    let csv = csv_of(
+        &assemble(Month::new(2026, 10).unwrap(), ledger, spent, RATE).expect("owner totals"),
+    );
     let lines: Vec<&str> = csv.split("\r\n").collect();
     assert_eq!(lines[0], CSV_HEADER);
     assert_eq!(
@@ -218,4 +215,43 @@ async fn as_app(pool: &PgPool) -> sqlx::Transaction<'static, sqlx::Postgres> {
 /// True when `outcome` failed with `insufficient_privilege` (SQLSTATE 42501).
 fn denied<T>(outcome: &sqlx::Result<T>) -> bool {
     matches!(outcome, Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some("42501"))
+}
+
+/// L-0676, FEE-046: a reversal from a previous month may temporarily raise collected
+/// beyond signed cents. Expenses cannot bring an unrepresentable collected back into range.
+#[test]
+fn owner_reports_check_final_collected_and_left() {
+    let month = Month::new(2026, 10).expect("month");
+    let ledger = MoneyView {
+        charges: i64::MAX,
+        refunds: -1,
+        credits: 1,
+        ..MoneyView::default()
+    };
+    let view = assemble(month, ledger, vec![], 0).expect("offset reversal");
+    assert_eq!(view.collected, i64::MAX);
+    let extra = MoneyView {
+        credits: 0,
+        processing_fees: 1,
+        ..ledger
+    };
+    assert_eq!(extra.net(), Ok(i64::MAX));
+    assert_eq!(assemble(month, extra, vec![], 0), Err(ExpenseError::Amount));
+    let min = MoneyView {
+        credits: 1,
+        refunds: i64::MAX,
+        ..MoneyView::default()
+    };
+    let expense = crate::api::Expense {
+        id: 1,
+        spent_on: date(2026, 10, 3),
+        vendor: "Fake".to_owned(),
+        amount_cents: 1,
+        category: "ads".to_owned(),
+        note: String::new(),
+    };
+    assert_eq!(
+        assemble(month, min, vec![expense], 0),
+        Err(ExpenseError::Amount)
+    );
 }

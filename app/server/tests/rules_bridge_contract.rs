@@ -291,6 +291,8 @@ fn bad_lines_get_schema_errors() {
     let lines = [
         ("not json", "bad_json"),
         (r#"{"id": 6, "call": "fee"}"#, "bad_request"),
+        (r#"{"id": 10, "name": "fee", "args": {}}"#, "bad_request"),
+        (r#"{"id": 11, "call": false, "args": {}}"#, "bad_request"),
         (
             r#"{"id": 7, "call": "nothing", "args": {}}"#,
             "unknown_call",

@@ -160,3 +160,14 @@ pub async fn set_category_enabled(
 ) -> Result<bool, CatalogError> {
     service::set_enabled(db, code, on, actor).await
 }
+
+/// LIC-002: return the selected codes still enabled, holding their switches until commit.
+///
+/// # Errors
+/// [`CatalogError::Database`] on a failed read or lock.
+pub async fn lock_enabled_categories(
+    tx: &mut PgConnection,
+    codes: &[String],
+) -> Result<Vec<String>, CatalogError> {
+    service::lock_enabled(tx, codes).await
+}

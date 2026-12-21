@@ -12,7 +12,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, ThreeDs};
+use askhava_adapters::api::{AdapterError, EvidenceState, IdempotencyKey, ThreeDs};
 use askhava_core::api::{Lease, ManualClock, Registry, WorkerId, claim};
 use askhava_ops::api::Actor;
 use askhava_payments::api::{
@@ -47,6 +47,7 @@ struct FakeStripe {
     three_ds: Option<ThreeDs>,
     reads: Mutex<u32>,
     submitted: Mutex<u32>,
+    evidence: Option<EvidenceState>,
 }
 
 impl ThreeDsStripe for FakeStripe {
@@ -57,6 +58,10 @@ impl ThreeDsStripe for FakeStripe {
 }
 
 impl DisputeStripe for FakeStripe {
+    async fn read_evidence_state(&self, _: &str, _: &str) -> Result<EvidenceState, AdapterError> {
+        Ok(self.evidence.unwrap_or(EvidenceState::Open))
+    }
+
     async fn submit_evidence(
         &self,
         _: &IdempotencyKey,
@@ -481,4 +486,23 @@ async fn td_fee_51_caseys_submission_stops_the_auto_submit(pool: PgPool) {
     );
     worker(&pool, &parts, &sender, at((DUE_DAYS - 2) * DAY)).await;
     assert_eq!((sent(&sender), fees(&pool, &case).await), (0, 1));
+}
+
+/// L-0644: a submission made directly at Stripe has no local actor. Record the fee once
+/// without claiming that Casey pressed the portal button or posting a second evidence pack.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn prior_stripe_submission_is_reconciled_without_posting(pool: PgPool) {
+    let sender = Arc::new(FakeStripe {
+        evidence: Some(EvidenceState::Submitted),
+        ..FakeStripe::default()
+    });
+    let case = disputed(&pool, true).await;
+    log_call(&pool, &case, at(-DAY)).await;
+    let judge = parts(None);
+    worker(&pool, &judge, &sender, at(0)).await;
+    worker(&pool, &judge, &sender, at((DUE_DAYS - 2) * DAY)).await;
+    assert_eq!((sent(&sender), fees(&pool, &case).await), (0, 1));
+    let sql = "SELECT count(*) FROM payments.dispute WHERE stripe_dispute_id = $1
+               AND submitted_by = 'verified' AND submitted_at IS NOT NULL AND submit_until IS NULL";
+    assert_eq!(scalar(&pool, sql, &case.dispute).await, 1);
 }

@@ -418,3 +418,49 @@ async fn missing_request_stores_nothing(pool: PgPool) {
         "missing request ask mutation"
     );
 }
+
+/// INT-022, L-1865: while a page ZIP waits on the homeowner, a caller following
+/// job-opening order must still be able to lock the conversation.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn out_of_area_page_waits_for_homeowner_before_request(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut db, 67, EN).await;
+    let far = text_in(contact, "86401", 20);
+    let waiter: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("pid");
+    let mut tx = pool.begin().await.expect("transaction");
+    sqlx::query("SELECT id FROM intake.homeowner WHERE contact_id = $1 FOR UPDATE")
+        .bind(contact)
+        .fetch_one(&mut *tx)
+        .await
+        .expect("homeowner lock");
+    let writer = async {
+        loop {
+            let waiting: bool =
+                sqlx::query_scalar("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))")
+                    .bind(waiter)
+                    .fetch_one(&mut *tx)
+                    .await
+                    .expect("lock wait");
+            if waiting {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        sqlx::query("SELECT id FROM intake.conversation WHERE id = $1 FOR UPDATE NOWAIT")
+            .bind(request)
+            .fetch_one(&mut *tx)
+            .await
+            .expect("page did not lock the request first");
+        tx.commit().await.expect("release");
+    };
+    let (out, released) = tokio::join!(
+        answer_zip_for_page(&mut db, session, (&far, request), OFF),
+        tokio::time::timeout(std::time::Duration::from_secs(10), writer),
+    );
+    released.expect("page waited on homeowner");
+    assert!(matches!(out, Ok(ZipStep::OutOfArea(Some(_)))), "{out:?}");
+    assert!(!open(&mut db, request).await);
+}

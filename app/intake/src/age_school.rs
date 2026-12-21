@@ -300,7 +300,9 @@ fn attended(w: &[Word], at: usize, graduation_ok: bool) -> Option<AgeStop> {
 /// `<Name> Elementary` at `k`, after at least one name word, counts as elementary school.
 fn named_elementary(w: &[Word], at: usize, k: usize) -> Option<(AgeStop, usize)> {
     let named = k > at && key(w, k) == "elementary" && w[k].name_like;
-    (named && !PICKUP.contains(&key(w, k + 1))).then_some((AgeStop::Under13, k + 1))
+    // A full "Elementary School" form already passed through en_school, including its errands.
+    (named && key(w, k + 1) != "school" && !pickup_after(w, k + 1))
+        .then_some((AgeStop::Under13, k + 1))
 }
 
 /// After `I'm a`: an `-er` form (`Nth grader`, `middle`, `high` or `elementary schooler`),
@@ -334,7 +336,7 @@ fn en_school(w: &[Word], k: usize, after_im_in: bool) -> Option<(AgeStop, usize)
         .or_else(|| (after_im_in && key(w, k) == "hs").then_some((AgeStop::Under18, k + 1)))
         .or_else(|| en_grade(w, k))
         .or_else(|| bare_grade(w, k, after_im_in))?;
-    (!PICKUP.contains(&key(w, found.1))).then_some(found)
+    (!pickup_after(w, found.1)).then_some(found)
 }
 
 /// `Nth grade` at `k`: N in digits (`5th`) or `first` to `twelfth`.
@@ -477,4 +479,17 @@ fn names_person(w: &[Word], j: usize) -> bool {
     };
     let after_det = PERSON_DETERMINERS.contains(&key(w, j)) && !w[j].clause_end && person(j + 1);
     person(j) || after_det
+}
+
+/// INT-038, D-6102, L-1611: only a complete errand immediately after the school
+/// in the same clause qualifies. A later instruction cannot erase a school statement.
+fn pickup_after(w: &[Word], end: usize) -> bool {
+    if w[end - 1].clause_end {
+        return false;
+    }
+    PICKUP.contains(&key(w, end))
+        || (matches!(
+            (key(w, end), key(w, end + 1)),
+            ("pick", "up") | ("drop", "off")
+        ) && !w[end].clause_end)
 }

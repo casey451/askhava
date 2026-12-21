@@ -412,6 +412,39 @@ pub fn list_texts_from(
     numbered_texts(reader, job, &lines)
 }
 
+/// OPS-036, PRIV-030: the first available LIST quote in shown order for the owner's
+/// HELP email. Keep its number, amount and visit, never a business name, package
+/// label or note. A history of withdrawn or unavailable quotes differs from no quotes.
+///
+/// # Errors
+///
+/// [`QuotesError::Database`] when the quote rows cannot be read or decoded.
+pub async fn help_quote_summary(db: &mut PgConnection, job: Uuid) -> Result<String, QuotesError> {
+    let rows = models::list_rows(db, job).await?;
+    if rows.is_empty() {
+        return Ok("none yet".to_owned());
+    }
+    for (number, row) in rows {
+        let ListRow::Pickable(quote) = row else {
+            continue;
+        };
+        let price = match &quote.price {
+            Price::Tiers(tiers) => tiers
+                .iter()
+                .map(|(_, cents)| money(*cents))
+                .collect::<Vec<_>>()
+                .join("; "),
+            other => amount(other, false),
+        };
+        let line = format!("{number}. {price}.");
+        return Ok(match quote.earliest_visit {
+            Some((d, part)) => format!("{line} Earliest visit: {}.", visit(d, part, false)),
+            None => line,
+        });
+    }
+    Ok("none available".to_owned())
+}
+
 /// TXT-031, PICK-002, PICK-051, PICK-008, D-084, D-2632: the LIST texts for the job's confirmed
 /// quotes in shown-number order, each line numbered by the quote's shown number, which never
 /// changes (the number "<n> YES" picks, T564):

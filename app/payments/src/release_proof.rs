@@ -218,7 +218,7 @@ pub async fn paid_release(
     at: Timestamp,
 ) -> Result<Releasable, ReleaseError> {
     check_event(event, account)?;
-    let (stored, cents, _) = pick_intent(pool, pick).await?;
+    let ((stored, cents, _), attempt) = pick_attempt(pool, pick).await?;
     if stored != event.intent {
         return Err(ReleaseError::WrongIntent);
     }
@@ -227,7 +227,7 @@ pub async fn paid_release(
         .await
         .map_err(|_| ReleaseError::Stripe)?;
     let charge = check_intent(&fetched, account, cents, pick)?;
-    store_success(pool, (pick, charge), at).await?;
+    store_success(pool, (pick, charge), attempt, at).await?;
     cleared_paid(pool, pick, at).await
 }
 
@@ -253,7 +253,7 @@ pub async fn held_release(
     pick: Uuid,
     at: Timestamp,
 ) -> Result<Releasable, ReleaseError> {
-    let (stored, cents, ended) = match pick_intent(pool, pick).await {
+    let ((stored, cents, ended), attempt) = match pick_attempt(pool, pick).await {
         Err(ReleaseError::WrongIntent) => return held_no_fee(pool, pick).await,
         found => found?,
     };
@@ -268,7 +268,7 @@ pub async fn held_release(
         .await
         .map_err(|_| ReleaseError::Stripe)?;
     let charge = check_intent(&fetched, account, cents, pick)?;
-    store_success(pool, (pick, charge), at).await?;
+    store_success(pool, (pick, charge), attempt, at).await?;
     cleared_paid(pool, pick, at).await
 }
 
@@ -537,30 +537,37 @@ async fn ended_late(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), Rele
     tx.commit().await.map_err(|_| ReleaseError::Database)
 }
 
-/// Stores the verified success with charge `charge` on the pick's latest attempt, with its
-/// evidence record, ledger entry and receipt, when the confirm answer never arrived (FEE-037,
-/// FEE-042, D-2623); an attempt already succeeded stays and nothing more is written.
-async fn store_success(
+/// Snapshot the attempt before fetching the shared intent. No checkout crosses the call.
+async fn pick_attempt(
     pool: &PgPool,
-    (pick, charge): (Uuid, &str),
-    at: Timestamp,
-) -> Result<(), ReleaseError> {
+    pick: Uuid,
+) -> Result<((String, i64, bool), Option<i32>), ReleaseError> {
+    let intent = pick_intent(pool, pick).await?;
     let mut conn = pool.acquire().await.map_err(|_| ReleaseError::Database)?;
     let last = latest(&mut conn, pick)
         .await
-        .map_err(|_| ReleaseError::Database)?
-        .ok_or(ReleaseError::WrongIntent)?;
-    drop(conn);
-    record(
+        .map_err(|_| ReleaseError::Database)?;
+    Ok((intent, last.map(|row| row.try_no)))
+}
+
+/// FEE-037, FEE-042, L-1089: a superseded observation cannot clear a pick. Return
+/// the retryable error so both the webhook and held release can fetch fresh proof.
+async fn store_success(
+    pool: &PgPool,
+    (pick, charge): (Uuid, &str),
+    attempt: Option<i32>,
+    at: Timestamp,
+) -> Result<(), ReleaseError> {
+    let stored = record(
         pool,
         pick,
-        last.try_no,
+        attempt.ok_or(ReleaseError::WrongIntent)?,
         (AttemptStatus::Succeeded, Some(charge)),
         at,
     )
     .await
     .map_err(|_| ReleaseError::Database)?;
-    Ok(())
+    stored.paid().then_some(()).ok_or(ReleaseError::Database)
 }
 
 #[cfg(test)]
@@ -570,6 +577,54 @@ mod tests {
     use sqlx::{PgConnection, PgPool};
 
     use super::{Minter, Releasable, ReleaseError};
+
+    /// L-1089: a shared intent changed hands between snapshot and verified success.
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn superseded_success_requires_fresh_release_proof(pool: PgPool) {
+        let pick = Uuid::from_u128(0x1089);
+        sqlx::query!(
+            "INSERT INTO payments.customer (business_id, stripe_customer_id)
+             VALUES ($1, 'cus_Fake1089')",
+            pick
+        )
+        .execute(&pool)
+        .await
+        .expect("customer");
+        sqlx::query!(
+            "INSERT INTO payments.pick_intent (pick_id, business_id, job_id, amount_cents,
+               stripe_intent_id, emergency, created_at)
+             VALUES ($1, $1, $1, 2500, 'pi_Fake1089', false, now())",
+            pick
+        )
+        .execute(&pool)
+        .await
+        .expect("open intent");
+        sqlx::query!(
+            "INSERT INTO payments.charge_attempt (pick_id, try_no, press_id, status, started_at)
+             VALUES ($1, 1, $1, 'declined', now())",
+            pick
+        )
+        .execute(&pool)
+        .await
+        .expect("first attempt");
+        let (_, attempt) = super::pick_attempt(&pool, pick).await.expect("snapshot");
+        assert_eq!(attempt, Some(1));
+        sqlx::query!(
+            "INSERT INTO payments.charge_attempt (pick_id, try_no, press_id, status, started_at)
+             VALUES ($1, 2, $2, 'sent', now())",
+            pick,
+            Uuid::from_u128(0x1090)
+        )
+        .execute(&pool)
+        .await
+        .expect("new attempt");
+        let charge = (pick, "ch_Fake1089");
+        let at = jiff::Timestamp::UNIX_EPOCH;
+        let result = super::store_success(&pool, charge, attempt, at).await;
+        assert_eq!(result, Err(ReleaseError::Database));
+        let (_, fresh) = super::pick_attempt(&pool, pick).await.expect("retry");
+        assert_eq!(super::store_success(&pool, charge, fresh, at).await, Ok(()));
+    }
 
     /// FEE-010, FEE-013, FEE-016, PICK-022, D-4763: a $0 Confirm after an intent was opened, on a
     /// release that waited for an address: the ended intent with no live or succeeded attempt and

@@ -330,10 +330,16 @@ pub async fn queue_pick_retests(
     let before = now
         .checked_sub(life)
         .map_err(|_| EmailCheckError::Database)?;
+    // Keep each eligible recipient active through the mailbox read and enqueue.
+    // Recheck the timestamp on the target row in case another run cleared it first.
     let q = sqlx::query!(
-        "UPDATE businesses.email_check c SET pick_alert_yes_at = NULL \
-         FROM businesses.team_member m WHERE m.id = c.member_id AND m.removed_at IS NULL \
-         AND m.confirm_and_billing AND c.pick_alert_yes_at <= $1 RETURNING c.member_id, c.business_id",
+        "WITH eligible AS (SELECT m.id, m.business_id FROM businesses.team_member m \
+         JOIN businesses.email_check e ON e.member_id = m.id AND e.business_id = m.business_id \
+         WHERE m.removed_at IS NULL AND m.confirm_and_billing AND e.pick_alert_yes_at <= $1 \
+         ORDER BY m.business_id, m.is_owner DESC, m.id FOR SHARE OF m) \
+         UPDATE businesses.email_check c SET pick_alert_yes_at = NULL FROM eligible m \
+         WHERE m.id = c.member_id AND m.business_id = c.business_id AND c.pick_alert_yes_at <= $1 \
+         RETURNING c.member_id, c.business_id",
         before.to_sqlx() as _
     );
     let mut tx = db(conn.begin().await)?;

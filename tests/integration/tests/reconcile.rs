@@ -348,7 +348,7 @@ async fn td_fee_33_the_money_view_shows_the_fee_line(pool: PgPool) {
     );
     let view = money_view(&pool, window).await.expect("view");
     assert_eq!((view.charges, view.processing_fees), (7500, 248));
-    assert_eq!(view.net(), 7500 - 248);
+    assert_eq!(view.net(), Ok(7500 - 248));
     let statement = business_statement(&pool, BUSINESS, window)
         .await
         .expect("statement");

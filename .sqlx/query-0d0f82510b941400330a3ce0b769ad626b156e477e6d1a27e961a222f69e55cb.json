@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.zip\n         FROM intake.property p\n         WHERE p.id = $1 AND p.town = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "zip",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "intake.property",
+            "name": "zip"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "0d0f82510b941400330a3ce0b769ad626b156e477e6d1a27e961a222f69e55cb"
+}

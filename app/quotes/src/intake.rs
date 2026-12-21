@@ -613,7 +613,7 @@ pub enum Submitted {
     NoCard,
     /// Its 24 hours have ended (PICK-001).
     WindowClosed,
-    /// The job takes no quote now: the picked business has tapped Confirm, or it closed (D-043).
+    /// The job takes no quote now (D-043), or this business has left (BIZ-051).
     NotTaking,
     /// The business already quoted and the job has had a pick, so its quote can't be edited
     /// (PICK-051); a first quote from another business is still taken (D-043).
@@ -650,10 +650,10 @@ pub async fn submit_quote(
     if !window_open(sent_at, now) {
         return Ok(Submitted::WindowClosed);
     }
-    let locked = lock_job(&mut tx, job).await?;
-    if !locked.takes_quotes() {
+    let locked = lock_submission(&mut tx, (job, business)).await?;
+    let Some(locked) = locked.filter(|status| status.takes_quotes()) else {
         return Ok(Submitted::NotTaking);
-    }
+    };
     let (edit, picked) = models::edit_facts(&mut tx, job, business).await?;
     if edit && (picked || !locked.takes_quote_edits()) {
         return Ok(Submitted::EditClosed);
@@ -748,4 +748,19 @@ pub async fn mark_unavailable(
 /// [`QuotesError::Database`].
 pub async fn shown_quotes(db: &mut PgConnection, job: Uuid) -> Result<Vec<Uuid>, QuotesError> {
     models::shown_quotes(db, job).await
+}
+
+/// BIZ-051, L-2922: a departure waiting for this transaction will see the
+/// quote when enumerating jobs. If departure wins, no upsert can follow it.
+pub(crate) async fn lock_submission(
+    tx: &mut PgConnection,
+    (job, business): (Uuid, Uuid),
+) -> Result<Option<askhava_jobs::api::JobStatus>, QuotesError> {
+    if askhava_businesses::api::locked_business_has_left(tx, business)
+        .await
+        .map_err(|_| QuotesError::Database)?
+    {
+        return Ok(None);
+    }
+    lock_job(tx, job).await.map(Some)
 }

@@ -23,7 +23,7 @@
 //! with `ON CONFLICT DO NOTHING` and reads again, so of two racing sends the loser reuses the
 //! winner's record and its one send (`portals.code_send`).
 //! A check reaches Verify only for a live unused fresh record whose code was sent, reserves one of
-//! [`CODE_TRIES`] tries first, uses the record up at the fifth wrong one, and uses it for a right
+//! [`CODE_TRIES`] tries first, uses the record up at the fifth unsuccessful one, and uses it for a right
 //! code in the same transaction as `record_session_step_up`, so a code confirms one step-up once.
 
 use askama::Template;
@@ -71,7 +71,7 @@ pub enum BusinessStepUpScreen {
     Done,
     /// Too many codes or tries: nothing was sent or checked.
     Refused,
-    /// Codes can't be sent right now (no Verify, or it failed).
+    /// A code could not be sent or checked (address or Verify unavailable).
     Unavailable,
     /// Another session of the member passed a code in this bucket after this one's record was
     /// made: nothing is sent or checked until the next bucket (D-6246).
@@ -401,8 +401,10 @@ async fn send_once(
 }
 
 /// SEC-020, SEC-038, D-3744 (b) to (d), D-6246: checks `code` for `who`'s session's live unused
-/// fresh record whose code was sent (else no Verify call; a stale or displaced bucket waits), after reserving one of [`CODE_TRIES`] tries; the fifth wrong try
-/// uses the record up; a right code uses it in the same transaction as `record_session_step_up`,
+/// fresh record whose code was sent (else no Verify call; a stale or displaced bucket waits),
+/// after reserving one of [`CODE_TRIES`] tries. A wrong or abandoned fifth try uses the record up.
+/// An inconclusive check shows Unavailable while tries remain.
+/// A right code uses the record in the same transaction as `record_session_step_up`,
 /// bound to `who`'s session (D-5314). The caller has passed the SEC-014 try limit.
 ///
 /// # Errors
@@ -445,7 +447,11 @@ pub async fn check_step_up_code(
         models::use_up_link(pool, id, now).await?;
         return Ok(BusinessStepUpScreen::Refused);
     }
-    Ok(BusinessStepUpScreen::Wrong)
+    Ok(if checked.is_none() {
+        BusinessStepUpScreen::Unavailable
+    } else {
+        BusinessStepUpScreen::Wrong
+    })
 }
 
 /// Verify's answer for a 6-digit `code` to `member`'s address; any other shape is wrong unasked.
@@ -571,6 +577,9 @@ mod tests {
         }
         let wrong = business_step_up_page("t", S::Wrong, &back).expect("page");
         assert!(wrong.contains("error-summary") && wrong.contains("aria-invalid"));
+        let unavailable = business_step_up_page("t", S::Unavailable, &back).expect("page");
+        assert!(unavailable.contains("step-up-unavailable"));
+        assert!(!unavailable.contains("error-summary") && !unavailable.contains("aria-invalid"));
         let sent = business_step_up_page("t", S::Sent, &back).expect("page");
         assert!(sent.contains("one-time-code") && !sent.contains("error-summary"));
     }

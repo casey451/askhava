@@ -315,7 +315,7 @@ async fn contact_lines(
         .iter()
         .map(|t| format!("{}: {}", t.trade, t.requests));
     Ok(vec![
-        line("Opt-outs (of those texted)", 2, rates),
+        line("Audience groups with opt-out rates", rates.len(), rates),
         line("Call-backs due", call_backs, Vec::new()),
         line("Help requests open (reply by)", help.len(), help),
         line("HELP messages answered automatically", auto, Vec::new()),

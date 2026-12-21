@@ -352,3 +352,44 @@ fn quotes_per_pick_rounds_half_up_in_tenths() {
     assert_eq!(row(5, 2).quotes_per_pick_tenths(), Some(25));
     assert_eq!(row(3, 0).quotes_per_pick_tenths(), None);
 }
+
+/// L-0542: one pick read even with many quoting businesses. Repeated picks count,
+/// the right boundary is excluded and only businesses with in-window quotes appear.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn trade_pick_read_is_constant_across_businesses(pool: PgPool) {
+    let db = &mut *pool.acquire().await.expect("conn");
+    card(db, 21, "plumbing", 10).await;
+    for business in 1..=12 {
+        quote(db, (21, business), 11, None).await;
+    }
+    pick(db, (81, 21, 1), 11, "expired").await;
+    pick(db, (82, 21, 1), 12, "expired").await;
+    pick(db, (83, 21, 2), 13, "cancelled").await;
+    pick(db, (84, 21, 3), 14, "paid").await;
+    pick(db, (85, 21, 13), 12, "expired").await;
+    let figures = trade_figures(db, &["plumbing"], (at(10, 0), at(14, 12)))
+        .await
+        .expect("trade");
+    let expected: Vec<_> = (1..=12)
+        .map(|n| BusinessQuotes {
+            business: id(n),
+            quotes: 1,
+            picks: match n {
+                1 => 2,
+                2 => 1,
+                _ => 0,
+            },
+        })
+        .collect();
+    assert_eq!(figures[0].quotes_per_pick, expected);
+    // PostgreSQL counts each execution of a prepared statement on this connection.
+    let reads: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(sum(generic_plans + custom_plans), 0)::bigint \
+         FROM pg_prepared_statements WHERE statement ILIKE $1",
+    )
+    .bind("%FROM picks.pick%")
+    .fetch_one(db)
+    .await
+    .expect("pick read count");
+    assert_eq!(reads, 1);
+}

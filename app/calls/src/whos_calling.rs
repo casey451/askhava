@@ -26,7 +26,9 @@
 //! takes a [`JobSms`] (`server` gives it `intake::api::job_sms_consented`, the request's own
 //! `sms` record) and asks it before her send window: a request without one queues nothing, reads
 //! no phone and finishes as [`WhosCallingSent::NotTextable`]; a failed read fails the task so it
-//! runs again (fail closed). The entry points without a [`JobSms`] keep their behaviour.
+//! runs again (fail closed). The worker also reads the pick's release through [`CallRelease`]
+//! on every run, including a quiet-hours deferral and tasks queued before this check existed.
+//! A closed or superseded line ends the task without sending.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -42,10 +44,9 @@ use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool};
 
-use crate::api::job_line;
-use crate::models::CallsError;
+use crate::models::{CallsError, NotificationLine, notification_line};
 
 /// The task kind that sends the who's-calling text (TXT-027, D-1687).
 pub const WHOS_CALLING_KIND: &str = "calls.whos_calling";
@@ -153,6 +154,15 @@ impl WhosCalling {
     }
 }
 
+/// TXT-027: reads and locks the pick's matching release in the enqueue transaction.
+/// A missing or superseded release returns `Ok(None)`.
+pub type CallRelease = for<'a> fn(
+    &'a mut PgConnection,
+    WhosCalling,
+) -> Pin<
+    Box<dyn Future<Output = Result<Option<Timestamp>, CallsError>> + Send + 'a>,
+>;
+
 /// What [`send_whos_calling`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WhosCallingSent {
@@ -167,6 +177,8 @@ pub enum WhosCallingSent {
     NotTextable,
     /// The pick's masked line is not open yet: nothing sent.
     NoLine,
+    /// The release or its line is no longer current. Do not retry.
+    Inactive,
 }
 
 /// TXT-027: the business's name when it has no public name, in `language` (D-2206).
@@ -210,7 +222,26 @@ pub async fn send_whos_calling(
     call: &WhosCalling,
     now: Timestamp,
 ) -> Result<WhosCallingSent, CallsError> {
-    send_in(db, keys, call, (Language::En, false), now).await
+    send_in(db, keys, call, (Language::En, false), None, now).await
+}
+
+/// Check before reading the phone, then again under lock through the queue write.
+async fn current_line(
+    db: &mut PgConnection,
+    call: &WhosCalling,
+    release: Option<CallRelease>,
+    now: Timestamp,
+) -> Result<NotificationLine, CallsError> {
+    let released = if let Some(read) = release {
+        let Some(at) = read(db, *call).await? else {
+            return Ok(NotificationLine::Inactive);
+        };
+        Some(at)
+    } else {
+        None
+    };
+    let whose = (call.job, call.business, call.homeowner);
+    notification_line(db, whose, released, now).await
 }
 
 /// TXT-027, TXT-039: [`send_whos_calling`] rendered in `language` (`(language, spanish_on)`).
@@ -219,23 +250,48 @@ async fn send_in(
     (vault, secret): (&Vault, &SecretString),
     call: &WhosCalling,
     language: (Language, bool),
+    release: Option<CallRelease>,
     now: Timestamp,
 ) -> Result<WhosCallingSent, CallsError> {
-    let whose = (call.job, call.business, call.homeowner);
-    let Some((_, number)) = job_line(db, whose).await? else {
-        return Ok(WhosCallingSent::NoLine);
-    };
+    match current_line(db, call, release, now).await? {
+        NotificationLine::Pending => return Ok(WhosCallingSent::NoLine),
+        NotificationLine::Inactive => return Ok(WhosCallingSent::Inactive),
+        NotificationLine::Open(_) => {}
+    }
+    // D-753: never hold the release or line lock across a vault read.
     let reach = send_window(db, vault, call.homeowner, now)
         .await
         .map_err(|_| CallsError::Messaging)?;
-    match reach {
-        SendWindow::OptedOut | SendWindow::NotTextable => return Ok(WhosCallingSent::NotTextable),
-        SendWindow::Hold { until } if !call.emergency => {
-            hold(db, call, until).await?;
-            return Ok(WhosCallingSent::Held { until });
-        }
-        SendWindow::Hold { .. } | SendWindow::Now => {}
+    if matches!(reach, SendWindow::OptedOut | SendWindow::NotTextable) {
+        return Ok(WhosCallingSent::NotTextable);
     }
+    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let number = match current_line(&mut tx, call, release, now).await? {
+        NotificationLine::Pending => return Ok(WhosCallingSent::NoLine),
+        NotificationLine::Inactive => return Ok(WhosCallingSent::Inactive),
+        NotificationLine::Open(number) => number,
+    };
+    let outcome = if let SendWindow::Hold { until } = reach
+        && !call.emergency
+    {
+        hold(&mut tx, call, until).await?;
+        WhosCallingSent::Held { until }
+    } else {
+        queue_text(&mut tx, secret, call, language, &number).await?;
+        WhosCallingSent::Queued
+    };
+    tx.commit().await.map_err(|_| CallsError::Database)?;
+    Ok(outcome)
+}
+
+/// TXT-027: the line and release remain locked until the outbox insert commits.
+async fn queue_text(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    call: &WhosCalling,
+    language: (Language, bool),
+    number: &str,
+) -> Result<(), CallsError> {
     let name = public_names(db, &[call.business])
         .await
         .map_err(|_| CallsError::Database)?
@@ -247,7 +303,7 @@ async fn send_in(
     let values = [
         ("business", name),
         ("job", job.as_str()),
-        ("number", &number),
+        ("number", number),
     ];
     let body = render(call.template(), language.0, language.1, &values)
         .map_err(|_| CallsError::Messaging)?
@@ -266,7 +322,7 @@ async fn send_in(
         enqueue(db, secret, &text).await
     };
     queued.map_err(|_| CallsError::Messaging)?;
-    Ok(WhosCallingSent::Queued)
+    Ok(())
 }
 
 /// QH-006: one more [`WHOS_CALLING_KIND`] task at `until`, the window's start, kept once per pick
@@ -296,7 +352,7 @@ pub async fn run_whos_calling(
     task: Claimed,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
-    run(pool, keys, (None, None), task, now).await
+    run(pool, keys, (None, None, None), task, now).await
 }
 
 /// TXT-027, TXT-039, D-4052 (B22): [`run_whos_calling`] with the text in her request's language,
@@ -311,7 +367,7 @@ pub async fn run_whos_calling_in(
     task: Claimed,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
-    run(pool, keys, (Some(language), None), task, now).await
+    run(pool, keys, (Some(language), None, None), task, now).await
 }
 
 /// CON-005, CON-021, D-5848, D-6926, TXT-027, TXT-039: [`run_whos_calling_in`] that first asks
@@ -324,17 +380,24 @@ pub async fn run_whos_calling_in(
 pub async fn run_whos_calling_consented(
     pool: PgPool,
     keys: (&Vault, &SecretString),
-    (language, sms): (JobLanguage, JobSms),
+    (language, sms, release): (JobLanguage, JobSms, CallRelease),
     task: Claimed,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
-    run(pool, keys, (Some(language), Some(sms)), task, now).await
+    run(
+        pool,
+        keys,
+        (Some(language), Some(sms), Some(release)),
+        task,
+        now,
+    )
+    .await
 }
 
 async fn run(
     pool: PgPool,
     keys: (&Vault, &SecretString),
-    (source, sms): (Option<JobLanguage>, Option<JobSms>),
+    (source, sms, release): (Option<JobLanguage>, Option<JobSms>, Option<CallRelease>),
     task: Claimed,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
@@ -350,7 +413,7 @@ async fn run(
         None => return Err(HandlerError("who's-calling consent read failed")),
     }
     let language = her_language(&mut db, source, call.job).await;
-    match send_in(&mut db, keys, &call, language, now).await {
+    match send_in(&mut db, keys, &call, language, release, now).await {
         Ok(WhosCallingSent::NoLine) => Err(HandlerError("who's-calling line is not open yet")),
         Ok(_) => Ok(()),
         Err(_) => Err(HandlerError("who's-calling text failed")),

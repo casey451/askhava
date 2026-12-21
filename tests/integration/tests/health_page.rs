@@ -12,11 +12,11 @@
 
 use std::collections::BTreeSet;
 
-use askhava_core::api::{DEFAULT_SPOT_CHECK_EVERY_DAYS, Settings};
+use askhava_core::api::{DEFAULT_SPOT_CHECK_EVERY_DAYS, MAX_SPOT_CHECK_EVERY_DAYS, Settings};
 use askhava_integration::set_app_role;
 use askhava_portals::api::{
-    AccountIds, DEFAULT_QUOTED_WITHIN, HealthInputs, SecretLine, UPTIME_HISTORY_URL,
-    owner_health_page,
+    AccountIds, DEFAULT_QUOTED_WITHIN, HealthInputs, OwnerToolError, SecretLine,
+    UPTIME_HISTORY_URL, owner_health_page,
 };
 use jiff::{SignedDuration, Timestamp};
 use secrecy::ExposeSecret;
@@ -379,11 +379,34 @@ fn the_spot_check_cadence_is_a_typed_setting() {
     assert_eq!(unset.spot_check_every_days(), DEFAULT_SPOT_CHECK_EVERY_DAYS);
     assert_eq!(DEFAULT_SPOT_CHECK_EVERY_DAYS, 30);
     assert_eq!(parse(Some("7")).expect("7").spot_check_every_days(), 7);
-    for bad in ["0", "abc"] {
+    let max = MAX_SPOT_CHECK_EVERY_DAYS;
+    let settings = parse(Some(&max.to_string())).expect("largest supported lookback");
+    assert_eq!(settings.spot_check_every_days(), max);
+    for bad in ["0", "abc", &(max + 1).to_string(), &u32::MAX.to_string()] {
         let err = parse(Some(bad)).expect_err(bad).to_string();
         assert!(
             err.contains("ASKHAVA_SPOT_CHECK_EVERY_DAYS") && !err.contains(bad),
             "{err}"
+        );
+    }
+}
+
+/// OPS-009, L-0352: even the largest accepted lookback renders. Direct
+/// callers passing invalid windows get a refusal before any card reads.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn ops_009_spot_check_respects_the_supported_range(pool: PgPool) {
+    let mut report = inputs();
+    let max = MAX_SPOT_CHECK_EVERY_DAYS;
+    report.spot_check_every_days = max;
+    let html = render(&pool, &report).await;
+    assert!(html.contains(&format!("No job cards were sent in the last {max} days")));
+    let mut conn = pool.acquire().await.expect("connection");
+    let now = NOW.parse().expect("now");
+    for days in [0, max + 1, u32::MAX] {
+        report.spot_check_every_days = days;
+        assert_eq!(
+            owner_health_page(&mut conn, &report, now).await,
+            Err(OwnerToolError::Refused)
         );
     }
 }

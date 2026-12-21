@@ -632,7 +632,7 @@ async fn td_ops_09_weekly_email_and_one_reminder_after_4_days(pool: PgPool) {
         format!("No-shows: 1 (#{})", planted.no_show),
         "Automatic pauses (no review needed): 1".to_owned(),
         "License unknown: 1".to_owned(),
-        "Opt-outs (of those texted): 2 (homeowners 0 of 0, businesses 0 of 0)".to_owned(),
+        "Audience groups with opt-out rates: 2 (homeowners 0 of 0, businesses 0 of 0)".to_owned(),
         format!("Complaints: 2 (#{replied} replied, #{silent} no reply)"),
         format!("PROBLEM replies: 1 (#{})", planted.number),
         "Dispute filings: 1".to_owned(),
@@ -677,4 +677,63 @@ async fn td_ops_09_an_opened_digest_gets_no_reminder(pool: PgPool) {
     }
     assert!(emails(&mut db, REMINDER_TEMPLATE).await.is_empty());
     assert_eq!(run(&mut db, at + days(7)).await, DigestRun::Sent);
+}
+
+/// Three homeowners and four businesses texted, with one and two opt-outs.
+async fn opt_out_counts(db: &mut PgConnection, last_week: Timestamp) {
+    sqlx::query(
+        "INSERT INTO messaging.outbox (idempotency_key, template_id, recipient_id,
+         recipient_kind, subject_ids, body, status, provider_sid, sent_at)
+         SELECT encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 'consent',
+           gen_random_uuid(), CASE WHEN n <= 3 THEN 'homeowner' ELSE 'business' END,
+           ARRAY[gen_random_uuid()], NULL, 'sent', 'SM' || md5(gen_random_uuid()::text), $1
+         FROM generate_series(1, 7) n",
+    )
+    .bind(last_week.to_sqlx())
+    .execute(&mut *db)
+    .await
+    .expect("sent texts");
+    for n in 1..=3_u8 {
+        let inbox = Uuid::new_v4();
+        if n > 1 {
+            askhava_businesses::api::phone_stopped(db, Uuid::new_v4(), inbox, last_week)
+                .await
+                .expect("business opt-out");
+        }
+        sqlx::query(
+            "INSERT INTO messaging.optout_event
+             (action, channel, detected, index_version, digest, inbox_id, effective_at)
+             VALUES ('opt_out', 'text', 'word:stop', 1, $1, $2, $3)",
+        )
+        .bind(vec![n; 32])
+        .bind(inbox)
+        .bind(last_week.to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("opt-out event");
+    }
+}
+
+/// L-0323, OPS-030: a group count is distinct from both audiences' opt-out counts.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn opt_out_rates_name_the_groups_in_the_owner_view_and_email(pool: PgPool) {
+    use askhava_messaging::api::Week;
+
+    let mut db = pool.acquire().await.expect("db");
+    let at = Timestamp::now();
+    let last_week = Week::containing(at).previous().start() + days(2);
+    opt_out_counts(&mut db, last_week).await;
+    let view = owner_digest_view(&mut db, None, at, &inputs())
+        .await
+        .expect("view");
+    let label = "Audience groups with opt-out rates";
+    assert_eq!(
+        item(&view, label),
+        "Some(2) homeowners 1 of 3,businesses 2 of 4"
+    );
+    assert_eq!(run(&mut db, at).await, DigestRun::Sent);
+    let sent = emails(&mut db, DIGEST_TEMPLATE).await;
+    assert!(sent[0].contains(&format!(
+        "{label}: 2 (homeowners 1 of 3, businesses 2 of 4)"
+    )));
 }

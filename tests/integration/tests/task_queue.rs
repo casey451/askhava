@@ -18,7 +18,7 @@ use std::time::Duration;
 use askhava_core::api::{
     Claimed, ClientIpPolicy, Clock, HandlerError, LEASE_EXPIRED, Lease, ManualClock, NO_HANDLER,
     NewTask, Outcome, Ran, RateDecision, Registry, SystemClock, TaskError, Worker, WorkerId, claim,
-    enqueue, fail, finish, rate_limit_hit, reap_expired, release_leases, renew,
+    enqueue, enqueue_if_idle, fail, finish, rate_limit_hit, reap_expired, release_leases, renew,
 };
 use axum::http::HeaderMap;
 use jiff::{SignedDuration, Timestamp};
@@ -277,6 +277,41 @@ async fn claim_one(pool: &PgPool, owner: WorkerId, at: Timestamp) -> Option<Clai
         .next()
 }
 
+/// JOB-006, L-2132: neither an active lease nor a future run needs a new
+/// seed. A dead letter keeps its dedupe key and does not block the next slot.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn idle_seeding_respects_leases_and_minute_keys(pool: PgPool) {
+    let owner = WorkerId::new(&pool).await.expect("owner");
+    let mut db = pool.acquire().await.expect("db");
+    let mut first = NewTask::new(FAILS, serde_json::json!({}), start());
+    first.max_attempts = 1;
+    first.dedupe_key = Some("probe.fail:0".into());
+    enqueue_if_idle(&mut db, &first).await.expect("seed");
+    let leased = claim_one(&pool, owner, start()).await.expect("claim");
+    let later = start() + SignedDuration::from_mins(1);
+    let mut next = NewTask::new(FAILS, serde_json::json!({}), later);
+    next.dedupe_key = Some("probe.fail:1".into());
+    enqueue_if_idle(&mut db, &next).await.expect("leased");
+    assert_eq!(
+        fail(&pool, owner, &leased, start(), PROBE_ERROR).await,
+        Ok(Outcome::Dead)
+    );
+    enqueue_if_idle(&mut db, &first)
+        .await
+        .expect("key retained");
+    assert!(claim_one(&pool, owner, later).await.is_none());
+    enqueue_if_idle(&mut db, &next).await.expect("next slot");
+    enqueue_if_idle(
+        &mut db,
+        &NewTask::new(FAILS, serde_json::json!({}), start()),
+    )
+    .await
+    .expect("future run exists");
+    assert!(claim_one(&pool, owner, start()).await.is_none());
+    let recovered = claim_one(&pool, owner, later).await.expect("new run");
+    assert_ne!(recovered.id, leased.id);
+}
+
 /// D-491: a failing task waits 30 s, then 60 s, and on its third attempt is dead-lettered with
 /// the handler's fixed error, never claimed again.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
@@ -504,4 +539,127 @@ fn cf_connecting_ip_counts_only_on_a_proxied_host_from_cloudflare() {
         policy(&[]).client_ip(&from_cloudflare, peer),
         ip("172.64.1.1")
     );
+}
+
+/// L-2662: use a sequence to observe renewal attempts even when the update
+/// rolls back. Only an extension of the same claim fails, never a reclaim.
+async fn reject_extensions(pool: &PgPool) {
+    for sql in [
+        "CREATE SEQUENCE core.renewals",
+        "CREATE FUNCTION core.reject_extension() RETURNS trigger LANGUAGE plpgsql AS $$
+           BEGIN
+             PERFORM nextval('core.renewals');
+             RAISE EXCEPTION 'test renewal failure';
+           END $$",
+        "CREATE TRIGGER reject_extension BEFORE UPDATE OF lease_until ON core.task
+           FOR EACH ROW WHEN (OLD.lease_owner = NEW.lease_owner AND NEW.lease_until > OLD.lease_until)
+           EXECUTE FUNCTION core.reject_extension()",
+    ] {
+        sqlx::query(sql).execute(pool).await.expect("fault");
+    }
+}
+
+/// The probe write is an independent effect which finish's owner fence cannot undo.
+/// Optionally acknowledge a post-renewal poll before waiting for the final wakeup.
+fn blocked_probe(
+    resume: &Arc<tokio::sync::Notify>,
+    ack: Option<Arc<tokio::sync::Notify>>,
+) -> Registry {
+    let resume = resume.clone();
+    let mut checks = Registry::new();
+    checks.register(PROBE, move |pool, task| {
+        let wake = resume.clone();
+        let ack = ack.clone();
+        async move {
+            if let Some(ack) = ack {
+                wake.notified().await;
+                ack.notify_one();
+            }
+            wake.notified().await;
+            record(pool, task, Duration::ZERO).await
+        }
+    });
+    checks
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn failed_renewals_stop_the_old_handler_at_its_confirmed_expiry(pool: PgPool) {
+    probe_table(&pool).await;
+    reject_extensions(&pool).await;
+    let old = WorkerId::new(&pool).await.expect("old");
+    let new = WorkerId::new(&pool).await.expect("new");
+    one_task(&pool, NewTask::new(PROBE, serde_json::json!({}), start())).await;
+    let task = claim_one(&pool, old, start()).await.expect("claim");
+    // Only two seconds remain when the task is dispatched.
+    let clock = ManualClock::new(start() + SignedDuration::from_secs(28));
+    let resume = Arc::new(tokio::sync::Notify::new());
+    let registry = blocked_probe(&resume, None);
+    let run = registry.run(&pool, &clock, old, task, Lease::WORKER);
+    let reclaim = async {
+        until(
+            pool.clone(),
+            "SELECT count(*) FROM core.renewals WHERE is_called",
+            1,
+        )
+        .await;
+        clock.set(start() + SignedDuration::from_secs(31));
+        let next = claim_one(&pool, new, clock.now()).await.expect("reclaimed");
+        resume.notify_one();
+        assert_eq!(finish(&pool, new, &next, clock.now()).await, Ok(true));
+    };
+    let both = async { tokio::join!(run, reclaim) };
+    let (outcome, ()) = tokio::time::timeout(Duration::from_secs(10), both)
+        .await
+        .expect("renewal and reclaim");
+    assert_eq!(outcome, Err(TaskError::LeaseLost));
+    assert_eq!(
+        scalar(&pool, "SELECT count(*) FROM core.probe_run").await,
+        0
+    );
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn confirmed_renewal_extends_the_handler_past_initial_expiry(pool: PgPool) {
+    probe_table(&pool).await;
+    let owner = WorkerId::new(&pool).await.expect("owner");
+    let other = WorkerId::new(&pool).await.expect("other");
+    one_task(&pool, NewTask::new(PROBE, serde_json::json!({}), start())).await;
+    let task = claim_one(&pool, owner, start()).await.expect("claim");
+    let clock = ManualClock::new(start() + SignedDuration::from_secs(28));
+    let resume = Arc::new(tokio::sync::Notify::new());
+    let ack = Arc::new(tokio::sync::Notify::new());
+    let registry = blocked_probe(&resume, Some(ack.clone()));
+    let run = registry.run(&pool, &clock, owner, task, Lease::WORKER);
+    let release = async {
+        until(
+            pool.clone(),
+            "SELECT count(*) FROM core.task WHERE lease_until > '2026-11-02T17:00:30Z'",
+            1,
+        )
+        .await;
+        // SQL visibility can precede delivery to the renewing client. Work is
+        // polled again only after the worker has accepted the renewal.
+        resume.notify_one();
+        ack.notified().await;
+        clock.set(start() + SignedDuration::from_secs(31));
+        assert!(claim_one(&pool, other, clock.now()).await.is_none());
+        resume.notify_one();
+    };
+    let both = async { tokio::join!(run, release) };
+    let (outcome, ()) = tokio::time::timeout(Duration::from_secs(10), both)
+        .await
+        .expect("renewal and completion");
+    assert_eq!(outcome, Ok(Outcome::Done));
+    assert_eq!(
+        scalar(&pool, "SELECT count(*) FROM core.probe_run").await,
+        1
+    );
+}
+
+/// JOB-006, L-2228: a disabled handler must not acquire a recurring schedule.
+#[test]
+fn recurring_tasks_can_check_registration() {
+    assert!(!Registry::new().handles(PROBE));
+    assert!(registry().handles(PROBE));
+    assert!(!registry().handles("probe.unregistered"));
 }

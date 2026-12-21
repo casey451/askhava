@@ -11,7 +11,7 @@
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-use crate::consent::{ConsentError, may_text};
+use crate::consent::ConsentError;
 
 /// One phone a member linked, with its consent state for the number it has now.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,23 +36,25 @@ pub async fn member_text_lines(
     business: Uuid,
     member: Uuid,
 ) -> Result<Vec<MemberTextLine>, ConsentError> {
-    let rows = sqlx::query!(
-        "SELECT id, number_end, number_version FROM businesses.staff_phone \
-         WHERE business_id = $1 AND linked_by = $2 ORDER BY linked_at, id",
+    // Read the number version and its permission in one snapshot. Keep the
+    // consent conditions in sync with consent::may_text (BIZ-051, D-6346).
+    sqlx::query_as!(
+        MemberTextLine,
+        r#"SELECT p.id AS line, p.number_end, p.number_version,
+                  EXISTS (SELECT 1 FROM businesses.esign_consent c
+                          JOIN businesses.business b ON b.id = c.business_id
+                          JOIN businesses.team_member m
+                            ON m.id = c.member_id AND m.business_id = c.business_id
+                          WHERE c.business_id = p.business_id AND c.line_id = p.id
+                            AND c.number_version = p.number_version AND c.channel = 'text'
+                            AND b.status <> 'removed' AND m.removed_at IS NULL) AS "may_text!"
+           FROM businesses.staff_phone p
+           WHERE p.business_id = $1 AND p.linked_by = $2
+           ORDER BY p.linked_at, p.id"#,
         business,
         member
     )
-    .fetch_all(&mut *db)
+    .fetch_all(db)
     .await
-    .map_err(|_| ConsentError::Database)?;
-    let mut lines = Vec::with_capacity(rows.len());
-    for row in rows {
-        lines.push(MemberTextLine {
-            line: row.id,
-            number_end: row.number_end,
-            number_version: row.number_version,
-            may_text: may_text(db, business, row.id).await?,
-        });
-    }
-    Ok(lines)
+    .map_err(|_| ConsentError::Database)
 }

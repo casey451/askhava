@@ -652,8 +652,8 @@ async fn pause(pool: &PgPool, p: &Picked) {
     on_opt_out(&mut db, &text).await.expect("paused");
 }
 
-/// The waiver committed with no release after it, as a press that crashed between the two.
-async fn crashed_after_the_waiver(pool: &PgPool, p: &Picked, launch: Timestamp) {
+/// Stage the free win without releasing the pick or committing the caller's transaction.
+async fn stage_waiver(db: &mut PgConnection, p: &Picked, launch: Timestamp) {
     let job = PeriodJob {
         job: FeeJob {
             diagnostic_visit: false,
@@ -672,11 +672,11 @@ async fn crashed_after_the_waiver(pool: &PgPool, p: &Picked, launch: Timestamp) 
         picked: &fee,
         same_customer_jobs: &[],
     };
-    let mut tx = pool.begin().await.expect("tx");
     let secret = SecretString::from(ID_SECRET);
-    let decided = decide_at_confirm(&mut tx, &secret, confirmed, Some(launch)).await;
-    assert!(matches!(decided, Ok(ConfirmFee::NoFee(_))));
-    tx.commit().await.expect("waiver committed");
+    let decided = decide_at_confirm(db, &secret, confirmed, Some(launch)).await;
+    let Ok(ConfirmFee::NoFee(_)) = decided else {
+        panic!("expected a waiver");
+    };
 }
 
 /// `line` as the page's template escapes it.
@@ -685,7 +685,7 @@ fn html(line: &str) -> String {
 }
 
 fn press(card: &str) -> String {
-    format!("&press={}&payment_method={card}", Uuid::new_v4())
+    with_terms(format!("&press={}&payment_method={card}", Uuid::new_v4()))
 }
 
 /// TD-SEC-37 (served), D-3813: without the settings part the page answers 200 with the card-off
@@ -1116,4 +1116,93 @@ fn main_needs_the_confirm_keys_in_test_and_live() {
     );
     assert_eq!(built("test", &[key, launch]), Ok(true));
     assert_eq!(built("dev", &[]), Ok(false));
+}
+
+#[path = "support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;
+
+/// TD-TERMS-11, TERMS-033: an old document or an absent fingerprint must not
+/// start a paid or free attempt, even when a card and pick are otherwise valid.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn confirm_rejects_an_unbound_document_before_payment(pool: PgPool) {
+    for free in [false, true] {
+        let p = picked(&pool, free).await;
+        let c = counted(&pool, Some(now() - SignedDuration::from_hours(24)));
+        let body = format!("&press={}&payment_method=pm_card_visa", Uuid::new_v4());
+        for form in [&body, &format!("{body}&terms_hash=obsolete")] {
+            let response = send(&c.app, (&Method::POST, &p.path()), &p.jar, form).await;
+            assert_eq!(response.status, 422);
+            assert_eq!((c.creates(), c.confirms()), (0, 0));
+            assert!(!has_terms(&pool, &p).await);
+        }
+    }
+}
+
+/// Commit with no release, as a press that crashed between the two.
+async fn crashed_after_the_waiver(pool: &PgPool, p: &Picked, launch: Timestamp) {
+    let mut tx = pool.begin().await.expect("tx");
+    stage_waiver(&mut tx, p, launch).await;
+    tx.commit().await.expect("waiver committed");
+}
+
+/// L-0249: commit another job's win only once this press has reached the contested insert.
+async fn release_win(mut tx: sqlx::Transaction<'_, sqlx::Postgres>) {
+    while !sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM pg_locks WHERE NOT granted
+           AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS "waiting!""#
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .expect("waiting for the contested win")
+    {
+        tokio::task::yield_now().await;
+    }
+    tx.commit().await.expect("winner commits");
+}
+
+/// TD-FEE-58, L-0249: a card supplied to save on a $0 form never pays a changed fee.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn losing_a_free_win_requires_a_fresh_fee_review(pool: PgPool) {
+    let p = picked(&pool, true).await;
+    let launch = now() - SignedDuration::from_hours(24);
+    let c = counted(&pool, Some(launch));
+    let path = p.path();
+    let page = send(&c.app, (&Method::GET, &path), &p.jar, "").await;
+    let marker = r#"name="free_preview" value="true""#;
+    assert!(page.text.contains(marker));
+    let stale = format!("{}&save_card=yes&free_preview=true", press("pm_card_visa"));
+    let other = Picked {
+        pick: Uuid::new_v4(),
+        job: Uuid::new_v4(),
+        jar: p.jar.clone(),
+        ..p
+    };
+    let mut tx = pool.begin().await.expect("winner");
+    stage_waiver(&mut tx, &other, launch).await;
+    let winner = release_win(tx);
+    let post = send(&c.app, (&Method::POST, &path), &p.jar, &stale);
+    let ((), lost) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(winner, post)
+    })
+    .await
+    .expect("contested win");
+    let again = send(&c.app, (&Method::POST, &path), &p.jar, &stale).await;
+    for reply in [lost, again] {
+        assert_eq!(reply.status, 200);
+        assert!(reply.text.contains("try_later"), "{}", reply.text);
+        assert!(reply.text.contains("Nothing was charged"));
+        assert!(reply.text.contains("Review the fee"));
+        assert!(!reply.text.contains("minutes"));
+    }
+    assert_eq!((c.creates(), c.confirms()), (0, 0));
+    assert!(!has_terms(&pool, &p).await);
+    let page = send(&c.app, (&Method::GET, &path), &p.jar, "").await;
+    assert!(!page.text.contains(marker));
+    assert!(page.text.contains("Confirm and pay $25"));
+    assert_eq!((c.creates(), c.confirms()), (1, 0));
+    let paid = press("pm_card_visa");
+    let result = send(&c.app, (&Method::POST, &path), &p.jar, &paid).await;
+    assert!(result.text.contains("waiting"), "{}", result.text);
+    assert_eq!(c.confirms(), 1);
 }

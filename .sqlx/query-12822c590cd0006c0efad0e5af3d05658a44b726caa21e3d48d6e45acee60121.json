@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE payments.reconcile_progress SET report = $1, step = $2 WHERE id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Jsonb",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "12822c590cd0006c0efad0e5af3d05658a44b726caa21e3d48d6e45acee60121"
+}

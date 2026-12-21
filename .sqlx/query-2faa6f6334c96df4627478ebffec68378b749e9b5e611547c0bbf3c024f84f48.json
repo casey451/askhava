@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pick_id, submitted_at, submit_until > clock_timestamp() AS \"busy?\"\n             FROM payments.dispute WHERE stripe_dispute_id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pick_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payments.dispute",
+            "name": "pick_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "submitted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "payments.dispute",
+            "name": "submitted_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "busy?",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "2faa6f6334c96df4627478ebffec68378b749e9b5e611547c0bbf3c024f84f48"
+}

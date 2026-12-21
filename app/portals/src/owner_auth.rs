@@ -730,7 +730,7 @@ pub async fn change_owner_password(
     if let Some(problem) = password_problem(new_password) {
         return Err(OwnerAuthError::WeakPassword(problem));
     }
-    let hash = hash_password(new_password)?;
+    let hash = run_change_hash(new_password, hash_password).await?;
     let mut tx = db(conn.begin().await)?;
     db(m::set_owner_password(&mut tx, principal.owner, &hash).await)?;
     db(m::end_other_owner_sessions(&mut tx, principal.session).await)?;
@@ -909,4 +909,46 @@ pub fn owner_signin_page(csrf: &str, passkey: bool, failed: bool) -> Result<Stri
         failed,
     }
     .render()
+}
+
+/// SEC-043, L-0441: bound password change work to one blocking task per process.
+/// The task holds the permit even if the request stops awaiting it.
+async fn run_change_hash(
+    password: &str,
+    hash: impl FnOnce(&str) -> Result<String, OwnerAuthError> + Send + 'static,
+) -> Result<String, OwnerAuthError> {
+    use secrecy::ExposeSecret;
+    static SLOT: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+    let permit = SLOT.acquire().await.map_err(|_| OwnerAuthError::Hash)?;
+    let password = SecretString::from(password);
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        hash(password.expose_secret())
+    })
+    .await
+    .map_err(|_| OwnerAuthError::Hash)?
+}
+
+/// L-0441: a single-thread runtime can keep polling while the hash runs.
+/// The fake computation waits for an unrelated async task to answer.
+#[tokio::test(flavor = "current_thread")]
+async fn password_change_keeps_the_runtime_responsive() {
+    let runtime = std::thread::current().id();
+    let (started, ready) = tokio::sync::oneshot::channel();
+    let (reply, waiting) = std::sync::mpsc::channel();
+    let responder = tokio::spawn(async move {
+        ready.await.expect("hash started");
+        reply.send(()).expect("hash waiting");
+    });
+    let result = run_change_hash("fake input", move |_| {
+        assert_ne!(std::thread::current().id(), runtime);
+        started.send(()).expect("responder");
+        waiting
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("async task made progress");
+        Ok("fake result".to_owned())
+    })
+    .await;
+    responder.await.expect("response");
+    assert_eq!(result.as_deref(), Ok("fake result"));
 }

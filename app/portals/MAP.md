@@ -23,7 +23,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/feedback.rs`: The homeowner's private feedback page at `/f/{token}`.
 - `src/guarded_changes.rs`: The step-up-guarded team and billing changes.
 - `src/health_page.rs`: The owner health page and its monthly spot-check.
-- `src/help.rs`: The business portal's Get help form and the site help page's message form.
+- `src/help.rs`: The business portal's Get help form, the public help form and its opt-out receipt.
 - `src/homeowner_portal.rs`: The homeowner portal: sign-in by phone and texted code, her own record, the texts-off switch and the forms of "Download my data".
 - `src/intake_report.rs`: The monthly intake accuracy report on the owner portal.
 - `src/job_release.rs`: The released job's page in the business portal.

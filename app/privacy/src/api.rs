@@ -22,8 +22,8 @@ use crate::vault;
 
 pub use crate::business_contacts::{
     BusinessContactError, BusinessPurpose, MAX_ADDRESS_LEN, forget_unused, mailbox_for,
-    mailboxes_of, read_business_mailbox, read_staff_phone, rotate_business_batch,
-    store_staff_phone,
+    mailboxes_of, read_business_mailbox, read_staff_phone, retain_old_mailbox,
+    rotate_business_batch, store_staff_phone,
 };
 pub use crate::consent_phone::{CONSENT_PHONE_CLEARED, PhoneClear, clear_consent_phone};
 pub use crate::contact_fields::{CONTACT_FIELDS_SET, set_name_address};
@@ -35,6 +35,7 @@ pub use crate::handlers::{
     PURGE_KIND, RECHECK_KIND, purge_target, run_complaint_hold, run_complaint_hold_at,
     run_purge_due, run_purge_due_after, run_purge_due_after_at, run_purge_due_at,
 };
+pub use crate::media_fetch::prepare_upload;
 pub use crate::media_fetch::{
     CONCEPT_CHANGES, CONCEPT_LABEL, Concept, ConceptImageAdapter, DEFAULT_MIN_SHORT_SIDE,
     MAX_PROJECT_FILE, MediaState, PhotoKeys, PictureText, PictureTextMedia, PreparedPicture,
@@ -59,8 +60,8 @@ pub use crate::photos::{
 pub use crate::purge::{
     DELETE_CONFIRMATION, ORPHAN_MIN_AGE, ORPHAN_SWEEP_KIND, PHOTO_DELETE_FAILED_ALERT,
     PHOTO_DELETE_KIND, any_held, delete_my_data, is_held, lock_retention_for_purge, place_hold,
-    purge_contact, purge_photos, purge_photos_at, register_photo_deletes, release_hold,
-    run_photo_delete, schedule_orphan_sweep, sweep_orphans,
+    purge_contact, purge_photos, purge_photos_at, recover_photo_delete_alerts,
+    register_photo_deletes, release_hold, run_photo_delete, schedule_orphan_sweep, sweep_orphans,
 };
 pub use crate::readback_reader::{Readback, read_for_readback};
 pub use crate::reader::{

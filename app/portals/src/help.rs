@@ -14,7 +14,7 @@
 //! client IP (an IPv6 address by its /64) per hour and 200 for everyone per Arizona day; a refused
 //! post shows [`HelpFormScreen::TooMany`] and does nothing else. [`send_help_form`] then runs the
 //! opt-out detector (CON-035): an opt-out with a mobile number calls `messaging::api::suppress`
-//! with `RevokeChannel::HelpForm` and the screen confirms it, the same whatever `suppress` returns;
+//! with `RevokeChannel::HelpForm`, deferring a failed write by blind index. The same receipt is shown;
 //! without a number the screen asks for one or says to reply STOP. Every message opens one help
 //! request as a help email does, and a delete or copy request deletes or copies nothing: the answer
 //! always links the homeowner sign-in, where the code to the number on file leads to the portal's
@@ -27,8 +27,10 @@ use askama::Template;
 use askhava_core::api::brand;
 use askhava_intake::api::{Admission, Key, Limit, admit, business_help, receive_help_email};
 use askhava_messaging::api::{
-    Language, MailboxKind, RevokeChannel, detect_opt_out, queue_account_email, render, suppress,
+    Language, MailboxKind, OutboxError, RevokeChannel, defer_suppression, detect_opt_out,
+    queue_account_email, render, suppress,
 };
+use askhava_ops::api::{Severity, raise_kind_once};
 use askhava_privacy::api::{
     CommonWords, EmailAuth, Flags, InboundEmail, Known, NameMemory, ScrubbedText, SenderIndex,
     Standing, Vault, scrub,
@@ -345,7 +347,7 @@ pub async fn admit_help_form(
 pub enum HelpFormScreen {
     /// The message went to the owner.
     Sent,
-    /// It asked to stop texts and gave a number: texts to it are off (CON-035).
+    /// Receipt for a request to stop texts with a number, never proof of suppression (CON-035).
     OptedOut,
     /// It asked to stop texts with no number: add one or reply STOP.
     NeedsNumber,
@@ -372,11 +374,19 @@ pub async fn send_help_form(
         (Some(_), None) => HelpFormScreen::NeedsNumber,
         (Some(how), Some(phone)) => {
             let how = how.label();
-            if suppress(db, vault, phone, (RevokeChannel::HelpForm, &how), now)
-                .await
-                .is_err()
+            let source = (RevokeChannel::HelpForm, how.as_str());
+            if let Err(OutboxError::Database) = suppress(db, vault, phone, source, now).await
+                && defer_suppression(db, vault, phone, source, now)
+                    .await
+                    .is_err()
             {
-                tracing::warn!("help form opt-out not recorded");
+                tracing::error!("help form opt-out could not be stored or deferred");
+                if raise_kind_once(db, "portals.help_opt_out_failed", Severity::High)
+                    .await
+                    .is_err()
+                {
+                    tracing::error!("help form opt-out alert failed");
+                }
             }
             HelpFormScreen::OptedOut
         }
@@ -440,7 +450,7 @@ pub fn help_form_page(screen: HelpFormScreen) -> Result<String, askama::Error> {
     let lines = match screen {
         HelpFormScreen::Sent => vec![got],
         HelpFormScreen::OptedOut => vec![
-            "We've stopped texting that number. To turn texts back on, reply START to any text from us.".to_owned(),
+            "We received your request to stop texts. If you get another text from us, reply STOP.".to_owned(),
             got,
         ],
         HelpFormScreen::NeedsNumber => vec![
@@ -548,7 +558,7 @@ mod tests {
     }
 
     /// TD-PRIV-16, TD-CON-17 (D-4293): every help-form answer but the refusal links the sign-in;
-    /// the opt-out screen confirms on screen; the refusal says what to do.
+    /// the opt-out screen acknowledges receipt; the refusal says what to do.
     #[test]
     fn td_priv_16_help_form_screens() {
         let link = format!("href=\"{HOMEOWNER_SIGNIN_ROUTE}\"");
@@ -565,7 +575,7 @@ mod tests {
         assert!(
             help_form_page(HelpFormScreen::OptedOut)
                 .expect("page")
-                .contains("START")
+                .contains("reply STOP")
         );
         let refused = help_form_page(HelpFormScreen::TooMany).expect("page");
         assert!(refused.contains("Too many messages. Try again later, or email help@"));

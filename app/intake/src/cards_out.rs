@@ -122,7 +122,7 @@ pub enum CardsSent {
         /// The cards-out text queued now, if any.
         text: Option<Queued>,
     },
-    /// The stored card is not the one the homeowner approved (CARD-007): nothing is sent.
+    /// The card differs from the approved or previously sent one (CARD-007): nothing is sent.
     Refused,
     /// A 911 text of the request waits for SAFE (INT-005): nothing is sent; the handler queues the
     /// event again [`HOLD_RECHECK`] later.
@@ -375,8 +375,8 @@ async fn emergency_card(
 ///
 /// # Errors
 ///
-/// [`IntakeError::NoStoredCard`] with no property town, [`IntakeError::Quotes`] when matching or a
-/// notice fails, [`IntakeError::Job`] when the facts row or number fails, and the text's errors.
+/// [`IntakeError::NoStoredCard`] with no town or eligible card, [`IntakeError::Quotes`] for a
+/// match, stamp or notice failure, [`IntakeError::Job`] for facts or number, and text errors.
 async fn send_stored(
     db: &mut PgConnection,
     keys: &CardsOutKeys,
@@ -395,7 +395,6 @@ async fn send_stored(
         return Ok(stop);
     }
     let floor = band.as_deref().and_then(band_floor_cents);
-    let quotes = |_| IntakeError::Quotes;
     let pool = matched_pool(
         &mut tx,
         (conversation, stored),
@@ -404,9 +403,10 @@ async fn send_stored(
         now,
     )
     .await?;
-    mark_card_sent(&mut tx, stored.job, &stored.digest, now)
-        .await
-        .map_err(quotes)?;
+    // A replay must match the card that opened the original quote window.
+    if !stamp_or_replay(&mut tx, stored, now).await? {
+        return Ok(CardsSent::Refused);
+    }
     let new = send_matched_cards(&mut tx, stored, &pool, now).await?;
     let parts = (&pool, keys.business.clone());
     let count = notices(&mut tx, (conversation, stored), parts, &new, now).await?;
@@ -531,8 +531,7 @@ async fn web_email_body(
     Ok(body.body)
 }
 
-/// CARD-001, CARD-024, D-1521: the job's own town and its ZIP (none: towns only) from the
-/// newest property of request `conversation`'s homeowner.
+/// CARD-001, CARD-024, D-1521: keep the release property's ID even for a later ZIP in town.
 ///
 /// # Errors
 /// [`IntakeError::NoStoredCard`] with no property town.
@@ -540,27 +539,28 @@ async fn property_place(
     db: &mut PgConnection,
     conversation: Uuid,
 ) -> Result<(String, Option<String>), IntakeError> {
-    let town = models::property_town(db, conversation)
+    let property = models::release_state(db, conversation)
+        .await?
+        .property
+        .ok_or(IntakeError::NoStoredCard)?;
+    let town = models::property_town(db, property)
         .await?
         .ok_or(IntakeError::NoStoredCard)?;
-    let zip = property_zip(db, conversation, &town).await?;
+    let zip = property_zip(db, property, &town).await?;
     Ok((town, zip))
 }
 
-/// CARD-024, INT-049, D-1521: the ZIP of the newest property of request `conversation`'s
-/// homeowner in `town` (the town `models::property_town` read), in the same order; none for a row
-/// stored before the ZIP. Keyed by the town, the pair is always one row's: a property stored
-/// between the two reads in another town is skipped here, never paired with the older town.
+/// CARD-024, INT-049: town-only matching for a legacy property with no ZIP.
 pub(crate) async fn property_zip(
     db: &mut PgConnection,
-    conversation: Uuid,
+    property: Uuid,
     town: &str,
 ) -> Result<Option<String>, IntakeError> {
     sqlx::query_scalar!(
-        "SELECT p.zip FROM intake.property p JOIN intake.conversation c \
-         ON c.homeowner_id = p.homeowner_id WHERE c.id = $1 AND p.town = $2 \
-         ORDER BY p.created_at DESC, p.id DESC LIMIT 1",
-        conversation,
+        "SELECT p.zip
+         FROM intake.property p
+         WHERE p.id = $1 AND p.town = $2",
+        property,
         town
     )
     .fetch_optional(db)
@@ -748,4 +748,26 @@ async fn stops(
     }
     let takes = takes_cards(tx, job, now).await?;
     Ok((!takes).then_some(CardsSent::Stopped))
+}
+
+/// CARD-007, CARD-023, L-1622: a worker clock earlier than `recorded_at` cannot
+/// stamp a first send. Retry without committing the job transition or any notices.
+/// Only the identical stored card may supply new recipients on a replay.
+async fn stamp_or_replay(
+    tx: &mut PgConnection,
+    stored: &StoredCard,
+    now: Timestamp,
+) -> Result<bool, IntakeError> {
+    let quotes = |_| IntakeError::Quotes;
+    if mark_card_sent(tx, stored.job, &stored.digest, now)
+        .await
+        .map_err(quotes)?
+    {
+        return Ok(true);
+    }
+    let sent = sent_card(tx, stored.job)
+        .await
+        .map_err(quotes)?
+        .ok_or(IntakeError::NoStoredCard)?;
+    Ok(sent == *stored)
 }

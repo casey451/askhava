@@ -14,7 +14,7 @@ use askhava_adapters::api::LicenseRecords;
 use askhava_catalog::api::category;
 use askhava_licensing::api::{
     OwnRecord, RecordList, RecordRead, bound_roc_number, city_match_number, names_agree,
-    read_own_record,
+    read_own_record, read_own_record_pooled,
 };
 use secrecy::SecretString;
 use sqlx::PgConnection;
@@ -107,33 +107,37 @@ pub async fn signup_record(
     source: &impl LicenseRecords,
     business: Uuid,
 ) -> Result<SignupRecord, BusinessesError> {
-    let names = business_names(conn, business).await?;
-    let bound = bound_roc_number(conn, business).await.map_err(db)?;
-    let roc = bound.is_some() || is_roc_business(conn, business).await?;
-    let (list, number) = match (roc, bound) {
-        (true, Some(number)) => (RecordList::Roc, number),
-        (true, None) => return Ok(SignupRecord::Unbound),
-        (false, _) => match city_number(conn, names.as_ref()).await? {
-            Some(number) => (RecordList::City, number),
-            None => return Ok(SignupRecord::NoContact),
-        },
+    let target = record_target(conn, business).await?;
+    let Some(number) = target.number.as_deref() else {
+        return Ok(match target.list {
+            RecordList::Roc => SignupRecord::Unbound,
+            RecordList::City => SignupRecord::NoContact,
+        });
     };
-    let read = read_own_record(conn, source, list, &number).await;
-    let record = match read.map_err(db)? {
-        RecordRead::Found(record) => record,
-        RecordRead::NotFound => return Ok(SignupRecord::NoContact),
-        RecordRead::Unreadable => return Ok(SignupRecord::Unreadable),
-    };
-    let flag = (roc && !stored_names_agree(&record, names.as_ref())).then_some(Flag::NameMismatch);
-    found(conn, business, &record, flag).await
+    let read = read_own_record(conn, source, target.list, number)
+        .await
+        .map_err(db)?;
+    match read {
+        RecordRead::Found(record) => target.complete(conn, &record).await,
+        RecordRead::NotFound => Ok(SignupRecord::NoContact),
+        RecordRead::Unreadable => Ok(SignupRecord::Unreadable),
+    }
 }
 
-fn db<E>(_: E) -> BusinessesError {
-    BusinessesError::Database
+/// Only the stored binding may select a record. Keep the names and number in memory.
+#[derive(PartialEq, Eq)]
+pub(crate) struct RecordTarget {
+    business: Uuid,
+    names: Option<BusinessNames>,
+    list: RecordList,
+    number: Option<String>,
 }
 
-/// Whether any category the business chose at sign-up is licensed by an ROC class.
-async fn is_roc_business(conn: &mut PgConnection, business: Uuid) -> Result<bool, BusinessesError> {
+pub(crate) async fn record_target(
+    conn: &mut PgConnection,
+    business: Uuid,
+) -> Result<RecordTarget, BusinessesError> {
+    // L-1423: a license check can exist for a business with no sign-up.
     let trades = sqlx::query_scalar!(
         "SELECT trades FROM businesses.signup WHERE business_id = $1",
         business,
@@ -142,8 +146,69 @@ async fn is_roc_business(conn: &mut PgConnection, business: Uuid) -> Result<bool
     .await
     .map_err(db)?
     .ok_or(BusinessesError::UnknownBusiness)?;
+    let names = business_names(conn, business).await?;
+    let bound = bound_roc_number(conn, business).await.map_err(db)?;
+    let (list, number) = if bound.is_some() || is_roc_business(conn, &trades).await? {
+        (RecordList::Roc, bound)
+    } else {
+        (RecordList::City, city_number(conn, names.as_ref()).await?)
+    };
+    Ok(RecordTarget {
+        business,
+        names,
+        list,
+        number,
+    })
+}
+
+impl RecordTarget {
+    /// L-2865: no checkout during the provider call. A worker skips missing
+    /// or unreadable records until the next list.
+    pub(crate) async fn lookup(
+        &self,
+        pool: &sqlx::PgPool,
+        source: &impl LicenseRecords,
+    ) -> Result<Option<OwnRecord>, BusinessesError> {
+        let Some(number) = self.number.as_deref() else {
+            return Ok(None);
+        };
+        let read = read_own_record_pooled(pool, source, self.list, number)
+            .await
+            .map_err(db)?;
+        Ok(match read {
+            RecordRead::Found(record) => Some(record),
+            RecordRead::NotFound | RecordRead::Unreadable => None,
+        })
+    }
+
+    pub(crate) async fn complete(
+        self,
+        conn: &mut PgConnection,
+        record: &OwnRecord,
+    ) -> Result<SignupRecord, BusinessesError> {
+        let mismatch =
+            self.list == RecordList::Roc && !stored_names_agree(record, self.names.as_ref());
+        found(
+            conn,
+            self.business,
+            record,
+            mismatch.then_some(Flag::NameMismatch),
+        )
+        .await
+    }
+}
+
+fn db<E>(_: E) -> BusinessesError {
+    BusinessesError::Database
+}
+
+/// Whether any category the business chose at sign-up is licensed by an ROC class.
+async fn is_roc_business(
+    conn: &mut PgConnection,
+    trades: &[String],
+) -> Result<bool, BusinessesError> {
     for code in trades {
-        let kind = category(conn, &code).await.map_err(db)?;
+        let kind = category(conn, code).await.map_err(db)?;
         if kind.is_some_and(|c| ROC_KINDS.contains(&c.license_kind.as_str())) {
             return Ok(true);
         }

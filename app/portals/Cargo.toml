@@ -36,13 +36,13 @@ sha2 = { workspace = true }
 sqlx = { workspace = true }
 subtle = { workspace = true }
 thiserror = { workspace = true }
+tokio = { workspace = true }
 totp-rs = { workspace = true }
 tracing = { workspace = true }
 webauthn-rs = { workspace = true, features = ["danger-allow-state-serialisation"] }
 
 [dev-dependencies]
 proptest = { workspace = true }
-tokio = { workspace = true }
 tower = { workspace = true }
 
 [lints]

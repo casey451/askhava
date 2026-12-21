@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE payments.dispute SET submit_until = clock_timestamp() + interval '1 minute'\n          WHERE id = $1 AND auto_submit AND submitted_at IS NULL\n            AND submit_until IS NOT DISTINCT FROM $2\n            AND (submit_until IS NULL OR submit_until <= clock_timestamp())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "44d1a1efc931365e1294341517f746f5566178a279af78f44f85547fe42023bc"
+}

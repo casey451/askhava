@@ -44,7 +44,7 @@ const TOWN: &str = "lake_havasu_city";
 enum Code {
     /// The line is not JSON.
     BadJson,
-    /// Not `{id, call, args}` with an unsigned `id` and an object `args`.
+    /// Expected unsigned `id`, string `call` and object `args`, with no extra fields.
     BadRequest,
     /// `call` names no call.
     UnknownCall,
@@ -89,9 +89,9 @@ fn main() -> io::Result<()> {
     let mut out = io::stdout().lock();
     for line in io::stdin().lock().lines() {
         let line = line?;
-        if line.trim().is_empty() {
-            continue;
-        }
+        // D-481, L-0022: a caller may wait for each answer before sending
+        // another line. Even a blank line needs the malformed JSON reply.
+        // EOF already ends the iterator without yielding an extra request.
         writeln!(out, "{}", rules.answer(&line))?;
         out.flush()?;
     }
@@ -120,21 +120,21 @@ impl Rules {
         let fields = request.as_object().ok_or(Code::BadRequest)?;
         let shaped = fields.len() == 3 && fields.get("id").is_some_and(Value::is_u64);
         let args = fields.get("args").and_then(Value::as_object);
-        let (true, Some(args)) = (shaped, args) else {
+        let name = fields.get("call").and_then(Value::as_str);
+        let (true, Some(args), Some(name)) = (shaped, args, name) else {
             return Err(Code::BadRequest);
         };
-        match fields.get("call").and_then(Value::as_str) {
-            Some("fee") => fee(args),
-            Some("quiet_hours") => self.quiet_hours(args),
-            Some("transition") => transition(args),
-            Some("card") => self.card(args),
-            Some("job_types") => self.job_types(args),
+        match name {
+            "fee" => fee(args),
+            "quiet_hours" => self.quiet_hours(args),
+            "transition" => transition(args),
+            "card" => self.card(args),
+            "job_types" => self.job_types(args),
             _ => Err(Code::UnknownCall),
         }
     }
 
-    /// QH-001 to QH-003, QH-006: whether a non-urgent update text to `phone` may go at `at`, and
-    /// if not, the start of the next window in Arizona and the area code's zones.
+    /// QH-001 to QH-003, QH-006: may an update go now, or when does the next window open?
     fn quiet_hours(&self, args: &Args) -> Result<Value, Code> {
         exact(args, &["phone", "at"])?;
         let now: Timestamp = text(args, "at")?.parse().map_err(|_| Code::BadArgs)?;

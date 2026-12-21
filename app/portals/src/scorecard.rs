@@ -27,7 +27,7 @@ use askhava_core::api::arizona_time;
 use askhava_intake::api::{cards_approved, intake_completion, requests_by_source};
 use askhava_jobs::api::{jobs_by_trade as routable_jobs, requests_per_week};
 use askhava_ops::api::{WeekMinutes, minutes_for_week, record_minutes};
-use askhava_payments::api::{Share, charge_outcomes, free_share, ledger_totals, paying_again};
+use askhava_payments::api::{Share, charge_outcomes, free_shares, ledger_totals, paying_again};
 use askhava_picks::api::{confirmed_share, diagnostic_share, picked_requests};
 use askhava_quotes::api::{
     active_businesses, diagnostic_quotes, jobs_by_trade, notes_returned, quotes_per_business,
@@ -341,6 +341,7 @@ async fn money_figs(
     jobs: &[Uuid],
     w: Window,
     set_aside: u16,
+    free: Option<Share>,
 ) -> Result<(Vec<Fig>, i64), OwnerToolError> {
     let t = read!(ledger_totals(c, jobs, w.0, w.1));
     let o = read!(charge_outcomes(c, jobs, w.0, w.1));
@@ -351,7 +352,7 @@ async fn money_figs(
             M::NetPerIntroduction,
             t.and_then(|t| t.net_per_introduction_cents(set_aside)),
         ),
-        share(M::FreeShare, read!(free_share(c, jobs, w.0, w.1))),
+        share(M::FreeShare, free),
         rate(
             M::Refunds,
             part(o.refunded, o.charges),
@@ -420,10 +421,11 @@ async fn scope_figs(
     (jobs, trade): (&[Uuid], Option<&str>),
     w: Window,
     set_aside: u16,
+    free: Option<Share>,
 ) -> Result<Vec<Fig>, OwnerToolError> {
     let mut figs = quote_figs(c, jobs, w).await?;
     figs.extend(pick_figs(c, jobs, w).await?);
-    let (money, paid) = money_figs(c, jobs, w, set_aside).await?;
+    let (money, paid) = money_figs(c, jobs, w, set_aside, free).await?;
     figs.extend(money);
     figs.extend(people_figs(c, (jobs, trade), w).await?);
     if trade.is_none() {
@@ -562,19 +564,21 @@ fn windows(
 /// One scope per trade after the total, each row the week's and the pilot's figure.
 async fn scopes(
     c: &mut PgConnection,
-    all: &[Uuid],
+    (all, trades): (&[Uuid], &[askhava_quotes::api::TradeJobs]),
     (week, pilot): (Window, Window),
     inputs: &ScorecardInputs,
     pilot_week: u32,
 ) -> Result<Vec<Scope>, OwnerToolError> {
-    let trades = read!(jobs_by_trade(c, pilot.1));
+    let shares = read!(free_shares(c, all, (week.0, pilot.0), pilot.1));
     let named = trades
         .iter()
         .map(|t| (t.jobs.as_slice(), Some(t.trade.as_str())));
     let mut scopes = Vec::with_capacity(trades.len() + 1);
     for scope in std::iter::once((all, None)).chain(named) {
-        let w = scope_figs(c, scope, week, inputs.set_aside_basis_points).await?;
-        let p = scope_figs(c, scope, pilot, inputs.set_aside_basis_points).await?;
+        let [weekly, to_date] = shares.for_jobs(scope.0);
+        let rate = inputs.set_aside_basis_points;
+        let w = scope_figs(c, scope, week, rate, weekly).await?;
+        let p = scope_figs(c, scope, pilot, rate, to_date).await?;
         let rows = w.into_iter().zip(p).map(|(w, p)| Row {
             label: label(w.measure),
             week: cell(w, pilot_week, &inputs.lines),
@@ -624,13 +628,11 @@ pub async fn owner_scorecard_page(
     now: Timestamp,
 ) -> Result<String, OwnerToolError> {
     let (week, pilot, month, pilot_week) = windows(now, inputs.pilot_start)?;
-    let mut all: Vec<Uuid> = read!(jobs_by_trade(c, now))
-        .into_iter()
-        .flat_map(|t| t.jobs)
-        .collect();
+    let trades = read!(jobs_by_trade(c, now));
+    let mut all: Vec<Uuid> = trades.iter().flat_map(|t| t.jobs.iter().copied()).collect();
     all.sort_unstable();
     all.dedup();
-    let scopes = scopes(c, &all, (week, pilot), inputs, pilot_week).await?;
+    let scopes = scopes(c, (&all, &trades), (week, pilot), inputs, pilot_week).await?;
     let (paid_month, rung) = ladder(c, &all, (month, now), inputs, pilot_week).await?;
     let (lists_week, lists_pilot) = (counts(c, week).await?, counts(c, pilot).await?);
     let lists = LISTS.into_iter().zip(lists_week).zip(lists_pilot);

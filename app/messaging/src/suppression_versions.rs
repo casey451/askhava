@@ -41,7 +41,8 @@ pub async fn check_suppression_versions(
     vault: &Vault,
 ) -> Result<(), SuppressionVersionsError> {
     let held = sqlx::query_scalar!(
-        "SELECT DISTINCT index_version FROM messaging.suppression ORDER BY index_version"
+        "SELECT index_version AS \"index_version!\" FROM messaging.suppression \
+         UNION SELECT index_version FROM messaging.suppression_recovery ORDER BY 1"
     )
     .fetch_all(conn)
     .await

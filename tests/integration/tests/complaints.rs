@@ -404,3 +404,75 @@ proptest! {
 fn biz_029_box_is_five_days() {
     assert_eq!(REPLY_BOX, SignedDuration::from_hours(120));
 }
+
+/// BIZ-012, D-1719, L-2736: force two direct writers to contend on the parent.
+/// NO KEY UPDATE permits the FK's KEY SHARE but blocks the required FOR UPDATE.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn concurrent_complaints_lock_before_insert_and_pause_once(pool: PgPool) {
+    use std::time::Duration;
+
+    let mut gate = pool.begin().await.expect("gate");
+    let b = active_business(&mut gate).await.business;
+    assert!(!complain(&mut gate, b, "late", 0).await.1);
+    gate.commit().await.expect("first complaint");
+    let mut gate = pool.begin().await.expect("gate");
+    sqlx::query("SELECT id FROM businesses.business WHERE id = $1 FOR NO KEY UPDATE")
+        .bind(b)
+        .fetch_one(&mut *gate)
+        .await
+        .expect("hold parent");
+    let writer = || async {
+        let mut db = pool.acquire().await.expect("writer");
+        let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *db)
+            .await
+            .expect("pid");
+        let task = tokio::spawn(async move { complain(&mut db, b, "a threat", 1).await });
+        (pid, task)
+    };
+    let (left, second) = writer().await;
+    let (right, third) = writer().await;
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let waiting: bool = sqlx::query_scalar(
+                "SELECT cardinality(pg_blocking_pids($1)) > 0 AND cardinality(pg_blocking_pids($2)) > 0",
+            )
+            .bind(left)
+            .bind(right)
+            .fetch_one(&mut *gate)
+            .await
+            .expect("blocked writers");
+            if waiting {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("both writers wait on the parent");
+    let inserted: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid IN ($1, $2) AND granted \
+         AND relation = 'businesses.complaint'::regclass AND mode = 'RowExclusiveLock')",
+    )
+    .bind(left)
+    .bind(right)
+    .fetch_one(&mut *gate)
+    .await
+    .expect("child locks");
+    assert!(
+        !inserted,
+        "writers must wait before inserting either complaint"
+    );
+    gate.commit().await.expect("release");
+    let (a, paused_a) = second.await.expect("second");
+    let (c, paused_c) = third.await.expect("third");
+    assert_ne!(a, c);
+    assert_ne!(paused_a, paused_c, "only one writer pauses");
+    let mut db = pool.acquire().await.expect("verify");
+    assert_eq!(status(&mut db, b).await, "paused");
+    let rows = "SELECT count(*) FROM businesses.complaint WHERE business_id = $1";
+    assert_eq!(count(&mut db, rows, b).await, 3);
+    for complaint in [a, c] {
+        assert_eq!(alerts(&mut db, complaint, SAFETY_ALERT).await, 1);
+    }
+}

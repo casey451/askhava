@@ -95,7 +95,16 @@ impl VerifyAdapter for FakeVerify {
 
 /// The email provider: keeps each email's recipient and plain text.
 #[derive(Clone, Default)]
-struct FakeMail(Arc<Mutex<Vec<(String, String)>>>);
+struct FakeMail(
+    Arc<Mutex<Vec<(String, String)>>>,
+    Option<Arc<DeliveryPause>>,
+);
+
+#[derive(Default)]
+struct DeliveryPause {
+    started: tokio::sync::Notify,
+    resume: tokio::sync::Notify,
+}
 
 impl FakeMail {
     fn sent(&self) -> Vec<(String, String)> {
@@ -108,6 +117,10 @@ impl FakeMail {
 
 impl EmailAdapter for FakeMail {
     async fn send_email(&self, _: &IdempotencyKey, e: &Email<'_>) -> Result<String, AdapterError> {
+        if let Some(pause) = &self.1 {
+            pause.started.notify_one();
+            pause.resume.notified().await;
+        }
         let mut sent = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         sent.push((e.to.to_owned(), e.text.to_owned()));
         Ok(format!("re_fake_{}", sent.len()))
@@ -144,6 +157,10 @@ fn served(pool: &PgPool, verify: &FakeVerify, mail: &FakeMail, now: Timestamp) -
 }
 
 async fn world(pool: &PgPool) -> World {
+    world_with_mail(pool, FakeMail::default()).await
+}
+
+async fn world_with_mail(pool: &PgPool, mail: FakeMail) -> World {
     let now = Timestamp::now();
     let mut db = pool.acquire().await.expect("db");
     let mailbox = mailbox_for(&mut db, &vault(), "owner@x.example").await;
@@ -153,7 +170,7 @@ async fn world(pool: &PgPool) -> World {
         business,
         member: owner.expect("owner"),
     };
-    let (verify, mail) = (FakeVerify::default(), FakeMail::default());
+    let verify = FakeVerify::default();
     let app = served(pool, &verify, &mail, now);
     World {
         app,
@@ -498,4 +515,33 @@ async fn td_sec_40_sign_in_works_on_a_pool_of_one(pool: PgPool) {
         "a code try is admitted on a pool of one"
     );
     assert_eq!(w.verify.checks(), 1, "the try reached Verify");
+}
+
+/// L-0200: the only connection can serve another query while the provider waits.
+/// Messaging's pooled sender test checks the in-flight placeholder and final outbox row.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn sign_in_releases_the_connection_during_delivery(pool: PgPool) {
+    let pool = pool_of_one(&pool).await;
+    let pause = Arc::new(DeliveryPause::default());
+    let mail = FakeMail(Default::default(), Some(pause.clone()));
+    let w = world_with_mail(&pool, mail).await;
+    let observe = async {
+        pause.started.notified().await;
+        let mut db = pool
+            .acquire()
+            .await
+            .expect("provider released the checkout");
+        sqlx::Connection::ping(&mut *db)
+            .await
+            .expect("connection usable");
+        drop(db);
+        pause.resume.notify_one();
+    };
+    let (link, ()) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(ask(&w, "owner@x.example", 1), observe)
+    })
+    .await
+    .expect("the link request completed");
+    assert!(link.is_some());
+    assert_eq!(w.mail.sent().len(), 1);
 }

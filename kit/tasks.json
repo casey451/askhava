@@ -42712,6 +42712,60 @@
    "acceptance": "Done means every scan prints zero findings in the task report (`cargo tree` with `check_crates.py`, `check_duplicates.py --strict`, `check_rust_rules.py`, `check_code_docs.py`, the commented-out-code grep) and the stage's exit test in `docs/build-readiness.md` section 3 is recorded as passed with its evidence; `python3 scripts/check_decision_digest.py` passes with no number pending, `python3 scripts/check_doc_budgets.py` reports nothing over a failing limit, and `python3 scripts/check_doc_compaction.py --map docs/reviews/doc-maps/T142.json` passes when the task changed a line a map must cover (D-6762)."
   },
   {
+   "id": "T1024",
+   "slug": "leave-reason-integrity",
+   "title": "Verify the optional business leaving reason constraint",
+   "goal": "D-7504, L-1210, BIZ-054. Check the deployed shape of the optional answer on a disposable migrated test database. Migration 0256 requires a positive Other choice before storing words, with no change to skipped answers, existing rows or grants. If the migration and regression are already on main, verify them and hand in no changes under D-551. Never edit an applied migration, add a duplicate migration or alter historical answers. Report any mismatch.",
+   "type": "cleanup",
+   "phase": 2,
+   "stage": "6",
+   "module": "businesses",
+   "deps": [
+    "T142"
+   ],
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy"
+   ],
+   "owns": [
+    "migrations/0256_businesses_leave_reason_choice.sql"
+   ],
+   "reads": [
+    "migrations/0161_businesses_leaving.sql",
+    "app/businesses/src/leaving.rs",
+    "docs/brains/postgres-operations.md",
+    "docs/spec/businesses.md",
+    "tests/integration/tests/leave_reason_constraint.rs"
+   ],
+   "requirements": [
+    "BIZ-054"
+   ],
+   "tests": [
+    "TD-BIZ-32"
+   ],
+   "decisions": [
+    "D-491",
+    "D-551",
+    "D-7504"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 1,
+    "lines": 80,
+    "context_pct": 4
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1024-leave-reason-integrity",
+   "prompt": "kit/prompts/T1024.md",
+   "acceptance": "On fake data only, verify that a skipped answer and a choice without words succeed, only Other can have words, and blank and overlength words fail. Preserve the first answer and all historical rows. Run cargo test -p askhava-integration --test leave_reason_constraint. The regression is read-only."
+  },
+  {
    "id": "T143",
    "slug": "finished",
    "title": "Send 'Finished: ready for your review'",
@@ -42722,7 +42776,8 @@
    "module": null,
    "deps": [
     "T142",
-    "T761"
+    "T761",
+    "T1024"
    ],
    "model": null,
    "effort": null,
@@ -45585,7 +45640,7 @@
     "T889",
     "T887",
     "T888",
-    "T1024"
+    "T1025"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -71396,7 +71451,7 @@
    "id": "T1020",
    "slug": "hermes-intake-cycle",
    "title": "runner (harness): claim, branch and finish Hermes HX tasks in the cycle, switch still off (D-7427, part 2; D-7471)",
-   "goal": "Plan change D-7427, part 2, split by D-7471: T1020 wires the intake dark (`kit/runner.json` stays false; T1024 switches it on). With T1019's `runner/hermes_intake.py` and T1021's amendment (D-7435) in place, wire it into the cycle as `docs/reviews/hermes-intake-design.md` sections 3 to 5 assign, and only that. (1) Claiming (section 4): `runner/cycle.py` drops HX ids from `st.eligible`'s list and adds one back only under the section 4 policy, the entry's stage set to the open stage of the tasks in flight, claimed only through `lanes.compatible_ids` and `lanes.exclusive_ids`; FIX-MAIN keeps its priority, plan tasks their order; `plan_health_pass` exempts HX ids as it does FIX-MAIN (`cycle.py:2422`). Read the switch and interface as `getattr(cfg, \"hermes_intake\", False)` and `getattr(cfg, \"hermes_git\", None)` (`with_hermes` passes them as extra fields; `cycle.Config` gains none). (2) Branch (section 3): before `prepare_branch`, only when the entry has no `patch_commit`, push the runner-authored patch commit to `claude/task/HX####-hermes-l-####`, so `base_sha` is that commit; a `prepare_branch` result that is `{}` or has `renamed_from` (a fresh `-a<n>` branch) BLOCKS the HX task with the reason, never handed to a worker. The goal is T1019's `handoff_prompt` fed the manifest from `git.read_commit(tip).message`, the patch from `git.tree_diff(base, tip)`, and the batch row: the L-ID's line (`id`) of `docs/claude-diagnostics/hermes-issue-queue/batches/<batch>`, `<batch>` from its `triage-status.csv` row, both by `env.text_at(main, ...)`, empty when missing. `hx_entry` also carries `model` (`cycle.py:402` reads `task[\"model\"]`); attempts and worker model follow the harness rule. (3) Outcome (section 5): DONE keeps `finding` and `merged_sha`; DONE or final BLOCKED deletes the ready branch with the lease on the kept intake tip; a BLOCKED L-ID is never taken in again and its outbox note names it; `runner/status.py` gives HX tasks a short `STATUS.md` block. (4) Hand-in base: `handin_refusal` (called unchanged at `__main__.py:608`, unowned) diffs from patch_commit, so main merged in by `prepare_branch` (`github_env.py:2846`) fails the hand-in. The cycle records the prepared `base_sha` on the HX entry and `handin_refusal` diffs from it, only when it is 40 hex and `patch_commit` is its ancestor, else from `patch_commit` (fail closed). (5) Pushes (D-7458): in `runner/hermes_intake.py` add `push_task_branch` and `delete_ready` to `HermesGit` and `CliGit`; besides them only `hx_entry`'s `model` and (4) change there. `push_task_branch` builds the commit on `main` with the patch applied, tree built exactly as `main_diff` builds it (scratch index, `--binary` patch, `apply --cached`), message naming the L-ID and tip, and pushes only when `ls-remote` on the token URL shows no such branch, never forcing; `delete_ready` runs `git push --force-with-lease=refs/heads/hermes/ready/L-####:<intake tip>`. Both push to `https://github.com/<repo>.git`, never `origin` (D-4800), repo only from `GITHUB_REPOSITORY` (`[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+`), run git with `-c core.hooksPath=/dev/null`, `GIT_TERMINAL_PROMPT=0` and `_git_token_env`'s credential env (`github_env.py:711`, `:839-846`), use `github_env.py:1141`'s identity fallback, and return None or False with no git call unless `RUNNER_PUSH_TOKEN` and a valid `GITHUB_REPOSITORY` are set, or on a name not exactly `claude/task/HX\\d{4}-hermes-l-\\d{4}` or `hermes/ready/L-\\d{4}` or a lease sha not 40 hex. They return the commit or whether it was deleted, None or False on any git failure; a failed push BLOCKS the task or keeps the ready branch, one log line. (6) Validated main: the cycle skips the HX scan and the push unless the checkout's `git rev-parse HEAD` equals `env.main_head()`; `push_task_branch` takes `main=env.main_head()` and returns None otherwise. Tests in new `tests/test_runner_hermes_cycle.py`, fake data only. Real git (temporary bare origin and clone, own fixture, fake token and repository): the pushed commit's parent is main, tree equal to `main_diff`'s, message naming L-ID and tip; a bad name or lease sha, unset token or repository, or HEAD not main: no git call; an existing task branch is kept; a patch that does not apply pushes nothing; `delete_ready` removes the ready branch at the kept tip and leaves a newer one; `handin_refusal` passes a head with main merged after the recorded base and falls back to `patch_commit` on a malformed or unrelated base. Fakes (Envs, git interface, graphs): a valid tip with no plan task eligible is claimed on a compatible lane with the patch commit as `base_sha`; a plan task eligible, red `main`, `build_hold`, a stage gate, the switch off or another HX in flight: no HX claim; a QUEUED HX entry never reaches the normal claim path; `{}` or `renamed_from` blocks it; DONE records the L-ID and deletes with the lease; a BLOCKED L-ID is not taken in again. Existing tests pass unchanged. If an unowned file must change, report a plan gap. Run `python3 -m pytest tests/test_runner_hermes_cycle.py tests/test_runner_hermes_intake.py tests/test_runner_logic.py tests/test_failure_drills.py -q`, `python3 scripts/validate_tasks.py` (0 errors), `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
+   "goal": "Plan change D-7427, part 2, split by D-7471: T1020 wires the intake dark (`kit/runner.json` stays false; T1025 switches it on). Wire T1019's `runner/hermes_intake.py` (with T1021's D-7435) into the cycle as `docs/reviews/hermes-intake-design.md` sections 3 to 5 assign, and only that. (1) Claiming (section 4): `runner/cycle.py` drops HX ids from `st.eligible`'s list and adds one back only under the section 4 policy, its stage the open stage of the tasks in flight, claimed only through `lanes.compatible_ids` and `lanes.exclusive_ids`; FIX-MAIN keeps its priority, plan tasks their order; `plan_health_pass` exempts HX ids as it does FIX-MAIN (`cycle.py:2422`). Read `getattr(cfg, \"hermes_intake\", False)` and `getattr(cfg, \"hermes_git\", None)` (`cycle.Config` gains no field). (2) Branch (section 3): before `prepare_branch`, only when the entry has no `patch_commit`, push the runner-authored patch commit to `claude/task/HX####-hermes-l-####`, so `base_sha` is that commit; a `prepare_branch` result that is `{}`, has `renamed_from` (a fresh `-a<n>` branch) or whose `base_sha` does not descend from `patch_commit` (origin's branch gone: `_fresh` from main) BLOCKS the HX task with the reason, never handed to a worker. The HX entry's `goal` is T1019's `handoff_prompt` fed the manifest from `git.read_commit(tip).message`, the patch from `git.tree_diff(base, tip)`, and the batch row: the L-ID's line (`id`) of `docs/claude-diagnostics/hermes-issue-queue/batches/<batch>`, `<batch>` from its `triage-status.csv` row, both by `env.text_at(main, ...)`, empty when missing. `hx_entry` also carries `model` (`cycle.py:402` reads `task[\"model\"]`); attempts and worker model follow the harness rule. (3) Outcome (section 5): DONE keeps `finding` and `merged_sha`; DONE or final BLOCKED deletes the ready branch with the lease on the kept intake tip; a BLOCKED L-ID is never taken in again and its outbox note names it; `runner/status.py` gives HX tasks a short `STATUS.md` block. (4) Hand-in base: main merged in by `prepare_branch` (`github_env.py:2846`) must not fail the hand-in; `__main__.py:608` stays unowned and unchanged. The cycle records `prepare_branch`'s `base_sha` (never branch content) on the state entry as `hx_base`, which `after_handoff`'s task dict carries to `collect`; `handin_refusal` diffs from it only when it is 40 hex and `patch_commit` is its ancestor, else from `patch_commit` (fail closed). Safe because HX ids get no WIP continuation (`wip.py:41` `WIP_REF` matches only `T[0-9]+`) and origin's HX branch is written only by `push_task_branch` and post-hand-in pushes. (5) Pushes (D-7458): add `push_task_branch` and `delete_ready` to `HermesGit` and `CliGit`; nothing else in `runner/hermes_intake.py` changes but `hx_entry`'s `model` and (4). `push_task_branch` builds the commit on `main` with the patch applied, tree built exactly as `main_diff` builds it (scratch index, `--binary` patch, `apply --cached`), message naming the L-ID and tip, and pushes only when `ls-remote` on the token URL shows no such branch, never forcing; `delete_ready` runs `git push --force-with-lease=refs/heads/hermes/ready/L-####:<intake tip>`. Both push to `https://github.com/<repo>.git`, never `origin` (D-4800), repo only from `GITHUB_REPOSITORY` (`[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+`), run git with `-c core.hooksPath=/dev/null`, `GIT_TERMINAL_PROMPT=0` and `_git_token_env`'s credential env (`github_env.py:711`, `:839`), `:1141`'s identity fallback, and return None or False with no git call unless `RUNNER_PUSH_TOKEN` and a valid `GITHUB_REPOSITORY` are set, or on a name not exactly `claude/task/HX\\d{4}-hermes-l-\\d{4}` or `hermes/ready/L-\\d{4}` or a lease sha not 40 hex. Any git failure gives None or False: the task BLOCKED or the ready branch kept, one log line. (6) Validated main: the cycle skips the HX scan and the push unless the checkout's `git rev-parse HEAD` equals `env.main_head()`; `push_task_branch` takes `main=env.main_head()` and returns None otherwise. Tests in new `tests/test_runner_hermes_cycle.py`, fake data only. Real git (temporary bare origin, own fixture, fake token and repository): the pushed commit's parent is main, tree equal to `main_diff`'s, message naming L-ID and tip; a bad name or lease sha, unset token or repository, or HEAD not main: no git call; an existing task branch is kept; a patch that does not apply pushes nothing; `delete_ready` removes the ready branch at the kept tip and leaves a newer one; `handin_refusal` passes a head with main merged after the recorded base and falls back to `patch_commit` on a malformed or unrelated base. Fakes (Envs, git interface, graphs): a valid tip with no plan task eligible is claimed on a compatible lane with the patch commit as `base_sha`; a plan task eligible, red `main`, `build_hold`, a stage gate, the switch off or another HX in flight: no HX claim; a QUEUED HX entry never reaches the normal claim path; `{}`, `renamed_from` or a base not descending from `patch_commit` blocks it; an HX entry with a `wip` record is offered no WIP; DONE records the L-ID and deletes with the lease; a BLOCKED L-ID is not taken in again. Existing tests pass unchanged; an unowned file to change is a plan gap. Run `python3 -m pytest tests/test_runner_hermes_cycle.py tests/test_runner_hermes_intake.py tests/test_runner_logic.py tests/test_failure_drills.py -q`, `python3 scripts/validate_tasks.py` (0 errors), `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
    "deps": [
     "T1019",
     "T1021"
@@ -71418,7 +71473,7 @@
    },
    "branch": "claude/task/T1020-hermes-intake-cycle",
    "prompt": "kit/prompts/T1020.md",
-   "acceptance": "An HX task is claimed only under the design's section 4 policy on a compatible lane, starts from the pushed patch commit, is blocked rather than handed over without it (`{}` or `renamed_from`), records the L-ID on DONE and deletes the ready branch only with the lease; the hand-in check diffs from the recorded base only when it is 40 hex and descends from `patch_commit`, else from `patch_commit`; `CliGit.push_task_branch` and `CliGit.delete_ready` behave as D-7458 and D-7471 say (token URL never `origin`, token credential env with hooks off, no git call without `RUNNER_PUSH_TOKEN` and `GITHUB_REPOSITORY` or off validated main, exact names and lease sha checked first, the pushed tree equal to the validated one), each tested against a temporary git origin; in `runner/hermes_intake.py` only those methods, `hx_entry`'s `model` and the hand-in base change; `kit/runner.json` is unchanged (the switch stays false); no existing test changed. Reviewer checks that plan tasks keep their order and no HX task bypasses the review proof, Ci, Twin, Ally or verify.py.",
+   "acceptance": "An HX task is claimed only under the design's section 4 policy on a compatible lane, starts from the pushed patch commit, is blocked rather than handed over without it (`{}`, `renamed_from` or a base not descending from `patch_commit`), records the L-ID on DONE and deletes the ready branch only with the lease; the hand-in check diffs from the recorded `hx_base` only when it is 40 hex and descends from `patch_commit`, else from `patch_commit`; `CliGit.push_task_branch` and `CliGit.delete_ready` behave as D-7458 and D-7471 say (token URL never `origin`, token credential env with hooks off, no git call without `RUNNER_PUSH_TOKEN` and `GITHUB_REPOSITORY` or off validated main, exact names and lease sha checked first, the pushed tree equal to the validated one), each tested against a temporary git origin; in `runner/hermes_intake.py` only those methods, `hx_entry`'s `model` and the hand-in base change; `kit/runner.json` is unchanged (the switch stays false); no existing test changed. Reviewer checks that plan tasks keep their order and no HX task bypasses the review proof, Ci, Twin, Ally or verify.py.",
    "type": "harness",
    "phase": 0,
    "stage": "checkpoint",
@@ -71493,10 +71548,10 @@
    ]
   },
   {
-   "id": "T1024",
+   "id": "T1025",
    "slug": "hermes-intake-switch-on",
    "title": "runner (harness): switch the Hermes intake on; the switch test asserts the on state (D-7427; D-7471)",
-   "goal": "Plan change D-7471: the switch-on split from T1020 (D-7427 already approves it; no new owner okay). After T1020 wires the Hermes intake dark: (1) `kit/runner.json` `hermes_intake` becomes `true`, its note saying T1024 set it (D-7471); the file is locked, so rewrite `kit/plan.lock` with `python3 scripts/check_plan_lock.py --write` and add a `docs/decisions.md` entry. (2) Logged spec change (CLAUDE.md rule 6; D-7471 is its log): `test_runner_json_switch_is_false_and_wired_into_config` (`tests/test_runner_hermes_intake.py:173-183`) is renamed `test_runner_json_switch_is_true_and_wired_into_config` and asserts the on state for the real file: `hermes_switch(ROOT / \"kit\" / \"runner.json\") is True`, and `with_hermes` on it gives `cfg.hermes_intake is True and isinstance(cfg.hermes_git, hi.CliGit)` (was `is False` and `cfg.hermes_git is None`); its string-`\"true\"`, missing-file and settings-file cases stay; nothing else in that file changes. (3) Second layer: `claim_config`'s off dict in `tests/test_runner_stage_robustness.py` (about line 217) also sets `\"hermes_git\": None`, so its claims never reach real git whatever the switch says. (4) `tests/conftest.py`: every test starts without `RUNNER_PUSH_TOKEN` and `GITHUB_REPOSITORY` (an autouse fixture; `_no_live_runner_tokens` already deletes the token, so add `GITHUB_REPOSITORY` there or in a fixture of its own, with a docstring naming D-7471); tests of a temporary origin set fakes explicitly. A test elsewhere that relied on an inherited `GITHUB_REPOSITORY` is a plan gap to report, never edited. Only these four files change (plus `kit/plan.lock` and shared docs). Run `python3 -m pytest tests -q -x -p no:cacheprovider` (whole suite green), `python3 scripts/check_plan_lock.py`, `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
+   "goal": "Plan change D-7471: the switch-on split from T1020 (D-7427 already approves it; no new owner okay). After T1020 wires the Hermes intake dark: (1) `kit/runner.json` `hermes_intake` becomes `true`, its note saying T1025 set it (D-7471); the file is locked, so rewrite `kit/plan.lock` with `python3 scripts/check_plan_lock.py --write` and add a `docs/decisions.md` entry. (2) Logged spec change (CLAUDE.md rule 6; D-7471 is its log): `test_runner_json_switch_is_false_and_wired_into_config` (`tests/test_runner_hermes_intake.py:173-183`) is renamed `test_runner_json_switch_is_true_and_wired_into_config` and asserts the on state for the real file: `hermes_switch(ROOT / \"kit\" / \"runner.json\") is True`, and `with_hermes` on it gives `cfg.hermes_intake is True and isinstance(cfg.hermes_git, hi.CliGit)` (was `is False` and `cfg.hermes_git is None`); its string-`\"true\"`, missing-file and settings-file cases stay; nothing else in that file changes. (3) Second layer: `claim_config`'s off dict in `tests/test_runner_stage_robustness.py` (about line 217) also sets `\"hermes_git\": None`, so its claims never reach real git whatever the switch says. (4) `tests/conftest.py`: every test starts without `RUNNER_PUSH_TOKEN` and `GITHUB_REPOSITORY` (an autouse fixture; `_no_live_runner_tokens` already deletes the token, so add `GITHUB_REPOSITORY` there or in a fixture of its own, with a docstring naming D-7471); tests of a temporary origin set fakes explicitly. A test elsewhere that relied on an inherited `GITHUB_REPOSITORY` is a plan gap to report, never edited. Only these four files change (plus `kit/plan.lock` and shared docs). Run `python3 -m pytest tests -q -x -p no:cacheprovider` (whole suite green), `python3 scripts/check_plan_lock.py`, `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
    "deps": [
     "T1020",
     "T1021",
@@ -71516,8 +71571,8 @@
     "lines": 120,
     "context_pct": 14
    },
-   "branch": "claude/task/T1024-hermes-intake-switch-on",
-   "prompt": "kit/prompts/T1024.md",
+   "branch": "claude/task/T1025-hermes-intake-switch-on",
+   "prompt": "kit/prompts/T1025.md",
    "acceptance": "`kit/runner.json` `hermes_intake` is `true` with `kit/plan.lock` rewritten and a decision entry; the switch test is renamed and asserts the on state (D-7471's logged spec change) with its other cases unchanged; `claim_config` sets `hermes_git` to None; every test starts without `RUNNER_PUSH_TOKEN` and `GITHUB_REPOSITORY`; the whole `tests/` suite passes and no other test changed. Reviewer checks that only the switch test's on-state assertions changed and that no test can reach real git or a live token.",
    "type": "harness",
    "phase": 0,

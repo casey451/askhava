@@ -499,3 +499,38 @@ vault_messages! {
     td_int_66_vault_o: "o" in "estoy en 5o grado" keeps "5o" => U13;
     td_int_66_vault_senior: "senior" in "I'm a senior in high school" keeps "high" => NO;
 }
+
+// L-1611: immediate errands, including named school forms, and independent age statements.
+school_vectors! {
+    td_int_66_in_elementary_pickup: "I'm in elementary school pickup line, call me" => NO;
+    td_int_66_in_elementary_pick_hyphen_up: "I'm in elementary school pick-up line, call me" => NO;
+    td_int_66_in_elementary_pick_up: "I'm in elementary school pick up line, call me" => NO;
+    td_int_66_in_high_dropoff: "I'm in high school dropoff" => NO;
+    td_int_66_in_high_drop_hyphen_off: "I'm in high school drop-off" => NO;
+    td_int_66_in_high_drop_off: "I'm in high school drop off" => NO;
+    td_int_66_named_elementary_pick_up: "I go to Testville Elementary pick up" => NO;
+    td_int_66_named_elementary_school_drop_off: "I go to Testville Elementary School drop off" => NO;
+    td_int_66_school_before_pick_up: "I'm in elementary school. Pick up the phone" => U13;
+    td_int_66_school_before_dropoff: "I'm in middle school, dropoff is later" => U18;
+    td_int_66_school_before_incomplete_pair: "I'm in middle school pick. Up next is math" => U18;
+    td_int_66_school_before_unrelated_drop: "I'm in high school drop in classes" => U18;
+    td_int_66_declared_school_after_pick_up: "I'm in high school pick up line. I'm in elementary school" => U13;
+}
+
+vault_messages! {
+    td_int_66_vault_pick_up: "Up" in "I'm in elementary school pick up line" keeps "up" => NO;
+    td_int_66_vault_drop_off: "Off" in "I'm in high school drop off" keeps "off" => NO;
+}
+
+// L-1615: the attendance lead reaches the same immediate errand check as L-1611.
+school_vectors! {
+    td_int_66_attendance_pick_up: "I go to high school pick up at 3" => NO;
+    td_int_66_attendance_pickup: "I go to high school pickup at 3" => NO;
+    td_int_66_attendance_pick_hyphen_up: "I go to high school pick-up at 3" => NO;
+    td_int_66_attendance_drop_off: "I go to elementary school drop off at 8" => NO;
+    td_int_66_attendance_dropoff: "I go to elementary school dropoff at 8" => NO;
+    td_int_66_attendance_drop_hyphen_off: "I go to elementary school drop-off at 8" => NO;
+    td_int_66_attendance_plain: "I go to high school" => U18;
+    td_int_66_attendance_before_instruction: "I go to elementary school. Pick up the phone" => U13;
+    td_int_66_attendance_after_errand: "I go to high school pick up at 3. I'm 12" => U13;
+}

@@ -303,3 +303,45 @@ async fn td_sec_17_a_member_removal_waits_for_their_checked_backup_change(pool: 
     assert!(queued, "the removal waits for the checked change");
     assert_eq!(changed, Ok(true), "the verified backup is removed");
 }
+
+/// BIZ-043, L-2706: an owner's request must wait for the target's own
+/// uncommitted request, replace it, and leave only the second code pending.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn overlapping_backup_requests_leave_only_the_last_pending(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let [owner, billing, _] = team(&mut db).await;
+    let mut first = pool.begin().await.expect("hold first request");
+    let target = billing.member;
+    request_backup(
+        &mut first,
+        &secret(),
+        billing,
+        (target, BILLING_BACKUP),
+        at(1),
+    )
+    .await
+    .expect("member request");
+    let p = pool.clone();
+    let next = tokio::spawn(async move {
+        let mut conn = p.acquire().await.expect("second connection");
+        request_backup(&mut conn, &secret(), owner, (target, OWNER_BACKUP), at(2)).await
+    });
+    let queued = lock_waiters(&pool, 1).await;
+    first.commit().await.expect("release first request");
+    let code = next.await.expect("owner task").expect("owner request");
+    assert!(queued, "owner waited for the member");
+    let pending: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT mailbox_id FROM businesses.backup_address WHERE member_id = $1 \
+         AND removed_at IS NULL AND verified_at IS NULL",
+    )
+    .bind(target)
+    .fetch_all(&mut *db)
+    .await
+    .expect("pending");
+    assert_eq!(pending, [OWNER_BACKUP]);
+    let person = (owner.business, target);
+    let confirmed = confirm_backup(&mut db, &secret(), person, &code, at(3)).await;
+    assert_eq!(confirmed, Ok(true));
+    let picks = to(&mut db, owner.business, NoticePurpose::PicksAndRelease).await;
+    assert_eq!(picks, [OWNER_BOX, BILLING_BOX, OWNER_BACKUP]);
+}

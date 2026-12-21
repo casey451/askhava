@@ -483,3 +483,49 @@ async fn td_call_16_a_forged_signature_gets_403_and_writes_nothing(db: PgPool) {
     assert!(before.0.is_empty());
     assert_eq!(queued(&db).await.1, 0);
 }
+
+/// L-2366, CALL-008: a missing length must not consume the call SID before
+/// a corrected callback arrives. Unanswered calls may omit the duration.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_completed_call_waits_for_a_reported_length(db: PgPool) {
+    let line = setup(&db).await;
+    dial(&hooks(&db, at()), 5).await;
+    let v = hooks(&db, later());
+    let (parent, leg) = (sid(5), sid(105));
+    let mut fields = vec![
+        ("CallSid", leg.as_str()),
+        ("ParentCallSid", parent.as_str()),
+        ("CallStatus", "completed"),
+        ("AnsweredBy", "human"),
+        ("From", NUMBER),
+        ("To", HER),
+        ("Direction", "outbound-dial"),
+    ];
+    assert_eq!(
+        post(&v, STATUS_PATH, &fields, TOKEN).await.0,
+        StatusCode::OK
+    );
+    assert!(written(&db, line, 5).await.0.is_empty());
+    fields.push(("CallDuration", "0"));
+    assert_eq!(
+        post(&v, STATUS_PATH, &fields, TOKEN).await.0,
+        StatusCode::OK
+    );
+    let (log, _) = written(&db, line, 5).await;
+    assert_eq!(log.len(), 1);
+    assert_eq!(log[0].length, SignedDuration::ZERO);
+    assert_eq!(log[0].answered, AnsweredBy::Person);
+    assert_eq!(queued(&db).await.1, 1);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn an_unanswered_call_can_omit_the_length(db: PgPool) {
+    let line = setup(&db).await;
+    dial(&hooks(&db, at()), 6).await;
+    let v = hooks(&db, later());
+    assert_eq!(callback(&v, 6, "no-answer", TOKEN).await, StatusCode::OK);
+    let (log, _) = written(&db, line, 6).await;
+    assert_eq!(log.len(), 1);
+    assert_eq!(log[0].length, SignedDuration::ZERO);
+    assert_eq!(log[0].answered, AnsweredBy::Nobody);
+}

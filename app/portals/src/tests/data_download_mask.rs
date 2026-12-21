@@ -179,3 +179,28 @@ fn every_disguise_of_a_contact_is_masked() {
         }
     }
 }
+
+/// PRIV-031, D-3592, L-0262: no free-text exception for currency-like numbers.
+#[test]
+fn structured_range_survives_without_releasing_contact_digits() {
+    let contact = Uuid::from_u128(7);
+    let her = OnFile::new(contact, "+19285550100");
+    let at = jiff::Timestamp::UNIX_EPOCH;
+    let raw = "$1500 - 2000, call 928-555-0142";
+    let quote = HeldItem {
+        contact,
+        at,
+        section: Section::Quotes,
+        words: HeldItem::quote_words(raw.to_owned(), Some((150_000, 200_050))),
+    };
+    let message = HeldItem {
+        contact,
+        at,
+        section: Section::Messages,
+        words: "Call $555-0142, 2026-12-09".to_owned(),
+    };
+    let file = download_file(&her, &[quote, message]);
+    assert!(file.contains("Price range: $1,500.00 to $2,000.50."));
+    assert!(!file.contains("0142") && !file.contains("2026-12-09"));
+    assert_eq!(mask_contact_details("$1500-2000"), "$[removed]");
+}

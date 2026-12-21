@@ -245,23 +245,23 @@ pub(crate) async fn job_types(
         .collect())
 }
 
-/// The active businesses ticking after-hours that serve `town` and ticked a job type in
-/// `category` (BIZ-007, INT-033, D-491).
+/// INT-033, BIZ-007: use the same live eligibility decision as intake for callers
+/// requesting the current count with the default emergency test lifetime.
 pub(crate) async fn night_count(
     db: &mut PgConnection,
     category: &str,
     town: &str,
-) -> Result<i64, BusinessesError> {
-    let q = sqlx::query_scalar!(
-        "SELECT count(*) AS \"n!\" FROM businesses.business b \
-         WHERE b.status = 'active' AND b.after_hours \
-         AND EXISTS (SELECT 1 FROM businesses.town t WHERE t.business_id = b.id AND t.town = $2) \
-         AND EXISTS (SELECT 1 FROM businesses.job_type_choice c \
-                     WHERE c.business_id = b.id AND c.category = $1)",
-        category,
-        town
-    );
-    self::db(q.fetch_one(db).await)
+) -> Result<u32, BusinessesError> {
+    use crate::emergency_switch;
+
+    // A stored tick can outlive its last Yes or remain set during suspension.
+    emergency_switch::night_count(
+        db,
+        (category, town),
+        (Timestamp::now(), emergency_switch::EMERGENCY_YES_LIFE),
+    )
+    .await
+    .map_err(|_| BusinessesError::Database)
 }
 
 /// One sign-up's identity progress as stored in `businesses.signup` (BIZ-002, BIZ-016).

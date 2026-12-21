@@ -305,6 +305,43 @@ pub(crate) async fn insert_call_start(
     Ok(row.is_some())
 }
 
+/// TXT-027: only a pending assignment should cause another attempt.
+pub(crate) enum NotificationLine {
+    Pending,
+    Inactive,
+    Open(String),
+}
+
+/// CALL-009, D-4349: the first assignment from this release, even if a later
+/// connection has the same participants. Lock it against closure through enqueue.
+/// Without a release reader only the first assignment can be attributed safely.
+pub(crate) async fn notification_line(
+    tx: &mut PgConnection,
+    (job, business, homeowner): (Uuid, Uuid, Uuid),
+    released: Option<Timestamp>,
+    now: Timestamp,
+) -> Result<NotificationLine, CallsError> {
+    let row = db(sqlx::query!(
+        "SELECT pool_number, assigned_at, closed_at FROM calls.number_pool
+         WHERE job_id = $1 AND business_id = $2 AND homeowner_id = $3
+           AND ($4::timestamptz IS NULL OR assigned_at >= $4)
+         ORDER BY seq LIMIT 1 FOR SHARE",
+        job,
+        business,
+        homeowner,
+        released.map(|at| at.to_sqlx()) as _
+    )
+    .fetch_optional(tx)
+    .await)?;
+    let Some(row) = row else {
+        return Ok(NotificationLine::Pending);
+    };
+    if row.closed_at.is_some() || crate::lifecycle::expired(row.assigned_at.to_jiff(), now) {
+        return Ok(NotificationLine::Inactive);
+    }
+    Ok(NotificationLine::Open(row.pool_number))
+}
+
 /// How many times [`lock_parent`] tries the parent lock, [`PARENT_LOCK_PAUSE`] apart (D-6377).
 const PARENT_LOCK_TRIES: u8 = 8;
 

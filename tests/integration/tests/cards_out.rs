@@ -865,3 +865,75 @@ async fn lock_waiters(pool: &PgPool, n: i64) -> bool {
     }
     false
 }
+
+/// L-1622, CARD-023: an early first attempt rolls back every effect. The
+/// successful retry starts the window, and a later recipient keeps that stamp.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn dispatch_requires_a_sent_card_and_preserves_the_first_stamp(pool: PgPool) {
+    let mut db = setup(&pool).await;
+    business(&mut db, 1, Shape::default()).await;
+    let r = request(&mut db, "+19285550194", later(DAY, -5)).await;
+    let card = store(&mut db, r, r.job, false).await;
+    show(&mut db, r, &card, ts(DAY)).await;
+    send_word(&mut db, r, later(DAY, 1)).await;
+    let digest = card_digest(card.text());
+    let ids = (r.conversation, r.job, digest.as_str());
+    let before = current(&mut db, r.job).await.expect("job");
+    let early = send_approved(&mut db, &keys(), ids, later(DAY, -1)).await;
+    assert_eq!(early, Err(IntakeError::NoStoredCard));
+    assert_eq!(current(&mut db, r.job).await.expect("job"), before);
+    assert!(sent_card(&mut db, r.job).await.expect("read").is_none());
+    assert_eq!(counts(&mut db, r.job).await, (0, 0));
+    assert!(cards_out_texts(&mut db, r.her).await.is_empty());
+
+    let first = later(DAY, 2);
+    let sent = send_approved(&mut db, &keys(), ids, first).await;
+    assert!(matches!(sent, Ok(CardsSent::Sent { .. })));
+    assert_eq!(counts(&mut db, r.job).await, (1, 1));
+    let late = business(&mut db, 2, Shape::default()).await;
+    let replay = send_approved(&mut db, &keys(), ids, later(DAY, 3)).await;
+    let Ok(CardsSent::Sent { recipients, .. }) = replay else {
+        panic!("replay");
+    };
+    assert_eq!(recipients.len(), 1);
+    assert_eq!(recipients[0].business, late);
+    assert_eq!(counts(&mut db, r.job).await, (2, 2));
+    let stamp: jiff_sqlx::Timestamp = sqlx::query_scalar(
+        "SELECT sent_at FROM quotes.shown_card WHERE job_id = $1 AND sent_at IS NOT NULL",
+    )
+    .bind(r.job)
+    .fetch_one(&mut db)
+    .await
+    .expect("first stamp");
+    assert_eq!(stamp.to_jiff(), first);
+}
+
+/// CARD-007, L-1622: a stamp on a different version cannot authorize a stale event.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_different_sent_card_is_not_a_replay(pool: PgPool) {
+    let mut db = setup(&pool).await;
+    business(&mut db, 1, Shape::default()).await;
+    let r = request(&mut db, "+19285550195", ts(DAY)).await;
+    let card = store(&mut db, r, r.job, false).await;
+    show(&mut db, r, &card, ts(DAY)).await;
+    send_word(&mut db, r, later(DAY, 1)).await;
+    let other = build_card(&parts("Whole house cleaning every week, four bedrooms"), 5);
+    let facts = CardFacts {
+        category: CLEANING.to_owned(),
+        candidates: vec![REGULAR.to_owned()],
+        emergency: false,
+    };
+    let digest = card_digest(other.text());
+    let ids = (r.conversation, r.job);
+    keep_card(&mut db, ids, &digest, &other, &facts, ts(DAY))
+        .await
+        .expect("other card");
+    let marked = askhava_quotes::api::mark_card_sent(&mut db, r.job, &digest, later(DAY, 2));
+    assert_eq!(marked.await, Ok(true));
+    let approved = card_digest(card.text());
+    let stale = (r.conversation, r.job, approved.as_str());
+    let result = send_approved(&mut db, &keys(), stale, later(DAY, 3)).await;
+    assert_eq!(result, Ok(CardsSent::Refused));
+    assert_eq!(counts(&mut db, r.job).await, (0, 0));
+    assert!(cards_out_texts(&mut db, r.her).await.is_empty());
+}

@@ -318,7 +318,7 @@ fn request((method, path): (&Method, &str), jar: &CookieJar, body: &str) -> Requ
 /// The status and body of `p`'s press with `body` after the CSRF token.
 async fn press(app: &Router, p: &Picked, body: &str) -> (u16, String) {
     let path = format!("/b/picks/{}/confirm", p.pick);
-    let request = request((&Method::POST, &path), &p.jar, body);
+    let request = request((&Method::POST, &path), &p.jar, &with_terms(body.to_owned()));
     let response = app.clone().oneshot(request).await.expect("answer");
     let status = response.status().as_u16();
     let bytes = to_bytes(response.into_body(), 1 << 22).await.expect("body");
@@ -1014,3 +1014,7 @@ fn clean_logs(logs: &log_capture::Capture) {
         );
     }
 }
+
+#[path = "../../../app/server/tests/support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;

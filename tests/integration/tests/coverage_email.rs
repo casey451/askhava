@@ -420,3 +420,83 @@ async fn td_ops_18_two_uncovered_trades_of_one_request_get_one_email_each(pool: 
             .expect("rows");
     assert_eq!(rows, 2);
 }
+
+/// L-2748: the provider cannot reply until a query uses the only worker connection.
+struct CoverageProbe {
+    pool: PgPool,
+    keys: Mutex<Vec<String>>,
+    accepted: FakeMail,
+}
+
+impl EmailAdapter for CoverageProbe {
+    async fn send_email(
+        &self,
+        key: &IdempotencyKey,
+        email: &Email<'_>,
+    ) -> Result<String, AdapterError> {
+        let claims: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM messaging.email_outbox WHERE status = 'sending'",
+        )
+        .fetch_one(&self.pool)
+        .await
+        .expect("worker slot available during provider call");
+        assert_eq!(claims, 1);
+        {
+            let mut keys = self.keys.lock().expect("keys");
+            keys.push(key.as_str().to_owned());
+            if keys.len() == 1 {
+                return Err(AdapterError::Vendor {
+                    status: 429,
+                    code: None,
+                });
+            }
+        }
+        self.accepted.send_email(key, email).await
+    }
+
+    async fn remove_suppression(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> {
+        Ok(())
+    }
+}
+
+/// TD-OPS-18, OPS-041: keep the provider hold, then send once with the same key.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn coverage_releases_the_only_connection_during_delivery(pool: PgPool) {
+    use askhava_core::api::{ManualClock, Ran};
+
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("single slot");
+    let clock = Arc::new(ManualClock::new(at()));
+    let mail = Arc::new(CoverageMailer {
+        secret: secret(),
+        postal: mailer().postal.clone(),
+        provider: CoverageProbe {
+            pool: one.clone(),
+            keys: Mutex::default(),
+            accepted: FakeMail::default(),
+        },
+        owner_inbox: SecretString::from(OWNER_INBOX.to_owned()),
+        limit: DailyLimit::new(1000, 80).expect("limit"),
+        clock: clock.clone(),
+    });
+    let task = claimed(json!({
+        "conversation": Uuid::new_v4(), "label": "Boat lift", "town": TOWN,
+        "number": 10, "month_count": 1
+    }));
+    let run = || run_coverage_notice(one.clone(), Some(Arc::clone(&mail)), task.clone());
+    let until = at() + jiff::SignedDuration::from_mins(1);
+    assert_eq!(run().await, Ok(Ran::WaitUntil(until)));
+    assert_eq!(run().await, Ok(Ran::WaitUntil(until)));
+    assert_eq!(mail.provider.keys.lock().expect("keys").len(), 1);
+    clock.set(until);
+    assert_eq!(run().await, Ok(Ran::Done));
+    assert_eq!(run().await, Ok(Ran::Done));
+    let keys = mail.provider.keys.lock().expect("keys");
+    assert_eq!(keys.len(), 2);
+    assert_eq!(keys[0], keys[1]);
+    assert_eq!(mail.provider.accepted.sent.lock().expect("sent").len(), 1);
+}

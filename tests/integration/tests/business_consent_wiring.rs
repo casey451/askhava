@@ -833,3 +833,109 @@ fn no_task_handler_turns_a_held_email_into_a_failure() {
         "a held email treated as a failure: {wrong:#?}"
     );
 }
+
+/// L-2689: delivery cannot finish until another query gets the worker's only slot.
+struct ProbeMail {
+    pool: PgPool,
+    inner: FakeMail,
+    keys: Mutex<Vec<String>>,
+}
+
+impl EmailAdapter for ProbeMail {
+    async fn send_email(
+        &self,
+        key: &IdempotencyKey,
+        email: &Email<'_>,
+    ) -> Result<String, AdapterError> {
+        let mut db = self.pool.acquire().await.expect("free during delivery");
+        let sending = "SELECT count(*) FROM messaging.email_outbox WHERE status = 'sending'";
+        assert_eq!(count(&mut db, sending).await, 1, "committed claim");
+        drop(db);
+        self.keys
+            .lock()
+            .expect("keys")
+            .push(key.as_str().to_owned());
+        self.inner.send_email(key, email).await
+    }
+
+    async fn remove_suppression(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> {
+        Ok(())
+    }
+}
+
+type ProbeMailer = Arc<AccountMailer<ProbeMail, FakeDirectory>>;
+
+/// OPS-038: both handlers must preserve the same one-minute hold.
+async fn both_notices(
+    pool: &PgPool,
+    mailer: &ProbeMailer,
+    business: Uuid,
+    expected: askhava_core::api::Ran,
+) {
+    let welcome = claimed(WELCOME_KIND, json!({"business": business}));
+    let stopped = claimed(
+        PHONE_STOPPED_KIND,
+        json!({"business": business, "inbox": Uuid::from_u128(0x1b2)}),
+    );
+    let sender = Some(mailer.clone());
+    assert_eq!(
+        run_welcome(pool.clone(), sender.clone(), welcome)
+            .await
+            .expect("welcome"),
+        expected
+    );
+    assert_eq!(
+        run_phone_stopped(pool.clone(), sender, stopped)
+            .await
+            .expect("stopped"),
+        expected
+    );
+}
+
+/// L-2689, CON-020, BIZ-017: retry after a hold with the same keys. No provider
+/// calls during the hold or after a successful send, and no early job cards.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn account_notices_release_the_only_connection_while_sending(pool: PgPool) {
+    use askhava_core::api::Ran;
+    let mut db = pool.acquire().await.expect("fixture");
+    let b = signed_up_with_code(&pool, &mut db).await;
+    record_match(&mut db, b, Some(true), None, at(1))
+        .await
+        .expect("match");
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("single slot");
+    let clock = Arc::new(ManualClock::new(at(2)));
+    let m = Arc::new(AccountMailer {
+        secret: SecretString::from("fake-id-secret-for-tests-only-0123456789"),
+        postal: (
+            "PO Box 100, Faketown, AZ 00000".to_owned(),
+            MailboxKind::PoBox,
+        ),
+        limit: DailyLimit::new(1000, 80).expect("limit"),
+        directory: FakeDirectory { digits: "0142" },
+        provider: ProbeMail {
+            pool: one.clone(),
+            inner: FakeMail::default(),
+            keys: Mutex::default(),
+        },
+        clock: clock.clone(),
+    });
+    *m.provider.inner.limited.lock().expect("limited") = true;
+    both_notices(&one, &m, b, Ran::WaitUntil(at(3))).await;
+    *m.provider.inner.limited.lock().expect("limited") = false;
+    both_notices(&one, &m, b, Ran::WaitUntil(at(3))).await;
+    assert!(!may_get_cards(&mut db, b).await.expect("gate"));
+    clock.set(at(3));
+    both_notices(&one, &m, b, Ran::Done).await;
+    both_notices(&one, &m, b, Ran::Done).await;
+    assert!(may_get_cards(&mut db, b).await.expect("gate"));
+    let keys = m.provider.keys.lock().expect("keys");
+    assert_eq!(keys.len(), 4);
+    assert_ne!(keys[0], keys[1]);
+    assert_eq!(keys[..2], keys[2..]);
+    assert_eq!(m.provider.inner.sent.lock().expect("sent").len(), 2);
+}

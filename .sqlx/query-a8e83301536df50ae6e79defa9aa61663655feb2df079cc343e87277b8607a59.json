@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM payments.expense\n         WHERE owner_id = $1 AND submission_id = $2 AND spent_on = $3\n           AND vendor = $4 AND amount_cents = $5 AND category = $6 AND note = $7",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "payments.expense",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Date",
+        "Text",
+        "Int8",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a8e83301536df50ae6e79defa9aa61663655feb2df079cc343e87277b8607a59"
+}

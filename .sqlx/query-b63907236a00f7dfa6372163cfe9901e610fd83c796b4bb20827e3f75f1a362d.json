@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH due AS (SELECT id FROM payments.reconcile_open\n                       WHERE settled_at IS NULL AND alerted_at IS NULL AND first_seen <= $2\n                       ORDER BY first_seen, id LIMIT $3 FOR UPDATE)\n         UPDATE payments.reconcile_open r SET alerted_at = $1\n           FROM due WHERE r.id = due.id RETURNING r.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payments.reconcile_open",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b63907236a00f7dfa6372163cfe9901e610fd83c796b4bb20827e3f75f1a362d"
+}

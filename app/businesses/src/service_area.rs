@@ -117,6 +117,53 @@ pub async fn save_service_area(
     )
     .execute(&mut *tx)
     .await)?;
+    audit_area(&mut tx, business, actor).await?;
+    db(tx.commit().await)
+}
+
+/// BIZ-016, BIZ-058: take only the first sign-up area. Recheck the step under the business
+/// lock. Only a committed insert returns true and allows the first email code to be sent.
+///
+/// # Errors
+/// `MovedOn` outside the area step, `UnknownBusiness`, `Database` or `Audit`.
+pub async fn save_signup_area(
+    conn: &mut PgConnection,
+    business: Uuid,
+    area: &ServiceArea,
+    now: Timestamp,
+) -> Result<bool, BusinessesError> {
+    let mut tx = db(conn.begin().await)?;
+    models::lock_business(&mut tx, business).await?;
+    let account = models::read(&mut tx, business).await?;
+    let progress = crate::signup_view::signup_progress(&mut tx, business).await?;
+    if !account.status.takes_identity_code() || !progress.code_done() || progress.email_verified() {
+        return Err(BusinessesError::MovedOn);
+    }
+    let inserted = db(sqlx::query!(
+        "INSERT INTO businesses.service_area (business_id, base_zip, radius_miles, changed_at)
+         VALUES ($1, $2, $3, $4) ON CONFLICT (business_id) DO NOTHING",
+        business,
+        area.base_zip,
+        i16::from(area.radius_miles),
+        now.to_sqlx() as _
+    )
+    .execute(&mut *tx)
+    .await)?
+    .rows_affected()
+        == 1;
+    if inserted {
+        audit_area(&mut tx, business, Actor::Business(business)).await?;
+    }
+    db(tx.commit().await)?;
+    Ok(inserted)
+}
+
+/// PRIV-028: both area writers name the same fields without recording their values.
+async fn audit_area(
+    conn: &mut PgConnection,
+    business: Uuid,
+    actor: Actor,
+) -> Result<(), BusinessesError> {
     for field in ["base_zip", "service_radius"] {
         let entry = AuditEntry {
             actor,
@@ -125,11 +172,11 @@ pub async fn save_service_area(
             subject_id: business,
             change: Change::Field(field),
         };
-        audit(&mut tx, &entry)
+        audit(conn, &entry)
             .await
             .map_err(|_| BusinessesError::Audit)?;
     }
-    db(tx.commit().await)
+    Ok(())
 }
 
 /// BIZ-058: `business`'s base ZIP and radius with the base's centroid, or none before sign-up

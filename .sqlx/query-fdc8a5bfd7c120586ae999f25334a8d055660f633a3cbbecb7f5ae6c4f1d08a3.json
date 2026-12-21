@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE privacy.business_mailbox SET touched_at = GREATEST(touched_at, $2::timestamptz)\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fdc8a5bfd7c120586ae999f25334a8d055660f633a3cbbecb7f5ae6c4f1d08a3"
+}

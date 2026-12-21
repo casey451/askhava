@@ -450,3 +450,51 @@ fn td_int_61_long_correction_chain_direct() {
 fn td_int_61_long_correction_chain_scrubbed() {
     check_chain(scrubbed(&long_chain(), None));
 }
+
+/// L-1595: only explicit all-minor intervals stop. A lower bound alone never authorizes deletion.
+#[test]
+fn spaced_age_intervals_use_the_upper_endpoint() {
+    check(
+        &[
+            ("I'm 14 – 15 years old", U18),
+            ("I'm 12 / 13 years old", U18),
+            ("I'm almost 12 / 13 years old", U18),
+            ("Tengo 11 - 12 años", U13),
+            ("Tengo 13 / 17 años de edad", U18),
+            ("I'm 17 - 18 years old", NO),
+            ("I'm 10 - 12", NO),
+            ("I'm 10 - 12 minutes away", NO),
+            ("I'm 12- 15 minutes away. I'm home alone", U13),
+            ("I'm 12- 15 minutes away?!", NO),
+            ("Tengo 10 - 12 años de experiencia", NO),
+            ("I'm 12 - 3 kids home alone", U13),
+        ],
+        None,
+    );
+}
+
+/// L-1595: spacing may not change an age stop into a deletion.
+#[test]
+fn interval_spacing_preserves_the_tier() {
+    for mark in ["-", "–", "—", "/", "~"] {
+        for sep in [
+            mark.to_owned(),
+            format!(" {mark}"),
+            format!("{mark} "),
+            format!(" {mark} "),
+        ] {
+            check(
+                &[
+                    (&format!("I'm 12{sep}13 years old"), U18),
+                    (&format!("I'm 12{sep}13yo"), U18),
+                    (&format!("I'm 14{sep}15 years old"), U18),
+                    (&format!("Tengo 11{sep}12 años"), U13),
+                    (&format!("I'm 12{sep}18yo"), NO),
+                    (&format!("I'm 12{sep}15 minutes away"), NO),
+                    (&format!("I'm 12{sep}15"), NO),
+                ],
+                None,
+            );
+        }
+    }
+}

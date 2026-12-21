@@ -55,3 +55,25 @@ pub async fn audit_subjects(
         })
         .collect())
 }
+
+/// JOB-006: the subset of these record IDs with an audit mark for this action
+/// and subject kind. Multiple matching marks still return the ID only once.
+///
+/// # Errors
+/// [`OpsError::Database`] if the read fails.
+pub async fn audited_ids(
+    db: &mut PgConnection,
+    action: &str,
+    (kind, ids): (&str, &[Uuid]),
+) -> Result<Vec<Uuid>, OpsError> {
+    sqlx::query_scalar!(
+        "SELECT DISTINCT subject_id FROM ops.audit_log
+         WHERE subject_kind = $1 AND action = $2 AND subject_id = ANY($3)",
+        kind,
+        action,
+        ids
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| OpsError::Database)
+}

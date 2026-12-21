@@ -14,7 +14,9 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use askhava_adapters::api::{
+    AdapterError, Charge, EvidenceState, IdempotencyKey, PaymentIntent, PaymentsAdapter,
+};
 use askhava_payments::api::{
     DISPUTE_ACTION, DisputeOpened, DisputeStripe, FRAUD_WARNING_ALERT, MoneyEventError,
     REFUND_BLOCKED_ALERT, REFUND_FAILED_ALERT, RETRY_KIND, RefundOutcome, RefundReason,
@@ -94,6 +96,10 @@ impl PaymentsAdapter for FakeStripe {
 }
 
 impl DisputeStripe for FakeStripe {
+    async fn read_evidence_state(&self, _: &str, _: &str) -> Result<EvidenceState, AdapterError> {
+        Ok(EvidenceState::Open)
+    }
+
     async fn submit_evidence(
         &self,
         _: &IdempotencyKey,

@@ -324,3 +324,78 @@ async fn td_int_51_start_with_a_shown_card_shows_it_again(pool: PgPool) {
     );
     assert_eq!(rows(&pool, Some(start)).await, 0, "START is no answer");
 }
+
+/// L-1852: release the closing transaction only after START has read the old request
+/// and blocked on the homeowner. A concurrent replacement must never hear "START".
+async fn release_close(mut tx: sqlx::Transaction<'_, sqlx::Postgres>) {
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        loop {
+            let blocked: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted
+                 AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))",
+            )
+            .fetch_one(&mut *tx)
+            .await
+            .expect("lock wait");
+            if blocked {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("START waited on homeowner");
+    tx.commit().await.expect("release");
+}
+
+async fn start_during_close(pool: &PgPool, replace: bool) {
+    text(pool, 0, DOOR, None).await;
+    text(pool, 50, "STOP", Some("STOP")).await;
+    let mut tx = pool.begin().await.expect("closing");
+    let owner: Uuid = sqlx::query_scalar("SELECT id FROM intake.homeowner FOR UPDATE")
+        .fetch_one(&mut *tx)
+        .await
+        .expect("homeowner");
+    sqlx::query("UPDATE intake.conversation SET closed_at = opened_at WHERE homeowner_id = $1")
+        .bind(owner)
+        .execute(&mut *tx)
+        .await
+        .expect("close");
+    if replace {
+        sqlx::query(
+            "INSERT INTO intake.conversation (homeowner_id, language, first_inbox_id,
+             consent_template, consent_sent_at, opened_at)
+             SELECT homeowner_id, language, gen_random_uuid(), consent_template,
+             consent_sent_at, opened_at FROM intake.conversation WHERE homeowner_id = $1",
+        )
+        .bind(owner)
+        .execute(&mut *tx)
+        .await
+        .expect("replacement");
+    }
+    let (start, ()) = tokio::join!(text(pool, 51, "START", Some("START")), release_close(tx));
+    assert_eq!(text(pool, 51, "START", Some("START")).await, start);
+    assert!(queued(pool, start).await.is_empty());
+    assert_eq!(rows(pool, Some(start)).await, 0);
+    let counts: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM intake.consent_record WHERE inbox_id = $1),
+         (SELECT count(*) FROM ops.audit_log WHERE action = 'intake.consent_sent'),
+         (SELECT count(*) FROM messaging.optout_event WHERE action = 'start'),
+         (SELECT count(*) FROM intake.conversation WHERE closed_at IS NULL)",
+    )
+    .bind(start)
+    .fetch_one(pool)
+    .await
+    .expect("START effects");
+    assert_eq!(counts, (0, 1, 1, i64::from(replace)));
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn start_does_not_restart_a_request_closed_while_waiting(pool: PgPool) {
+    start_during_close(&pool, false).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn start_never_answers_a_replacement_while_waiting(pool: PgPool) {
+    start_during_close(&pool, true).await;
+}

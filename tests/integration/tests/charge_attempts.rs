@@ -44,6 +44,7 @@ struct FakeStripe {
     intent_id: String,
     confirms: Mutex<VecDeque<Answer>>,
     fetches: Mutex<VecDeque<Answer>>,
+    gate: Option<(tokio::sync::Notify, tokio::sync::Notify)>,
 }
 
 impl FakeStripe {
@@ -53,6 +54,7 @@ impl FakeStripe {
             intent_id: "pi_FakeT062".to_owned(),
             confirms: Mutex::new(confirms.into()),
             fetches: Mutex::new(fetches.into()),
+            gate: None,
         }
     }
 
@@ -91,6 +93,10 @@ impl PaymentsAdapter for FakeStripe {
 
     async fn fetch_payment_intent(&self, id: &str) -> Answer {
         self.log(format!("fetch {id}"));
+        if let Some((entered, release)) = &self.gate {
+            entered.notify_one();
+            release.notified().await;
+        }
         let next = self.fetches.lock().expect("lock").pop_front();
         next.unwrap_or(Err(AdapterError::NotSent))
     }
@@ -984,4 +990,83 @@ async fn td_fee_20_stale_tasks_a_paused_timer_and_an_idle_watch(pool: PgPool) {
         .expect("stopped");
     assert_eq!(running_timer(&pool, pick, "stripe-down").await, None);
     assert_eq!(count(&stripe, "fetch"), 0);
+}
+
+/// L-1089: the timer asks on try one but the shared intent succeeds on try two.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_fee_20_delayed_timer_only_counts_the_successful_press(pool: PgPool) {
+    with_customer(&pool).await;
+    let mut conn = pool.acquire().await.expect("conn");
+    set_fee_limit(&mut conn, BUSINESS, Some(5000))
+        .await
+        .expect("limit");
+    drop(conn);
+    let mut stripe = FakeStripe::new(
+        vec![
+            intent("requires_payment_method"),
+            intent("succeeded"),
+            intent("succeeded"),
+        ],
+        vec![intent("succeeded")],
+    );
+    stripe.gate = Some(Default::default());
+    let (entered, release) = stripe.gate.as_ref().expect("gate");
+    let pick = 0x1089;
+    pay(&pool, &stripe, &press(pick, 1, 2500), az(3, 10, 0)).await;
+    let (payload, due) = tasks(&pool, askhava_payments::api::TIMER_KIND).await[0].clone();
+    let second = press(pick, 2, 2500);
+    let retry = async {
+        entered.notified().await;
+        let outcome = pay(&pool, &stripe, &second, due).await;
+        assert!(matches!(outcome, ChargeOutcome::Succeeded(_)));
+        release.notify_one();
+    };
+    let timer = run_pay_timer(&pool, &stripe, &payload, due);
+    let (result, ()) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(timer, retry)
+    })
+    .await
+    .expect("no locks across Stripe calls");
+    result.expect("timer");
+    assert_eq!(attempt_codes(&pool, pick).await, ["declined", "succeeded"]);
+    let proof: (i32, Uuid, i64) = sqlx::query_as(
+        "SELECT try_no, press_id, (SELECT count(*) FROM payments.ledger_entry WHERE kind = 'charge')
+         FROM payments.charge_evidence WHERE pick_id = $1",
+    )
+    .bind(second.pick)
+    .fetch_one(&pool)
+    .await
+    .expect("proof");
+    assert_eq!(proof, (2, second.press, 1));
+    let next = pay(&pool, &stripe, &press(0x1090, 1, 2500), az(3, 12, 0)).await;
+    assert!(matches!(next, ChargeOutcome::Succeeded(_)));
+}
+
+/// L-1089: even pre-existing duplicated successes contribute one pick fee to the cap.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_fee_36_historical_duplicate_success_counts_once(pool: PgPool) {
+    with_customer(&pool).await;
+    let mut conn = pool.acquire().await.expect("conn");
+    set_fee_limit(&mut conn, BUSINESS, Some(5000))
+        .await
+        .expect("limit");
+    drop(conn);
+    let stripe = FakeStripe::new(vec![intent("succeeded"), intent("succeeded")], vec![]);
+    let first = press(0x1089, 1, 2500);
+    pay(&pool, &stripe, &first, az(3, 10, 0)).await;
+    sqlx::query(
+        "INSERT INTO payments.charge_attempt (pick_id, try_no, press_id, status, started_at, decided_at)
+         SELECT pick_id, 2, $2, status, started_at, decided_at FROM payments.charge_attempt WHERE pick_id = $1",
+    )
+    .bind(first.pick)
+    .bind(press(0x1089, 2, 2500).press)
+    .execute(&pool)
+    .await
+    .expect("legacy duplicate");
+    let next = pay(&pool, &stripe, &press(0x1090, 1, 2500), az(3, 12, 0)).await;
+    assert!(matches!(next, ChargeOutcome::Succeeded(_)));
+    assert_eq!(
+        pay(&pool, &stripe, &press(0x1091, 1, 2500), az(3, 12, 1)).await,
+        ChargeOutcome::OverLimit
+    );
 }

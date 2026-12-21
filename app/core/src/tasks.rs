@@ -32,7 +32,7 @@ use std::time::Duration;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use sqlx::types::{JsonValue, Uuid};
-use sqlx::{PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool};
 use thiserror::Error;
 use tokio::task::JoinSet;
 
@@ -44,8 +44,8 @@ pub const NO_HANDLER: &str = "no handler registered for this kind";
 pub const TIMED_OUT: &str = "the handler ran past its timeout";
 /// `last_error` of a task whose lease ran out on its last attempt ([`reap_expired`]).
 pub const LEASE_EXPIRED: &str = "the lease expired on the last attempt";
-/// The handler error when this worker lost the lease while the handler ran.
-const LEASE_LOST: &str = "the lease was lost while the handler ran";
+/// Maximum delay between failed renewal attempts while a confirmed lease remains.
+const RENEW_RETRY: Duration = Duration::from_secs(1);
 /// Attempts a task gets unless [`NewTask::max_attempts`] says otherwise.
 pub const DEFAULT_MAX_ATTEMPTS: i32 = 5;
 const BACKOFF_FIRST: SignedDuration = SignedDuration::from_secs(30);
@@ -226,6 +226,38 @@ pub async fn enqueue(db: &mut PgConnection, task: &NewTask) -> Result<Option<i64
     .fetch_optional(db)
     .await
     .map_err(db_error)
+}
+
+/// JOB-006: seed a recurring task only if its kind has no open run. Replicas
+/// serialize this check even across a dedupe-key boundary. A running handler
+/// stays open until after it queues its successor. Leased, future and backing-off
+/// tasks all count, while done and dead-lettered rows keep their original keys.
+/// Use for single-chain schedulers only, not independent tasks of the same kind.
+///
+/// # Errors
+/// [`TaskError::Db`] on a failed transaction, lock, queue read or insert.
+pub async fn enqueue_if_idle(db: &mut PgConnection, task: &NewTask) -> Result<(), TaskError> {
+    let mut tx = db.begin().await.map_err(db_error)?;
+    sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 2132))",
+        task.kind
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(db_error)?;
+    // READ COMMITTED needs a fresh statement after waiting for another seed.
+    let open = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM core.task
+           WHERE kind = $1 AND done_at IS NULL AND dead_at IS NULL) AS "open!""#,
+        task.kind
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(db_error)?;
+    if !open {
+        enqueue(&mut tx, task).await?;
+    }
+    tx.commit().await.map_err(db_error)
 }
 
 /// Claims up to `limit` due tasks for `owner` with `FOR UPDATE SKIP LOCKED`, so two workers never
@@ -472,10 +504,13 @@ impl Registry {
     ) -> Result<Outcome, TaskError> {
         let result = match self.handlers.get(task.kind.as_str()) {
             None => Err(HandlerError(NO_HANDLER)),
-            Some(handler) => {
-                let work = handler(pool.clone(), task.clone());
-                hold_lease(pool, clock, owner, &task, lease, work).await
-            }
+            // One deadline covers the handler and every lease read and renewal.
+            // Drop both before fenced cleanup, even if a renewal is still waiting.
+            Some(handler) => tokio::select! {
+                biased;
+                () = tokio::time::sleep(lease.timeout) => Err(HandlerError(TIMED_OUT)),
+                result = hold_lease(pool, clock, owner, &task, lease, handler) => result?,
+            },
         };
         let outcome = match result {
             Ok(Ran::Done) if finish(pool, owner, &task, clock.now()).await? => Ok(Outcome::Done),
@@ -488,42 +523,106 @@ impl Registry {
     }
 }
 
-/// Drives `work` to the end, renewing the lease at half-life; stops it on the timeout or when the
-/// lease is lost (rust brain 3.8).
+/// Read the exact claim expiry before constructing the handler. Time spent
+/// between claim and dispatch has already consumed part of this lease.
+async fn claim_expiry(
+    pool: &PgPool,
+    owner: WorkerId,
+    task: &Claimed,
+) -> Result<Timestamp, TaskError> {
+    sqlx::query_scalar!(
+        r#"SELECT lease_until AS "expiry!" FROM core.task
+           WHERE id = $1 AND lease_owner = $2 AND attempts = $3
+             AND done_at IS NULL AND dead_at IS NULL AND lease_until IS NOT NULL"#,
+        task.id,
+        owner.0,
+        task.attempts,
+    )
+    .fetch_optional(pool)
+    .await
+    .map_err(db_error)?
+    .map(jiff_sqlx::Timestamp::to_jiff)
+    .ok_or(TaskError::LeaseLost)
+}
+
+/// JOB-006, L-2662: cap both work and a stalled renewal at the last confirmed
+/// deadline. Check the injected clock before each poll as it may jump forward.
+struct LeaseEnd {
+    until: Timestamp,
+    deadline: tokio::time::Instant,
+}
+
+impl LeaseEnd {
+    fn new(clock: &dyn Clock, until: Timestamp) -> Result<Self, TaskError> {
+        let now = tokio::time::Instant::now();
+        let remaining = until.duration_since(clock.now());
+        if !remaining.is_positive() {
+            return Err(TaskError::LeaseLost);
+        }
+        let deadline = now
+            .checked_add(remaining.unsigned_abs())
+            .ok_or(TaskError::LeaseLost)?;
+        Ok(Self { until, deadline })
+    }
+
+    async fn guard<F: Future>(&self, clock: &dyn Clock, future: F) -> Result<F::Output, TaskError> {
+        let mut future = std::pin::pin!(future);
+        let checked = std::future::poll_fn(|cx| {
+            if clock.now() >= self.until || tokio::time::Instant::now() >= self.deadline {
+                return std::task::Poll::Ready(Err(TaskError::LeaseLost));
+            }
+            future.as_mut().poll(cx).map(Ok)
+        });
+        tokio::select! {
+            biased;
+            () = tokio::time::sleep_until(self.deadline) => Err(TaskError::LeaseLost),
+            result = checked => result,
+        }
+    }
+}
+
+/// Only a confirmed renewal extends the work window. On loss leave the
+/// expired claim available to another worker or the last-attempt reaper.
 async fn hold_lease(
     pool: &PgPool,
     clock: &dyn Clock,
     owner: WorkerId,
     task: &Claimed,
     lease: Lease,
-    work: HandlerFuture,
-) -> Result<Ran, HandlerError> {
-    let every = (lease.length / 2).unsigned_abs();
-    let mut work = std::pin::pin!(tokio::time::timeout(lease.timeout, work));
+    handler: &Handler,
+) -> Result<Result<Ran, HandlerError>, TaskError> {
+    let mut end = LeaseEnd::new(clock, claim_expiry(pool, owner, task).await?)?;
+    let mut work = std::pin::pin!(async { handler(pool.clone(), task.clone()).await });
+    let every = (lease.length / 2)
+        .unsigned_abs()
+        .max(Duration::from_millis(1));
+    let mut delay = every;
     loop {
-        tokio::select! {
-            done = &mut work => return done.unwrap_or(Err(HandlerError(TIMED_OUT))),
-            () = tokio::time::sleep(every) => keep_lease(pool, clock, owner, task, lease).await?,
+        let remaining = end
+            .deadline
+            .saturating_duration_since(tokio::time::Instant::now());
+        let wait = delay.min((remaining / 2).max(Duration::from_millis(1)));
+        let step = async {
+            tokio::select! {
+                biased;
+                () = tokio::time::sleep(wait) => None,
+                done = &mut work => Some(done),
+            }
+        };
+        if let Some(done) = end.guard(clock, step).await? {
+            return Ok(done);
         }
-    }
-}
-
-/// Renews the lease once. A lost lease stops the handler; a database error is logged once with a
-/// fixed sentence (rust brain R5) and the handler goes on, since the lease may still hold.
-async fn keep_lease(
-    pool: &PgPool,
-    clock: &dyn Clock,
-    owner: WorkerId,
-    task: &Claimed,
-    lease: Lease,
-) -> Result<(), HandlerError> {
-    let until = later(clock.now(), lease.length);
-    match renew(pool, owner, task, until).await {
-        Ok(true) => Ok(()),
-        Ok(false) => Err(HandlerError(LEASE_LOST)),
-        Err(_) => {
-            tracing::warn!(task = task.id, "the lease could not be renewed");
-            Ok(())
+        let until = later(clock.now(), lease.length);
+        match end.guard(clock, renew(pool, owner, task, until)).await? {
+            Ok(true) => {
+                end = LeaseEnd::new(clock, until)?;
+                delay = every;
+            }
+            Ok(false) | Err(TaskError::LeaseLost) => return Err(TaskError::LeaseLost),
+            Err(TaskError::Db) => {
+                tracing::warn!(task = task.id, "the lease could not be renewed");
+                delay = every.min(RENEW_RETRY);
+            }
         }
     }
 }
@@ -699,4 +798,12 @@ impl ClaimTick {
 /// Waits for every run in `running` to end.
 async fn join_all(running: &mut JoinSet<()>) {
     while running.join_next().await.is_some() {}
+}
+
+impl Registry {
+    /// Whether this worker can run a kind, for schedules that depend on configuration.
+    #[must_use]
+    pub fn handles(&self, kind: &str) -> bool {
+        self.handlers.contains_key(kind)
+    }
 }

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"waiting!\" FROM messaging.email_outbox WHERE status = 'sending'\n                   AND template_id = $1 AND claimed_at IS NOT NULL\n                   AND strpos(plain, $2) > 0 AND strpos(html, $2) > 0",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "waiting!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b730aff5960f52854837cfd59d8d601b02412876b747aaf1c40c5b6521533f5c"
+}

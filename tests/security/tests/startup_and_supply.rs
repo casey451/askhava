@@ -57,10 +57,13 @@ stored portals/src/owner_auth.rs owner_passkeys passkey_registration_options
 stored server/src/offdb_stream.rs verify_audit_chain
 stored messaging/src/help_requests.rs run_help_notice
 stored messaging/src/spanish_switch.rs latest
+stored payments/src/reconcile.rs run_reconcile
+stored payments/src/reconcile/progress.rs advance
 cli server/src/bin/rules_bridge.rs answer
 ai-output ai/src/schemas.rs parse_reading
 ai-output ai/src/writing.rs text_from_reply
 embedded adapters/src/signatures.rs STRIPE_IPS
+embedded businesses/src/confirm_terms.rs resolve
 embedded ai/src/output_checks.rs is_opener word_022
 embedded ai/src/schemas.rs intake_schema
 embedded ai/src/writing.rs writing_schema
@@ -71,7 +74,7 @@ embedded catalog/src/photo_asks.rs load
 embedded core/src/brand.rs parse
 embedded intake/src/design.rs is_design_category
 embedded intake/src/golden_run.rs golden_rows
-embedded licensing/src/class_map.rs load read_categories
+embedded licensing/src/class_map.rs load read_categories shipped_scoped_includes_only_name_in_scope_jobs
 embedded licensing/src/handyman.rs parse_gas
 embedded licensing/src/lines.rs parse_templates
 embedded messaging/src/rules.rs parse

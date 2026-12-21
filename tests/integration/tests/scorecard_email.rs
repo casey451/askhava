@@ -141,13 +141,16 @@ async fn td_ops_21_five_percent_raises_nothing_and_six_one_alert(pool: PgPool) {
     assert_eq!(severity, "high");
 }
 
-/// Claims and runs every task due on `clock`; returns how many ran.
+/// Runs tasks due on `clock`, counting only deferral checks, not off-database audit copies.
 async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) -> usize {
     let owner = WorkerId::new(pool).await.expect("owner");
     let tasks = claim(pool, owner, clock.now(), Lease::WORKER.length, 10)
         .await
         .expect("claim");
-    let ran = tasks.len();
+    let ran = tasks
+        .iter()
+        .filter(|task| task.kind == DEFERRAL_CHECK_KIND)
+        .count();
     for task in tasks {
         let outcome = registry.run(pool, clock, owner, task, Lease::WORKER).await;
         assert!(matches!(outcome, Ok(Outcome::Done)), "{outcome:?}");
@@ -162,6 +165,7 @@ async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) -> usi
 async fn td_ops_21_the_daily_check_alerts_once_a_day(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(at(0, 0)));
     let mut registry = Registry::new();
+    registry.register(askhava_ops::api::STREAM_KIND, |_, _| async { Ok(()) });
     register_deferral_check(&mut registry, Arc::clone(&clock) as Arc<dyn Clock>);
     let mut db = pool.acquire().await.expect("conn");
     sends(&mut db, "a", 50, at(0, 1)).await;
@@ -195,4 +199,46 @@ async fn td_ops_21_the_daily_check_alerts_once_a_day(pool: PgPool) {
     .await
     .expect("next run");
     assert_eq!(queued, 1, "the next day's check is queued");
+}
+
+/// L-2287: a late worker sees two earlier breaches despite a quiet yesterday. Rechecking
+/// after the alert limit resets must not announce the same breaches a second time.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn delayed_check_records_each_missed_breach_once(pool: PgPool) {
+    let clock = Arc::new(ManualClock::new(at(0, 0)));
+    let mut registry = Registry::new();
+    registry.register(askhava_ops::api::STREAM_KIND, |_, _| async { Ok(()) });
+    register_deferral_check(&mut registry, Arc::clone(&clock) as Arc<dyn Clock>);
+    let mut db = pool.acquire().await.expect("conn");
+    schedule_deferral_check(&mut db, clock.now())
+        .await
+        .expect("first");
+    for (day, tag) in [(0, "a"), (1, "b")] {
+        sends(&mut db, tag, 1, at(day, 22)).await;
+        deferrals(&mut db, tag, 1, at(day, 23)).await;
+    }
+    sends(&mut db, "quiet", 1, at(2, 1)).await;
+    clock.advance(DAY * 3);
+    assert_eq!(run_due(&pool, &registry, &clock).await, 1);
+    assert_eq!(alert_count(&mut db).await, 1);
+    let dates: Vec<sqlx::types::Uuid> = sqlx::query_scalar(
+        "SELECT subject_id FROM ops.audit_log WHERE action = $1
+         AND subject_kind = 'messaging.email_day' ORDER BY subject_id",
+    )
+    .bind(DEFERRAL_ALERT)
+    .fetch_all(&mut *db)
+    .await
+    .expect("affected dates");
+    assert_eq!(
+        dates,
+        [1, 2].map(|day| sqlx::types::Uuid::from_fields(2026, 9, day, &[0; 8]))
+    );
+    sqlx::query("UPDATE ops.alert SET raised_at = raised_at - interval '1 day' WHERE kind = $1")
+        .bind(DEFERRAL_ALERT)
+        .execute(&mut *db)
+        .await
+        .expect("earlier alert");
+    clock.advance(DAY);
+    assert_eq!(run_due(&pool, &registry, &clock).await, 1);
+    assert_eq!(alert_count(&mut db).await, 1, "no repeat on a new day");
 }

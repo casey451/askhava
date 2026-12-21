@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO businesses.service_area (business_id, base_zip, radius_miles, changed_at)\n         VALUES ($1, $2, $3, $4) ON CONFLICT (business_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int2",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5cada37f862014bac28b8c490b77b5577d6445109ece1a2b7e7a39dddd57a38b"
+}

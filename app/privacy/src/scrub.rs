@@ -288,7 +288,7 @@ const AGE_WORDS: &[&str] = &[
     "catorse quinse diesiseis diesisiete diesiocho",
     "only just like almost nearly barely turning attending actually really currently going under",
     "in a un una solo apenas casi menor gonna bout turnin literally kinda lowkey still about even",
-    "underage estudiante",
+    "underage estudiante not-even",
 ];
 /// The number-word lines of [`AGE_WORDS`]; the rest are hedges (D-6090).
 const AGE_NUMBER_LINES: usize = 4;
@@ -321,7 +321,7 @@ const ABBREVIATIONS: &[&str] = &[
 const READ_WORDS: &[&str] = &[
     "im my mi age edad turned tengo soy minor student junior high middle elementary kindergarten",
     "school grade grado primaria secundaria prepa preparatoria bachillerato nino nina chico chica",
-    "muchacho muchacha ano anos years year old yrs yr yo estoy voy attend acabo cumplir cumpli",
+    "muchacho muchacha ano anos years year old yrs yr yo estoy voy attend acabo cumplir cumpli cumplire",
     "am is es go to at of en el este momento older younger sober married la but pero realidad",
     "not yet be now rn btw last yesterday today please help casa freshman sophomore pick drop",
     "recoger dejar por para con de next pls plz and so our the we can need have i lol cuz bc",
@@ -341,7 +341,7 @@ const READ_WORDS: &[&str] = &[
 /// is never cut, so "Thanks, I'm 11" and "Gracias, cumplí 12" keep their lead.
 const AGE_LEADS: &[&str] = &[
     "im", "i", "iam", "ill", "my", "mi", "age", "edad", "tengo", "yo", "cumpli", "acabo", "cumplo",
-    "casi", "estoy", "voy", "ando", "estudio", "soy", "turned",
+    "casi", "estoy", "voy", "ando", "estudio", "soy", "turned", "cumplire",
 ];
 /// The T898 age units that, right after a second word, mark it as part of an age (AR-01).
 const AGE_UNITS: &[&str] = &["years", "year", "yrs", "yr", "yo", "ano", "anos"];
@@ -1427,7 +1427,10 @@ fn mark_known(tokens: &[Token], known: &Known<'_>, memory: &NameMemory, cut: &mu
     }
     for (i, t) in tokens.iter().enumerate() {
         let bare = t.key.strip_suffix("'s").unwrap_or(&t.key);
-        if !read_word(&fold(bare)) && name_parts(&t.key).iter().any(|p| names.contains(p)) {
+        if !read_word(&fold(bare))
+            && !pickup_tail(tokens, i)
+            && name_parts(&t.key).iter().any(|p| names.contains(p))
+        {
             cut[i] = true;
         }
     }
@@ -1463,4 +1466,24 @@ pub(crate) fn name_parts(key: &str) -> Vec<String> {
 /// [`READ_WORDS`] (AI-003, D-6087).
 fn read_word(word: &str) -> bool {
     on(READ_LETTERS, word) || on(AGE_WORDS, word) || on(READ_WORDS, word)
+}
+
+/// AI-003, INT-038, L-1611: keep the second word of "pick up" just as we keep
+/// "pick-up". Do not exempt a name "Up" elsewhere. "Off" is already NEVER_A_NAME.
+fn pickup_tail(tokens: &[Token], i: usize) -> bool {
+    i >= 2
+        && !tokens[i - 2].brk
+        && [
+            "school",
+            "elementary",
+            "high",
+            "hs",
+            "grade",
+            "kindergarten",
+        ]
+        .iter()
+        .any(|word| tokens[i - 2].text.eq_ignore_ascii_case(word))
+        && tokens[i].key == "up"
+        && !tokens[i - 1].brk
+        && tokens[i - 1].text.eq_ignore_ascii_case("pick")
 }

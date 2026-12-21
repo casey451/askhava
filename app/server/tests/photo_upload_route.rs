@@ -157,6 +157,12 @@ fn png(width: usize, height: usize) -> Vec<u8> {
         data.extend(block);
     }
     data.extend(be(((raw.len() % 65_521) << 16) | 1));
+    png_with_data(width, height, data)
+}
+
+/// Leave the pixel data empty when testing limits checked from the header alone.
+fn png_with_data(width: usize, height: usize, data: Vec<u8>) -> Vec<u8> {
+    let be = |n: usize| u32::try_from(n).expect("fits").to_be_bytes();
     let header = [&be(width)[..], &be(height)[..], &[8, 0, 0, 0, 0]].concat();
     let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
     for (kind, body) in [(b"IHDR", header), (b"IDAT", data), (b"IEND", Vec::new())] {
@@ -566,11 +572,19 @@ async fn td_int_48_a_refused_file_shows_the_pages_error(pool: PgPool) {
         (png(400, 100), REASK_ERROR),
         (heavy, TOO_BIG_ERROR),
         (png(8_001, 1), TOO_MANY_PIXELS_ERROR),
+        (
+            png_with_data(7_000, 6_000, Vec::new()),
+            TOO_MANY_PIXELS_ERROR,
+        ),
     ];
     for (file, error) in cases {
         let (status, _, page) = call(&app, &path, &jar, Some(Post::File(file))).await;
         let page = String::from_utf8_lossy(&page).into_owned();
         assert_eq!(status, 400, "{error}");
+        if error == TOO_MANY_PIXELS_ERROR {
+            assert!(page.contains("at most 8,000 pixels on each side"));
+            assert!(page.contains("at most 40 megapixels in total"));
+        }
         let shown = error.replace('\'', "&#39;");
         assert!(
             page.contains(&shown) || page.contains(error),
@@ -652,4 +666,31 @@ async fn td_int_48_a_dead_photo_link_is_404(pool: PgPool) {
         let (status, _, body) = call(&app, path, &jar, None).await;
         assert_eq!((status, body.len()), (404, 0), "{path}");
     }
+}
+
+/// L-0609, PRIV-025: the picker, the hint and the HEIC reply include WebP.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn photo_guidance_includes_webp_and_the_upload_reaches_preview(pool: PgPool) {
+    let app = app(&pool);
+    let (jar, job, number, _) = homeowner(&pool, "+19285550151").await;
+    let path = format!("/h/requests/{number}/photos");
+    let (status, _, page) = call(&app, &path, &jar, None).await;
+    let page = String::from_utf8_lossy(&page);
+    assert_eq!(status, 200);
+    assert!(page.contains(r#"accept="image/jpeg,image/png,image/webp""#));
+    assert!(page.contains(r#"id="photo-hint">A JPEG, PNG or WebP photo."#));
+
+    let heic = b"\0\0\0\x18ftypheic\0\0\0\0mif1heic".to_vec();
+    let (status, _, page) = call(&app, &path, &jar, Some(Post::File(heic))).await;
+    assert_eq!(status, 400);
+    assert!(String::from_utf8_lossy(&page).contains("Choose a JPEG or PNG photo. WebP works too."));
+    assert_eq!(held(&pool, job).await, 0);
+
+    // A solid black lossless WebP, 400 by 320 pixels.
+    let webp = b"RIFF\x24\0\0\0WEBPVP8L\x18\0\0\0\x2f\x8f\xc1\x4f\0\x07\x10\x11\xfd\x0f\0\x28\
+                 \xd2\xff\xff\x14\xd1\xff\xd4\xff\xfe\xf7\x7f\xa0";
+    let (status, _, page) = call(&app, &path, &jar, Some(Post::File(webp.to_vec()))).await;
+    assert_eq!(status, 200);
+    assert!(String::from_utf8_lossy(&page).contains("Send this photo"));
+    assert_eq!(held(&pool, job).await, 1);
 }

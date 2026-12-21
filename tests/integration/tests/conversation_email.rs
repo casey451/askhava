@@ -179,6 +179,17 @@ async fn a_cued_spanish_address_is_taken(pool: PgPool) {
         for_code(&mut db, a).await.as_deref(),
         Some("rosa@mail.test")
     );
+    // L-0816: use a different address so the first capture cannot mask a missed cue.
+    says(
+        &mut db,
+        a,
+        "Mi correo electro\u{301}nico es: rosa.other@mail.test gracias",
+    )
+    .await;
+    assert_eq!(
+        for_code(&mut db, a).await.as_deref(),
+        Some("rosa.other@mail.test")
+    );
 }
 
 /// D-5996, D-5997, D-6292: an uncued, third-party, quoted, reported or forwarded address, a
