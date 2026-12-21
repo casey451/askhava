@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM privacy.business_mailbox WHERE key_version < $1 OR id IN (SELECT mailbox_id FROM privacy.business_mailbox_index WHERE key_version < $2) ORDER BY id LIMIT $3",
+  "query": "SELECT id FROM privacy.business_mailbox WHERE (key_version < $1 OR id IN (SELECT mailbox_id FROM privacy.business_mailbox_index WHERE key_version < $2)) AND ($3::uuid IS NULL OR id > $3) ORDER BY id LIMIT $4",
   "describe": {
     "columns": [
       {
@@ -19,6 +19,7 @@
       "Left": [
         "Int4",
         "Int4",
+        "Uuid",
         "Int8"
       ]
     },
@@ -26,5 +27,5 @@
       false
     ]
   },
-  "hash": "bf75d6184dcd64a84474c738884ee907327ab7611616955cccd17ead30c8e7ef"
+  "hash": "f9d4b984d82081ee544baf3d0428e15449b663769279798755300e821c616611"
 }
