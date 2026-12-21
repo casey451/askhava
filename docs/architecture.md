@@ -175,6 +175,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 - Charge recovery completes rollback on locked no-work results before the caller can wait for another provider page (L-0629, D-7524).
 - Timer recovery classifies and revives each task under one row lock inside the audit transaction (L-2616, D-7529).
 - Core (D-7540). Pool wait snapshots copy the acquisition statistics before inspecting the pool.
+- Calls (D-7545). LINK replies read candidate PINs in the same statement that locks the live requests. The number of statements stays constant as pending lines grow.
 - Verified fixes (D-7483). Calls keeps dial evidence separately from audit delivery and commits each safety key with its effects. The chat code check gives back its database connection before provider work. Worker tasks stop at the earlier of their timeout and last confirmed lease expiry.
 
 - Messaging skips the contact lookup for finished texts on retry exhaustion. The transactional write still checks for competing changes (L-2271, D-7519).
