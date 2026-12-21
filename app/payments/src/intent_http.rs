@@ -46,12 +46,17 @@ mod tests {
 
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpStream;
-    use std::process::{Child, Command, Stdio};
+    use std::process::{Child, ChildStdout, Command, Stdio};
+    use std::sync::mpsc;
+    use std::time::Duration;
 
     use askhava_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter, StripePayments};
     use secrecy::{ExposeSecret, SecretString};
 
     use crate::charge::IntentStripe;
+
+    /// How long TD-FEE-44 waits for the stand-in's listening line (same bound as D-1086).
+    const STAND_IN_READY: Duration = Duration::from_secs(10);
 
     /// The stand-in on the free port it bound itself, killed on drop.
     struct StandIn(Child, String);
@@ -66,23 +71,76 @@ mod tests {
     /// Starts the stand-in with `--port 0` and reads the port from its "listening" line, so no
     /// other process can take the port between a look-up and the bind.
     fn stand_in() -> StandIn {
-        let mut child = Command::new("python3")
+        let mut command = Command::new("python3");
+        command
             .args(["-m", "stand_ins.server", "--port", "0"])
-            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        start_stand_in(command, STAND_IN_READY)
+    }
+
+    /// Spawns `command`, wraps the child at once, and reads the first stdout line under `within`.
+    /// A timeout, EOF or malformed line kills and reaps the child; the panic names the stage (L-0662).
+    fn start_stand_in(mut command: Command, within: Duration) -> StandIn {
+        let mut child = command
             .stdout(Stdio::piped())
             .spawn()
-            .expect("python3 starts the stand-in");
-        let mut line = String::new();
-        let stdout = child.stdout.take().expect("piped stdout");
-        BufReader::new(stdout)
-            .read_line(&mut line)
-            .expect("listening line");
-        let base = line
-            .trim_end()
+            .expect("stand-in startup spawn: python3 starts the stand-in");
+        let stdout = take_stdout(&mut child);
+        let mut server = StandIn(child, String::new());
+        match listening_base(read_startup_line(stdout, within)) {
+            Ok(base) => {
+                server.1 = format!("{base}/stripe");
+                server
+            }
+            Err(stage) => fail_startup(&mut server, &stage),
+        }
+    }
+
+    /// Takes piped stdout, or kills the child and panics at the stdout stage.
+    fn take_stdout(child: &mut Child) -> ChildStdout {
+        match child.stdout.take() {
+            Some(stdout) => stdout,
+            None => {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("stand-in startup stdout: piped stdout missing");
+            }
+        }
+    }
+
+    /// Reads the first stdout line on a helper thread so a silent child cannot block past `within`.
+    /// The thread then drains stdout so a later write cannot fill the pipe.
+    fn read_startup_line(stdout: ChildStdout, within: Duration) -> Result<String, String> {
+        let (sender, first_line) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut reader = BufReader::new(stdout);
+            let mut line = String::new();
+            let read = reader.read_line(&mut line);
+            let _ = sender.send(read.map(|n| (n, line)));
+            let _ = std::io::copy(&mut reader, &mut std::io::sink());
+        });
+        match first_line.recv_timeout(within) {
+            Ok(Ok((0, _))) => Err("read: ended without a listening line".to_owned()),
+            Ok(Ok((_, line))) => Ok(line),
+            Ok(Err(error)) => Err(format!("read: {error}")),
+            Err(_) => Err(format!("deadline: no listening line within {within:?}")),
+        }
+    }
+
+    /// Parses `stand-ins listening on <base>` or names the parse stage.
+    fn listening_base(line: Result<String, String>) -> Result<String, String> {
+        let line = line?;
+        line.trim_end()
             .strip_prefix("stand-ins listening on ")
-            .expect("the stand-in's listening line")
-            .to_owned();
-        StandIn(child, format!("{base}/stripe"))
+            .map(str::to_owned)
+            .ok_or_else(|| format!("parse: malformed listening line {line:?}"))
+    }
+
+    /// Kills and reaps a child whose startup failed, then panics with the stage.
+    fn fail_startup(server: &mut StandIn, stage: &str) -> ! {
+        let _ = server.0.kill();
+        let _ = server.0.wait();
+        panic!("stand-in startup {stage}");
     }
 
     fn key(label: &str) -> IdempotencyKey {
@@ -229,5 +287,115 @@ mod tests {
             status.starts_with("HTTP/1.0 200") || status.starts_with("HTTP/1.1 200"),
             "{status}"
         );
+    }
+
+    /// A dummy child that records its pid, then runs `rest`. Fake data only.
+    fn dummy_child(pid_file: &std::path::Path, rest: &str) -> Command {
+        let mut command = Command::new("python3");
+        command.env("L0662_PID_FILE", pid_file).args([
+            "-c",
+            &format!(
+                "import os,time; open(os.environ['L0662_PID_FILE'],'w').write(str(os.getpid())); {rest}"
+            ),
+        ]);
+        command
+    }
+
+    fn temp_pid_file(label: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "l0662-{label}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ))
+    }
+
+    fn wait_pid(path: &std::path::Path) -> u32 {
+        for _ in 0..50 {
+            if let Ok(text) = std::fs::read_to_string(path)
+                && let Ok(pid) = text.trim().parse()
+            {
+                return pid;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        panic!("stand-in startup test: child never wrote its pid");
+    }
+
+    fn pid_alive(pid: u32) -> bool {
+        std::path::Path::new(&format!("/proc/{pid}")).exists()
+    }
+
+    fn panic_text(payload: Box<dyn std::any::Any + Send>) -> String {
+        payload
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| {
+                payload
+                    .downcast_ref::<&str>()
+                    .map(|text| (*text).to_owned())
+            })
+            .unwrap_or_else(|| "non-string panic".to_owned())
+    }
+
+    /// Runs `start_stand_in` and returns the panic text, elapsed time and recorded pid.
+    fn failed_start(command: Command, pid_file: &std::path::Path) -> (String, Duration, u32) {
+        let started = std::time::Instant::now();
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            start_stand_in(command, Duration::from_secs(1))
+        }));
+        let elapsed = started.elapsed();
+        let payload = match panicked {
+            Err(payload) => payload,
+            Ok(_server) => panic!("startup must fail"),
+        };
+        (panic_text(payload), elapsed, wait_pid(pid_file))
+    }
+
+    /// TD-FEE-44 (L-0662): a live child that never prints a listening line fails within the
+    /// deadline, and the child is killed and reaped.
+    #[test]
+    fn td_fee_44_silent_stand_in_start_fails_bounded() {
+        let pid_file = temp_pid_file("silent");
+        let command = dummy_child(&pid_file, "time.sleep(60)");
+        let (message, elapsed, pid) = failed_start(command, &pid_file);
+        let _ = std::fs::remove_file(&pid_file);
+        assert!(message.contains("deadline:"), "{message}");
+        assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
+        assert!(!pid_alive(pid), "silent child {pid} still running");
+    }
+
+    /// TD-FEE-44 (L-0662): a child that prints a line other than the listening line fails at
+    /// parse, and the child is killed and reaped.
+    #[test]
+    fn td_fee_44_malformed_stand_in_start_fails_bounded() {
+        let pid_file = temp_pid_file("malformed");
+        let command = dummy_child(
+            &pid_file,
+            "print('not-a-listening-line', flush=True); time.sleep(60)",
+        );
+        let (message, elapsed, pid) = failed_start(command, &pid_file);
+        let _ = std::fs::remove_file(&pid_file);
+        assert!(message.contains("parse:"), "{message}");
+        assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
+        assert!(!pid_alive(pid), "malformed child {pid} still running");
+    }
+
+    /// TD-FEE-44 (L-0662): ordinary startup still discovers the port the stand-in bound.
+    #[test]
+    fn td_fee_44_stand_in_discovers_its_bound_port() {
+        let server = stand_in();
+        let address = server
+            .1
+            .trim_start_matches("http://")
+            .trim_end_matches("/stripe");
+        assert!(
+            server.1.starts_with("http://127.0.0.1:") && server.1.ends_with("/stripe"),
+            "{}",
+            server.1
+        );
+        TcpStream::connect(address).expect("ordinary stand-in accepts a connection");
     }
 }
