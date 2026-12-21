@@ -472,7 +472,7 @@ async fn l0201_slow_send_does_not_mark_on_file_addresses(pool: PgPool) {
         SIGNIN_ROUTE,
         get(signin_form).post(signin_request::<SlowMail>),
     );
-    let app = SignIn::new(pool, clock, mail).into_router(routes);
+    let app = SignIn::new_link_only_for_tests(pool, clock, mail).into_router(routes);
     let mut browser = Browser::default();
     let started = std::time::Instant::now();
     let (on_file, _) = browser
@@ -539,7 +539,7 @@ async fn l0201_send_failure_keeps_the_same_sent_page(pool: PgPool) {
         SIGNIN_ROUTE,
         get(signin_form).post(signin_request::<FailingMail>),
     );
-    let app = SignIn::new(pool, clock, mail).into_router(routes);
+    let app = SignIn::new_link_only_for_tests(pool, clock, mail).into_router(routes);
     let mut browser = Browser::default();
     let (on_file, _) = browser
         .press(&app, "/b/sign-in", "/b/sign-in", "&email=owner@x.example")

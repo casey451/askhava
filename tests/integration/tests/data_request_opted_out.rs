@@ -559,3 +559,51 @@ async fn td_priv_32_the_help_form_answer_is_unchanged(pool: PgPool) {
     assert_eq!(page, help_form_page(unlisted).expect("page"));
     assert_eq!((links(&pool).await, link_emails(&pool).await), (0, 0));
 }
+
+/// Makes the next lookup in `privacy.contact_index` fail once, then work again.
+async fn fail_next_contact_lookup(pool: &PgPool) {
+    for sql in [
+        "ALTER TABLE privacy.contact_index RENAME TO contact_index_l0103",
+        "CREATE SEQUENCE public.l0103_lookup_attempts",
+        "CREATE FUNCTION public.l0103_guard() RETURNS boolean LANGUAGE plpgsql AS $$ \
+         BEGIN IF nextval('public.l0103_lookup_attempts') = 1 THEN \
+         RAISE EXCEPTION 'injected contact lookup failure'; END IF; RETURN true; END $$",
+        "CREATE VIEW privacy.contact_index AS SELECT purpose, key_version, digest, contact_id \
+         FROM privacy.contact_index_l0103 WHERE public.l0103_guard()",
+    ] {
+        sqlx::query(sql)
+            .execute(pool)
+            .await
+            .expect("inject a contact lookup failure");
+    }
+}
+
+/// L-0103 (SEC-014, PICK-055): a failed contact lookup refuses the send instead of falling back
+/// to the unknown-number buckets and bypassing the per-contact daily limit.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0103_failed_contact_lookup_refuses_sign_in_code(pool: PgPool) {
+    let verify = FakeVerify::default();
+    let app = app(&pool, &verify);
+    let her = Her {
+        phone: HER.0,
+        listed: false,
+        address: None,
+    };
+    let _ = homeowner(&pool, her).await;
+    let page = call(&app, "/h/sign-in", &CookieJar::new(), (None, Site::Own)).await;
+    let form = format!("&phone={}", HER.0.replace('+', "%2B"));
+    for n in 1..=5 {
+        let reply = call(&app, "/h/sign-in", &page.jar, (Some(&form), Site::Own)).await;
+        assert_eq!(reply.status, 200);
+        assert_eq!(verify.sends().await, n);
+    }
+    fail_next_contact_lookup(&pool).await;
+    let failed = call(&app, "/h/sign-in", &page.jar, (Some(&form), Site::Own)).await;
+    assert_eq!(failed.status, 200);
+    assert!(failed.text.contains("If we have that number"));
+    assert_eq!(verify.sends().await, 5);
+    // Control: once the lookup works again, the per-contact daily limit still refuses.
+    let after = call(&app, "/h/sign-in", &page.jar, (Some(&form), Site::Own)).await;
+    assert_eq!(after.status, 200);
+    assert_eq!(verify.sends().await, 5);
+}

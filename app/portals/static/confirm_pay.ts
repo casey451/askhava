@@ -172,11 +172,12 @@ async function press(entry: CardEntry | null, form: HTMLFormElement): Promise<vo
       return;
     }
     const { stripe, card } = entry;
-    // L-0574: a rejection is a connection failure, not bad card details. Field guidance is only
-    // for Stripe's validation_error; never show the provider's own message.
+    // L-0574: a rejection is a connection failure, not bad card details. Field guidance is for
+    // Stripe's validation_error and card_error; never show the provider's own message.
     const made = await stripe.createPaymentMethod({ type: "card", card });
     if (made.paymentMethod === undefined) {
-      say("confirm-error", made.error?.type === "validation_error" ? CARD_FIELDS : TRY_AGAIN);
+      const cardFault = made.error?.type === "validation_error" || made.error?.type === "card_error";
+      say("confirm-error", cardFault ? CARD_FIELDS : TRY_AGAIN);
       return;
     }
     body.set("payment_method", made.paymentMethod.id);

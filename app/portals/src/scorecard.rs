@@ -18,7 +18,7 @@
 //! `ops::api::record_minutes`. `portals` cannot read `Settings`, so the serving route (T305,
 //! D-2128) passes [`ScorecardInputs`]. Counts, code names and record IDs only. Before
 //! [`ScorecardInputs::pilot_start`] the page is pre-launch: it skips the reversed pilot window
-//! and every color (L-0530, D-7510).
+//! and every color (L-0530, D-7556).
 
 use askama::Template;
 use askhava_businesses::api::{

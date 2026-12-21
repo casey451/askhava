@@ -225,8 +225,8 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Verified fixes (D-7507). Quotes supplies confirmed wording and structured price ranges together for the homeowner download. Portals masks free text and formats the recorded amounts. AI validates the terms link at the write boundary and shares that rule with the owner form.
 
-- Verified fix (L-1521, D-7508). Server renders the pilot scorecard on the minutes POST connection after the week is saved or refused.
-- Pilot scorecard pre-launch (L-0530, D-7510; OPS-039): when `now` is before `ScorecardInputs::pilot_start`, `portals::scorecard::owner_scorecard_page` renders a pre-launch state, skips the reversed pilot window and every color, and still shows the weekly minutes form. At the launch instant the page shows week 1.
+- Verified fix (L-1521, D-7552). Server renders the pilot scorecard on the minutes POST connection after the week is saved or refused.
+- Pilot scorecard pre-launch (L-0530, D-7556; OPS-039): when `now` is before `ScorecardInputs::pilot_start`, `portals::scorecard::owner_scorecard_page` renders a pre-launch state, skips the reversed pilot window and every color, and still shows the weekly minutes form. At the launch instant the page shows week 1.
 - The quote page treats the numeric `choose` hint and the language as independent display inputs. Invalid hints leave the last numeric choice intact. Neither input records a pick (D-7508).
 
 ## 3. Modules, what each owns, and its tables

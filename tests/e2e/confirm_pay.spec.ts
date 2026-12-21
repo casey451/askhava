@@ -336,7 +336,21 @@ test("L-0574: a validation error keeps field guidance, hides provider text and p
   expect(posted).toEqual([]);
 });
 
-test("L-0574: a non-validation Stripe error asks to retry and hides provider text", async ({ page }) => {
+test("L-0574: a refused card keeps field guidance, hides provider text and posts no card", async ({ page }) => {
+  const posted = await standIn(page, [{ state: "waiting", message: "Payment sent.", next_press: null }]);
+  await page.evaluate(() => {
+    (window as unknown as { cardResult: object }).cardResult = {
+      error: { type: "card_error", message: "Your card was declined. raw-provider-detail" },
+    };
+  });
+  await page.getByRole("button", { name: "Confirm and pay $75" }).click();
+  await expect(page.locator("#confirm-error")).toHaveText(CARD_FIELDS);
+  await expect(page.locator("#confirm-error")).not.toContainText("declined");
+  await expect(page.locator("#confirm-error")).not.toContainText("raw-provider-detail");
+  expect(posted).toEqual([]);
+});
+
+test("L-0574: a Stripe error that is not about the card asks to retry and hides provider text", async ({ page }) => {
   const posted = await standIn(page, [{ state: "waiting", message: "Payment sent.", next_press: null }]);
   await page.evaluate(() => {
     (window as unknown as { cardResult: object }).cardResult = {

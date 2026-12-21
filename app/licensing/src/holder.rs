@@ -219,8 +219,8 @@ async fn finish(
 ///
 /// # Errors
 ///
-/// [`HolderError::Database`] on a database failure; [`HolderError::BadRecord`] for a stored pest
-/// number the attestation rule refuses.
+/// [`HolderError::Database`] on a database failure. A stored pest number the attestation rule
+/// refuses reads as no pest attestation, so the other licenses still count (L-2008).
 pub async fn holder_for(
     conn: &mut PgConnection,
     business: Uuid,
@@ -280,7 +280,7 @@ async fn read_rows(conn: &mut PgConnection, business: Uuid) -> Result<Holder, Ho
         for agency in agencies {
             if agency == Agency::PestManagement {
                 let ticks = (row.wood_destroying, row.weed_control);
-                holder.pest = Some(attestation(&row.license_number, ticks, row.paused)?);
+                holder.pest = attestation(&row.license_number, ticks, row.paused);
             } else if row.checked {
                 holder.agencies.insert(agency);
             }
@@ -289,15 +289,11 @@ async fn read_rows(conn: &mut PgConnection, business: Uuid) -> Result<Holder, Ho
     Ok(holder)
 }
 
-/// A stored pest row as its attestation, paused when a homeowner reported it wrong (LIC-047).
-fn attestation(
-    number: &str,
-    (wood, weed): (bool, bool),
-    paused: bool,
-) -> Result<PestAttestation, HolderError> {
-    let pest =
-        PestAttestation::new(true, number, wood, weed).map_err(|_| HolderError::BadRecord)?;
-    Ok(if paused { pest.reported_wrong() } else { pest })
+/// A stored pest row as its attestation, paused when a homeowner reported it wrong (LIC-047);
+/// `None` when the number is one [`PestAttestation::new`] refuses (L-2008).
+fn attestation(number: &str, (wood, weed): (bool, bool), paused: bool) -> Option<PestAttestation> {
+    let pest = PestAttestation::new(true, number, wood, weed).ok()?;
+    Some(if paused { pest.reported_wrong() } else { pest })
 }
 
 /// The ROC license number of the business's latest daily check, if any (CARD-015).

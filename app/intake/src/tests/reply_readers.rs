@@ -335,8 +335,8 @@ fn td_int_16_negated_emergency_modifiers_do_not_dispatch() {
     assert_eq!(choice("2 a real emergency"), Some(Choice::Regular));
 }
 
-/// INT-006, INT-015, D-7406, L-3402: a question or a hedge is never a sure choice; the same
-/// reply without the question mark or hedge still reads as its answer.
+/// INT-006, INT-015, D-7406, L-3402: a questioned or hedged "regular" is never a sure choice; a
+/// questioned or hedged emergency, or a leading number, still reads as its answer.
 #[test]
 fn l3402_question_or_hedged_choice_is_unclear() {
     for words in [
@@ -347,7 +347,6 @@ fn l3402_question_or_hedged_choice_is_unclear() {
         "probably normal",
         "tal vez regular",
         "is it regular",
-        "1?",
         "maybe 1",
     ] {
         assert_eq!(choice(words), None, "{words}");
@@ -357,6 +356,11 @@ fn l3402_question_or_hedged_choice_is_unclear() {
         ("1", Choice::Emergency),
         ("2", Choice::Regular),
         ("emergency", Choice::Emergency),
+        ("1?", Choice::Emergency),
+        ("1, how soon can they come?", Choice::Emergency),
+        ("es una emergencia", Choice::Emergency),
+        ("it's an emergency, can they come now?", Choice::Emergency),
+        ("I think it's an emergency", Choice::Emergency),
     ] {
         assert_eq!(choice(words), Some(want), "{words}");
     }

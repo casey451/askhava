@@ -76,8 +76,8 @@
 //! message ([`media`]; any other is refused and never fetched), marks itself a picture text of
 //! her open request (before `receive_raw_reply` when one was open, after it when the text opened
 //! it) and queues one `intake.picture_text` task whose payload is the inbox ID and the SIDs. No
-//! fetch or provider delete runs in the webhook's transaction; a retry's [`rerun`] reads no
-//! media, and a business phone's media is ignored.
+//! fetch or provider delete runs in the webhook's transaction; a retry's [`rerun`] takes the
+//! media SIDs its task kept (L-0147), and a business phone's media is ignored.
 
 use std::sync::Arc;
 
