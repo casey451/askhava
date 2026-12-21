@@ -451,17 +451,27 @@ mod tests {
             change: Change::Action,
         };
         let id = audit(db, &row).await.expect("copy request");
-        sqlx::query(
-            "INSERT INTO portals.data_request_link (request_id, salt, sent_at, used_at) \
-             VALUES ($1, $2, $3, CASE WHEN $4 THEN $3 ELSE NULL END)",
+        sqlx::query!(
+            r#"INSERT INTO portals.data_request_link (request_id, salt, sent_at) VALUES ($1, $2, $3)"#,
+            id,
+            [7_u8; 16].as_slice(),
+            sent.to_sqlx(),
         )
-        .bind(id)
-        .bind([7_u8; 16].as_slice())
-        .bind(sent.to_sqlx())
-        .bind(used)
-        .execute(db)
+        .execute(&mut *db)
         .await
         .expect("link");
+        if used {
+            sqlx::query!(
+                r#"UPDATE portals.data_request_link SET used_at = $2
+           WHERE request_id = $1 AND used_at IS NULL AND sent_at > $3"#,
+                id,
+                sent.to_sqlx(),
+                (sent - SignedDuration::from_secs(1)).to_sqlx(),
+            )
+            .execute(&mut *db)
+            .await
+            .expect("used link");
+        }
     }
 
     async fn missing_copy_reads(
@@ -493,10 +503,7 @@ mod tests {
         let metrics = std::sync::Arc::new(DbMetrics::new());
         let subscriber = log_subscriber(tracing::Level::INFO, std::io::sink, &metrics);
         let _guard = tracing::subscriber::set_default(subscriber);
-        sqlx::query("SELECT 1")
-            .execute(&mut *db)
-            .await
-            .expect("warm-up");
+        missing_copy_reads(&mut db, &metrics, contact, now).await;
         tracing::callsite::rebuild_interest_cache();
         let before = missing_copy_reads(&mut db, &metrics, contact, now).await;
         assert!(before > 0, "statement counting must be active");
