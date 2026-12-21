@@ -304,6 +304,12 @@ async fn td_sec_64_a_monthly_limit_needs_a_step_up_within_5_minutes(pool: PgPool
         "no step-up: to the page"
     );
 
+    let (status, to, page) = post_form(&app, change, &t.member.1).await;
+    assert!(
+        status == 404 && page.contains(NOT_FOUND),
+        "no billing role before a step-up prompt: {status} {to}"
+    );
+
     stepped_up(&pool, (t.business, &t.member), FRESH).await;
     let (status, _, page) = post_form(&app, change, &t.member.1).await;
     assert!(

@@ -1126,6 +1126,7 @@ mod tests {
     /// TD-SEC-17 billing cases (SEC-038, FEE-041, D-1913): the fee limit and the card change need
     /// the role and a Verify code from the last 5 minutes: none is refused before `payments` is
     /// called, at 4 minutes `payments` decides (a 0 limit is its refusal), at 5:01 it is refused.
+    /// A member without the billing role is refused on role even with no Verify code (D-1913).
     #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
     async fn td_sec_17_billing_changes_need_a_fresh_code(mut db: Db) {
         let (who, me) = owner(&mut db).await;
@@ -1134,6 +1135,18 @@ mod tests {
         assert_eq!(none, needs, "the gate refuses before payments sees the 0");
         let card = SavedCard::new("pm_fake1", "card", "visa", "4242").expect("card");
         assert_eq!(change_saved_card(&mut db, &me, &card, t(10)).await, needs);
+        let cards_only = BusinessPrincipal {
+            member: me.member,
+            business: me.business,
+            owner: false,
+            roles: (true, false),
+            session: me.session,
+        };
+        let no_role = Err(BillingChangeError::Role);
+        let limit = change_fee_limit(&mut db, &cards_only, None, t(10)).await;
+        assert_eq!(limit, no_role, "role before a step-up prompt");
+        let saved = change_saved_card(&mut db, &cards_only, &card, t(10)).await;
+        assert_eq!(saved, no_role, "role before a step-up prompt");
         let code = record_session_step_up(&mut db, who, me.session(), t(100));
         code.await.expect("code");
         let zero = change_fee_limit(&mut db, &me, Some(0), t(100 + 240)).await;
@@ -1142,11 +1155,6 @@ mod tests {
         assert_eq!(ok, Ok(()));
         let late = change_fee_limit(&mut db, &me, Some(0), t(100 + 301)).await;
         assert_eq!(late, needs);
-        let cards_only = BusinessPrincipal {
-            owner: false,
-            roles: (true, false),
-            ..me
-        };
         let role = change_fee_limit(&mut db, &cards_only, None, t(120)).await;
         assert_eq!(role, Err(BillingChangeError::Role));
         let fresh = change_saved_card(&mut db, &me, &card, t(120)).await;
