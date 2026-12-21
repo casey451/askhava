@@ -30,6 +30,7 @@ use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
 use askhava_catalog::api::{Question, QuestionBank, QuestionSet, question_bank};
 use askhava_intake::api::{
     JobAnswer, conversation, conversations_of_contact, job_answers, jobs_of_contact,
+    lock_homeowner_of,
 };
 use askhava_jobs::api::{current, feedback, purge_feedback};
 use askhava_messaging::api::optout_records;
@@ -394,7 +395,8 @@ pub(crate) async fn act_once(
 /// T411), then her feedback words on each of those jobs (`jobs::api::purge_feedback`, audited as
 /// her, JOB-017, T315), then `privacy::api::delete_my_data` over her jobs
 /// (`intake::api::jobs_of_contact`) and every job those rows named, so a later job's photos go
-/// too. Returns the confirmation sentence.
+/// too. Her homeowner lock is taken first, so a turn in flight commits before the rows are read
+/// and what it stored goes too (L-3052). Returns the confirmation sentence.
 ///
 /// # Errors
 /// [`DeleteError`] naming the step that failed.
@@ -402,6 +404,9 @@ pub async fn delete_her_data(
     db: &mut PgConnection,
     contact: Uuid,
 ) -> Result<&'static str, DeleteError> {
+    lock_homeowner_of(db, contact)
+        .await
+        .map_err(|_| DeleteError::Intake)?;
     let requests = conversations_of_contact(db, contact)
         .await
         .map_err(|_| DeleteError::Intake)?;

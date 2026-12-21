@@ -203,7 +203,7 @@ pub use crate::web_chat::{
 };
 pub use crate::web_chat::{
     ChatRaw, EXISTING_TEXT_TEMPLATE, chat_contact, chat_existing_text, chat_opt_out,
-    chat_raw_message, chat_web_open, lock_chat_page,
+    chat_raw_message, chat_web_open, lock_chat_page, lock_homeowner_of,
 };
 pub use crate::web_dispatch::{
     PagePhoto, PagePhotoAction, PagePhotoPost, PageRetry, PageUpload, WEB_DESCRIBE_AGAIN_TEMPLATE,
