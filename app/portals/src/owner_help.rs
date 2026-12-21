@@ -513,7 +513,7 @@ async fn close(
     let notice = match set_help_closed(&mut db, request, (closing, now)).await {
         Ok(true) if closing => "Request closed.",
         Ok(true) => "Request reopened.",
-        Ok(false) => "Already done. Nothing changed.",
+        Ok(false) => "Nothing changed.",
         Err(_) => return *failed(),
     };
     page(

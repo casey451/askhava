@@ -157,6 +157,12 @@ fn png(width: usize, height: usize) -> Vec<u8> {
         data.extend(block);
     }
     data.extend(be(((raw.len() % 65_521) << 16) | 1));
+    png_with_data(width, height, data)
+}
+
+/// Leave the pixel data empty when testing limits checked from the header alone.
+fn png_with_data(width: usize, height: usize, data: Vec<u8>) -> Vec<u8> {
+    let be = |n: usize| u32::try_from(n).expect("fits").to_be_bytes();
     let header = [&be(width)[..], &be(height)[..], &[8, 0, 0, 0, 0]].concat();
     let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
     for (kind, body) in [(b"IHDR", header), (b"IDAT", data), (b"IEND", Vec::new())] {
@@ -566,11 +572,19 @@ async fn td_int_48_a_refused_file_shows_the_pages_error(pool: PgPool) {
         (png(400, 100), REASK_ERROR),
         (heavy, TOO_BIG_ERROR),
         (png(8_001, 1), TOO_MANY_PIXELS_ERROR),
+        (
+            png_with_data(7_000, 6_000, Vec::new()),
+            TOO_MANY_PIXELS_ERROR,
+        ),
     ];
     for (file, error) in cases {
         let (status, _, page) = call(&app, &path, &jar, Some(Post::File(file))).await;
         let page = String::from_utf8_lossy(&page).into_owned();
         assert_eq!(status, 400, "{error}");
+        if error == TOO_MANY_PIXELS_ERROR {
+            assert!(page.contains("at most 8,000 pixels on each side"));
+            assert!(page.contains("at most 40 megapixels in total"));
+        }
         let shown = error.replace('\'', "&#39;");
         assert!(
             page.contains(&shown) || page.contains(error),

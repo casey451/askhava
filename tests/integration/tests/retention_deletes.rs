@@ -655,6 +655,43 @@ async fn failed_body_delete_alert_survives_dead_letter(pool: PgPool) {
     assert_eq!(sms.0.load(Ordering::SeqCst), 1);
 }
 
+/// PRIV-027, L-2241: a worker can commit the terminal alert and then stop
+/// before recording its task outcome. A retry must respect the existing mark.
+/// Exercise the lost claim without depending on two sweeps being scheduled together.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_marked_body_delete_does_not_raise_a_second_alert(pool: PgPool) {
+    let clock = Arc::new(ManualClock::new(Timestamp::now()));
+    last_delete(&pool, clock.now()).await;
+    let kind = askhava_messaging::api::BODY_DELETE_KIND;
+    let id = sqlx::query_scalar("SELECT id FROM core.task WHERE kind = $1")
+        .bind(kind)
+        .fetch_one(&pool)
+        .await
+        .expect("delete task");
+    let mut db = app(&pool).await;
+    let won = askhava_core::api::claim_task_alert(&mut db, id, kind).await;
+    assert!(won.expect("earlier claim"));
+    drop(db);
+    let sms = Arc::new(Down::default());
+    let mut registry = Registry::new();
+    register_body_deletes(&mut registry, sms.clone(), secret(), clock.clone());
+    let worker = app_pool(&pool).await;
+    run_due(&worker, &registry, &clock).await;
+    assert_eq!(sms.0.load(Ordering::SeqCst), 1);
+    let dead: bool = sqlx::query_scalar("SELECT dead_at IS NOT NULL FROM core.task WHERE id = $1")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .expect("final outcome");
+    assert!(dead);
+    let added: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.alert WHERE kind = $1")
+        .bind(BODY_DELETE_FAILED_ALERT)
+        .fetch_one(&pool)
+        .await
+        .expect("new alerts");
+    assert_eq!(added, 0);
+}
+
 /// Exercise the same hourly check as the worker with the app role.
 #[path = r"../../../app/server/src/no_handler_alert.rs"]
 #[allow(dead_code, reason = "only the hourly check runs here")]
