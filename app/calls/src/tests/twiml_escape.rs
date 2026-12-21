@@ -139,3 +139,28 @@ fn the_safety_and_code_call_twiml_are_byte_for_byte_unchanged() {
     let twiml = code_call_twiml(&from(&pool), MAIN, &secret("1234"), "/again").expect("code");
     assert_eq!(twiml.expose_secret(), code);
 }
+
+/// L-2407: XML 1.0 excludes these scalar values even in escaped text.
+#[test]
+fn xml_character_replacement_keeps_words_separate() {
+    let forbidden = ('\0'..='\u{8}')
+        .chain(['\u{b}', '\u{c}'])
+        .chain('\u{e}'..='\u{1f}')
+        .chain(['\u{fffe}', '\u{ffff}']);
+    for c in forbidden {
+        assert_eq!(xml_escape(&format!("one{c}two")), "one\u{fffd}two", "{c:?}");
+    }
+    let legal = "\t\n\r ¡sí! \u{7f}\u{85}\u{d7ff}\u{e000}\u{fffd} 🏡 \u{10ffff}";
+    assert_eq!(xml_escape(legal), legal);
+}
+
+#[test]
+fn xml_character_replacement_preserves_escaped_speech_in_the_bridge() {
+    let words = "Call\0now & say <sí>\u{ffff}please";
+    let bridge = owner_bridge_twiml(&from(&pool()), &secret(HER), words).expect("bridge");
+    assert!(
+        bridge
+            .expose_secret()
+            .contains("<Say>Call\u{fffd}now &amp; say &lt;sí&gt;\u{fffd}please</Say>")
+    );
+}

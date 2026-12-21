@@ -338,9 +338,7 @@ pub fn hangup_twiml() -> String {
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Hangup/></Response>".to_owned()
 }
 
-/// `text` with the five XML special characters escaped: the one helper every TwiML builder in this
-/// crate runs each interpolated word, line and URL through (D-4052 B19). A value with none of the
-/// five comes back unchanged, so today's TwiML stays byte for byte the same.
+/// Escape markup and replace forbidden XML 1.0 characters with U+FFFD (D-4052 B19, D-7538).
 pub(crate) fn xml_escape(text: &str) -> String {
     text.chars()
         .map(|c| match c {
@@ -349,6 +347,8 @@ pub(crate) fn xml_escape(text: &str) -> String {
             '>' => "&gt;".to_owned(),
             '"' => "&quot;".to_owned(),
             '\'' => "&apos;".to_owned(),
+            '\0'..='\u{8}' | '\u{b}' | '\u{c}' => char::REPLACEMENT_CHARACTER.to_string(),
+            '\u{e}'..='\u{1f}' | '\u{fffe}' | '\u{ffff}' => char::REPLACEMENT_CHARACTER.to_string(),
             other => other.to_string(),
         })
         .collect()
