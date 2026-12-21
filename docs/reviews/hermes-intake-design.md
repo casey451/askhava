@@ -54,7 +54,7 @@ Tests include one smoke test with real git: a throwaway ed25519 key signs a comm
 
 - `cycle.py` removes HX ids from the list `st.eligible` returns and adds one back only under this policy: switch on, `main` green, no `build_hold`, no stage gate or quiet window holding claims, no other HX task in flight, and no `kit/tasks.json` task eligible for a free lane this cycle. Then it picks the lowest L number.
 - The HX entry carries the open stage of the tasks in flight (or the current stage when none is), and it is claimed only through `lanes.compatible_ids` and `lanes.exclusive_ids`. File-overlap and crate limits therefore apply, and plan tasks keep their order and lanes. FIX-MAIN keeps its priority.
-- The switch is `kit/runner.json` `hermes_intake`. T1019 adds it as `false` and wires it into `Config` in `runner/__main__.py`, along with the git interface (default `None`, which disables the intake). T1020 sets it to `true`. When it is false, no new claims are made and in-flight HX tasks finish.
+- The switch is `kit/runner.json` `hermes_intake`. T1019 adds it as `false` and wires it into `Config` in `runner/__main__.py`, along with the git interface (default `None`, which disables the intake). T1025 sets it to `true` (D-7471; T1020 wires the intake with it still `false`). When it is false, no new claims are made and in-flight HX tasks finish.
 
 ## 5. Outcome
 
