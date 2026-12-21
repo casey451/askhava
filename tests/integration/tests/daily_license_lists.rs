@@ -26,7 +26,8 @@ use askhava_core::api::{
 use askhava_licensing::api::{
     ACTIVE_CHECK_KIND, ActiveLicenses, CITY_HEADER, DAILY_LISTS_KIND, DailyList, DailyListSettings,
     FailureLimits, ImportError, LIST_HOUR_KEY, LIST_RETRY_KEY, LOOKUP_BATCH_KEY, ListFailureAlert,
-    ListRun, ROC_HEADER, check_license, latest_check_active, run_daily_list, schedule_daily_lists,
+    ListRun, ROC_HEADER, check_license, latest_check_active, next_slot, run_daily_list,
+    schedule_daily_lists,
 };
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
@@ -311,6 +312,23 @@ async fn td_lic_28_a_list_never_recorded_alerts_from_its_first_failure(pool: PgP
     let (listed, still) = (ListFailureAlert::Listed, ListFailureAlert::StillFailing);
     assert_eq!(raised, [(12, vec![listed]), (24, vec![still])]);
     assert_eq!(roc_runs, 2, "the good list runs once a day");
+}
+
+/// L-1977: fractional times keep their nanoseconds when selecting the next retry slot, and exact
+/// boundaries stay strictly future.
+#[test]
+fn l_1977_next_slot_keeps_fractional_nanoseconds() {
+    let hours = SignedDuration::from_hours(1);
+    let cases = [
+        ("2026-11-02T11:59:59.5Z", "2026-11-02T12:00:00Z"),
+        ("2026-11-02T12:00:00Z", "2026-11-02T13:00:00Z"),
+        ("2026-11-02T12:59:59.5Z", "2026-11-02T13:00:00Z"),
+        ("2026-11-02T13:00:00Z", "2026-11-02T14:00:00Z"),
+        ("2026-11-02T13:00:00.000000001Z", "2026-11-02T14:00:00Z"),
+    ];
+    for (now, want) in cases {
+        assert_eq!(next_slot(at(now), 6, hours), Some(at(want)), "now = {now}");
+    }
 }
 
 /// TD-LIC-28: the run hour, the re-run cadence and the batch cap are settings, each refused by key

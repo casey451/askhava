@@ -248,13 +248,17 @@ fn list_day(now: Timestamp, run_hour: i8) -> Date {
 }
 
 /// The first instant after `now` on the grid of `every` anchored at today's run hour (Arizona):
-/// the slots of the daily list run and its LIC-039 retries.
+/// the slots of the daily list run and its LIC-039 retries. Uses signed nanosecond Euclidean
+/// division so fractional times select the full-precision slot and exact boundaries stay future
+/// (L-1977).
 #[must_use]
 pub fn next_slot(now: Timestamp, run_hour: i8, every: SignedDuration) -> Option<Timestamp> {
     let anchor = run_time(arizona_day(now), run_hour)?;
-    let step = every.as_secs().max(1);
-    let k = now.duration_since(anchor).as_secs().div_euclid(step) + 1;
-    let offset = SignedDuration::from_secs(step.checked_mul(k)?);
+    let step = every.as_nanos().max(1_000_000_000);
+    let diff = now.duration_since(anchor).as_nanos();
+    let k = diff.div_euclid(step).checked_add(1)?;
+    let offset_ns = step.checked_mul(k)?;
+    let offset = SignedDuration::from_nanos(i64::try_from(offset_ns).ok()?);
     anchor.checked_add(offset).ok()
 }
 
