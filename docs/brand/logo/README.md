@@ -46,4 +46,4 @@ Print shops match ink to a swatch: ask for a proof against the hex value. No Pan
     pip install fonttools brotli skia-pathops pillow cairosvg
     python3 docs/brand/logo/build.py
 
-The live site still serves `app/site/static/brand/`. Those files change only when the site copy task in `../WEBSITE_COPY.md` runs.
+The live site still serves `app/site/static/brand/`. Those files stay as they are until the UI rework.

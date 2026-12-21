@@ -36,7 +36,7 @@ As of its Dec 20 03:33Z checkpoint: VALID 3 high, 124 medium, 425 low, 16 info; 
 - **Known gap** (Fable, D-7464): when a reviewer-approved attempt's hand-in smoke goes red and the task is requeued (not BLOCKED), the runner keeps no WIP (`runner/cycle.py` `_ending_kind`). Plan it if another reviewed attempt is lost this way. A related loss: a WIP save is skipped when the PII scan matches a test's fake sentinel data (T1000 attempt 1, `wip_skipped`).
 - PR #2231 (D-7465, a T1000 cite) was closed as moot: T1000 is DONE.
 
-- **New website copy** (Casey approved the slogan "Good work starts with a good fit." on Dec 21, 2026): the words are in `docs/brand/WEBSITE_COPY.md`, which lists the rule changes (section 15) and the order of work with files and tests (section 18). Nothing on the site has changed yet. It needs a plan change first (WEB-004, WORD-024 and others). Rule change 4 (BIZ-030) waits for a legal read.
+- **New website copy** (Casey approved the slogan "Good work starts with a good fit." on Dec 21, 2026): the words are in `docs/brand/WEBSITE_COPY.md`, which lists the rule changes (section 15) and the order of work with files and tests (section 18). **On hold: do not put it on the site yet.** Casey said on Dec 21, 2026 that a UI rework comes first and this copy is being kept ready for it. When that starts, it needs a plan change first (WEB-004, WORD-024 and others). Rule change 4 (BIZ-030) waits for a legal read.
 
 ## 5. After the fix phase, before the accounts
 

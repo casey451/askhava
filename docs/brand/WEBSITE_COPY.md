@@ -1,6 +1,6 @@
 # Laftly website copy
 
-December 21, 2026. Final words for every public page, in reading order, built on the approved slogan **Good work starts with a good fit.** Framework and rules: `docs/brand/BRAND.md`. **Status: approved words, not on the site yet.** The page templates, `docs/copy/site-copy.md` and the spec still hold the old copy until the tasks in section 18 run.
+December 21, 2026. Final words for every public page, in reading order, built on the approved slogan **Good work starts with a good fit.** Framework and rules: `docs/brand/BRAND.md`. **Status: approved words, not on the site yet.** The page templates, `docs/copy/site-copy.md` and the spec still hold the old copy. Casey is keeping these words ready for the UI rework (December 21, 2026), so nothing here goes on the site before then. The rework may change the layout; section 18 lists the files as they stand today.
 
 How to read this file
 - Each block has a heading in the same form `docs/copy/site-copy.md` uses: page, block, then (homeowner) or (business). The words to paste are the quoted lines under it.
