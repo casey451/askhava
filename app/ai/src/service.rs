@@ -19,9 +19,7 @@ use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
-use crate::models::{
-    self, AiConfig, AiError, CallRow, Endpoint, Fault, INTAKE_READING, Reply, Transport,
-};
+use crate::models::{self, AiConfig, AiError, CallRow, Fault, INTAKE_READING, Reply, Transport};
 use crate::schemas::{
     Discard, IntakeReading, Language, OpenTrades, Tag, intake_schema, parse_reading, wrap,
 };
@@ -158,20 +156,22 @@ pub(crate) fn retry_wait(fault: Fault, attempts: u32) -> Option<Duration> {
     }
 }
 
-/// Sends `body` for AI job `job` to `/v1/messages` with the AI-023 retries, all within the
-/// timeout setting; returns the result and the number of attempts made.
+/// AI-023 retries within one timeout. Keep only the final attempt's request ID (AI-024).
+/// Successful replies carry their own ID. The third value preserves it on failure.
 pub(crate) async fn send<T: Transport>(
     transport: &T,
     config: &AiConfig,
     job: &str,
     subject: Uuid,
     body: &Value,
-) -> (Result<Reply, CallEnd>, u32) {
+) -> (Result<Reply, CallEnd>, u32, Option<String>) {
+    let mut id = None;
     let mut attempts = 0;
     let run = async {
         loop {
             attempts += 1;
-            match transport.post(Endpoint::Messages, job, subject, body).await {
+            id = None;
+            match transport.post_message(job, subject, body, &mut id).await {
                 Ok(reply) => return Ok(reply),
                 Err(fault) => match retry_wait(fault, attempts) {
                     Some(wait) => tokio::time::sleep(wait).await,
@@ -181,7 +181,7 @@ pub(crate) async fn send<T: Transport>(
         }
     };
     let result = tokio::time::timeout(config.timeout(), run).await;
-    (result.unwrap_or(Err(CallEnd::TimedOut)), attempts)
+    (result.unwrap_or(Err(CallEnd::TimedOut)), attempts, id)
 }
 
 fn end_of(fault: Fault) -> CallEnd {
@@ -279,7 +279,9 @@ pub(crate) async fn call<'a, T: Transport>(
 ) -> (CallRow<'a>, Result<IntakeReading, CallEnd>) {
     let mut row = CallRow::new(call.subject, names(), config.model());
     let body = intake_request(config, call.text);
-    let (sent, attempts) = send(transport, config, INTAKE_READING.job, call.subject, &body).await;
+    let (sent, attempts, id) =
+        send(transport, config, INTAKE_READING.job, call.subject, &body).await;
+    row.request_id = id.filter(|id| is_request_id(id));
     let result = sent.and_then(|reply| {
         row.request_id = reply.request_id.filter(|id| is_request_id(id));
         reading_from_reply(&reply.body, call.open)

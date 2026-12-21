@@ -46,9 +46,27 @@ impl AiAdapter for Wire {
         idempotency: &IdempotencyKey,
         request: &serde_json::Value,
     ) -> Result<serde_json::Value, AdapterError> {
+        self.create_message_with_id(idempotency, request, &mut None)
+            .await
+    }
+
+    async fn create_message_with_id(
+        &self,
+        idempotency: &IdempotencyKey,
+        request: &serde_json::Value,
+        request_id: &mut Option<String>,
+    ) -> Result<serde_json::Value, AdapterError> {
         match self {
-            Self::StandIn(client) => client.create_message(idempotency, request).await,
-            Self::Api(client) => client.create_message(idempotency, request).await,
+            Self::StandIn(client) => {
+                client
+                    .create_message_with_id(idempotency, request, request_id)
+                    .await
+            }
+            Self::Api(client) => {
+                client
+                    .create_message_with_id(idempotency, request, request_id)
+                    .await
+            }
         }
     }
 }

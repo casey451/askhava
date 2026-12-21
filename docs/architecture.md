@@ -172,6 +172,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Verified fixes (D-7495 through D-7497). Catalog locks served choices. Intake ties eligibility to the current request. Portals reads quote state from one snapshot. Businesses rechecks coverage and locks before recording complaints.
 
+- Ai (D-7543). The provider adapter passes the request ID through the server client on both success and HTTP failure.
 - Verified fixes (D-7498 through D-7500). Payments checks report ranges and propagates ledger failures. Intake commits notifications and timers with their triggering writes. Messaging checks settlement ownership. Privacy processes local photo listings in pages.
 
 - Verified fixes (D-7501 through D-7503). Businesses and quotes batch historical lookups. Server records admission time separately from business time. Portals retains unsent drafts on repeated reply presses.

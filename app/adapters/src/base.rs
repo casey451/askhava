@@ -692,6 +692,40 @@ fn is_public_v6(ip: Ipv6Addr) -> bool {
         && !(first == 0x2001 && (second == 0 || second == 0x0db8))
 }
 
+impl VendorHttp {
+    /// AI-024: keep only a single bounded request ID, even if the call then fails.
+    pub(crate) async fn json_with_request_id(
+        &self,
+        request: reqwest::RequestBuilder,
+        request_id: &mut Option<String>,
+    ) -> Result<serde_json::Value, AdapterError> {
+        *request_id = None;
+        let response = request.send().await.map_err(|error| send_error(&error))?;
+        let mut ids = response.headers().get_all("request-id").into_iter();
+        if let (Some(value), None) = (ids.next(), ids.next())
+            && let Ok(id) = value.to_str()
+            && (1..=128).contains(&id.len())
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+        {
+            *request_id = Some(id.to_owned());
+        }
+        let status = response.status();
+        let bytes = response
+            .bytes()
+            .await
+            .map_err(|_| AdapterError::OutcomeUnknown)?;
+        if !status.is_success() {
+            return Err(AdapterError::Vendor {
+                status: status.as_u16(),
+                code: None,
+            });
+        }
+        serde_json::from_slice(&bytes).map_err(|_| AdapterError::Decode)
+    }
+}
+
 /// SEC-041 (T915): the stand-in media gate needs every part; Test and Live, a missing build
 /// feature and any base but the literal loopback `/twilio` root shut it.
 #[cfg(test)]

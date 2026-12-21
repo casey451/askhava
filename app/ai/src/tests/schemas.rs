@@ -253,7 +253,8 @@ async fn adapter_transport_sends_only_messages_with_a_job_keyed_id() {
             .post(Endpoint::Messages, job, subject, &body)
             .await
             .unwrap();
-        assert_eq!(reply.request_id.as_deref(), Some("msg_fake01"));
+        assert_eq!(reply.body["id"], "msg_fake01");
+        assert_eq!(reply.request_id, None);
     }
     let calls = seen.lock().unwrap();
     assert!(calls.iter().all(|(_, sent)| *sent == body));

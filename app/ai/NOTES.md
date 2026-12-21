@@ -21,6 +21,7 @@
 - [AI-008] (rules) `switch::read_intake` returns `AiOff::SwitchOff` without calling the adapter (D-841).
 - [AI-013] (rules) AI-013: `service::write_reading`: `ai.reading` without text, trade and job type as code names only in the stream event, same transaction as the call row (D-842).
 - [AI-014] (rules) AI-014: `switch::weekly_counts`: numbers only.
+- [AI-024] (fix) L-2574 (D-7543). Intake and writing record the final attempt’s validated provider request ID when available. JSON message IDs remain in the reply body.
 - [AI-015 AI-024] (rules) AI-015, AI-024: `models::INTAKE_READING` (versioned); the model ID is `AiConfig::model`; each `ai.call_stat` row holds model, instruction version and request ID.
 - [AI-021 CARD-010] (rules) AI-021: `schemas::screen_text` (on an NFKC copy, invisible characters dropped by `core`'s `visible_text` (D-1362, D-7425), that it returns: CARD-010 list from `catalog::api::restricted_match`, links with any path or query, `TextKind::cap`; D-814); `read_intake` makes no call for unverified web chat or past `ASKHAVA_AI_DAILY_CAP` (alert `ai.daily_cap`).
 - [AI-019 WORD-022 WORD-003] (rules) AI-019 (D-492, D-493, D-988, D-989): `output_checks::check_output`, in order: `screen_text`; on a folded copy (accents dropped, lower case) `$` and price words, the English and Spanish cause words, WORD-022 phrases, WORD-003 claims, caller-passed business names; `adds_fact` (a number, digits in any script, or capitalized word absent from her words, answers, photo notes, bank wording;

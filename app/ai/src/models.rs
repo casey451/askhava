@@ -259,6 +259,19 @@ pub trait Transport {
         subject: Uuid,
         body: &serde_json::Value,
     ) -> impl Future<Output = Result<Reply, Fault>> + Send;
+
+    /// One Messages attempt. A transport with HTTP metadata can retain the response ID
+    /// even if the status or body prevents constructing a successful reply (AI-024).
+    fn post_message(
+        &self,
+        job: &str,
+        subject: Uuid,
+        body: &serde_json::Value,
+        request_id: &mut Option<String>,
+    ) -> impl Future<Output = Result<Reply, Fault>> + Send {
+        *request_id = None;
+        self.post(Endpoint::Messages, job, subject, body)
+    }
 }
 
 /// The transport over an `adapters` AI client (the stand-in in the build, AI-009).
@@ -286,15 +299,28 @@ impl<A: AiAdapter + Sync> Transport for AdapterTransport<A> {
         if endpoint != Endpoint::Messages {
             return Err(Fault::Malformed);
         }
+        self.post_message(job, subject, body, &mut None).await
+    }
+
+    async fn post_message(
+        &self,
+        job: &str,
+        subject: Uuid,
+        body: &serde_json::Value,
+        request_id: &mut Option<String>,
+    ) -> Result<Reply, Fault> {
         let key =
             IdempotencyKey::derive(&self.id_secret, "ai.messages", &[job, &subject.to_string()]);
-        match self.adapter.create_message(&key, body).await {
-            Ok(body) => {
-                let request_id = body["id"].as_str().map(str::to_owned);
-                Ok(Reply { body, request_id })
-            }
-            Err(error) => Err(adapter_fault(&error)),
-        }
+        *request_id = None;
+        let body = self
+            .adapter
+            .create_message_with_id(&key, body, request_id)
+            .await
+            .map_err(|error| adapter_fault(&error))?;
+        Ok(Reply {
+            body,
+            request_id: request_id.take(),
+        })
     }
 }
 

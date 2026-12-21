@@ -28,6 +28,18 @@ pub trait AiAdapter {
         idempotency: &IdempotencyKey,
         request: &serde_json::Value,
     ) -> impl Future<Output = Result<serde_json::Value, AdapterError>> + Send;
+
+    /// AI-024: capture the provider request ID even on an error. Adapters with no
+    /// response headers leave it absent. The JSON message ID has a different purpose.
+    fn create_message_with_id(
+        &self,
+        idempotency: &IdempotencyKey,
+        request: &serde_json::Value,
+        request_id: &mut Option<String>,
+    ) -> impl Future<Output = Result<serde_json::Value, AdapterError>> + Send {
+        *request_id = None;
+        self.create_message(idempotency, request)
+    }
 }
 
 /// The AI client of the build: the deterministic stand-in only (AI-009).
@@ -67,11 +79,21 @@ impl AiAdapter for StandInAi {
         idempotency: &IdempotencyKey,
         request: &serde_json::Value,
     ) -> Result<serde_json::Value, AdapterError> {
+        self.create_message_with_id(idempotency, request, &mut None)
+            .await
+    }
+
+    async fn create_message_with_id(
+        &self,
+        idempotency: &IdempotencyKey,
+        request: &serde_json::Value,
+        request_id: &mut Option<String>,
+    ) -> Result<serde_json::Value, AdapterError> {
         let call = self
             .http
             .request(Method::POST, &["v1", "messages"], Some(idempotency));
         let call = call.header("anthropic-version", API_VERSION).json(request);
-        self.http.json(call).await
+        self.http.json_with_request_id(call, request_id).await
     }
 }
 
@@ -278,8 +300,19 @@ impl AiAdapter for ClaudeAi {
         idempotency: &IdempotencyKey,
         request: &serde_json::Value,
     ) -> Result<serde_json::Value, AdapterError> {
+        self.create_message_with_id(idempotency, request, &mut None)
+            .await
+    }
+
+    async fn create_message_with_id(
+        &self,
+        idempotency: &IdempotencyKey,
+        request: &serde_json::Value,
+        request_id: &mut Option<String>,
+    ) -> Result<serde_json::Value, AdapterError> {
+        *request_id = None;
         self.http
-            .json(self.message_request(idempotency, request)?)
+            .json_with_request_id(self.message_request(idempotency, request)?, request_id)
             .await
     }
 }
