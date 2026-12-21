@@ -123,3 +123,48 @@ async fn a_check_at_a_clock_behind_keeps_database_time(pool: PgPool) {
         .expect("check");
     assert!(fresh_at(&mut conn, Timestamp::now()).await, "database time");
 }
+
+/// When the supplied clock leads database time, both stored fields follow that clock.
+async fn checked_at(conn: &mut sqlx::PgConnection, business: Uuid) -> Timestamp {
+    let (checked, listed): (jiff_sqlx::Timestamp, jiff_sqlx::Date) = sqlx::query_as(
+        "SELECT checked_at, list_date FROM licensing.license_check WHERE business_id = $1",
+    )
+    .bind(business)
+    .fetch_one(conn)
+    .await
+    .expect("live check");
+    let checked = checked.to_jiff();
+    assert_eq!(
+        listed.to_jiff(),
+        askhava_licensing::api::arizona_day(checked)
+    );
+    checked
+}
+
+/// L-1992. The throttle crosses midnight on the caller's clock during a list outage.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn spaced_live_checks_cross_arizona_midnight(pool: PgPool) {
+    use askhava_licensing::api::{FailureLimits, arizona_day, lookup_while_list_fails};
+
+    let mut conn = app(&pool).await;
+    let fake = Fake {
+        calls: AtomicUsize::new(0),
+    };
+    let second = Uuid::from_u128(0x7e57_0709_0002);
+    let businesses = [(BUSINESS, NUMBER), (second, "ROC970902")];
+    let start: Timestamp = "2090-12-10T06:59:59.950Z".parse().expect("time");
+    let limits = FailureLimits {
+        lookup_spacing: SignedDuration::from_millis(100),
+        ..FailureLimits::default()
+    };
+    let answers = lookup_while_list_fails(&mut conn, &fake, &businesses, (start, limits))
+        .await
+        .expect("fallback");
+    assert_eq!(answers, [LookupOutcome::Active; 2]);
+    assert_eq!(fake.calls.load(Ordering::SeqCst), 2);
+    let first = checked_at(&mut conn, BUSINESS).await;
+    let later = checked_at(&mut conn, second).await;
+    assert!(first >= start);
+    assert_eq!(arizona_day(first), date(2090, 12, 9));
+    assert_eq!(arizona_day(later), date(2090, 12, 10));
+}
