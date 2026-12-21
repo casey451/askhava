@@ -83,6 +83,12 @@ impl LocalStorage {
         })
     }
 
+    /// The decoded local directory used for all objects in this store.
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     fn path(&self, name: &str) -> Result<PathBuf, AdapterError> {
         let mut path = self.root.clone();
         for part in name.split('/') {
