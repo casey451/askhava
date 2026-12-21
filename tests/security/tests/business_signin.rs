@@ -420,3 +420,60 @@ async fn td_a11y_02_a_failed_submit_keeps_the_value(pool: PgPool) {
     assert!(!page.contains("disabled"));
     assert!(w.mail.links().is_empty());
 }
+
+/// A mail side whose one on-file address gets `owner@x.example`; every send fails.
+struct FailingMail {
+    business: Uuid,
+}
+
+impl SignInMail for FailingMail {
+    async fn addresses(
+        &self,
+        _db: &mut PgConnection,
+        address: &str,
+    ) -> Result<Vec<SignInAddress>, PortalsError> {
+        Ok(if address == "owner@x.example" {
+            vec![SignInAddress {
+                business: self.business,
+                mailbox: Uuid::from_u128(0xa1),
+            }]
+        } else {
+            Vec::new()
+        })
+    }
+
+    async fn send_link(
+        &self,
+        _db: &mut PgConnection,
+        _to: SignInAddress,
+        _link: &SecretString,
+    ) -> Result<(), PortalsError> {
+        Err(PortalsError::Database)
+    }
+}
+
+/// L-0201 (SEC-004, SEC-026): a failed link send still answers the same sent page as an unknown
+/// address, so a 500 does not reveal which emails are on file.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0201_send_failure_keeps_the_same_sent_page(pool: PgPool) {
+    let w = world(&pool).await;
+    let clock = Arc::new(ManualClock::new(start()));
+    let mail = Arc::new(FailingMail { business: w.x });
+    let routes = Router::new().route(
+        SIGNIN_ROUTE,
+        get(signin_form).post(signin_request::<FailingMail>),
+    );
+    let app = SignIn::new(pool, clock, mail).into_router(routes);
+    let mut browser = Browser::default();
+    let (on_file, _) = browser
+        .press(&app, "/b/sign-in", "/b/sign-in", "&email=owner@x.example")
+        .await;
+    assert!(
+        on_file.contains("Check your email"),
+        "the sent page, not an error: {on_file}"
+    );
+    let (unknown, _) = browser
+        .press(&app, "/b/sign-in", "/b/sign-in", "&email=nobody@x.example")
+        .await;
+    assert_eq!(on_file, unknown, "the reply is identical either way");
+}

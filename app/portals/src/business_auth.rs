@@ -670,7 +670,7 @@ async fn notice_post<M: SignInMail>(
             .await
             .is_err()
         {
-            return failure("link not sent");
+            tracing::warn!("sign-in link was not sent");
         }
     }
     page(jar, "sent", ("", ""), false)
@@ -733,7 +733,7 @@ pub async fn signin_request<M: SignInMail>(
             .await
             .is_err()
         {
-            return failure("link not sent");
+            tracing::warn!("sign-in link was not sent");
         }
     }
     page(jar, "sent", ("", ""), false)
