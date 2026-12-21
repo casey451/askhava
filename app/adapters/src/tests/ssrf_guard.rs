@@ -628,3 +628,22 @@ async fn email_and_ai_clients_talk_to_the_stand_in() {
         .unwrap();
     assert_eq!(reply["stop_reason"], "end_turn");
 }
+
+/// TD-SEC-20; SEC-041, L-2521: the deprecated 6to4 relay anycast range 192.88.99.0/24 is not a
+/// public unicast address, directly or inside IPv4-mapped or NAT64 form; its neighbors pass.
+#[test]
+fn l2521_deprecated_6to4_relay_is_refused() {
+    let refused = [
+        "192.88.99.0",
+        "192.88.99.1",
+        "192.88.99.255",
+        "::ffff:192.88.99.1",
+        "64:ff9b::c058:6301",
+    ];
+    for ip in refused {
+        assert!(!is_public_address(ip.parse::<IpAddr>().unwrap()), "{ip}");
+    }
+    for ip in ["192.88.100.1", "8.8.8.8"] {
+        assert!(is_public_address(ip.parse::<IpAddr>().unwrap()), "{ip}");
+    }
+}
