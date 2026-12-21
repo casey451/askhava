@@ -7,7 +7,7 @@
 //! [`leave`] is the button, for the owner only after a fresh code (SEC-038, as a saved-card
 //! change): in one transaction it moves the business to `removed`, stores the reason (or none),
 //! ends each waiting pick and moves it to the homeowner's backup (`picks::api::end_for_leaving`,
-//! PICK-047), withdraws its open quotes (`quotes::api::withdraw_for_leaving`, PICK-051), marks its
+//! PICK-047), withdraws its open quotes (`quotes::api::LeavingQuotes`, PICK-051), marks its
 //! saved cards removed (`payments::api::remove_saved_cards`), uses up every unused sign-in link
 //! and ends every session of the business. It queues one recovery task per card in the same
 //! transaction. After the commit it attempts to detach each card at Stripe
@@ -25,7 +25,7 @@ use askhava_intake::api::paused_by_homeowner;
 use askhava_ops::api::{Actor, AuditEntry, audit_once, audited};
 use askhava_payments::api::{BusinessId, detach_id, remove_saved_cards, removed_card_for_detach};
 use askhava_picks::api::{Backup, end_for_leaving, waiting_picks_of};
-use askhava_quotes::api::withdraw_for_leaving;
+use askhava_quotes::api::LeavingQuotes;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
@@ -187,10 +187,13 @@ async fn leave_in_one(
     record_reason(&mut tx, business, (AskedBy::Left, answer), now)
         .await
         .map_err(db_err)?;
-    let picks = end_picks(&mut tx, business, now).await?;
-    let quotes = withdraw_for_leaving(&mut tx, business, now)
+    let waiting = waiting_picks_of(&mut tx, business).await.map_err(db_err)?;
+    let jobs = waiting.iter().map(|&(_, job)| job);
+    let locked = LeavingQuotes::lock(&mut tx, business, jobs)
         .await
         .map_err(db_err)?;
+    let picks = end_picks(&mut tx, business, waiting, now).await?;
+    let quotes = locked.withdraw(&mut tx, now).await.map_err(db_err)?;
     let cards = remove_saved_cards(&mut tx, BusinessId(business))
         .await
         .map_err(db_err)?;
@@ -288,14 +291,16 @@ pub async fn run_card_detach<D: CardDetach + Sync>(
 }
 
 /// BIZ-051, PICK-047, CON-029: ends each waiting pick of `business`, with the job's homeowner
-/// pause read under the transaction.
+/// pause read under the transaction. Keep oldest-first pick order after locking
+/// all affected jobs in UUID order (L-0281).
 async fn end_picks(
     tx: &mut PgConnection,
     business: Uuid,
+    waiting: Vec<(Uuid, Uuid)>,
     now: Timestamp,
 ) -> Result<Vec<(Uuid, Backup)>, LeaveError> {
     let mut ended = Vec::new();
-    for (pick, job) in waiting_picks_of(tx, business).await.map_err(db_err)? {
+    for (pick, job) in waiting {
         let paused = paused_by_homeowner(tx, job).await.map_err(db_err)?;
         let by = (Actor::Business(business), now);
         let backup = end_for_leaving(tx, (pick, job), paused, by)

@@ -199,6 +199,7 @@
 - [PICK-051] (task 384) `quotes::models::list_rows` returns `ListRow` (`Pickable`, `Unavailable`, `Withdrawn`) in page order and `notify::list_texts` numbers LIST lines by page number, skips unavailable ones, writes the withdrawn line and sends nothing when no line is pickable. `quotes::api::shown_card` and `ShownCard` add "Updated <time>" to the card for both readers (`notify::updated_line`).
 - [PICK-051] (task 384) Test: `tests/integration/tests/quote_shown_changes.rs`.
 - [BIZ-022 BIZ-052 PICK-041 SEC-041] (task 165) cross-reference (D-3620): T165: `grep -n '(task 165)' app/businesses/NOTES.md`.
+- [BIZ-051 PICK-051] (fix) L-0281 (D-7547). `LeavingQuotes::lock` locks each distinct job once in UUID order across pending picks and open quotes. The portal ends the picks before `withdraw` consumes the quote list in that transaction.
 - [BIZ-051 BIZ-054] (task 228) cross-reference (D-3620): T228: `grep -n '(task 228)' docs/build-notes.md`.
 - [PICK-042 PICK-054 PICK-011] (task 388) cross-reference (D-3620): T388: `grep -n '(task 388)' docs/build-notes.md`.
 - [CARD-020 CARD-021 QH-004 QH-005] (task 313) cross-reference (D-3620): T313: `grep -n '(task 313)' docs/build-notes.md`.
