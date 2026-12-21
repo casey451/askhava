@@ -80,13 +80,8 @@ fn encode(text: &str) -> String {
         .collect()
 }
 
-/// POSTs `fields` to `path` (with its query), signed over `signed_base` + `path`; the status.
-async fn post(
-    hooks: &Arc<Webhooks>,
-    path: &str,
-    fields: &[(&str, &str)],
-    signed_base: &str,
-) -> StatusCode {
+/// The POST request for `fields` to `path` (with its query), signed over `signed_base` + `path`.
+fn signed_request(path: &str, fields: &[(&str, &str)], signed_base: &str) -> Request<Body> {
     let body: Vec<String> = fields
         .iter()
         .map(|(n, v)| format!("{n}={}", encode(v)))
@@ -99,14 +94,24 @@ async fn post(
         mac.update(name.as_bytes());
         mac.update(value.as_bytes());
     }
-    let request = Request::post(path)
+    Request::post(path)
         .header(
             "X-Twilio-Signature",
             STANDARD.encode(mac.finalize().into_bytes()),
         )
         .header("Content-Type", "application/x-www-form-urlencoded")
         .body(Body::from(body.join("&")))
-        .expect("request");
+        .expect("request")
+}
+
+/// POSTs `fields` to `path` (with its query), signed over `signed_base` + `path`; the status.
+async fn post(
+    hooks: &Arc<Webhooks>,
+    path: &str,
+    fields: &[(&str, &str)],
+    signed_base: &str,
+) -> StatusCode {
+    let request = signed_request(path, fields, signed_base);
     routes(Arc::clone(hooks))
         .oneshot(request)
         .await
@@ -247,6 +252,58 @@ async fn td_con_05_an_opt_out_ends_the_text_at_messaging(pool: PgPool) {
             "consent",
             "zip_question"
         ]
+    );
+}
+
+/// L-0144 (CON-008, TXT-012): dropping the webhook request after its delivery starts does not
+/// cancel the delivery; the opt-out still commits when the blocked transaction is released.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0144_dropped_delivery_still_commits_opt_out(pool: PgPool) {
+    let h = hooks(&pool);
+    let mut gate = pool.begin().await.expect("gate");
+    sqlx::query("LOCK TABLE messaging.inbox IN EXCLUSIVE MODE")
+        .execute(&mut *gate)
+        .await
+        .expect("block the inbox insert");
+    let sid = format!("SM{:032}", 1);
+    let fields = [
+        ("MessageSid", sid.as_str()),
+        ("From", HOME),
+        ("To", ASK_HAVA),
+        ("Body", "STOP"),
+    ];
+    let request = signed_request(INBOUND_PATH, &fields, BASE);
+    let app = routes(Arc::clone(&h));
+    let call = tokio::spawn(async move { app.oneshot(request).await });
+    let waiting = "SELECT count(*) FROM pg_locks WHERE relation = 'messaging.inbox'::regclass AND NOT granted";
+    tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        while count(&pool, waiting).await == 0 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the delivery waits on the inbox insert");
+    call.abort();
+    assert!(call.await.expect_err("aborted").is_cancelled());
+    gate.rollback().await.expect("unblock");
+    let optout = "SELECT count(*) FROM messaging.optout_event WHERE action = 'opt_out'";
+    let committed = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        loop {
+            if count(&pool, optout).await > 0 {
+                return true;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await;
+    assert_eq!(
+        committed.ok(),
+        Some(true),
+        "the dropped delivery committed the opt-out"
+    );
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM messaging.inbox").await,
+        1
     );
 }
 

@@ -275,7 +275,7 @@ async fn inbound(
     body: Bytes,
 ) -> StatusCode {
     match verified(&h, &uri, &head, &body) {
-        Ok(hook) => answer(text_turn(&h, &hook, ai.map(|Extension(ai)| ai)).await),
+        Ok(hook) => text_detached(h, hook, ai).await,
         Err(code) => code,
     }
 }
@@ -287,7 +287,7 @@ async fn status(
     body: Bytes,
 ) -> StatusCode {
     match verified(&h, &uri, &head, &body) {
-        Ok(hook) => answer(in_transaction(&h, &hook, Kind::Status).await),
+        Ok(hook) => status_detached(h, hook).await,
         Err(code) => code,
     }
 }
@@ -1450,4 +1450,36 @@ async fn receive_locked(
         .await?;
     }
     receive_inbound(db, hook, now).await
+}
+
+/// L-0144: a webhook delivery future on its own task.
+type WebhookWork = std::pin::Pin<Box<dyn std::future::Future<Output = Step<()>> + Send>>;
+
+/// L-0144: runs `work` on its own task so a dropped client request does not cancel the delivery,
+/// then answers as [`answer`] does; a panicked task is a database-style 500, with nothing logged.
+async fn detached(work: WebhookWork) -> StatusCode {
+    match tokio::spawn(work).await {
+        Ok(done) => answer(done),
+        Err(_) => {
+            tracing::error!("twilio webhook delivery task failed");
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+    }
+}
+
+/// L-0144: the text webhook's delivery on its own task.
+async fn text_detached(
+    h: Arc<Webhooks>,
+    hook: VerifiedWebhook,
+    ai: Option<Extension<SharedAi>>,
+) -> StatusCode {
+    let work: WebhookWork =
+        Box::pin(async move { text_turn(&h, &hook, ai.map(|Extension(ai)| ai)).await });
+    detached(work).await
+}
+
+/// L-0144: the status webhook's delivery on its own task.
+async fn status_detached(h: Arc<Webhooks>, hook: VerifiedWebhook) -> StatusCode {
+    let work: WebhookWork = Box::pin(async move { in_transaction(&h, &hook, Kind::Status).await });
+    detached(work).await
 }
