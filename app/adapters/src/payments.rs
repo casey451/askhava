@@ -901,13 +901,14 @@ mod tests {
         fn finish_within(&mut self, limit: Duration) -> bool {
             self.stop.store(true, Ordering::SeqCst);
             let started = Instant::now();
-            while started.elapsed() < limit {
-                if self.worker.as_ref().is_none_or(JoinHandle::is_finished) {
-                    return self.join_worker();
-                }
+            while started.elapsed() < limit && !self.worker_finished() {
                 thread::sleep(Duration::from_millis(5));
             }
-            false
+            self.worker_finished() && self.join_worker()
+        }
+
+        fn worker_finished(&self) -> bool {
+            self.worker.as_ref().is_none_or(JoinHandle::is_finished)
         }
 
         fn join_worker(&mut self) -> bool {
