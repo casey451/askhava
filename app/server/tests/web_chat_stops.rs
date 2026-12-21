@@ -466,6 +466,12 @@ async fn td_con_36_a_contact_with_no_digest_lists_nothing(pool: PgPool) {
     assert_eq!(cleared, Ok(PhoneClear::Cleared), "the phone cleared");
     tx.commit().await.expect("commit");
     let page = chat.say("STOP").await;
+    assert!(
+        page.contains(
+            "<div id=\"chat-notice\" role=\"alert\" tabindex=\"-1\" autofocus>\n<p><a href=\"#chat-words\">Something went wrong on our side. Please try again.</a></p>"
+        ),
+        "the visible failure summary"
+    );
     let confirm = body(CONFIRMATION_TEMPLATE, Language::En, false);
     assert!(!page.contains(&confirm), "no CON-009 words");
     assert!(ours(&page).is_empty(), "nothing shown as ours");
