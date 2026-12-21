@@ -1099,6 +1099,20 @@ pub(crate) async fn insert_golden(
     .map_err(|_| IntakeError::Database)
 }
 
+/// Whether `intake.golden_result` already holds a run for `version` (OPS-040, L-1686).
+pub(crate) async fn golden_exists(
+    db: &mut PgConnection,
+    version: &str,
+) -> Result<bool, IntakeError> {
+    sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM intake.golden_result WHERE catalog_version = $1) AS \"stored!\"",
+        version
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| IntakeError::Database)
+}
+
 /// Every stored run, newest first (OPS-040).
 pub(crate) async fn golden_rows(
     db: &mut PgConnection,
