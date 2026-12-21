@@ -363,8 +363,17 @@ fn td_ops_36_a_planted_kind_or_an_ownerless_entry_fails_and_a_registered_one_is_
 
 /// Queues one [`PLANTED`] task with one attempt and runs it through `registry`: dead-lettered.
 async fn dead_letter(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
+    dead_letter_kind(pool, registry, clock, PLANTED).await;
+}
+
+async fn dead_letter_kind(
+    pool: &PgPool,
+    registry: &Registry,
+    clock: &ManualClock,
+    kind: &'static str,
+) {
     let mut task = NewTask::new(
-        PLANTED,
+        kind,
         json!({"job": Uuid::from_u128(0x7e57_0327)}),
         clock.now(),
     );
@@ -376,7 +385,7 @@ async fn dead_letter(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
     let dead: Option<String> = sqlx::query_scalar(
         "SELECT last_error FROM core.task WHERE kind = $1 AND dead_at IS NOT NULL ORDER BY id DESC LIMIT 1",
     )
-    .bind(PLANTED)
+    .bind(kind)
     .fetch_optional(pool)
     .await
     .expect("dead letter");
@@ -629,4 +638,39 @@ async fn dead_monitor_recovers_in_the_same_hour_without_restart(pool: PgPool) {
         .await
         .expect("successor remains");
     assert_eq!(monitor_counts(&pool).await, (1, 1, 1));
+}
+
+/// L-1497. Unregistered names outside the alert code-name grammar stay distinct without
+/// exposing the original names in alerts or worker logs.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn invalid_no_handler_kinds_raise_distinct_redacted_alerts_once(pool: PgPool) {
+    let clock = Arc::new(ManualClock::new(
+        "2026-11-02T17:00:00Z".parse().expect("time"),
+    ));
+    let production = production_registry(clock.clone());
+    let kinds = ["fictional task alpha", "fictional task beta"];
+    let capture = askhava_integration::log_capture::start();
+    for kind in kinds {
+        dead_letter_kind(&pool, &production, &clock, kind).await;
+    }
+    let fallback = "core.invalid_task_kind";
+    let expected = kinds.map(|kind| {
+        (
+            "high".to_owned(),
+            fallback.to_owned(),
+            no_handler_alert::kind_id(kind),
+        )
+    });
+    assert_ne!(expected[0].2, expected[1].2);
+    for _ in 0..2 {
+        no_handler_alert::run_check(&pool, Environment::Test, clock.now())
+            .await
+            .expect("check");
+        let raised = alerts(&pool).await;
+        assert_eq!(raised.len(), 2);
+        assert!(expected.iter().all(|alert| raised.contains(alert)));
+    }
+    let logs = capture.all();
+    assert!(logs.contains(fallback));
+    assert!(kinds.iter().all(|kind| !logs.contains(*kind)));
 }
