@@ -361,8 +361,9 @@ async fn td_call_22_a_safety_call_carries_its_twiml_and_a_person_acknowledges_on
     );
 }
 
-/// TD-CALL-22 (OPS-028, D-2771): `answered` then `machine_end_beep` never acknowledges the alert;
-/// a later call's `no-answer` logs `nobody`, and neither is decided twice.
+/// TD-CALL-22 (OPS-028, D-2771): `answered` then `machine_end_beep` never acknowledges the alert,
+/// bare `machine_` and `machinery` log `unknown`; a later call's `no-answer` logs `nobody`, and
+/// none is decided twice.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_call_22_a_machine_or_nobody_never_acknowledges(pool: PgPool) {
     let fake = stand_in();
@@ -374,6 +375,14 @@ async fn td_call_22_a_machine_or_nobody_never_acknowledges(pool: PgPool) {
     deliver(&h, &given).await;
     assert!(!resolved(&pool, machine.alert).await);
     assert_eq!(count(&pool, SAFETY_RESULT_ACTION, Some("machine")).await, 1);
+    for (phone, detected) in [("+19285550174", "machine_"), ("+19285550175", "machinery")] {
+        let unknown = emergency(&mut db, phone).await;
+        let sid = place(&pool, fake.1, &unknown).await;
+        let given = progress(fake.1, &sid, detected).await;
+        deliver(&h, &given).await;
+        assert!(!resolved(&pool, unknown.alert).await, "{detected}");
+    }
+    assert_eq!(count(&pool, SAFETY_RESULT_ACTION, Some("unknown")).await, 2);
     let nobody = emergency(&mut db, "+19285550173").await;
     let sid = place(&pool, fake.1, &nobody).await;
     let given = progress(fake.1, &sid, "no-answer").await;
@@ -381,7 +390,7 @@ async fn td_call_22_a_machine_or_nobody_never_acknowledges(pool: PgPool) {
     deliver(&h, &given).await;
     assert!(!resolved(&pool, nobody.alert).await);
     assert_eq!(count(&pool, SAFETY_RESULT_ACTION, Some("nobody")).await, 1);
-    assert_eq!(count(&pool, SAFETY_RESULT_ACTION, None).await, 2);
+    assert_eq!(count(&pool, SAFETY_RESULT_ACTION, None).await, 4);
     assert_eq!(count(&pool, ALERT_ACKNOWLEDGED_ACTION, None).await, 0);
 }
 
