@@ -62,8 +62,7 @@
 //! T588 (A11Y-012, CON-019, D-4052): a refused post comes back with the email, the text phone and
 //! the ticked categories bound in [`Entered`]; the pest attestation and the E-SIGN box show ticked
 //! again only when ticked in that same post, never on a fresh form, from anything stored, or under
-//! [`CONSENT_AGAIN`]. A fresh form's tags are unchanged. L-0590 also binds the posted pest license
-//! number and pest class ticks on that same re-render.
+//! [`CONSENT_AGAIN`]. A fresh form's tags are unchanged.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -397,9 +396,8 @@ pub async fn signup_can_finish(
 /// What the business typed into the form, shown again with the reason when one field is refused
 /// (BIZ-022, BIZ-052, LIC-011, A11Y-012, D-2943, D-2954, D-4052). The fields post as
 /// `business_name`, `trade_name`, `roc_number`, `btr_number`, `city_license_number`,
-/// `google_link`, `yelp_link`, `email`, `text_phone`, `category`, `pest_license`, `pest_number`,
-/// `pest_category` and `consent`; the server checks them, so none carries `required`. Its `Debug`
-/// never shows the email, phone or pest license number.
+/// `google_link`, `yelp_link`, `email`, `text_phone`, `category`, `pest_license` and `consent`;
+/// the server checks them, so none carries `required`. Its `Debug` never shows the email or phone.
 #[derive(Clone, Copy, Default)]
 pub struct Entered<'a> {
     /// The business name (required by the server, D-2943).
