@@ -79,6 +79,7 @@ pub async fn rebuild_charge(
                 continue;
             }
             Held::Answer(answer) => {
+                db(tx.rollback().await)?;
                 return Ok(answer.unwrap_or(Rebuilt::Unmatched(charge.id.clone())));
             }
         };

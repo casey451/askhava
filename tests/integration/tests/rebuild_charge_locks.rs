@@ -205,3 +205,49 @@ async fn td_ops_45_a_newer_attempt_made_while_waiting_is_booked_on(pool: PgPool)
     assert_eq!(answer, Rebuilt::Booked);
     assert_eq!(booked(&pool, pick).await, (1, Some(2), 1));
 }
+
+/// L-0629. Probe both rows in separate statements while the recovery
+/// connection remains checked out and idle between provider pages.
+async fn assert_recovery_locks_released(other: &mut PgConnection, pick: Uuid) {
+    let attempt = sqlx::query(
+        "SELECT try_no FROM payments.charge_attempt WHERE pick_id = $1 FOR UPDATE NOWAIT",
+    )
+    .bind(pick)
+    .fetch_one(&mut *other)
+    .await;
+    let intent = sqlx::query(
+        "SELECT pick_id FROM payments.pick_intent WHERE pick_id = $1 FOR UPDATE NOWAIT",
+    )
+    .bind(pick)
+    .fetch_one(other)
+    .await;
+    attempt.expect("attempt available without reusing recovery connection");
+    intent.expect("intent available without reusing recovery connection");
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn recovery_releases_locks_on_amount_conflict(pool: PgPool) {
+    let pick = Uuid::from_u128(0x647_0006);
+    hold(&pool, pick).await;
+    let mut recovery = pool.acquire().await.expect("recovery");
+    let mut other = pool.acquire().await.expect("independent connection");
+    let mut charge = listed(pick);
+    charge.amount = 7499;
+    let answer = rebuild_charge(&mut recovery, &charge, Timestamp::now()).await;
+    assert_eq!(answer.expect("conflict"), Rebuilt::Unmatched(charge.id));
+    assert_recovery_locks_released(&mut other, pick).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn recovery_releases_locks_on_already_booked(pool: PgPool) {
+    let pick = Uuid::from_u128(0x647_0007);
+    hold(&pool, pick).await;
+    let mut recovery = pool.acquire().await.expect("recovery");
+    let mut other = pool.acquire().await.expect("independent connection");
+    let charge = listed(pick);
+    let first = rebuild_charge(&mut recovery, &charge, Timestamp::now()).await;
+    assert_eq!(first.expect("first"), Rebuilt::Booked);
+    let again = rebuild_charge(&mut recovery, &charge, Timestamp::now()).await;
+    assert_eq!(again.expect("replay"), Rebuilt::AlreadyBooked);
+    assert_recovery_locks_released(&mut other, pick).await;
+}
