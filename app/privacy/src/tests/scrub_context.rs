@@ -271,3 +271,70 @@ async fn td_ai_19_stated_names_match_after_a_key_rotation(pool: PgPool) {
     let stale = read_inbound_for(&mut db, &old, her, "hi", &WORDS).await;
     assert_eq!(stale.err(), Some(VaultError::Sealed));
 }
+
+/// Wait until rotation has selected the name and is blocked on the pending deletion.
+async fn finish_erasure(mut tx: sqlx::Transaction<'_, sqlx::Postgres>) {
+    let wait = async {
+        while !sqlx::query_scalar!(
+            r#"SELECT EXISTS(SELECT 1 FROM pg_locks WHERE NOT granted
+           AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS "waiting!""#
+        )
+        .fetch_one(&mut *tx)
+        .await
+        .expect("rotation lock")
+        {
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), wait)
+        .await
+        .expect("rotation reached the deleted name");
+    tx.commit().await.expect("erase name");
+}
+
+/// PRIV-024, PRIV-003, L-0923: erasing the only selected name must neither
+/// stop rotation early nor consume the batch's one move or produce a read audit.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn rotation_skips_an_erased_name_and_moves_the_next(pool: PgPool) {
+    let mut db = app(&pool).await;
+    let new = vault_with(
+        &format!("{},{}", key(2, 0x58), key(1, 0x57)),
+        &format!("{},{}", key(2, 0x68), key(1, 0x67)),
+    );
+    // The contact is current. The inbound read needs only its absent name field.
+    let her = contact(&mut db, &new, "928-555-0169", None).await;
+    read(&mut db, &v1(), her, "I'm Zebulon Quartermaine").await;
+    let ids = sqlx::query_scalar!(
+        "SELECT id FROM privacy.stated_name WHERE contact_id = $1 ORDER BY id",
+        her
+    )
+    .fetch_all(&mut *db)
+    .await
+    .expect("names");
+    assert_eq!(ids.len(), 2);
+    assert_eq!(stated(&mut db, her, true).await, 0);
+    let mut worker = app(&pool).await;
+    let mut tx = db.begin().await.expect("erasure");
+    let removed = sqlx::query!("DELETE FROM privacy.stated_name WHERE id = $1", ids[0])
+        .execute(&mut *tx)
+        .await
+        .expect("delete first name");
+    assert_eq!(removed.rows_affected(), 1);
+    let rotation = tokio::spawn(async move {
+        let moved = rotate_batch(&mut worker, &new, 1).await;
+        (moved, new)
+    });
+    finish_erasure(tx).await;
+    let (moved, new) = rotation.await.expect("worker");
+    assert_eq!(moved.expect("rotate survivor"), 1);
+    assert_eq!(stated(&mut db, her, false).await, 1);
+    assert_eq!(stated(&mut db, her, true).await, 1);
+    assert_eq!(rotate_batch(&mut db, &new, 1).await.expect("done"), 0);
+    let reads = audited(
+        &mut db,
+        "vault_read.privacy.rotation",
+        "privacy.stated_name",
+    )
+    .await;
+    assert_eq!(reads, [ids[1]]);
+}

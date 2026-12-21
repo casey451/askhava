@@ -815,41 +815,65 @@ async fn rotate_stated(
     vault: &Vault,
     limit: i64,
 ) -> Result<u64, VaultError> {
-    let ids = sqlx::query_scalar!(
-        "SELECT id FROM privacy.stated_name WHERE key_version < $1 OR index_version < $2 \
-         ORDER BY id LIMIT $3",
-        i32::from(vault.seal_version()),
-        i32::from(vault.index_version()),
-        limit,
+    let mut moved = 0;
+    loop {
+        let remaining = limit - moved;
+        let ids = sqlx::query_scalar!(
+            "SELECT id FROM privacy.stated_name WHERE key_version < $1 OR index_version < $2 \
+             ORDER BY id LIMIT $3",
+            i32::from(vault.seal_version()),
+            i32::from(vault.index_version()),
+            remaining,
+        )
+        .fetch_all(&mut *db)
+        .await
+        .map_err(db_err)?;
+        let full = i64::try_from(ids.len()) == Ok(remaining);
+        for id in ids {
+            if rotate_one_stated(db, vault, id).await? {
+                moved += 1;
+            }
+        }
+        // A full selection may hide more work if erasure won a race (L-0923).
+        if !full || moved == limit {
+            return u64::try_from(moved).map_err(|_| VaultError::Database);
+        }
+    }
+}
+
+/// A name erased after selection needs neither a move nor a read audit.
+async fn rotate_one_stated(
+    db: &mut PgConnection,
+    vault: &Vault,
+    id: Uuid,
+) -> Result<bool, VaultError> {
+    let mut tx = db.begin().await.map_err(db_err)?;
+    let Some(row) = sqlx::query!(
+        "DELETE FROM privacy.stated_name WHERE id = $1 RETURNING contact_id, name, created_at",
+        id,
     )
-    .fetch_all(&mut *db)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(db_err)?
+    else {
+        tx.rollback().await.map_err(db_err)?;
+        return Ok(false);
+    };
+    let word = vault.open_stated(row.contact_id, &row.name)?;
+    audit_rotation(&mut tx, id).await?;
+    let sealed = vault.seal_stated(row.contact_id, word.expose_secret())?;
+    let (index_version, digest) = vault.stated_digest(word.expose_secret())?;
+    sqlx::query!(
+        "INSERT INTO privacy.stated_name (id, contact_id, name, key_version, digest, index_version, created_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (contact_id, digest) DO NOTHING",
+        id, row.contact_id, sealed, i32::from(vault.seal_version()), &digest[..],
+        i32::from(index_version), row.created_at,
+    )
+    .execute(&mut *tx)
     .await
     .map_err(db_err)?;
-    for id in &ids {
-        let mut tx = db.begin().await.map_err(db_err)?;
-        let row = sqlx::query!(
-            "DELETE FROM privacy.stated_name WHERE id = $1 RETURNING contact_id, name, created_at",
-            id,
-        )
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(db_err)?;
-        let word = vault.open_stated(row.contact_id, &row.name)?;
-        audit_rotation(&mut tx, *id).await?;
-        let sealed = vault.seal_stated(row.contact_id, word.expose_secret())?;
-        let (index_version, digest) = vault.stated_digest(word.expose_secret())?;
-        sqlx::query!(
-            "INSERT INTO privacy.stated_name (id, contact_id, name, key_version, digest, index_version, created_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (contact_id, digest) DO NOTHING",
-            id, row.contact_id, sealed, i32::from(vault.seal_version()), &digest[..],
-            i32::from(index_version), row.created_at,
-        )
-        .execute(&mut *tx)
-        .await
-        .map_err(db_err)?;
-        tx.commit().await.map_err(db_err)?;
-    }
-    Ok(ids.len() as u64)
+    tx.commit().await.map_err(db_err)?;
+    Ok(true)
 }
 
 /// Audits and counts the rotation's read of stated name `id` (PRIV-003, SEC-047, D-1752).
