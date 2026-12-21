@@ -534,3 +534,37 @@ school_vectors! {
     td_int_66_attendance_before_instruction: "I go to elementary school. Pick up the phone" => U13;
     td_int_66_attendance_after_errand: "I go to high school pick up at 3. I'm 12" => U13;
 }
+
+// L-3383, L-3384, L-3386, L-3387, L-3388 (narrows D-7415): an errand is one run of words that ends
+// in the person fetched or left; words that only share the clause keep the stated school's stop.
+school_vectors! {
+    l3383_waiting_for_a_pickup: "estoy en la primaria y estoy esperando que pase mi mamá a recoger a mi hija" => U13;
+    l3383_alone_until_someone_comes: "Estoy en la secundaria, estoy sola y mi papá viene por mi bebé" => U18;
+    l3383_por_across_a_clause: "Estoy en la secundaria, estoy aquí, por mi hija pregunto" => U18;
+    l3383_parent_here_now: "Estoy en la secundaria, estoy aquí por mi hijo" => NO;
+    l3383_parent_already_going: "Estoy en la primaria y ya voy ahora a recoger a mi hija" => NO;
+    l3384_llevo_a_cabo: "Estoy en la secundaria y llevo a cabo un proyecto" => U18;
+    l3384_dejo_a_un_lado: "Estoy en la primaria, dejo a un lado la tarea" => U13;
+    l3384_traigo_a_end: "Estoy en la prepa y traigo a" => U18;
+    l3386_takes_a_brother: "Estoy en la secundaria y llevo a mi hermano" => U18;
+    l3386_fetches_a_sister: "Estoy en la prepa, voy por mi hermana" => U18;
+    l3386_takes_a_niece: "Estoy en la secundaria y llevo a mi sobrina" => NO;
+    l3387_quits_studying: "Estoy en la secundaria y voy a dejar de estudiar" => U18;
+    l3387_verbless_quit: "Voy a la primaria, a dejar de jugar" => U13;
+    l3387_para_quit: "voy a la secundaria para dejar de trabajar" => U18;
+    l3387_leaves_homework: "Estoy en la primaria y voy a dejar la tarea" => U13;
+    l3387_leaves_a_child: "Estoy en la secundaria y voy a dejar mi hija" => NO;
+    l3388_por_a_cut_place: "Estoy en la secundaria, estoy por [removed]" => U18;
+    l3388_level_por_a_cut_place: "voy a la secundaria por [removed]" => U18;
+    l3388_article_before_a_cut_place: "Estoy en la prepa, voy por la [removed]" => U18;
+    l3388_possessive_before_a_cut_name: "Estoy en la prepa, vengo por mi [removed]" => NO;
+    l3388_personal_a_before_a_cut_name: "Estoy en la primaria y dejo a [removed]" => NO;
+}
+
+/// L-3388, INT-038: a street the scrubber really cuts after `por` keeps the school stop.
+#[test]
+fn l3388_a_scrubbed_street_is_no_person() {
+    let got = scrubbed("Estoy en la secundaria, estoy por 2150 Mesquite", None);
+    assert!(got.contains("por [removed]"), "{got}");
+    assert_eq!(age_stop(&got), U18, "{got}");
+}
