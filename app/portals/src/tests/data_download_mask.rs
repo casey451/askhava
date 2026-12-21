@@ -204,3 +204,28 @@ fn structured_range_survives_without_releasing_contact_digits() {
     assert!(!file.contains("0142") && !file.contains("2026-12-09"));
     assert_eq!(mask_contact_details("$1500-2000"), "$[removed]");
 }
+
+/// PRIV-031, L-3215: sentences a full-width stop joins with no space (Chinese, Japanese) are her
+/// own words, kept as written; a domain among them, or one ending in a Chinese top label, is
+/// still masked.
+#[test]
+fn l3215_sentences_joined_by_an_ideographic_stop_are_kept() {
+    for words in [
+        "水漏れしています。すぐ来てください。",
+        "厨房漏水。请尽快来。谢谢",
+        "漏水\u{FF61}すぐ来て",
+        "(水が出ません。助けてください。)",
+    ] {
+        assert_eq!(mask_contact_details(words), words);
+    }
+    for words in [
+        "見て。acme.example。ありがとう",
+        "見て。acme\u{3002}example。ありがとう",
+        "見て。みなさん.com",
+        "水管。中国",
+        "acme.公司",
+        "пример\u{3002}рф",
+    ] {
+        assert_eq!(mask_contact_details(words), "[removed]", "{words}");
+    }
+}
