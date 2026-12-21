@@ -2977,14 +2977,14 @@ async fn pick_email_facts(
 ///
 /// # Errors
 /// [`EmailError::Database`](askhava_messaging::api::EmailError::Database) when the transaction, the
-/// homeowner's jobs, the join dates or the free-win read failed (D-7412).
+/// homeowner's jobs, the join dates or a free-win read or write failed (D-7412).
 async fn fee_due(
     conn: &mut sqlx::PgConnection,
     fee: &askhava_payments::api::StoredPickFee,
     pick: Uuid,
     waiver: &PickWaiver,
 ) -> Result<Option<u64>, askhava_messaging::api::EmailError> {
-    use askhava_payments::api::FreeWinError;
+    use askhava_payments::api::{FreeWinError, LedgerError};
     use askhava_portals::api::{ConfirmFee, ConfirmWaiverError, ConfirmedPick, decide_at_confirm};
     use sqlx::Connection as _;
     if !fee.charged {
@@ -3010,7 +3010,10 @@ async fn fee_due(
             Ok(Some(fee.cents))
         }
         Err(
-            ConfirmWaiverError::JoinDates | ConfirmWaiverError::FreeWin(FreeWinError::Database),
+            ConfirmWaiverError::JoinDates
+            | ConfirmWaiverError::FreeWin(
+                FreeWinError::Database | FreeWinError::Ledger(LedgerError::Database),
+            ),
         ) => Err(PICK_EMAIL_UNREAD),
         Err(_) => Ok(None),
     }
