@@ -934,7 +934,7 @@ pub(crate) async fn queue_text(
 pub const BUSINESS_SIGNUP_TEMPLATE: &str = "business_signup_reply";
 
 /// D-132's widened business-intent phrase list, folded (apostrophes dropped, accents plain).
-const BUSINESS_PHRASES: [&str; 22] = [
+const BUSINESS_PHRASES: &[&str] = &[
     "get on your list",
     "put me on your list",
     "add me to your list",
@@ -952,7 +952,19 @@ const BUSINESS_PHRASES: [&str; 22] = [
     "sign up my business",
     "join your network",
     "become a provider",
-    "work for you",
+    // L-1645: keep appointment questions on the homeowner path.
+    "can i work for you",
+    "can we work for you",
+    "could i work for you",
+    "could we work for you",
+    "i can work for you",
+    "we can work for you",
+    "i want to work for you",
+    "we want to work for you",
+    "id like to work for you",
+    "wed like to work for you",
+    "i would like to work for you",
+    "we would like to work for you",
     "soy contratista",
     "somos contratistas",
     "mandame trabajos",
@@ -964,7 +976,8 @@ const BUSINESS_PHRASES: [&str; 22] = [
 #[must_use]
 pub fn shows_business_intent(words: &str) -> bool {
     let folded = format!(" {} ", crate::rules::fold(words));
-    BUSINESS_PHRASES
-        .iter()
-        .any(|p| folded.contains(&format!(" {p} ")))
+    folded == " work for you "
+        || BUSINESS_PHRASES
+            .iter()
+            .any(|p| folded.contains(&format!(" {p} ")))
 }
