@@ -159,7 +159,7 @@ pub async fn give_up(
     if audience_kind(to.audience) != reach_kind(reach) {
         return Err(OutboxError::RecipientKind);
     }
-    let Some((recipient, ..)) = models::outbox_target(db, id).await? else {
+    let Some(recipient) = retry_recipient(db, id).await? else {
         return Ok(None);
     };
     let on_file = email_on_file(db, reach, recipient).await?;
@@ -198,6 +198,17 @@ pub async fn give_up(
     }
     tx.commit().await.map_err(|_| OutboxError::Database)?;
     Ok(Some(outcome))
+}
+
+/// Only a text still eligible for `fail_text` needs a contact read (L-2271).
+async fn retry_recipient(db: &mut PgConnection, id: Uuid) -> Result<Option<Uuid>, OutboxError> {
+    sqlx::query_scalar!(
+        "SELECT recipient_id FROM messaging.outbox WHERE id = $1 AND status IN ('queued', 'sending')",
+        id
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| OutboxError::Database)
 }
 
 /// The stored recipient kind a `reach` names.

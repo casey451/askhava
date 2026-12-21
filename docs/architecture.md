@@ -150,6 +150,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 - Verified fixes (D-7482). Webhook monitoring bounds outstanding writes. Read checks recover missing hours. License sweeps schedule their next day before processing and isolate individual failures. Alert email returns its connection before delivery. Core tracks task-specific alerts so the hourly check can recover missed notifications.
 - Verified fixes (D-7483). Calls keeps dial evidence separately from audit delivery and commits each safety key with its effects. The chat code check gives back its database connection before provider work. Worker tasks stop at the earlier of their timeout and last confirmed lease expiry.
 
+- Messaging skips the contact lookup for finished texts on retry exhaustion. The transactional write still checks for competing changes (L-2271, D-7519).
 - Verified fixes (D-7484). Account notices and photo preparation release pooled connections during slow work. License standing checks isolate failures, signup keeps the committed binding and the health worker recovers interrupted observations from shared storage.
 
 - Verified fixes (D-7485). Payments pages open-charge alerts. Messaging counts delivery outcomes by audience and serializes inbound retries with new messages from the same sender. Intake rechecks the first quote fallback and separates equipment terms from hazard descriptions.

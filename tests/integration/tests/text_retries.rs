@@ -93,9 +93,13 @@ fn secret() -> SecretString {
 }
 
 fn vault() -> Vault {
+    vault_with_seal(0x51)
+}
+
+fn vault_with_seal(seal: u8) -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
     let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
-    Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
+    Vault::new(&key(seal), &key(0x61), &url).expect("vault")
 }
 
 fn postal() -> PostalAddress {
@@ -724,4 +728,26 @@ async fn the_update_channel_is_text_until_chosen(pool: PgPool) {
             .expect("set");
         assert_eq!(update_channel(&mut db, her).await, Ok(choice));
     }
+}
+
+/// L-2271, TXT-014: an unavailable contact matters only before the text is terminal.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn terminal_give_up_skips_an_unavailable_contact(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let vault = vault();
+    let unavailable = vault_with_seal(0x52);
+    let her = contact(&mut db, &vault, (PHONE, Some("ada@example.com"))).await;
+    let id = fail_four_times(&mut db, &vault, (her, "first_quote")).await;
+    let now = at("2026-11-02T17:30:00Z");
+    let keys = (&secret(), &postal());
+    let to = homeowner(her);
+    let unreadable = (id, reach(&unavailable, Urgency::NoRush), &to);
+    assert_eq!(
+        give_up(&mut db, keys, unreadable, now).await,
+        Err(OutboxError::Recipient)
+    );
+    let ready = (id, reach(&vault, Urgency::NoRush), &to);
+    let gave = give_up(&mut db, keys, ready, now).await;
+    assert!(matches!(gave, Ok(Some(GaveUp::Emailed(_)))));
+    assert_eq!(give_up(&mut db, keys, unreadable, now).await, Ok(None));
 }
