@@ -337,24 +337,22 @@ fn passed<E>(admitted: Result<Admission, E>) -> bool {
     matches!(admitted, Ok(Admission::Admitted))
 }
 
-/// The contact holding `phone`, `None` for none or no vault; a failed lookup is logged once,
-/// without the number, and read as none.
-async fn on_file(state: &Portal, phone: &UsPhone) -> Option<Uuid> {
-    let hooks = state.hooks.as_deref()?;
-    let mut db = state.pool.acquire().await.ok()?;
-    match find_by_phone(&mut db, &hooks.vault, phone.e164()).await {
-        Ok(contact) => contact,
-        Err(error) => {
-            tracing::debug!(%error, "homeowner sign-in lookup found no contact");
-            None
-        }
-    }
+/// The contact holding `phone`; `Ok(None)` for none or no vault. A failed lookup is logged once,
+/// without the number, and is `Err`.
+async fn on_file(state: &Portal, phone: &UsPhone) -> Result<Option<Uuid>, ()> {
+    let Some(hooks) = state.hooks.as_deref() else {
+        return Ok(None);
+    };
+    let mut db = state.pool.acquire().await.map_err(lookup_failed)?;
+    find_by_phone(&mut db, &hooks.vault, phone.e164())
+        .await
+        .map_err(lookup_failed)
 }
 
-/// `POST` [`HOMEOWNER_SIGNIN_ROUTE`] (SEC-008, SEC-014): after the per-IP and per-number send
-/// limits, one code to a number on file; every admitted or refused number gets the same code page.
-/// L-0107, D-7402: the typed number is read once ([`UsPhone`]); that `+1` and ten digits find the
-/// contact and are the number Verify texts, while the page shows what she typed.
+/// `POST` [`HOMEOWNER_SIGNIN_ROUTE`] (SEC-008, SEC-014; L-0103): after the per-IP and
+/// per-number send limits, one code to a number on file; every admitted or refused number gets the
+/// same code page. A failed lookup refuses the send (L-0103). L-0107, D-7402: the typed number is
+/// read once ([`UsPhone`]); that `+1` and ten digits find the contact Verify texts.
 async fn send(
     State(state): State<Portal>,
     Extension(ClientIp(ip)): Extension<ClientIp>,
@@ -370,7 +368,9 @@ async fn send(
         return shown(&jar, &screen, StatusCode::BAD_REQUEST);
     };
     let now = state.clock.now();
-    let contact = on_file(&state, &phone).await;
+    let Ok(contact) = on_file(&state, &phone).await else {
+        return code_page(&jar, &form.phone, false);
+    };
     let threshold = i32::try_from(VERIFY_DAILY_THRESHOLD).unwrap_or(i32::MAX);
     let limit = admit_code_send(&state.pool, (ip, contact), (now, threshold)).await;
     let parts = state.hooks.clone().zip(state.verify.clone());
@@ -1380,6 +1380,11 @@ async fn photo(State(state): State<Portal>, Path(token): Path<String>) -> Respon
         Err(PhotoError::LinkDead) => not_found(),
         Err(_) => failed("photo"),
     }
+}
+
+/// Logs a failed sign-in lookup once, without the number.
+fn lookup_failed<E: std::fmt::Display>(error: E) {
+    tracing::warn!(%error, "homeowner sign-in lookup failed");
 }
 
 #[cfg(test)]

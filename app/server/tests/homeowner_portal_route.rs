@@ -586,6 +586,49 @@ async fn td_priv_21_cross_site_and_wrong_token_posts_are_refused_and_logged(pool
     assert_eq!(verify.checks.load(Ordering::SeqCst), 0);
 }
 
+/// Makes the next lookup in `privacy.contact_index` fail once, then work again.
+async fn fail_next_contact_lookup(pool: &PgPool) {
+    for sql in [
+        "ALTER TABLE privacy.contact_index RENAME TO contact_index_l0103",
+        "CREATE SEQUENCE public.l0103_lookup_attempts",
+        "CREATE FUNCTION public.l0103_guard() RETURNS boolean LANGUAGE plpgsql AS $$ \
+         BEGIN IF nextval('public.l0103_lookup_attempts') = 1 THEN \
+         RAISE EXCEPTION 'injected contact lookup failure'; END IF; RETURN true; END $$",
+        "CREATE VIEW privacy.contact_index AS SELECT purpose, key_version, digest, contact_id \
+         FROM privacy.contact_index_l0103 WHERE public.l0103_guard()",
+    ] {
+        sqlx::query(sql)
+            .execute(pool)
+            .await
+            .expect("inject a contact lookup failure");
+    }
+}
+
+/// L-0103 (SEC-014, PICK-055): a failed contact lookup refuses the send instead of falling back
+/// to the unknown-number buckets and bypassing the per-contact daily limit.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0103_failed_contact_lookup_refuses_sign_in_code(pool: PgPool) {
+    let verify = FakeVerify::default();
+    let app = app(&pool, &verify);
+    contact(&pool, HER).await;
+    let jar = browser(&app).await;
+    let form = phone_field(HER.0);
+    for n in 1..=5 {
+        let reply = call(&app, "/h/sign-in", &jar, (Some(&form), Site::Own)).await;
+        assert_eq!(reply.status, 200);
+        verify.sent(n).await;
+    }
+    fail_next_contact_lookup(&pool).await;
+    let failed = call(&app, "/h/sign-in", &jar, (Some(&form), Site::Own)).await;
+    assert_eq!(failed.status, 200);
+    assert!(failed.text.contains("If we have that number"));
+    verify.quiet(5).await;
+    // Control: once the lookup works again, the per-contact daily limit still refuses.
+    let after = call(&app, "/h/sign-in", &jar, (Some(&form), Site::Own)).await;
+    assert_eq!(after.status, 200);
+    verify.quiet(5).await;
+}
+
 /// TD-PRIV-21 (SEC-014, D-2206): unknown numbers spend the IP's send limit and get nothing; past
 /// it a number on file gets the same page and no code.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
