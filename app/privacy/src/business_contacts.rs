@@ -495,35 +495,56 @@ pub async fn rotate_business_batch(
     Ok(moved)
 }
 
+/// Mailboxes still on an older key, after `after` when this batch already tried some (PRIV-024,
+/// L-0808).
+async fn mailbox_page(
+    db: &mut PgConnection,
+    vault: &Vault,
+    after: Option<Uuid>,
+    limit: i64,
+) -> Result<Vec<Uuid>, BusinessContactError> {
+    sqlx::query_scalar!(
+        "SELECT id FROM privacy.business_mailbox WHERE (key_version < $1 OR id IN \
+         (SELECT mailbox_id FROM privacy.business_mailbox_index WHERE key_version < $2)) \
+         AND ($3::uuid IS NULL OR id > $3) ORDER BY id LIMIT $4",
+        i32::from(vault.seal_version()),
+        i32::from(vault.index_version()),
+        after as Option<Uuid>,
+        limit,
+    )
+    .fetch_all(&mut *db)
+    .await
+    .map_err(db_fail)
+}
+
 /// Moves up to `limit` mailboxes left under an older key, skipping each one whose move finds its
 /// address held by another mailbox; returns how many it moved and how many it skipped (PRIV-024).
+/// Each page starts after the last ID this batch already tried, so a skip is not read again
+/// (L-0808).
 async fn rotate_mailboxes(
     db: &mut PgConnection,
     vault: &Vault,
     limit: i64,
 ) -> Result<(u64, u64), BusinessContactError> {
-    let mut skipped: Vec<Uuid> = Vec::new();
+    let mut skipped = 0_u64;
     let mut moved = 0_u64;
+    let mut after: Option<Uuid> = None;
     loop {
-        let ids = sqlx::query_scalar!(
-            "SELECT id FROM privacy.business_mailbox WHERE key_version < $1 OR id IN \
-             (SELECT mailbox_id FROM privacy.business_mailbox_index WHERE key_version < $2) \
-             ORDER BY id LIMIT $3",
-            i32::from(vault.seal_version()),
-            i32::from(vault.index_version()),
-            (limit - moved as i64).saturating_add(skipped.len() as i64),
-        )
-        .fetch_all(&mut *db)
-        .await
-        .map_err(db_fail)?;
-        let fresh: Vec<Uuid> = ids.into_iter().filter(|id| !skipped.contains(id)).collect();
-        if fresh.is_empty() || moved as i64 >= limit {
-            return Ok((moved, skipped.len() as u64));
+        let remaining = limit.saturating_sub(i64::try_from(moved).unwrap_or(i64::MAX));
+        if remaining <= 0 {
+            return Ok((moved, skipped));
         }
-        for id in fresh {
+        let ids = mailbox_page(db, vault, after, remaining).await?;
+        #[cfg(test)]
+        tests::note_mailbox_page(&mut *db, ids.len()).await;
+        let Some(&last) = ids.last() else {
+            return Ok((moved, skipped));
+        };
+        after = Some(last);
+        for id in ids {
             match reseal(db, vault, BusinessTable::MailboxAddress, id).await {
                 Ok(()) => moved += 1,
-                Err(BusinessContactError::DuplicateAddress) => skipped.push(id),
+                Err(BusinessContactError::DuplicateAddress) => skipped += 1,
                 Err(other) => return Err(other),
             }
         }
@@ -643,8 +664,18 @@ pub async fn retain_old_mailbox(
 /// The error mapping keeps no value and folds what cannot happen here into `Database`.
 #[cfg(test)]
 mod tests {
-    use super::{BusinessContactError as E, BusinessPurpose, bare_address};
+    use super::{
+        BusinessContactError as E, BusinessPurpose, bare_address, mailbox_for, mailboxes_of,
+        rotate_business_batch,
+    };
     use crate::models::VaultError;
+    use crate::reader::email_index;
+    use crate::vault::Vault;
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
+    use secrecy::SecretString;
+    use sqlx::types::Uuid;
+    use sqlx::{PgConnection, PgPool};
 
     #[test]
     fn vault_errors_map_without_a_value() {
@@ -668,5 +699,151 @@ mod tests {
         let phones = BusinessPurpose::ALL.into_iter().filter(|p| p.opens_phone());
         let named = [BusinessPurpose::SignInCode, BusinessPurpose::BusinessText];
         assert_eq!(phones.collect::<Vec<_>>(), named);
+    }
+
+    fn key(version: u16, byte: u8) -> String {
+        format!("{version}:{}", STANDARD.encode([byte; 32]))
+    }
+
+    fn vault(seal: &str, index: &str) -> Vault {
+        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        Vault::new(
+            &SecretString::from(seal.to_owned()),
+            &SecretString::from(index.to_owned()),
+            &url,
+        )
+        .expect("vault keys")
+    }
+
+    fn v1() -> Vault {
+        vault(&key(1, 0x31), &key(1, 0x41))
+    }
+
+    fn v2() -> Vault {
+        let seal = format!("{},{}", key(2, 0x32), key(1, 0x31));
+        vault(&seal, &format!("{},{}", key(2, 0x42), key(1, 0x41)))
+    }
+
+    /// One mailbox left on v1 that shares `address` with a v2 mailbox, as mid-deploy (D-3517).
+    async fn duplicate_pair(db: &mut PgConnection, address: &str) -> (Uuid, Uuid) {
+        let old = mailbox_for(db, &v1(), address).await.expect("mint v1");
+        sqlx::query("DELETE FROM privacy.business_mailbox_index WHERE mailbox_id = $1")
+            .bind(old)
+            .execute(&mut *db)
+            .await
+            .expect("unindex");
+        let new = mailbox_for(db, &v2(), address).await.expect("mint v2");
+        let (version, digest) = email_index(&v1(), address, true)[0];
+        sqlx::query(
+            "INSERT INTO privacy.business_mailbox_index (purpose, key_version, digest, mailbox_id) \
+             VALUES ('email', $1, $2, $3)",
+        )
+        .bind(i32::from(version))
+        .bind(&digest[..])
+        .bind(old)
+        .execute(&mut *db)
+        .await
+        .expect("reindex v1");
+        (old, new)
+    }
+
+    async fn candidate_mailboxes(db: &mut PgConnection) -> i64 {
+        sqlx::query_scalar(
+            "SELECT count(*) FROM privacy.business_mailbox WHERE key_version < 2 OR id IN \
+             (SELECT mailbox_id FROM privacy.business_mailbox_index WHERE key_version < 2)",
+        )
+        .fetch_one(db)
+        .await
+        .expect("candidates")
+    }
+
+    static PAGE_ROWS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<i32, u64>>> =
+        std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+
+    async fn backend_pid(db: &mut PgConnection) -> i32 {
+        sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(db)
+            .await
+            .expect("backend pid")
+    }
+
+    /// Records one mailbox-rotation candidate page for this connection (L-0808).
+    pub(super) async fn note_mailbox_page(db: &mut PgConnection, rows: usize) {
+        let pid = backend_pid(db).await;
+        let mut pages = PAGE_ROWS.lock().expect("page rows");
+        *pages.entry(pid).or_insert(0) += rows as u64;
+    }
+
+    async fn take_page_rows(db: &mut PgConnection) -> u64 {
+        let pid = backend_pid(db).await;
+        PAGE_ROWS
+            .lock()
+            .expect("page rows")
+            .remove(&pid)
+            .unwrap_or(0)
+    }
+
+    async fn seed_rotation_pages(db: &mut PgConnection) -> Vec<(Uuid, Uuid)> {
+        let mut skipped_ids = Vec::new();
+        for n in 0..6 {
+            skipped_ids.push(duplicate_pair(db, &format!("dup{n}@example.com")).await);
+        }
+        for n in 0..4 {
+            mailbox_for(db, &v1(), &format!("move{n}@example.com"))
+                .await
+                .expect("movable");
+        }
+        skipped_ids
+    }
+
+    async fn assert_pair_findable(db: &mut PgConnection, n: usize, old: Uuid, new: Uuid) {
+        let mut both = vec![old, new];
+        both.sort();
+        let found = mailboxes_of(db, &v2(), &format!("dup{n}@example.com"))
+            .await
+            .expect("find");
+        assert_eq!(found, both, "skipped duplicate stays findable");
+    }
+
+    /// L-0808: several pages of duplicate and movable mailboxes keep bounded candidate reads,
+    /// the duplicate skip and `DuplicateAddress` report, and the move counts (PRIV-024, D-3517).
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn l0808_rotation_pages_do_not_reread_skipped_mailboxes(pool: PgPool) {
+        let mut db = pool.acquire().await.expect("connection");
+        let skipped_ids = seed_rotation_pages(&mut db).await;
+        let vault = v2();
+        let candidates = candidate_mailboxes(&mut db).await;
+        assert_eq!(candidates, 10, "six leftover duplicates and four movables");
+        let _ = take_page_rows(&mut db).await;
+        assert_eq!(rotate_business_batch(&mut db, &vault, 2).await, Ok(2));
+        assert_eq!(rotate_business_batch(&mut db, &vault, 2).await, Ok(2));
+        let left = candidate_mailboxes(&mut db).await;
+        assert_eq!(left, 6, "duplicates remain after the movable pages");
+        let _ = take_page_rows(&mut db).await;
+        assert_eq!(
+            rotate_business_batch(&mut db, &vault, 10).await,
+            Err(E::DuplicateAddress)
+        );
+        let read = take_page_rows(&mut db).await;
+        assert!(
+            read <= left as u64,
+            "candidate pages re-read skipped IDs: {read} rows for {left} mailboxes"
+        );
+        for (n, (old, new)) in skipped_ids.iter().enumerate() {
+            assert_pair_findable(&mut db, n, *old, *new).await;
+        }
+        recover_duplicates(&mut db, &skipped_ids).await;
+        assert_eq!(rotate_business_batch(&mut db, &vault, 10).await, Ok(0));
+        assert_eq!(candidate_mailboxes(&mut db).await, 0);
+    }
+
+    async fn recover_duplicates(db: &mut PgConnection, skipped_ids: &[(Uuid, Uuid)]) {
+        for (old, _) in skipped_ids {
+            sqlx::query("DELETE FROM privacy.business_mailbox WHERE id = $1")
+                .bind(old)
+                .execute(&mut *db)
+                .await
+                .expect("recover");
+        }
     }
 }
