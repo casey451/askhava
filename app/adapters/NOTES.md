@@ -5,6 +5,7 @@
 - [-] (owns) `src/config.rs`: `TwilioConfig::from_settings`, `AdapterMode`, `MaskedPool`, `PoolNumber`, `DEFAULT_POOL_SIZE`.
 - [SEC-041] (owns) `src/base.rs`: `IdempotencyKey::derive`, `AdapterError`, `twilio_clients`, the shared Twilio HTTP client, `VendorHttp` (the other vendors' client), `is_safe_name`, and the SEC-041 guard: `fetch_untrusted`, `FetchPolicy`, `FetchError`, `is_public_address`, `TWILIO_MEDIA_HOSTS`, `MAX_REDIRECTS`.
 - [-] (owns) `src/payments.rs`: `PaymentsAdapter` (with T258's provided `send_refund` and `read_refund`), `StripePayments`, `Charge`, `PaymentIntent`, `IntentMetadata`, `StripeRefund` (T258); T260: `UnconfirmedIntent`, `ConfirmedIntent` and the inherent `StripePayments::create_unconfirmed_intent` and `confirm_payment_intent`. T405: `ThreeDs` (`from_result`) and the inherent `StripePayments::fetch_three_ds`.
+- [AI-024] (fix) L-2574 (D-7543). The Messages clients extract a single validated request ID from response headers before processing the status and body.
 - [-] (owns) `src/ai.rs`: `AiAdapter`, `StandInAi`.
 - [BIZ-056] (owns) `src/email.rs`: `EmailAdapter`, `ResendEmail`, `Email` (with `remove_suppression`, BIZ-056).
 - [-] (owns) `src/letters.rs`: `LettersAdapter`, `LobLetters`, `SentLetter`.

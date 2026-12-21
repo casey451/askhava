@@ -205,6 +205,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - The owner digest reads open help deadlines through the ops API. Portals includes overdue requests in the same list as upcoming deadlines and displays the times in Arizona local time (D-7510).
 
+- Ai (D-7543). The provider adapter passes the request ID through the server client on both success and HTTP failure.
 - Verified fixes (D-7498 through D-7500). Payments checks report ranges and propagates ledger failures. Intake commits notifications and timers with their triggering writes. Messaging checks settlement ownership. Privacy processes local photo listings in pages.
 
 - Portals uses the current phone list and texting availability to target text consent errors. Only a rendered checkbox can receive a summary link. Businesses still owns the consent write (D-7509).
