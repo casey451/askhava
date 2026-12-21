@@ -350,6 +350,14 @@ fn td_int_13_negated_answers_are_not_today() {
     assert_eq!(urgency("not today, in a few days"), Some(Urgency::FewDays));
     assert_eq!(urgency("by 12/1"), Some(Urgency::ByDay));
     assert_eq!(urgency("by Friday please"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by May"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by Friday"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by Fri"), Some(Urgency::ByDay));
+    assert_eq!(urgency("para mayo"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by tomorrow"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by next week"), Some(Urgency::ByDay));
+    assert_ne!(urgency("by maybe"), Some(Urgency::ByDay));
+    assert_ne!(urgency("by maybe next week"), Some(Urgency::ByDay));
     assert_eq!(urgency("1) today"), Some(Urgency::Today));
     assert_eq!(choice("not an emergency, regular"), Some(Choice::Regular));
     assert_eq!(choice("not an emergency"), None);
