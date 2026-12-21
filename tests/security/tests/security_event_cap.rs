@@ -373,3 +373,57 @@ fn td_sec_53_the_layer_is_on_the_four_webhook_routers() {
     }
     assert_eq!(lib.matches("refused(").count(), 4, "four routers only");
 }
+
+/// L-0550 (SEC-048): an alert insert failure does not discard the security event row. Seeded
+/// with 49 events, five more while the alert insert fails are all stored, each still reports the
+/// alert error, and once the alert insert works again the next event raises one alert.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0550_alert_failure_still_stores_the_event(pool: PgPool) {
+    use askhava_portals::api::{PortalsError, SecurityEvent, record_security_event};
+
+    let at = now();
+    let event = SecurityEvent {
+        kind: SecurityEventKind::AuthFailed,
+        route: "/l0550",
+        request_id: None,
+        actor_ref: None,
+    };
+    let mut db = pool.acquire().await.expect("connection");
+    for _ in 0..EVENTS_PER_HOUR_ALERT - 1 {
+        assert!(
+            !record_security_event(&mut db, &event, at)
+                .await
+                .expect("event")
+        );
+    }
+    sqlx::query(
+        "CREATE FUNCTION public.l0550_fail_alert() RETURNS trigger LANGUAGE plpgsql \
+         AS $$ BEGIN RAISE EXCEPTION 'l0550 alert insert failed'; RETURN NEW; END $$",
+    )
+    .execute(&pool)
+    .await
+    .expect("function");
+    sqlx::query(
+        "CREATE TRIGGER l0550_fail_alert BEFORE INSERT ON ops.alert \
+         FOR EACH ROW EXECUTE FUNCTION public.l0550_fail_alert()",
+    )
+    .execute(&pool)
+    .await
+    .expect("trigger");
+    for _ in 0..5 {
+        let result = record_security_event(&mut db, &event, at).await;
+        assert!(matches!(result, Err(PortalsError::Alert)), "{result:?}");
+    }
+    assert_eq!(rows(&pool, "auth_failed").await, 54);
+    sqlx::query("DROP TRIGGER l0550_fail_alert ON ops.alert")
+        .execute(&pool)
+        .await
+        .expect("drop trigger");
+    assert!(
+        record_security_event(&mut db, &event, at)
+            .await
+            .expect("event")
+    );
+    assert_eq!(rows(&pool, "auth_failed").await, 55);
+    assert_eq!(alerts(&pool, "portals.auth_failed_burst").await, 1);
+}

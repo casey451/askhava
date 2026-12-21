@@ -486,7 +486,7 @@ pub struct SecurityEvent<'a> {
 ///
 /// # Errors
 ///
-/// [`PortalsError::Database`] or [`PortalsError::Alert`]; nothing is stored then.
+/// [`PortalsError::Database`] or [`PortalsError::Alert`]; the event is stored even if the alert fails.
 pub async fn record_security_event(
     db: &mut PgConnection,
     event: &SecurityEvent<'_>,
@@ -536,12 +536,50 @@ pub async fn record_security_event(
             severity: Severity::High,
             subject: None,
         };
-        raise_alert(&mut tx, &burst)
-            .await
-            .map_err(|_| PortalsError::Alert)?;
+        finish_alert(tx, &burst, event.kind.as_str(), now).await?;
+        return Ok(true);
     }
     tx.commit().await.map_err(|_| PortalsError::Database)?;
     Ok(alert)
+}
+
+/// Tries `raise_alert` inside a savepoint so a failed alert insert rolls back alone, clears the
+/// row's `raised_alert` mark, commits the event, and reports the alert failure.
+async fn finish_alert(
+    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    burst: &NewAlert,
+    kind: &str,
+    now: Timestamp,
+) -> Result<(), PortalsError> {
+    sqlx::query("SAVEPOINT security_event_alert")
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| PortalsError::Database)?;
+    let alert = raise_alert(&mut tx, burst).await;
+    if alert.is_err() {
+        sqlx::query("ROLLBACK TO SAVEPOINT security_event_alert")
+            .execute(&mut *tx)
+            .await
+            .map_err(|_| PortalsError::Database)?;
+        sqlx::query(
+            "UPDATE portals.security_event SET raised_alert = false \
+             WHERE kind = $1 AND at = $2 AND raised_alert",
+        )
+        .bind(kind)
+        .bind(now.to_sqlx())
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| PortalsError::Database)?;
+    }
+    sqlx::query("RELEASE SAVEPOINT security_event_alert")
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| PortalsError::Database)?;
+    tx.commit().await.map_err(|_| PortalsError::Database)?;
+    if alert.is_err() {
+        return Err(PortalsError::Alert);
+    }
+    Ok(())
 }
 
 /// The request ID and client address of a request, for its security events; the address only
