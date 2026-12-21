@@ -174,6 +174,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Verified fixes (D-7498 through D-7500). Payments checks report ranges and propagates ledger failures. Intake commits notifications and timers with their triggering writes. Messaging checks settlement ownership. Privacy processes local photo listings in pages.
 
+- Intake (D-7544). Withdrawal errors preserve the audit category through both cancellation paths.
 - Verified fixes (D-7501 through D-7503). Businesses and quotes batch historical lookups. Server records admission time separately from business time. Portals retains unsent drafts on repeated reply presses.
 
 - Verified fixes (D-7504 through D-7506). T1024 owns the leave reason check. Intake preserves pending job text links and accounts for newly opened requests. Businesses serializes mailbox changes and checks current recipients.
