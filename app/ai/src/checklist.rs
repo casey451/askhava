@@ -8,6 +8,7 @@
 //! gate's read. The terms' audit subject is the new row's bigint ID as `from_u64_pair(0, id)`;
 //! the policy's text key goes nowhere near the audit row, whose subject is `Uuid::nil()`.
 
+use askhava_adapters::api::WebLink;
 use askhava_core::api::arizona_time;
 use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
@@ -44,6 +45,22 @@ pub struct ProviderTerms {
     pub zero_retention_signed_on: Option<Date>,
 }
 
+impl ProviderTerms {
+    /// AI-008: require an explicit HTTPS authority and a browser-readable host.
+    /// Check syntax only. No provider request is made.
+    #[must_use]
+    pub fn valid_url(text: &str) -> bool {
+        text.len() <= 300
+            && !text
+                .chars()
+                .any(|c| c.is_whitespace() || c.is_control() || c == '\\')
+            && text
+                .strip_prefix("https://")
+                .is_some_and(|rest| !rest.starts_with('/'))
+            && WebLink::read(text).is_some_and(|link| !link.host().is_empty())
+    }
+}
+
 /// One privacy-policy version (AI-008, AI-018): its version name (`^[0-9a-z][0-9a-z.-]{0,31}$`),
 /// the day it takes effect and whether it carries the AI-018 sentence.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,6 +79,9 @@ pub enum ChecklistError {
     /// A policy version with this name is already recorded; nothing changed.
     #[error("this policy version is already recorded")]
     Duplicate,
+    /// The terms page has no usable HTTPS link.
+    #[error("the terms link is invalid")]
+    InvalidUrl,
     /// The terms were checked after today in Arizona (AI-008).
     #[error("the terms check date is in the future")]
     FutureCheckedOn,
@@ -78,13 +98,16 @@ fn store<E>(_: E) -> ChecklistError {
 ///
 /// # Errors
 ///
-/// [`ChecklistError::FutureCheckedOn`] or [`ChecklistError::Database`]; nothing is stored then.
+/// [`ChecklistError::FutureCheckedOn`], [`ChecklistError::InvalidUrl`] or [`ChecklistError::Database`].
 pub async fn record_provider_terms(
     db: &mut PgConnection,
     terms: &ProviderTerms,
     owner: Uuid,
 ) -> Result<(), ChecklistError> {
     validate_checked_on(terms.checked_on, Timestamp::now())?;
+    if !ProviderTerms::valid_url(&terms.url) {
+        return Err(ChecklistError::InvalidUrl);
+    }
     let mut tx = db.begin().await.map_err(store)?;
     let id = sqlx::query_scalar!(
         "INSERT INTO ai.provider_terms (terms_url, checked_on, inputs_not_used_for_training, \

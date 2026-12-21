@@ -616,3 +616,32 @@ async fn card_history(db: &mut PgConnection, business: Uuid) {
     .await
     .expect("card history");
 }
+
+/// BIZ-030, WEB-019, L-0226: each nonzero part of the Spanish window
+/// agrees with its own count. Emergency time stays in clock minutes.
+#[test]
+fn spanish_signup_uses_singular_units_in_the_confirmation_window() {
+    let cats = [("plumbing_repair".to_owned(), "Open now")];
+    for (window_minutes, expected) in [
+        (1, "1 minuto"),
+        (60, "1 hora"),
+        (61, "1 hora y 1 minuto"),
+        (62, "1 hora y 2 minutos"),
+        (121, "2 horas y 1 minuto"),
+        (240, "4 horas"),
+    ] {
+        let mut view = parts(false, PageLanguage::Es);
+        let confirm = ConfirmSettings { window_minutes };
+        view.fees = fee_numbers(confirm, WindowRules::default());
+        let page = signup_page(Screen::Form(&cats), &view).expect("Spanish form");
+        assert!(
+            page.contains(&format!("tiene {expected} para confirmar.")),
+            "{expected}"
+        );
+        assert!(page.contains("Para un trabajo de emergencia tiene 60 minutos."));
+    }
+    let mut view = parts(false, PageLanguage::Es);
+    view.fees.emergency_minutes = 1;
+    let page = signup_page(Screen::Form(&cats), &view).expect("Spanish form");
+    assert!(page.contains("Para un trabajo de emergencia tiene 1 minuto."));
+}

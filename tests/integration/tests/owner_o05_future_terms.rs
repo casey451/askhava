@@ -301,3 +301,45 @@ async fn o05_future_form_leaves_no_record_or_audit(pool: PgPool) {
     .expect("audit");
     assert_eq!(audit, 0);
 }
+
+/// L-0417: a missing or malformed destination cannot become evidence, even
+/// through a direct checklist call. A valid link still records normally.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn terms_require_a_destination_host(pool: PgPool) {
+    use askhava_ai::api::{ChecklistError, ProviderTerms, record_provider_terms};
+    let w = world(&pool).await;
+    let jar = owner_at(&w, Timestamp::now()).await;
+    for invalid in ["", "%2F", "%2Fterms", "%3Fterms", "provider.example%3Abad"] {
+        let form = good_terms().replace("provider.example%2Fterms", invalid);
+        let (status, body) = post(&w, TERMS, &jar, &form).await;
+        assert_eq!(status, 400);
+        assert!(body.contains("href=\"#url\""));
+    }
+    let owner = sqlx::query_scalar("SELECT id FROM portals.owner")
+        .fetch_one(&pool)
+        .await
+        .expect("owner");
+    let terms = ProviderTerms {
+        url: "https:///".to_owned(),
+        checked_on: today().parse().expect("today"),
+        training_free: true,
+        retention_days: 30,
+        flagged_retention_days: 730,
+        spend_limit_cents: 6000,
+        expected_monthly_cents: 2000,
+        zero_retention_signed_on: None,
+    };
+    let mut db = pool.acquire().await.expect("db");
+    let result = record_provider_terms(&mut db, &terms, owner).await;
+    assert_eq!(result, Err(ChecklistError::InvalidUrl));
+    let rows: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM ai.provider_terms), \
+         (SELECT count(*) FROM ops.audit_log WHERE action = 'ai.provider_terms_recorded')",
+    )
+    .fetch_one(&mut *db)
+    .await
+    .expect("records");
+    assert_eq!(rows, (0, 0));
+    drop(db);
+    assert_eq!(post(&w, TERMS, &jar, &good_terms()).await.0, 200);
+}

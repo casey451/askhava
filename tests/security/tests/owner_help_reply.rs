@@ -324,3 +324,29 @@ async fn an_edited_repeat_keeps_the_draft_under_a_new_press(pool: PgPool) {
     assert!(bodies.contains(&reply_body(Language::En, "We can help.")));
     assert!(bodies.contains(&reply_body(Language::En, edit)));
 }
+
+/// L-0507, OPS-036: an unknown ID and a repeated action both leave the
+/// request unchanged. Only a transition warrants a completion message.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn help_close_and_reopen_report_only_transitions(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let contact = Uuid::new_v4();
+    let request = asked(&mut db, Asker::Homeowner(contact), Some(contact)).await;
+    let jar = signed_in(&mut db).await;
+    let csrf = csrf_token(&jar).expect("csrf");
+    let app = served(&pool, true);
+    let missing = Uuid::new_v4();
+    for (action, success) in [("", "Request closed."), ("&reopen=1", "Request reopened.")] {
+        for (id, changed) in [(missing, false), (request, true), (request, false)] {
+            let form = format!("csrf={csrf}&request={id}{action}");
+            let (status, page) = send(&app, &jar, OWNER_HELP_CLOSE_ROUTE, Some(form)).await;
+            assert_eq!(status, 200);
+            assert!(!page.contains("Already done."));
+            assert_eq!(page.contains("Nothing changed."), !changed);
+            assert_eq!(page.contains(success), changed);
+            if !changed {
+                assert!(!page.contains("Request closed.") && !page.contains("Request reopened."));
+            }
+        }
+    }
+}

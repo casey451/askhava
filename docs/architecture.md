@@ -178,6 +178,8 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Verified fixes (D-7504 through D-7506). T1024 owns the leave reason check. Intake preserves pending job text links and accounts for newly opened requests. Businesses serializes mailbox changes and checks current recipients.
 
+- Verified fixes (D-7507). Quotes supplies confirmed wording and structured price ranges together for the homeowner download. Portals masks free text and formats the recorded amounts. AI validates the terms link at the write boundary and shares that rule with the owner form.
+
 - Verified fix (L-1521, D-7508). Server renders the pilot scorecard on the minutes POST connection after the week is saved or refused.
 
 ## 3. Modules, what each owns, and its tables
