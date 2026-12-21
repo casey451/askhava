@@ -15,7 +15,7 @@
 //! storage (with the orphan sweep) are T276's, tested in `retention_deletes.rs` (TD-PRIV-20, D-1841).
 
 use askhava_businesses::api::{NewComplaint, create, queue_complaint_holds, record_complaint};
-use askhava_core::api::{Claimed, WorkerId, claim};
+use askhava_core::api::{Claimed, HandlerError, WorkerId, claim};
 use askhava_intake::api::{run_purge, run_request_purge, sweep_requests};
 use askhava_integration::set_app_role;
 use askhava_jobs::api::{PURGE_DUE_KIND, sweep_closed};
@@ -23,7 +23,7 @@ use askhava_payments::api::run_dispute_holds;
 use askhava_privacy::api::{
     DELETE_CONFIRMATION, HoldSource, NewContact, PURGE_KIND, RECHECK_KIND, Vault, delete_my_data,
     find_by_phone, is_held, place_hold, purge_photos, release_hold, run_complaint_hold,
-    run_purge_due, run_purge_due_after, store_contact,
+    run_purge_due, run_purge_due_after, run_purge_due_after_at, run_purge_due_at, store_contact,
 };
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -141,6 +141,40 @@ async fn seeded(pool: &PgPool) -> Uuid {
         run(pool, sql).await;
     }
     contact
+}
+
+/// Counts `kind` tasks for [`JOB`].
+async fn job_tasks(pool: &PgPool, kind: &str) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM core.task WHERE kind = $2 AND payload->>'job' = $1::text",
+    )
+    .bind(JOB)
+    .bind(kind)
+    .fetch_one(pool)
+    .await
+    .expect("task count")
+}
+
+/// Counts recheck tasks for [`JOB`] due at exactly `at`.
+async fn rechecks_at(pool: &PgPool, at: Timestamp) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM core.task WHERE kind = 'privacy.purge_recheck'
+           AND payload->>'job' = $1::text AND run_at = $2",
+    )
+    .bind(JOB)
+    .bind(jiff_sqlx::Timestamp::from(at))
+    .fetch_one(pool)
+    .await
+    .expect("rechecks at")
+}
+
+/// The last valid `now` for adding `wait`, and the first overflowing instant after it.
+fn deadline_limits(wait: SignedDuration) -> (Timestamp, Timestamp) {
+    let last = Timestamp::MAX.checked_sub(wait).expect("last valid");
+    let over = last
+        .checked_add(SignedDuration::from_nanos(1))
+        .expect("first overflow");
+    (last, over)
 }
 
 async fn fields(pool: &PgPool, contact: Uuid) -> (bool, bool, bool, bool, i64) {
@@ -517,4 +551,120 @@ async fn td_priv_03_a_recheck_with_new_complaint_events_waits_for_them(pool: PgP
         .await
         .expect("decided");
     assert_eq!(count(&pool, handed).await, 1);
+}
+
+/// L-0828: the initial contact recheck accepts the last valid deadline and returns a fixed error
+/// for the first overflowing instant, with no enqueue or purge.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l_0828_first_recheck_deadline_overflow_is_controlled(pool: PgPool) {
+    let contact = seeded(&pool).await;
+    let (last, over) = deadline_limits(SignedDuration::from_hours(1));
+    let outcome =
+        run_purge_due_at(app_pool(&pool).await, task(PURGE_DUE_KIND, "contact"), over).await;
+    assert_eq!(
+        outcome,
+        Err(HandlerError("purge recheck time is out of range"))
+    );
+    assert_eq!(job_tasks(&pool, RECHECK_KIND).await, 0, "no recheck queued");
+    assert_eq!(job_tasks(&pool, PURGE_KIND).await, 0, "no purge queued");
+    assert_eq!(
+        fields(&pool, contact).await,
+        (false, false, false, false, 1)
+    );
+    run_purge_due_at(app_pool(&pool).await, task(PURGE_DUE_KIND, "contact"), last)
+        .await
+        .expect("last valid");
+    assert_eq!(
+        job_tasks(&pool, RECHECK_KIND).await,
+        1,
+        "one recheck queued"
+    );
+    assert_eq!(rechecks_at(&pool, Timestamp::MAX).await, 1, "at the limit");
+    assert_eq!(
+        fields(&pool, contact).await,
+        (false, false, false, false, 1)
+    );
+}
+
+/// L-0828: the daily held recheck accepts the last valid deadline and returns a fixed error for
+/// the first overflowing instant, with no enqueue or purge.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l_0828_held_recheck_deadline_overflow_is_controlled(pool: PgPool) {
+    let contact = seeded(&pool).await;
+    place_hold(
+        &mut app(&pool).await,
+        HoldSource::Dispute,
+        Uuid::from_u128(0xd15),
+        JOB,
+        Timestamp::now(),
+    )
+    .await
+    .expect("hold");
+    let (last, over) = deadline_limits(DAY);
+    let outcome =
+        run_purge_due_at(app_pool(&pool).await, task(RECHECK_KIND, "contact"), over).await;
+    assert_eq!(
+        outcome,
+        Err(HandlerError("purge recheck time is out of range"))
+    );
+    assert_eq!(job_tasks(&pool, RECHECK_KIND).await, 0, "no recheck queued");
+    assert_eq!(job_tasks(&pool, PURGE_KIND).await, 0, "no purge queued");
+    assert_eq!(
+        fields(&pool, contact).await,
+        (false, false, false, false, 1)
+    );
+    run_purge_due_at(app_pool(&pool).await, task(RECHECK_KIND, "contact"), last)
+        .await
+        .expect("last valid");
+    assert_eq!(
+        job_tasks(&pool, RECHECK_KIND).await,
+        1,
+        "one recheck queued"
+    );
+    assert_eq!(rechecks_at(&pool, Timestamp::MAX).await, 1, "at the limit");
+    assert_eq!(
+        fields(&pool, contact).await,
+        (false, false, false, false, 1)
+    );
+}
+
+/// L-0828: the new-event recheck accepts the last valid deadline and returns a fixed error for
+/// the first overflowing instant, with no enqueue or purge.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l_0828_event_recheck_deadline_overflow_is_controlled(pool: PgPool) {
+    let contact = seeded(&pool).await;
+    let (last, over) = deadline_limits(SignedDuration::from_hours(1));
+    let outcome = run_purge_due_after_at(
+        app_pool(&pool).await,
+        task(RECHECK_KIND, "contact"),
+        (1, over),
+    )
+    .await;
+    assert_eq!(
+        outcome,
+        Err(HandlerError("purge recheck time is out of range"))
+    );
+    assert_eq!(job_tasks(&pool, RECHECK_KIND).await, 0, "no recheck queued");
+    assert_eq!(job_tasks(&pool, PURGE_KIND).await, 0, "no purge queued");
+    assert_eq!(
+        fields(&pool, contact).await,
+        (false, false, false, false, 1)
+    );
+    run_purge_due_after_at(
+        app_pool(&pool).await,
+        task(RECHECK_KIND, "contact"),
+        (1, last),
+    )
+    .await
+    .expect("last valid");
+    assert_eq!(
+        job_tasks(&pool, RECHECK_KIND).await,
+        1,
+        "one recheck queued"
+    );
+    assert_eq!(rechecks_at(&pool, Timestamp::MAX).await, 1, "at the limit");
+    assert_eq!(
+        fields(&pool, contact).await,
+        (false, false, false, false, 1)
+    );
 }

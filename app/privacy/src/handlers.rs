@@ -29,6 +29,7 @@ const FIRST_WAIT: SignedDuration = SignedDuration::from_hours(1);
 const HELD_WAIT: SignedDuration = SignedDuration::from_hours(24);
 const BAD_PAYLOAD: HandlerError = HandlerError("purge task payload is not a job and stage");
 const DB_FAILED: HandlerError = HandlerError("purge database call failed");
+const RECHECK_TIME: HandlerError = HandlerError("purge recheck time is out of range");
 
 /// The job and stage a purge task names (D-491).
 ///
@@ -55,7 +56,8 @@ pub async fn run_purge_due(pool: PgPool, task: Claimed) -> Result<(), HandlerErr
 /// delete finds nothing the second time).
 ///
 /// # Errors
-/// A fixed [`HandlerError`] for a bad payload or a database failure.
+/// A fixed [`HandlerError`] for a bad payload, an out-of-range recheck deadline, or a database
+/// failure.
 pub async fn run_purge_due_at(
     pool: PgPool,
     task: Claimed,
@@ -67,12 +69,14 @@ pub async fn run_purge_due_at(
         PurgeStage::Photos => purge_photos_at(&mut conn, job, now).await.map(|_| ()),
         PurgeStage::Text => return hand_on(&mut conn, job, stage, now).await,
         PurgeStage::Contact if task.kind != RECHECK_KIND => {
-            return recheck(&mut conn, job, now + FIRST_WAIT, "first").await;
+            let at = recheck_at(now, FIRST_WAIT)?;
+            return recheck(&mut conn, job, at, "first").await;
         }
         PurgeStage::Contact => {
             if is_held(&mut conn, job).await.map_err(|_| DB_FAILED)? {
                 let day = now.as_second() / 86_400;
-                return recheck(&mut conn, job, now + HELD_WAIT, &day.to_string()).await;
+                let at = recheck_at(now, HELD_WAIT)?;
+                return recheck(&mut conn, job, at, &day.to_string()).await;
             }
             return hand_on(&mut conn, job, stage, now).await;
         }
@@ -108,9 +112,16 @@ pub async fn run_purge_due_after_at(
     if events_queued == 0 || stage != PurgeStage::Contact || task.kind != RECHECK_KIND {
         return run_purge_due_at(pool, task, now).await;
     }
+    let at = recheck_at(now, FIRST_WAIT)?;
     let mut conn = pool.acquire().await.map_err(|_| DB_FAILED)?;
     let round = format!("events-{}", now.as_second());
-    recheck(&mut conn, job, now + FIRST_WAIT, &round).await
+    recheck(&mut conn, job, at, &round).await
+}
+
+/// Adds a recheck wait with checked arithmetic (L-0828); an unrepresentable deadline is a fixed
+/// error without any input values.
+fn recheck_at(now: Timestamp, wait: SignedDuration) -> Result<Timestamp, HandlerError> {
+    now.checked_add(wait).map_err(|_| RECHECK_TIME)
 }
 
 async fn recheck(
