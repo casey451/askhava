@@ -4240,6 +4240,12 @@ mod tests {
         cmd.output().expect("spawn isolated startup child")
     }
 
+    /// `lib.rs` is also compiled into integration crates with `#[path]`, where `crate::Hooks`
+    /// is a different type. These spawn tests run only in this crate's unit-test binary.
+    fn l0156_in_server_unit_tests() -> bool {
+        module_path!() == "askhava_server::tests"
+    }
+
     fn l0156_router() {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -4249,9 +4255,9 @@ mod tests {
             let pool = sqlx::postgres::PgPoolOptions::new()
                 .connect_lazy("postgres://fake@127.0.0.1:1/none")
                 .expect("lazy pool");
-            let _ = crate::owner_portal::routes(pool.clone(), None, None, 4);
-            let hooks: crate::Hooks = (None, None, None, None);
-            let _ = crate::build_router(pool, axum::Router::new(), hooks);
+            let _ = super::owner_portal::routes(pool.clone(), None, None, 4);
+            let hooks: super::Hooks = (None, None, None, None);
+            let _ = super::build_router(pool, axum::Router::new(), hooks);
         });
     }
 
@@ -4265,11 +4271,11 @@ mod tests {
         match case.as_str() {
             "unrelated" => {
                 let (_settings, _guard) =
-                    crate::start_up().expect("unrelated non-Unicode must not abort start-up");
+                    super::start_up().expect("unrelated non-Unicode must not abort start-up");
                 l0156_router();
                 println!("l0156-ok");
             }
-            "invalid-unicode" | "invalid-number" => match crate::start_up() {
+            "invalid-unicode" | "invalid-number" => match super::start_up() {
                 Ok(_) => {
                     eprintln!("recognized setting must fail start-up");
                     std::process::exit(3);
@@ -4287,6 +4293,9 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn l0156_unrelated_non_unicode_env_does_not_abort_startup() {
+        if !l0156_in_server_unit_tests() {
+            return;
+        }
         use std::ffi::OsString;
         use std::os::unix::ffi::OsStringExt;
         let out = l0156_spawn("unrelated", |cmd| {
@@ -4306,6 +4315,9 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn l0156_non_unicode_recognized_setting_names_the_key() {
+        if !l0156_in_server_unit_tests() {
+            return;
+        }
         use std::ffi::OsString;
         use std::os::unix::ffi::OsStringExt;
         let raw = vec![0xff, 0xfe, b'S', b'E', b'C'];
@@ -4326,6 +4338,9 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn l0156_invalid_recognized_setting_names_the_key() {
+        if !l0156_in_server_unit_tests() {
+            return;
+        }
         let out = l0156_spawn("invalid-number", |cmd| {
             cmd.env("ASKHAVA_BIZ_REVIEW_TARGET_DAYS", L0156_BAD_VALUE);
         });
