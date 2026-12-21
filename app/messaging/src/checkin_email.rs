@@ -333,18 +333,45 @@ pub(crate) mod design_tokens {
 
     /// WEB-027: each `font-size` or `font` shorthand value in `html` that is not a px size of
     /// 16 or more (decimals read; any other unit or an unreadable value counts), as written.
+    /// Property names match case-insensitively and allow whitespace before the colon.
     pub(crate) fn small_font_sizes(html: &str) -> Vec<String> {
-        let values = |key: &'static str| {
-            html.split(key).skip(1).map(move |rest| {
-                let value = rest.split([';', '"', '\'', '}']).next().unwrap_or("");
-                (key, value.trim())
-            })
-        };
-        values("font-size:")
-            .chain(values("font:"))
-            .filter(|(key, value)| !px_of_16_or_more(key, value))
-            .map(|(_, value)| value.to_string())
-            .collect()
+        let folded = html.to_ascii_lowercase();
+        let mut out = Vec::new();
+        for property in ["font-size", "font"] {
+            let key = if property == "font" {
+                "font:"
+            } else {
+                "font-size:"
+            };
+            collect_small(html, &folded, property, key, &mut out);
+        }
+        out
+    }
+
+    /// Pushes each `property` value whose size is under 16 px into `out`, scanning declarations
+    /// case-insensitively (`folded` is `html` lower-cased) with optional whitespace before the
+    /// colon; the values keep their original case.
+    fn collect_small(html: &str, folded: &str, property: &str, key: &str, out: &mut Vec<String>) {
+        let mut start = 0;
+        while let Some(at) = folded[start..].find(property) {
+            let after = start + at + property.len();
+            let gap = folded[after..]
+                .find(|c: char| !c.is_ascii_whitespace())
+                .unwrap_or(folded[after..].len());
+            let colon = after + gap;
+            start = colon + 1;
+            if folded.as_bytes().get(colon) != Some(&b':') {
+                continue;
+            }
+            let value = html[colon + 1..]
+                .split([';', '"', '\'', '}'])
+                .next()
+                .unwrap_or("")
+                .trim();
+            if !px_of_16_or_more(key, value) {
+                out.push(value.to_string());
+            }
+        }
     }
 
     /// The size in a `font-size` value, or the first numeric word of a `font` shorthand (its
@@ -407,5 +434,9 @@ pub(crate) mod design_tokens {
         assert_eq!(small_font_sizes(units), ["12pt", "0.8rem", "large"]);
         let shorthand = "font:14px Arial;font:bold 16px/1.5 Arial;font:inherit";
         assert_eq!(small_font_sizes(shorthand), ["14px Arial", "inherit"]);
+        let variants = "FONT-SIZE:14px;font-size : 12px;FONT-SIZE:16px;font-size:16.5px";
+        assert_eq!(small_font_sizes(variants), ["14px", "12px"]);
+        let shorthand_case = "FONT:14px Arial;font: bold 16px Arial;font-size : 16px";
+        assert_eq!(small_font_sizes(shorthand_case), ["14px Arial"]);
     }
 }
