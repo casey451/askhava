@@ -477,10 +477,13 @@ mod tests {
             assert!(page.contains("inputmode=\"numeric\""));
             assert!(page.contains("<title>Error: ") && page.contains("role=\"alert\""));
             assert!(!page.contains("disabled") && !page.contains("maxlength"));
-            assert!(page.find("<h1>") < page.find("role=\"alert\""));
-            assert!(page.find("role=\"alert\"") < page.find("<form"));
             assert!(page.contains("id=\"code-error\">Error: Type the 6-digit code"));
             assert!(page.contains("code-hint code-error\" aria-invalid=\"true\""));
+            let heading = page.find("<h1>").expect("heading must be present");
+            let alert = page.find("role=\"alert\"").expect("alert must be present");
+            let form = page.find("<form").expect("form must be present");
+            assert!(heading < alert, "heading must precede the alert");
+            assert!(alert < form, "alert must precede the form");
         }
     }
 
@@ -501,7 +504,9 @@ mod tests {
         let page = homeowner_page(&screen, "t").expect("page");
         assert!(page.contains("value=\"928 555 01\"") && page.contains("aria-invalid=\"true\""));
         assert!(page.contains("id=\"phone-error\">Error: Check your mobile number and try again"));
-        assert!(page.find("<h1>") < page.find("role=\"alert\""));
+        let heading = page.find("<h1>").expect("heading must be present");
+        let alert = page.find("role=\"alert\"").expect("alert must be present");
+        assert!(heading < alert, "heading must precede the alert");
         assert!(!format!("{screen:?}").contains("555"));
     }
 
