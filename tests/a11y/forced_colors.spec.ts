@@ -41,6 +41,8 @@ const SCREENS: [string, PageState, ((page: Page) => Promise<void>) | null][] = [
     await expect(page.locator("#final-pick")).toBeVisible();
   }],
   ["help form", byName("help page"), null],
+  ["feedback form", byName("feedback form"), null],
+  ["capability step, one-page form", byName("capability step, one-page form"), null],
 ];
 
 for (const [label, state, step] of SCREENS) {
