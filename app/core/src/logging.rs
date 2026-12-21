@@ -224,7 +224,7 @@ fn is_safe_request_id(id: &str) -> bool {
 /// user, the request (URL, query, headers, cookies, body), the transaction
 /// name (it may hold a raw path with a token), the server name, extra data,
 /// every context but the system ones, the trace context's span description and
-/// data, local variables in stack frames and log parameters; and scrubs every
+/// data, local variables in stack frames (raw ones too) and log parameters; and scrubs every
 /// remaining text with [`scrub_text`].
 #[must_use]
 pub fn scrub_event(mut event: Event<'static>) -> Event<'static> {
@@ -250,10 +250,15 @@ pub fn scrub_event(mut event: Event<'static>) -> Event<'static> {
     for exception in &mut event.exception.values {
         scrub_option(&mut exception.value);
         exception.stacktrace.iter_mut().for_each(clear_frame_vars);
+        exception
+            .raw_stacktrace
+            .iter_mut()
+            .for_each(clear_frame_vars);
     }
     event.stacktrace.iter_mut().for_each(clear_frame_vars);
     for thread in &mut event.threads.values {
         thread.stacktrace.iter_mut().for_each(clear_frame_vars);
+        thread.raw_stacktrace.iter_mut().for_each(clear_frame_vars);
     }
     event.breadcrumbs.values = event
         .breadcrumbs

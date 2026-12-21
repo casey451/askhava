@@ -144,3 +144,4 @@
 - [JOB-006] (rules) L-2228. `Registry::handles` checks the configured handler map so a disabled sender never seeds a recurring chain. See `tests/integration/tests/task_queue.rs::recurring_tasks_can_check_registration`.
 - [PRIV-009 OPS-004] (rules) L-0864. Migration 0254 marks historical dead photo deletes as already alerted except those recording an explicit failed alert write. Future failures use the terminal marker introduced in 0249.
 - [OPS-009] (settings) L-0352. ASKHAVA_SPOT_CHECK_EVERY_DAYS accepts 1 through 2,440,588 days, default 30. The upper bound fits PostgreSQL and Jiff for reports from the Unix epoch onward. Invalid values name only the key. See tests/integration/tests/health_page.rs.
+- [PRIV-017] (fix) L-2640. `scrub_event` clears frame variables in an exception's and a thread's `raw_stacktrace` as well as `stacktrace`, since Sentry sends both. See `src/tests/logging.rs::l2640_raw_stack_traces_leave_with_no_frame_vars`.

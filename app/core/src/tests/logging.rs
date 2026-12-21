@@ -12,8 +12,8 @@ use axum::body::Body;
 use axum::http::Request;
 use axum::routing::get;
 use sentry::protocol::{
-    Breadcrumb, Context, Event, Exception, Log, LogLevel, Request as SentryRequest, TraceContext,
-    User,
+    Breadcrumb, Context, Event, Exception, Frame, Log, LogLevel, Request as SentryRequest,
+    Stacktrace, Thread, TraceContext, User,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -231,6 +231,40 @@ fn sentry_event_leaves_with_no_sentinel() {
         scrubbed.contexts.get("trace"),
         Some(Context::Trace(_))
     ));
+}
+
+/// TD-PRIV-13; PRIV-017, L-2640: an exception's and a thread's raw stack trace leaves with no
+/// local variable, as the processed one does.
+#[test]
+fn l2640_raw_stack_traces_leave_with_no_frame_vars() {
+    let trace = || {
+        let mut frame = Frame::default();
+        frame
+            .vars
+            .insert("to".to_owned(), Value::from(SENTINEL_PHONE));
+        Some(Stacktrace {
+            frames: vec![frame],
+            ..Default::default()
+        })
+    };
+    let mut event = Event::default();
+    event.exception.values.push(Exception {
+        stacktrace: trace(),
+        raw_stacktrace: trace(),
+        ..Default::default()
+    });
+    event.threads.values.push(Thread {
+        stacktrace: trace(),
+        raw_stacktrace: trace(),
+        ..Default::default()
+    });
+    assert!(
+        serde_json::to_string(&event)
+            .unwrap()
+            .contains(SENTINEL_PHONE)
+    );
+    let json = serde_json::to_string(&scrub_event(event)).unwrap();
+    assert_no_sentinel(&json);
 }
 
 /// PRIV-017, D-690: Sentry's options drop every log record, so no log body is forwarded.
