@@ -602,7 +602,6 @@ school_vectors! {
 }
 
 vault_vectors! {
-    l3383_vault_al: "al";
     l3383_vault_porque: "porque";
     l3383_vault_cuando: "cuando";
     l3383_vault_si: "si";
@@ -635,4 +634,70 @@ vault_vectors! {
     l3383_vault_luego: "luego";
     l3383_vault_rapido: "rapido";
     l3383_vault_tambien: "tambien";
+}
+
+/// L-3383, AI-003, D-7583: the vault name "Al" is still cut, and the cut right before the child
+/// after an errand verb reads as "al".
+#[test]
+fn l3383_vault_al() {
+    for (raw, want) in [
+        ("Estoy en la primaria, voy a recoger al niño", NO),
+        ("Estoy en la primaria y dejo al niño", NO),
+        ("Estoy en la secundaria y llevo al parque mi bici", U18),
+    ] {
+        let got = scrubbed(raw, Some("Al"));
+        assert!(got.contains(" [removed] "), "{got}");
+        assert_eq!(age_stop(&got), want, "{got}");
+    }
+}
+
+// D-7583: the last forms of a parent's errand, and more words that bring in another subject.
+school_vectors! {
+    l3383_papers_of_own_child: "Estoy en la secundaria, vine a recoger los papeles de mi hija" => NO;
+    l3383_father_comes: "Estoy en la secundaria, estoy sola y viene papá a recoger a la niña" => U18;
+    l3383_they_come: "Estoy en la prepa, estoy lista y vienen a recoger a la niña" => U18;
+    l3383_mother_goes: "Estoy en la prepa, estoy lista y va a recoger a la niña" => U18;
+    l3383_they_go: "Estoy en la prepa, estoy lista y van a recoger a la niña" => U18;
+    l3383_waiting_for_mother: "Estoy en la prepa, estoy esperando a mamá para recoger a la niña" => U18;
+    l3384_our_child: "Estoy en la primaria, voy a recoger a nuestro hijo" => NO;
+    l3384_our_child_after_a_time: "Estoy en la primaria, paso a las 3 por nuestra hija" => NO;
+    l3384_a_girl: "Estoy en la primaria, voy a recoger a una niña" => NO;
+    l3384_some_children: "Estoy en la primaria y llevo a unos niños" => NO;
+    l3384_little_son: "Estoy en la primaria y dejo a mi hijito" => NO;
+    l3384_mijo: "Estoy en la primaria, vengo por mijo" => NO;
+    l3384_little_grandchild: "Estoy en la primaria, paso a las 3 por mi nietita" => NO;
+    l3384_little_boy: "Estoy en la primaria, voy a recoger al niñito" => NO;
+    l3388_cut_before_a_child: "Estoy en la primaria, voy a recoger [removed] niño" => NO;
+    l3388_cut_before_a_child_after_por: "Estoy en la primaria, vengo por [removed] niño" => U13;
+    l3388_cut_alone_after_recoger: "Estoy en la primaria, voy a recoger [removed]" => U13;
+    l3386_our_brother: "Estoy en la secundaria y llevo a nuestro hermano" => U18;
+}
+
+vault_vectors! {
+    l3383_vault_viene: "viene";
+    l3383_vault_vienen: "vienen";
+    l3383_vault_va: "va";
+    l3383_vault_mama: "mama";
+    l3383_vault_nuestro: "nuestro";
+    l3383_vault_nuestra: "nuestra";
+    l3383_vault_nuestros: "nuestros";
+    l3383_vault_nuestras: "nuestras";
+    l3383_vault_hijito: "hijito";
+    l3383_vault_hijita: "hijita";
+    l3383_vault_hijitos: "hijitos";
+    l3383_vault_hijitas: "hijitas";
+    l3383_vault_mijo: "mijo";
+    l3383_vault_mija: "mija";
+    l3383_vault_mijos: "mijos";
+    l3383_vault_mijas: "mijas";
+    l3383_vault_nietito: "nietito";
+    l3383_vault_nietita: "nietita";
+    l3383_vault_nietitos: "nietitos";
+    l3383_vault_nietitas: "nietitas";
+    l3383_vault_ninito: "ninito";
+    l3383_vault_ninita: "ninita";
+    l3383_vault_ninitos: "ninitos";
+    l3383_vault_ninitas: "ninitas";
+    l3383_vault_unos: "unos";
+    l3383_vault_unas: "unas";
 }

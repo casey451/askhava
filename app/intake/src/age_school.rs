@@ -84,8 +84,11 @@ const ERRAND_ADVERBS: &[&str] = &[
 #[rustfmt::skip]
 const OWN_CHILDREN: &[&str] = &[
     "hijo", "hija", "hijos", "hijas", "nieto", "nieta", "nietos", "nietas", "hijastro", "hijastra",
-    "hijastros", "hijastras",
+    "hijastros", "hijastras", "hijito", "hijita", "hijitos", "hijitas", "mijo", "mija", "mijos",
+    "mijas", "nietito", "nietita", "nietitos", "nietitas",
 ];
+/// The possessives that make an [`OWN_CHILDREN`] noun the sender's own (D-7583).
+const OWN: &[&str] = &["mi", "mis", "nuestro", "nuestra", "nuestros", "nuestras"];
 /// Adults and groups only an adult collects at a school ("recoger a mi esposa", D-7583).
 #[rustfmt::skip]
 const COLLECTED: &[&str] = &[
@@ -103,14 +106,18 @@ const PHRASE_WORDS: &[&str] = &[
 ];
 /// Words that bring in another subject or clause: none may stand between a first-person verb and
 /// its errand ("estoy esperando que pase mi mamá a recoger ...", D-7583); nor may a possessive.
-const ERRAND_BLOCKERS: &[&str] = &["que", "quien", "porque", "cuando", "si", "mientras"];
+#[rustfmt::skip]
+const ERRAND_BLOCKERS: &[&str] = &[
+    "que", "quien", "porque", "cuando", "si", "mientras", "viene", "vienen", "va", "van", "mama",
+    "papa",
+];
 /// The most words between a first-person verb and its errand (D-7583).
 const MAX_ERRAND_GAP: usize = 6;
 /// The possessives of [`PERSON_DETERMINERS`]: a cut right after one is a name, never a street.
 const POSSESSIVES: &[&str] = &["mi", "mis", "su", "sus", "tu", "tus"];
 /// Words before a person noun after `por` or `a` ("por mi hija", "por los niños", D-7415).
 const PERSON_DETERMINERS: &[&str] = &[
-    "mi", "mis", "su", "sus", "tu", "tus", "el", "la", "los", "las",
+    "mi", "mis", "su", "sus", "tu", "tus", "el", "la", "los", "las", "un", "una", "unos", "unas",
 ];
 /// The children a parent picks up or drops off, folded (D-7415). Never a sibling, niece or nephew:
 /// a pupil takes one to school too, and a stated school level must still stop (L-3386, D-7583).
@@ -119,7 +126,9 @@ const PERSON_NOUNS: &[&str] = &[
     "hijo", "hija", "hijos", "hijas", "nino", "nina", "ninos", "ninas", "nieto", "nieta", "nietos",
     "nietas", "chico", "chica", "chicos", "chicas",
     "muchacho", "muchacha", "muchachos", "muchachas", "hijastro", "hijastra", "hijastros",
-    "hijastras", "nene", "nena", "nenes", "nenas", "bebe", "bebes",
+    "hijastras", "nene", "nena", "nenes", "nenas", "bebe", "bebes", "hijito", "hijita", "hijitos",
+    "hijitas", "mijo", "mija", "mijos", "mijas", "nietito", "nietita", "nietitos", "nietitas",
+    "ninito", "ninita", "ninitos", "ninitas",
 ];
 /// Keys right after a school form that make it a pick-up, not the sender's school (D-6102).
 const PICKUP: &[&str] = &["pickup", "dropoff"];
@@ -533,7 +542,10 @@ fn far_errand(w: &[Word], j: usize) -> bool {
         .take_while(|x| !blocks(x))
         .count();
     (j + 1..=j + 1 + gap).any(|at| {
-        own_child(w, at) || (going && linked_errand(w, at) && matches!(key(w, at + 2), "a" | "al"))
+        own_child(w, at)
+            || (going
+                && linked_errand(w, at)
+                && (matches!(key(w, at + 2), "a" | "al") || w[at + 2].cut))
     })
 }
 
@@ -541,14 +553,19 @@ fn far_errand(w: &[Word], j: usize) -> bool {
 /// possessive, a scrubber cut or a clause end.
 fn blocks(x: &Word) -> bool {
     let key = x.key.as_str();
-    x.cut || x.clause_end || ERRAND_BLOCKERS.contains(&key) || POSSESSIVES.contains(&key)
+    x.cut
+        || x.clause_end
+        || [ERRAND_BLOCKERS, POSSESSIVES, OWN]
+            .iter()
+            .any(|list| list.contains(&key))
 }
 
-/// `por` or `a` at `j` right before "mi" or "mis" and one of [`OWN_CHILDREN`] (INT-038, D-7583).
+/// `por`, `a` or `de` at `j` right before an [`OWN`] possessive and one of [`OWN_CHILDREN`]
+/// ("por mi hijo", "los papeles de mi hija"; INT-038, D-7583).
 fn own_child(w: &[Word], j: usize) -> bool {
-    matches!(key(w, j), "por" | "a")
+    matches!(key(w, j), "por" | "a" | "de")
         && !w[j].clause_end
-        && matches!(key(w, j + 1), "mi" | "mis")
+        && OWN.contains(&key(w, j + 1))
         && !w[j + 1].clause_end
         && OWN_CHILDREN.contains(&key(w, j + 2))
 }
@@ -579,7 +596,8 @@ fn objects(verb: &str) -> &'static [&'static str] {
 }
 
 /// The personal `a` at `j` before one of `nouns`, or `al` ("al niño", D-7583); a bare scrubber cut
-/// after `a` is a name ("dejo a [removed]"; INT-038, L-3384).
+/// after `a` is a name ("dejo a [removed]"; INT-038, L-3384), and a cut right before the noun is an
+/// "al" the scrubber took for the name Al ("recoger [removed] niño").
 fn personal_a(w: &[Word], j: usize, nouns: &[&str]) -> bool {
     if w.get(j).is_none_or(|x| x.clause_end) {
         return false;
@@ -587,7 +605,7 @@ fn personal_a(w: &[Word], j: usize, nouns: &[&str]) -> bool {
     match key(w, j) {
         "a" => names_person(w, j + 1, nouns) || w.get(j + 1).is_some_and(|x| x.cut),
         "al" => noun_after(w, j, nouns),
-        _ => false,
+        _ => w[j].cut && nouns.contains(&key(w, j + 1)),
     }
 }
 
@@ -599,7 +617,8 @@ fn names_person(w: &[Word], j: usize, nouns: &[&str]) -> bool {
     if nouns.contains(&key(w, j)) {
         return true;
     }
-    if !PERSON_DETERMINERS.contains(&key(w, j)) || w[j].clause_end {
+    let own = OWN.contains(&key(w, j));
+    if !(own || PERSON_DETERMINERS.contains(&key(w, j))) || w[j].clause_end {
         return false;
     }
     let cut = POSSESSIVES.contains(&key(w, j)) && w.get(j + 1).is_some_and(|x| x.cut);
@@ -608,9 +627,9 @@ fn names_person(w: &[Word], j: usize, nouns: &[&str]) -> bool {
 
 /// Whether one of `nouns` follows the determiner at `j` with at most two words between (D-7583):
 /// [`NOUN_MODIFIERS`] before any noun ("mis dos hijos"), any word but a [`PHRASE_WORDS`] or
-/// [`blocks`] one between "mi" or "mis" and an own child ("mi querido hijo").
+/// [`blocks`] one between an [`OWN`] possessive and an own child ("mi querido hijo").
 fn noun_after(w: &[Word], j: usize, nouns: &[&str]) -> bool {
-    let mine = matches!(key(w, j), "mi" | "mis");
+    let mine = OWN.contains(&key(w, j));
     let closed = |x: &Word| !x.clause_end && NOUN_MODIFIERS.contains(&x.key.as_str());
     let open = |x: &Word| !blocks(x) && !PHRASE_WORDS.contains(&x.key.as_str());
     (j + 1..=j + 3).any(|at| {
