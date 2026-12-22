@@ -937,7 +937,7 @@ pub(crate) async fn reply_step(
 /// webhook's transaction, after taking the lock it queues nothing, leaves the hand-off
 /// unclaimed and schedules the wait while a 911 text waits for SAFE or T856's guard refuses the
 /// request (as [`reply_step`]; after SAFE [`open_question_again`] asks it, D-7288); `None` when it took nothing (also when the hand-off was taken or
-/// superseded), else the texts queued: step 5 when no trade is read yet and her town is stored,
+/// superseded), else the texts queued: step 5 while it awaits the reading and her town is stored,
 /// then the open step as [`reply_step`] asks it.
 ///
 /// # Errors

@@ -3,10 +3,11 @@
 //! Decisions: D-7602, D-103, D-104, D-105, D-7596.
 //!
 //! `order_dispatch::trade_check` calls [`gate`] first, before any job type question, coverage
-//! line, card or release. Once per request it hands her kept words, less any ZIP, to the AI turn
-//! (`ai_turn::hand_off`). When the AI is sure of another trade than the request's first, `gate`
-//! asks `trade_question`: the AI's trade first, then the keyword trades, at most three, asked at
-//! most twice, with INT-015's fallback. No reading, or the same trade, goes on as before.
+//! line, card or release. Once per request it hands her kept words, scrubbed and then with any
+//! ZIP cut (`order::without_zip`, D-7601), to the AI turn (`ai_turn::hand_off`). When the AI is
+//! sure of another trade than the request's first, `gate` asks `trade_question`: the AI's trade
+//! first, then the keyword trades, at most three, asked at most twice, with INT-015's fallback.
+//! No reading, or the same trade, goes on as before.
 //!
 //! The state is `intake.intake_answer` rows holding catalog codes only, never her words:
 //! `trade_opinion` (`asked` at each asking, then one of `none`, `agreed`, `named`, `chosen` or
@@ -21,13 +22,13 @@ use sqlx::types::Uuid;
 use crate::ai_turn::{AiPick, hand_off, read_pick};
 use crate::matching::{PairKind, TradeAnswer, TradeQuestion, TradeStep, pair_kind, trade_label};
 use crate::models::{self, IntakeError};
+use crate::order::without_zip;
 use crate::order_dispatch::{
     ASKED, CHOICE, CHOSEN, JOB_TYPE, Pair, Place, Seam, TRADE_READING, WHICH_FITS,
     clarification_picture, kept_words, place, send_options, stored_pairs, waits, write_pairs,
 };
 use crate::rules::Settings;
 use crate::service::TextIn;
-use crate::zip_step::strip_zip;
 
 /// The numbered trade question (INT-013).
 pub(crate) const TRADE_QUESTION: &str = "trade_question";
@@ -134,7 +135,7 @@ pub(crate) async fn gate<S: Seam>(
     if !none_needed {
         let words = kept_words(tx, place.job.unwrap_or(conversation)).await?;
         let about = (conversation, sink.page_session());
-        if hand_off(tx, msg, about, &strip_zip(&words)).await? {
+        if hand_off(tx, msg, about, &without_zip(&words)).await? {
             return Ok(Gate::HandedOff);
         }
     }

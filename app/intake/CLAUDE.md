@@ -56,5 +56,6 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - AI-029, INT-005: the page's AI hand-off is applied once, nothing during a 911 hold or after an age stop or opt-out, held words purged: `ai_page_handoff.rs`. More: `(never 135)` in NOTES.md.
 - AI-029, INT-043: `web_dispatch::page_retry` reads a page message whose `ai_turn` marker still waits as `Waiting`, so its retry runs no step: `ai_wiring_chat.rs`.
 - INT-049, AI-028: no ZIP in an AI hand-off: `ai_reads_description.rs`. More: `(never 136)` in NOTES.md.
+- INT-013: nothing reaches a business while the trade question is open: `trade_second_opinion.rs`. More: `(never 137)` in NOTES.md.
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
