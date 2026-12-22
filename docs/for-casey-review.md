@@ -4045,4 +4045,5 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - When a homeowner's first message doesn't name a trade we recognize ("water gets in at the top of the house in storms"), Laftly used to ask the AI about her next reply, which is usually just her ZIP code. The ZIP is not supposed to go to an AI at all. Only the fake test AI ever received one.
 - Now the AI reads her first message, plus anything she adds later, with any ZIP code taken out. If there is nothing to read, no AI call is made and she is asked what kind of work it is.
 - Her first message is kept, cleaned of contact details, so the business sees it on the job card. If the request closes without a job, the message is deleted.
-- Side effect: any other 5-digit number in that message (a price, say) is taken out too.
+- Side effect: any other 5-digit number in that message (a model number, say) is taken out too. A price written with a dollar sign stays.
+- Not caught: a ZIP written out in words ("eight six four oh three"), with dashes inside, or in spaced digits right next to another number.
