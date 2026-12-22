@@ -74,7 +74,12 @@ async fn main() -> io::Result<()> {
     let parts = business_parts(&settings, &pool, vault, hook_parts, &pairs)?;
     let watch = askhava_server::liveness::watch_web(pool.clone(), liveness_limit(&pairs)?);
     let (parts, ai) = shared_ai(&settings, &pool, parts, &pairs).await?;
-    let app = askhava_server::build_router_with_clock(pool, control.router(), parts, clock);
+    let app = askhava_server::build_router_with_clock(
+        pool.clone(),
+        control.router_for(pool),
+        parts,
+        clock,
+    );
     let app = ai
         .into_iter()
         .fold(app, |app, ai| app.layer(axum::Extension(ai)));

@@ -512,7 +512,9 @@ impl Registry {
             Some((_, handler)) => tokio::select! {
                 biased;
                 () = tokio::time::sleep(lease.timeout) => Err(HandlerError(TIMED_OUT)),
-                result = hold_lease(pool, clock, owner, &task, lease, handler) => result?,
+                result = hold_lease(pool, clock, owner, &task, lease, handler) => {
+                    result.inspect_err(|e| log_lost_lease(e, task.id, kind))?
+                }
             },
         };
         let outcome = match result {
@@ -523,6 +525,13 @@ impl Registry {
         };
         tracing::info!(task = task.id, kind, outcome = ?outcome, "task run");
         outcome
+    }
+}
+
+/// JOB-006, D-7585: a handler stopped with its lease leaves a trace; its work may be half done.
+fn log_lost_lease(error: &TaskError, task: i64, kind: &str) {
+    if *error == TaskError::LeaseLost {
+        tracing::warn!(task, kind, "task lease lost");
     }
 }
 

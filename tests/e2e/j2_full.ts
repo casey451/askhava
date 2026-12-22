@@ -55,7 +55,7 @@ export interface Journey {
   conversation: string; contact: string; job: string; path: string; pick: string;
   businesses: Candidate[]; selected: Candidate | undefined; fee: number; seen: Set<string>;
 }
-interface Message { id: string; template: string; body: string | null; key: string }
+interface Message { id: string; template: string; body: string | null; key: string; status: string }
 /** New journey state, without manufacturing any lifecycle rows. */
 export function journey(page: Page, control: Control, from: string, name: string, address: string): Journey {
   return { page, control, from, name, address, conversation: "", contact: "", job: "", path: "", pick: "", businesses: [], selected: undefined, fee: 0, seen: new Set() };
@@ -72,11 +72,11 @@ export async function text(j: Journey, body: string, sid = `SM${randomBytes(16).
 }
 /** Outbox bodies survive sender scrubbing via the exact provider message key (T861). */
 export async function messages(j: Journey): Promise<Message[]> {
-  const records = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('id',id,'template',template_id,'body',body,'key',idempotency_key) ORDER BY created_at), '[]') FROM messaging.outbox WHERE recipient_id='${j.contact}'`)) as Message[];
+  const records = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('id',id,'template',template_id,'body',body,'key',idempotency_key,'status',status) ORDER BY created_at), '[]') FROM messaging.outbox WHERE recipient_id='${j.contact}'`)) as Message[];
   return Promise.all(records.map(async (m) => {
     if (m.body !== null) return m;
     const sent = await j.control.sentTexts({ key: m.key });
-    expect(sent.length, "exact carrier MessageKey").toBe(1);
+    expect(sent.length, `exact carrier MessageKey for ${m.template}:${m.status}`).toBe(1);
     return { ...m, body: sent[0]?.body ?? "" };
   }));
 }
