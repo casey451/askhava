@@ -80,8 +80,8 @@ use askhava_adapters::api::{
 };
 use askhava_businesses::api::{
     Acting, InboxAnswer, ServiceArea, confirm_mailbox, email_check as inbox_facts, join_facts,
-    record_inbox_answer, same_pending_signup, save_signup_area, send_sample_card, service_area,
-    signup_mailbox, start_signup_check,
+    record_inbox_answer, save_signup_area, send_sample_card, service_area, signup_mailbox,
+    start_signup_check,
 };
 use askhava_businesses::api::{
     BusinessesError, Known, TradeOffer, business_names, offer_for, save_capability,
@@ -104,9 +104,8 @@ use askhava_core::api::{
 };
 use askhava_intake::api::{Admission, Key, Limit, admit_with};
 use askhava_licensing::api::{
-    Agency, CityRecord, ClassMap, DailyCheck, ImportError, PestAttestation, bound_roc_number,
-    check_license, latest_check_active, normalise_license_number, record_pest_attestation,
-    record_typed_agency_number,
+    Agency, CityRecord, ClassMap, DailyCheck, ImportError, PestAttestation, check_license,
+    record_pest_attestation, record_typed_agency_number,
 };
 use askhava_messaging::api::{MailboxCodeSender, SendingNumber};
 use askhava_ops::api::Actor;
@@ -655,10 +654,9 @@ async fn start_post(State(form): State<Arc<Form>>, request: Request) -> Response
     }
     match same_site(&form.pool, request, (SIGNUP_FORM_ROUTE, START_NAMES), now).await {
         Ok((fields, jar)) => {
-            let bound = bound_signup(&jar, &form.secret);
             let posted = Posted(&fields);
             let asked = form.switched_now(posted.asked()).await;
-            form.submit(&posted, (asked, bound, now)).await
+            form.submit(&posted, (asked, jar, now)).await
         }
         Err(refused) => *refused,
     }
@@ -773,10 +771,8 @@ impl Form {
     /// with `CONSENT_AGAIN`), the names screened (else the form again with the reason), the box
     /// ticked (else `CONSENT_MISSING`, nothing minted), the text phone, categories and source
     /// code checked (`checked_form`, nothing minted), the mailbox minted from the typed address,
-    /// then `submit_stored_signup`, unless the form is the sign-up `bound` names, posted again
-    /// ([`Form::new_only`]).
-    async fn submit(&self, posted: &Posted<'_>, visit: Visit<'_>) -> Response {
-        let (csrf, bound, now) = visit;
+    /// then `submit_stored_signup`, unless [`Form::new_only`] answers a form posted again.
+    async fn submit(&self, posted: &Posted<'_>, (csrf, jar, now): Visit<'_>) -> Response {
         let channels = ChannelPost::parse(posted.0, csrf.texting_on, (&self.secret, csrf.csrf));
         let (mut entered, ticks) = (channels.entered(), posted.all("category"));
         posted.fill(&mut entered);
@@ -806,11 +802,10 @@ impl Form {
             Ok(links) => links,
             Err(again) => return *again,
         };
-        let bound = bound.filter(|_| !chosen.contains(&ConsentChannel::Text));
-        let tx = match self
-            .minted(vault, (posted, &mut form), bound, (csrf, now))
-            .await
-        {
+        // L-3318, D-7581: the same form posted again stores nothing new and shows its stored step.
+        // One that chose texts never counts as the same, so no text choice is dropped.
+        let minted = self.minted(vault, (posted, &mut form), (&jar, &chosen), (csrf, now));
+        let tx = match minted.await {
             Ok(tx) => tx,
             Err(answer) => return *answer,
         };
@@ -819,23 +814,9 @@ impl Form {
             channels: &chosen,
             text_phone: channels.text_phone.as_ref().map(|p| (directory, p)),
         };
-        let store = ((&form, &links), consent);
-        self.store((tx, map), store, (posted, entered), (csrf, now))
-            .await
-    }
-
-    /// BIZ-001, BIZ-021: `submit_stored_signup` in `tx`, then the stored sign-up's next screen
-    /// (the waitlist's or [`Self::stored`]'s) or its refusal.
-    async fn store(
-        &self,
-        (tx, map): (SignupTx, &ClassMap),
-        (fields, consent): Stored<'_>,
-        (posted, entered): (&Posted<'_>, Entered<'_>),
-        (csrf, now): (Asked<'_>, Timestamp),
-    ) -> Response {
         let stripe = Customers(self.start.stripe.as_ref());
         let keys = (&stripe, &self.start.id_secret, map);
-        match submit_stored_signup((&self.pool, tx), keys, fields, consent, now).await {
+        match submit_stored_signup((&self.pool, tx), keys, (&form, &links), consent, now).await {
             Ok(up) if up.waitlist => self.waitlist(up.business, csrf).await,
             Ok(up) => self.stored(up.business, posted, csrf, now).await,
             Err(refusal) => self.refused(&refusal, entered, csrf).await,
@@ -944,10 +925,7 @@ impl Form {
         };
         let mut response = match self.pool.acquire().await {
             Ok(mut db) => match licenses(&mut db, business, posted).await {
-                Ok(roc) => {
-                    let passed = roc.map(|check| check == DailyCheck::Active);
-                    self.contact(&mut db, (business, passed), csrf, now).await
-                }
+                Ok(roc) => self.contact(&mut db, (business, roc), csrf, now).await,
                 Err(()) => failure("names or licenses"),
             },
             Err(_) => failure("database"),
@@ -957,13 +935,12 @@ impl Form {
     }
 
     /// BIZ-016, LIC-008, LIC-011, LIC-048, SEC-034, D-2954: one `signup_record` read decides the
-    /// match (`passed` is the ROC check's result, if any), the flag and the screen; nothing from the
-    /// record is stored, logged or put in an error. `Unreadable` and `Unbound` change nothing and
-    /// answer 503 with `Retry-After`.
+    /// match, the flag and the screen; nothing from the record is stored, logged or put in an
+    /// error. `Unreadable` and `Unbound` change nothing and answer 503 with `Retry-After`.
     async fn contact(
         &self,
         db: &mut PgConnection,
-        (business, passed): (Uuid, Option<bool>),
+        (business, roc): (Uuid, Option<DailyCheck>),
         csrf: Asked<'_>,
         now: Timestamp,
     ) -> Response {
@@ -971,6 +948,7 @@ impl Form {
         let Ok(record) = signup_record(db, &records, business).await else {
             return failure("sign-up record");
         };
+        let passed = roc.map(|check| check == DailyCheck::Active);
         let delay = self.start.settings.list_delay_days;
         let html = match &record {
             SignupRecord::Read(found) => {
@@ -2203,13 +2181,11 @@ impl Form {
     }
 }
 
-/// How a sign-up form arrived: the page asked for, the sign-up its binding cookie names and when.
-type Visit<'a> = (Asked<'a>, Option<Uuid>, Timestamp);
-/// What one sign-up stores: its form, its checked links and its consent.
-type Stored<'a> = (
-    (&'a SignUpForm, &'a ReviewLinks),
-    SignupConsent<'a, ContactDirectory>,
-);
+use askhava_businesses::api::same_pending_signup;
+use askhava_licensing::api::{bound_roc_number, latest_check_active, normalise_license_number};
+
+/// How a sign-up form arrived: the page asked for, the browser's cookies and when.
+type Visit<'a> = (Asked<'a>, CookieJar, Timestamp);
 type SignupTx = sqlx::Transaction<'static, sqlx::Postgres>;
 type SignupMailbox = (SignupTx, Option<Uuid>);
 
@@ -2237,18 +2213,20 @@ async fn posted_again(
 
 impl Form {
     /// D-3262: `form` with the typed address's mailbox, minted in the transaction the sign-up is
-    /// stored in, unless [`Self::new_only`] answers.
+    /// stored in, unless [`Self::new_only`] answers. A form that chose texts is always new.
     async fn minted(
         &self,
         vault: &Vault,
         (posted, form): (&Posted<'_>, &mut SignUpForm),
-        bound: Option<Uuid>,
+        (jar, chosen): (&CookieJar, &[ConsentChannel]),
         at: (Asked<'_>, Timestamp),
     ) -> Result<SignupTx, Box<Response>> {
         let Some((tx, mailbox_id)) = self.mailbox(vault, posted.get("email")).await else {
             return Err(Box::new(failure("mailbox")));
         };
         form.mailbox_id = mailbox_id;
+        let bound = bound_signup(jar, &self.secret);
+        let bound = bound.filter(|_| !chosen.contains(&ConsentChannel::Text));
         self.new_only(tx, bound, (posted, form), at).await
     }
 
@@ -2298,7 +2276,13 @@ impl Form {
         }
         let Some(step) = at.step() else {
             return match latest_check_active(&mut db, business).await {
-                Ok(passed) => self.contact(&mut db, (business, passed), csrf, now).await,
+                Ok(active) => {
+                    let roc = active.map(|active| match active {
+                        true => DailyCheck::Active,
+                        false => DailyCheck::Inactive,
+                    });
+                    self.contact(&mut db, (business, roc), csrf, now).await
+                }
                 Err(_) => failure("license check"),
             };
         };

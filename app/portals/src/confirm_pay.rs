@@ -73,13 +73,12 @@ use askhava_jobs::api::job_number;
 use askhava_messaging::api::{NoticeKind, notice_log, record_first_open};
 use askhava_ops::api::Actor;
 use askhava_payments::api::{
-    AUTHORIZATION_TEXT, AttemptStatus, BusinessId, ChargeError, ChargeOutcome, ConfirmError, Fee,
-    FeeJob, FeeMode, FeeQuote, FreeWinError, IntentStripe, PeriodJob, PickNow, PickedFee, Press,
-    RecurringCap, ReleaseSink, SavedCard, Service, SetupIntentRequest, StoredPickFee, StripeRefund,
-    StripeWebhook, Tier, VisitTier, Waiver, accept_authorization, confirm_and_pay,
-    end_intent_unless_charging, ensure_customer, fee_at_pick, fee_terms_in_force,
-    may_confirm as fee_terms_accepted, open_intent, pick_fee, record_card_fingerprint, save_card,
-    saved_cards,
+    AUTHORIZATION_TEXT, ChargeError, ChargeOutcome, ConfirmError, Fee, FeeJob, FeeMode, FeeQuote,
+    FreeWinError, IntentStripe, PeriodJob, PickNow, PickedFee, Press, RecurringCap, ReleaseSink,
+    SavedCard, Service, SetupIntentRequest, StoredPickFee, StripeRefund, StripeWebhook, Tier,
+    VisitTier, Waiver, accept_authorization, confirm_and_pay, end_intent_unless_charging,
+    ensure_customer, fee_at_pick, fee_terms_in_force, may_confirm as fee_terms_accepted,
+    open_intent, pick_fee, record_card_fingerprint, save_card, saved_cards,
 };
 use askhava_picks::api::{Backup, ChosenTier, cant_take_job, end_for_fee_terms};
 use axum::Extension;
@@ -111,7 +110,6 @@ use crate::confirm_waiver::{
     ConfirmFee, ConfirmWaiverError, ConfirmedPick, decide_at_confirm, release_no_fee,
 };
 use crate::limits::{admit_code_send, admit_code_try};
-use crate::models::lock_first_card;
 use crate::pick_flow::VERIFY_DAILY_THRESHOLD;
 use crate::security::RequestSite as Site;
 use crate::security::{
@@ -984,17 +982,15 @@ pub trait ApprovalSecret: Send + Sync {
 pub type Answer<'a, T> = Pin<Box<dyn Future<Output = Result<T, AdapterError>> + Send + 'a>>;
 
 /// FEE-014, D-3719: the Stripe client one press charges through: `stripe` for every call but the
-/// confirm, which goes through `approval`, keeping its client secret for the page.
+/// confirm, which goes through `approval`, keeping its answer and client secret (L-3202).
 /// With `saving` (FEE-048, T541) the confirm goes through [`ApprovalSecret::confirm_saving`] and
-/// a succeeded answer's `pm_…` and `latest_charge` are `kept`. The confirm's own status and
-/// PaymentIntent are `answered`, so a later database failure never loses them (L-3202).
+/// a succeeded answer's `pm_…` and `latest_charge` are `kept`.
 struct Catching<'a, S> {
     stripe: &'a S,
     approval: &'a dyn ApprovalSecret,
-    secret: Mutex<Option<SecretString>>,
+    answered: Mutex<Option<(PaymentIntent, Option<SecretString>)>>,
     saving: bool,
     kept: Mutex<Option<(String, String)>>,
-    answered: Mutex<Option<(AttemptStatus, String)>>,
 }
 
 impl<S: PaymentsAdapter + Sync> PaymentsAdapter for Catching<'_, S> {
@@ -1071,16 +1067,13 @@ impl<S: IntentStripe + Sync> IntentStripe for Catching<'_, S> {
                 payment_method: None,
             }
         };
-        let status = AttemptStatus::from_intent(&answer.intent.status);
-        *self.answered.lock().unwrap_or_else(PoisonError::into_inner) =
-            Some((status, answer.intent.id.clone()));
         let paid = answer.intent.status == "succeeded";
         let charge = answer.intent.latest_charge.clone().filter(|_| paid);
         if let (Some(method), Some(charge)) = (answer.payment_method, charge) {
-            *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Some((method, charge));
+            keep(&self.kept, (method, charge));
         }
-        *self.secret.lock().unwrap_or_else(PoisonError::into_inner) = answer.client_secret;
-        Ok(answer.intent)
+        // Kept, so a later database failure never loses Stripe's answer (L-3202).
+        Ok(self.caught(answer.intent, answer.client_secret))
     }
 }
 
@@ -2082,10 +2075,9 @@ where
     let catching = Catching {
         stripe: &route.hooks.stripe,
         approval: route.approval.as_ref(),
-        secret: Mutex::new(None),
+        answered: Mutex::new(None),
         saving: plan.stores(),
         kept: Mutex::new(None),
-        answered: Mutex::new(None),
     };
     let paid = confirm_and_pay(
         &route.hooks.pool,
@@ -2096,10 +2088,27 @@ where
     );
     let paid = paid.await;
     let reconciled = reconcile_twice(&route.hooks.pool, mine.pick, attempt.now).await;
-    let paid = stripes_answer(paid, taken(catching.answered));
+    let (intent, secret) = taken(catching.answered).unzip();
+    let paid = stripes_answer(paid, intent.map(|i| (i.status, i.id)));
     let outcome = press_outcome(paid, reconciled)?;
-    let client = taken(catching.secret).map(|kept| kept.expose_secret().to_owned());
+    let client = secret.flatten().map(|kept| kept.expose_secret().to_owned());
     Ok((outcome, client, taken(catching.kept)))
+}
+
+use crate::models::lock_first_card;
+use askhava_payments::api::{AttemptStatus, BusinessId};
+
+/// Puts `value` in a [`Catching`] slot.
+fn keep<T>(slot: &Mutex<Option<T>>, value: T) {
+    *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some(value);
+}
+
+impl<S> Catching<'_, S> {
+    /// Keeps the confirm's own answer and any client secret; the answer goes on to the caller.
+    fn caught(&self, intent: PaymentIntent, secret: Option<SecretString>) -> PaymentIntent {
+        keep(&self.answered, (intent.clone(), secret));
+        intent
+    }
 }
 
 /// What a [`Catching`] slot caught.
@@ -2108,14 +2117,15 @@ fn taken<T>(slot: Mutex<Option<T>>) -> Option<T> {
 }
 
 /// FEE-014, FEE-016, FEE-037 (L-3202, L-3204): the press's result when the database failed after
-/// Stripe `answered` this press's confirm: a payment sent, or one waiting for the bank, keeps
-/// Stripe's answer. Its attempt stays stored as sent, so the webhook or the next question to Stripe
-/// settles it and nothing here releases the pick. Every other error, a decline and a failure
-/// before the confirm stay as they are.
+/// Stripe `answered` this press's confirm with a status and its PaymentIntent: a payment sent, or
+/// one waiting for the bank, keeps Stripe's answer. Its attempt stays stored as sent, so the webhook
+/// or the next question to Stripe settles it and nothing here releases the pick. Every other error,
+/// a decline and a failure before the confirm stay as they are.
 fn stripes_answer(
     paid: Result<ChargeOutcome, ChargeError>,
-    answered: Option<(AttemptStatus, String)>,
+    answered: Option<(String, String)>,
 ) -> Result<ChargeOutcome, ChargeError> {
+    let answered = answered.map(|(status, intent)| (AttemptStatus::from_intent(&status), intent));
     match (paid, answered) {
         (Err(ChargeError::Database), Some((status, intent)))
             if ["succeeded", "processing", "needs_action"].contains(&status.code()) =>
@@ -2541,20 +2551,19 @@ mod tests {
     /// for money sent or waiting for the bank.
     #[test]
     fn l3202_only_a_failure_after_stripe_takes_stripes_answer() {
-        let stored = |code: &str| AttemptStatus::from_code(code).expect("a stored code");
-        let after = |code: &str| {
-            let answered = Some((stored(code), "pi_FakeL3202".to_owned()));
+        let after = |status: &str| {
+            let answered = Some((status.to_owned(), "pi_FakeL3202".to_owned()));
             stripes_answer(Err(ChargeError::Database), answered)
         };
         let paid = ChargeOutcome::Succeeded("pi_FakeL3202".to_owned());
         assert_eq!(after("succeeded"), Ok(paid));
         assert_eq!(after("processing"), Ok(ChargeOutcome::Pending));
         let waits = ChargeOutcome::NeedsApproval(None);
-        assert_eq!(after("needs_action"), Ok(waits));
+        assert_eq!(after("requires_action"), Ok(waits));
         let lost = Err(ChargeError::Database);
-        assert_eq!(after("declined"), lost);
+        assert_eq!(after("requires_payment_method"), lost);
         assert_eq!(stripes_answer(Err(ChargeError::Database), None), lost);
-        let answered = Some((stored("succeeded"), "pi_FakeL3202".to_owned()));
+        let answered = Some(("succeeded".to_owned(), "pi_FakeL3202".to_owned()));
         let other = stripes_answer(Err(ChargeError::FeeMismatch), answered);
         assert_eq!(other, Err(ChargeError::FeeMismatch));
     }
