@@ -18,6 +18,7 @@ use crate::api::{
     ZipPlace, ZipStep, answer_zip, ask_zip, begin_job, conversation, place_zip, read_zip,
     receive_text, zip_body,
 };
+use crate::order::without_zip;
 use crate::rules::{Inbound, Settings};
 use crate::zip_step::strip_zip;
 
@@ -117,26 +118,72 @@ fn td_int_38_one_zip_is_read_from_a_reply() {
     }
 }
 
-/// TD-INT-22, TD-INT-38 (INT-049, AI-028, D-7601): every ZIP and ZIP+4 is cut from words bound for
-/// the AI, with the mark beside it; every other number and word stays, and none is read as a ZIP.
+/// TD-INT-22, TD-INT-38 (INT-049, AI-028, D-7601): the word holding a ZIP is cut whole, however the
+/// ZIP is spaced or typed; other numbers and words stay, and nothing left reads as a ZIP.
 #[test]
 fn td_int_22_no_zip_is_left_in_words_for_the_ai() {
     for (words, left) in [
         ("86403 bees in the wall", "bees in the wall"),
         ("bees in the wall, 86403.", "bees in the wall,"),
         ("86403-1234 x", "x"),
-        ("AZ86403 and  86404,\nplease", "AZ and please"),
-        ("86403-86404", ""),
-        ("86403-123 x", "-123 x"),
-        ("(86403)", ""),
+        ("86403-123 x", "x"),
+        ("AZ86403 and  zip86404,\nplease", "and please"),
+        ("washer WDT75012X leaks", "washer leaks"),
+        ("about 12500 total", "about total"),
+        ("8 6 4 0 3 bees", "bees"),
+        ("bees at (86 403), help", "bees at help"),
+        ("８６４０３ bees ８６ ４０３", "bees"),
+        ("$12500 86 403 bees", "$12500 bees"),
         ("928-555-0142", "928-555-0142"),
+        ("928 555 0142", "928 555 0142"),
         ("864031 or 8640 - 2 outlets", "864031 or 8640 - 2 outlets"),
+        ("86, 403 and 8 640 31", "86, 403 and 8 640 31"),
         ("techo dañado 86403", "techo dañado"),
+        ("[removed] 86403 [removed] x", "[removed] [removed] x"),
         ("", ""),
     ] {
-        let got = strip_zip(words);
-        assert_eq!(got, left, "{words}");
-        assert_eq!(read_zip(&got), None, "{words}");
+        assert_eq!(strip_zip(words), left, "{words}");
+    }
+    for (words, zip) in [
+        ("８６４０３", None),
+        ("86 403", None),
+        ("AZ86403", Some("86403")),
+    ] {
+        assert_eq!(read_zip(words), zip, "read_zip is unchanged: {words}");
+    }
+}
+
+/// TD-INT-22 (D-7601): a price with a dollar sign keeps its value.
+#[test]
+fn td_int_22_a_dollar_price_is_kept_whole() {
+    for words in [
+        "up to $12500",
+        "$12500.50 max",
+        "$ 12500 max",
+        "US$12500,",
+        "$ 12 500",
+    ] {
+        assert_eq!(strip_zip(words), words);
+    }
+}
+
+/// TD-INT-22 (AI-002, INT-049, PRIV-008, D-7601): scrubbed before the cut, a street with a
+/// five-digit house number and an oddly spaced phone go whole; scrubbing the result again adds
+/// nothing back and keeps the scrubber's marks.
+#[test]
+fn td_int_22_the_scrub_runs_before_the_zip_cut() {
+    for (words, left) in [
+        (
+            "bees in the wall at 12345 Mesquite",
+            "bees in the wall at [removed]",
+        ),
+        ("bees, call 928 55501 42 86403x", "bees, call [removed]"),
+        ("bees at 12345 Mesquite 86 403", "bees at [removed]"),
+        ("86403 bees in the wall", "bees in the wall"),
+    ] {
+        let once = without_zip(words);
+        assert_eq!(once, left, "{words}");
+        assert_eq!(without_zip(&once), once, "{words}");
     }
 }
 

@@ -127,7 +127,7 @@ use crate::matching::{
 use crate::models::{self, IntakeError, Warned};
 use crate::order::{
     BankTurn, CardIn, NEEDED_BY, TRADE_QUESTION_TEMPLATE, answer_day, bank_turn, choose_with_card,
-    keep_words, show_built_card, spanish_line,
+    keep_words, show_built_card, spanish_line, without_zip,
 };
 use crate::photos::{PhotoJob, confirmed_photos, photo_steps, picture_request};
 use crate::question_bank::starts_now;
@@ -151,7 +151,7 @@ use crate::summary_step::{
 };
 use crate::zip_step::{
     ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, answer_zip_for_page,
-    ask_zip, ask_zip_for_page, read_zip, strip_zip, zip_body,
+    ask_zip, ask_zip_for_page, read_zip, zip_body,
 };
 
 /// One stored candidate: (catalog category ID, job type label) (D-4602).
@@ -772,7 +772,7 @@ async fn read_first(
     } else if !trades.is_empty() {
         keep_words(tx, (conversation, conversation), msg.inbox_id, (words, at)).await?;
     } else {
-        let held = strip_zip(words);
+        let held = without_zip(words);
         if opens_job(&held, false) {
             keep_words(tx, (conversation, conversation), msg.inbox_id, (&held, at)).await?;
         }
@@ -2635,7 +2635,7 @@ async fn named_trade(
     session: Option<Uuid>,
 ) -> Result<Named, IntakeError> {
     let held = kept_words(tx, conversation).await?;
-    let text = step_words(&strip_zip(&held), &strip_zip(msg.inbound.words));
+    let text = step_words(&without_zip(&held), &without_zip(msg.inbound.words));
     if crate::ai_turn::hand_off(tx, msg, (conversation, session), &text).await? {
         return Ok(Named::HandedOff);
     }

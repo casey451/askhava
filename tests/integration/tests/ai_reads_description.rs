@@ -14,8 +14,11 @@ use std::sync::{Arc, Mutex};
 use askhava_ai::api::{AiConfig, Endpoint, Fault, Reply, Transport};
 use askhava_core::api::{Clock, Environment, Lease, ManualClock, Registry, WorkerId, claim};
 use askhava_core::api::{IdSecret, Outcome};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_intake::api::{JobTextKeys, SharedAi, TurnClient, register_request_wait};
+use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use askhava_intake::api::{
+    JobTextKeys, RawReply, SharedAi, TextIn, TurnClient, handing_off, receive_raw_reply,
+    register_request_wait, run_ai_turn,
+};
 use askhava_privacy::api::Vault;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
@@ -292,6 +295,75 @@ async fn td_int_22_a_trade_answer_is_read_after_her_description(pool: PgPool) {
         [RAIN],
         "the answer is not kept"
     );
+}
+
+/// `words` as her text `n` given to intake as typed, with no scrub before it (the route scrubs
+/// first, so only this entry shows intake's own order), then its AI turn. Returns the text held
+/// for the AI in between, if one was handed off.
+async fn unscrubbed(pool: &PgPool, ai: &'static Scripted, (n, words): (u8, &str)) -> Vec<String> {
+    let (id, vault) = (SecretString::from(ID_SECRET), vault());
+    let raw = SecretString::from(words.to_owned());
+    let start: jiff::Timestamp = "2026-11-02T17:00:00Z".parse().expect("instant");
+    let msg = TextIn {
+        inbox_id: Uuid::from_u128(0x7601_0000 + u128::from(n)),
+        contact: Uuid::from_u128(0x7601),
+        inbound: Inbound {
+            words,
+            opt_out: false,
+            help: false,
+            emergency: false,
+            ai_spanish: None,
+        },
+        received_at: start + SignedDuration::from_mins(i64::from(n)),
+    };
+    let keys = RawReply {
+        raw: &raw,
+        vault: &vault,
+    };
+    let settings = IntakeSettings::default();
+    let mut tx = pool.begin().await.expect("begin");
+    let reply = receive_raw_reply(&mut tx, &id, (&msg, keys), (settings, &[]));
+    let (done, hand) = handing_off(reply).await;
+    done.expect("reply");
+    tx.commit().await.expect("commit");
+    let held = "SELECT words FROM quotes.job_description WHERE job_id = $1";
+    let held = sqlx::query_scalar(held).bind(msg.inbox_id).fetch_all(pool);
+    let held = held.await.expect("held");
+    if let Some(hand) = hand {
+        let client = TurnClient::new(ai, AiConfig::from_pairs([]).expect("config"));
+        let ai = (Some(&client as _), Environment::Test);
+        run_ai_turn(pool, &id, ai, hand, settings)
+            .await
+            .expect("AI turn");
+    }
+    held
+}
+
+/// INT-049, AI-002, AI-028, PRIV-008: a street with a five-digit house number and an oddly spaced
+/// phone are scrubbed before the ZIP is cut, in a first text and in a reply: neither the stored
+/// text nor the AI's holds any part of them, nor a spaced ZIP.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_a_street_and_a_phone_go_before_the_zip_cut(pool: PgPool) {
+    let _app = route(&pool, None).await;
+    let ai = scripted(NONE);
+    let first = "water gets in at the top at 12345 Mesquite, or call 928 55501 42";
+    let kept = "water gets in at the top at [removed] or call [removed]";
+    unscrubbed(&pool, ai, (1, first)).await;
+    assert_eq!(strings(&pool, HOLDS).await, [kept]);
+    assert_eq!(unscrubbed(&pool, ai, (2, ZIP)).await, [kept]);
+    let reply = "up high at 12345 Mesquite, or call 928 55501 42 thanks 86 403";
+    let read = format!("{kept} up high at [removed] or call [removed] thanks");
+    assert_eq!(unscrubbed(&pool, ai, (3, reply)).await, [read.as_str()]);
+    let bodies = bodies(ai);
+    assert_eq!(bodies.len(), 2, "one reading a turn");
+    assert!(bodies[0].contains(kept), "{}", bodies[0]);
+    assert!(bodies[1].contains(&read), "{}", bodies[1]);
+    for body in &bodies {
+        for part in ["Mesquite", "12345", "55501", "86 403"] {
+            assert!(!body.contains(part), "{part} reached the AI: {body}");
+        }
+    }
+    assert_eq!(strings(&pool, WORDS).await, [kept], "only the first text");
 }
 
 /// A5 (PRIV-008, INT-022): an out-of-area ZIP closes the request with no job and deletes the hold.

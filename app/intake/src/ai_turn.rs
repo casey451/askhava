@@ -257,7 +257,7 @@ fn marker(message: Uuid) -> String {
 /// module comment says and returns `true`; elsewhere, in the other sink's scope, or when `text`
 /// has nothing to read (no letter outside the scrubber's mark), returns `false` and writes nothing.
 /// `text` is all the AI is given and what the step then reads as her words; the caller cuts any
-/// ZIP from it (`zip_step::strip_zip`; INT-049, AI-028, D-7601).
+/// ZIP from it (`order::without_zip`; INT-049, AI-028, D-7601).
 ///
 /// # Errors
 ///
