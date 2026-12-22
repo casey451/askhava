@@ -186,65 +186,104 @@ const NEGATIONS: &[&str] = &[
     "solamente",
 ];
 
-fn words(text: &str) -> impl Iterator<Item = String> + '_ {
-    text.split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .map(str::to_lowercase)
+/// One word or lone symbol of a text, lower-cased, with its clause number and the unbroken piece
+/// it stands in ("285" in "$285").
+struct Word {
+    clause: usize,
+    text: String,
+    piece: String,
 }
 
-/// The words of `text`, each with its clause number; a clause ends at `,` `.` `;` `:` `!` `?` or a
-/// line break, except inside a number such as "1,200".
-fn clause_words(text: &str) -> Vec<(usize, String)> {
+impl Word {
+    /// A linking word standing alone, which a summary may add ([`LINKING_WORDS`]).
+    fn links(&self) -> bool {
+        self.text == self.piece && LINKING_WORDS.contains(&self.text.as_str())
+    }
+
+    /// A number, a negation or a lone symbol: a summary keeps it in every clause it draws on.
+    fn binding(&self) -> bool {
+        self.text.bytes().any(|b| b.is_ascii_digit())
+            || !self.text.contains(char::is_alphanumeric)
+            || NEGATIONS.contains(&self.text.as_str())
+    }
+}
+
+/// The words of `text` in order; a clause ends at `,` `.` `;` `:` `!` `?` or a line break, except
+/// inside a number such as "1,200".
+fn clause_words(text: &str) -> Vec<Word> {
     let chars: Vec<char> = text.chars().collect();
     let digit = |j: Option<usize>| {
         j.and_then(|j| chars.get(j))
             .is_some_and(char::is_ascii_digit)
     };
-    let (mut out, mut clause, mut word) = (Vec::new(), 0, String::new());
+    let (mut out, mut clause, mut piece) = (Vec::new(), 0, String::new());
     for (i, &c) in chars.iter().enumerate() {
-        if c.is_alphanumeric() {
-            word.extend(c.to_lowercase());
-            continue;
-        }
-        if !word.is_empty() {
-            out.push((clause, std::mem::take(&mut word)));
-        }
-        if ",.;:!?\n".contains(c) && !(digit(i.checked_sub(1)) && digit(Some(i + 1))) {
-            clause += 1;
+        let ends = ",.;:!?\n".contains(c) && !(digit(i.checked_sub(1)) && digit(Some(i + 1)));
+        if ends || c.is_whitespace() {
+            push_piece(&mut out, clause, &std::mem::take(&mut piece));
+            clause += usize::from(ends);
+        } else {
+            piece.extend(c.to_lowercase());
         }
     }
-    if !word.is_empty() {
-        out.push((clause, word));
-    }
+    push_piece(&mut out, clause, &piece);
     out
+}
+
+/// Adds `piece`'s words to `out`, or the piece itself when it holds no letter or digit ("-");
+/// quote marks and brackets around it are left off.
+fn push_piece(out: &mut Vec<Word>, clause: usize, piece: &str) {
+    let piece = piece.trim_matches(|c| "()\"\u{201c}\u{201d}".contains(c));
+    let word = |text: &str| Word {
+        clause,
+        text: text.to_owned(),
+        piece: piece.to_owned(),
+    };
+    if piece.contains(char::is_alphanumeric) {
+        let parts = piece.split(|c: char| !c.is_alphanumeric());
+        out.extend(parts.filter(|w| !w.is_empty()).map(word));
+    } else if !piece.is_empty() {
+        out.push(word(piece));
+    }
 }
 
 /// PICK-004, D-1112: the summary's words, linking words aside, appear in the original in the same
 /// order, and in every clause it draws on it keeps the clause's last word and every number and
 /// negation, so it can't move a price to another item or turn "not included" into "included".
+/// L-3022: each word stands in the same unbroken piece ("$1,200", "10%"), and two words share a
+/// clause in the summary exactly when they do in the original.
 fn adds_nothing(original: &str, summary: &str) -> bool {
     let own = clause_words(original);
     let mut used = vec![false; own.len()];
-    let mut next = 0;
-    for w in words(summary).filter(|w| !LINKING_WORDS.contains(&w.as_str())) {
-        let Some(at) = own[next..].iter().position(|(_, o)| *o == w) else {
+    let mut last_at: Option<(usize, usize)> = None;
+    for w in clause_words(summary).iter().filter(|w| !w.links()) {
+        let next = last_at.map_or(0, |(_, at)| at + 1);
+        let same = |o: &Word| o.text == w.text && o.piece == w.piece;
+        let Some(at) = own[next..].iter().position(same).map(|n| next + n) else {
             return false;
         };
-        used[next + at] = true;
-        next += at + 1;
+        if last_at.is_some_and(|(c, i)| (c == w.clause) != (own[i].clause == own[at].clause)) {
+            return false;
+        }
+        used[at] = true;
+        last_at = Some((w.clause, at));
     }
-    own.iter().enumerate().all(|(i, (clause, word))| {
-        let drawn_on = own.iter().zip(&used).any(|((c, _), &u)| u && c == clause);
-        let last = own.get(i + 1).is_none_or(|(c, _)| c != clause);
-        let kept = word.bytes().any(|b| b.is_ascii_digit()) || NEGATIONS.contains(&word.as_str());
-        used[i] || !drawn_on || !(last || kept)
-    })
+    let kept = own.iter().enumerate().all(|(i, word)| {
+        let drawn_on = own
+            .iter()
+            .zip(&used)
+            .any(|(o, &u)| u && o.clause == word.clause);
+        let last = own.get(i + 1).is_none_or(|o| o.clause != word.clause);
+        used[i] || !drawn_on || !(last || word.binding())
+    });
+    last_at.is_some() && kept
 }
 
 /// PICK-003, PICK-004: the summary to show, or none: none while the setting is off, and none when
 /// it adds a word or number the business did not write beyond [`LINKING_WORDS`], reorders the
 /// business's words, or drops a number, a negation or a clause's last word from a clause it uses
-/// (D-1112). A summary holding an invisible or text-direction mark is refused too, since what she
+/// (D-1112), or that changes a number's sign or punctuation or a clause break (L-3022). A summary
+/// holding an invisible or text-direction mark is refused too, since what she
 /// reads would not be the words checked (D-7425, L-3021).
 #[must_use]
 pub fn check_summary(setting: SummarySetting, original: &str, summary: &str) -> Option<Summary> {

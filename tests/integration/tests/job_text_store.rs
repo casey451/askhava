@@ -10,7 +10,7 @@
 //! the rows. Every write runs as `askhava_app`. Every name, phone, email and address is fake.
 
 use askhava_core::api::Claimed;
-use askhava_integration::{PERMISSION_DENIED, set_app_role};
+use askhava_integration::{PERMISSION_DENIED, set_app_role, wait_for_lock_waiters};
 use askhava_portals::api::delete_her_data;
 use askhava_privacy::api::{
     CommonWords, Known, NameMemory, NewContact, PURGE_KIND, ScrubbedText, Vault, scrub,
@@ -457,4 +457,31 @@ async fn td_priv_27_the_app_role_updates_only_sent_at(pool: PgPool) {
         .execute(&mut db)
         .await
         .expect("sent_at");
+}
+
+/// TD-PRIV-27 (PRIV-011, L-3052): "Delete my data" waits for a turn that already holds the
+/// homeowner lock, so the words and card that turn commits go too, never outliving the delete.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l3052_delete_my_data_waits_for_a_turn_in_flight(pool: PgPool) {
+    let (her, home) = homeowner(&pool, "(928) 555-0173").await;
+    let open = request(&pool, home, JOB_A, false).await;
+    let mut writer = app(&pool).await;
+    let mut turn = writer.begin().await.expect("turn");
+    sqlx::query("SELECT id FROM intake.homeowner WHERE id = $1 FOR UPDATE")
+        .bind(home)
+        .execute(&mut *turn)
+        .await
+        .expect("homeowner lock");
+    let mut db = app(&pool).await;
+    let delete = tokio::spawn(async move {
+        let mut tx = db.begin().await.expect("begin");
+        delete_her_data(&mut tx, her).await.expect("delete");
+        tx.commit().await.expect("commit");
+    });
+    let waited = wait_for_lock_waiters(&pool, 1).await;
+    keep_both(&mut turn, (open, JOB_A), "The kitchen faucet drips all day").await;
+    turn.commit().await.expect("turn commits");
+    delete.await.expect("delete task");
+    assert_eq!(rows(&pool, JOB_A).await, (0, 0));
+    assert!(waited, "the delete waits for the turn");
 }

@@ -600,3 +600,62 @@ async fn insert_ended(pool: &PgPool, job: Uuid, n: u128, reason: &str) -> Result
     .await
     .map(drop)
 }
+
+/// Whether `pick`'s PaymentIntent and every timer of it have ended.
+async fn intent_over(pool: &PgPool, pick: Uuid) -> bool {
+    sqlx::query_scalar(
+        "SELECT (SELECT ended_at IS NOT NULL FROM payments.pick_intent WHERE pick_id = $1) \
+         AND NOT EXISTS (SELECT 1 FROM payments.pay_timer WHERE pick_id = $1 AND ended_at IS NULL)",
+    )
+    .bind(pick)
+    .fetch_one(pool)
+    .await
+    .expect("intent")
+}
+
+/// `cant_take` on `pick` of `job` by its business, in its own committed transaction.
+async fn press_cant_take(pool: &PgPool, (job, pick): (Uuid, Uuid)) -> Backup {
+    let mut tx = pool.begin().await.expect("tx");
+    let by = (Actor::Business(quoter(1)), at(10));
+    let ended = cant_take(&mut tx, (pick, job), false, by).await;
+    tx.commit().await.expect("commit");
+    ended.expect("ended")
+}
+
+fn cant_take_row() -> (String, Option<String>, bool) {
+    ("cancelled".to_owned(), Some("cant_take".to_owned()), true)
+}
+
+/// L-3111 (PICK-050, FEE-021): "Can't take it" in Awaiting confirm ends the PaymentIntent the
+/// Confirm page opened, with its timers, whatever attempt it holds, so no charge can follow the
+/// ended pick unrefunded; the pick still moves to her backup.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l3111_cant_take_in_awaiting_confirm_ends_the_intent(pool: PgPool) {
+    for attempts in [&[][..], &["declined"], &["processing"]] {
+        let (job, pick) = picked(&pool, Some(3), false).await;
+        intent(&pool, (job, pick), attempts).await;
+        let ended = press_cant_take(&pool, (job, pick)).await;
+        assert!(matches!(ended, Backup::Moved(_)), "{ended:?}");
+        assert_eq!(ended_row(&pool, pick).await, cant_take_row());
+        assert!(intent_over(&pool, pick).await, "{attempts:?}");
+    }
+}
+
+/// L-3109 (PICK-050, PICK-046, FEE-021, D-4748): between a job's final move and its
+/// `jobs.final_status` event the pick still waits: "Can't take it" then ends the pick and its
+/// intent only, with no backup, no job move and no "couldn't take it" text for a closed job.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l3109_cant_take_on_a_final_job_sends_her_nothing(pool: PgPool) {
+    let (job, pick) = picked(&pool, Some(3), false).await;
+    intent(&pool, (job, pick), &["processing"]).await;
+    let mut db = pool.acquire().await.expect("db");
+    let step = (JobStatus::AwaitingConfirm, JobStatus::Cancelled);
+    let moved = move_to(&mut db, job, step, at(9), Actor::System).await;
+    assert!(matches!(moved, Ok(Guarded::Applied(()))), "cancelled");
+    assert_eq!(press_cant_take(&pool, (job, pick)).await, Backup::Done);
+    assert_eq!(ended_row(&pool, pick).await, cant_take_row());
+    assert!(lapsed(&pool).await.is_empty(), "no text for a closed job");
+    assert!(intent_over(&pool, pick).await, "its intent ended");
+    let row = current(&mut db, job).await.expect("job");
+    assert_eq!(row.status.code(), "cancelled");
+}

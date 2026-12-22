@@ -697,8 +697,13 @@ async fn stopped_turn(
 }
 
 /// Locks the homeowner row of `contact` (the first lock of every turn that changes her rows) and
-/// returns its ID; `None` when she has none.
-async fn lock_homeowner_of(
+/// returns its ID; `None` when she has none. "Delete my data" takes it too, so no turn in flight
+/// stores her words after the delete looked for them (PRIV-011, L-3052).
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub async fn lock_homeowner_of(
     tx: &mut PgConnection,
     contact: Uuid,
 ) -> Result<Option<Uuid>, IntakeError> {

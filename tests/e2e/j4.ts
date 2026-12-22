@@ -356,7 +356,10 @@ const stripeDown = (pick: string): string =>
     JOIN payments.charge_attempt a ON a.pick_id = t.pick_id AND a.try_no = 2 WHERE t.pick_id = '${pick}' AND t.kind = 'stripe-down'`);
 const intentEnded = (pick: string): string => psql(`SELECT ended_at IS NOT NULL FROM payments.pick_intent WHERE pick_id = '${pick}'`);
 async function unreachableConfirm(j: J4, seeded: Seeded): Promise<string> {
-  expect(await press(j, seeded, "pm_card_chargeDeclined", 1), "setup: the first press opens the intent").toBe("declined");
+  await press(j, seeded, "pm_card_chargeDeclined", 1);
+  // The attempt is stored as `sent` before Stripe answers; the decline follows.
+  await expect.poll(() => psql(`SELECT status FROM payments.charge_attempt WHERE pick_id = '${seeded.pick}' AND try_no = 1`),
+    { message: "setup: the first press opens the intent", timeout: 30_000 }).toBe("declined");
   const intent = psql(`SELECT stripe_intent_id FROM payments.pick_intent WHERE pick_id = '${seeded.pick}'`);
   const armed = await j.page.request.post(`${STAND_IN}/_stand_in/stripe/confirm_fault`, { data: { payment_intent: intent, fault: "unavailable" } });
   expect(armed.status()).toBe(200);

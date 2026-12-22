@@ -982,13 +982,13 @@ pub trait ApprovalSecret: Send + Sync {
 pub type Answer<'a, T> = Pin<Box<dyn Future<Output = Result<T, AdapterError>> + Send + 'a>>;
 
 /// FEE-014, D-3719: the Stripe client one press charges through: `stripe` for every call but the
-/// confirm, which goes through `approval`, keeping its client secret for the page.
+/// confirm, which goes through `approval`, keeping its answer and client secret (L-3202).
 /// With `saving` (FEE-048, T541) the confirm goes through [`ApprovalSecret::confirm_saving`] and
 /// a succeeded answer's `pm_…` and `latest_charge` are `kept`.
 struct Catching<'a, S> {
     stripe: &'a S,
     approval: &'a dyn ApprovalSecret,
-    secret: Mutex<Option<SecretString>>,
+    answered: Mutex<Option<(PaymentIntent, Option<SecretString>)>>,
     saving: bool,
     kept: Mutex<Option<(String, String)>>,
 }
@@ -1070,10 +1070,10 @@ impl<S: IntentStripe + Sync> IntentStripe for Catching<'_, S> {
         let paid = answer.intent.status == "succeeded";
         let charge = answer.intent.latest_charge.clone().filter(|_| paid);
         if let (Some(method), Some(charge)) = (answer.payment_method, charge) {
-            *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Some((method, charge));
+            keep(&self.kept, (method, charge));
         }
-        *self.secret.lock().unwrap_or_else(PoisonError::into_inner) = answer.client_secret;
-        Ok(answer.intent)
+        // Kept, so a later database failure never loses Stripe's answer (L-3202).
+        Ok(self.caught(answer.intent, answer.client_secret))
     }
 }
 
@@ -2075,7 +2075,7 @@ where
     let catching = Catching {
         stripe: &route.hooks.stripe,
         approval: route.approval.as_ref(),
-        secret: Mutex::new(None),
+        answered: Mutex::new(None),
         saving: plan.stores(),
         kept: Mutex::new(None),
     };
@@ -2088,17 +2088,51 @@ where
     );
     let paid = paid.await;
     let reconciled = reconcile_twice(&route.hooks.pool, mine.pick, attempt.now).await;
+    let (intent, secret) = taken(catching.answered).unzip();
+    let paid = stripes_answer(paid, intent.map(|i| (i.status, i.id)));
     let outcome = press_outcome(paid, reconciled)?;
-    let kept = catching
-        .secret
-        .into_inner()
-        .unwrap_or_else(PoisonError::into_inner);
-    let client = kept.map(|kept| kept.expose_secret().to_owned());
-    let card = catching
-        .kept
-        .into_inner()
-        .unwrap_or_else(PoisonError::into_inner);
-    Ok((outcome, client, card))
+    let client = secret.flatten().map(|kept| kept.expose_secret().to_owned());
+    Ok((outcome, client, taken(catching.kept)))
+}
+
+use crate::models::lock_first_card;
+use askhava_payments::api::{AttemptStatus, BusinessId};
+
+/// Puts `value` in a [`Catching`] slot.
+fn keep<T>(slot: &Mutex<Option<T>>, value: T) {
+    *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some(value);
+}
+
+impl<S> Catching<'_, S> {
+    /// Keeps the confirm's own answer and any client secret; the answer goes on to the caller.
+    fn caught(&self, intent: PaymentIntent, secret: Option<SecretString>) -> PaymentIntent {
+        keep(&self.answered, (intent.clone(), secret));
+        intent
+    }
+}
+
+/// What a [`Catching`] slot caught.
+fn taken<T>(slot: Mutex<Option<T>>) -> Option<T> {
+    slot.into_inner().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// FEE-014, FEE-016, FEE-037 (L-3202, L-3204): the press's result when the database failed after
+/// Stripe `answered` this press's confirm with a status and its PaymentIntent: a payment sent, or
+/// one waiting for the bank, keeps Stripe's answer. Its attempt stays stored as sent, so the webhook
+/// or the next question to Stripe settles it and nothing here releases the pick. Every other error,
+/// a decline and a failure before the confirm stay as they are.
+fn stripes_answer(
+    paid: Result<ChargeOutcome, ChargeError>,
+    answered: Option<(String, String)>,
+) -> Result<ChargeOutcome, ChargeError> {
+    let answered = answered.map(|(status, intent)| (AttemptStatus::from_intent(&status), intent));
+    match (paid, answered) {
+        (Err(ChargeError::Database), Some((status, intent))) if status.sent_or_waiting() => {
+            tracing::warn!("confirm press answered; storing Stripe's answer failed");
+            Ok(status.outcome(None, &intent))
+        }
+        (paid, _) => paid,
+    }
 }
 
 /// FEE-020, FEE-021, PICK-044 (L-0252): what the press came to is Stripe's answer, decided first.
@@ -2144,7 +2178,7 @@ async fn reconcile_ended_press(pool: &PgPool, pick: Uuid, at: Timestamp) -> Resu
 enum SavePlan {
     /// The box was not ticked.
     Not,
-    /// No saved card yet: `payments::api::save_card`.
+    /// No saved card yet: [`save_first_card`].
     New,
     /// A saved card exists and a step-up passed in the last 5 minutes: `change_saved_card`.
     Change,
@@ -2264,9 +2298,7 @@ async fn store_reported<S, R>(
     let keyed = !plan.stores() || card_key(&mut db, secret, mine, read.fingerprint.as_ref()).await;
     let stored = keyed
         && match plan {
-            SavePlan::New => save_card(&mut db, mine.fee.business, &card, now)
-                .await
-                .is_ok(),
+            SavePlan::New => save_first_card(&mut db, &mine.who, &card, now).await,
             SavePlan::Change => change_saved_card(&mut db, &mine.who, &card, now)
                 .await
                 .is_ok(),
@@ -2276,6 +2308,32 @@ async fn store_reported<S, R>(
         tracing::warn!("saved card: not stored");
     }
     stored
+}
+
+/// SEC-038, FEE-014, L-0253: stores `card` as the business's first saved card. The plan was made
+/// before the Stripe call, so the saved cards are read again under the business's first-card lock:
+/// once another press has saved one, this is a change of a saved card and needs its fresh code.
+async fn save_first_card(
+    db: &mut PgConnection,
+    who: &BusinessPrincipal,
+    card: &SavedCard,
+    now: Timestamp,
+) -> bool {
+    let business = who.business();
+    let Ok(mut tx) = sqlx::Connection::begin(&mut *db).await else {
+        return false;
+    };
+    if lock_first_card(&mut tx, business).await.is_err() {
+        return false;
+    }
+    let Ok(cards) = saved_cards(&mut tx, business).await else {
+        return false;
+    };
+    if cards.is_empty() {
+        let saved = save_card(&mut tx, BusinessId(business), card, now).await;
+        return saved.is_ok() && tx.commit().await.is_ok();
+    }
+    tx.rollback().await.is_ok() && change_saved_card(db, who, card, now).await.is_ok()
 }
 
 /// T541 (FEE-014, SEC-038): `reply` with what became of a ticked save box: saved, not saved, or
@@ -2485,6 +2543,27 @@ mod tests {
         let down = press_outcome(Err(ChargeError::Stripe), Err(()));
         assert_eq!(down, Ok(ChargeOutcome::StripeDown));
         assert_eq!(press_outcome(Err(ChargeError::Database), Ok(())), Err(()));
+    }
+
+    /// L-3202, L-3204: only a database failure after Stripe answered takes Stripe's word, and only
+    /// for money sent or waiting for the bank.
+    #[test]
+    fn l3202_only_a_failure_after_stripe_takes_stripes_answer() {
+        let after = |stripe: &str| {
+            let answered = Some((stripe.to_owned(), "pi_FakeL3202".to_owned()));
+            stripes_answer(Err(ChargeError::Database), answered)
+        };
+        let paid = ChargeOutcome::Succeeded("pi_FakeL3202".to_owned());
+        assert_eq!(after("succeeded"), Ok(paid));
+        assert_eq!(after("processing"), Ok(ChargeOutcome::Pending));
+        let waits = ChargeOutcome::NeedsApproval(None);
+        assert_eq!(after("requires_action"), Ok(waits));
+        let lost = Err(ChargeError::Database);
+        assert_eq!(after("requires_payment_method"), lost);
+        assert_eq!(stripes_answer(Err(ChargeError::Database), None), lost);
+        let answered = Some(("succeeded".to_owned(), "pi_FakeL3202".to_owned()));
+        let other = stripes_answer(Err(ChargeError::FeeMismatch), answered);
+        assert_eq!(other, Err(ChargeError::FeeMismatch));
     }
 
     fn facts(fee: Fee) -> ConfirmFacts {

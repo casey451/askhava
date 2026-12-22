@@ -399,8 +399,8 @@ async fn td_pick_64_a_package_pick_follows_the_shown_number(pool: PgPool) {
     assert_eq!(package, (B, Some(1), Some("Plus".to_owned()), Some(80000)));
 }
 
-/// TD-PICK-64 (PICK-008, PICK-047, PRIV-005, D-4136): picking #1 (B, arrival place 2) with backup
-/// #2 (A, arrival place 1) binds A's place as the backup, not B's own place or "No backup".
+/// TD-PICK-64 (PICK-008, PICK-047, PRIV-005, D-4136, D-7582): picking #1 (B, arrival place 2) with
+/// backup #2 (A, arrival place 1) binds A's shown number as the backup, not B's own or "No backup".
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_pick_64_the_backup_follows_its_shown_number(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
@@ -417,5 +417,9 @@ async fn td_pick_64_the_backup_follows_its_shown_number(pool: PgPool) {
     .fetch_all(&mut *db)
     .await
     .expect("backup");
-    assert_eq!(bound, vec![(2, Some(1))], "B's pick, A's place as backup");
+    assert_eq!(
+        bound,
+        vec![(1, Some(2))],
+        "B's shown number, A's shown number as backup"
+    );
 }

@@ -216,7 +216,8 @@ fn shown(jar: &CookieJar, who: &BusinessPrincipal, screen: AddressScreen<'_>) ->
 }
 
 /// The answer to a refusal on `route` (SEC-019, SEC-038, SEC-048); a field problem shows the
-/// form again with the typed value kept (A11Y-030).
+/// form again with the typed value kept (A11Y-030). The caller gives its connection back first:
+/// [`denied`] takes its own, so a caller still holding one can starve the pool (L-3323).
 async fn refused(
     (state, jar, ip): (&Served, &CookieJar, IpAddr),
     (route, who): (&str, &BusinessPrincipal),
@@ -399,6 +400,7 @@ async fn request(
     let code = match asked {
         Ok(code) => code,
         Err(error) => {
+            drop(db);
             let site = (&state, &jar, ip);
             return refused(site, (ADDRESS_REQUEST_ROUTE, &who), (kind, typed), error).await;
         }
@@ -449,6 +451,7 @@ async fn confirm(
         Ok(true) => shown(&jar, &who, AddressScreen::Confirmed(kind)),
         Ok(false) => shown(&jar, &who, AddressScreen::Code(kind, typed, true)),
         Err(error) => {
+            drop(db);
             let site = (&state, &jar, ip);
             refused(site, (ADDRESS_CONFIRM_ROUTE, &who), (kind, typed), error).await
         }
@@ -476,6 +479,7 @@ async fn remove(
     match remove_backup_address(&mut db, &who, member, state.clock.now()).await {
         Ok(told) => shown(&jar, &who, AddressScreen::Removed(told)),
         Err(error) => {
+            drop(db);
             let site = (&state, &jar, ip);
             let at = (BACKUP_REMOVE_ROUTE, &who);
             refused(site, at, (AddressKind::Backup, ""), error).await

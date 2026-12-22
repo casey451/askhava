@@ -653,10 +653,10 @@ async fn start_post(State(form): State<Arc<Form>>, request: Request) -> Response
         return failure("sign-up limit");
     }
     match same_site(&form.pool, request, (SIGNUP_FORM_ROUTE, START_NAMES), now).await {
-        Ok((fields, _)) => {
+        Ok((fields, jar)) => {
             let posted = Posted(&fields);
             let asked = form.switched_now(posted.asked()).await;
-            form.submit(&posted, asked, now).await
+            form.submit(&posted, (asked, jar, now)).await
         }
         Err(refused) => *refused,
     }
@@ -771,8 +771,8 @@ impl Form {
     /// with `CONSENT_AGAIN`), the names screened (else the form again with the reason), the box
     /// ticked (else `CONSENT_MISSING`, nothing minted), the text phone, categories and source
     /// code checked (`checked_form`, nothing minted), the mailbox minted from the typed address,
-    /// then `submit_stored_signup`.
-    async fn submit(&self, posted: &Posted<'_>, csrf: Asked<'_>, now: Timestamp) -> Response {
+    /// then `submit_stored_signup`, unless [`Form::new_only`] answers a form posted again.
+    async fn submit(&self, posted: &Posted<'_>, (csrf, jar, now): Visit<'_>) -> Response {
         let channels = ChannelPost::parse(posted.0, csrf.texting_on, (&self.secret, csrf.csrf));
         let (mut entered, ticks) = (channels.entered(), posted.all("category"));
         posted.fill(&mut entered);
@@ -802,20 +802,20 @@ impl Form {
             Ok(links) => links,
             Err(again) => return *again,
         };
-        let Some((tx, mailbox_id)) = self.mailbox(vault, posted.get("email")).await else {
-            return failure("mailbox");
+        // L-3318, D-7581: the same form posted again stores nothing new and shows its stored step.
+        // One that chose texts never counts as the same, so no text choice is dropped.
+        let minted = self.minted(vault, (posted, &mut form), (&jar, &chosen), (csrf, now));
+        let tx = match minted.await {
+            Ok(tx) => tx,
+            Err(answer) => return *answer,
         };
-        form.mailbox_id = mailbox_id;
         let consent = SignupConsent {
             ticked: entered.consent,
             channels: &chosen,
             text_phone: channels.text_phone.as_ref().map(|p| (directory, p)),
         };
-        let keys = (
-            &Customers(self.start.stripe.as_ref()),
-            &self.start.id_secret,
-            map,
-        );
+        let stripe = Customers(self.start.stripe.as_ref());
+        let keys = (&stripe, &self.start.id_secret, map);
         match submit_stored_signup((&self.pool, tx), keys, (&form, &links), consent, now).await {
             Ok(up) if up.waitlist => self.waitlist(up.business, csrf).await,
             Ok(up) => self.stored(up.business, posted, csrf, now).await,
@@ -2181,7 +2181,120 @@ impl Form {
     }
 }
 
-type SignupMailbox = (sqlx::Transaction<'static, sqlx::Postgres>, Option<Uuid>);
+use askhava_businesses::api::same_pending_signup;
+use askhava_licensing::api::{bound_roc_number, latest_check_active, normalise_license_number};
+
+/// How a sign-up form arrived: the page asked for, the browser's cookies and when.
+type Visit<'a> = (Asked<'a>, CookieJar, Timestamp);
+type SignupTx = sqlx::Transaction<'static, sqlx::Postgres>;
+type SignupMailbox = (SignupTx, Option<Uuid>);
+
+/// L-3318, D-7581: whether `posted` is the stored sign-up `business` ([`same_pending_signup`])
+/// under the same ROC number. A number not bound yet, or a corrected one, is another sign-up, so
+/// its license is checked. So is a form carrying a pest number, agency number or review link: the
+/// earlier post may have failed to store it. A failed read is an error (D-7412).
+async fn posted_again(
+    db: &mut PgConnection,
+    business: Uuid,
+    (posted, form): (&Posted<'_>, &SignUpForm),
+) -> Result<bool, ()> {
+    let unproven = ["pest_number", "btr_number", "google_link", "yelp_link"];
+    if unproven.iter().any(|name| posted.given(name).is_some()) {
+        return Ok(false);
+    }
+    let trade_name = posted.given("trade_name");
+    let city = posted.given("city_license_number");
+    let names = (posted.get("business_name"), trade_name, city);
+    let same = same_pending_signup(db, business, form, names).await;
+    let bound = bound_roc_number(db, business).await;
+    let typed = posted.given("roc_number").map(normalise_license_number);
+    Ok(same.map_err(|_| ())? && bound.map_err(|_| ())? == typed)
+}
+
+impl Form {
+    /// D-3262: `form` with the typed address's mailbox, minted in the transaction the sign-up is
+    /// stored in, unless [`Self::new_only`] answers. A form that chose texts is always new.
+    async fn minted(
+        &self,
+        vault: &Vault,
+        (posted, form): (&Posted<'_>, &mut SignUpForm),
+        (jar, chosen): (&CookieJar, &[ConsentChannel]),
+        at: (Asked<'_>, Timestamp),
+    ) -> Result<SignupTx, Box<Response>> {
+        let Some((tx, mailbox_id)) = self.mailbox(vault, posted.get("email")).await else {
+            return Err(Box::new(failure("mailbox")));
+        };
+        form.mailbox_id = mailbox_id;
+        let bound = bound_signup(jar, &self.secret);
+        let bound = bound.filter(|_| !chosen.contains(&ConsentChannel::Text));
+        self.new_only(tx, bound, (posted, form), at).await
+    }
+
+    /// L-3318, D-7581, SEC-019: `tx` back for a new sign-up, else the answer: the stored step of
+    /// the sign-up `bound` names when this browser posts the same form again, or the bare failure
+    /// when a read fails. Either way `tx` rolls back and nothing new is stored.
+    async fn new_only(
+        &self,
+        mut tx: SignupTx,
+        bound: Option<Uuid>,
+        form: (&Posted<'_>, &SignUpForm),
+        (csrf, now): (Asked<'_>, Timestamp),
+    ) -> Result<SignupTx, Box<Response>> {
+        let Some(business) = bound else {
+            return Ok(tx);
+        };
+        match posted_again(&mut tx, business, form).await {
+            Ok(false) => return Ok(tx),
+            Ok(true) => {}
+            Err(()) => return Err(Box::new(failure("earlier sign-up read"))),
+        }
+        drop(tx);
+        Err(Box::new(self.resumed(business, csrf, now).await))
+    }
+
+    /// BIZ-016, BIZ-026, BIZ-058, D-7581: the screen of the pending sign-up `business`'s stored
+    /// step, sending nothing. Before any code it is the contact screen as the first post showed
+    /// it, its match read from the stored license check and never from a new one.
+    async fn resumed(&self, business: Uuid, csrf: Asked<'_>, now: Timestamp) -> Response {
+        let Ok(mut db) = self.pool.acquire().await else {
+            return failure("database");
+        };
+        let Ok(at) = signup_progress(&mut db, business).await else {
+            return failure("sign-up progress");
+        };
+        if at.code_done() {
+            return match service_area(&mut db, business).await {
+                Ok(Some(_)) => shown(self.page(Screen::EmailCode(None), csrf)),
+                Ok(None) => shown(self.page(Screen::ServiceArea(&AreaEntered::default()), csrf)),
+                Err(_) => failure("service area"),
+            };
+        }
+        match waiting_on_record(&mut db, business).await {
+            Ok(true) => return shown(self.saved(csrf)),
+            Ok(false) => {}
+            Err(_) => return failure("waiting on record"),
+        }
+        let Some(step) = at.step() else {
+            return match latest_check_active(&mut db, business).await {
+                Ok(active) => {
+                    let roc = active.map(|active| match active {
+                        true => DailyCheck::Active,
+                        false => DailyCheck::Inactive,
+                    });
+                    self.contact(&mut db, (business, roc), csrf, now).await
+                }
+                Err(_) => failure("license check"),
+            };
+        };
+        let records = Records(self.start.records.as_ref());
+        match signup_record(&mut db, &records, business).await {
+            Ok(SignupRecord::Read(found)) => self.screen((&found, csrf), None, Some((step, None))),
+            Ok(SignupRecord::NoContact) => shown(self.saved(csrf)),
+            Ok(SignupRecord::Unreadable | SignupRecord::Unbound) => try_again(),
+            Err(_) => failure("sign-up record"),
+        }
+    }
+}
 
 impl Form {
     /// BIZ-021, BIZ-031: the waitlist finishes here, before licenses and identity codes.

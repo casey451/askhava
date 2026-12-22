@@ -13,7 +13,10 @@
 //! Payment pending (its business pressed Confirm) it ends the pick through
 //! `connect::end_pending` instead (T669, D-4349): the PaymentIntent ends through `payments`' own
 //! pick end, so a charge in flight that succeeds later is refunded (FEE-021) and nothing is
-//! released, the job returns to Quotes ready and her backup or PICK-046 text follows.
+//! released, the job returns to Quotes ready and her backup or PICK-046 text follows. In every
+//! other status the pick's PaymentIntent, if it has one, ends the same way (Hermes L-3111), and on
+//! a job that just reached a final status, its `jobs.final_status` event not yet handled, only the
+//! pick and its intent end: no backup and no text (L-3109).
 //!
 //! [`end_for_fee_terms`] (T467; D-1871 (3), D-3722) ends a waiting pick the same way with the
 //! reason `fee_terms_changed` when the owner switched the fee mode after the pick: only while the
@@ -23,7 +26,9 @@
 use askhava_core::api::{Guarded, brand};
 use askhava_jobs::api::{JobStatus, current, move_to};
 use askhava_ops::api::Actor;
-use askhava_payments::api::{end_intent_unless_charging, fee_terms_in_force, pick_fee};
+use askhava_payments::api::{
+    end_intent_unless_charging, end_pick_intent, fee_terms_in_force, pick_fee,
+};
 use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -72,7 +77,8 @@ pub async fn cant_take_job(
 /// confirm to Quotes ready. `paused` is the job's homeowner pause (CON-029). A pick no longer
 /// waiting is [`Backup::Done`]. FEE-021, D-4349: on a job in Payment pending the pick ends
 /// through `end_pending` as `cant_take` (its intent ended, a later success refunded, the job back
-/// to Quotes ready), so the business is never charged for it nor given her details.
+/// to Quotes ready), so the business is never charged for it nor given her details. A job in a
+/// final status goes the same way: the pick and its intent end, [`Backup::Done`], no text.
 ///
 /// # Errors
 ///
@@ -85,7 +91,7 @@ pub async fn cant_take(
     (actor, at): (Actor, Timestamp),
 ) -> Result<Backup, PicksError> {
     let status = current(tx, job).await.map_err(|_| PicksError::Job)?.status;
-    if awaits_charge(status) {
+    if awaits_charge(status) || status.is_final() {
         return end_pending(tx, (pick, job), PendingEnd::CantTake, (actor, at)).await;
     }
     end_waiting(tx, (pick, job), "cant_take", paused, (actor, at)).await
@@ -135,7 +141,8 @@ pub async fn end_for_fee_terms(
 }
 
 /// PICK-050, PICK-047, PICK-046, D-3722, D-3750: ends waiting pick `pick` as `cancelled` with
-/// `reason`, moves it to her backup, returns the job to Quotes ready when no pick waits, and only
+/// `reason`, ends its PaymentIntent if one is still open (FEE-021: a charge in flight that succeeds
+/// later is refunded), moves it to her backup, returns the job to Quotes ready when no pick waits, and only
 /// after that move queues her PICK-047 text (moved) or, with no pause, her PICK-046 text (no
 /// backup) at the job's new version.
 async fn end_waiting(
@@ -148,6 +155,9 @@ async fn end_waiting(
     if !models::end_pick(tx, pick, reason, at).await? {
         return Ok(Backup::Done);
     }
+    end_pick_intent(tx, pick, at)
+        .await
+        .map_err(|_| PicksError::Database)?;
     let backup = backup_choice(tx, pick, paused, (actor, at)).await?;
     let status = current(tx, job).await.map_err(|_| PicksError::Job)?.status;
     if awaits_confirm(status) && models::waiting_pick(tx, job).await?.is_none() {

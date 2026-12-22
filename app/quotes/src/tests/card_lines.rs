@@ -334,3 +334,29 @@ fn l2968_a_word_first_address_is_cut() {
         assert_eq!(final_gate(plain), plain);
     }
 }
+
+/// TD-CARD-02; CARD-010, L-2951: a listed word written with an invisible mark inside it or in
+/// fullwidth letters reads as the word, so it leaves the card like the plain one; other text, an
+/// accent or an invisible mark in it included, comes back as written.
+#[test]
+fn l2951_a_disguised_restricted_word_leaves_the_card() {
+    for entry in RESTRICTED_WORDS {
+        for hidden in askhava_core::api::text_disguises(entry) {
+            let gated = final_gate(&format!("Fix the shelf near the {hidden} door today"));
+            assert_eq!(gated, "Fix the shelf near the door today", "{hidden:?}");
+        }
+    }
+    let text = "Fix the be\u{200b}er shelf";
+    let log = logged(|| assert_eq!(final_gate(text), "Fix the shelf"));
+    assert!(log.contains("entry=\"beer\""), "{log}");
+    assert_eq!(
+        final_gate("Fix the beer\u{200b}porn shelf"),
+        "Fix the shelf"
+    );
+    for plain in [
+        "Arregle el caño, la llave y el baño.",
+        "The hea\u{200b}ter leaks by the \u{ff41} side.",
+    ] {
+        assert_eq!(final_gate(plain), plain);
+    }
+}

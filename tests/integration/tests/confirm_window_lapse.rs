@@ -376,8 +376,8 @@ async fn emergency_lapses(pool: PgPool, (backup, jobs_first): (bool, bool), late
     let due = ends[0].1;
     assert_eq!(
         due,
-        ts(DAY) + SignedDuration::from_mins(60),
-        "jobs' 60 minutes"
+        sent_at + SignedDuration::from_mins(60),
+        "60 minutes from the send (D-7580)"
     );
     if jobs_first {
         let back = (JobStatus::AwaitingConfirm, JobStatus::QuotesReady);
@@ -512,4 +512,30 @@ async fn pick_019_a_restarted_window_end_does_nothing(pool: PgPool) {
     assert_eq!(pick_status(&mut db, pick).await, "awaiting_confirm");
     assert_eq!(waiting(&mut db, job).await, vec![(business(1), ts(DAY))]);
     assert!(events(&mut db, pick, "pick_moved").await.is_empty());
+}
+
+/// L-3350 (PICK-044, PICK-047, QH-005, D-7580): an emergency pick's window ends at 8:31 p.m. and
+/// moves to the backup, whose notice is held to 8 a.m.: its wait counts from 8 a.m., so it still
+/// waits all night and the next morning.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l3350_a_backup_picked_at_night_waits_from_8_am(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, pick) = picked(&mut db, (true, true), ts("2026-11-03T02:30:00Z")).await;
+    let sent = ts("2026-11-03T02:31:00Z");
+    let none = notice_sent(&mut db, pick, sent, ConfirmSettings::default()).await;
+    assert_eq!(none, Ok(None));
+    let moved_at = sent + SignedDuration::from_mins(60);
+    let clock = Arc::new(ManualClock::new(moved_at));
+    let registry = registry(clock.clone());
+    run_due(&pool, &registry, &clock).await;
+    let backup = vec![(business(2), moved_at)];
+    assert_eq!(waiting(&mut db, job).await, backup);
+    let opens = ts("2026-11-03T15:00:00Z");
+    let row = current(&mut db, job).await.expect("job");
+    assert_eq!(row.timer_from, opens, "from 8 a.m.");
+    clock.set(opens);
+    run_due(&pool, &registry, &clock).await;
+    assert_eq!(waiting(&mut db, job).await, backup, "not lapsed at night");
+    let row = current(&mut db, job).await.expect("job");
+    assert_eq!(row.status.code(), "awaiting_confirm");
 }

@@ -273,3 +273,37 @@ fn l3020_a_summary_never_changes_what_the_quote_says() {
     let same = "We cannot start Monday";
     assert!(check_summary(SummarySetting::On, same, same).is_some());
 }
+
+/// TD-PICK-29; PICK-004, L-3022: a summary may not join, split or re-sign a number, add a symbol,
+/// or move a clause break, and one made only of linking words says nothing.
+#[test]
+fn l3022_a_summary_keeps_numbers_symbols_and_clause_breaks() {
+    for (original, summary) in [
+        ("Labor 12 or 50", "Labor 12.50"),
+        ("Labor $1,200", "Labor $1.200"),
+        ("Labor $1,200", "Labor $1 200"),
+        ("Labor 285", "Labor $285"),
+        ("Deposit 10%, parts 90", "Deposit 10, parts 90"),
+        ("Deposit 10%, parts 10", "Parts 10%"),
+        ("Credit 50", "Credit -50"),
+        ("Credit 50", "Credit - 50"),
+        ("Labor 285 - 300", "Labor 285 300"),
+        ("Faucet replaced", "Faucet replaced \u{2705}"),
+        ("No parts included", "No, parts included"),
+        ("No warranty, parts included", "No warranty parts included"),
+        ("Labor 285", "the"),
+    ] {
+        let got = check_summary(SummarySetting::On, original, summary);
+        assert_eq!(got, None, "{original} / {summary}");
+    }
+    for (original, summary) in [
+        ("Labor $1,200, parts 10% extra.", "Labor $1,200"),
+        ("Labor 285 - 300, haul away 40", "The labor: 285 - 300"),
+        ("Faucet (parts included) 285", "Faucet, parts included, 285"),
+        ("We don't haul. Labor 285", "We don't haul"),
+    ] {
+        let got = check_summary(SummarySetting::On, original, summary);
+        let moved = summary.contains(": 285") || summary.contains("Faucet,");
+        assert_eq!(got.is_some(), !moved, "{original} / {summary}");
+    }
+}

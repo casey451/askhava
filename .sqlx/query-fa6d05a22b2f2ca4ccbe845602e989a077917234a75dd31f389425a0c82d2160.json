@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "LOCK TABLE core.task IN SHARE ROW EXCLUSIVE MODE NOWAIT",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "fa6d05a22b2f2ca4ccbe845602e989a077917234a75dd31f389425a0c82d2160"
+}

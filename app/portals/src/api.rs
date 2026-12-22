@@ -202,7 +202,7 @@ pub use crate::not_a_fit::{
     NotAFitOutcome, NotAFitState, answer_not_a_fit, not_a_fit_action, not_a_fit_page, parse_reason,
     reason_label, reasons,
 };
-pub use crate::notice_log::{NoticeLogPage, notice_log_page};
+pub use crate::notice_log::{NoticeLogPage, notice_log_entries, notice_log_page, notice_log_view};
 pub use crate::notice_settings::{
     ChannelChangeError, ChannelFacts, NOTICE_SETTINGS_ROUTE, NoticeAddress, change_channel,
     channel_choices, notice_settings_page,
