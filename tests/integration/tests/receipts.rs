@@ -1,23 +1,23 @@
 //! TD-FEE-17, TD-FEE-34 and TD-FEE-32's receipt case (FEE-031, FEE-053; D-225, D-491, D-492): on
 //! a fresh database, a charged pick raises one IDs-only receipt event, `picks` turns it into one
-//! receipt email request naming the charge "Ask Hava introduction service, job <n>", and
+//! receipt email request naming the charge "Laftly introduction service, job <n>", and
 //! `messaging` stores one receipt per recipient saying "Tax included." with the pick's "Why was I
 //! charged?" link; the page shows the job number, quote, tier, basis and refund rules. Stripe's own
 //! receipt is a Dashboard setting (payments brain section 13), so only the receipt's line saying it
 //! comes is checked here. All IDs, amounts and addresses are fake.
 
-use askhava_core::api::{Claimed, MIGRATOR, brand};
-use askhava_messaging::api::{
+use jiff::Timestamp;
+use laftly_core::api::{Claimed, MIGRATOR, brand};
+use laftly_messaging::api::{
     Audience, Language, MailboxKind, Notice, PostalAddress, RECEIPT_EMAIL_KIND, ReceiptSender,
     Recipient, WHY_CHARGED_PREFIX, render_email, render_receipt, run_receipt_email,
 };
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     MoneyEventError, RECEIPT_KIND, Tier, queue_receipt, receipt_for, tier_of_fee,
 };
-use askhava_picks::api::{RECEIPT_NO_RECIPIENT_ALERT, run_receipt_notice};
-use askhava_portals::api::{Basis, WHY_CHARGED_ROUTE, WhyCharged, why_charged_page};
-use jiff::Timestamp;
+use laftly_picks::api::{RECEIPT_NO_RECIPIENT_ALERT, run_receipt_notice};
+use laftly_portals::api::{Basis, WHY_CHARGED_ROUTE, WhyCharged, why_charged_page};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -53,7 +53,7 @@ fn claimed(payload: Value) -> Claimed {
 /// A job with one succeeded $25 charge for `PICK`, written as T062 and T189 store it.
 async fn charged(pool: &PgPool) -> Uuid {
     let mut conn = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::create(&mut conn, Timestamp::now(), false, Actor::System)
+    let job = laftly_jobs::api::create(&mut conn, Timestamp::now(), false, Actor::System)
         .await
         .expect("job");
     let press = Uuid::from_u128(0x7068_0004);
@@ -268,8 +268,8 @@ async fn td_fee_34_the_receipt_says_tax_included_and_links_why(pool: PgPool) {
         (receipt.fee_cents, receipt.tier),
         (2_500, Some(Tier::Small))
     );
-    let line = "Ask Hava introduction service, job 1001".to_owned();
-    let facts = askhava_messaging::api::ReceiptFacts {
+    let line = "Laftly introduction service, job 1001".to_owned();
+    let facts = laftly_messaging::api::ReceiptFacts {
         pick: PICK,
         job_number: 1001,
         fee_cents: 2500,
@@ -290,7 +290,7 @@ async fn td_fee_34_the_receipt_says_tax_included_and_links_why(pool: PgPool) {
         assert!(part.contains("Why was I charged?"));
         assert!(part.contains(&link));
         assert!(part.contains("Stripe also emails its own receipt for this same charge."));
-        assert_eq!(part.matches("Ask Hava introduction service").count(), 1);
+        assert_eq!(part.matches("Laftly introduction service").count(), 1);
     }
     let to = Recipient {
         id: ADDRESS,

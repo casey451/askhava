@@ -5,15 +5,15 @@
 //! INT-017 reply and one recruiting-demand row; a town outside the list moves it to Closed early
 //! with no demand row; a later text from the same phone opens a new request (INT-022).
 
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use jiff::Timestamp;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     JobStart, NOT_COVERED_TEMPLATE, OUT_OF_AREA_TEMPLATE, Opened, Outcome, Queued, Request,
     Routing, TextIn, Why, apply_routing, begin_job, receive_text, recruiting_demand, route,
     trade_is_open,
 };
-use askhava_jobs::api::{JobStatus, current, move_to};
-use askhava_ops::api::Actor;
-use jiff::Timestamp;
+use laftly_jobs::api::{JobStatus, current, move_to};
+use laftly_ops::api::Actor;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
@@ -85,7 +85,7 @@ async fn run(
     let routing = Routing {
         conversation,
         msg,
-        language: askhava_messaging::api::Language::En,
+        language: laftly_messaging::api::Language::En,
         spanish_on: false,
         label: "boat lift",
         job_type: None,
@@ -106,9 +106,9 @@ async fn run(
 
 /// TD-INT-14, TD-LIC-01 (INT-016, INT-017, INT-018): a boat-lift request moves to Not covered with
 /// the INT-017 reply and one recruiting-demand row; an open trade goes on untouched.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_14_a_trade_not_open_moves_to_not_covered(mut db: Db) {
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let msg = text(Uuid::from_u128(0x7001));
@@ -139,9 +139,9 @@ async fn td_int_14_a_trade_not_open_moves_to_not_covered(mut db: Db) {
 
 /// TD-INT-19 (INT-022): a town outside the list moves the job to Closed early, logs no demand,
 /// and a later text from the same phone opens a new request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_19_out_of_area_closes_early_and_a_later_text_reopens(mut db: Db) {
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let msg = text(Uuid::from_u128(0x7002));
@@ -171,9 +171,9 @@ async fn td_int_19_out_of_area_closes_early_and_a_later_text_reopens(mut db: Db)
 }
 
 /// TD-LIC-01 (INT-017): an open trade is open, a trade not in the catalog is not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_01_open_and_unknown_trades(mut db: Db) {
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     assert!(
@@ -210,9 +210,9 @@ async fn progressed_sibling(db: &mut Db, conversation: Uuid, steps: &[JobStatus]
 
 /// INT-017, INT-022, JOB-002: closing a whole request leaves progressed siblings and their
 /// version history intact. Open can move to Not covered, but cannot move to Closed early.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn progressed_siblings_do_not_abort_request_closure(mut db: Db) {
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let quoted = [JobStatus::Open, JobStatus::QuotesReady];

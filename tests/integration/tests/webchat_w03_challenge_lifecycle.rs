@@ -1,15 +1,15 @@
 //! CR-WEBCHAT W03_CHALLENGE_LIFECYCLE; SEC-055, TD-SEC-60, TD-CON-10; D-2348. Fake data only.
 //! Tests-first against main 3cb8aef; no implementation changes.
 
-use askhava_intake::api::rules::Settings;
-use askhava_intake::api::{
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use jiff::Timestamp;
+use laftly_intake::api::rules::Settings;
+use laftly_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, chat_message, check_code,
     send_code, start_chat,
 };
-use askhava_messaging::api::{Language, RevokeChannel, suppress};
-use askhava_privacy::api::Vault;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use jiff::Timestamp;
+use laftly_messaging::api::{Language, RevokeChannel, suppress};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -59,7 +59,7 @@ fn vault() -> Vault {
     Vault::new(
         &k(0x31),
         &k(0x32),
-        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
+        &SecretString::from("postgres://laftly_app@db.invalid/laftly"),
     )
     .expect("vault")
 }
@@ -163,7 +163,7 @@ async fn four(db: &mut PgConnection, f: &Verify) {
 }
 
 /// A live resend must not reset attempts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w03_live_resend_keeps_budget(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -181,7 +181,7 @@ async fn w03_live_resend_keeps_budget(pool: PgPool) {
     no_effects(&mut db).await;
 }
 /// An expired challenge cannot reach a deliberately permissive provider.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w03_expired_check_never_reaches_provider(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -192,7 +192,7 @@ async fn w03_expired_check_never_reaches_provider(pool: PgPool) {
     assert_eq!(f.checks.load(Ordering::SeqCst), 0);
 }
 /// A definitively failed send is not a valid challenge.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w03_failed_send_never_reaches_provider(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify {
@@ -206,7 +206,7 @@ async fn w03_failed_send_never_reaches_provider(pool: PgPool) {
     assert_eq!(f.checks.load(Ordering::SeqCst), 0);
 }
 /// Expired exhausted challenge can be replaced, with a new budget.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w03_new_generation_after_expiry(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -222,7 +222,7 @@ async fn w03_new_generation_after_expiry(pool: PgPool) {
 }
 
 /// A live resend must not extend the first send's ten-minute lifetime (D-2348).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w03_live_resend_does_not_extend_lifetime(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -265,7 +265,7 @@ async fn challenge(db: &mut PgConnection) -> (i32, Option<String>) {
         .expect("challenge")
 }
 /// SEC-055, D-2348: alive one second before ten minutes, refused at exactly ten.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w03_t975_exact_expiry_boundary(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -287,7 +287,7 @@ async fn w03_t975_exact_expiry_boundary(pool: PgPool) {
     no_effects(&mut db).await;
 }
 /// A failed live resend keeps the earlier valid challenge and its tries.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w03_t975_failed_resend_keeps_challenge(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -312,7 +312,7 @@ async fn w03_t975_failed_resend_keeps_challenge(pool: PgPool) {
 }
 /// D-6930, D-7178: the SID is kept; a live resend keeps the generation, a new number starts a
 /// new one that keeps the live challenge's tries and cannot check the old code.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w03_t975_sid_and_generation(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = WithSid(Verify::default());
@@ -356,7 +356,7 @@ impl CodeStep for OptOutDuringCheck {
 }
 /// CON-013, D-7096: an opt-out committed after the send, before or during the check, refuses
 /// the right code with no request, consent, outbox row or verified session.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w03_t975_opt_out_after_send_refuses_check(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = OptOutDuringCheck(pool.clone(), Verify::default());
@@ -388,7 +388,7 @@ async fn spent_then_other(db: &mut PgConnection, f: &Verify, minute: i64) {
 }
 /// SEC-055, D-7178: switching to another number and back while the first challenge is alive
 /// buys no new guess; no sixth check reaches Verify.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w03_t975_number_switch_keeps_tries(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -402,7 +402,7 @@ async fn w03_t975_number_switch_keeps_tries(pool: PgPool) {
 }
 /// SEC-055, D-7178: once the first challenge's ten minutes are over (exactly), a send opens a
 /// new challenge with a new budget even after a failed send to another number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w03_t975_tries_reset_after_expiry(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();

@@ -4,8 +4,8 @@
 //! that line raises no new one until it is back at 97% of the last 200 texts. Another line's
 //! acknowledged alert never holds it. Fake data only: made-up counts and minutes.
 
-use askhava_ops::api::{Audience, DeliveryCounts, DeliveryOutcome, record_delivery_counts};
 use jiff::{SignedDuration, Timestamp};
+use laftly_ops::api::{Audience, DeliveryCounts, DeliveryOutcome, record_delivery_counts};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -46,7 +46,7 @@ async fn raised(pool: &PgPool, c: DeliveryCounts, minute: i64) -> Uuid {
 /// homeowner line's alert is open raises its own alert once that one is acknowledged; a line
 /// whose own alert was acknowledged stays held until it reaches 97% of 200, and the other line's
 /// acknowledgement never holds it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_47_a_delivery_hold_is_per_line(pool: PgPool) {
     let home = |f50, f200| counts(Audience::Homeowner, f50, f200);
     let business = |f50, f200| counts(Audience::Business, f50, f200);

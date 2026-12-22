@@ -9,9 +9,9 @@ CREATE TABLE payments.reconcile_progress (
   report jsonb CHECK (jsonb_typeof(report) = 'object')
 );
 
-GRANT SELECT, INSERT ON payments.reconcile_progress TO askhava_app;
-GRANT UPDATE (started_at, step, report) ON payments.reconcile_progress TO askhava_app;
-REVOKE DELETE, TRUNCATE ON payments.reconcile_progress FROM askhava_app;
+GRANT SELECT, INSERT ON payments.reconcile_progress TO laftly_app;
+GRANT UPDATE (started_at, step, report) ON payments.reconcile_progress TO laftly_app;
+REVOKE DELETE, TRUNCATE ON payments.reconcile_progress FROM laftly_app;
 
 -- Eligible rows precede this pass's start; each attempt moves past that bound.
 CREATE INDEX reconcile_open_retry_idx ON payments.reconcile_open (last_tried, id)

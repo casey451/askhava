@@ -16,13 +16,13 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use askhava_core::api::{Environment, Settings};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_intake::api::{
+use laftly_core::api::{Environment, Settings};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_intake::api::{
     ChatError, ChatSettings, Checked, CodeStep, SharedAi, check_code_replay, send_code,
 };
-use askhava_messaging::api::{Language, render};
-use askhava_privacy::api::Vault;
+use laftly_messaging::api::{Language, render};
+use laftly_privacy::api::Vault;
 #[path = r"../../../app/server/src/lib.rs"]
 #[allow(
     dead_code,
@@ -47,9 +47,9 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::watch;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const PATH: &str = "/request";
-const PRE: &str = "__Host-askhava-pre";
+const PRE: &str = "__Host-laftly-pre";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key";
 const RIGHT: &str = "246810";
 const NUMBER: &str = "928-555-0177";
@@ -212,29 +212,23 @@ fn pairs(extra: &[(&str, &str)]) -> (Settings, Vec<(String, String)>) {
     let live = "twilio:AClivefake,stripe:acct_livefake,resend:livefake.example.com,bucket:livefake";
     let (vault, index) = (vault_key(0x41), vault_key(0x42));
     let mut pairs = vec![
-        ("ASKHAVA_APP_ENV", "test"),
+        ("LAFTLY_APP_ENV", "test"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@db.example.com/fake"),
+        ("LAFTLY_ALLOW_LIST_TEST", list),
+        ("LAFTLY_ALLOW_LIST_LIVE", live),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", "ACtestfake"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_DATABASE_URL",
-            "postgres://fake@db.example.com/fake",
-        ),
-        ("ASKHAVA_ALLOW_LIST_TEST", list),
-        ("ASKHAVA_ALLOW_LIST_LIVE", live),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", "ACtestfake"),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
-        (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        (
-            "ASKHAVA_TWILIO_VERIFY_BASE_URL",
-            "http://127.0.0.1:9/verify",
-        ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_testfake"),
-        ("ASKHAVA_RESEND_DOMAIN", "testfake.example.com"),
-        ("ASKHAVA_STORAGE_BUCKET", "testfake"),
-        ("ASKHAVA_ID_SECRET", ID_SECRET),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:9/verify"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_testfake"),
+        ("LAFTLY_RESEND_DOMAIN", "testfake.example.com"),
+        ("LAFTLY_STORAGE_BUCKET", "testfake"),
+        ("LAFTLY_ID_SECRET", ID_SECRET),
         ("VAULT_KEY", vault.as_str()),
         ("VAULT_INDEX_KEY", index.as_str()),
     ];
@@ -256,7 +250,7 @@ fn vault_key(b: u8) -> String {
 /// The vault the chat's keys hold (the same fake keys).
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(vault_key(b));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x41), &key(0x42), &url).expect("vault")
 }
 
@@ -268,8 +262,8 @@ fn secret() -> SecretString {
 async fn client(pool: &PgPool, relay: &Relay, budget: &str) -> SharedAi {
     let base = format!("http://127.0.0.1:{}/anthropic", relay.port);
     let extra = [
-        ("ASKHAVA_AI_BASE_URL", base.as_str()),
-        ("ASKHAVA_AI_TIMEOUT_SECONDS", budget),
+        ("LAFTLY_AI_BASE_URL", base.as_str()),
+        ("LAFTLY_AI_TIMEOUT_SECONDS", budget),
     ];
     let (settings, pairs) = pairs(&extra);
     server::ai_client::ai_from_settings(&settings, pool, &pairs)
@@ -308,7 +302,7 @@ struct Kit {
 /// The reviewed catalog, whose names the stand-in answers with (AI-005, D-7596).
 async fn catalog(pool: &PgPool) {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
 }
@@ -464,7 +458,7 @@ impl Kit {
 
 /// The page's lines that are ours, without the brand prefix and unescaped.
 fn ours(page: &str) -> Vec<String> {
-    let brand = format!("{}: ", askhava_core::api::brand().display_name());
+    let brand = format!("{}: ", laftly_core::api::brand().display_name());
     page.split("<li class=\"said-ours\">")
         .skip(1)
         .filter_map(|li| li.split("</li>").next())
@@ -488,7 +482,7 @@ fn asks_trade(page: &str) -> bool {
 
 /// TD-AI-25 (AI-021): no turn reaches the stand-in before the session's phone code is verified,
 /// even words that read as a ZIP answer and a trade.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_no_turn_reaches_the_stand_in_before_the_code(pool: PgPool) {
     let k = kit(pool, Environment::Test, "1").await;
     k.say(NO_TRADE).await;
@@ -499,7 +493,7 @@ async fn td_ai_25_no_turn_reaches_the_stand_in_before_the_code(pool: PgPool) {
 
 /// AI-028: after the code, a message before the ZIP and area check passed makes no call (an
 /// out-of-area ZIP, then no ZIP at all).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_no_call_before_the_area_check_passed(pool: PgPool) {
     let k = kit(pool, Environment::Test, "1").await;
     k.verified().await;
@@ -512,7 +506,7 @@ async fn td_ai_25_no_call_before_the_area_check_passed(pool: PgPool) {
 /// TD-AI-25 (AI-021, AI-004, D-7308): after the code a turn at the reading step makes one call
 /// and shows the next question, not the bank question; no request body holds the stated name or
 /// phone; a retried `POST` with the same message ID makes no second call or apply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_a_verified_turn_reads_once_and_shows_the_next_question(pool: PgPool) {
     let k = kit(pool, Environment::Test, "3").await;
     k.verified().await;
@@ -542,7 +536,7 @@ async fn td_ai_25_a_verified_turn_reads_once_and_shows_the_next_question(pool: P
 /// TD-AI-25 (AI-023, AI-029, INT-021): over a one-connection pool, a call held past the 1-second
 /// reply budget shows the fixed bank question within the budget plus 1 second, so no connection
 /// was held while the AI was awaited.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_a_held_call_on_one_connection_shows_the_bank_question(pool: PgPool) {
     let one = PgPoolOptions::new()
         .max_connections(1)
@@ -564,7 +558,7 @@ async fn td_ai_25_a_held_call_on_one_connection_shows_the_bank_question(pool: Pg
 
 /// D-7308: a retried `POST` between the two phases (its hand-off waiting) makes no second call or
 /// apply and re-renders the committed page; the first `POST` then applies once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_a_retry_between_phases_makes_no_second_call(pool: PgPool) {
     let k = kit(pool, Environment::Test, "5").await;
     k.verified().await;
@@ -587,7 +581,7 @@ async fn td_ai_25_a_retry_between_phases_makes_no_second_call(pool: PgPool) {
 
 /// D-7308, T1006 (4): a request dropped between the phases leaves the hand-off waiting; her next
 /// message is read as the trade answer and applied once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_a_dropped_request_leaves_her_next_message_the_trade_answer(pool: PgPool) {
     let k = kit(pool, Environment::Test, "3").await;
     k.verified().await;
@@ -604,7 +598,7 @@ async fn td_ai_25_a_dropped_request_leaves_her_next_message_the_trade_answer(poo
 
 /// AI-023, INT-021 (D-7308): the stand-in's sticky 529 on every attempt shows the bank question
 /// for words no keyword rule reads.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_a_sticky_529_shows_the_bank_question(pool: PgPool) {
     let k = kit(pool, Environment::Test, "1").await;
     let (status, _) = exchange(k.stand_in.1, "/_stand_in/faults", &[], br#"{"ai": "529"}"#).await;
@@ -618,7 +612,7 @@ async fn td_ai_25_a_sticky_529_shows_the_bank_question(pool: PgPool) {
 
 /// AI-008: with the switch off and the router's environment live, nothing reaches the stand-in
 /// and the page shows the bank question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_the_switch_off_in_live_reaches_nothing(pool: PgPool) {
     let k = kit(pool, Environment::Live, "1").await;
     k.verified().await;
@@ -629,7 +623,7 @@ async fn td_ai_25_the_switch_off_in_live_reaches_nothing(pool: PgPool) {
 
 /// INT-038 (D-7308): an age stop set while the call is held: the second phase's
 /// `lock_chat_page` refuses, so nothing is applied.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_an_age_stop_between_phases_applies_nothing(pool: PgPool) {
     let k = kit(pool, Environment::Test, "3").await;
     k.verified().await;
@@ -644,7 +638,7 @@ async fn td_ai_25_an_age_stop_between_phases_applies_nothing(pool: PgPool) {
 
 /// INT-005 (D-7308): a 911 hold set while the call is held: `apply_page` shows nothing new and
 /// leaves the hand-off waiting for SAFE.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_a_911_hold_between_phases_applies_nothing(pool: PgPool) {
     let k = kit(pool, Environment::Test, "3").await;
     k.verified().await;
@@ -664,7 +658,7 @@ async fn td_ai_25_a_911_hold_between_phases_applies_nothing(pool: PgPool) {
 
 /// CON-009, D-4292 (D-7308): an opt-out posted while the call is held: the second phase applies
 /// nothing, and the opt-out message itself made no call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_an_opt_out_between_phases_applies_nothing(pool: PgPool) {
     let k = kit(pool, Environment::Test, "3").await;
     k.verified().await;
@@ -712,7 +706,7 @@ impl tracing::Subscriber for Capture {
 
 /// TD-AI-25 (SEC-001, PRIV-016): in `stand_in` mode the captured web log over a full chat turn
 /// holds no `x-api-key` value, no request body and no part of the stated name or phone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_a_chat_turn_logs_no_key_body_name_or_phone(pool: PgPool) {
     let log = Capture::default();
     let _guard = tracing::subscriber::set_default(log.clone());

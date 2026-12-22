@@ -1,4 +1,4 @@
-//! The public face of `askhava-core`: everything other crates may call (D-481).
+//! The public face of `laftly-core`: everything other crates may call (D-481).
 //!
 //! Settings (SEC-001, SEC-002, SEC-003, SEC-036), the clock and business clock
 //! (JOB-007), the database pool, migrations and the guarded-update outcome

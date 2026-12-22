@@ -14,9 +14,9 @@
 //! help request instead (`intake`'s `reply_in` calls all of these). [`AUTO_ANSWERED_ACTION`] is
 //! the audit action of the digest line each answer writes.
 
-use askhava_core::api::brand;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx as _;
+use laftly_core::api::brand;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

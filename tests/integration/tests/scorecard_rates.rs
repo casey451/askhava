@@ -4,11 +4,11 @@
 //! with refunds and no charge shows their plain count and no rate. Every row is planted and fake:
 //! numbered job and business IDs, no name, phone or address.
 
-use askhava_core::api::Settings;
-use askhava_payments::api::{charge_outcomes, ledger_totals};
-use askhava_portals::api::{ScorecardInputs, ScorecardLines, owner_scorecard_page};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::Settings;
+use laftly_payments::api::{charge_outcomes, ledger_totals};
+use laftly_portals::api::{ScorecardInputs, ScorecardLines, owner_scorecard_page};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -65,8 +65,8 @@ async fn cards(db: &mut PgConnection, jobs: &[u128]) {
 
 fn inputs() -> ScorecardInputs {
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
     ];
     let settings =
         Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v.to_owned()))).expect("settings");
@@ -103,7 +103,7 @@ const DISPUTES: &str =
     "Paid introductions with a bank dispute so far (recent weeks can still rise)";
 
 /// D-5081: a week-2 refund and dispute of a week-1 charge count against week 1, not week 2.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_later_refund_counts_against_its_charges_window(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     entry(&mut db, "charge", 1, 2).await;
@@ -135,7 +135,7 @@ async fn a_later_refund_counts_against_its_charges_window(pool: PgPool) {
 
 /// D-5081: two refunds of earlier charges and one new charge read 0 of 1 this week, never 200%,
 /// and no percent on the page passes 100.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_scorecard_figure_passes_100_percent(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     cards(&mut db, &[1, 2, 3]).await;
@@ -158,7 +158,7 @@ async fn no_scorecard_figure_passes_100_percent(pool: PgPool) {
 }
 
 /// D-5081: a week with refunds and a dispute but no charge shows their counts and no rate.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_week_with_refunds_and_no_charge_shows_the_count(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     cards(&mut db, &[1, 2]).await;

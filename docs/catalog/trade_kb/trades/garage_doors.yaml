@@ -1,6 +1,6 @@
-# Ask Hava trade knowledge file: garage_doors
+# Laftly trade knowledge file: garage_doors
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: garage_doors
 display_name: Garage Doors
 summary: 'Garage door springs, cables, rollers, tracks, panels, openers and remotes. Two spring types: torsion springs

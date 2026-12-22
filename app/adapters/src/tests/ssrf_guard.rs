@@ -228,7 +228,7 @@ async fn userinfo_and_other_ports_are_refused() {
     }
 }
 
-const PROXY_CHILD: &str = "ASKHAVA_TEST_PROXY_CHILD";
+const PROXY_CHILD: &str = "LAFTLY_TEST_PROXY_CHILD";
 
 /// SEC-041, SEC-032: proxy variables in the environment are ignored, so the pinned addresses are the ones dialled.
 #[tokio::test]
@@ -325,7 +325,7 @@ fn ai_client_reaches_only_the_stand_in() {
 /// SEC-018: storage is write-once by name and refuses names that climb out of its directory.
 #[tokio::test]
 async fn storage_writes_once_and_refuses_unsafe_names() {
-    let dir = std::env::temp_dir().join(format!("askhava-storage-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("laftly-storage-{}", std::process::id()));
     let store = LocalStorage::new(&format!("file://{}", dir.display())).unwrap();
     let k = key("storage.put", "obj-1");
     store
@@ -362,7 +362,7 @@ async fn storage_writes_once_and_refuses_unsafe_names() {
 /// SEC-032: license lists read fixture files under a `file://` base and the same paths over HTTP; unsafe names never reach either.
 #[tokio::test]
 async fn license_lists_read_files_and_http() {
-    let dir = std::env::temp_dir().join(format!("askhava-lists-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("laftly-lists-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("lookup")).unwrap();
     std::fs::write(dir.join("daily.csv"), "ROC000001,Fake Plumbing LLC").unwrap();
     std::fs::write(dir.join("lookup/ROC000001"), "active").unwrap();
@@ -585,7 +585,7 @@ async fn letters_client_talks_to_the_stand_in() {
     let base = format!("http://127.0.0.1:{}/lob", server.1);
     let lob = LobLetters::new(&base, SecretString::from("test_fake")).unwrap();
     let address = |name: &str| serde_json::json!({"name": name, "address_line1": "100 Example St", "address_city": "Lake Havasu City", "address_state": "AZ", "address_zip": "86403"});
-    let letter = serde_json::json!({"to": address("Fake Plumbing LLC"), "from": address("Ask Hava"), "file": "<p>Fake code 000000</p>", "color": false});
+    let letter = serde_json::json!({"to": address("Fake Plumbing LLC"), "from": address("Laftly"), "file": "<p>Fake code 000000</p>", "color": false});
     let sent = lob
         .send_letter(&key("letter", "biz-1"), &letter)
         .await
@@ -606,10 +606,10 @@ async fn email_and_ai_clients_talk_to_the_stand_in() {
     let base = |vendor: &str| format!("http://127.0.0.1:{}/{vendor}", server.1);
     let resend = ResendEmail::new(&base("resend"), SecretString::from("re_stand_in_fake")).unwrap();
     let email = Email {
-        from: "Ask Hava <jobs@notify.askhava.com>",
+        from: "Laftly <jobs@notify.laftly.com>",
         to: "owner@example.com",
-        reply_to: "help@askhava.com",
-        subject: "Your Ask Hava account",
+        reply_to: "help@laftly.com",
+        subject: "Your Laftly account",
         html: "<p>Fake</p>",
         text: "Fake",
     };

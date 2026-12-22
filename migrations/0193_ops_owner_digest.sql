@@ -18,8 +18,8 @@ CREATE TABLE ops.owner_away (
   set_at timestamptz
 );
 INSERT INTO ops.owner_away (id) VALUES (true);
-REVOKE INSERT ON ops.owner_away FROM askhava_app;
-GRANT UPDATE ON ops.owner_away TO askhava_app;
+REVOKE INSERT ON ops.owner_away FROM laftly_app;
+GRANT UPDATE ON ops.owner_away TO laftly_app;
 
 CREATE TABLE ops.push_item (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -31,14 +31,14 @@ CREATE TABLE ops.push_item (
 );
 CREATE UNIQUE INDEX push_item_open_idx ON ops.push_item (kind, subject_kind, subject_id)
   WHERE done_at IS NULL;
-GRANT UPDATE ON ops.push_item TO askhava_app;
+GRANT UPDATE ON ops.push_item TO laftly_app;
 
 CREATE TABLE ops.push_slot (
   slot timestamptz PRIMARY KEY,
   items integer NOT NULL CHECK (items >= 0),
   handled_at timestamptz NOT NULL
 );
-REVOKE UPDATE, DELETE, TRUNCATE ON ops.push_slot FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON ops.push_slot FROM laftly_app;
 
 CREATE TABLE ops.owner_digest (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -46,4 +46,4 @@ CREATE TABLE ops.owner_digest (
   opened_at timestamptz,
   reminded_at timestamptz
 );
-GRANT UPDATE ON ops.owner_digest TO askhava_app;
+GRANT UPDATE ON ops.owner_digest TO laftly_app;

@@ -9,16 +9,16 @@
 //! `email.send` key over the template, contact and pick; `send_email` with `EmailTo::Homeowner`
 //! reads the address again at send time, so the address never sits in a row, payload, log or
 //! error. The email is rendered inside `templates/email_layout.html` with the homeowner footer and
-//! offers "Add Ask Hava to your contacts" as a plain line with the brand's display name and domain
+//! offers "Add Laftly to your contacts" as a plain line with the brand's display name and domain
 //! (no link: an email may carry no `data:` card, and a home-page link would not add a contact), with
 //! no reward (PICK-054); no text carries it (TXT-008, TXT-009), and nothing here is in the text
 //! registry. The words say "picked": the homeowner picks, the business accepts (`docs/voice.md`).
 
 use askama::Template;
-use askhava_adapters::api::IdempotencyKey;
-use askhava_core::api::brand;
-use askhava_privacy::api::Vault;
 use jiff::Timestamp;
+use laftly_adapters::api::IdempotencyKey;
+use laftly_core::api::brand;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -35,7 +35,7 @@ pub const ACCEPTED_QUOTE_TEMPLATE: &str = "accepted_quote_email";
 /// The homeowner's "Manage email notices" link (SEC-028).
 const MANAGE: OnDomain = OnDomain("/h");
 
-/// The email key secret, Ask Hava LLC's checked postal line for the footer (SEC-028) and the vault
+/// The email key secret, Laftly LLC's checked postal line for the footer (SEC-028) and the vault
 /// her email on file is checked in (PRIV-004).
 pub struct AcceptedQuoteSender {
     secret: SecretString,

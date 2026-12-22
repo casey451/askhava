@@ -7,13 +7,13 @@
 use std::io;
 use std::sync::Arc;
 
-use askhava_catalog::api::{
+use jiff::Timestamp;
+use laftly_catalog::api::{
     CategoryListing, category, category_list, load_embedded, set_category_enabled,
 };
-use askhava_core::api::{DbMetrics, DbSnapshot, Settings, app_pool, log_subscriber};
-use askhava_ops::api::{Actor, Switch, set_switch};
-use askhava_portals::api::owner_home_page;
-use jiff::Timestamp;
+use laftly_core::api::{DbMetrics, DbSnapshot, Settings, app_pool, log_subscriber};
+use laftly_ops::api::{Actor, Switch, set_switch};
+use laftly_portals::api::owner_home_page;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tracing::Level;
@@ -38,9 +38,9 @@ async fn own_settings(test_pool: &PgPool) -> Settings {
     let sep = if query.is_empty() { "" } else { "?" };
     let url = format!("{server}/{name}{sep}{query}");
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", url.as_str()),
-        ("ASKHAVA_DB_POOL_MAX", "1"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", url.as_str()),
+        ("LAFTLY_DB_POOL_MAX", "1"),
     ];
     Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v.to_owned()))).expect("settings")
 }
@@ -134,7 +134,7 @@ fn assert_pause_page(page: &str, enabled: &[CategoryListing]) {
 
 /// OPS-003, L-0467: the home page keeps enabled-trade order, missing-switch false and paused
 /// states, and its statement count does not grow with the number of enabled trades.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn owner_home_pause_rows_keep_order_and_a_stable_query_count(pool: PgPool) {
     let settings = own_settings(&pool).await;
     let (metered, metrics, _guard) = metered(&settings).await;

@@ -1,4 +1,4 @@
-# askhava-picks: the homeowner's pick and what follows it
+# laftly-picks: the homeowner's pick and what follows it
 
 ## Purpose
 The layer-6 crate that takes the homeowner's pick and carries it to the business's Confirm, the charge and the release (`docs/architecture.md` section 3).

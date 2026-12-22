@@ -3,7 +3,7 @@
 //!
 //! [`routes`] adds one POST route, [`VOICE_PATH`], the voice URL of every pool number. A delivery
 //! is taken only when its `X-Twilio-Signature` passed `adapters::api::verify_webhook` over
-//! `ASKHAVA_PUBLIC_BASE_URL` plus the path and query; any other gets 403 and one log line. The
+//! `LAFTLY_PUBLIC_BASE_URL` plus the path and query; any other gets 403 and one log line. The
 //! query says which turn of the call it is: none (the call just came in), `try=N` (the digits of
 //! the call's Nth PIN try) or `confirm=N` (the key pressed after the read-back given at try N);
 //! Twilio signs the query, so a caller cannot change it. Each turn runs `calls::api::voice_turn`
@@ -18,7 +18,7 @@
 //! queues the LINK notice and stores one pending link when the caller was an unlinked phone; its
 //! failure is one warn line naming the error variant only and never changes the dial.
 //! T271 (CALL-008, D-3118): each turn runs `voice_turn_reporting` or `voice_confirm_reporting`, so
-//! a dial asks for the dialed leg's status callbacks at `ASKHAVA_PUBLIC_BASE_URL` plus
+//! a dial asks for the dialed leg's status callbacks at `LAFTLY_PUBLIC_BASE_URL` plus
 //! `calls::api::DIALED_STATUS_PATH`, which `call_status` serves.
 //! T688 (CALL-020, D-227, D-4361, D-5534): a verified call whose `To` is the Laftly main number,
 //! read from an optional [`MainNumber`] extension `build_router` layers on this route, gets
@@ -33,18 +33,18 @@
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
-use askhava_adapters::api::{MaskedPool, VerifiedWebhook};
-use askhava_calls::api::{
-    Attestation, CallsError, DIALED_STATUS_PATH, IncomingCall, JobPin, PinWait, TRIES_PER_CALL,
-    VoiceCall, VoiceKeys, VoiceReply, greeting_twiml, hangup_twiml, link_after_dial,
-    pin_prompt_twiml, readback_twiml, voice_confirm_reporting, voice_turn_reporting,
-};
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Extension, Router};
+use laftly_adapters::api::{MaskedPool, VerifiedWebhook};
+use laftly_calls::api::{
+    Attestation, CallsError, DIALED_STATUS_PATH, IncomingCall, JobPin, PinWait, TRIES_PER_CALL,
+    VoiceCall, VoiceKeys, VoiceReply, greeting_twiml, hangup_twiml, link_after_dial,
+    pin_prompt_twiml, readback_twiml, voice_confirm_reporting, voice_turn_reporting,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::pool::PoolConnection;
 use sqlx::{PgConnection, PgPool, Postgres};
@@ -66,7 +66,7 @@ pub struct VoiceHooks {
     pub wait: PinWait,
 }
 
-/// The Laftly main number (`ASKHAVA_MAIN_NUMBER`, E.164), whose callers hear the greeting
+/// The Laftly main number (`LAFTLY_MAIN_NUMBER`, E.164), whose callers hear the greeting
 /// (CALL-020); the voice route reads it as an optional extension, so a route served without the
 /// layer, or with `None` in it (the default), has no main number.
 #[derive(Clone, Default)]
@@ -271,7 +271,7 @@ async fn run_turn(
 /// only (no number, line or PIN) and the dial still answers.
 async fn after_dial(
     db: &mut sqlx::PgConnection,
-    vault: &askhava_privacy::api::Vault,
+    vault: &laftly_privacy::api::Vault,
     (sid, caller): (&str, &SecretString),
     now: jiff::Timestamp,
 ) {

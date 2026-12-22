@@ -13,8 +13,8 @@
 //! ([`follow_up_joins`], T042), exact answers ([`pick_option`], INT-011, INT-012),
 //! the under-18 check ([`age_stop`], INT-038) and the name-and-address split (INT-027).
 
-use askhava_messaging::api::Language;
 use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::Language;
 
 /// The CON-031 consent text's template ID (`messaging` templates).
 pub const CONSENT_TEMPLATE: &str = "consent";
@@ -418,7 +418,7 @@ pub use crate::age::{AgeStop, age_stop};
 /// D-6194 V03), `None` and the question is asked again. The caller keeps both in the vault only (D-146).
 #[must_use]
 pub fn split_name_address(raw: &str) -> Option<(String, String)> {
-    if askhava_privacy::api::phone_shaped(raw) {
+    if laftly_privacy::api::phone_shaped(raw) {
         return None;
     }
     let words: Vec<&str> = raw.split_whitespace().collect();

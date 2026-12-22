@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://askhava.com/schemas/intake_writing.json",
+  "$id": "https://laftly.com/schemas/intake_writing.json",
   "title": "Intake writing replies",
   "description": "The AI-010 writing replies, one schema per writing instruction under $defs, each one text field and no other field (AI-022, D-7278). The stand-in AI validates its writing replies against this file, the Rust types are checked against it and each writing request's output_config sends its own entry; it uses only keywords the Claude API supports, so the length caps live in code (AI-021, D-2760).",
   "$defs": {

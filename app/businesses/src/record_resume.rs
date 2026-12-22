@@ -21,14 +21,14 @@
 //! `<kind>.held.<business>.<list date>.<until>` (QH-001); an email or letter step is not held.
 //! Nothing from the record is stored or logged (PRIV-001, D-1699).
 
-use askhava_adapters::api::{LicenseRecords, VerifyAdapter};
-use askhava_core::api::{
-    Claimed, Clock, HandlerError, NewTask, SettingsError, due_or_running, enqueue,
-};
-use askhava_licensing::api::{DailyListSettings, next_slot, roc_lists};
-use askhava_messaging::api::{AreaCodes, SendWindow, window};
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{LicenseRecords, VerifyAdapter};
+use laftly_core::api::{
+    Claimed, Clock, HandlerError, NewTask, SettingsError, due_or_running, enqueue,
+};
+use laftly_licensing::api::{DailyListSettings, next_slot, roc_lists};
+use laftly_messaging::api::{AreaCodes, SendWindow, window};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -44,7 +44,7 @@ pub const RESUME_KIND: &str = "businesses.record_resume";
 /// The `core.task` kind of one sign-up's record lookup (BIZ-026); payload `{"business": <id>}`.
 pub const RESUME_ONE_KIND: &str = "businesses.record_resume_one";
 /// The setting for the sign-ups looked up per ROC list (BIZ-026).
-pub const RESUME_BATCH_KEY: &str = "ASKHAVA_BIZ_RESUME_BATCH";
+pub const RESUME_BATCH_KEY: &str = "LAFTLY_BIZ_RESUME_BATCH";
 /// The default of [`RESUME_BATCH_KEY`].
 pub const RESUME_BATCH: u32 = 25;
 /// How long after the ROC list's run hour the resume run is due.

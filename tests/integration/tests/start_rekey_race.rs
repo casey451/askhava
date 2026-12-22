@@ -1,5 +1,5 @@
 //! TD-CON-38 (CON-015, CON-022, CON-035; T738, D-4418, D-4748, D-5228): a texted START racing a
-//! suppression re-key, against PostgreSQL as `askhava_app`.
+//! suppression re-key, against PostgreSQL as `laftly_app`.
 //!
 //! Proves: a START through `on_inbound_text` for a listed number, run while another connection's
 //! re-key holds that number's opt-out lock (taken by `still_unlisted`, as `suppression_rekey`'s
@@ -11,22 +11,22 @@
 
 use std::time::Duration;
 
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{
-    InboundText, ListingKey, Outcome, ProviderKeyword, Relation, RevokeChannel, listing_key,
-    on_inbound_text, rekey_suppression_batch, still_unlisted, suppress,
-};
-use askhava_privacy::api::{IndexPurpose, NewContact, Vault, rotate_batch, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{
+    InboundText, ListingKey, Outcome, ProviderKeyword, Relation, RevokeChannel, listing_key,
+    on_inbound_text, rekey_suppression_batch, still_unlisted, suppress,
+};
+use laftly_privacy::api::{IndexPurpose, NewContact, Vault, rotate_batch, store_contact};
 use secrecy::SecretString;
 use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;
 use sqlx::{Connection as _, PgConnection, PgPool, Postgres};
 use tokio::task::JoinHandle;
 
-const DB_URL: &str = "postgres://askhava_app@db.invalid:5432/askhava";
+const DB_URL: &str = "postgres://laftly_app@db.invalid:5432/laftly";
 const PHONE: &str = "+19285550173";
 
 fn secret(s: &str) -> SecretString {
@@ -52,7 +52,7 @@ fn now() -> Timestamp {
 
 async fn app_conn(pool: &PgPool) -> PoolConnection<Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -138,7 +138,7 @@ async fn seen_waiting(observer: &mut PgConnection, pid: i32) {
     panic!("backend {pid} never waited on the number's lock");
 }
 
-/// On a new `askhava_app` connection, her START in its own task, returned once it waits.
+/// On a new `laftly_app` connection, her START in its own task, returned once it waits.
 async fn spawn_start(pool: &PgPool, observer: &mut PgConnection, her: Uuid) -> JoinHandle<Outcome> {
     let mut conn = app_conn(pool).await;
     let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
@@ -153,7 +153,7 @@ async fn spawn_start(pool: &PgPool, observer: &mut PgConnection, her: Uuid) -> J
 /// TD-CON-38 (CON-015, CON-035, D-5228): the re-key holds the number's lock, locks its v1 row and
 /// writes the v2 row with the v1 row's event and time, as `write_rows` does; a START meanwhile
 /// waits on the lock, runs after the commit and lifts both rows, so the number is unsuppressed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_38_a_start_during_a_rekey_waits_and_lifts_every_row(pool: PgPool) {
     let mut observer = app_conn(&pool).await;
     let her = listed_under_v1(&mut observer).await;
@@ -192,7 +192,7 @@ async fn td_con_38_a_start_during_a_rekey_waits_and_lifts_every_row(pool: PgPool
 
 /// TD-CON-38 (CON-015, CON-022): a START first, then the re-key: it sees the lifted listing and
 /// adds nothing; the number stays unsuppressed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_38_a_rekey_after_a_start_adds_nothing(pool: PgPool) {
     let mut observer = app_conn(&pool).await;
     let her = listed_under_v1(&mut observer).await;

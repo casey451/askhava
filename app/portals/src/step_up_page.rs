@@ -27,10 +27,10 @@
 //! code in the same transaction as `record_session_step_up`, so a code confirms one step-up once.
 
 use askama::Template;
-use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_businesses::api::{Acting, has_fresh_step_up, record_session_step_up, step_up_record};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_businesses::api::{Acting, has_fresh_step_up, record_session_step_up, step_up_record};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -171,7 +171,7 @@ pub struct StepUpCodes {
 }
 
 impl StepUpCodes {
-    /// Codes through `verify` to the address `to` finds, keyed with `key` (`ASKHAVA_ID_SECRET`).
+    /// Codes through `verify` to the address `to` finds, keyed with `key` (`LAFTLY_ID_SECRET`).
     #[must_use]
     pub fn new<V, A>(verify: V, to: A, key: SecretString) -> Self
     where
@@ -589,12 +589,12 @@ mod tests {
 mod confirm_tests {
     //! A right code's step-up is stored with its session (SEC-038, D-5314).
 
-    use askhava_businesses::api::{add_owner, create, step_up_record};
+    use laftly_businesses::api::{add_owner, create, step_up_record};
 
     use super::*;
 
     /// SEC-038, D-5314: confirming the record stores the time and the principal's session.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn sec_038_a_right_code_stores_its_session(pool: PgPool) {
         let now = Timestamp::from_second(1_790_000_000).expect("time");
         let who = {

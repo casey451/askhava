@@ -11,23 +11,23 @@
 
 use std::time::Duration;
 
-use askhava_businesses::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_businesses::api::{
     Acting, Checks, ConsentChannel, ConsentError, Event, NoticeChannel, Roles, SenderLink,
     TeamError, add_member, add_owner, apply, change_phone_at, create, link_phone, may_text,
     phone_version, record_consent, record_consent_for, request_welcome, set_notice_channel,
     unlink_phone, welcome_sent,
 };
-use askhava_core::api::IdSecret;
-use askhava_messaging::api::{
+use laftly_core::api::IdSecret;
+use laftly_messaging::api::{
     EmailError, Line, Lines, MailboxKind, NoticeOutcome, NoticeSender, NumberState, OutboxError,
     SendChecks, SendingNumber, business_notice, sender_add,
 };
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
-use askhava_quotes::api::{CardNotice, queue_card_notice};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
+use laftly_quotes::api::{CardNotice, queue_card_notice};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -56,7 +56,7 @@ impl SenderLink for Directory {
 
 fn directory() -> Directory {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Directory(Vault::new(&key(0x37), &key(0x73), &url).expect("vault"))
 }
 
@@ -69,10 +69,10 @@ impl SendChecks for Gate {
         conn: &mut PgConnection,
         business: Uuid,
         phone: Uuid,
-    ) -> Result<bool, askhava_messaging::api::EmailError> {
+    ) -> Result<bool, laftly_messaging::api::EmailError> {
         may_text(conn, business, phone)
             .await
-            .map_err(|_| askhava_messaging::api::EmailError::Database)
+            .map_err(|_| laftly_messaging::api::EmailError::Database)
     }
 
     async fn accept_by(
@@ -159,7 +159,7 @@ async fn rows(db: &mut PgConnection, business: Uuid, channel: &str) -> i64 {
 
 /// TD-CON-35 (CON-019, BIZ-036): a consented line may be texted; after its number changes it may
 /// not; a box ticked for the new number counts again; the email consent stays as it was.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_35_a_number_change_ends_that_numbers_consent(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let dir = directory();
@@ -192,7 +192,7 @@ async fn td_con_35_a_number_change_ends_that_numbers_consent(pool: PgPool) {
 
 /// TD-CON-35 (CON-019): a text row inserted by plain SQL with no number version, as done tests'
 /// seeds do, is stored for its line's current number, so it counts for that number only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_35_a_seeded_text_row_gets_the_current_number(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let dir = directory();
@@ -215,7 +215,7 @@ async fn td_con_35_a_seeded_text_row_gets_the_current_number(pool: PgPool) {
 
 /// TD-CON-35 (CON-019): a text box shown for the old number and posted after the change stores
 /// nothing; the current-version form still records for the new number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_35_a_box_shown_for_the_old_number_is_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let dir = directory();
@@ -239,7 +239,7 @@ async fn td_con_35_a_box_shown_for_the_old_number_is_refused(pool: PgPool) {
 
 /// TD-CON-35 (CON-019, CALL-012): a change by a member without the right is refused and leaves
 /// the number version and the consent as they were.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_35_a_refused_change_leaves_consent(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let dir = directory();
@@ -310,7 +310,7 @@ async fn race(pool: &PgPool, (owner, line): (Acting, Uuid), tick_first: bool) {
 /// TD-CON-35 (CON-019): a number change and a box shown for the old number racing on one line,
 /// in either order, never leave the old number's box counted for the new number, and neither
 /// deadlocks.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_35_a_race_never_counts_the_old_numbers_box(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let dir = directory();
@@ -384,7 +384,7 @@ async fn card(db: &mut PgConnection, business: Uuid, job: u128) -> NoticeOutcome
 
 /// TD-CON-35 (BIZ-036, CON-019, D-2711): a text-only business's job card goes by text to the
 /// consented number, and by email once that number changed and nobody ticked the box for it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_35_a_text_only_card_goes_by_email_after_the_change(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let dir = directory();

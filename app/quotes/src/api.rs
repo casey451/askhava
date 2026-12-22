@@ -1,4 +1,4 @@
-//! The public face of `askhava-quotes`: everything other crates may call (D-481).
+//! The public face of `laftly-quotes`: everything other crates may call (D-481).
 //!
 //! Matching (T044): [`send_cards`] chooses every business that receives a job's card and records
 //! one `quotes.job_card` row each, with no cap (CARD-001 to CARD-003); [`card_holders`] reads them
@@ -605,7 +605,7 @@ async fn retain_quotable(
     let mut kept = 0;
     for start in (0..jobs.len()).step_by(BATCH) {
         let end = (start + BATCH).min(jobs.len());
-        let statuses = askhava_jobs::api::current_statuses(db, &jobs[start..end])
+        let statuses = laftly_jobs::api::current_statuses(db, &jobs[start..end])
             .await
             .map_err(|_| QuotesError::Job)?;
         for (offset, status) in statuses.into_iter().enumerate() {

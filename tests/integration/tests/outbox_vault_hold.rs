@@ -2,7 +2,7 @@
 //! D-3149, D-3581).
 //!
 //! On fresh databases, the `messaging.send_due` task runs through `core`'s registry as the worker
-//! runs it, as `askhava_app`, on a manual clock at 10:00 Arizona time with a fake carrier. A test
+//! runs it, as `laftly_app`, on a manual clock at 10:00 Arizona time with a fake carrier. A test
 //! trigger on `ops.audit_log` stands in for the vault: it fails the audit row of her second phone
 //! read (the one in `optout::send_checked`), which `privacy` reports as `VaultError::Audit`; the row
 //! stays `queued`, held 30 minutes (`RETRY_LAST`), and the run after the hold sends it, while the
@@ -11,18 +11,18 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_core::api::{Clock, Lease, ManualClock, Registry, WorkerId, claim};
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{
-    NewText, OutboxSender, Relation, SEND_EVERY, SendingNumber, enqueue, register_send_due,
-    schedule_send_due,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_core::api::{Clock, Lease, ManualClock, Registry, WorkerId, claim};
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{
+    NewText, OutboxSender, Relation, SEND_EVERY, SendingNumber, enqueue, register_send_due,
+    schedule_send_due,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Uuid;
@@ -48,7 +48,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -94,7 +94,7 @@ impl SmsAdapter for Fake {
     }
 }
 
-/// The worker's pieces: an `askhava_app` pool, the manual clock, the registry, the carrier and
+/// The worker's pieces: a `laftly_app` pool, the manual clock, the registry, the carrier and
 /// two fake homeowners.
 struct World {
     app: PgPool,
@@ -241,7 +241,7 @@ async fn expired_audits(w: &World) -> i64 {
 
 /// CON-009, CON-013, D-3581: a passing audit failure on her second phone read (in `send_checked`)
 /// leaves her row queued and held, not expired, and the run after the hold sends it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_passing_vault_error_on_the_send_read_holds_the_row(pool: PgPool) {
     let w = world(&pool).await;
     let held = queue(&w, w.her, 1, 30).await;
@@ -270,7 +270,7 @@ async fn a_passing_vault_error_on_the_send_read_holds_the_row(pool: PgPool) {
 }
 
 /// D-3149: a contact gone by the send's read still expires its row, with one audit row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_row_whose_contact_is_gone_still_expires(pool: PgPool) {
     let w = world(&pool).await;
     let gone = queue(&w, w.her, 1, 30).await;
@@ -284,7 +284,7 @@ async fn a_row_whose_contact_is_gone_still_expires(pool: PgPool) {
 
 /// D-2628, D-3149: the next run is queued before the batch is worked, so the carrier already sees
 /// it at the first send.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_next_run_is_queued_before_the_batch_is_worked(pool: PgPool) {
     let w = world(&pool).await;
     let id = queue(&w, w.her, 1, 30).await;
@@ -294,7 +294,7 @@ async fn the_next_run_is_queued_before_the_batch_is_worked(pool: PgPool) {
 }
 
 /// D-3149: a row whose send fails is held while the row behind it in the same batch still goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_send_is_held_and_the_rest_of_the_batch_goes(pool: PgPool) {
     let w = world(&pool).await;
     let failed = queue(&w, w.her, 1, 30).await;

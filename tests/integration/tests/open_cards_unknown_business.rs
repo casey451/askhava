@@ -5,18 +5,18 @@
 
 use std::sync::Arc;
 
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::{
     Acting, OpenCardsTime, OpenCardsTimes, Roles, add_member, add_owner, create,
     set_open_cards_times,
 };
-use askhava_core::api::{Claimed, HandlerError};
-use askhava_messaging::api::{MailboxKind, PostalAddress};
-use askhava_picks::api::{
+use laftly_core::api::{Claimed, HandlerError};
+use laftly_messaging::api::{MailboxKind, PostalAddress};
+use laftly_picks::api::{
     DigestLink, OPEN_CARDS_EMAIL_KIND, OPEN_CARDS_TEMPLATE, OpenCardsLinks, OpenCardsParts,
     run_open_cards_email,
 };
-use askhava_portals::api::{ActionKind, ActionTarget, mint_action_link};
-use jiff::Timestamp;
+use laftly_portals::api::{ActionKind, ActionTarget, mint_action_link};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -87,7 +87,7 @@ async fn card(db: &mut PgConnection, business: Uuid) {
 /// chose 5 p.m.: the business and the two mailboxes.
 async fn team(db: &mut PgConnection) -> (Uuid, [Uuid; 2]) {
     let start = at("2026-11-01T00:00:00Z");
-    let catalog = askhava_catalog::api::load_embedded(db).await;
+    let catalog = laftly_catalog::api::load_embedded(db).await;
     catalog.expect("catalog");
     let business = create(db, false, start).await.expect("business");
     let active = "UPDATE businesses.business SET status = $2 WHERE id = ($1::uuid[])[1]";
@@ -139,7 +139,7 @@ async fn mailboxes(db: &mut PgConnection, business: Uuid) -> Vec<Uuid> {
     q.fetch_all(db).await.expect("emails")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_022_an_unknown_business_is_skipped_and_the_real_one_emailed_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (business, boxes) = team(&mut db).await;

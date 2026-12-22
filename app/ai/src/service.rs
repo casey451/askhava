@@ -13,8 +13,8 @@ use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use askhava_ops::api::{NewAlert, Severity, StreamEvent, is_code_name, raise_alert, stream_event};
-use askhava_privacy::api::ScrubbedText;
+use laftly_ops::api::{NewAlert, Severity, StreamEvent, is_code_name, raise_alert, stream_event};
+use laftly_privacy::api::ScrubbedText;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

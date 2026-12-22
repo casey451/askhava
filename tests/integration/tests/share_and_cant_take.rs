@@ -13,23 +13,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_businesses::api::{add_owner, create};
-use askhava_core::api::{Claimed, Guarded, IdSecret, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, current, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
-    Backup, Browser, ConfirmSettings, PagePick, bind_backup, bind_share, cant_take_link,
-    choose_backup, page_pick, run_pick_notice, share_ticked, tick_share,
-};
-use askhava_portals::api::{
-    BUSINESS_SESSION_LIFE, BusinessPrincipal, CookieJar, PRE_SESSION_COOKIE, PickCodeKeys, Realm,
-    business_principal, cant_take_page, cant_take_pick, pick_flow_routes, start_session,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
@@ -37,6 +20,23 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_businesses::api::{add_owner, create};
+use laftly_core::api::{Claimed, Guarded, IdSecret, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, current, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
+    Backup, Browser, ConfirmSettings, PagePick, bind_backup, bind_share, cant_take_link,
+    choose_backup, page_pick, run_pick_notice, share_ticked, tick_share,
+};
+use laftly_portals::api::{
+    BUSINESS_SESSION_LIFE, BusinessPrincipal, CookieJar, PRE_SESSION_COOKIE, PickCodeKeys, Realm,
+    business_principal, cant_take_page, cant_take_pick, pick_flow_routes, start_session,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -56,7 +56,7 @@ fn at(minutes: i64) -> Timestamp {
 
 /// A job in Quotes ready with three confirmed quotes; quote 1 is `first`'s.
 async fn quoted(db: &mut PgConnection, first: Uuid) -> Uuid {
-    let job = askhava_jobs::api::create(db, at(0), false, Actor::System)
+    let job = laftly_jobs::api::create(db, at(0), false, Actor::System)
         .await
         .expect("job");
     ready(db, job, first).await;
@@ -65,7 +65,7 @@ async fn quoted(db: &mut PgConnection, first: Uuid) -> Uuid {
 
 /// Walks `job` to Quotes ready with three confirmed quotes; quote 1 is `first`'s.
 async fn ready(db: &mut PgConnection, job: Uuid, first: Uuid) {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -143,13 +143,13 @@ async fn final_pick(pool: &PgPool, job: Uuid, body: &str) -> (StatusCode, String
 
 /// Posts `body` with the pre-session cookie's CSRF token to `path` of `app`, as a browser would.
 async fn post(app: Router, path: &str, body: &str) -> (StatusCode, String) {
-    let csrf: String = Sha256::digest(format!("askhava.csrf.pre\0{COOKIE}").as_bytes())
+    let csrf: String = Sha256::digest(format!("laftly.csrf.pre\0{COOKIE}").as_bytes())
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
     let request = Request::post(path)
-        .header(header::HOST, "askhava.test")
-        .header(header::ORIGIN, "https://askhava.test")
+        .header(header::HOST, "laftly.test")
+        .header(header::ORIGIN, "https://laftly.test")
         .header("sec-fetch-site", "same-origin")
         .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={COOKIE}"))
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -191,7 +191,7 @@ impl FakeVerify {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x46), &key(0x56), &url).expect("vault")
 }
 
@@ -257,7 +257,7 @@ async fn count(db: &mut PgConnection, sql: String) -> i64 {
 /// TD-PICK-34, TD-PICK-19 (PICK-049, A11Y-011, A11Y-012, D-3032): pressing Pick with the share box
 /// unticked shows the review again, the box unticked with its linked error and her backup kept,
 /// and stores nothing; ticked, the press goes on as before.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_34_an_unticked_share_box_picks_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = quoted(&mut db, Uuid::from_u128(0x2141)).await;
@@ -305,7 +305,7 @@ async fn stored(db: &mut PgConnection) -> Vec<i64> {
 
 /// TD-PICK-34 with the Verify keys (PICK-049, D-3032): an unticked final Pick shows the review
 /// again with its error, sends no code and stores nothing; ticked, the code is sent as before.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_34_with_keys_an_unticked_share_box_sends_no_code(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = her_job(&mut db).await;
@@ -326,7 +326,7 @@ async fn td_pick_34_with_keys_an_unticked_share_box_sends_no_code(pool: PgPool) 
 
 /// TD-PICK-34 (PICK-049, D-3032): a browser that never ticked the box and posts the code step
 /// directly gets a code and passes it as today, but no pick is stored for the quote.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_34_a_code_without_a_tick_stores_no_pick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = her_job(&mut db).await;
@@ -352,7 +352,7 @@ async fn td_pick_34_a_code_without_a_tick_stores_no_pick(pool: PgPool) {
 
 /// TD-PICK-34 (PICK-049, D-3032): a ticked final Pick is logged for that browser and quote only,
 /// and the code step's bind logs it with the pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_34_a_pick_logs_the_share_tick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (first, second) = (Uuid::from_u128(0x2141), Uuid::from_u128(0x2142));
@@ -400,7 +400,7 @@ async fn td_pick_34_a_pick_logs_the_share_tick(pool: PgPool) {
 /// D-7582's follow-up (PICK-049, PICK-008): her tick stays with the business she ticked it for when
 /// a quote received earlier is confirmed later and takes that business's page place, and it never
 /// counts for the newcomer; a quote never shown has no tick to store.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn d7582_the_share_tick_stays_with_its_business(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (first, late) = (Uuid::from_u128(0x2141), Uuid::from_u128(0x2144));
@@ -494,7 +494,7 @@ fn td_pick_34_no_box_on_any_page_starts_ticked() {
 
 /// TD-PICK-43 (PICK-050, D-3024): the pick notice's values carry the pick's on-domain "Can't take
 /// it" page, from the pick ID alone, beside the job and window.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_43_the_pick_notice_carries_cant_take(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (business, _) = signed_in(&mut db).await;
@@ -529,7 +529,7 @@ async fn td_pick_43_the_pick_notice_carries_cant_take(pool: PgPool) {
 /// TD-PICK-34, TD-PICK-43 (PICK-050, PICK-047, D-446): "Can't take it" says what it does before
 /// its one button; pressing it ends the pick at once with no fee, records it, and the backup gets
 /// the pick; a second press, or a press by a business not picked, changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_43_cant_take_ends_the_pick_and_the_backup_gets_it(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (business, principal) = signed_in(&mut db).await;
@@ -593,7 +593,7 @@ async fn td_pick_43_cant_take_ends_the_pick_and_the_backup_gets_it(pool: PgPool)
 
 /// TD-PICK-43 (PICK-050, PICK-046): with no backup the pick ends at once and the job goes back to
 /// Quotes ready; the caller's PICK-046 text is due.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_43_cant_take_with_no_backup_reopens_the_job(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (business, principal) = signed_in(&mut db).await;

@@ -14,7 +14,7 @@ const CATEGORIES: &str = include_str!("../../../../docs/catalog/categories.yaml"
 
 /// The job `job_type` of catalog category `code`, as `quotes` would build it.
 fn job(code: &str, job_type: &str) -> Job {
-    let catalog = askhava_catalog::api::parse(CATEGORIES).expect("catalog parses");
+    let catalog = laftly_catalog::api::parse(CATEGORIES).expect("catalog parses");
     let def = catalog
         .categories
         .iter()
@@ -258,7 +258,7 @@ fn pest_attestation_needs_the_box_and_a_number() {
 /// keeps the normal fee.
 #[test]
 fn sale_related_inspections_are_fee_free_and_go_to_inspectors() {
-    let catalog = askhava_catalog::api::parse(CATEGORIES).expect("catalog parses");
+    let catalog = laftly_catalog::api::parse(CATEGORIES).expect("catalog parses");
     let def = catalog
         .categories
         .iter()

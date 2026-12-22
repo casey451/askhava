@@ -1,8 +1,8 @@
-# `askhava-core` file map
+# `laftly-core` file map
 
 Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
-- `src/api.rs`: The public face of `askhava-core`: everything other crates may call.
+- `src/api.rs`: The public face of `laftly-core`: everything other crates may call.
 - `src/brand.rs`: The brand as data.
 - `src/clock.rs`: The injectable clock, Arizona time and the business clock.
 - `src/db.rs`: The database: the pool, the embedded migrations and the guarded-update outcome.
@@ -14,7 +14,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/money.rs`: Parse typed dollar amounts for quote prices and job limits.
 - `src/queue_health.rs`: The worker's health as the task queue shows it, for `/healthz`.
 - `src/rate_limit.rs`: Rate-limit counters and the client IP they are keyed on.
-- `src/settings.rs`: Validated settings, parsed once at startup from `ASKHAVA_*` pairs.
+- `src/settings.rs`: Validated settings, parsed once at startup from `LAFTLY_*` pairs.
 - `src/task_queries.rs`: Checks unfinished tasks by key prefix and verifies an exact key for a task ID.
 - `src/tasks.rs`: The database task queue: every timer and event a worker runs.
 - `src/test_control.rs`: The test-control router: clock advance and delivered-message reads, for e2e runs only.

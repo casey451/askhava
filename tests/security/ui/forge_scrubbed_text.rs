@@ -3,7 +3,7 @@
 //! `ScrubbedText` derives no `Default` and implements no `From`, and its only constructor is
 //! `privacy::api::scrub`. A literal is the one remaining way in, and the compiler refuses it.
 
-use askhava_privacy::api::ScrubbedText;
+use laftly_privacy::api::ScrubbedText;
 
 fn main() {
     let _literal = ScrubbedText {

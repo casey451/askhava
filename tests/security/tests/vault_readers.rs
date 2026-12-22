@@ -199,7 +199,7 @@ fn only_the_listed_readers_name_the_plaintext_reads() {
 /// give none.
 #[test]
 fn the_reader_scan_catches_each_planted_violation() {
-    let call = "fn f() { askhava_privacy::api::read_contact(db, v, a, id, &[]); }";
+    let call = "fn f() { laftly_privacy::api::read_contact(db, v, a, id, &[]); }";
     let cases: [(&str, &str, &str, usize); 9] = [
         ("messaging", "app/messaging/src/service.rs", call, 0),
         ("calls", "app/calls/src/service.rs", call, 0),
@@ -324,7 +324,7 @@ fn the_reader_scan_reads_literals_comments_and_business_sessions() {
 /// T880, TD-PRIV-01 and TD-SEC-25: only picks may name the conversation-address code reader.
 #[test]
 fn conversation_pick_reader_is_restricted_to_picks() {
-    let call = "use askhava_privacy::api::read_conversation_for_pick_code;";
+    let call = "use laftly_privacy::api::read_conversation_for_pick_code;";
     for (krate, rel, want) in [
         ("picks", "app/picks/src/code.rs", 0),
         ("portals", "app/portals/src/owner.rs", 1),
@@ -339,7 +339,7 @@ fn conversation_pick_reader_is_restricted_to_picks() {
 /// T880, TD-PRIV-01 and TD-SEC-25: only homeowner portals may name the own-address reader.
 #[test]
 fn own_conversation_reader_is_restricted_to_homeowner_portals() {
-    let call = "use askhava_privacy::api::read_own_conversation_email;";
+    let call = "use laftly_privacy::api::read_own_conversation_email;";
     for (krate, rel, want) in [
         ("portals", "app/portals/src/owner.rs", 0),
         ("portals", "app/portals/src/business_routes.rs", 1),

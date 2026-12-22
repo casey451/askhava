@@ -1,32 +1,6 @@
 //! T746 — CARD-023, PICK-022; TD-CARD-16, TD-SEC-44; D-4748, D-6117, D-5979.
 //! Assembled server router, real intake writer and card/pick APIs; fake data only.
 //! No card contains the answer wording: only the job's own bank rows can supply it.
-use askhava_adapters::api::{AdapterMode, MaskedPool, StripePayments, TwilioConfig};
-use askhava_businesses::api::Roles;
-use askhava_businesses::api::{AccountStatus, Acting, add_owner, create};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{ClientIpPolicy, MIGRATOR, ManualClock, Settings, SystemClock};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
-    Answer, JobStart, Opened, Recorded, TextIn, begin_job, receive_text, record_answer,
-};
-use askhava_jobs::api::{JobStatus, job_number, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor as AuditActor;
-use askhava_payments::api::{StripeAccount, StripeWebhook};
-use askhava_picks::api::{HoldAsk, PagePick, page_pick};
-use askhava_portals::api::{
-    ActionKind, ActionTarget, CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn,
-    SignInAddress, SignInMail, ensure_pre_session, mint_action_link, signin_post, signin_request,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardFacts, CardJob, CardParts, DEFAULT_MIN_WORDS, Format, KeptCard, OfferTown,
-    Place, Price, QuoteForm, build_card, card_digest, keep_card, mark_card_sent, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::release_sink::PickReleaser;
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -35,6 +9,32 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterMode, MaskedPool, StripePayments, TwilioConfig};
+use laftly_businesses::api::Roles;
+use laftly_businesses::api::{AccountStatus, Acting, add_owner, create};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{ClientIpPolicy, MIGRATOR, ManualClock, Settings, SystemClock};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
+    Answer, JobStart, Opened, Recorded, TextIn, begin_job, receive_text, record_answer,
+};
+use laftly_jobs::api::{JobStatus, job_number, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor as AuditActor;
+use laftly_payments::api::{StripeAccount, StripeWebhook};
+use laftly_picks::api::{HoldAsk, PagePick, page_pick};
+use laftly_portals::api::{
+    ActionKind, ActionTarget, CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn,
+    SignInAddress, SignInMail, ensure_pre_session, mint_action_link, signin_post, signin_request,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardFacts, CardJob, CardParts, DEFAULT_MIN_WORDS, Format, KeptCard, OfferTown,
+    Place, Price, QuoteForm, build_card, card_digest, keep_card, mark_card_sent, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::release_sink::PickReleaser;
+use laftly_server::{RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -42,7 +42,7 @@ use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 use tower::ServiceExt;
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-t746";
 const HER: [&str; 7] = [
     "Zelda Fakename",
@@ -147,7 +147,7 @@ async fn sign_in(pool: &PgPool, to: SignInAddress, next: Option<i64>) -> CookieJ
         SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
             .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
-    let csrf = askhava_portals::api::csrf_token(&jar).expect("csrf");
+    let csrf = laftly_portals::api::csrf_token(&jar).expect("csrf");
     let form = format!("csrf={csrf}&email=person%40example.invalid");
     answer(&app, request(&Method::POST, SIGNIN_ROUTE, &jar, form)).await;
     let token = mail
@@ -183,7 +183,7 @@ async fn owner(pool: &PgPool) -> (Acting, CookieJar) {
 
 /// Submit a quote in the real category's catalog format, never a fabricated fee basis.
 async fn quote(db: &mut PgConnection, (job, business): (Uuid, Uuid)) {
-    let rules = askhava_quotes::api::quote_rules(db, job, business, false)
+    let rules = laftly_quotes::api::quote_rules(db, job, business, false)
         .await
         .expect("quote rules")
         .expect("carded business");
@@ -217,26 +217,26 @@ fn now() -> Timestamp {
 /// Fake vault keys.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x61), &key(0x62), &url).expect("vault")
 }
 
 /// Fake masked line pool.
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))

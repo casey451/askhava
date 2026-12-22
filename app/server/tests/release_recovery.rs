@@ -16,37 +16,6 @@ use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
-use askhava_adapters::api::{
-    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
-    PaymentsAdapter, TwilioConfig,
-};
-use askhava_businesses::api::{AccountStatus, add_owner};
-use askhava_calls::api::{CloseReason, Connected, assign_number, close_line, job_had_line};
-use askhava_core::api::{
-    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
-};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, job_number, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
-    BusinessId, ChargeOutcome, EntryKind, IntentStripe, LedgerEntry, NewEntry, PickNow, Press,
-    Releasable, STRIPE_WEBHOOK_PATH, StripeAccount, StripeWebhook, business_statement,
-    confirm_and_pay, ensure_customer, ledger_append, money_view, no_fee_release, pick_fee,
-    receipt_for, stripe_webhook_routes,
-};
-use askhava_picks::api::{
-    BUSINESS_NOTICE_KIND, LINE_RETRY_KIND, PagePick, Released, ViewAnswer, page_pick,
-    released_view, retry_line, settle,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, Submitted,
-    parse_quote, send_cards, submit_quote,
-};
-use askhava_server::release_sink::PickReleaser;
-use askhava_server::session_minter;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
@@ -54,6 +23,37 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
+    PaymentsAdapter, TwilioConfig,
+};
+use laftly_businesses::api::{AccountStatus, add_owner};
+use laftly_calls::api::{CloseReason, Connected, assign_number, close_line, job_had_line};
+use laftly_core::api::{
+    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
+};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::{JobStatus, job_number, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
+    BusinessId, ChargeOutcome, EntryKind, IntentStripe, LedgerEntry, NewEntry, PickNow, Press,
+    Releasable, STRIPE_WEBHOOK_PATH, StripeAccount, StripeWebhook, business_statement,
+    confirm_and_pay, ensure_customer, ledger_append, money_view, no_fee_release, pick_fee,
+    receipt_for, stripe_webhook_routes,
+};
+use laftly_picks::api::{
+    BUSINESS_NOTICE_KIND, LINE_RETRY_KIND, PagePick, Released, ViewAnswer, page_pick,
+    released_view, retry_line, settle,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, Submitted,
+    parse_quote, send_cards, submit_quote,
+};
+use laftly_server::release_sink::PickReleaser;
+use laftly_server::session_minter;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::Sha256;
 use sqlx::PgPool;
@@ -74,7 +74,7 @@ fn now() -> Timestamp {
 
 fn vault_with(seal: u8) -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(seal), &key(0x69), &url).expect("vault")
 }
 
@@ -90,19 +90,19 @@ fn broken_vault() -> Vault {
 /// A masked pool of one fake number.
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -185,7 +185,7 @@ async fn her_request(pool: &PgPool, trades: &[(&str, bool)]) -> Vec<Uuid> {
 /// A business through `businesses` (pending; matching reads the in-memory record below).
 async fn new_business(pool: &PgPool) -> Uuid {
     let mut db = pool.acquire().await.expect("db");
-    askhava_businesses::api::create(&mut db, false, now())
+    laftly_businesses::api::create(&mut db, false, now())
         .await
         .expect("business")
 }
@@ -252,7 +252,7 @@ fn quote() -> Quote {
 /// Her `job`, opened, carded to `quoters` and quoted by each in turn, so it is in Quotes ready.
 async fn quoted_job(pool: &PgPool, job: Uuid, quoters: &[Uuid]) {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -772,7 +772,7 @@ async fn td_pick_49_a_failed_vault_read_recovers_and_shows_once(pool: PgPool) {
 async fn replay_without_contact(pool: &PgPool) -> Uuid {
     let business = new_business(pool).await;
     let mut db = pool.acquire().await.expect("db");
-    let job = askhava_jobs::api::create(&mut db, now(), false, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, now(), false, Actor::System)
         .await
         .expect("job");
     drop(db);
@@ -789,7 +789,7 @@ async fn replay_without_contact(pool: &PgPool) -> Uuid {
     }
     let mut db = pool.acquire().await.expect("db");
     assert!(
-        !askhava_picks::api::is_released(&mut db, pick)
+        !laftly_picks::api::is_released(&mut db, pick)
             .await
             .expect("release")
     );
@@ -806,13 +806,13 @@ async fn missing_contact_replays_raise_one_open_high_alert_per_pick(pool: PgPool
     ];
     let all = tasks(&pool).await;
     let mut db = pool.acquire().await.expect("db");
-    let alerts = askhava_ops::api::waiting_alerts(&mut db)
+    let alerts = laftly_ops::api::waiting_alerts(&mut db)
         .await
         .expect("alerts");
     let missing: Vec<_> = alerts
         .iter()
         .map(|a| &a.subject)
-        .filter(|s| s.kind == askhava_server::release_sink::NO_CONTACT_ALERT)
+        .filter(|s| s.kind == laftly_server::release_sink::NO_CONTACT_ALERT)
         .collect();
     for pick in picks {
         assert_eq!(count(&all, BUSINESS_NOTICE_KIND, pick), 0);

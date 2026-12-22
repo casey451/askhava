@@ -10,7 +10,7 @@
 //! business's city license number) are stored in `businesses.business_name` (T165, D-2943,
 //! D-2954; PRIV-001 covers homeowner details only), read with `api::business_names`.
 
-use askhava_licensing::api::{CityRecord, HolderInputs, HolderParts, holder_for};
+use laftly_licensing::api::{CityRecord, HolderInputs, HolderParts, holder_for};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

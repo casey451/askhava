@@ -6,23 +6,23 @@
 //! hold on, and finds her as owner of, an ALSO-reply job after the close. Fake data only: every ID,
 //! contact and amount is made up, and no words are stored.
 
-use askhava_core::api::Claimed;
-use askhava_intake::api::{
-    JobAnswer, JobStart, Opened, begin_job, close_from_page, job_answers, job_homeowner,
-    jobs_of_contact, purge_answers, run_purge_at,
-};
-use askhava_payments::api::{
-    BusinessId, EntryKind, FeeJob, FeeMode, FeeQuote, JoinDates, LedgerEntry, NewEntry, PeriodJob,
-    PickedFee, RecurringCap, Service, VisitTier, Waiver, WinCheck, fee_at_pick, ledger_append,
-    waive_at_confirm,
-};
-use askhava_privacy::api::{
-    HoldSource, NewContact, PURGE_KIND, Vault, place_hold, release_hold, store_contact,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::Claimed;
+use laftly_intake::api::{
+    JobAnswer, JobStart, Opened, begin_job, close_from_page, job_answers, job_homeowner,
+    jobs_of_contact, purge_answers, run_purge_at,
+};
+use laftly_payments::api::{
+    BusinessId, EntryKind, FeeJob, FeeMode, FeeQuote, JoinDates, LedgerEntry, NewEntry, PeriodJob,
+    PickedFee, RecurringCap, Service, VisitTier, Waiver, WinCheck, fee_at_pick, ledger_append,
+    waive_at_confirm,
+};
+use laftly_privacy::api::{
+    HoldSource, NewContact, PURGE_KIND, Vault, place_hold, release_hold, store_contact,
+};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -141,7 +141,7 @@ async fn two_job_request(db: &mut PgConnection, contact: Uuid) -> (Uuid, Uuid, U
 
 /// CARD-023, PRIV-001, D-5553: the first job and the ALSO-reply job each read their own latest
 /// answers in question-bank order before and after the request closes; no contact answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn each_job_reads_its_own_answers_before_and_after_the_close(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, first, second) = two_job_request(&mut db, HER).await;
@@ -175,7 +175,7 @@ async fn each_job_reads_its_own_answers_before_and_after_the_close(pool: PgPool)
 
 /// PRIV-011, FEE-013 (D-3719's limit closed): after the close drops the job links,
 /// `jobs_of_contact` still names both jobs, and only hers.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn jobs_of_contact_keeps_the_also_reply_job_after_the_close(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, first, second) = two_job_request(&mut db, HER).await;
@@ -227,7 +227,7 @@ async fn charged(db: &mut PgConnection, on: Uuid) {
 /// request that is now closed; a later pick of the same business on her new request is found by
 /// the Confirm route's same-customer check (`job_homeowner`, then `jobs_of_contact`, as
 /// `portals`' `her_jobs` feeds `same_customer_jobs`), waived as Repeat, and uses no free first win.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_repeat_on_an_also_reply_job_of_a_closed_request_is_waived(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, first, also) = two_job_request(&mut db, HER).await;
@@ -273,7 +273,7 @@ async fn a_repeat_on_an_also_reply_job_of_a_closed_request_is_waived(pool: PgPoo
 /// PRIV-008, D-5553: two jobs of one request that both answered `details` each read their own;
 /// purging the second job leaves the first job's rows; after both are purged, in either order,
 /// the request has no answer row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_later_jobs_purge_keeps_the_first_jobs_answers(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, first, second) = two_job_request(&mut db, HER).await;
@@ -302,7 +302,7 @@ async fn a_later_jobs_purge_keeps_the_first_jobs_answers(pool: PgPool) {
 
 fn vault() -> Vault {
     let key = |byte: u8| SecretString::from(format!("1:{}", STANDARD.encode([byte; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid:5432/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid:5432/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x41), &url).expect("vault keys")
 }
 
@@ -340,7 +340,7 @@ fn contact_stage(job: Uuid) -> Claimed {
 /// contact when either job's contact stage runs 181 days after the close (the hold check reads her
 /// `intake.request_job` jobs); once the hold is released, the ALSO-reply job's own contact stage
 /// finds her as its owner and clears the contact.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_hold_on_an_also_reply_job_keeps_her_contact_past_180_days(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = vault_contact(&mut db).await;
@@ -384,7 +384,7 @@ async fn backfilled_first(db: &mut PgConnection, contact: u128) -> (Uuid, Uuid) 
 
 /// INT-032, L-1338: replay the correction as the migration owner. Only
 /// the verifiable first-job fallback changes, with all links retained.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn dated_first_job_backfill_keeps_links_and_uncertain_times(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, first) = backfilled_first(&mut db, 0x0013_3801).await;

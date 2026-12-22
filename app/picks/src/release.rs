@@ -49,20 +49,20 @@
 //! is `MovedOn`, before any vault read on a regular job; on an emergency job the refused claim
 //! follows the read but shows and releases nothing.
 
-use askhava_adapters::api::MaskedPool;
-use askhava_businesses::api::{NoticePurpose, notice_addresses};
-use askhava_calls::api::{Connected, WhosCalling, queue_whos_calling};
-use askhava_core::api::{NewTask, enqueue};
-use askhava_jobs::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::MaskedPool;
+use laftly_businesses::api::{NoticePurpose, notice_addresses};
+use laftly_calls::api::{Connected, WhosCalling, queue_whos_calling};
+use laftly_core::api::{NewTask, enqueue};
+use laftly_jobs::api::{
     current, job_number, lock_for_quote_change, restart_timer, schedule_check_ins,
 };
-use askhava_ops::api::{NewAlert, Severity, raise_alert, raise_alert_once};
-use askhava_payments::api::{PickRefundState, charge_disputed, refund_state};
-use askhava_privacy::api::{
+use laftly_ops::api::{NewAlert, Severity, raise_alert, raise_alert_once};
+use laftly_payments::api::{PickRefundState, charge_disputed, refund_state};
+use laftly_privacy::api::{
     ContactDetails, Field, ReleaseBasis, ReleaseProof, Vault, read_for_release,
 };
-use askhava_quotes::api::earliest_visit;
-use jiff::Timestamp;
+use laftly_quotes::api::earliest_visit;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -700,9 +700,9 @@ mod tests {
     //! itself, refuses a pick whose fraud warning committed its `picks.fraud_hold` row, writing
     //! no release row, and claims the same pick without one. Fake IDs only.
 
-    use askhava_jobs::api::create;
-    use askhava_ops::api::Actor;
     use jiff::Timestamp;
+    use laftly_jobs::api::create;
+    use laftly_ops::api::Actor;
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};
 
@@ -711,7 +711,7 @@ mod tests {
     /// A paid pick of a new business on a new job, with a fraud hold when `held`.
     async fn paid_pick(db: &mut PgConnection, held: bool) -> (Uuid, ReleaseTarget) {
         let now = Timestamp::now();
-        let business = askhava_businesses::api::create(db, false, now)
+        let business = laftly_businesses::api::create(db, false, now)
             .await
             .expect("business");
         let job = create(db, now, false, Actor::System).await.expect("job");
@@ -757,7 +757,7 @@ mod tests {
 
     /// TD-PICK-59 (b) on the claim path: a held pick is `MovedOn` with no release row; the same
     /// pick without a hold is `Claimed` with one.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_pick_59_record_refuses_a_held_pick_and_claims_an_unheld_one(pool: PgPool) {
         let mut db = pool.acquire().await.expect("conn");
         let contact = Uuid::from_u128(0xc355_0002);

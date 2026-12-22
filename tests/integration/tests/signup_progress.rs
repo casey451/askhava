@@ -5,10 +5,10 @@
 //! refuses a business with no sign-up row and changes no row. State is seeded in SQL; every ID is
 //! fake.
 
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::{
     BusinessesError, SignupProgress, Step, add_owner, create, signup_progress,
 };
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -64,7 +64,7 @@ async fn read(db: &mut PgConnection, business: Uuid) -> SignupProgress {
     signup_progress(db, business).await.expect("progress")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_fresh_signup_has_no_step_and_nothing_done(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let business = signed_up(&mut db).await;
@@ -75,7 +75,7 @@ async fn a_fresh_signup_has_no_step_and_nothing_done(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn each_stored_step_reads_as_its_step(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let business = signed_up(&mut db).await;
@@ -87,7 +87,7 @@ async fn each_stored_step_reads_as_its_step(pool: PgPool) {
     assert!(read(&mut db, business).await.code_done());
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn only_a_verified_signup_mailbox_check_counts(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let open = signed_up(&mut db).await;
@@ -106,7 +106,7 @@ async fn only_a_verified_signup_mailbox_check_counts(pool: PgPool) {
     assert!(!read(&mut db, member_only).await.email_verified());
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_business_with_no_signup_is_unknown(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let business = create(&mut db, false, now()).await.expect("business");
@@ -130,7 +130,7 @@ async fn rows(db: &mut PgConnection, business: Uuid) -> String {
     .expect("rows")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn two_reads_change_no_row(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let business = signed_up(&mut db).await;

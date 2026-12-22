@@ -11,18 +11,18 @@
 //! automatic reply, and that a recruiting email opens with the advertisement line and its stop is
 //! honored at once. All IDs and addresses are fake.
 
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::{
     AUTO_REPLY_TEMPLATE, Acting, CONSENT_VERSION, Checks, ConsentChannel, ConsentError, Event,
     PHONE_STOPPED_KIND, Roles, WELCOME_KIND, add_member, add_owner, advertisement_line, apply,
     auto_reply_due, business, consent_box, create, may_get_cards, may_recruit, may_text,
     no_calls_line, phone_stopped, record_consent, recruiting_email, remove_member, request_welcome,
     stop_recruiting, stopped_email_line, welcome_lines, welcome_sent,
 };
-use askhava_core::api::brand;
-use askhava_messaging::api::{Language, MailboxKind, count_segments, render, template_ids};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{DoneFacts, done_lines};
-use jiff::Timestamp;
+use laftly_core::api::brand;
+use laftly_messaging::api::{Language, MailboxKind, count_segments, render, template_ids};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{DoneFacts, done_lines};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -98,7 +98,7 @@ fn td_con_08_box_starts_unticked_and_names_each_channel() {
 
 /// TD-CON-08, TD-BIZ-17 (CON-019): an unticked box stores nothing; a ticked one stores each channel
 /// with the wording version and time, with an audit row; no call row can exist.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_08_consent_is_stored_with_version_and_time(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, owner) = business_with_owner(&mut db).await;
@@ -151,7 +151,7 @@ async fn td_con_08_consent_is_stored_with_version_and_time(pool: PgPool) {
 /// TD-CON-08, TD-BIZ-35 (CON-019, BIZ-048, D-191): no text goes to a phone without a text box
 /// ticked for that phone; the owner's boxes never cover another phone, a text box needs a linked
 /// phone of the same business, and a removed member's box no longer counts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_08_each_member_phone_needs_its_own_text_box(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, owner) = business_with_owner(&mut db).await;
@@ -200,7 +200,7 @@ async fn td_con_08_each_member_phone_needs_its_own_text_box(pool: PgPool) {
 
 /// TD-CON-08 (CON-020, D-312): the welcome is requested once, only for an active business, and no
 /// card may go before it is sent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_08_welcome_goes_once_before_the_first_card(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, _) = business_with_owner(&mut db).await;
@@ -250,7 +250,7 @@ fn td_con_08_welcome_email_says_what_con_020_requires() {
 
 /// TD-CON-08 (BIZ-017, D-311, D-344): a STOP from a business phone leaves the account active and
 /// queues one owner email per opt-out text, with the BIZ-017 wording.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_08_business_stop_stops_texts_only(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, _) = business_with_owner(&mut db).await;
@@ -334,7 +334,7 @@ fn td_txt_13_auto_reply_has_both_languages() {
 /// TD-BIZ-35 (BIZ-048, SEC-028, D-374, D-492): a recruiting email opens with the advertisement line,
 /// has an honest subject, the postal mailbox and a stop link honored at once; no text template
 /// recruits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_35_recruiting_is_email_only_and_stops_at_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let postal = (
@@ -350,14 +350,14 @@ async fn td_biz_35_recruiting_is_email_only_and_stops_at_once(pool: PgPool) {
     );
     assert!(mail.lines.iter().any(|l| l.contains(stop)));
     assert!(mail.lines.iter().any(|l| l.contains("PO Box 0000")));
-    for bad in ["", "Re: your quote", "Ask Hava: New job card", "Fwd: hi"] {
+    for bad in ["", "Re: your quote", "Laftly: New job card", "Fwd: hi"] {
         let r = recruiting_email(bad, &[], postal, stop);
         assert_eq!(r, Err(ConsentError::Subject), "{bad}");
     }
     let home = ("12 Example St", MailboxKind::PoBox);
-    let r = recruiting_email("Join Ask Hava", &[], home, stop);
+    let r = recruiting_email("Join Laftly", &[], home, stop);
     assert_eq!(r, Err(ConsentError::Footer));
-    let r = recruiting_email("Join Ask Hava", &[], postal, "https://example.com/stop");
+    let r = recruiting_email("Join Laftly", &[], postal, "https://example.com/stop");
     assert_eq!(r, Err(ConsentError::Footer));
     let key = "ab".repeat(32);
     assert!(may_recruit(&mut db, &key).await.expect("before"));
@@ -403,7 +403,7 @@ const SIGN_UP_PINS: [&str; 7] = [
 /// as literals, in English and Spanish; WORD-002's business statement keeps its exact words.
 #[test]
 fn td_word_36_consent_welcome_and_sign_up_lines_are_unchanged_under_the_embedded_brand() {
-    use askhava_businesses::api::{business_statement, waitlist_line};
+    use laftly_businesses::api::{business_statement, waitlist_line};
     let welcome = welcome_lines();
     let got = [
         consent_box(&[Email, Text]).wording,
@@ -476,7 +476,7 @@ const COMPLAINT_PINS: [(&str, bool); 6] = [
 /// English and Spanish, the About us reasons and the returned-address banner, byte for byte.
 #[test]
 fn td_word_36_complaint_about_us_and_banner_lines_are_unchanged_under_the_embedded_brand() {
-    use askhava_businesses::api::{AboutUsRefusal, ReplyFacts, phone_linked_line, returned_line};
+    use laftly_businesses::api::{AboutUsRefusal, ReplyFacts, phone_linked_line, returned_line};
     let facts = ReplyFacts {
         business: "Desert Pipe Co",
         number: "(928) 555-0142",
@@ -512,7 +512,7 @@ fn td_word_36_complaint_about_us_and_banner_lines_are_unchanged_under_the_embedd
 /// byte for byte (the card words and quote texts keep their own pins).
 #[test]
 fn td_word_36_quote_bounce_and_job_page_link_are_unchanged_under_the_embedded_brand() {
-    use askhava_quotes::api::{Bounce, job_page_prefix};
+    use laftly_quotes::api::{Bounce, job_page_prefix};
     assert_eq!(
         Bounce::Contact.message(),
         branded(

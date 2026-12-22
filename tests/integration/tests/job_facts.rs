@@ -10,17 +10,17 @@
 
 use std::time::Duration;
 
-use askhava_integration::{is_permission_denied, set_app_role};
-use askhava_jobs::api::{FactsError, Recorded, create, job_facts, record_job_facts};
-use askhava_ops::api::Actor;
 use jiff::Timestamp;
+use laftly_integration::{is_permission_denied, set_app_role};
+use laftly_jobs::api::{FactsError, Recorded, create, job_facts, record_job_facts};
+use laftly_ops::api::Actor;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
 /// A pooled connection already running as the app role.
 async fn app_conn(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -46,7 +46,7 @@ async fn rows(conn: &mut PgConnection, job: Uuid) -> i64 {
 }
 
 /// TD-JOB-17: first row, same set again, a narrowing row read back (INT-018).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_17_first_row_then_idempotent_then_narrowed(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let job = new_job(&mut conn, false).await;
@@ -67,7 +67,7 @@ async fn td_job_17_first_row_then_idempotent_then_narrowed(pool: PgPool) {
 
 /// TD-JOB-17: another category, a code not in the latest row, an empty set or blank codes are
 /// refused and write nothing; an unknown job is not found (INT-018).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_17_anything_but_a_narrowing_is_refused(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let job = new_job(&mut conn, false).await;
@@ -99,7 +99,7 @@ async fn td_job_17_anything_but_a_narrowing_is_refused(pool: PgPool) {
 }
 
 /// TD-JOB-17: a job with no rows reads none, and the app role cannot change or delete a row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_17_no_rows_reads_none_and_rows_never_change(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let job = new_job(&mut conn, false).await;
@@ -120,7 +120,7 @@ async fn td_job_17_no_rows_reads_none_and_rows_never_change(pool: PgPool) {
 
 /// TD-JOB-17: a second narrowing waits on the first's row lock, then narrows its result, so both
 /// rows are written in turn with no sequence clash (INT-018, D-2330).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_17_two_narrowings_at_once_apply_in_turn(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let job = new_job(&mut conn, false).await;
@@ -152,7 +152,7 @@ async fn td_job_17_two_narrowings_at_once_apply_in_turn(pool: PgPool) {
 
 /// TD-JOB-17: emergency path: every type of the category at release, narrowed after the trade
 /// question, reads back as the settled type (INT-018, INT-029).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_17_emergency_row_narrowed_after_the_trade_question(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let job = new_job(&mut conn, true).await;

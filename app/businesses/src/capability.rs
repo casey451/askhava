@@ -26,16 +26,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use askhava_catalog::api::{Catalog, enabled_categories};
-use askhava_core::api::{NewTask, brand, enqueue};
-use askhava_licensing::api::{
-    CityListStanding, ClassMap, Eligibility, HolderParts, Job, JobRequest, LicenseKind,
-    eligibility_for_request,
-};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit, audit_once};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
+use laftly_catalog::api::{Catalog, enabled_categories};
+use laftly_core::api::{NewTask, brand, enqueue};
+use laftly_licensing::api::{
+    CityListStanding, ClassMap, Eligibility, HolderParts, Job, JobRequest, LicenseKind,
+    eligibility_for_request,
+};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit, audit_once};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -74,7 +74,7 @@ impl LargestJob {
             "none" => Some(Self::NoLimit),
             "1500" => Some(Self::Cents(150_000)),
             "5000" => Some(Self::Cents(500_000)),
-            "typed" => askhava_core::api::parse_dollar_cents(typed)
+            "typed" => laftly_core::api::parse_dollar_cents(typed)
                 .filter(|c| (1..=LARGEST_JOB_MAX_CENTS).contains(c))
                 .map(Self::Cents),
             _ => None,

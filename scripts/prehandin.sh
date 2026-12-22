@@ -13,8 +13,8 @@
 #     rules: eslint and `scripts/npm_audit.py` (D-4223) for the npm tree; cargo-audit and cargo-deny for
 #     Rust when both are on the path (`Ci` installs them; elsewhere it says it skipped); and, when the diff
 #     touches a crate with a floor in tests/coverage_floor.json, `Ci`'s branch coverage of that crate and
-#     every workspace crate that depends on it (their tests carry its coverage: askhava-payments alone
-#     measured 61%, with askhava-integration 98.8%), judged by scripts/coverage_floor.py, `Ci`'s own
+#     every workspace crate that depends on it (their tests carry its coverage: laftly-payments alone
+#     measured 61%, with laftly-integration 98.8%), judged by scripts/coverage_floor.py, `Ci`'s own
 #     comparison, on those floors only (D-1440). It needs cargo-llvm-cov, the pinned nightly and
 #     DATABASE_URL, else it says it skipped; past PREHANDIN_COVERAGE_TIMEOUT (360 s, so the whole gate
 #     stays inside a 600 s Bash call) it says so and lets `Ci` judge. Measured 271 s warm, 324 s cold for payments, so it is not in --quick (the runner's 240 s).
@@ -23,7 +23,7 @@
 #     and scripts, page-crate and route sources, the router composition, migrations, the docs, data and
 #     Cargo files pages compile in, the suite and its server); else it prints "not needed". It needs cargo, node_modules with @playwright/test (npm ci when
 #     missing), a Chromium that launches (one `npx playwright install chromium` try), DATABASE_URL or the
-#     local PostgreSQL 16 smoke.sh uses (a fresh askhava_ally database each run), and the suite's ports free;
+#     local PostgreSQL 16 smoke.sh uses (a fresh laftly_ally database each run), and the suite's ports free;
 #     a missing one says it skipped, never red, and so does a run in which no test ran (the build, the
 #     migrations, the stand-ins or a server did not start: its errors and log are shown, `Ci` judges it); a
 #     skip ends `prehandin --ally: skipped (Ci runs Ally)`, never "green". It builds the test-control binaries and runs the suite as
@@ -191,24 +191,24 @@ pg16_path() {
 }
 
 ally_database() {
-  # DATABASE_URL as given (Ci), else a fresh askhava_ally database on the local PostgreSQL 16 that
+  # DATABASE_URL as given (Ci), else a fresh laftly_ally database on the local PostgreSQL 16 that
   # scripts/smoke.sh starts, with smoke.sh's roles and a fresh password never printed. Fails, never exits.
   [ -n "${DATABASE_URL:-}" ] && return 0
   command -v pg_lsclusters >/dev/null 2>&1 && sudo -n true 2>/dev/null || return 1
   pg_lsclusters | awk '$1 == "16" && $2 == "main" {print $4}' | grep -q online || sudo -n pg_ctlcluster 16 main start || return 1
   local pass role sql=(sudo -n -u postgres psql -q)
   pass="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
-  "${sql[@]}" -tc "SELECT 1 FROM pg_roles WHERE rolname = 'askhava_ci'" | grep -q 1 \
-    || "${sql[@]}" -c "CREATE ROLE askhava_ci LOGIN CREATEDB" >/dev/null || return 1
-  "${sql[@]}" -c "ALTER ROLE askhava_ci PASSWORD '${pass}'" >/dev/null || return 1
-  for role in askhava_app askhava_migrator; do
+  "${sql[@]}" -tc "SELECT 1 FROM pg_roles WHERE rolname = 'laftly_ci'" | grep -q 1 \
+    || "${sql[@]}" -c "CREATE ROLE laftly_ci LOGIN CREATEDB" >/dev/null || return 1
+  "${sql[@]}" -c "ALTER ROLE laftly_ci PASSWORD '${pass}'" >/dev/null || return 1
+  for role in laftly_app laftly_migrator; do
     "${sql[@]}" -tc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
       || "${sql[@]}" -c "CREATE ROLE ${role} NOLOGIN" >/dev/null || return 1
-    "${sql[@]}" -c "GRANT ${role} TO askhava_ci" >/dev/null 2>&1 || return 1
+    "${sql[@]}" -c "GRANT ${role} TO laftly_ci" >/dev/null 2>&1 || return 1
   done
-  "${sql[@]}" -c "DROP DATABASE IF EXISTS askhava_ally WITH (FORCE)" >/dev/null 2>&1 || return 1
-  sudo -n -u postgres createdb -O askhava_ci askhava_ally || return 1
-  export DATABASE_URL="postgres://askhava_ci:${pass}@localhost:5432/askhava_ally"
+  "${sql[@]}" -c "DROP DATABASE IF EXISTS laftly_ally WITH (FORCE)" >/dev/null 2>&1 || return 1
+  sudo -n -u postgres createdb -O laftly_ci laftly_ally || return 1
+  export DATABASE_URL="postgres://laftly_ci:${pass}@localhost:5432/laftly_ally"
 }
 
 chromium_launches() {

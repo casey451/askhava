@@ -2,10 +2,10 @@
 //! keys one after the other, so `ops`' recorded count for a town one edit added and the next
 //! removed ends at what the database holds. Every ID is fake.
 
-use askhava_businesses::api::{Checks, Event, add_owner, apply, create, set_towns};
-use askhava_integration::wait_for_lock_waiters;
-use askhava_ops::api::Actor;
 use jiff::Timestamp;
+use laftly_businesses::api::{Checks, Event, add_owner, apply, create, set_towns};
+use laftly_integration::wait_for_lock_waiters;
+use laftly_ops::api::Actor;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -53,7 +53,7 @@ fn save(pool: &PgPool, b: Uuid, towns: &'static [&'static str]) -> tokio::task::
 
 /// OPS-006 (Hermes L-2882): with the business row held, one save adds a town and a second save
 /// drops it again; once released both apply in turn and the added town's recorded count is 0.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_006_concurrent_town_edits_leave_a_true_count(pool: PgPool) {
     let b = active_business(&pool).await;
     let mut hold = pool.begin().await.expect("holder");

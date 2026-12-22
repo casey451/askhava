@@ -13,11 +13,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use askhava_businesses::api::PHONE_STOPPED_KIND;
-use askhava_core::api::{Environment, ManualClock};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_messaging::api::sender_add;
-use askhava_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -25,6 +20,11 @@ use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
 use jiff::Timestamp;
+use laftly_businesses::api::PHONE_STOPPED_KIND;
+use laftly_core::api::{Environment, ManualClock};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_messaging::api::sender_add;
+use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::types::Uuid;
@@ -40,11 +40,11 @@ const TOKEN: &str = "fake_twilio_auth_token";
 const HOME: &str = "+19285550143";
 const SHOP: &str = "+19285550151";
 const SHOP_STAFF: &str = "+19285550152";
-const ASK_HAVA: &str = "+19285550100";
+const LAFTLY: &str = "+19285550100";
 
 fn hooks(pool: &PgPool) -> Arc<Webhooks> {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let at: Timestamp = "2026-11-02T17:00:00Z".parse().expect("instant");
     Arc::new(Webhooks {
         pool: pool.clone(),
@@ -68,7 +68,7 @@ async fn text(h: Arc<Webhooks>, n: u32, from: &str, words: &str) -> StatusCode {
     let mut fields = [
         ("MessageSid", sid.as_str()),
         ("From", from),
-        ("To", ASK_HAVA),
+        ("To", LAFTLY),
         ("Body", words),
     ];
     let encode = |v: &str| -> String {
@@ -152,7 +152,7 @@ async fn reached_intake(pool: &PgPool, n: u32) -> i64 {
 
 /// TD-TXT-32 (TXT-012, PRIV-001): two first texts racing for one new phone make one vault
 /// contact, no orphan, and both reach intake once; each MessageSid again changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_32_two_first_texts_both_reach_intake(pool: PgPool) {
     let h = hooks(&pool);
     race(
@@ -190,7 +190,7 @@ async fn td_txt_32_two_first_texts_both_reach_intake(pool: PgPool) {
 
 /// TD-TXT-32 (CON-008): the second of a racing pair being a sole-word STOP still opts the
 /// number out, with one contact and both inbox rows.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_32_a_racing_stop_still_opts_out(pool: PgPool) {
     let h = hooks(&pool);
     race(&pool, &h, "my kitchen sink is leaking", "STOP").await;
@@ -203,7 +203,7 @@ async fn td_txt_32_a_racing_stop_still_opts_out(pool: PgPool) {
 
 /// TD-TXT-32 (TXT-012, D-1751): `PhoneTaken` with no contact found again answers 500 and keeps
 /// no inbox row or contact, so the resend of that MessageSid is handled.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_32_a_lost_winner_rolls_back_and_the_resend_is_handled(pool: PgPool) {
     let h = hooks(&pool);
     let taken = "CREATE FUNCTION public.t256_taken() RETURNS trigger LANGUAGE plpgsql AS \
@@ -238,7 +238,7 @@ async fn link(pool: &PgPool, h: &Webhooks, business: Uuid, phone: &str) {
 
 /// TD-BIZ-39 (BIZ-017, CON-008, D-1715): STOP from a linked business phone queues one
 /// `phone_stopped` owner email (a resend changes nothing) and makes no homeowner contact.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_39_a_business_stop_reaches_businesses_once(pool: PgPool) {
     let h = hooks(&pool);
     let business = Uuid::from_u128(0x7256);
@@ -266,7 +266,7 @@ async fn td_biz_39_a_business_stop_reaches_businesses_once(pool: PgPool) {
 
 /// TD-BIZ-39 (BIZ-032, D-1715): a business phone's text for which `auto_reply_due` holds queues
 /// one `business_auto_reply`; a command word, HELP and a resend queue none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_39_auto_reply_only_when_due(pool: PgPool) {
     let h = hooks(&pool);
     let business = Uuid::from_u128(0x7257);

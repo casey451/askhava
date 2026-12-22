@@ -9,21 +9,21 @@
 //! No Stripe call is made: a fee-free Confirm writes its $0 entry with no charge. Fake numbers,
 //! IDs and wording only.
 
-use askhava_catalog::api::{load, load_embedded, parse};
-use askhava_core::api::Guarded;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, PublishedTerms, TextIn, answer_text_pick};
-use askhava_intake::api::{begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
+use laftly_catalog::api::{load, load_embedded, parse};
+use laftly_core::api::Guarded;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, PublishedTerms, TextIn, answer_text_pick};
+use laftly_intake::api::{begin_job, receive_text};
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     AUTHORIZATION_TEXT, AUTHORIZATION_VERSION, BusinessId, Confirmed, FeeMode, FeeQuote, FeeTerms,
     JobFeeFacts, JoinDates, PickedFee, VisitTier, Waiver, WinCheck, accept_authorization,
     fee_at_pick, may_confirm, record_fee_at_confirm, waive_at_confirm,
 };
-use askhava_picks::api::{FEE_FACTS_ALERT, PagePick, PicksError, page_pick};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
+use laftly_picks::api::{FEE_FACTS_ALERT, PagePick, PicksError, page_pick};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -300,7 +300,7 @@ fn firm_fee(cents: u64, facts: JobFeeFacts) -> PickedFee {
 /// TD-FEE-62 (FEE-045, D-403, D-2331): a buyer inspection at any price is fee-free: $0 stored at
 /// the pick, a $0 `fee-free job type` ledger entry at Confirm and no free first win used; the
 /// same business's next ordinary job still takes its free first win.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_62_a_buyer_inspection_is_fee_free_and_keeps_the_free_first_win(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     catalog(&mut db).await;
@@ -353,7 +353,7 @@ async fn td_fee_62_a_buyer_inspection_is_fee_free_and_keeps_the_free_first_win(p
 
 /// TD-FEE-62 (FEE-045, FEE-005): a home condition inspection (no sale or refinance) is charged,
 /// through the text pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_62_a_home_condition_inspection_is_charged(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     catalog(&mut db).await;
@@ -369,7 +369,7 @@ async fn td_fee_62_a_home_condition_inspection_is_charged(pool: PgPool) {
 /// TD-FEE-62 (FEE-005, REC-001, D-2331): with a $1,000 monthly quote, a one-time job type in a
 /// recurring category is 4 months, uncapped ($199); a recurring job type, or candidates that are
 /// not all one-time, is capped at $75.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_62_a_one_time_job_type_in_a_recurring_category_is_priced_one_time(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     catalog(&mut db).await;
@@ -388,7 +388,7 @@ async fn td_fee_62_a_one_time_job_type_in_a_recurring_category_is_priced_one_tim
 
 /// TD-FEE-62 (FEE-045, D-2331): a job whose remaining candidates include a fee-free type is
 /// fee-free, on the page and by text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_62_a_fee_free_candidate_makes_the_pick_fee_free(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     catalog(&mut db).await;
@@ -406,7 +406,7 @@ async fn td_fee_62_a_fee_free_candidate_makes_the_pick_fee_free(pool: PgPool) {
 
 /// TD-FEE-62 (FEE-004, FEE-007): a diagnostic-visit quote pays its category's set visit tier from
 /// the catalog ($75 in the fixture), whatever its visit fee.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_62_the_set_visit_tier_comes_from_the_catalog(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     catalog(&mut db).await;
@@ -418,7 +418,7 @@ async fn td_fee_62_the_set_visit_tier_comes_from_the_catalog(pool: PgPool) {
 
 /// TD-FEE-62 (FEE-005, INT-018, D-2331): the pick reads the latest row: a job narrowed from a
 /// fee-free candidate to a home condition inspection is charged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_62_the_pick_reads_the_latest_row(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     catalog(&mut db).await;
@@ -432,7 +432,7 @@ async fn td_fee_62_the_pick_reads_the_latest_row(pool: PgPool) {
 /// TD-FEE-62 (FEE-005, FEE-045, D-2331): a non-emergency job with no row, an unknown category or
 /// job type, candidates in two categories or a set tier that is no visit tier is refused at the
 /// pick (`PicksError::Quotes`) on the page, and by text, before any pick, fee, move or alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_62_unsettled_facts_refuse_a_non_emergency_pick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     catalog(&mut db).await;
@@ -467,7 +467,7 @@ async fn td_fee_62_unsettled_facts_refuse_a_non_emergency_pick(pool: PgPool) {
 
 /// TD-FEE-62 (FEE-004, FEE-005, D-2331): an emergency job released before the trade question
 /// whose type settled later is priced on the settled type ($75 set visit tier), with no alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_62_an_emergency_type_settled_later_uses_its_fee(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     catalog(&mut db).await;
@@ -482,7 +482,7 @@ async fn td_fee_62_an_emergency_type_settled_later_uses_its_fee(pool: PgPool) {
 
 /// TD-FEE-62 (FEE-045, D-2331): an emergency job whose type never settled is priced under the
 /// tie rules on its category's candidates: a fee-free candidate makes it fee-free, with no alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_62_an_emergency_type_never_settled_uses_the_tie_rules(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     catalog(&mut db).await;
@@ -497,7 +497,7 @@ async fn td_fee_62_an_emergency_type_never_settled_uses_the_tie_rules(pool: PgPo
 /// categories (text pick) is picked on the default one-time facts (a $1,000 monthly quote is 4
 /// months, uncapped: $199) and raises exactly one High `picks.fee_facts_unsettled` alert per
 /// pick, whose only subject is the pick's ID: no homeowner detail.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_62_an_emergency_with_unsettled_facts_proceeds_with_one_alert(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     catalog(&mut db).await;

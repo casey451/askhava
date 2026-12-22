@@ -10,5 +10,5 @@ CREATE TABLE businesses.notice_channel (
 );
 
 -- The owner changes the choice in the portal; a row is never deleted by the app.
-GRANT SELECT, INSERT, UPDATE ON businesses.notice_channel TO askhava_app;
-REVOKE DELETE, TRUNCATE ON businesses.notice_channel FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.notice_channel TO laftly_app;
+REVOKE DELETE, TRUNCATE ON businesses.notice_channel FROM laftly_app;

@@ -2,7 +2,7 @@
 //! INT-046, SEC-041, PRIV-014, PRIV-025; D-432, D-433, D-491, D-492).
 //!
 //! [`prepare_upload`] and [`take_upload`] share the same checks: [`clean`] checks the format and size,
-//! strips metadata and re-encodes on Ask Hava's own server (no outside AI); a file that will not
+//! strips metadata and re-encodes on Laftly's own server (no outside AI); a file that will not
 //! decode, or whose shorter side is under the setting (default [`DEFAULT_MIN_SHORT_SIDE`]), is
 //! [`Taken::ReAsk`]; a HEIC file is [`Taken::Heic`] (the PRIV-025 reply); only then is it sealed
 //! and stored. [`take_picture_text`] first fetches the media through a [`PictureTextMedia`] whose
@@ -16,11 +16,11 @@
 use std::future::Future;
 use std::io::Cursor;
 
-use askhava_adapters::api::{
-    AdapterError, FetchError, FetchPolicy, IdempotencyKey, StorageAdapter, fetch_untrusted,
-};
 use image::{ImageFormat, ImageReader};
 use jiff::Timestamp;
+use laftly_adapters::api::{
+    AdapterError, FetchError, FetchPolicy, IdempotencyKey, StorageAdapter, fetch_untrusted,
+};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;

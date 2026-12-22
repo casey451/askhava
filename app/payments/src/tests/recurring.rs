@@ -71,7 +71,7 @@ fn job(service: Service, cap: RecurringCap) -> PeriodJob {
 }
 
 /// The row's fee from the catalog's flags (REC-001); the setup charge is never read (FEE-044).
-fn row_fee(example: &Example, catalog: &askhava_catalog::api::Catalog, cap: RecurringCap) -> Fee {
+fn row_fee(example: &Example, catalog: &laftly_catalog::api::Catalog, cap: RecurringCap) -> Fee {
     let def = catalog
         .categories
         .iter()
@@ -101,7 +101,7 @@ fn row_fee(example: &Example, catalog: &askhava_catalog::api::Catalog, cap: Recu
 /// what holds them at $75.
 #[test]
 fn td_fee_03_every_recurring_worked_example_matches() {
-    let catalog = askhava_catalog::api::parse(CATEGORIES).expect("catalog parses");
+    let catalog = laftly_catalog::api::parse(CATEGORIES).expect("catalog parses");
     let examples: Examples = serde_saphyr::from_str(EXAMPLES).expect("examples parse");
     let mut checked = 0;
     for example in &examples.examples {

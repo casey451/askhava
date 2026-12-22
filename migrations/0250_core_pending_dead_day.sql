@@ -7,7 +7,7 @@ CREATE TABLE core.pending_dead_day (
   deaths bigint NOT NULL,
   PRIMARY KEY (utc_day, kind)
 );
-GRANT UPDATE (deaths), DELETE ON core.pending_dead_day TO askhava_app;
+GRANT UPDATE (deaths), DELETE ON core.pending_dead_day TO laftly_app;
 
 -- Keep the NO_HANDLER sentinel in sync with app/core/src/tasks.rs. Missing
 -- handlers have a separate open-alert policy, independent of the day.

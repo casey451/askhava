@@ -2,10 +2,10 @@
 //! blind index. Only a request ID crosses the queue. Under the same number lock,
 //! recovery trades the hold for the ordinary listing, or START removes it first.
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
-use askhava_privacy::api::Vault;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
+use laftly_privacy::api::Vault;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 

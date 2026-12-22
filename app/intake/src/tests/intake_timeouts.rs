@@ -2,8 +2,8 @@
 //! (TD-INT-08, TD-INT-14, TD-PICK-33, TD-AI-12: INT-019, INT-021, INT-023, TXT-031). The database
 //! cases are `tests/integration/tests/intake_timeouts.rs`.
 
-use askhava_messaging::api::{Language, render, template_ids};
 use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::{Language, render, template_ids};
 
 use crate::api::{
     CALL_BACK_DAYS, CLOSE_AFTER, CLOSED_TEMPLATE, ListAsk, REMIND_AFTER, REMINDER_TEMPLATE,
@@ -31,7 +31,7 @@ fn td_int_08_reminder_at_24_hours_held_to_8_am() {
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }
@@ -65,7 +65,7 @@ const VALUES: &[(&str, &str)] = &[
     ("job", "1042"),
     ("count", "3"),
     ("trade", "plumbing"),
-    ("link", "askhava.com/q/x"),
+    ("link", "laftly.com/q/x"),
     ("quoted", "2"),
     ("business", "Test Plumbing"),
     ("number", "the masked number"),

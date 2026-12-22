@@ -3,19 +3,19 @@ use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, CodeChannel, Email, EmailAdapter, IdempotencyKey, VerifyAdapter,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, add_owner, businesses_of_mailbox, create, record_session_step_up,
 };
-use askhava_core::api::{IdSecret, MIGRATOR, ManualClock, Settings};
-use askhava_messaging::api::{DailyLimit, MailboxKind, SignInLinkSender, sign_in_link};
-use askhava_portals::api::{
+use laftly_core::api::{IdSecret, MIGRATOR, ManualClock, Settings};
+use laftly_messaging::api::{DailyLimit, MailboxKind, SignInLinkSender, sign_in_link};
+use laftly_portals::api::{
     BUSINESS_SESSION_LIFE, CardDetach, CookieJar, DeviceCodes, Realm, business_principal, leave,
     start_session,
 };
-use askhava_privacy::api::{Vault, mailbox_for};
+use laftly_privacy::api::{Vault, mailbox_for};
 /// Real sign-in route, including mailbox discovery and production rate-limit layer.
 #[path = r"../../../app/server/src/business_signin.rs"]
 #[allow(dead_code, reason = "only the fake-adapter constructor is driven")]
@@ -27,7 +27,6 @@ mod business_signin;
     reason = "the test constructs the provider with a fake adapter"
 )]
 mod email_provider;
-use askhava_core::api::Environment;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -38,6 +37,7 @@ use business_signin::{MemberCodeAddress, ServedSignIn, SignInMailer};
 use jiff::SignedDuration;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::Environment;
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -45,7 +45,7 @@ use sqlx::{PgConnection, types::Uuid};
 use tokio::sync::Barrier;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const SECRET: &str = "test-only-id-secret-not-a-real-key-0001";
 const RIGHT: &str = "123456";
 const ADDRESS: &str = "zelda.owner@example.invalid";
@@ -57,7 +57,7 @@ fn key(b: u8) -> String {
 
 /// Test vault.
 fn vault() -> Vault {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let (seal, index) = (key(0x53).into(), key(0x63).into());
     Vault::new(&seal, &index, &url).expect("vault")
 }
@@ -136,7 +136,7 @@ struct World {
 /// Production sign-in router over recording adapters.
 fn served(pool: &PgPool, verify: &FakeVerify, mail: &FakeMail, now: Timestamp) -> Router {
     let secret = || SecretString::from(SECRET.to_owned());
-    let clock: Arc<dyn askhava_core::api::Clock> = Arc::new(ManualClock::new(now));
+    let clock: Arc<dyn laftly_core::api::Clock> = Arc::new(ManualClock::new(now));
     let vault = Some(Arc::new(vault()));
     let postal = ("PO Box 1234, Faketown, AZ 00000", MailboxKind::PoBox);
     let limit = DailyLimit::new(100, 90).expect("limit");
@@ -234,7 +234,7 @@ impl Browser {
 
     /// Whether a session cookie was issued.
     fn signed_in(&self) -> bool {
-        self.0.contains_key("__Host-askhava-session")
+        self.0.contains_key("__Host-laftly-session")
     }
 }
 

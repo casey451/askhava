@@ -300,10 +300,10 @@ def _load_coverage_floor():  # type: ignore[no-untyped-def]  # reason: a module 
 
 
 def _fake_workspace(tmp_path: Path) -> Path:
-    """Fake crates: core <- pay <- glue (tests), lic (floored, nobody depends on it), the excluded askhava-security."""
+    """Fake crates: core <- pay <- glue (tests), lic (floored, nobody depends on it), the excluded laftly-security."""
     root = tmp_path / "ws"
     crates = {"app/core": ("fake-core", []), "app/pay": ("fake-pay", ["fake-core"]), "app/lic": ("fake-lic", []),
-              "tests/glue": ("fake-glue", ["fake-pay"]), "tests/security": ("askhava-security", ["fake-pay"])}
+              "tests/glue": ("fake-glue", ["fake-pay"]), "tests/security": ("laftly-security", ["fake-pay"])}
     for folder, (name, deps) in crates.items():
         (root / folder).mkdir(parents=True)
         lines = [f'[package]\nname = "{name}"\n', "[dev-dependencies]\n"] + [f"{d} = {{ workspace = true }}\n" for d in deps]

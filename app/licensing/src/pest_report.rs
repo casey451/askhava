@@ -11,9 +11,9 @@
 //! detail (D-2742, PRIV-028). `holder_for` reads a paused row as `reported_wrong`, so the rules give
 //! `NoCard(PestPaused)` for every pest job type until the replacement.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, Postgres, Transaction};
 

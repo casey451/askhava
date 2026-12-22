@@ -15,17 +15,6 @@ use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{
-    AdapterError, MessageBody, SmsBodyRead, TwilioConfig, TwilioMessageReader,
-};
-use askhava_core::api::{
-    Clock, Environment, Lease, ManualClock, Registry, Settings, WorkerId, claim,
-};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_integration::set_app_role;
-use askhava_messaging::api::PAUSED_EMERGENCY_ALERT;
-use askhava_ops::api::{Actor, Switch, set_switch};
-use askhava_privacy::api::Vault;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -34,6 +23,17 @@ use hmac::{Hmac, KeyInit, Mac};
 use inbound_retry::{HANDLED, RetryKeys, register};
 use inbound_text::{FAILED_ALERT, INBOUND_PATH, RETRY_KIND, Webhooks, retry_key, routes};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, MessageBody, SmsBodyRead, TwilioConfig, TwilioMessageReader,
+};
+use laftly_core::api::{
+    Clock, Environment, Lease, ManualClock, Registry, Settings, WorkerId, claim,
+};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_integration::set_app_role;
+use laftly_messaging::api::PAUSED_EMERGENCY_ALERT;
+use laftly_ops::api::{Actor, Switch, set_switch};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use serde_json::json;
 use sha1::Sha1;
@@ -57,7 +57,7 @@ mod inbound_retry;
 const BASE: &str = "https://hooks.example.test";
 const TOKEN: &str = "fake-auth-token";
 const HER: &str = "+19285550181";
-const ASK_HAVA: &str = "+19285550100";
+const LAFTLY: &str = "+19285550100";
 const NOT_US: &str = "+4420";
 const SEAL: u8 = 0x5a;
 const OTHER_SEAL: u8 = 0x5c;
@@ -122,7 +122,7 @@ async fn sms(port: u16, words: &str) -> Vec<(String, String)> {
 
 /// `from` texts `words` to the stand-in; the webhook fields Twilio would post.
 async fn sms_from(port: u16, from: &str, words: &str) -> Vec<(String, String)> {
-    let body = json!({ "from": from, "to": ASK_HAVA, "body": words }).to_string();
+    let body = json!({ "from": from, "to": LAFTLY, "body": words }).to_string();
     let parsed = stand_in_call(port, "POST /_stand_in/twilio/inbound", &body).await;
     let names = ["MessageSid", "From", "To", "Body", "OptOutType"];
     names
@@ -146,7 +146,7 @@ async fn redact(port: u16, sid: &str) {
 
 fn vault(seal_byte: u8) -> Vault {
     let key = |byte: u8| format!("1:{}", STANDARD.encode([byte; 32]));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(seal_byte).into(), &key(0x6a).into(), &url).expect("vault")
 }
 
@@ -194,21 +194,21 @@ fn worker(port: u16, clock: &Arc<ManualClock>, seal: u8) -> Registry {
 fn slow_worker(port: u16, clock: &Arc<ManualClock>, seal: u8, slow: SignedDuration) -> Registry {
     let base = format!("http://127.0.0.1:{port}/twilio");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", TOKEN),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", TOKEN),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", "+19285550110,+19285550111"),
-        ("ASKHAVA_MASKED_POOL_SIZE", "2"),
-        ("ASKHAVA_TWILIO_BASE_URL", &base),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &base),
+        ("LAFTLY_MASKED_NUMBERS", "+19285550110,+19285550111"),
+        ("LAFTLY_MASKED_POOL_SIZE", "2"),
+        ("LAFTLY_TWILIO_BASE_URL", &base),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &base),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -335,7 +335,7 @@ async fn outbox_rows(pool: &PgPool) -> i64 {
         .expect("outbox")
 }
 
-/// Runs every task due at the clock's now through `registry` on an `askhava_app` pool (R9).
+/// Runs every task due at the clock's now through `registry` on a `laftly_app` pool (R9).
 async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
     let app = PgPoolOptions::new()
         .max_connections(2)
@@ -423,7 +423,7 @@ async fn introduce(pool: &PgPool, clock: &Arc<ManualClock>, port: u16) {
 /// (its inbox row ID only, due in 5 minutes); the retry reads the body by SID, scrubs it and runs
 /// the steps once: a paused emergency's alert, committed before the failure, is not raised again.
 /// No table and no log line holds the body or her phone afterwards.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_35_a_failed_text_is_retried_once_and_its_body_is_kept_nowhere(pool: PgPool) {
     let lines = Lines::default();
     let _guard = tracing::subscriber::set_default(lines.clone());
@@ -491,7 +491,7 @@ async fn td_txt_35_a_failed_text_is_retried_once_and_its_body_is_kept_nowhere(po
 
 /// TD-TXT-35 (D-2307): each failed try queues the next (30 minutes, then 2 hours); the third
 /// failure queues nothing more and T325's one alert stays open.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_35_the_third_failure_leaves_the_alert_and_queues_nothing(pool: PgPool) {
     let (server, clock) = (stand_in(), clock_at(MORNING));
     introduce(&pool, &clock, server.1).await;
@@ -525,7 +525,7 @@ async fn td_txt_35_the_third_failure_leaves_the_alert_and_queues_nothing(pool: P
 
 /// TD-TXT-35 (TXT-020, D-2307): a message whose body Twilio redacted, or one it never had, closes
 /// the retry with no error and nothing queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_35_a_redacted_or_unknown_message_closes_the_retry(pool: PgPool) {
     let (server, clock) = (stand_in(), clock_at(MORNING));
     introduce(&pool, &clock, server.1).await;
@@ -548,7 +548,7 @@ async fn td_txt_35_a_redacted_or_unknown_message_closes_the_retry(pool: PgPool) 
 }
 
 /// TD-TXT-35 (D-2307): a `BadWebhook` delivery and a listed sender's failure are not retried.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_35_a_bad_webhook_or_a_listed_sender_is_not_retried(pool: PgPool) {
     let (server, clock) = (stand_in(), clock_at(MORNING));
     let route = hooks(&pool, &clock, SEAL);
@@ -581,7 +581,7 @@ async fn td_txt_35_a_bad_webhook_or_a_listed_sender_is_not_retried(pool: PgPool)
 /// TD-TXT-35 (CON-008, CON-030, D-2307): a STOP whose first try failed before the opt-out step is
 /// applied by the retry even after a newer text was handled; Twilio answered the STOP, so no
 /// second confirmation is queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_35_a_stop_retried_after_a_newer_text_is_applied(pool: PgPool) {
     let (server, clock) = (stand_in(), clock_at(MORNING));
     let route = hooks(&pool, &clock, SEAL);
@@ -617,7 +617,7 @@ async fn td_txt_35_a_stop_retried_after_a_newer_text_is_applied(pool: PgPool) {
 
 /// TD-TXT-35 (CON-018, D-2307): when a newer text from her was handled, the retry runs only the
 /// opt-out and HELP steps and closes: a stale HELP is answered, a stale request changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_35_a_stale_retry_runs_only_opt_out_and_help(pool: PgPool) {
     let (server, clock) = (stand_in(), clock_at(MORNING));
     introduce(&pool, &clock, server.1).await;
@@ -663,7 +663,7 @@ async fn td_txt_35_a_stale_retry_runs_only_opt_out_and_help(pool: PgPool) {
 /// TD-TXT-35 (QH-001, QH-006, D-2307): a first text whose retry runs at 22:00 Arizona time runs
 /// only the opt-out and HELP steps and queues the rest for 08:00:00, which then queues her consent
 /// reply; nothing is queued at night.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_35_a_retry_at_22_00_waits_for_8_a_m(pool: PgPool) {
     let (server, clock) = (stand_in(), clock_at("2026-11-13T04:55:00Z"));
     let route = hooks(&pool, &clock, SEAL);
@@ -728,7 +728,7 @@ async fn template_rows(pool: &PgPool, template: &str) -> i64 {
 /// TD-TXT-35 (CON-008, CON-018, D-2307, D-3172): a newer text that failed and was then handled by
 /// its own retry counts as processed (its T325 alert stays open, its `HANDLED` mark says so), so
 /// the older text's later retry runs only the opt-out and HELP steps and queues nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_35_a_newer_text_handled_by_its_own_retry_makes_an_older_retry_stale(pool: PgPool) {
     let (server, clock) = (stand_in(), clock_at(MORNING));
     let route = hooks(&pool, &clock, SEAL);
@@ -773,7 +773,7 @@ async fn td_txt_35_a_newer_text_handled_by_its_own_retry_makes_an_older_retry_st
 /// TD-TXT-35 (CON-008, CON-018, CON-030, QH-001, QH-004, D-2307): a HELP and a STOP whose retries
 /// run at 22:00 Arizona time are applied at once (the HELP reply is an any-hour text; Twilio sent
 /// the STOP's one confirmation), and nothing is held for 8 a.m. or queued besides the HELP reply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_35_a_help_or_stop_retried_at_22_00_runs_now_and_sends_nothing_else(pool: PgPool) {
     let (server, clock) = (stand_in(), clock_at("2026-11-13T04:55:00Z"));
     let route = hooks(&pool, &clock, SEAL);
@@ -803,7 +803,7 @@ async fn td_txt_35_a_help_or_stop_retried_at_22_00_runs_now_and_sends_nothing_el
 
 /// TD-TXT-35 (QH-001, QH-004, INT-004, D-2307): an emergency text whose retry runs at 22:00
 /// Arizona time runs every step at once (its 911 text is an any-hour text) and holds nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_35_an_emergency_retried_at_night_runs_every_step(pool: PgPool) {
     let (server, clock) = (stand_in(), clock_at("2026-11-13T04:55:00Z"));
     let route = hooks(&pool, &clock, SEAL);
@@ -832,7 +832,7 @@ async fn td_txt_35_an_emergency_retried_at_night_runs_every_step(pool: PgPool) {
 
 /// QH-001, TXT-020 (Hermes L-0139): the retry reads the time again after its newer-row reads, so
 /// a retry whose reads run past 8 p.m. Arizona queues nothing and is held for 8 a.m.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_35_a_retry_whose_reads_cross_8_p_m_waits_for_8_a_m(pool: PgPool) {
     let (server, clock) = (stand_in(), clock_at("2026-11-13T02:54:50Z"));
     let route = hooks(&pool, &clock, SEAL);
@@ -867,9 +867,9 @@ struct PausedLookup {
 
 impl SmsBodyRead for PausedLookup {
     async fn fetch_message_body(&self, _: &str) -> Result<MessageBody, AdapterError> {
-        Ok(MessageBody::Body(askhava_adapters::api::ReadMessage {
+        Ok(MessageBody::Body(laftly_adapters::api::ReadMessage {
             from: HER.to_owned(),
-            to: ASK_HAVA.to_owned(),
+            to: LAFTLY.to_owned(),
             body: SecretString::from("my tap drips"),
         }))
     }
@@ -887,7 +887,7 @@ impl SmsBodyRead for PausedLookup {
 /// D-2307, L-0142: while Twilio is answering a different sender lookup,
 /// a new message commits on the same phone. It must neither wait on a lock
 /// across provider I/O nor be superseded by the older retry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_new_delivery_during_sender_lookup_makes_the_retry_stale(pool: PgPool) {
     let (server, clock) = (stand_in(), clock_at(MORNING));
     let route = hooks(&pool, &clock, SEAL);
@@ -931,7 +931,7 @@ async fn a_new_delivery_during_sender_lookup_makes_the_retry_stale(pool: PgPool)
 
 /// L-2214, CON-022, QH-001: the retry uses the current clock for quiet hours
 /// while the contact keeps the original receipt through the morning replay.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn retry_keeps_the_inbox_receipt_across_quiet_hours(pool: PgPool) {
     let (server, clock) = (stand_in(), clock_at("2026-11-13T04:55:00Z"));
     let route = hooks(&pool, &clock, SEAL);
@@ -956,7 +956,7 @@ async fn retry_keeps_the_inbox_receipt_across_quiet_hours(pool: PgPool) {
 
 /// L-0963, TD-TXT-35: an oversized provider copy is an unreadable response,
 /// not a redaction. Retry without persisting or logging the provider text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn oversized_message_copy_keeps_the_retry_pending(pool: PgPool) {
     let lines = Lines::default();
     let _guard = tracing::subscriber::set_default(lines.clone());
@@ -997,13 +997,13 @@ async fn oversized_message_copy_keeps_the_retry_pending(pool: PgPool) {
 
 /// L-0147, INT-044: a retried picture text keeps the MMS media its delivery carried, so the
 /// retry marks the text on her open request and queues its picture task with the same SIDs.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l0147_a_retry_keeps_the_picture_text_media(pool: PgPool) {
     let (server, clock) = (stand_in(), clock_at(MORNING));
     introduce(&pool, &clock, server.1).await;
     let raw = json!({
         "from": HER,
-        "to": ASK_HAVA,
+        "to": LAFTLY,
         "body": "here are the photos",
         "media": ["image/png"],
         "picture_fixture": true

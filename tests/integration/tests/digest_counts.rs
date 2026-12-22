@@ -3,16 +3,16 @@
 //! in a week, each planted just inside and just outside both window edges. Fake IDs, codes and
 //! words only; no contact detail is planted, and none can come back.
 
-use askhava_businesses::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{
     AskedBy, LeaveReason, LeavingAnswer, ReasonAnswer, create, leaving_answers, license_paused,
     record_reason,
 };
-use askhava_intake::api::{NotCoveredCount, not_covered_by_trade};
-use askhava_jobs::api::job_number;
-use askhava_ops::api::Actor;
-use askhava_picks::api::{NoShow, no_shows};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
+use laftly_intake::api::{NotCoveredCount, not_covered_by_trade};
+use laftly_jobs::api::job_number;
+use laftly_ops::api::Actor;
+use laftly_picks::api::{NoShow, no_shows};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -40,7 +40,7 @@ async fn business(db: &mut PgConnection) -> Uuid {
         .expect("business")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_the_digest_lists_each_leaving_answer_in_its_week(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [first, last, before, after] = edges();
@@ -104,7 +104,7 @@ async fn set_status(db: &mut PgConnection, id: Uuid, status: (&str, Option<&str>
     .expect("status");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_license_pauses_count_by_their_pause_time(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let inside = from() + SignedDuration::from_hours(1);
@@ -158,7 +158,7 @@ async fn demand(db: &mut PgConnection, conversation: Uuid, trade: &str, at: Time
     .expect("demand");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_the_digest_rolls_not_covered_requests_up_by_trade(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [first, last, before, after] = edges();
@@ -215,7 +215,7 @@ async fn ended_pick(
     .expect("pick")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_no_shows_count_by_their_end_time_with_job_numbers(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let who = business(&mut db).await;
@@ -223,7 +223,7 @@ async fn td_ops_09_no_shows_count_by_their_end_time_with_job_numbers(pool: PgPoo
     plants.push(("expired", from() + SignedDuration::from_hours(1)));
     let mut picks = Vec::new();
     for (status, at) in plants {
-        let job = askhava_jobs::api::create(
+        let job = laftly_jobs::api::create(
             &mut db,
             from() - SignedDuration::from_hours(48),
             false,

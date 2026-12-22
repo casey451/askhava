@@ -1,8 +1,8 @@
 //! Helpers the database tests share (D-092, D-481, D-491; JOB-004).
 //!
-//! Every database test is `#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]`: one fresh
+//! Every database test is `#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]`: one fresh
 //! database per test, created and migrated by the role in `DATABASE_URL`, the database's migration
-//! identity (`askhava_ci` in smoke and `Ci`, D-492). Test database names are a hash of the test path
+//! identity (`laftly_ci` in smoke and `Ci`, D-492). Test database names are a hash of the test path
 //! shared across the cluster, so every run on one cluster uses that one role; a database another role
 //! left behind fails with `must be owner of database _sqlx_test_…` (D-491). A test that checks what
 //! the app may do runs [`set_app_role`] on its connection first, so the rule is exercised, not assumed.
@@ -12,7 +12,7 @@ use sqlx::PgConnection;
 pub mod log_capture;
 
 /// The role `web` and `worker` connect as; it owns nothing (D-092, postgres brain P3).
-pub const APP_ROLE: &str = "askhava_app";
+pub const APP_ROLE: &str = "laftly_app";
 
 /// PostgreSQL's `insufficient_privilege` code, the error a forbidden statement gives (D-491).
 pub const PERMISSION_DENIED: &str = "42501";
@@ -24,7 +24,7 @@ pub const PERMISSION_DENIED: &str = "42501";
 ///
 /// The database's error, for example when the current role may not set the app role.
 pub async fn set_app_role(conn: &mut PgConnection) -> sqlx::Result<()> {
-    sqlx::query("SET ROLE askhava_app").execute(conn).await?;
+    sqlx::query("SET ROLE laftly_app").execute(conn).await?;
     Ok(())
 }
 

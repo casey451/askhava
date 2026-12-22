@@ -40,7 +40,7 @@ async fn count(pool: &PgPool) -> i64 {
 }
 
 /// TD-FEE-16 (FEE-028): each of the eleven entry types, the three $0 kinds included, appends.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_entry_type_appends(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
     for kind in EntryKind::ALL {
@@ -59,7 +59,7 @@ async fn every_entry_type_appends(pool: PgPool) {
 
 /// TD-FEE-16 (FEE-028, JOB-006): a repeated key with the same entry writes nothing more; with an
 /// entry that differs in any one field (kind, business, job, amount, Stripe ID) it is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_repeated_key_appends_once(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
     let first = entry(EntryKind::Charge, "test:charge:1");
@@ -126,9 +126,9 @@ fn the_constructor_refuses_bad_entries() {
     assert_eq!((credit.kind(), credit.amount_cents()), (Credit, 7_500));
 }
 
-/// TD-FEE-16 (FEE-028, D-092): as `askhava_app` a row can be appended and read, never updated,
+/// TD-FEE-16 (FEE-028, D-092): as `laftly_app` a row can be appended and read, never updated,
 /// deleted or truncated.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_app_role_cannot_change_a_row(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
     let mut tx = as_app(&mut conn).await;
@@ -156,14 +156,14 @@ async fn the_app_role_cannot_change_a_row(pool: PgPool) {
     assert_eq!(count(&pool).await, 1);
 }
 
-/// Opens a transaction running as `askhava_app` until it ends (`SET LOCAL ROLE`, R9).
+/// Opens a transaction running as `laftly_app` until it ends (`SET LOCAL ROLE`, R9).
 async fn as_app(conn: &mut PgConnection) -> Transaction<'_, Postgres> {
     into_app(conn.begin().await.unwrap()).await
 }
 
-/// Switches an open transaction to `askhava_app` until it ends (`SET LOCAL ROLE`, R9).
+/// Switches an open transaction to `laftly_app` until it ends (`SET LOCAL ROLE`, R9).
 async fn into_app(mut tx: Transaction<'_, Postgres>) -> Transaction<'_, Postgres> {
-    sqlx::query!("SET LOCAL ROLE askhava_app")
+    sqlx::query!("SET LOCAL ROLE laftly_app")
         .execute(&mut *tx)
         .await
         .unwrap();
@@ -204,7 +204,7 @@ async fn insert_raw(
 
 /// TD-FEE-16 (FEE-028, FEE-013, D-1383): the table itself refuses a negative amount and a $0 kind
 /// with a Stripe ID, so a writer that skips `LedgerEntry::new` still cannot store them.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_table_refuses_bad_rows(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
     let bad = [
@@ -231,13 +231,13 @@ async fn the_table_refuses_bad_rows(pool: PgPool) {
 
 /// TD-FEE-16 (FEE-028): a refused insert, and a refused read of the row a repeated key found, are
 /// both `LedgerError::Database` (here the grants are narrowed inside a rolled-back transaction).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_statement_is_a_database_error(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
     let first = entry(EntryKind::Charge, "test:db");
     ledger_append(&mut conn, &first).await.unwrap();
     let mut tx = conn.begin().await.unwrap();
-    sqlx::query!("REVOKE INSERT ON payments.ledger_entry FROM askhava_app")
+    sqlx::query!("REVOKE INSERT ON payments.ledger_entry FROM laftly_app")
         .execute(&mut *tx)
         .await
         .unwrap();
@@ -249,11 +249,11 @@ async fn a_failed_statement_is_a_database_error(pool: PgPool) {
     );
     tx.rollback().await.unwrap();
     let mut tx = conn.begin().await.unwrap();
-    sqlx::query!("REVOKE SELECT ON payments.ledger_entry FROM askhava_app")
+    sqlx::query!("REVOKE SELECT ON payments.ledger_entry FROM laftly_app")
         .execute(&mut *tx)
         .await
         .unwrap();
-    sqlx::query!("GRANT SELECT (id, idempotency_key) ON payments.ledger_entry TO askhava_app")
+    sqlx::query!("GRANT SELECT (id, idempotency_key) ON payments.ledger_entry TO laftly_app")
         .execute(&mut *tx)
         .await
         .unwrap();

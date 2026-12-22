@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 
-use askhava_fixtures::{
+use laftly_fixtures::{
     FAKE_AREA_CODES, FAKE_NAMES, SENTINEL_EMAIL, SENTINEL_NAME, SENTINEL_PHONE, SENTINEL_STREET,
     fake_email, fake_name, fake_person, fake_phone, fake_street, sentinel_person,
 };

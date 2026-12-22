@@ -28,7 +28,7 @@ function renderScreens(): string {
   const dir = mkdtempSync(join(tmpdir(), "capability-"));
   const run = spawnSync(
     "cargo",
-    ["test", "-p", "askhava-integration", "--test", "capability_setup", "td_biz_29_write_pages_for_axe"],
+    ["test", "-p", "laftly-integration", "--test", "capability_setup", "td_biz_29_write_pages_for_axe"],
     { cwd: REPO_ROOT, encoding: "utf8", env: { ...process.env, CAPABILITY_HTML_DIR: dir, SQLX_OFFLINE: "true" } },
   );
   if (run.status !== 0) throw new Error(`rendering the screens failed with exit ${String(run.status)}`);

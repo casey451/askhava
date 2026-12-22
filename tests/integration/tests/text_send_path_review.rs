@@ -4,14 +4,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_core::api::{Claimed, Clock, Environment, ManualClock};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_messaging::api::{
-    AreaCodes, Decision, EmailError, OutboxSender, Outgoing, QuietHoursError, SendingNumber,
-    run_send_due,
-};
-use askhava_privacy::api::Vault;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -19,33 +11,41 @@ use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
 use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_core::api::{Claimed, Clock, Environment, ManualClock};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_messaging::api::{
+    AreaCodes, Decision, EmailError, OutboxSender, Outgoing, QuietHoursError, SendingNumber,
+    run_send_due,
+};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-use askhava_businesses::api::{ConsentChannel, add_owner, create, may_text, record_consent};
-use askhava_core::api::IdSecret;
-use askhava_intake::api::{
+use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{ConsentChannel, add_owner, create, may_text, record_consent};
+use laftly_core::api::IdSecret;
+use laftly_intake::api::{
     JobStart, JobTextKeys, JobTextStep, NO_REPLY_KIND, NoReply, Opened, REMINDER_TEMPLATE, Wait,
     begin_job, job_text_step, no_reply_step, parse_job_text,
 };
-use askhava_jobs::api::{JobStatus, TEXT_KIND, first_quote, job_number, move_to};
-use askhava_messaging::api::{
+use laftly_jobs::api::{JobStatus, TEXT_KIND, first_quote, job_number, move_to};
+use laftly_messaging::api::{
     CONFIRMATION_TEMPLATE, Exemption, HELP_TEMPLATE, Language, LinePhones, NewText, PhoneUnread,
     Relation, RevokeChannel, SendChecks, To, enqueue, enqueue_exempt, render, send, sender_add,
     suppress, turn_spanish_off,
 };
-use askhava_messaging::api::{
+use laftly_messaging::api::{
     SpanishRecords, spanish_switch, spanish_template_versions, turn_spanish_on,
 };
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{
     BusinessPurpose, IndexPurpose, NewContact, normalize_phone, read_staff_phone, store_contact,
     store_staff_phone,
 };
-use jiff_sqlx::ToSqlx;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The actual server route, as in inbound_first_contact.rs.
@@ -65,7 +65,7 @@ fn secret() -> SecretString {
 /// The same fake vault keys for inbound and outbound paths.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -89,7 +89,7 @@ async fn post(pool: &PgPool, now: Timestamp, n: u32, phone: &str, words: &str) {
 
 const BASE: &str = "https://hooks.example.test";
 const TOKEN: &str = "fake_twilio_auth_token";
-const ASK_HAVA: &str = "+19285550100";
+const LAFTLY: &str = "+19285550100";
 
 /// Builds the signed inbound route with the fixed test clock.
 fn hooks(pool: &PgPool, at: Timestamp) -> Arc<Webhooks> {
@@ -116,7 +116,7 @@ async fn text(h: Arc<Webhooks>, n: u32, from: &str, words: &str) -> StatusCode {
     let mut fields = [
         ("MessageSid", sid.as_str()),
         ("From", from),
-        ("To", ASK_HAVA),
+        ("To", LAFTLY),
         ("Body", words),
     ];
     let encode = |v: &str| -> String {
@@ -208,10 +208,10 @@ impl SendChecks for Side {
         db: &mut PgConnection,
         business: Uuid,
         phone: Uuid,
-    ) -> Result<bool, askhava_messaging::api::EmailError> {
+    ) -> Result<bool, laftly_messaging::api::EmailError> {
         may_text(db, business, phone)
             .await
-            .map_err(|_| askhava_messaging::api::EmailError::Database)
+            .map_err(|_| laftly_messaging::api::EmailError::Database)
     }
 
     /// No job-card acceptance deadline is involved in keyword replies.
@@ -253,7 +253,7 @@ async fn run(pool: &PgPool, carrier: &Carrier, clock: Arc<dyn Clock>, business: 
     let sender = OutboxSender::new(
         (secret(), vault()),
         carrier.clone(),
-        (SendingNumber::parse(ASK_HAVA).ok(), None),
+        (SendingNumber::parse(LAFTLY).ok(), None),
         clock,
     )
     .expect("sender");
@@ -395,13 +395,13 @@ async fn status(pool: &PgPool, id: Uuid) -> (String, Option<Timestamp>) {
 }
 
 /// TR-05: app-generated business STOP confirmation goes once to the originating staff line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_05_business_stop_confirmation(pool: PgPool) {
     keyword_case(&pool, "+19285550101", "STOP.", CONFIRMATION_TEMPLATE, true).await;
 }
 
 /// TR-10: a stale direct reply exemption must not survive the batch-to-row clock change.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_10_exemption_expires_during_batch(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = homeowner(&mut db, "+19285550105").await;
@@ -452,7 +452,7 @@ async fn queue_business(db: &mut PgConnection, line: Uuid) -> Uuid {
 /// TR-11 (D-6240): the claim refuses a row before its `not_before` on every path, the public
 /// `send` included (a row past it is the control that does go); the suppression recheck is on the
 /// production paths, so a listed staff line's business row is never sent by the outbox sender.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_11_direct_send_cannot_bypass_gates(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = homeowner(&mut db, "+19285550106").await;
@@ -474,10 +474,10 @@ async fn tr_11_direct_send_cannot_bypass_gates(pool: PgPool) {
         vault: &vault,
         relation: Relation::OpenRequest,
     };
-    let early = send(&mut db, (&secret(), &carrier), held, (to(), ASK_HAVA)).await;
+    let early = send(&mut db, (&secret(), &carrier), held, (to(), LAFTLY)).await;
     assert_eq!(early, Ok(None), "a held row is not claimed");
     assert_eq!(status(&pool, held).await.0, "queued");
-    let late = send(&mut db, (&secret(), &carrier), due, (to(), ASK_HAVA)).await;
+    let late = send(&mut db, (&secret(), &carrier), due, (to(), LAFTLY)).await;
     assert!(matches!(late, Ok(Some(_))), "a row past its hold goes");
     assert_eq!(carrier.0.lock().expect("lock").len(), 1);
     let staff = "+19285550109";
@@ -518,7 +518,7 @@ fn zone_fault(_: &AreaCodes, _: &Outgoing<'_>, _: Timestamp) -> Result<Decision,
 /// Runs the real homeowner sender at `now` with the faulty zone lookup.
 async fn run_faulty(pool: &PgPool, carrier: &Carrier, now: &str) {
     let clock = Arc::new(ManualClock::new(at(now)));
-    let numbers = (SendingNumber::parse(ASK_HAVA).ok(), None);
+    let numbers = (SendingNumber::parse(LAFTLY).ok(), None);
     let sender = OutboxSender::new((secret(), vault()), carrier.clone(), numbers, clock)
         .expect("sender")
         .with_window(zone_fault);
@@ -529,7 +529,7 @@ async fn run_faulty(pool: &PgPool, carrier: &Carrier, now: &str) {
 
 /// TR-12: a transient zone lookup failure holds the row for a retry, in daytime too, and it goes
 /// on the retry; an exempt row needs no zone and goes; an unknown area code is still refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_12_transient_zone_error_holds(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = homeowner(&mut db, "+19285550107").await;
@@ -626,7 +626,7 @@ async fn spanish_event(pool: &PgPool) -> serde_json::Value {
 }
 
 /// TR-15: stored Spanish request, then switch off, then first quote uses English.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_15_switch_off_changes_first_quote_language(pool: PgPool) {
     let payload = spanish_event(&pool).await;
     let mut db = pool.acquire().await.expect("connection");
@@ -701,7 +701,7 @@ async fn spanish_wait(pool: &PgPool) -> Wait {
 
 /// TR-15 (TXT-002, TXT-039): `handlers::tell`'s 24-hour reminder to a request stored as Spanish
 /// goes out in English once the switch is off (`intake_reminder` is not `spanish_stays_on`).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_15_switch_off_changes_no_reply_reminder_language(pool: PgPool) {
     let wait = spanish_wait(&pool).await;
     let mut db = pool.acquire().await.expect("connection");
@@ -730,7 +730,7 @@ async fn tr_15_switch_off_changes_no_reply_reminder_language(pool: PgPool) {
 }
 
 /// TR-16: business HELP without provider reply reaches the originating unlisted line once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_16_business_help_reply(pool: PgPool) {
     keyword_case(&pool, "+19285550108", "HELP", HELP_TEMPLATE, false).await;
 }
@@ -791,13 +791,13 @@ async fn cross_during_claim(
 }
 
 /// TD-QH-01: local 20:00 closes the ordinary window.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ordinary_text_rechecks_at_handoff(pool: PgPool) {
     cross_during_claim(&pool, "2026-12-01T02:59:59Z", "2026-12-01T03:00:00Z", None).await;
 }
 
 /// TD-QH-01: a direct reply's exemption can expire while the claim waits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn direct_reply_rechecks_at_handoff(pool: PgPool) {
     let reply = Exemption::DirectReply {
         inbound_at: at("2026-12-01T04:00:00Z"),

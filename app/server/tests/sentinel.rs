@@ -4,12 +4,6 @@
 //! because the served intake route does not call AI at this stage (D-3844).
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_ai::api::{
-    AiConfig, Endpoint, Fault, IntakeCall, OpenTrades, Origin, Reply, Transport, read_intake,
-};
-use askhava_core::api::{Environment, MIGRATOR, Redacted, json_layer, sentry_options};
-use askhava_privacy::api::{InboundWords, NewContact, Vault, read_inbound_for, store_contact};
-use askhava_server::{RouterParts, build_router};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -17,6 +11,12 @@ use axum::{
     routing::get,
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use laftly_ai::api::{
+    AiConfig, Endpoint, Fault, IntakeCall, OpenTrades, Origin, Reply, Transport, read_intake,
+};
+use laftly_core::api::{Environment, MIGRATOR, Redacted, json_layer, sentry_options};
+use laftly_privacy::api::{InboundWords, NewContact, Vault, read_inbound_for, store_contact};
+use laftly_server::{RouterParts, build_router};
 use secrecy::SecretString;
 use sentry::integrations::tracing::ErrorLayer;
 use sentry::{Client, Envelope, Hub, SentryFutureExt, Transport as SentryTransport};
@@ -215,7 +215,7 @@ async fn td_priv_13_caught_panic_keeps_contact_out_of_log_and_sentry(pool: PgPoo
     let response = app
         .oneshot(
             Request::get("/__sentinel_panic")
-                .header(header::HOST, "askhava.test")
+                .header(header::HOST, "laftly.test")
                 .body(Body::empty())
                 .expect("request"),
         )
@@ -295,7 +295,7 @@ impl Transport for Recording {
 /// Uses a fake key to seal the real sentinel contact; no clear values returned by SQL.
 async fn contact(pool: &PgPool) -> (Vault, Uuid) {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava");
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly");
     let vault = Vault::new(&key(0x31), &key(0x41), &url).expect("vault");
     let new = NewContact {
         name: Some(SecretString::from(NAME)),

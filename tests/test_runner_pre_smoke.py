@@ -156,7 +156,7 @@ def test_a_red_pre_smoke_is_a_red_smoke(job: Path, tmp_path: Path) -> None:
 
 def test_a_pre_smoke_timeout_is_a_smoke_timeout_and_keeps_the_partial_build(job: Path, tmp_path: Path) -> None:
     env, _ = _env(tmp_path)
-    _pre(env, timeout=True, lines="   Compiling askhava-core\n")
+    _pre(env, timeout=True, lines="   Compiling laftly-core\n")
     line = env.pre_smoke()
     assert f"exit 124; smoke timed out after {ge.PRE_SMOKE_TIMEOUT} seconds;" in line
     assert _result(job)["timed_out"] is True and not ge.smoke_tree_dir().exists()

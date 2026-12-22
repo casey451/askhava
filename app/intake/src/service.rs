@@ -18,29 +18,29 @@
 //! (CON-012, JOB-020, D-005), marks the live jobs paused by the homeowner on a sole-word CANCEL or
 //! CANCELAR (CON-029) and enqueues [`OPTED_OUT_LIVE_KIND`] for the CON-028 notice (D-129, D-372).
 
-use askhava_ai::api::{
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
+use laftly_ai::api::{
     AiConfig, AiOff, CallScope, Intake, IntakeCall, IntakeReading, OpenTrades, Origin, Transport,
     read_scoped,
 };
-use askhava_core::api::{
+use laftly_core::api::{
     Claimed, Environment, HandlerError, NewTask, enqueue as enqueue_task, sha256_hex,
 };
-use askhava_jobs::api::{current, mark_emergency};
-use askhava_messaging::api::{
+use laftly_jobs::api::{current, mark_emergency};
+use laftly_messaging::api::{
     CALL_BACK_ALERT, Detected, EmergencyFacts, Exemption, Language, Line, NewText, Relation,
     detect_opt_out, emergency_plan, enqueue, enqueue_exempt, load_lines, queue_paused_safety,
     queued_consent_digest, raise_emergency, render,
 };
-use askhava_ops::api::{
+use laftly_ops::api::{
     Actor, AuditEntry, BannerBy, Change, Severity, Switch, audit, is_paused, raise_alert_once,
     show_banner,
 };
-use askhava_picks::api::{
+use laftly_picks::api::{
     PicksError, TextPickDone, TextPickIn, terms_line, text_pick, withdraw_paused,
 };
-use askhava_privacy::api::ScrubbedText;
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
+use laftly_privacy::api::ScrubbedText;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -1431,7 +1431,7 @@ pub(crate) async fn request_language(
     Ok(language_from_code(&row.language))
 }
 
-/// The CON-027 line ("Ask Hava is a local service. Our texts are automated. ...") that goes before
+/// The CON-027 line ("Laftly is a local service. Our texts are automated. ...") that goes before
 /// the next intake question when a reply asks who this is, in the request's language.
 ///
 /// # Errors
@@ -1924,7 +1924,7 @@ pub async fn read_message<T: Transport>(
         conversation: msg.conversation,
         job: facts.job,
         contact: Some(facts.contact),
-        step: askhava_ai::api::Step::Reading {
+        step: laftly_ai::api::Step::Reading {
             message: msg.message,
         },
     };

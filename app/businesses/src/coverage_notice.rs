@@ -13,9 +13,9 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Claimed, Clock, HandlerError, Ran};
-use askhava_messaging::api::{
+use laftly_adapters::api::EmailAdapter;
+use laftly_core::api::{Claimed, Clock, HandlerError, Ran};
+use laftly_messaging::api::{
     CoverageFacts, DailyLimit, EmailSent, EmailTo, MailboxKind, queue_coverage_email,
     send_email_pooled,
 };
@@ -33,7 +33,7 @@ const FAILED: HandlerError = HandlerError("not-covered email failed");
 /// The owner-inbox sender: the email key, the footer's postal line, the provider, the daily
 /// limit, the owner-inbox address and the clock. No `Debug` (the address, SEC-034).
 pub struct CoverageMailer<E> {
-    /// `ASKHAVA_ID_SECRET`, the email outbox key.
+    /// `LAFTLY_ID_SECRET`, the email outbox key.
     pub secret: SecretString,
     /// The footer's postal line and its mailbox kind (SEC-028).
     pub postal: (String, MailboxKind),

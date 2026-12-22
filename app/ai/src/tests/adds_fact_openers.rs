@@ -3,8 +3,8 @@
 //! opener of `data/sentence_openers.json`; the bank's and the card's fixed texts never trip it.
 //! Fake data only.
 
-use askhava_catalog::api::{question_bank, service_area_towns};
-use askhava_core::api::brand;
+use laftly_catalog::api::{question_bank, service_area_towns};
+use laftly_core::api::brand;
 
 use super::schemas::scrubbed;
 use crate::output_checks::{CheckHit, is_opener};

@@ -140,7 +140,7 @@ pub async fn banner_shown(pool: &PgPool) -> bool {
 /// that reads more (the home page's numbers) takes one pooled connection, not two. The same
 /// fail-closed rule: a failed read hides the banner and logs one warning with no values (R5).
 pub async fn banner_shown_on(db: &mut PgConnection) -> bool {
-    match askhava_ops::api::banner_shown(db).await {
+    match laftly_ops::api::banner_shown(db).await {
         Ok(shown) => shown,
         Err(_) => banner_hidden(),
     }

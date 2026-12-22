@@ -13,7 +13,7 @@
 
 use std::collections::BTreeSet;
 
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -162,15 +162,15 @@ mod tests {
 
     fn vault() -> Vault {
         let key = |byte: u8| format!("1:{}", STANDARD.encode([byte; 32])).into();
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         Vault::new(&key(0x3c), &key(0x4d), &url).expect("vault")
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_con_32_a_stored_stated_name_that_is_an_opt_out_word_is_ignored(pool: PgPool) {
         let vault = vault();
         let mut db = pool.acquire().await.expect("connection");
-        sqlx::query!("SET ROLE askhava_app")
+        sqlx::query!("SET ROLE laftly_app")
             .execute(&mut *db)
             .await
             .expect("app role");

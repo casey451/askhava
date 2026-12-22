@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT rolinherit AS \"inherit!\", rolconnlimit AS \"limit!\", rolconfig::text AS \"config!\" FROM pg_roles WHERE rolname = 'askhava_backup'",
+  "query": "SELECT rolinherit AS \"inherit!\", rolconnlimit AS \"limit!\", rolconfig::text AS \"config!\" FROM pg_roles WHERE rolname = 'laftly_backup'",
   "describe": {
     "columns": [
       {
@@ -41,5 +41,5 @@
       null
     ]
   },
-  "hash": "0eda6e5f9bcae3d0b632e90d7692dd17ce644427a54d6aa8540c616ba2ec1a8d"
+  "hash": "76dd22c78b70a2100e4b5b6d74a0119bf79a785a3f9bfaee68552120194665b4"
 }

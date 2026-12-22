@@ -4,7 +4,7 @@
     D-4246). -#}
 {% block title %}Help for businesses{% endblock %}
 {% block content %}
-{%- let brand = askhava_core::api::brand().display_name() %}
+{%- let brand = laftly_core::api::brand().display_name() %}
 <h1>Help for businesses</h1>
 <h2>Safety when you work alone</h2>
 <p>If you go into customers' homes alone, these habits can keep you safer.</p>
@@ -15,7 +15,7 @@
 <li>If anyone is in danger, call 911.</li>
 </ul>
 <h2>Ask {{ brand }}</h2>
-<p>Email <a href="mailto:help@{{ askhava_core::api::brand().domain() }}">help@{{ askhava_core::api::brand().domain() }}</a>. We usually answer help and charge questions within 2 days.</p>
+<p>Email <a href="mailto:help@{{ laftly_core::api::brand().domain() }}">help@{{ laftly_core::api::brand().domain() }}</a>. We usually answer help and charge questions within 2 days.</p>
 <p>If you're signed in to your business account, use the <a href="/b/help">Get help form</a>. Pick a topic and send us a short message.</p>
 <p><a href="/business">Back to the business page</a></p>
 {% endblock %}

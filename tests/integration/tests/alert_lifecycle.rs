@@ -9,21 +9,21 @@
 //! open alert that never pushed with no button beside a pushed one with its button. All data is
 //! fake.
 //!
-//! The layer table lets a test crate depend on modules but not on `askhava-server`, so the writer
+//! The layer table lets a test crate depend on modules but not on `laftly-server`, so the writer
 //! file is compiled in place below, as `offdb_stream.rs` does (D-736).
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, LocalStorage, StorageAdapter};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{ManualClock, NewTask, Outcome, Registry, WorkerId, claim, enqueue};
-use askhava_ops::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, IdempotencyKey, LocalStorage, StorageAdapter};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{ManualClock, NewTask, Outcome, Registry, WorkerId, claim, enqueue};
+use laftly_ops::api::{
     ALERT_ACKNOWLEDGED_ACTION, Actor, AuditEntry, NewAlert, Severity, VOLUME_HIGH_ALERT,
     VOLUME_LOW_ALERT, VolumeLevel, audit, check_volume, raise_alert, record_push,
 };
-use askhava_portals::api::owner_home_page;
-use jiff::{SignedDuration, Timestamp};
+use laftly_portals::api::owner_home_page;
 use offdb_stream::{CHAIN_ALERT, OffDbStream, VERIFY_KIND, register};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -82,7 +82,7 @@ async fn closings(db: &mut PgConnection, kind: &str) -> (i64, i64) {
 }
 
 /// OPS-052, F34: 72% raises the Low alert, 60% resolves it as the system, 72% raises a new one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_low_volume_alert_closes_when_the_level_drops(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     assert_eq!(check_at(&mut db, 72).await, VolumeLevel::Low);
@@ -100,7 +100,7 @@ async fn a_low_volume_alert_closes_when_the_level_drops(pool: PgPool) {
 
 /// OPS-052, F34: above 85% the Low alert stays beside the High one; 75% resolves the High one and
 /// keeps or raises the Low one; 90% after a High alert closed raises a fresh one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_high_volume_alert_closes_and_low_stays(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     assert_eq!(check_at(&mut db, 75).await, VolumeLevel::Low);
@@ -186,7 +186,7 @@ async fn night(
     let mut nightly = Vec::new();
     for task in tasks {
         let verify = task.kind == VERIFY_KIND;
-        let lease = askhava_core::api::Lease::WORKER;
+        let lease = laftly_core::api::Lease::WORKER;
         let outcome = registry
             .run(pool, stream.clock.as_ref(), owner, task, lease)
             .await
@@ -199,7 +199,7 @@ async fn night(
 }
 
 /// PRIV-029, F33: a storage outage fails the nightly run, which retries, and raises no alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_storage_outage_is_not_a_broken_chain(pool: PgPool) {
     let (stream, registry) = stream_over(Answering(|| AdapterError::OutcomeUnknown));
     let runs = night(&pool, &stream, &registry).await;
@@ -213,7 +213,7 @@ async fn a_storage_outage_is_not_a_broken_chain(pool: PgPool) {
 }
 
 /// PRIV-029, F33: a missing object raises one High alert; the next night's break adds none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_missing_object_raises_one_alert_while_open(pool: PgPool) {
     let (stream, registry) = stream_over(Answering(not_found));
     let first = night(&pool, &stream, &registry).await;
@@ -234,7 +234,7 @@ async fn a_missing_object_raises_one_alert_while_open(pool: PgPool) {
 #[tokio::test]
 async fn the_local_stand_in_maps_only_a_missing_file_to_not_found() {
     let root: PathBuf =
-        std::env::temp_dir().join(format!("askhava-alert-lifecycle-{}", std::process::id()));
+        std::env::temp_dir().join(format!("laftly-alert-lifecycle-{}", std::process::id()));
     let _fresh = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("audit/0000000000000000001.json")).expect("directory");
     let storage = LocalStorage::new(&format!("file://{}", root.display())).expect("storage");
@@ -254,7 +254,7 @@ async fn the_local_stand_in_maps_only_a_missing_file_to_not_found() {
 /// OPS-029, OPS-035, D-5081: the owner home lists the open unpushed Low volume alert by its plain
 /// name with no button, the pushed alert still with its button and only above, and never a
 /// resolved alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_owner_home_lists_alerts_that_did_not_push(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");

@@ -128,7 +128,7 @@ pub struct SendCounts {
     pub calls_to_number: i64,
     /// Codes sent for this job.
     pub for_job: i64,
-    /// Codes sent by Ask Hava in all.
+    /// Codes sent by Laftly in all.
     pub global: i64,
 }
 
@@ -280,7 +280,7 @@ pub enum Plan {
 /// The text-pick rule (PICK-031, PICK-032, PICK-036, PICK-016, CON-029, D-068, D-147): a job takes a
 /// pick in Quotes ready or Awaiting confirm. A job paused by the homeowner takes no new pick
 /// (CON-029), so "exactly one job" counts only the jobs not paused: with more than one of them (or
-/// a named number that is none of the open jobs) Ask Hava asks which, listing them; with none open
+/// a named number that is none of the open jobs) Laftly asks which, listing them; with none open
 /// it gives the status reply; with only paused ones open the YES is refused as paused. With one
 /// chosen job, a pause stops it, an unknown or unavailable quote is refused, a missing Terms line
 /// is sent first, and otherwise it picks, replaces the waiting pick or repeats it.

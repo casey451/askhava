@@ -5,8 +5,8 @@
 //! or punycode ending is a link, and the class guard feeds the checks every hostile spelling of a
 //! refused text. Fake text only.
 
-use askhava_catalog::api::RESTRICTED_WORDS;
-use askhava_core::api::text_disguises;
+use laftly_catalog::api::RESTRICTED_WORDS;
+use laftly_core::api::text_disguises;
 
 use super::schemas::scrubbed;
 use crate::output_checks::{Against, check_output};

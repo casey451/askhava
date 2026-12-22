@@ -1,4 +1,4 @@
-//! The pick code by email when Ask Hava can't text the homeowner, and the "<number> YES" text from
+//! The pick code by email when Laftly can't text the homeowner, and the "<number> YES" text from
 //! an opted-out homeowner's own phone (PICK-029, PICK-030, D-050, D-477, D-478; T095, D-1612 to
 //! D-1614).
 //!
@@ -11,12 +11,12 @@
 //! `picks.code_attempt` rows, counted by vault contact, never the address. [`opted_out_yes`]
 //! picks with no text back, only once the PICK-016 Terms line was sent for that request.
 
-use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::read_conversation_for_pick_code;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
 use jiff::tz::{TimeZone, offset};
+use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::read_conversation_for_pick_code;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::Sha256;
 use sqlx::types::Uuid;
@@ -32,7 +32,7 @@ use crate::service::{
     lock_verify_day, shown_business, view,
 };
 
-/// Whether Ask Hava may text the homeowner now (PICK-029).
+/// Whether Laftly may text the homeowner now (PICK-029).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Texting {
     /// Texting works: codes go by text (PICK-013).

@@ -9,9 +9,9 @@
 -- the audit row of each read is ops.audit_log's (PRIV-003). All tables are new and empty.
 
 CREATE SCHEMA IF NOT EXISTS privacy;
-GRANT USAGE ON SCHEMA privacy TO askhava_app;
+GRANT USAGE ON SCHEMA privacy TO laftly_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA privacy
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO askhava_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO laftly_app;
 
 -- The key version a sealed value starts with (its first two bytes, big-endian).
 CREATE FUNCTION privacy.sealed_version(sealed bytea) RETURNS integer

@@ -11,18 +11,6 @@ use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
-use askhava_businesses::api::{
-    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
-    set_job_types, set_towns, welcome_sent,
-};
-use askhava_core::api::{Clock, Environment, MIGRATOR, ManualClock, Settings};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_licensing::api::{ROC_HEADER, check_license, import_roc_list};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
-use askhava_server::chat_codes::chat_keys;
-use askhava_server::inbound_text::Webhooks;
-use askhava_server::{RouterParts, build_router, build_router_with_clock};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -30,13 +18,25 @@ use axum::http::{Request, header};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
+    set_job_types, set_towns, welcome_sent,
+};
+use laftly_core::api::{Clock, Environment, MIGRATOR, ManualClock, Settings};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_licensing::api::{ROC_HEADER, check_license, import_roc_list};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
+use laftly_server::chat_codes::chat_keys;
+use laftly_server::inbound_text::Webhooks;
+use laftly_server::{RouterParts, build_router, build_router_with_clock};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
-const PRE: &str = "__Host-askhava-pre";
+const HOST: &str = "laftly.test";
+const PRE: &str = "__Host-laftly-pre";
 const APPROVED: &str = r#"{"sid":"VE00000000000000000000000000000692","valid":true}"#;
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-0692";
 const ROC_NUMBER: &str = "ROC900692";
@@ -69,26 +69,26 @@ async fn fake_verify() -> String {
 /// The assembled router with the chat's code keys over a fake Verify that approves every code;
 /// on `clock` through `build_router_with_clock`, else through `build_router`.
 async fn router(pool: &PgPool, clock: Option<Arc<dyn Clock>>) -> Router {
-    askhava_server::catalog_start::store_catalog(pool)
+    laftly_server::catalog_start::store_catalog(pool)
         .await
         .expect("catalog");
     let verify_url = fake_verify().await;
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_ID_SECRET", ID_SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_ID_SECRET", ID_SECRET),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &verify_url),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &verify_url),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
         ("VAULT_KEY", &vault_key(0x49)),
         ("VAULT_INDEX_KEY", &vault_key(0x64)),
     ]
@@ -117,7 +117,7 @@ async fn router(pool: &PgPool, clock: Option<Arc<dyn Clock>>) -> Router {
 /// One active, welcomed R-37 business serving Lake Havasu City and ticking leak repair.
 async fn covered(pool: &PgPool) {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let now = Timestamp::now();

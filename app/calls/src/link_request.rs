@@ -13,9 +13,9 @@
 //! repeat on the same line (`request_link`'s once-per-line rule) store nothing. T391's
 //! `link_reply` reads the pending link while `expires_at` is still in the future.
 
-use askhava_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

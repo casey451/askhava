@@ -1,29 +1,29 @@
 //! T924; TD-PICK-10, TD-PRIV-30, TD-INT-11; D-6194; fake data only.
 //! Real SMS/chat intake, vault address/read-back, verified paid release and request spans.
-use askhava_adapters::api::{
-    AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
-    PaymentsAdapter, TwilioConfig, WebhookVendor, verify_webhook,
-};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    ChatError, ChatIn, ChatSettings, Checked, CodeStep, Handled, IntakeError, RawReply, Reply,
-    TextIn, chat_contact, chat_message, chat_raw_message, check_code, receive_raw_reply, send_code,
-    start_chat,
-};
-use askhava_jobs::api::{JobStatus, move_to};
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_payments::api::{Releasable, StripeAccount, VerifiedStripeEvent, paid_release};
-use askhava_picks::api::Released;
-use askhava_privacy::api::{
-    Field, NewContact, Purpose, Reader, Vault, grant_for, read_contact, read_for_readback,
-    store_contact,
-};
 use axum::http::Request;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
+use laftly_adapters::api::{
+    AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
+    PaymentsAdapter, TwilioConfig, WebhookVendor, verify_webhook,
+};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    ChatError, ChatIn, ChatSettings, Checked, CodeStep, Handled, IntakeError, RawReply, Reply,
+    TextIn, chat_contact, chat_message, chat_raw_message, check_code, receive_raw_reply, send_code,
+    start_chat,
+};
+use laftly_jobs::api::{JobStatus, move_to};
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_payments::api::{Releasable, StripeAccount, VerifiedStripeEvent, paid_release};
+use laftly_picks::api::Released;
+use laftly_privacy::api::{
+    Field, NewContact, Purpose, Reader, Vault, grant_for, read_contact, read_for_readback,
+    store_contact,
+};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 use sha2::Sha256;
@@ -69,7 +69,7 @@ fn secret() -> SecretString {
 /// Test fixture or assertion helper.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -342,7 +342,7 @@ fn stamp() -> Timestamp {
 /// Connected job and paid pick, seeded as in release_fraud_race.rs.
 async fn paid_job(pool: &PgPool, business: Uuid) -> Uuid {
     let mut db = pool.acquire().await.expect("connection");
-    let job = askhava_jobs::api::create(&mut db, stamp(), false, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, stamp(), false, Actor::System)
         .await
         .expect("job");
     let path = [
@@ -366,24 +366,24 @@ async fn paid_job(pool: &PgPool, business: Uuid) -> Uuid {
 /// A masked pool of one fake number.
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
     .collect();
-    let settings = askhava_core::api::Settings::from_pairs(pairs.clone()).expect("settings");
+    let settings = laftly_core::api::Settings::from_pairs(pairs.clone()).expect("settings");
     TwilioConfig::from_settings(&settings, pairs)
         .expect("pool")
         .pool()
@@ -467,7 +467,7 @@ fn safe_address(got: Option<&str>, callback: &str) {
 }
 
 /// V03: real SMS name/address reply with each phone spelling, plus ZIP/unit/house controls.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v03_sms_callback_not_sealed(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     for (n, callback) in CALLBACKS.iter().enumerate() {
@@ -491,7 +491,7 @@ async fn v03_sms_callback_not_sealed(pool: PgPool) {
 }
 
 /// V03: verified web chat drives the actual chat raw-reply entry, not just the splitter.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v03_chat_callback_not_sealed(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     for (n, callback) in CALLBACKS.iter().enumerate() {
@@ -532,7 +532,7 @@ async fn v03_chat_callback_not_sealed(pool: PgPool) {
 }
 
 /// V03: a legacy stored address whose first comma follows the callback cannot be spoken.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v03_readback_legacy_address(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let who = store_contact(
@@ -557,13 +557,13 @@ async fn v03_readback_legacy_address(pool: PgPool) {
 
 /// V03: paid release of a clean address still shows only the allowed first name and street.
 /// The proof comes from the existing server singleton, using a signed, verified payment event.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v03_paid_release_clean_control(pool: PgPool) {
     paid_address(&pool, "Zelda 12 Test St", false).await;
 }
 
 /// V03: callback supplied through SMS must not appear at the real paid-release sink.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v03_paid_release_callback(pool: PgPool) {
     paid_address(&pool, "Zelda 12 Test St call 928-555-0142", true).await;
 }
@@ -572,14 +572,14 @@ async fn v03_paid_release_callback(pool: PgPool) {
 async fn name_job(pool: &PgPool, conversation: Uuid, job: Uuid) {
     let mut db = pool.acquire().await.expect("connection");
     let code = job.simple().to_string();
-    let answer = askhava_intake::api::Answer {
+    let answer = laftly_intake::api::Answer {
         conversation,
         question: "job.plumbing.p0",
         options: Some(&[(code.as_str(), "fakejob")]),
         words: "fakejob",
         reply: (Uuid::new_v4(), at(3)),
     };
-    askhava_intake::api::record_answer(&mut db, &answer)
+    laftly_intake::api::record_answer(&mut db, &answer)
         .await
         .expect("job named");
     link_job(&mut db, answer.conversation, job).await;
@@ -615,7 +615,7 @@ async fn paid_address(pool: &PgPool, words: &str, may_reject: bool) {
     ask_name_address(&mut db, id, 1).await;
     let _answer = reply(&mut db, &text(who, words, 2)).await;
     let stored = address(&mut db, who).await;
-    let business = askhava_businesses::api::create(&mut db, false, stamp())
+    let business = laftly_businesses::api::create(&mut db, false, stamp())
         .await
         .expect("business");
     drop(db);
@@ -625,7 +625,7 @@ async fn paid_address(pool: &PgPool, words: &str, may_reject: bool) {
         pool.clone(),
         vault(),
         masked(),
-        Arc::new(askhava_core::api::ManualClock::new(stamp())),
+        Arc::new(laftly_core::api::ManualClock::new(stamp())),
     );
     let answer = sink
         .settle_and_release(cleared(pool, job, business).await)
@@ -658,7 +658,7 @@ fn span_fields(id: &str) -> String {
             .header("x-request-id", id)
             .body(())
             .expect("request");
-        let span = askhava_core::api::request_span(&req);
+        let span = laftly_core::api::request_span(&req);
         let _entered = span.enter();
         tracing::info!("handled");
     });
@@ -715,7 +715,7 @@ fn v11_onsite_release_refused() {
 /// V03: callback-bearing addresses are rejected, ordinary ZIP/unit/house controls survive.
 #[test]
 fn v03_splitter_callback_controls() {
-    use askhava_intake::api::rules::split_name_address;
+    use laftly_intake::api::rules::split_name_address;
     for raw in [
         "Zelda 12 Test St call (928) 555.0142",
         "Zelda 12 Test St 928-555-0142 / 555-0143",
@@ -745,7 +745,7 @@ fn v03_splitter_callback_controls() {
 /// V03 boundaries (D-6385): the nearest phone and the nearest address on each side of the rule.
 #[test]
 fn v03_phone_shaped_boundaries() {
-    use askhava_privacy::api::phone_shaped;
+    use laftly_privacy::api::phone_shaped;
     for phone in [
         "+1 928 555 0142",
         "928555-0142",
@@ -781,7 +781,7 @@ fn v03_phone_shaped_boundaries() {
 /// V03: a house number, unit, ZIP or ZIP+4, in any script or joiner, is never phone-shaped.
 #[test]
 fn v03_phone_shaped_keeps_addresses() {
-    use askhava_privacy::api::phone_shaped;
+    use laftly_privacy::api::phone_shaped;
     for address in [
         "12 Test St Apt 123 86403-1234",
         "12 Test St 86403 1234",

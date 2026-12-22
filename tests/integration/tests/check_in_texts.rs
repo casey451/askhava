@@ -8,36 +8,36 @@
 
 use std::collections::BTreeSet;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_businesses::api::AccountStatus;
-use askhava_calls::api::{AnsweredBy, Caller, LoggedCall};
-use askhava_core::api::{IdSecret, LinkToken, brand};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    JOB_TEXT_TEMPLATES, JobStart, JobTextKeys, JobTextStep, Opened, TextIn, begin_job,
-    job_text_body, job_text_step, parse_job_text, receive_text,
-};
-use askhava_jobs::api::quote_token::resolve;
-use askhava_jobs::api::{
-    CHECK_IN_KIND, JobStatus, TEXT_KIND, current, job_number, move_to, schedule_check_ins,
-};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_payments::api::{Contact, EmailCheck, UnreachableFacts, decide_unreachable};
-use askhava_picks::api::{
-    AtNinetySix, ReleasedPick, UNREACHABLE_CLOSED_TEMPLATE, call_record, check_ins_at_release,
-    decide_at_96_hours,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, DayPart, Format, OfferTown, Price, QuoteForm, QuoteRules, Shape,
-    Submitted, UPDATE_TEXTS, check, parse_quote, scan, send_cards, submit_quote,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_businesses::api::AccountStatus;
+use laftly_calls::api::{AnsweredBy, Caller, LoggedCall};
+use laftly_core::api::{IdSecret, LinkToken, brand};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    JOB_TEXT_TEMPLATES, JobStart, JobTextKeys, JobTextStep, Opened, TextIn, begin_job,
+    job_text_body, job_text_step, parse_job_text, receive_text,
+};
+use laftly_jobs::api::quote_token::resolve;
+use laftly_jobs::api::{
+    CHECK_IN_KIND, JobStatus, TEXT_KIND, current, job_number, move_to, schedule_check_ins,
+};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_payments::api::{Contact, EmailCheck, UnreachableFacts, decide_unreachable};
+use laftly_picks::api::{
+    AtNinetySix, ReleasedPick, UNREACHABLE_CLOSED_TEMPLATE, call_record, check_ins_at_release,
+    decide_at_96_hours,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, DayPart, Format, OfferTown, Price, QuoteForm, QuoteRules, Shape,
+    Submitted, UPDATE_TEXTS, check, parse_quote, scan, send_cards, submit_quote,
+};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -84,7 +84,7 @@ fn days(n: i64) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x57), &key(0x67), &url).expect("vault")
 }
 
@@ -192,7 +192,7 @@ fn card_for(business: Uuid) -> (CardJob, CardBusiness) {
 async fn quoted(db: &mut PgConnection, visit: jiff::civil::Date) -> (Uuid, Uuid) {
     let job = her_job(db, OTHER_PHONE).await;
     walk(db, job, &[JobStatus::Intake, JobStatus::Open]).await;
-    let business = askhava_businesses::api::create(db, false, ts(DAY))
+    let business = laftly_businesses::api::create(db, false, ts(DAY))
         .await
         .expect("business");
     let (card, holder) = card_for(business);
@@ -237,7 +237,7 @@ async fn check_ins(db: &mut PgConnection, job: Uuid) -> Vec<(String, Timestamp)>
 /// TD-JOB-13 (JOB-015, D-1811 (2)): a release of a Connected job queues day 3 from the later of
 /// the release and the earliest visit (start of that Arizona day) and day 14 from the release,
 /// once; a job not yet Connected gets none; with no visit day 3 counts from the release.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_13_a_release_that_connects_schedules_the_check_ins(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (job, business) = quoted(&mut db, jiff::civil::date(2026, 11, 7)).await;
@@ -286,7 +286,7 @@ async fn event(db: &mut PgConnection, job: Uuid, template: &str) -> Value {
 /// scan as a listed template.
 #[test]
 fn td_job_13_the_new_templates_render_in_both_languages() {
-    let link = "https://askhava.com/f/fake-token";
+    let link = "https://laftly.com/f/fake-token";
     for template in NEW {
         assert!(
             JOB_TEXT_TEMPLATES.contains(&template),
@@ -338,7 +338,7 @@ fn td_job_13_the_new_templates_render_in_both_languages() {
 /// TD-JOB-13 (JOB-015, JOB-017, TXT-029, SEC-037): `intake`'s sender sends each new template to
 /// her (none refused as a bad payload); the feedback request carries a live `/f/` link to her own
 /// job, and nothing else carries a link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_13_the_sender_sends_each_new_template(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let job = connected(&mut db).await;
@@ -445,7 +445,7 @@ async fn closed_texts(pool: &PgPool, job: Uuid) -> Vec<(i64, Value)> {
 /// TD-JOB-13 (JOB-027, D-1818): a failed refund queues no close text; the refund's close queues
 /// `unreachable_closed` once, at the closed job's version, with the job number and the business's
 /// public name only, and a second run queues nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_13_the_unreachable_close_queues_its_text_once(pool: PgPool) {
     let case = released(&pool).await;
     let call = |hours: i64| {
@@ -474,7 +474,7 @@ async fn td_job_13_the_unreachable_close_queues_its_text_once(pool: PgPool) {
     let now = days(7);
     assert!(matches!(
         decide_unreachable(&facts, now),
-        askhava_payments::api::RefundDecision::Refund(_)
+        laftly_payments::api::RefundDecision::Refund(_)
     ));
     let secret = secret();
     let down = decide_at_96_hours(&pool, (&FakeStripe(false), &secret), &case, &facts, now).await;
@@ -495,7 +495,7 @@ async fn td_job_13_the_unreachable_close_queues_its_text_once(pool: PgPool) {
 
 /// TD-JOB-13 (JOB-015, D-1812): the check-ins `jobs` queues name only the two check-in
 /// templates, both of which the sender takes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_13_queued_check_ins_name_sendable_templates(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let job = connected(&mut db).await;

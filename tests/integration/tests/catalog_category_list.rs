@@ -6,17 +6,17 @@
 //! switched-on one on, that the not-offered names are listed, and that a category with an empty
 //! plural makes the list an error rather than a guessed name. Fake data only.
 
-use askhava_catalog::api::{
+use laftly_catalog::api::{
     CatalogError, CategoryList, category, category_list, category_list_from, load_embedded, parse,
 };
-use askhava_integration::set_app_role;
+use laftly_integration::set_app_role;
 use sqlx::PgPool;
 
 const FILE: &str = include_str!("../../../docs/catalog/categories.yaml");
 
 async fn listed(pool: &PgPool) -> CategoryList {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     load_embedded(&mut conn).await.expect("load");
     category_list(&mut conn).await.expect("list")
 }
@@ -32,7 +32,7 @@ fn every_category_of_the_file_has_a_plural() {
 }
 
 /// TD-LIC-01, WEB-015, WEB-023: the list holds every stored category, each with its plural.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_list_holds_every_category_with_its_plural(pool: PgPool) {
     let list = listed(&pool).await;
     let catalog = parse(FILE).expect("parse");
@@ -63,7 +63,7 @@ async fn the_list_holds_every_category_with_its_plural(pool: PgPool) {
 }
 
 /// TD-LIC-01, WEB-023: a switched-off category reads off and a switched-on one on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_list_shows_each_switch(pool: PgPool) {
     let list = listed(&pool).await;
     let on = |code: &str| {
@@ -79,7 +79,7 @@ async fn the_list_shows_each_switch(pool: PgPool) {
 }
 
 /// TD-LIC-01, WEB-023, LIC-004: the not-offered names are listed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_list_names_the_kinds_not_offered(pool: PgPool) {
     let list = listed(&pool).await;
     let catalog = parse(FILE).expect("parse");
@@ -90,10 +90,10 @@ async fn the_list_names_the_kinds_not_offered(pool: PgPool) {
 }
 
 /// WEB-015, D-3879: a category with an empty plural makes the list an error, never a guessed name.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_empty_plural_is_an_error(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     load_embedded(&mut conn).await.expect("load");
     let text = FILE.replacen("plural: plumbers", "plural: \"\"", 1);
     assert_ne!(text, FILE);

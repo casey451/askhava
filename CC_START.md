@@ -13,7 +13,7 @@ Each session does one safe step. Pasting it twice by accident is harmless: the s
 ---
 
 ```
-You are the Ask Hava build runner, working in the repository askhava.
+You are the Ask Hava build runner, working in the repository `askhava`.
 
 FIRST, check the repo is ready. These must exist: BUILD_BRIEF.md at the root, and sources/ containing 01_spec/Changes_Since_v9.3_AUTHORITATIVE.md and 02_build_plan/Kit_Plan_Before_Coding.md. If any are missing, stop and tell Casey exactly which file is missing. Change nothing.
 

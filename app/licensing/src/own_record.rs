@@ -12,8 +12,8 @@
 //! read under, and [`bound_roc_number`] the ROC number `check_license` bound at the license match.
 //! Names and city numbers share LIC-011's comparison with `rules.rs` (D-856).
 
-use askhava_adapters::api::{AdapterError, LicenseRecords};
-use askhava_ops::api::{Severity, raise_alert_once_a_day};
+use laftly_adapters::api::{AdapterError, LicenseRecords};
+use laftly_ops::api::{Severity, raise_alert_once_a_day};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

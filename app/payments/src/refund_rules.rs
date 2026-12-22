@@ -11,8 +11,8 @@
 //! and a business that talked to the homeowner is never a no-show (D-1531). FEE-026's retry and
 //! its block on a disputed charge are T066's (`refunds.rs`, `disputes.rs`), not modelled here.
 
-use askhava_core::api::is_business_hours;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::is_business_hours;
 use sqlx::types::Uuid;
 
 /// FEE-022: business attempts count only inside this long after the release.
@@ -104,7 +104,7 @@ pub enum Unmet {
     TooFewAttempts(u8),
     /// FEE-022: the counted attempts were less than 3 hours apart.
     AttemptsTooClose,
-    /// FEE-022, D-286: Ask Hava neither sent nor attempted the missed-call text or its email.
+    /// FEE-022, D-286: Laftly neither sent nor attempted the missed-call text or its email.
     NoMissedCallNotice,
     /// FEE-022: the homeowner replied DONE or PROBLEM.
     DoneOrProblemReply,

@@ -39,7 +39,7 @@ from typing import Any
 
 FLOOR_FILE = "tests/coverage_floor.json"
 # `Ci`'s --exclude list: the two trybuild drivers, whose .stderr files are tied to the stable rustc (D-488).
-EXCLUDED = ("askhava-security", "askhava-recovery-tests")
+EXCLUDED = ("laftly-security", "laftly-recovery-tests")
 SECTIONS = ("dependencies", "dev-dependencies", "build-dependencies")
 SLACK = 0.005  # rounding slack: a part 0.005 points under its floor still passes, as in Ci since D-694
 

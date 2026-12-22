@@ -24,7 +24,7 @@
 //! `(Messaging, ConversationSend)` (PICK-030, D-6778), which audits a miss by contact ID only.
 //! The contact purge deletes the row ([`forget_conversation_email`]).
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Acquire, PgConnection};

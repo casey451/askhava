@@ -32,15 +32,15 @@
 //! Connected before the pick moves (`connect::connect_on_settle`); a job not in Awaiting confirm
 //! or Payment pending ends the pick through `connect::end_pending` and answers [`Settled::Left`].
 
-use askhava_adapters::api::MaskedPool;
-use askhava_calls::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::MaskedPool;
+use laftly_calls::api::{
     CallsError, Connected, assign_number, hold_line_assignments, job_line, pick_has_line,
 };
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
-use askhava_jobs::api::lock_for_quote_change;
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
-use askhava_payments::api::Releasable;
-use jiff::Timestamp;
+use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
+use laftly_jobs::api::lock_for_quote_change;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_payments::api::Releasable;
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -227,11 +227,11 @@ pub async fn accepted_pick(
 /// replacement. The request itself need not be open (D-6949).
 ///
 /// # Errors
-/// [`askhava_calls::api::CallsError::Database`] on a failed read.
+/// [`laftly_calls::api::CallsError::Database`] on a failed read.
 pub async fn calling_release(
     db: &mut PgConnection,
-    call: askhava_calls::api::WhosCalling,
-) -> Result<Option<Timestamp>, askhava_calls::api::CallsError> {
+    call: laftly_calls::api::WhosCalling,
+) -> Result<Option<Timestamp>, laftly_calls::api::CallsError> {
     let released = sqlx::query_scalar!(
         "SELECT r.released_at FROM picks.release r JOIN picks.pick p ON p.id = r.pick_id
          WHERE r.pick_id = $1 AND r.job_id = $2 AND r.business_id = $3 AND r.contact_id = $4
@@ -244,7 +244,7 @@ pub async fn calling_release(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| askhava_calls::api::CallsError::Database)?;
+    .map_err(|_| laftly_calls::api::CallsError::Database)?;
     Ok(released.map(|at| at.to_jiff()))
 }
 
@@ -365,11 +365,11 @@ mod tests {
     //! D-2017: `retry_line` opens a released pick's line only while the pick is paid or free.
     //! The pick and release rows are seeded in this crate's own schema; fake IDs and numbers.
 
-    use askhava_adapters::api::{MaskedPool, TwilioConfig};
-    use askhava_calls::api::job_had_line;
-    use askhava_core::api::{Claimed, Settings};
-    use askhava_ops::api::Actor;
     use jiff::Timestamp;
+    use laftly_adapters::api::{MaskedPool, TwilioConfig};
+    use laftly_calls::api::job_had_line;
+    use laftly_core::api::{Claimed, Settings};
+    use laftly_ops::api::Actor;
     use serde_json::json;
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};
@@ -380,19 +380,19 @@ mod tests {
     /// A masked pool of one fake number.
     fn masked() -> MaskedPool {
         let pairs: Vec<(String, String)> = [
-            ("ASKHAVA_APP_ENV", "dev"),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_APP_ENV", "dev"),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
             (
-                "ASKHAVA_TWILIO_ACCOUNT_SID",
+                "LAFTLY_TWILIO_ACCOUNT_SID",
                 "AC00000000000000000000000000000000",
             ),
-            ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+            ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
             (
-                "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+                "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
                 "VA00000000000000000000000000000001",
             ),
-            ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-            ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+            ("LAFTLY_MASKED_POOL_SIZE", "1"),
+            ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -406,10 +406,10 @@ mod tests {
 
     /// A released pick at `status`, its release row bound to a fake contact: `(pick, job)`.
     async fn released(db: &mut PgConnection, status: PickStatus) -> (Uuid, Uuid) {
-        let business = askhava_businesses::api::create(db, false, Timestamp::now())
+        let business = laftly_businesses::api::create(db, false, Timestamp::now())
             .await
             .expect("business");
-        let job = askhava_jobs::api::create(db, Timestamp::now(), false, Actor::System)
+        let job = laftly_jobs::api::create(db, Timestamp::now(), false, Actor::System)
             .await
             .expect("job");
         let pick = sqlx::query_scalar!(
@@ -447,7 +447,7 @@ mod tests {
 
     /// TD-PICK-50, D-2017 (CALL-001, PRIV-005): a released pick that is now a no-show or
     /// fraud-refunded gets no line from the retry; a paid one does.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_pick_50_the_line_retry_opens_only_for_a_paid_or_free_pick(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         for status in [PickStatus::NoShow, PickStatus::FraudRefunded] {
@@ -466,17 +466,17 @@ mod tests {
     }
     /// TD-CALL-27, D-4338 (CALL-009, CALL-010): a paid pick's retry for a job cancelled before it
     /// ran opens no line.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_call_27_the_line_retry_opens_nothing_for_a_final_job(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         let (pick, job) = released(&mut db, PickStatus::Paid).await;
-        let status = askhava_jobs::api::current(&mut db, job)
+        let status = laftly_jobs::api::current(&mut db, job)
             .await
             .expect("job")
             .status;
-        let to = askhava_jobs::api::JobStatus::Cancelled;
+        let to = laftly_jobs::api::JobStatus::Cancelled;
         let moved =
-            askhava_jobs::api::move_to(&mut db, job, (status, to), Timestamp::now(), Actor::System)
+            laftly_jobs::api::move_to(&mut db, job, (status, to), Timestamp::now(), Actor::System)
                 .await
                 .expect("moved");
         assert!(moved.applied().is_some(), "cancelled");

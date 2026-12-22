@@ -23,5 +23,5 @@ CREATE TABLE intake.web_chat_session (
   started_at timestamptz NOT NULL,
   CHECK (verified_at IS NULL OR (contact_id IS NOT NULL AND code_sent_at IS NOT NULL))
 );
-GRANT SELECT, INSERT ON intake.web_chat_session TO askhava_app;
-GRANT UPDATE ON intake.web_chat_session TO askhava_app;
+GRANT SELECT, INSERT ON intake.web_chat_session TO laftly_app;
+GRANT UPDATE ON intake.web_chat_session TO laftly_app;

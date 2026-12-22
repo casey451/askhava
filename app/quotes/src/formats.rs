@@ -9,7 +9,7 @@
 //! makes it a monthly price. [`visit_schedule_of`] reads the stored schedule (migration 0157);
 //! `edit_withdraw::save_quote` stores it with the quote. No fee code here (D-491).
 
-use askhava_catalog::api::Category;
+use laftly_catalog::api::Category;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -218,7 +218,7 @@ impl PriceProblem {
 /// L-2946, A11Y-030: use the same dollar grammar as the largest-job limit.
 /// Keep the field that failed so the form can point at the original input.
 fn dollars(text: &str, problem: PriceProblem) -> Result<u64, PriceProblem> {
-    askhava_core::api::parse_dollar_cents(text).ok_or(problem)
+    laftly_core::api::parse_dollar_cents(text).ok_or(problem)
 }
 
 /// PICK-053: check the low amount before the high amount, in form order.

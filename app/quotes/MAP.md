@@ -1,8 +1,8 @@
-# `askhava-quotes` file map
+# `laftly-quotes` file map
 
 Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
-- `src/api.rs`: The public face of `askhava-quotes`: everything other crates may call.
+- `src/api.rs`: The public face of `laftly-quotes`: everything other crates may call.
 - `src/auto_confirm_box.rs`: The "Auto-confirm and pay if picked" tick stored with a quote.
 - `src/business_left.rs`: A business leaving withdraws its open quotes.
 - `src/business_numbers.rs`: One business's card and quote counts for the portal's "Your numbers" panel.
@@ -25,7 +25,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/job_page.rs`: The business job page's data.
 - `src/job_text.rs`: The job's stored words and cards: the scrubbed description and the card shown, approved and sent, kept per job for 3 years after close.
 - `src/late_cards.rs`: Late job cards for a business that became eligible.
-- `src/lib.rs`: Quotes (`askhava-quotes`, layer 5): who receives each job card, the cards and the quotes (`docs/architecture.md` section 3).
+- `src/lib.rs`: Quotes (`laftly-quotes`, layer 5): who receives each job card, the cards and the quotes (`docs/architecture.md` section 3).
 - `src/models.rs`: The records matching reads and returns, and the `quotes.job_card` query.
 - `src/month_cards.rs`: Last month's job cards per business for the monthly missed-cards email.
 - `src/notes.rs`: A quote's notes box: up to 300 characters about the job only.

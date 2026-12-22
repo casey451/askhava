@@ -20,14 +20,14 @@
 use std::future::Future;
 use std::time::Duration;
 
-use askhava_adapters::api::{AdapterError, ListedCharge, SentMessage, SmsSentLog};
-use askhava_messaging::api::{
-    Lines, ListedText, ReplayMatch, ReplaySent, mark_replayed_sent, replay_match, replay_window,
-};
-use askhava_payments::api::{ChargePage, PAGE_SIZE, Rebuilt, StripeCharge, rebuild_charge};
-use askhava_privacy::api::Vault;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, ListedCharge, SentMessage, SmsSentLog};
+use laftly_messaging::api::{
+    Lines, ListedText, ReplayMatch, ReplaySent, mark_replayed_sent, replay_match, replay_window,
+};
+use laftly_payments::api::{ChargePage, PAGE_SIZE, Rebuilt, StripeCharge, rebuild_charge};
+use laftly_privacy::api::Vault;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -45,7 +45,7 @@ pub trait ChargeSource {
     ) -> impl Future<Output = Result<ChargePage, AdapterError>> + Send;
 }
 
-impl<T: askhava_payments::api::ReconcileStripe> ChargeSource for T {
+impl<T: laftly_payments::api::ReconcileStripe> ChargeSource for T {
     fn list_page(
         &self,
         since: Timestamp,

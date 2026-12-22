@@ -10,12 +10,12 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_portals::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_portals::api::{
     CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeTo, ConfirmCodes, PortalsError,
     check_link_code, send_confirm_code, send_link_code,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -139,7 +139,7 @@ async fn mark_shared(pool: &PgPool, (member, business): (Uuid, Uuid), shared: bo
 /// is not shared (a `shared = false` row, the nearest wrong input), gets exactly one emailed
 /// code, no text and no call; the line says email and never shows the address; the press path
 /// still answers `NoPhone` for the same person and sends nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_25_an_email_only_member_gets_one_email_code_never_a_text_or_call(pool: PgPool) {
     let w = world();
     mark_shared(&pool, (w.email, w.business), false).await;
@@ -161,7 +161,7 @@ async fn td_biz_25_an_email_only_member_gets_one_email_code_never_a_text_or_call
 
 /// TD-BIZ-25 (SEC-004, SEC-020): the emailed code checks right against the same address; a
 /// wrong code and a short one do not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_25_the_emailed_code_checks_and_a_wrong_one_does_not(pool: PgPool) {
     let w = world();
     let to = (IP, w.email, Uuid::new_v4());
@@ -188,7 +188,7 @@ async fn td_biz_25_the_emailed_code_checks_and_a_wrong_one_does_not(pool: PgPool
 /// SEC-027, TD-BIZ-25: while the email-only person's inbox is marked shared, no code is
 /// emailed (`NoPhone`, nothing sent, no send spent) and a check asks nothing of Verify; a
 /// person with a phone and a shared inbox still gets the text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_027_a_shared_inbox_gets_no_email_code(pool: PgPool) {
     let w = world();
     mark_shared(&pool, (w.email, w.business), true).await;
@@ -208,7 +208,7 @@ async fn sec_027_a_shared_inbox_gets_no_email_code(pool: PgPool) {
 
 /// SEC-004, SEC-014: an empty address gets `NoPhone`, sends nothing and spends no send, so after
 /// 11 such answers from one IP (its limit is 10 an hour) a phone behind it still gets its text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_004_an_empty_address_sends_nothing_and_spends_no_send(pool: PgPool) {
     let w = world();
     let (nobody, pick) = (Uuid::new_v4(), Uuid::new_v4());
@@ -223,7 +223,7 @@ async fn sec_004_an_empty_address_sends_nothing_and_spends_no_send(pool: PgPool)
 
 /// TD-BIZ-25 (SEC-004, TXT-038): a person with a phone gets the link's code by text exactly as
 /// the press path sends it, and it checks against that phone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_25_a_phone_gets_the_text_as_the_press_path_does(pool: PgPool) {
     let w = world();
     let pick = Uuid::new_v4();
@@ -241,7 +241,7 @@ async fn td_biz_25_a_phone_gets_the_text_as_the_press_path_does(pool: PgPool) {
 
 /// SEC-014: the sixth emailed code to one person in a day is refused as a sixth text would be,
 /// and reaches no Verify.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_014_the_send_limit_refuses_an_email_as_a_text(pool: PgPool) {
     let w = world();
     let pick = Uuid::new_v4();
@@ -257,7 +257,7 @@ async fn sec_014_the_send_limit_refuses_an_email_as_a_text(pool: PgPool) {
 }
 
 /// SEC-020: the 21st emailed-code try in an hour for one business is refused before Verify.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_020_the_try_limit_refuses_an_email_code_as_a_text(pool: PgPool) {
     let w = world();
     let picks: [Uuid; 5] = std::array::from_fn(|_| Uuid::new_v4());

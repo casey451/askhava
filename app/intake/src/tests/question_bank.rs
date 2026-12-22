@@ -2,9 +2,9 @@
 //! AI-019, INT-002, INT-004): the question set one question at a time, the smell follow-up and
 //! routing confidence. Fake request words only; the business name is invented.
 
-use askhava_ai::api::WriteSources;
-use askhava_catalog::api::{QuestionBank, QuestionSet, question_bank};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
+use laftly_ai::api::WriteSources;
+use laftly_catalog::api::{QuestionBank, QuestionSet, question_bank};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
 
 use crate::api::rules::{Check, check};
 use crate::api::{
@@ -24,7 +24,7 @@ const AI_ON: BankSettings = BankSettings {
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }

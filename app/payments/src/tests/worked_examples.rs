@@ -80,7 +80,7 @@ fn quote(row: &BTreeMap<String, String>) -> FeeQuote {
 }
 
 /// The row's job from the catalog: its format, set tier and fee-free job types.
-fn job(example: &Example, catalog: &askhava_catalog::api::Catalog) -> FeeJob {
+fn job(example: &Example, catalog: &laftly_catalog::api::Catalog) -> FeeJob {
     let def = catalog
         .categories
         .iter()
@@ -126,7 +126,7 @@ fn check(example: &Example, fee: Fee) {
 /// exactly the pinned recurring and refused lists.
 #[test]
 fn td_fee_01_every_worked_example_matches() {
-    let catalog = askhava_catalog::api::parse(CATEGORIES).expect("catalog parses");
+    let catalog = laftly_catalog::api::parse(CATEGORIES).expect("catalog parses");
     let examples: Examples = serde_saphyr::from_str(EXAMPLES).expect("examples parse");
     let (mut recurring, mut refused, mut checked) = (BTreeSet::new(), BTreeSet::new(), 0);
     for example in &examples.examples {

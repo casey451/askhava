@@ -10,5 +10,5 @@ CREATE TABLE businesses.capability (
   recurring boolean NOT NULL,
   changed_at timestamptz NOT NULL
 );
-GRANT SELECT, INSERT, UPDATE ON businesses.capability TO askhava_app;
-REVOKE DELETE, TRUNCATE ON businesses.capability FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.capability TO laftly_app;
+REVOKE DELETE, TRUNCATE ON businesses.capability FROM laftly_app;

@@ -8,7 +8,7 @@
 //! its phone under `Purpose::Rotation`, and audits and counts the read as `rotate_batch` does. The
 //! phone comes back as a `SecretString`; neither it nor the digest is logged or put in an error.
 
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 

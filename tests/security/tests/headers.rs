@@ -9,13 +9,13 @@
 //! `nosniff`; and `Referrer-Policy: no-referrer`, which covers every token page. A source check
 //! proves `server`'s `build_router` puts the same layer over the whole app.
 
-use askhava_portals::api::{no_store, security_headers};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use axum::middleware::from_fn;
 use axum::response::IntoResponse;
 use axum::routing::get;
+use laftly_portals::api::{no_store, security_headers};
 use tower::ServiceExt;
 
 fn app() -> Router {

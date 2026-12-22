@@ -52,7 +52,7 @@ The clean-up lane starts moving code only when no bug-fix pull request is open a
 
 ## 5. After the fix phase, before the accounts
 
-1. Rename plan change 2b, then **T1010** (the old-brand sweep: about 21,000 references, `ASKHAVA_*` to `LAFTLY_*`) and **T1011** (its guard), per `docs/handoff/2026-12-16-1230.md` "Rename plan change 2b". Opus pre-claim look first (`plan_health.py T1010 T1011`, `old_brand_rename.py --check`). Never run `old_brand_rename.py --apply` by hand.
+1. The old-name sweep is done (D-7603): one pull request ran `scripts/old_brand_rename.py --apply`, so there is no T1010. **T1011**, the repo-wide guard, is queued for the runner, and T127 waits for it. Until T1011 is DONE, run `python3 scripts/old_brand_rename.py --check` on `main` after each merge; exit 1 means an old name came back.
 2. The account checklist plan PR (`docs/handoff/2026-12-16-1230.md` "Accounts": Lob, UptimeRobot, Claude Console and about 20 missing settings in `docs/account-checklist.md`).
 3. Tell Casey the account checkpoint is reached.
 
@@ -61,7 +61,7 @@ The clean-up lane starts moving code only when no bug-fix pull request is open a
 - Start from issue **#2079** and the open **Twilio-path question** (one trial number vs the 10-number pool that needs a paid account). One account per message, phone-friendly, wait for his reply.
 - Test accounts go in Casey's own name; the LLC, EIN and carrier texting registration are only for Gate C. Resend and SendGrid need laftly.com DNS records.
 - Never create accounts, accept terms or handle secrets for him.
-- He clears the checkpoint by commenting "accounts done" on #2079 **only after T1010 and T1011 are DONE**; tell him when he may.
+- He clears the checkpoint by commenting "accounts done" on #2079 **only after T1011 is DONE**; tell him when he may.
 
 ## 7. Resuming the build
 

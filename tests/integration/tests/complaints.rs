@@ -10,16 +10,16 @@
 //! dates only and may reply once before the box closes; and that a member's phone link queues one
 //! owner email while the owner's own link queues none. All IDs, names and numbers are fake.
 
-use askhava_businesses::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
     Acting, BOX_CLOSED_KIND, Checks, ComplaintError, DIGEST_ALERT, Event, NewComplaint,
     PHONE_LINKED_KIND, REPLY_BOX, ReplyFacts, Roles, SAFETY_ALERT, SenderLink, TeamError,
     add_member, add_owner, apply, business, complaints, create, for_casey, has_safety_word,
     link_phone, list_closed, phone_linked_line, record_complaint, reply, run_box_closed,
 };
-use askhava_core::api::{Claimed, brand};
-use askhava_messaging::api::count_segments;
-use askhava_ops::api::Actor;
-use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{Claimed, brand};
+use laftly_messaging::api::count_segments;
+use laftly_ops::api::Actor;
 use proptest::prelude::*;
 use secrecy::SecretString;
 use serde_json::json;
@@ -92,7 +92,7 @@ async fn status(db: &mut PgConnection, b: Uuid) -> &'static str {
 }
 
 /// TD-BIZ-03 (BIZ-011): the reply holds the apology, the independence line, the business's own
-/// phone, the job and the ROC link through askhava.com, in English and Spanish.
+/// phone, the job and the ROC link through laftly.com, in English and Spanish.
 #[test]
 fn td_biz_03_complaint_reply_content() {
     let facts = ReplyFacts {
@@ -126,7 +126,7 @@ fn td_biz_03_complaint_reply_content() {
 
 /// TD-BIZ-03, TD-BIZ-11 (BIZ-012, D-016): the third complaint within 90 days pauses the business;
 /// with the first 91 days before the third it does not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_03_three_in_90_days_pause_and_day_91_does_not(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let a = active_business(&mut db).await.business;
@@ -156,7 +156,7 @@ async fn td_biz_03_three_in_90_days_pause_and_day_91_does_not(pool: PgPool) {
 
 /// TD-BIZ-03, TD-BIZ-11 (OPS-005, D-222, D-280): a safety word writes the alert row at once; every
 /// complaint writes the digest row only once its reply box closes, and only once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_11_safety_alert_at_once_and_digest_after_the_box_closes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let b = active_business(&mut db).await.business;
@@ -199,7 +199,7 @@ fn claimed(payload: serde_json::Value) -> Claimed {
 
 /// TD-BIZ-11 (OPS-005, JOB-006): the box-closed handler lists a closed complaint, is safe to run
 /// twice, refuses a bad payload and drops an unknown complaint.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_11_box_closed_handler_lists_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let b = active_business(&mut db).await.business;
@@ -229,7 +229,7 @@ async fn td_biz_11_box_closed_handler_lists_once(pool: PgPool) {
 
 /// TD-BIZ-11 (BIZ-029, D-200): the business sees kind and dates only, replies once before the box
 /// closes (4 days 23:59 accepted, exactly 5 days refused), and Casey sees the reply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn biz_029_reply_box_open_five_days(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let b = active_business(&mut db).await.business;
@@ -272,7 +272,7 @@ async fn biz_029_reply_box_open_five_days(pool: PgPool) {
 
 /// BIZ-012 (PRIV-001): a bad kind is refused before anything is written, the homeowner's words are
 /// never stored, and the app role cannot delete a complaint.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn complaints_keep_no_words_and_are_never_deleted(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let b = active_business(&mut db).await.business;
@@ -288,7 +288,7 @@ async fn complaints_keep_no_words_and_are_never_deleted(pool: PgPool) {
     let row = "SELECT count(*) FROM businesses.complaint c WHERE id = $1 \
                AND row_to_json(c)::text LIKE '%928-555-0199%'";
     assert_eq!(count(&mut db, row, id).await, 0);
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -317,7 +317,7 @@ const LINK_TASKS: &str = "SELECT count(*) FROM core.task WHERE kind = 'businesse
 
 /// TD-BIZ-11, TD-BIZ-12 (BIZ-033, D-258, D-311): a member's phone link queues one owner email; the
 /// owner's own link queues none (the text and the Approve gate are T148's).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_11_member_phone_link_emails_the_owner(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let owner = active_business(&mut db).await;
@@ -407,7 +407,7 @@ fn biz_029_box_is_five_days() {
 
 /// BIZ-012, D-1719, L-2736: force two direct writers to contend on the parent.
 /// NO KEY UPDATE permits the FK's KEY SHARE but blocks the required FOR UPDATE.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn concurrent_complaints_lock_before_insert_and_pause_once(pool: PgPool) {
     use std::time::Duration;
 

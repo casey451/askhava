@@ -21,7 +21,7 @@
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-use askhava_privacy::api::CONCEPT_LABEL;
+use laftly_privacy::api::CONCEPT_LABEL;
 
 use crate::cards::JobCard;
 use crate::gate::final_gate;

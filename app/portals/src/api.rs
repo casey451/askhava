@@ -1,4 +1,4 @@
-//! The public face of `askhava-portals`: everything other crates may call (D-481).
+//! The public face of `laftly-portals`: everything other crates may call (D-481).
 //!
 //! The shared web security (SEC-009, SEC-012, SEC-013, SEC-034, SEC-042, SEC-048): the header
 //! and cross-site middleware, the CSRF form extractor, sessions with their `__Host-` cookies and

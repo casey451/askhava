@@ -4,27 +4,27 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
     AdapterError, Charge, CodeChannel, IdempotencyKey, PaymentIntent, PaymentsAdapter,
     VerifyAdapter,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     ContactKind, HeardFrom, LIST_DELAY_KEY, MaskedContact, RECORD_UPDATED_TEMPLATE,
     REVIEW_TARGET_KEY, RecordContacts, RecordSeen, SOMEONE_ELSE_LINE, SignUpForm, SignupSettings,
     Step, claim_launch_notice, fee_summary, number_is_old, resume_on_new_record, review_target,
     review_target_line, send_code, sign_up, waiting_on_record,
 };
-use askhava_core::api::brand;
-use askhava_jobs::api::{JobStatus, create, move_to};
-use askhava_licensing::api::ClassMap;
-use askhava_messaging::api::{Language, Registry};
-use askhava_ops::api::Actor;
-use askhava_payments::api::Tier;
-use askhava_picks::api::{ConfirmSettings, WindowRules};
-use askhava_portals::api::{
+use laftly_core::api::brand;
+use laftly_jobs::api::{JobStatus, create, move_to};
+use laftly_licensing::api::ClassMap;
+use laftly_messaging::api::{Language, Registry};
+use laftly_ops::api::Actor;
+use laftly_payments::api::Tier;
+use laftly_picks::api::{ConfirmSettings, WindowRules};
+use laftly_portals::api::{
     DoneFacts, PageLanguage, Parts, Screen, done_facts, done_lines, fee_numbers, signup_page,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -204,7 +204,7 @@ fn td_biz_07_masked_contact_and_kind_before_any_code() {
 
 /// TD-BIZ-07, TD-BIZ-10 (BIZ-026, D-178, D-254): "That number is old" saves the sign-up; the
 /// same record keeps it waiting; a new record contact resumes it with the code to that contact.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_07_number_old_waits_and_a_new_record_resumes(pool: PgPool) {
     let id = signed_up(&pool, "plumbing_repair").await;
     let mut db = pool.acquire().await.expect("conn");
@@ -252,7 +252,7 @@ async fn td_biz_07_number_old_waits_and_a_new_record_resumes(pool: PgPool) {
 
 /// TD-BIZ-07, TD-BIZ-10 (BIZ-026, D-1712): a record whose only change is its email resumes at the
 /// email step, so the code goes to the new email and never again to the old phone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_10_an_email_only_change_resumes_at_the_email(pool: PgPool) {
     let id = signed_up(&pool, "plumbing_repair").await;
     let mut db = pool.acquire().await.expect("conn");
@@ -277,7 +277,7 @@ async fn td_biz_10_an_email_only_change_resumes_at_the_email(pool: PgPool) {
 /// TD-BIZ-10, TD-BIZ-12 (BIZ-026, D-254, D-1712): a business that fixes only its mailing address on
 /// the letter screen resumes at the letter step; a list with no present changed contact (a phone
 /// dropped from the record) keeps it waiting.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_10_an_address_only_change_resumes_at_the_letter(pool: PgPool) {
     let id = signed_up(&pool, "plumbing_repair").await;
     let mut db = pool.acquire().await.expect("conn");
@@ -322,7 +322,7 @@ fn td_biz_10_review_target_letter_step_and_delay() {
     assert_eq!(due, since + SignedDuration::from_hours(96));
     let line = review_target_line(since, 4);
     assert!(line.contains("4 calendar days") && line.contains("Nothing is held up"));
-    let bad = vec![("ASKHAVA_BIZ_REVIEW_TARGET_DAYS".to_owned(), "0".to_owned())];
+    let bad = vec![("LAFTLY_BIZ_REVIEW_TARGET_DAYS".to_owned(), "0".to_owned())];
     assert!(SignupSettings::from_pairs(bad).is_err());
     let rec = record(PHONE);
     let letter = MaskedContact::for_step(&rec, Step::Letter, ("Lake Havasu City", "86403"))
@@ -493,7 +493,7 @@ fn td_biz_10_notice_line_follows_the_texting_switch() {
 /// TD-BIZ-07 (BIZ-031, CARD-018, D-187, D-462, D-492): the done screen counts the trade's
 /// businesses; an active business with 2 open jobs sees them first with a link to each; the launch
 /// notice is claimed once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_07_done_screen_counts_and_leads_with_open_jobs(pool: PgPool) {
     let mut ids = Vec::new();
     for _ in 0..3 {
@@ -541,7 +541,7 @@ async fn td_biz_07_done_screen_counts_and_leads_with_open_jobs(pool: PgPool) {
 
 /// TD-BIZ-10 (BIZ-021, BIZ-031, D-261): the waitlist done screen counts the businesses waiting
 /// for the trade; the first one reads "the first".
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_10_waitlist_done_screen(pool: PgPool) {
     let first = signed_up(&pool, "pool_cleaning").await;
     let mut db = pool.acquire().await.expect("conn");
@@ -572,7 +572,7 @@ async fn td_biz_10_waitlist_done_screen(pool: PgPool) {
 
 /// BIZ-031, L-2909: tied cards straddle a batch boundary. The first and last
 /// by time intentionally run counter to the UUID order.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn done_screen_batches_job_reads_and_keeps_card_order(pool: PgPool) {
     let business = signed_up(&pool, "plumbing_repair").await;
     let mut db = pool.acquire().await.expect("connection");
@@ -607,8 +607,8 @@ async fn done_screen_batches_job_reads_and_keeps_card_order(pool: PgPool) {
         .await
         .expect("card with no matching job");
     assert_eq!(
-        askhava_quotes::api::open_card_jobs(&mut db, business).await,
-        Err(askhava_quotes::api::QuotesError::Job)
+        laftly_quotes::api::open_card_jobs(&mut db, business).await,
+        Err(laftly_quotes::api::QuotesError::Job)
     );
 }
 

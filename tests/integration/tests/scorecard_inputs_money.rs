@@ -5,21 +5,21 @@
 //! quotes received before its end, and an empty window gives `None`. A returned note writes one
 //! audit row with no note text and is counted once. All IDs, amounts and notes are fake.
 
-use askhava_core::api::{Settings, SettingsError};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::export_audit;
-use askhava_payments::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Settings, SettingsError};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::export_audit;
+use laftly_payments::api::{
     LedgerTotals, Share, free_share, ledger_totals, paying_again, refund_reasons,
 };
-use askhava_picks::api::{confirmed_share, diagnostic_share, picked_requests};
-use askhava_quotes::api::{
+use laftly_picks::api::{confirmed_share, diagnostic_share, picked_requests};
+use laftly_quotes::api::{
     Format, NoteProblem, Price, QuoteForm, QuoteRules, RequestQuotes, Saved, TradeJobs,
     active_businesses, check_note, diagnostic_quotes, jobs_by_trade, median_quote_minutes,
     notes_returned, parse_quote, quotes_per_business, record_note_returned, request_quotes,
     requests_with_quotes, save_quote,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -134,7 +134,7 @@ async fn plant_ledger(db: &mut PgConnection) {
     refund(db, 92, 51, "unreachable", 13).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn money_inputs_from_planted_ledger_rows(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     plant_ledger(&mut db).await;
@@ -167,7 +167,7 @@ async fn money_inputs_from_planted_ledger_rows(pool: PgPool) {
     assert_eq!(reasons, Some(vec![("unreachable".to_owned(), 1)]));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_empty_money_window_gives_none(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     plant_ledger(&mut db).await;
@@ -276,7 +276,7 @@ async fn plant_quotes(db: &mut PgConnection) {
     pick(db, (23, 4), 11, "free").await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn quote_and_pick_inputs_from_planted_rows(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     plant_quotes(&mut db).await;
@@ -349,7 +349,7 @@ async fn quote_and_pick_inputs_from_planted_rows(pool: PgPool) {
     assert_eq!(share.expect("share"), Some(Share { part: 1, whole: 3 }));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_empty_quote_window_gives_none(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     plant_quotes(&mut db).await;
@@ -402,7 +402,7 @@ async fn returned(db: &mut PgConnection) -> Vec<(Option<Uuid>, Uuid, Option<Stri
 /// and is counted once in its trade and window. A note with a fake phone number never passes
 /// `parse_quote` (its contact bounce), so the served form returns it and records it through
 /// `record_note_returned`, which writes the `contact` code name only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_returned_note_is_audited_without_its_text_and_counted_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let phone_note = format!("Call me at {}-{}-{} to book.", 928, 555, "0100");
@@ -454,15 +454,15 @@ async fn a_returned_note_is_audited_without_its_text_and_counted_once(pool: PgPo
 
 fn settings(extra: Option<&str>) -> Result<Settings, SettingsError> {
     let mut pairs = vec![
-        ("ASKHAVA_APP_ENV".to_owned(), "dev".to_owned()),
+        ("LAFTLY_APP_ENV".to_owned(), "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL".to_owned(),
+            "LAFTLY_DATABASE_URL".to_owned(),
             "postgres://fake@localhost/fake".to_owned(),
         ),
     ];
     if let Some(value) = extra {
         pairs.push((
-            "ASKHAVA_SALES_TAX_SET_ASIDE_BASIS_POINTS".to_owned(),
+            "LAFTLY_SALES_TAX_SET_ASIDE_BASIS_POINTS".to_owned(),
             value.to_owned(),
         ));
     }
@@ -478,7 +478,7 @@ fn the_set_aside_setting_parses_with_its_default_and_refuses_out_of_range() {
     assert_eq!(rate(Some("0")), Ok(0));
     assert_eq!(rate(Some("10000")), Ok(10_000));
     let refused = Err(SettingsError::Invalid(
-        "ASKHAVA_SALES_TAX_SET_ASIDE_BASIS_POINTS",
+        "LAFTLY_SALES_TAX_SET_ASIDE_BASIS_POINTS",
     ));
     for bad in ["10001", "-1", "8.6", "lots"] {
         assert_eq!(rate(Some(bad)), refused, "{bad}");
@@ -487,9 +487,9 @@ fn the_set_aside_setting_parses_with_its_default_and_refuses_out_of_range() {
 
 /// OPS-039, L-0775: pilot may start after Monday. Separate windows retain their
 /// inclusive starts, exclude the shared endpoint and count each job only once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn free_shares_keep_independent_starts_and_deduplicate_jobs(pool: PgPool) {
-    use askhava_payments::api::free_shares;
+    use laftly_payments::api::free_shares;
 
     let mut db = pool.acquire().await.expect("db");
     entry(&mut db, "charge", (1, 10), 1, 7500).await;

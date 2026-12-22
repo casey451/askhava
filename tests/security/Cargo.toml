@@ -1,25 +1,25 @@
 [package]
-name = "askhava-security"
-description = "Ask Hava security test layer: the trybuild driver for the compile-fail cases in ui/ (SEC-029, SEC-030, SEC-046, D-488) the SEC-035 control-router checks and the TD-PRIV-02 sentinel scan"
+name = "laftly-security"
+description = "Laftly security test layer: the trybuild driver for the compile-fail cases in ui/ (SEC-029, SEC-030, SEC-046, D-488) the SEC-035 control-router checks and the TD-PRIV-02 sentinel scan"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
 [dev-dependencies]
-askhava-adapters = { workspace = true }
-askhava-businesses = { workspace = true }
-askhava-catalog = { workspace = true }
-askhava-core = { workspace = true }
-askhava-fixtures = { workspace = true }
-askhava-intake = { workspace = true }
-askhava-jobs = { workspace = true }
-askhava-messaging = { workspace = true }
-askhava-ops = { workspace = true }
-askhava-picks = { workspace = true }
-askhava-portals = { workspace = true }
-askhava-site = { workspace = true }
-askhava-privacy = { workspace = true }
+laftly-adapters = { workspace = true }
+laftly-businesses = { workspace = true }
+laftly-catalog = { workspace = true }
+laftly-core = { workspace = true }
+laftly-fixtures = { workspace = true }
+laftly-intake = { workspace = true }
+laftly-jobs = { workspace = true }
+laftly-messaging = { workspace = true }
+laftly-ops = { workspace = true }
+laftly-picks = { workspace = true }
+laftly-portals = { workspace = true }
+laftly-site = { workspace = true }
+laftly-privacy = { workspace = true }
 axum = { workspace = true }
 base64 = { workspace = true }
 hmac = { workspace = true }

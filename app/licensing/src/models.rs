@@ -145,7 +145,7 @@ impl PestRecordCategory {
 }
 
 /// What a pest business stated at sign-up: the ticked box, its license number and the record
-/// categories it ticked (LIC-047). Self-reported and never checked by Ask Hava (D-417).
+/// categories it ticked (LIC-047). Self-reported and never checked by Laftly (D-417).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PestAttestation {
     number: String,

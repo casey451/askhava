@@ -8,20 +8,20 @@
 //! no longer pickable, or none named, falls back to PICK-046; the latest bound choice counts; an
 //! unbound choice, another browser's, another quote's or one after the end never counts.
 
-use askhava_core::api::{Guarded, IdSecret, ManualClock};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, current, move_to, record_job_facts};
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
-    Backup, Browser, PICK_MADE_KIND, PagePick, PicksError, Refusal, backup_changed, backup_choice,
-    backup_target, backup_text, bind_backup, choose_backup, lapse, page_pick, refused_at_confirm,
-};
-use askhava_portals::api::{PRE_SESSION_COOKIE, pick_flow_routes};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Guarded, IdSecret, ManualClock};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, current, move_to, record_job_facts};
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
+    Backup, Browser, PICK_MADE_KIND, PagePick, PicksError, Refusal, backup_changed, backup_choice,
+    backup_target, backup_text, bind_backup, choose_backup, lapse, page_pick, refused_at_confirm,
+};
+use laftly_portals::api::{PRE_SESSION_COOKIE, pick_flow_routes};
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -49,10 +49,10 @@ async fn picked(db: &mut PgConnection) -> (Uuid, Uuid) {
 
 /// As [`picked`], on a job chosen as an emergency when `emergency`.
 async fn picked_job(db: &mut PgConnection, emergency: bool) -> (Uuid, Uuid) {
-    let job = askhava_jobs::api::create(db, at(0), emergency, Actor::System)
+    let job = laftly_jobs::api::create(db, at(0), emergency, Actor::System)
         .await
         .expect("job");
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -139,7 +139,7 @@ async fn notices(db: &mut PgConnection) -> i64 {
 /// TD-PICK-32 (PICK-047, PICK-037, D-400): with a backup named, the lapse moves the pick to it at
 /// once as a new waiting pick with its own pick notice, the homeowner's text names both, the job
 /// stays in Awaiting confirm, and a rerun moves nothing twice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_32_a_lapse_moves_the_pick_to_the_backup(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, pick) = picked(&mut db).await;
@@ -167,8 +167,8 @@ async fn td_pick_32_a_lapse_moves_the_pick_to_the_backup(pool: PgPool) {
 }
 
 /// TD-PICK-32 (PICK-046, PICK-047): a backup no longer pickable, or none named, falls back to
-/// PICK-046 with no new pick; Ask Hava never chooses one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+/// PICK-046 with no new pick; Laftly never chooses one.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_32_no_choosable_backup_falls_back_to_pick_046(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, pick) = picked(&mut db).await;
@@ -209,7 +209,7 @@ async fn td_pick_32_no_choosable_backup_falls_back_to_pick_046(pool: PgPool) {
 /// TD-PICK-32 (PICK-047, PICK-020): she can change the backup before the pick ends (the latest
 /// choice counts, removing it is "No backup", the same quote is never its own backup), a change
 /// after the end never counts, and a Confirm refused for the license moves the pick at once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_32_the_backup_can_change_until_the_pick_ends(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, pick) = picked(&mut db).await;
@@ -270,14 +270,14 @@ async fn posted(pool: &PgPool, suffix: &str, body: &str) -> (StatusCode, String)
     let link = IdSecret::new(1, secret).expect("id");
     let token = issue(&mut db, &link, job, at(6)).await.expect("token");
     let clock = Arc::new(ManualClock::new(at(7)));
-    let app = pick_flow_routes::<askhava_adapters::api::TwilioVerify>(pool.clone(), clock, None);
-    let csrf: String = Sha256::digest(format!("askhava.csrf.pre\0{COOKIE}").as_bytes())
+    let app = pick_flow_routes::<laftly_adapters::api::TwilioVerify>(pool.clone(), clock, None);
+    let csrf: String = Sha256::digest(format!("laftly.csrf.pre\0{COOKIE}").as_bytes())
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
     let request = Request::post(format!("/q/{}{suffix}", token.as_str()))
-        .header(header::HOST, "askhava.test")
-        .header(header::ORIGIN, "https://askhava.test")
+        .header(header::HOST, "laftly.test")
+        .header(header::ORIGIN, "https://laftly.test")
         .header("sec-fetch-site", "same-origin")
         .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={COOKIE}"))
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -292,7 +292,7 @@ async fn posted(pool: &PgPool, suffix: &str, body: &str) -> (StatusCode, String)
 /// TD-PICK-32 (PICK-047, D-2661): the review form, backup field and all, posted straight to the
 /// code step is the code step, not a refusal (the end-to-end and accessibility journeys reach it
 /// this way, D-1264).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_32_the_review_form_posted_to_the_code_step_is_accepted(pool: PgPool) {
     for backup in ["", "2"] {
         let (status, page) = posted(&pool, "/code", &format!("quote=1&backup={backup}")).await;
@@ -304,7 +304,7 @@ async fn td_pick_32_the_review_form_posted_to_the_code_step_is_accepted(pool: Pg
 /// TD-PICK-32 (PICK-047, D-400): the review step lists the other quotes in arrival order under
 /// "If the business for quote #1 can't take it, move my pick to:", with "No backup" selected and
 /// nothing else preselected.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_32_no_backup_is_the_default_on_the_review_step(pool: PgPool) {
     let (_, page) = posted(&pool, "", "quote=1").await;
     assert!(
@@ -333,7 +333,7 @@ async fn td_pick_32_no_backup_is_the_default_on_the_review_step(pool: PgPool) {
 /// TD-PICK-32 (PICK-047, D-2661): only a choice bound after the code counts: one only asked for
 /// (a forwarded link without the code, or a pick then made by text), another browser's, or one
 /// asked for another quote binds nothing and the lapse is PICK-046's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_32_an_unbound_choice_never_counts(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, pick) = picked(&mut db).await;
@@ -354,7 +354,7 @@ async fn td_pick_32_an_unbound_choice_never_counts(pool: PgPool) {
 }
 
 /// TD-PICK-32 (PICK-047): a bound change made after the pick ended never counts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_32_a_change_after_the_end_never_counts(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, pick) = picked(&mut db).await;
@@ -379,7 +379,7 @@ async fn td_pick_32_a_change_after_the_end_never_counts(pool: PgPool) {
 /// TD-PICK-32 (PICK-047, PICK-032, CON-029): her own acts take no backup and send no PICK-046
 /// text: a pick she replaced, one withdrawn by her pause, a pause on the job, or another pick
 /// already waiting is `Done` and nothing moves.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_32_her_own_acts_take_no_backup(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, pick) = picked(&mut db).await;
@@ -416,7 +416,7 @@ async fn td_pick_32_her_own_acts_take_no_backup(pool: PgPool) {
 
 /// TD-PICK-32 (PICK-047, PICK-044): on an emergency job the backup gets its own 60 minutes: the
 /// job's wait restarts at the move.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_32_an_emergency_backup_gets_its_own_window(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, pick) = picked_job(&mut db, true).await;
@@ -432,7 +432,7 @@ async fn td_pick_32_an_emergency_backup_gets_its_own_window(pool: PgPool) {
 /// TD-PICK-32 (PICK-047, FEE-041, FEE-018, FEE-020): a pick `payments` ended as payment failed
 /// moves to the backup once the job is back in Quotes ready; while the job is still in Payment
 /// pending nothing is decided and the caller is told.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_32_a_payments_end_moves_to_the_backup(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, pick) = picked(&mut db).await;
@@ -480,7 +480,7 @@ async fn confirm_late(db: &mut PgConnection, job: Uuid) {
 /// L-3103, L-3105 (PICK-047, PICK-008, D-2632): a quote received earlier but confirmed after her
 /// choice moves the later page places; the pick still goes to the business she named, never to the
 /// one now at that place, whether the late quote lands before or after the picked one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3103_the_backup_keeps_its_business_when_places_move(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     for (received, backup, place) in [
@@ -501,7 +501,7 @@ async fn l3103_the_backup_keeps_its_business_when_places_move(pool: PgPool) {
 
 /// L-3103, L-3105 (PICK-047, D-2661): places that move between the final Pick and her code, or
 /// before she presses Pick again, neither lose nor change the backup she asked for.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3105_a_choice_is_bound_and_compared_by_business(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, pick) = picked(&mut db).await;

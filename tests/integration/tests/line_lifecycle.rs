@@ -1,26 +1,26 @@
 //! Masked-line closing, the staff-phone gate, the LINK request, email-preferred homeowners and the
-//! Ask Hava number's greeting on a fresh database (TD-CALL-05: CALL-009, CALL-010, CALL-011,
+//! Laftly number's greeting on a fresh database (TD-CALL-05: CALL-009, CALL-010, CALL-011,
 //! CALL-012, CALL-018; TD-CALL-07: CALL-012, CALL-020; TD-CALL-08's approval gate: CALL-012;
 //! TD-BIZ-34's removal case: CALL-012; D-078, D-191, D-227, D-260, D-288, D-311, D-1694 to
 //! D-1697). Who may link a phone and the YES and Approve paths are TD-BIZ-16's (T148); the
 //! approval state is seeded here. Fake numbers (555-01xx and the 500-555 test range) and IDs only.
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_businesses::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_businesses::api::{
     Acting, Roles, SenderLink, TeamError, add_member, add_owner, create, link_phone, remove_member,
 };
-use askhava_calls::api::{
+use laftly_calls::api::{
     Answer, Attestation, CallTurn, CloseReason, Connected, IncomingCall, JobPin, LINK_TEXT_TO,
     Party, PhoneStanding, RoutedLine, Step, answer_call, assign_number, close_expired, close_line,
     code_call_twiml, expired, gate, greeting_en, greeting_es, greeting_twiml, last4, phone_works,
     request_link, route_with, safety_script, stored_pin,
 };
-use askhava_core::api::{Settings, brand};
-use askhava_messaging::api::{OutboxError, UpdateChannel, sender_add, set_update_channel};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{Settings, brand};
+use laftly_messaging::api::{OutboxError, UpdateChannel, sender_add, set_update_channel};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -40,19 +40,19 @@ fn ts(at: &str) -> Timestamp {
 /// A pool of one fake number, so every line is on it.
 fn pool() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -66,7 +66,7 @@ fn pool() -> MaskedPool {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x59), &key(0x69), &url).expect("vault")
 }
 
@@ -210,7 +210,7 @@ const OPEN: &str = "SELECT count(*) FROM calls.number_pool WHERE id::text = $1 \
 /// TD-CALL-05 (CALL-009, CALL-010): a line closes on a cancel, a no-show and a complaint, each
 /// with one audit row; only the cancel tells the business, to the owner and the billing member
 /// with the job number, and no close records a strike; a second close does nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_05_a_line_closes_on_cancel_no_show_or_complaint(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, _, _) = business(&mut db).await;
@@ -257,7 +257,7 @@ async fn td_call_05_a_line_closes_on_cancel_no_show_or_complaint(pool: PgPool) {
 
 /// TD-CALL-05 (CALL-009): a line closes 30 days after it opened, not a second before; the sweep
 /// is safe to run twice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_05_a_line_closes_after_30_days(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, _, _) = business(&mut db).await;
@@ -278,7 +278,7 @@ async fn td_call_05_a_line_closes_after_30_days(pool: PgPool) {
 /// the LINK notice is emailed to the owner and the billing member, never the cards-only member,
 /// and texted only to the main phone, with the last 4 digits and the line's stored PIN (D-2247),
 /// never the full number; once per line, with no digits in its dedupe key.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_05_a_blocked_staff_phone_hears_the_pin_prompt_and_link_names_its_last_4(
     pool: PgPool,
 ) {
@@ -332,7 +332,7 @@ async fn td_call_05_a_blocked_staff_phone_hears_the_pin_prompt_and_link_names_it
 }
 
 /// TD-CALL-05 (CALL-018): a homeowner who chose email contact still gets a masked line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_05_an_email_preferred_homeowner_still_gets_a_line(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, _, _) = business(&mut db).await;
@@ -349,7 +349,7 @@ async fn td_call_05_an_email_preferred_homeowner_still_gets_a_line(pool: PgPool)
 /// both, and a later call from either hears the PIN prompt. Whether a member-linked phone
 /// connects before that needs the owner's approval (BIZ-033, `gate`), which is TD-CALL-08's case,
 /// so this checks only that both were linked and then unlinked.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_07_a_removed_members_phones_hear_the_pin_prompt(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, owner, member) = business(&mut db).await;
@@ -372,10 +372,10 @@ async fn td_call_07_a_removed_members_phones_hear_the_pin_prompt(pool: PgPool) {
     }
 }
 
-/// TD-CALL-07 (CALL-020, D-227): the Ask Hava number plays the greeting in English then Spanish
+/// TD-CALL-07 (CALL-020, D-227): the Laftly number plays the greeting in English then Spanish
 /// and hangs up: no voicemail, no recording, no forward.
 #[test]
-fn td_call_07_the_ask_hava_number_plays_the_greeting_and_hangs_up() {
+fn td_call_07_the_laftly_number_plays_the_greeting_and_hangs_up() {
     let twiml = greeting_twiml();
     let en = twiml.find(&greeting_en()).expect("English");
     let es = twiml.find(&greeting_es()).expect("Spanish");

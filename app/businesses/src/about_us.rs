@@ -15,8 +15,8 @@
 //! their plain forms; a bidi control, which draws the line in another order than any check reads
 //! it, is refused as a hidden contact detail (D-7425, D-7426).
 
-use askhava_catalog::api::restricted_match;
-use askhava_core::api::{brand, fold_text, is_bidi_control, visible_text};
+use laftly_catalog::api::restricted_match;
+use laftly_core::api::{brand, fold_text, is_bidi_control, visible_text};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

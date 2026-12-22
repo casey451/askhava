@@ -7,24 +7,24 @@
 //! approved-card check the card sender runs. The wait starts once the text is seen sent; each
 //! show is its own text and timer; SEND is audited as the homeowner, the auto-send as the system.
 
-use askhava_core::api::brand;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::brand;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     APPROVED_ACTION, AUTO_SEND_AFTER, AUTO_SENT_ACTION, CARD_EDIT_TEMPLATE, CARD_LINK_TEMPLATE,
     CARD_SHOWN_TEMPLATE, CARD_TIMER_KIND, CARDS_APPROVED_KIND, CardStep, CardTimer, JobStart,
     Opened, Preview, RECHECK_AFTER, Shown, TextIn, answer_card, approved_card, begin_job,
     card_digest, card_timer_step, receive_text, show_card,
 };
-use askhava_jobs::api::job_number;
-use askhava_quotes::api::{CardParts, DEFAULT_MIN_WORDS, JobCard, Place, Timing, build_card};
-use jiff::{SignedDuration, Timestamp};
+use laftly_jobs::api::job_number;
+use laftly_quotes::api::{CardParts, DEFAULT_MIN_WORDS, JobCard, Place, Timing, build_card};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
 
-const LINK: &str = "askhava.com/r/fake-token";
+const LINK: &str = "laftly.com/r/fake-token";
 const TAIL: &str = "It goes out in 30 minutes. Reply EDIT to change it, or SEND to send it now.";
 
 fn secret() -> SecretString {
@@ -180,7 +180,7 @@ async fn audits(db: &mut Db, id: Uuid) -> Vec<(String, String)> {
 /// TD-INT-23, TD-AI-17 (INT-041, CARD-007): a short card is texted in full with no contact detail
 /// and no "Reply OK"; SEND, OK or YES approves it at once; the approved card equals the shown card
 /// character for character, and a card she wasn't shown never passes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_23_send_ok_or_yes_sends_the_card_she_was_shown(mut db: Db) {
     for (contact, word) in [(0x8101_u128, "SEND"), (0x8102, "ok"), (0x8103, "Yes")] {
         let (id, job, number) = request(&mut db, contact).await;
@@ -217,7 +217,7 @@ async fn td_int_23_send_ok_or_yes_sends_the_card_she_was_shown(mut db: Db) {
 /// TD-INT-23 (INT-041): a card too long for 2 segments sends the link text; no reply in 30
 /// minutes sends the card as shown, and not a minute before. The 30 minutes start once the text is
 /// seen sent: while it is held (quiet hours) the timer only looks again (D-1278).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_23_a_long_card_links_and_goes_after_30_minutes(mut db: Db) {
     let (id, job, number) = request(&mut db, 0x8201).await;
     let long =
@@ -284,7 +284,7 @@ async fn run_out(db: &mut Db, job: Uuid) -> bool {
 
 /// TD-INT-23 (INT-041): EDIT asks what to change; the old card's timer then sends nothing; the
 /// new card is shown and is the one that goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_23_edit_asks_and_shows_the_new_card(mut db: Db) {
     let (id, job, number) = request(&mut db, 0x8301).await;
     let first = card("Kitchen sink drips under the cabinet when the tap runs.");
@@ -333,7 +333,7 @@ async fn td_int_23_edit_asks_and_shows_the_new_card(mut db: Db) {
 
 /// TD-INT-23 (INT-041): after EDIT the same card text shown again is a new text she gets, and
 /// the first show's timer, due earlier, never approves it early: only the new show's timer does.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_23_the_same_card_shown_again_is_a_new_text_and_wait(mut db: Db) {
     let (id, job, _) = request(&mut db, 0x8501).await;
     let same = card("Kitchen sink drips under the cabinet when the tap runs.");
@@ -368,7 +368,7 @@ async fn td_int_23_the_same_card_shown_again_is_a_new_text_and_wait(mut db: Db) 
 }
 
 /// TD-INT-23 (INT-041): a job chosen as an emergency skips the step: no text, no timer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_23_an_emergency_job_skips_the_step(mut db: Db) {
     let (id, job, _) = request(&mut db, 0x8401).await;
     sqlx::query(
@@ -388,7 +388,7 @@ async fn td_int_23_an_emergency_job_skips_the_step(mut db: Db) {
 
 /// INT-041, L-1921: close the request while a watch or the final wait is pending.
 /// The shown answer survives closure, but cannot authorize any timer side effects.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn closed_request_retires_both_card_timer_phases(mut db: Db) {
     for (contact, watch) in [(0x8501, true), (0x8502, false)] {
         let (id, job, _) = request(&mut db, contact).await;
@@ -402,7 +402,7 @@ async fn closed_request_retires_both_card_timer_phases(mut db: Db) {
         }
         let pending = latest_timer(&mut db, job).await;
         assert_eq!(pending.watch, watch);
-        let closed = askhava_intake::api::close_from_page(&mut db, job, at(3)).await;
+        let closed = laftly_intake::api::close_from_page(&mut db, job, at(3)).await;
         assert_eq!(closed, Ok(true));
         let due = at(4).max(pending.due);
         assert!(

@@ -12,7 +12,7 @@
 //! Nothing here blocks activation: every screen offers "Skip for now".
 
 use askama::Template;
-use askhava_businesses::api::{EmailCheck, InboxAnswer};
+use laftly_businesses::api::{EmailCheck, InboxAnswer};
 
 /// The mail-app steps, their help pages and check dates (BIZ-042).
 const MAIL_APP_STEPS: &str = include_str!("../../../docs/copy/mail-app-steps.md");
@@ -101,7 +101,7 @@ pub enum StepList {
     Inbox,
     /// The last step's picture guide: star, contacts, VIP, Primary.
     LastStep,
-    /// Giving Ask Hava email its own phone alert, for the sample pick.
+    /// Giving Laftly email its own phone alert, for the sample pick.
     PickAlert,
 }
 

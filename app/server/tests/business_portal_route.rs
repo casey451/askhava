@@ -22,38 +22,37 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_businesses::api::{
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_businesses::api::{
     AccountStatus, Acting, NoticeChannel, OpenCardsTime, OpenCardsTimes, Roles, add_member,
     add_owner, create, notice_channel, open_cards_times, remove_member,
 };
-use askhava_calls::api::job_had_line;
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Claimed, Guarded, MIGRATOR, Settings, SystemClock, WorkerId, claim};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, create as create_job, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::{Actor as AuditActor, EXPORT_PAGE_MAX, STREAM_KIND, export_audit};
-use askhava_payments::api::{
+use laftly_calls::api::job_had_line;
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Claimed, Guarded, MIGRATOR, Settings, SystemClock, WorkerId, claim};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{JobStatus, create as create_job, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::{Actor as AuditActor, EXPORT_PAGE_MAX, STREAM_KIND, export_audit};
+use laftly_payments::api::{
     EntryKind, LedgerEntry, NewEntry, business_statement, ledger_append, no_fee_release,
 };
-use askhava_picks::api::{PagePick, Released, Settled, page_pick, release, settle};
-use askhava_portals::api::{
+use laftly_picks::api::{PagePick, Released, Settled, page_pick, release, settle};
+use laftly_portals::api::{
     CookieJar, PortalsError, Realm, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress,
     SignInMail, TIP_LINE, billing_page, csrf_token, ensure_pre_session, signin_post,
     signin_request, start_session, statement_csv,
 };
-use askhava_privacy::api::{NewContact, store_contact};
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_quotes::api::{
+use laftly_privacy::api::{NewContact, store_contact};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
     send_cards, submit_quote,
 };
 
 /// The homeowner's fake first and last name, which no refusal may show.
 const HER_NAME: &str = "Dana Testperson";
-use askhava_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -62,16 +61,17 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_server::{Hooks, RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -385,21 +385,21 @@ async fn her_request(db: &mut PgConnection, job: Uuid, now: Timestamp) -> Uuid {
 /// The fake masked pool the release shows (CALL-017).
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -456,7 +456,7 @@ async fn released_job(pool: &PgPool, business: Uuid) -> (Uuid, Uuid) {
         Settled::Moved(job)
     );
     tx.commit().await.expect("commit");
-    let proof = askhava_server::release_minter().mint(cleared, contact);
+    let proof = laftly_server::release_minter().mint(cleared, contact);
     let shown = release(pool, (&vault(), &masked()), (proof, false), now).await;
     assert!(matches!(shown.expect("release"), Released::Shown(_)));
     (pick, job)

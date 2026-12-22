@@ -4,11 +4,11 @@
 //! against 3, 3 lapsed picks against 2, 3 requests against 2), and returns IDs and counts only.
 //! Fake IDs and times only; no contact detail is planted.
 
-use askhava_intake::api::repeat_requesters;
-use askhava_picks::api::{lapsed_businesses, picked_jobs, wins};
-use askhava_quotes::api::{MonthQuotes, TradeJobs, jobs_by_trade, month_quotes};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_intake::api::repeat_requesters;
+use laftly_picks::api::{lapsed_businesses, picked_jobs, wins};
+use laftly_quotes::api::{MonthQuotes, TradeJobs, jobs_by_trade, month_quotes};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -130,7 +130,7 @@ async fn trade_jobs(db: &mut PgConnection, trade: &str) -> Vec<Uuid> {
 /// TD-OPS-08 (OPS-027, D-464, D-4311): plumbing's median job got 4 confirmed quotes in the month
 /// and roofing's 3: the unconfirmed quote, the quote at the month's end and the jobs carded
 /// outside the month are left out, and a carded job with no quote counts 0.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_median_four_quotes_against_three(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     plant_quotes(&mut db).await;
@@ -189,7 +189,7 @@ async fn plant_lapses(db: &mut PgConnection) {
 
 /// TD-OPS-08 (OPS-034, PICK-019, D-284): 3 lapsed picks in 30 days flag the business, 2 do not;
 /// a pick at the window's end or before its start, or one not lapsed, never counts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_three_lapsed_picks_against_two(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     plant_lapses(&mut db).await;
@@ -204,7 +204,7 @@ async fn td_ops_08_three_lapsed_picks_against_two(pool: PgPool) {
 /// TD-OPS-08 (OPS-027, D-464): wins are the paid or free picks on the given jobs in the month;
 /// a lapse, a pick exactly at the month's end, one just before its start and one on another
 /// trade's job do not count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_wins_count_paid_and_free_picks_in_the_month(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     for (job, business, at, status) in [
@@ -228,7 +228,7 @@ async fn td_ops_08_wins_count_paid_and_free_picks_in_the_month(pool: PgPool) {
 
 /// TD-OPS-08 (OPS-034): `picked_jobs` names the given jobs with any pick row, whatever its status
 /// or time, and no job it was not given.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_picked_jobs_are_those_with_any_pick_row(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     pick(&mut db, (61, 1), day(1, 12), "cancelled").await;
@@ -294,7 +294,7 @@ async fn plant_requests(db: &mut PgConnection) {
 
 /// TD-OPS-08 (OPS-034, D-284, D-4311): 3 requests in 30 days that never picked flag the
 /// homeowner by her vault ID, 2 do not, and 3 with a pick on one of them do not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_three_requests_with_no_pick_against_two(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     plant_requests(&mut db).await;

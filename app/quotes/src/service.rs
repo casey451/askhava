@@ -21,10 +21,10 @@
 //! (`businesses::api::active_in_category`), is [`Coverage::NotCovered`]; otherwise it loads the
 //! job's pool and counts as [`coverage_in_reach`] does.
 
-use askhava_businesses::api::active_in_category;
-use askhava_jobs::api::current;
-use askhava_licensing::api::{ClassMap, RequestIntake, request_intake};
 use jiff::Timestamp;
+use laftly_businesses::api::active_in_category;
+use laftly_jobs::api::current;
+use laftly_licensing::api::{ClassMap, RequestIntake, request_intake};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 

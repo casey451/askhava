@@ -9,7 +9,7 @@ use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
-use askhava_core::api::{Environment, Settings, SettingsError};
+use laftly_core::api::{Environment, Settings, SettingsError};
 use reqwest::{Method, header::HeaderValue};
 use secrecy::{ExposeSecret, SecretString};
 
@@ -97,9 +97,9 @@ impl AiAdapter for StandInAi {
     }
 }
 
-pub(crate) const MODE: &str = "ASKHAVA_ADAPTER_MODE_AI";
-pub(crate) const BASE: &str = "ASKHAVA_AI_BASE_URL";
-pub(crate) const API_KEY: &str = "ASKHAVA_AI_API_KEY";
+pub(crate) const MODE: &str = "LAFTLY_ADAPTER_MODE_AI";
+pub(crate) const BASE: &str = "LAFTLY_AI_BASE_URL";
+pub(crate) const API_KEY: &str = "LAFTLY_AI_API_KEY";
 const STAND_IN_BASE: &str = "http://127.0.0.1:4010/anthropic";
 const API_BASE: &str = "https://api.anthropic.com";
 

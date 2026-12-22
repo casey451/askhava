@@ -1,4 +1,4 @@
-//! AI (`askhava-ai`, layer 3): the intake reading through the AI adapter, strict schemas, no tools,
+//! AI (`laftly-ai`, layer 3): the intake reading through the AI adapter, strict schemas, no tools,
 //! versioned instructions, the AI-021 output screen, the AI-019 output checks and writer fallbacks
 //! and the AI-008 zero-retention gate (AI-001, AI-005, AI-006, AI-008, AI-010, AI-013 to AI-015,
 //! AI-019, AI-021 to AI-025).

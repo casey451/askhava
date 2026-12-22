@@ -1,13 +1,13 @@
 [package]
-name = "askhava-catalog"
-description = "Ask Hava catalog: categories, job types, license rules, fee rules and category switches (LIC-001 to LIC-005, AI-017)"
+name = "laftly-catalog"
+description = "Laftly catalog: categories, job types, license rules, fee rules and category switches (LIC-001 to LIC-005, AI-017)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-askhava-ops = { workspace = true }
+laftly-ops = { workspace = true }
 jiff = { workspace = true }
 serde = { workspace = true }
 serde-saphyr = { workspace = true }

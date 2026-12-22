@@ -9,16 +9,16 @@
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 
-use askhava_adapters::api::ListedCharge;
-use askhava_messaging::api::{
-    LaunchChannel, Line, Lines, ListedText, NewText, Relation, ReplayMatch, ReplayRefusal,
-    ReplaySent, SendingNumber, enqueue, mark_replayed_sent, replay_match, replay_window,
-};
-use askhava_payments::api::{RECEIPT_KIND, Rebuilt, rebuild_charge};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::ListedCharge;
+use laftly_messaging::api::{
+    LaunchChannel, Line, Lines, ListedText, NewText, Relation, ReplayMatch, ReplayRefusal,
+    ReplaySent, SendingNumber, enqueue, mark_replayed_sent, replay_match, replay_window,
+};
+use laftly_payments::api::{RECEIPT_KIND, Rebuilt, rebuild_charge};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::PgPool;
@@ -38,7 +38,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -126,7 +126,7 @@ async fn stored(pool: &PgPool, id: Uuid) -> (String, Option<String>, bool, i64) 
 
 /// OPS-017, D-3753: each unsent status is marked sent once with the found SID, its body cleared,
 /// one audit row; a second call changes nothing. Nothing here can send: no carrier is given.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn each_unsent_status_is_marked_sent_once_with_the_found_sid(pool: PgPool) {
     let (vault, lines) = (vault(), lines());
     let her = contact(&pool, &vault, HER).await;
@@ -147,7 +147,7 @@ async fn each_unsent_status_is_marked_sent_once_with_the_found_sid(pool: PgPool)
 
 /// OPS-017, D-3753: a `blocked` or `expired` row, a SID on another row, a wrong recipient, a
 /// wrong sender and a missing row are refused, and nothing changes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn closed_rows_taken_sids_and_wrong_numbers_are_refused(pool: PgPool) {
     let (vault, lines) = (vault(), lines());
     let her = contact(&pool, &vault, HER).await;
@@ -206,7 +206,7 @@ async fn closed_rows_taken_sids_and_wrong_numbers_are_refused(pool: PgPool) {
 /// D-2764, D-3889: the window spans the unsent rows; each row is matched by recipient, sender,
 /// body digest and time, a body-less row by time near its claim; a SID already stored or from
 /// another number matches nothing; two candidates are ambiguous; only row IDs come back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn replay_match_answers_row_ids_by_recipient_sender_digest_and_time(pool: PgPool) {
     let (vault, lines) = (vault(), lines());
     let (her, him) = (
@@ -367,7 +367,7 @@ async fn counts(pool: &PgPool) -> (i64, i64, i64) {
 /// OPS-016, D-3753, D-3844, TD-OPS-04: a lost charge is rebuilt once from Stripe's record with
 /// one ledger row; an unknown pick, a mismatched PaymentIntent and a pick with no attempt row are
 /// unmatched; a charge refunded in full or in part is booked nowhere; Stripe is never charged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_lost_charge_is_rebuilt_once_and_the_rest_are_answered(pool: PgPool) {
     let server = stand_in();
     let base = server.1.as_str();

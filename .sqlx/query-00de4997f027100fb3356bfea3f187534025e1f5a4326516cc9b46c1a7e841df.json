@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "REVOKE SELECT ON payments.pick_fee FROM laftly_app",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "00de4997f027100fb3356bfea3f187534025e1f5a4326516cc9b46c1a7e841df"
+}

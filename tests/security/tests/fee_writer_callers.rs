@@ -169,7 +169,7 @@ fn no_production_code_calls_the_test_only_fee_writer() {
 #[test]
 fn the_scan_flags_a_planted_call() {
     let call =
-        "async fn confirm() { askhava_payments::api::record_fee_at_confirm(c, s, p, f).await; }";
+        "async fn confirm() { laftly_payments::api::record_fee_at_confirm(c, s, p, f).await; }";
     let cases: [(&str, &str, usize); 8] = [
         ("app/picks/src/confirm.rs", call, 1),
         (DEFINED_IN, call, 1),

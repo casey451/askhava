@@ -10,28 +10,28 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use askhava_businesses::api::AccountStatus;
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Environment, Guarded, MIGRATOR, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_messaging::api::OPTOUT_FOLLOWUP_KIND;
-use askhava_ops::api::Actor;
-use askhava_picks::api::record_terms_line;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::inbound_text::{INBOUND_PATH, Webhooks, routes};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::AccountStatus;
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Environment, Guarded, MIGRATOR, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_messaging::api::OPTOUT_FOLLOWUP_KIND;
+use laftly_ops::api::Actor;
+use laftly_picks::api::record_terms_line;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::inbound_text::{INBOUND_PATH, Webhooks, routes};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::PgPool;
@@ -51,7 +51,7 @@ fn now() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x43), &key(0x53), &url).expect("vault")
 }
 
@@ -387,7 +387,7 @@ async fn td_pick_75_a_911_word_picks_nothing(pool: PgPool) {
 /// committed by the homeowner lock holder before choosing any quote.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn opted_out_pick_waits_for_the_second_job(pool: PgPool) {
-    use askhava_intake::api::{answer_opted_out_pick, conversations_of_contact};
+    use laftly_intake::api::{answer_opted_out_pick, conversations_of_contact};
 
     let (her, jobs) = ready(&pool, &["plumbing"], true).await;
     text(&pool, 1, "STOP").await;
@@ -428,7 +428,7 @@ async fn opted_out_pick_waits_for_the_second_job(pool: PgPool) {
     .await
     .expect("answer waited for the second job");
     reader.commit().await.expect("complete answer");
-    assert_eq!(picked, Some(askhava_picks::api::OptedOutYes::Nothing));
+    assert_eq!(picked, Some(laftly_picks::api::OptedOutYes::Nothing));
     for job in [jobs[0], second] {
         assert!(picks(&pool, job).await.is_empty());
     }

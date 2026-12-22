@@ -1,4 +1,4 @@
-//! The public face of `askhava-adapters`: everything other crates may call (D-481).
+//! The public face of `laftly-adapters`: everything other crates may call (D-481).
 //!
 //! The Twilio settings and fixed masked pool (CALL-017), the derived
 //! idempotency key (SEC-018), and the texting, voice and Verify traits with

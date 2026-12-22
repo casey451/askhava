@@ -3,7 +3,7 @@
 //! D-1705 to D-1707).
 //!
 //! [`may_code_call`] lets the code call go only on the homeowner's own tap and never to a business
-//! (CALL-014, BIZ-046); [`code_call_twiml`] opens "This is Ask Hava LLC", speaks slowly, says the
+//! (CALL-014, BIZ-046); [`code_call_twiml`] opens "This is Laftly LLC", speaks slowly, says the
 //! code twice, reads the main number as the callback (never the number placing the call) and offers
 //! "press 1 to hear it again" (CALL-015). The opted-out case is `service::automated_call_gate`'s.
 //!
@@ -15,7 +15,7 @@
 //! [`safety_script`]; each placed call is audited with its message, script version and time.
 //! [`safety_call_key`] lists the number on "press 9"; [`safety_call_answered`] acknowledges Casey's
 //! critical alert through `ops` when a person answered (OPS-028). [`ring_owner`] and
-//! [`owner_bridge_twiml`] ring Casey's phone and bridge him to the homeowner, an Ask Hava pool
+//! [`owner_bridge_twiml`] ring Casey's phone and bridge him to the homeowner, a Laftly pool
 //! number shown (not the main number, D-1707), never his own (OPS-028); the owner-portal button is
 //! T108's.
 //!
@@ -27,13 +27,13 @@
 //! `bridge=<alert>`. [`safety_call_status`] decides a safety call once, by the detection result or
 //! a final no-answer ([`safety_answer`]), and [`safety_key_once`] takes its key press once.
 
-use askhava_adapters::api::{CallPlan, IdempotencyKey, PoolNumber, VoiceAdapter};
-use askhava_core::api::{Clock, brand};
-use askhava_messaging::api::{RevokeChannel, suppress_logged};
-use askhava_ops::api::{Actor, AuditEntry, Change, acknowledge_alert, audit, audit_once, audited};
-use askhava_privacy::api::{Field, Purpose, Reader, Vault, read_contact};
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{CallPlan, IdempotencyKey, PoolNumber, VoiceAdapter};
+use laftly_core::api::{Clock, brand};
+use laftly_messaging::api::{RevokeChannel, suppress_logged};
+use laftly_ops::api::{Actor, AuditEntry, Change, acknowledge_alert, audit, audit_once, audited};
+use laftly_privacy::api::{Field, Purpose, Reader, Vault, read_contact};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -122,7 +122,7 @@ fn callback(main: &str, from: &PoolNumber) -> Option<String> {
     })
 }
 
-/// CALL-014, CALL-015, D-366: the code call's TwiML: "This is Ask Hava LLC", the code said slowly
+/// CALL-014, CALL-015, D-366: the code call's TwiML: "This is Laftly LLC", the code said slowly
 /// twice, the main number as the callback, then "Press 1 to hear it again" (`again` is the app's
 /// own path that replays it); the words and `again` are XML-escaped (D-4052). `None` when the
 /// code is not 4 to 8 digits, `main` is not E.164 or is `from`. It holds the code: send it only as
@@ -229,7 +229,7 @@ impl SafetySwitch {
 }
 
 /// CALL-019, CALL-022, D-206: the safety call's words, under 30 seconds: the identity opening,
-/// leave and call 911, "Ask Hava is not an emergency service", the main number as the callback and
+/// leave and call 911, "Laftly is not an emergency service", the main number as the callback and
 /// "press 9". No job, quote or request detail. `None` when `main` is not E.164 or is `from`.
 #[must_use]
 pub fn safety_script(main: &str, from: &PoolNumber) -> Option<String> {
@@ -341,13 +341,13 @@ pub struct SafetyDialer<'a, V> {
     pub voice: &'a V,
     /// The pool number shown.
     pub from: &'a PoolNumber,
-    /// The Ask Hava main number, read as the callback.
+    /// The Laftly main number, read as the callback.
     pub main: &'a str,
     /// The safety voice call switch.
     pub switch: SafetySwitch,
-    /// The key secret (`ASKHAVA_ID_SECRET`).
+    /// The key secret (`LAFTLY_ID_SECRET`).
     pub secret: &'a SecretString,
-    /// `ASKHAVA_PUBLIC_BASE_URL`, which the call's key and status URLs start with (SEC-016).
+    /// `LAFTLY_PUBLIC_BASE_URL`, which the call's key and status URLs start with (SEC-016).
     pub public_base: &'a str,
 }
 
@@ -672,7 +672,7 @@ async fn mark(
     audit_once(db, &entry).await.map_err(|_| CallsError::Ops)
 }
 
-/// OPS-028, D-1707, D-2762: rings Casey's phone from the Ask Hava pool number `from` for the alert
+/// OPS-028, D-1707, D-2762: rings Casey's phone from the Laftly pool number `from` for the alert
 /// `alert` (one call per alert and press, by `press`); the call runs [`owner_bridge_twiml`] for
 /// `homeowner` and `safety_words` inline, so her number is never in a URL, and posts its progress to
 /// [`SAFETY_STATUS_PATH`]`?bridge=<alert>` on `public_base`, which changes nothing.
@@ -790,9 +790,9 @@ const SAFETY_UNKNOWN_ACTION: &str = "calls.safety_call_unknown";
 async fn dial_error(
     pool: &PgPool,
     call: &SafetyCall,
-    error: &askhava_adapters::api::AdapterError,
+    error: &laftly_adapters::api::AdapterError,
 ) -> Result<SafetyOutcome, VoiceError> {
-    use askhava_adapters::api::AdapterError;
+    use laftly_adapters::api::AdapterError;
     let action = match error {
         AdapterError::NotSent | AdapterError::BadConfig | AdapterError::InvalidId => {
             SAFETY_UNSENT_ACTION

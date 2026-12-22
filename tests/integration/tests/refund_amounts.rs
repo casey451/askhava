@@ -11,22 +11,22 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_calls::api::{AnsweredBy, Caller as CallCaller, LoggedCall};
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, current, move_to};
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use jiff::civil::date;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_calls::api::{AnsweredBy, Caller as CallCaller, LoggedCall};
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, current, move_to};
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     CallRecord, Contact, EmailCheck, MoneyEventError, REFUND_CHECK_KIND, REFUND_MISMATCH_ALERT,
     REFUND_UNCONFIRMED_ALERT, Refund, RefundAmount, RefundDecision, RefundOutcome, RefundReason,
     RefundTrigger, StripeRefund, UnreachableFacts, refund_failed, refund_in_full, refund_succeeded,
     request_refund, run_refund_retry,
 };
-use askhava_picks::api::{AtNinetySix, PicksError, ReleasedPick, call_record, decide_at_96_hours};
-use jiff::civil::date;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
+use laftly_picks::api::{AtNinetySix, PicksError, ReleasedPick, call_record, decide_at_96_hours};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -165,7 +165,7 @@ const SEED: [&str; 4] = [
 ];
 
 async fn connected_job(db: &mut PgConnection, at: Timestamp) -> Uuid {
-    let job = askhava_jobs::api::create(db, at, false, Actor::System)
+    let job = laftly_jobs::api::create(db, at, false, Actor::System)
         .await
         .expect("job");
     let path = [
@@ -201,7 +201,7 @@ async fn seeded(pool: &PgPool, intent: &str) -> ReleasedPick<'static> {
             .await
             .expect("seed");
     }
-    let job_number = askhava_jobs::api::job_number(&mut db, job)
+    let job_number = laftly_jobs::api::job_number(&mut db, job)
         .await
         .expect("number");
     ReleasedPick {
@@ -290,7 +290,7 @@ fn td_fee_59_amount_against_the_charge() {
 
 /// TD-FEE-59: a full refund records the charged amount, raises no alert and is refunded in full,
 /// whether the re-read reports the full amount or cannot be made (`NotSent`).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_59_a_full_refund_records_the_charge(pool: PgPool) {
     let ids = ("re_FakeT333a", "pi_FakeT333a");
     let case = seeded(&pool, ids.1).await;
@@ -309,7 +309,7 @@ async fn td_fee_59_a_full_refund_records_the_charge(pool: PgPool) {
 /// TD-FEE-59: $25 refunded of a $75 charge records $25 with one High mismatch alert; the 96-hour
 /// run closes the job, the line and the homeowner's text as before but queues no "refunded in
 /// full" email, and a second run refunds and alerts nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_59_25_of_75_records_25_and_sends_no_notice(pool: PgPool) {
     let ids = ("re_FakeT333b", "pi_FakeT333b");
     let case = seeded(&pool, ids.1).await;
@@ -329,7 +329,7 @@ async fn td_fee_59_25_of_75_records_25_and_sends_no_notice(pool: PgPool) {
 /// TD-FEE-59: an amount missing on Stripe's answer and present on the one re-read records the
 /// re-read amount with no alert; an amount with no currency (re-read failing) is never booked at
 /// the reported figure: the charge, with the unconfirmed alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_59_missing_then_present_records_the_reread(pool: PgPool) {
     let ids = ("re_FakeT333c", "pi_FakeT333c");
     let case = seeded(&pool, ids.1).await;
@@ -350,7 +350,7 @@ async fn td_fee_59_missing_then_present_records_the_reread(pool: PgPool) {
 
 /// TD-FEE-59: an amount missing on the answer and on the re-read records the charge with one High
 /// unconfirmed alert, and its "refunded" notice still goes (D-2303).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_59_missing_on_both_records_the_charge(pool: PgPool) {
     let ids = ("re_FakeT333e", "pi_FakeT333e");
     let case = seeded(&pool, ids.1).await;
@@ -366,7 +366,7 @@ async fn td_fee_59_missing_on_both_records_the_charge(pool: PgPool) {
 
 /// TD-FEE-59: an `eur` refund records the charged $75, never the foreign figure, with one High
 /// unconfirmed alert; the 96-hour run closes the job and queues no "refunded in full" email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_59_eur_records_the_charge_and_sends_no_notice(pool: PgPool) {
     let ids = ("re_FakeT333f", "pi_FakeT333f");
     let case = seeded(&pool, ids.1).await;
@@ -427,23 +427,23 @@ async fn late_reply(pool: PgPool, status: &str) {
     assert_eq!(alerts(&pool, REFUND_MISMATCH_ALERT, case.pick).await, 0);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn late_pending_preserves_retry(pool: PgPool) {
     late_reply(pool, "pending").await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn late_requires_action_preserves_retry(pool: PgPool) {
     late_reply(pool, "requires_action").await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn late_success_preserves_retry(pool: PgPool) {
     late_reply(pool, "succeeded").await;
 }
 
 /// L-0748: the status is still sending when try one answers, but try two owns the row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn late_pending_cannot_take_over_a_sending_retry(pool: PgPool) {
     let intent = "pi_FakeSending";
     let case = seeded(&pool, intent).await;
@@ -478,7 +478,7 @@ async fn late_pending_cannot_take_over_a_sending_retry(pool: PgPool) {
 
 /// TD-FEE-59, D-3018: the webhook's `succeeded` for $25 of $75, delivered twice, books $25 once
 /// with one mismatch alert, as the request path does; a later `refund.failed` reverses the $25.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_59_the_same_event_twice_records_once(pool: PgPool) {
     let ids = ("re_FakeT333g", "pi_FakeT333g");
     let case = seeded(&pool, ids.1).await;
@@ -510,7 +510,7 @@ async fn td_fee_59_the_same_event_twice_records_once(pool: PgPool) {
 /// D-3018: `refund_in_full` answers `true` with no succeeded refund, and a read error other than
 /// `NotSent` is `Stripe`, never `true`; the 96-hour run then closes nothing and the next run, with
 /// Stripe readable, finishes it with its notice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_59_an_unreadable_refund_is_never_announced(pool: PgPool) {
     let ids = ("re_FakeT333h", "pi_FakeT333h");
     let case = seeded(&pool, ids.1).await;

@@ -1,27 +1,27 @@
 //! T916, TD-BIZ-32, BIZ-052, SEC-041, D-6165/D-6167; fake data only.
 //! Feature builds use only the exact synthetic opener; default builds exercise shape refusal.
-use askhava_adapters::api::{
-    AdapterError, CodeChannel, Email, EmailAdapter, IdempotencyKey, VerifyAdapter,
-};
-use askhava_businesses::api::{LinkRefusal, ReviewSite, business, review_links};
-use askhava_catalog::api::{load, parse};
-use askhava_core::api::{Clock, IdSecret, MIGRATOR, SystemClock, TEST_CONTROL_COMPILED, brand};
-use askhava_licensing::api::{RECORD_HEADER, import_city_list, import_roc_list};
-use askhava_messaging::api::{DailyLimit, MailboxCodeSender, MailboxKind, SignInLinkSender};
-use askhava_portals::api::{
-    CODE_SEND_ROUTE, CookieJar, EMAIL_CHECK_ROUTE, IDENTITY_CHECK_ROUTE, SERVICE_AREA_ROUTE,
-    SIGNUP_FORM_ROUTE, SIGNUP_ROUTE,
-};
-use askhava_privacy::api::Vault;
-use askhava_server::business_signin::SignInMailer;
-use askhava_server::business_signup::{SIGNUP_COOKIE, ServedSignUp, SignupMail, bound_signup};
-use askhava_server::{RouterParts, build_router};
 use axum::{
     Router,
     body::{Body, to_bytes},
     http::{HeaderMap, Request, StatusCode, header},
 };
 use jiff::civil::date;
+use laftly_adapters::api::{
+    AdapterError, CodeChannel, Email, EmailAdapter, IdempotencyKey, VerifyAdapter,
+};
+use laftly_businesses::api::{LinkRefusal, ReviewSite, business, review_links};
+use laftly_catalog::api::{load, parse};
+use laftly_core::api::{Clock, IdSecret, MIGRATOR, SystemClock, TEST_CONTROL_COMPILED, brand};
+use laftly_licensing::api::{RECORD_HEADER, import_city_list, import_roc_list};
+use laftly_messaging::api::{DailyLimit, MailboxCodeSender, MailboxKind, SignInLinkSender};
+use laftly_portals::api::{
+    CODE_SEND_ROUTE, CookieJar, EMAIL_CHECK_ROUTE, IDENTITY_CHECK_ROUTE, SERVICE_AREA_ROUTE,
+    SIGNUP_FORM_ROUTE, SIGNUP_ROUTE,
+};
+use laftly_privacy::api::Vault;
+use laftly_server::business_signin::SignInMailer;
+use laftly_server::business_signup::{SIGNUP_COOKIE, ServedSignUp, SignupMail, bound_signup};
+use laftly_server::{RouterParts, build_router};
 use secrecy::SecretString;
 use sqlx::{PgPool, types::Uuid};
 use std::path::PathBuf;
@@ -44,11 +44,11 @@ CL-100002,Example Window Wash,,,2021-07-08\nCL-100003,Example Window Wash,,,2022
 
 /// Test fixture or adapter operation.
 fn pairs(records: Option<&str>) -> Vec<(String, String)> {
-    let base = records.map(|dir| ("ASKHAVA_LICENSE_BASE_URL", format!("file://{dir}")));
+    let base = records.map(|dir| ("LAFTLY_LICENSE_BASE_URL", format!("file://{dir}")));
     [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
-        ("ASKHAVA_DATABASE_URL", DATABASE.to_owned()),
-        ("ASKHAVA_ID_SECRET", SECRET.to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_DATABASE_URL", DATABASE.to_owned()),
+        ("LAFTLY_ID_SECRET", SECRET.to_owned()),
         ("VAULT_KEY", SEAL.to_owned()),
         ("VAULT_INDEX_KEY", INDEX.to_owned()),
     ]
@@ -71,7 +71,7 @@ async fn open(app: &Router, es: bool) -> (StatusCode, Vec<String>, String, Strin
     } else {
         SIGNUP_ROUTE
     })
-    .header(header::HOST, "askhava.test")
+    .header(header::HOST, "laftly.test")
     .body(Body::empty())
     .expect("request");
     read(app.clone().oneshot(request).await.expect("answer")).await
@@ -88,7 +88,7 @@ fn hidden(html: &str, name: &str) -> String {
 fn pre_session_cookie(cookies: &[String]) -> String {
     cookies
         .iter()
-        .find(|c| c.starts_with("__Host-askhava-pre="))
+        .find(|c| c.starts_with("__Host-laftly-pre="))
         .and_then(|c| c.split(';').next())
         .expect("pre-session")
         .to_owned()
@@ -112,7 +112,7 @@ struct Records(PathBuf);
 impl Records {
     /// Test fixture or adapter operation.
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!("askhava-signup-{}", Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("laftly-signup-{}", Uuid::new_v4()));
         let at = dir.join("record").join("roc");
         std::fs::create_dir_all(&at).expect("fixture dir");
         std::fs::write(at.join("ROC100001"), format!("{RECORD_HEADER}\n{FULL}\n")).expect("record");
@@ -215,7 +215,7 @@ async fn post_answer(
         .map(|(k, v)| format!("{}={}", enc(k), enc(v)))
         .collect();
     let request = Request::post(route)
-        .header(header::HOST, "askhava.test")
+        .header(header::HOST, "laftly.test")
         .header("sec-fetch-site", site)
         .header(header::COOKIE, cookie)
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")

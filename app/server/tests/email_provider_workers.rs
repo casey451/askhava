@@ -13,29 +13,29 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_businesses::api::{
-    AccountDirectory, Acting, Checks, Event, Returned, Roles, SenderLink, SignUpForm, TeamError,
-    add_member, add_owner, apply, create, link_phone, mark_returned, may_get_cards,
-    request_welcome, sign_up, verified_by_link,
-};
-use askhava_core::api::{Clock, Lease, MIGRATOR, Settings, SystemClock, WorkerId, claim};
-use askhava_licensing::api::ClassMap;
-use askhava_ops::api::{Actor, export_audit};
-use askhava_picks::api::ConfirmSettings;
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_server::account_directory::VaultAccountDirectory;
-use askhava_server::business_signup::{
-    SIGNUP_EMAIL_CODES_PER_BUSINESS, provider_mail, send_signup_code,
-};
-use askhava_server::email_provider::email_provider;
-use askhava_server::{offdb_stream::OffDbStream, worker_registry};
 use axum::Router;
 use axum::extract::State;
 use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_businesses::api::{
+    AccountDirectory, Acting, Checks, Event, Returned, Roles, SenderLink, SignUpForm, TeamError,
+    add_member, add_owner, apply, create, link_phone, mark_returned, may_get_cards,
+    request_welcome, sign_up, verified_by_link,
+};
+use laftly_core::api::{Clock, Lease, MIGRATOR, Settings, SystemClock, WorkerId, claim};
+use laftly_licensing::api::ClassMap;
+use laftly_ops::api::{Actor, export_audit};
+use laftly_picks::api::ConfirmSettings;
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_server::account_directory::VaultAccountDirectory;
+use laftly_server::business_signup::{
+    SIGNUP_EMAIL_CODES_PER_BUSINESS, provider_mail, send_signup_code,
+};
+use laftly_server::email_provider::email_provider;
+use laftly_server::{offdb_stream::OffDbStream, worker_registry};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -46,7 +46,7 @@ use clear_hour::clear_of_the_hour;
 
 const SECRET: &str = "test-only-id-secret-not-a-real-key-0001";
 const API_KEY: &str = "re_stand_in_fake_key_0001";
-const DB_URL: &str = "postgres://askhava_app@db.invalid/askhava";
+const DB_URL: &str = "postgres://laftly_app@db.invalid/laftly";
 const POSTAL: &str = "PO Box 1234, Faketown, AZ 00000";
 const OWNER: &str = "owner@x.example";
 const MEMBER: &str = "member@x.example";
@@ -100,18 +100,18 @@ fn pairs(base: &str, keyed: bool) -> Vec<(String, String)> {
     let storage = format!("file://{}", dir.display());
     let (seal, index) = (key(0x53), key(0x63));
     let mut all = vec![
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", DB_URL),
-        ("ASKHAVA_STORAGE_BASE_URL", storage.as_str()),
-        ("ASKHAVA_RESEND_DOMAIN", "testfake.example.com"),
-        ("ASKHAVA_RESEND_BASE_URL", base),
-        ("ASKHAVA_ID_SECRET", SECRET),
-        ("ASKHAVA_POSTAL_ADDRESS", POSTAL),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", DB_URL),
+        ("LAFTLY_STORAGE_BASE_URL", storage.as_str()),
+        ("LAFTLY_RESEND_DOMAIN", "testfake.example.com"),
+        ("LAFTLY_RESEND_BASE_URL", base),
+        ("LAFTLY_ID_SECRET", SECRET),
+        ("LAFTLY_POSTAL_ADDRESS", POSTAL),
         ("VAULT_KEY", seal.as_str()),
         ("VAULT_INDEX_KEY", index.as_str()),
     ];
     if keyed {
-        all.push(("ASKHAVA_RESEND_API_KEY", API_KEY));
+        all.push(("LAFTLY_RESEND_API_KEY", API_KEY));
     }
     all.iter()
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -119,7 +119,7 @@ fn pairs(base: &str, keyed: bool) -> Vec<(String, String)> {
 }
 
 /// The worker's registry as `worker.rs` builds it over `pairs`.
-fn registry(pairs: Vec<(String, String)>) -> askhava_core::api::Registry {
+fn registry(pairs: Vec<(String, String)>) -> laftly_core::api::Registry {
     let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let stream = OffDbStream::from_settings(&settings, pairs.clone(), clock).expect("stream");
@@ -128,7 +128,7 @@ fn registry(pairs: Vec<(String, String)>) -> askhava_core::api::Registry {
 }
 
 /// Claims and runs every due task once.
-async fn run_due(pool: &PgPool, registry: &askhava_core::api::Registry) {
+async fn run_due(pool: &PgPool, registry: &laftly_core::api::Registry) {
     let owner = WorkerId::new(pool).await.expect("owner");
     let tasks = claim(pool, owner, Timestamp::now(), Lease::WORKER.length, 10).await;
     for task in tasks.expect("claim") {

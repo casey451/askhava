@@ -9,4 +9,4 @@ ALTER TABLE payments.dispute
   ADD CONSTRAINT dispute_submit_lease_check CHECK
     (submit_until IS NULL OR (auto_submit AND submitted_at IS NULL));
 
-GRANT UPDATE (submit_until) ON payments.dispute TO askhava_app;
+GRANT UPDATE (submit_until) ON payments.dispute TO laftly_app;

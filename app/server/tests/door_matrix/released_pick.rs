@@ -3,7 +3,7 @@
 //! `tests/integration/tests/no_fee_release_binding.rs` and `src/release_sink.rs` reach it. The
 //! business's free first win is stored by `payments`, `payments::api::no_fee_release` clears the
 //! pick for its own business and job, `picks::api::settle` moves it to `free`, the proof is minted
-//! with `askhava_server::release_minter()` (never a second `privacy` release mint in the process),
+//! with `laftly_server::release_minter()` (never a second `privacy` release mint in the process),
 //! and `picks::api::release` shows it with the masked pool the probe's router is built with.
 //!
 //! T404 (D-3112, D-3134; FEE-031, FEE-005, FEE-042, SEC-019): [`charge`] confirms and pays a
@@ -16,18 +16,18 @@
 //! so TD-FEE-07 (`tests/security/tests/no_homeowner_charge.rs`) holds for both; the contact the
 //! release binds is passed in. Every ID is fake.
 
-use askhava_adapters::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, MaskedPool, PaymentIntent, PaymentsAdapter, TwilioConfig,
 };
-use askhava_core::api::Settings;
-use askhava_payments::api::{
+use laftly_core::api::Settings;
+use laftly_payments::api::{
     BusinessId, ChargeOutcome, EntryKind, IntentStripe, LedgerEntry, NewEntry, PickNow, Press,
     SavedCard, confirm_and_pay, ensure_customer, ledger_append, no_fee_release, pick_fee,
     receipt_for, save_card,
 };
-use askhava_picks::api::{Released, Settled, release, settle};
-use askhava_privacy::api::Vault;
-use jiff::{SignedDuration, Timestamp};
+use laftly_picks::api::{Released, Settled, release, settle};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -75,7 +75,7 @@ pub(super) async fn release_free(
     let settled = settle(&mut tx, &cleared).await.expect("settle");
     tx.commit().await.expect("commit");
     assert_eq!(settled, Settled::Moved(job), "the pick moved to free");
-    let proof = askhava_server::release_minter().mint(cleared, contact);
+    let proof = laftly_server::release_minter().mint(cleared, contact);
     let shown = release(pool, (vault, &masked()), (proof, false), now).await;
     assert!(matches!(shown.expect("release"), Released::Shown(_)));
 }

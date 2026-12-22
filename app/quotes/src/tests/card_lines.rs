@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::io::Write;
 use std::sync::Once;
 
-use askhava_catalog::api::{RESTRICTED_WORDS, parse, restricted_match};
+use laftly_catalog::api::{RESTRICTED_WORDS, parse, restricted_match};
 use proptest::prelude::*;
 
 use crate::api::{CardLines, CardParts, DEFAULT_MIN_WORDS, Place, Timing, build_card, final_gate};
@@ -341,7 +341,7 @@ fn l2968_a_word_first_address_is_cut() {
 #[test]
 fn l2951_a_disguised_restricted_word_leaves_the_card() {
     for entry in RESTRICTED_WORDS {
-        for hidden in askhava_core::api::text_disguises(entry) {
+        for hidden in laftly_core::api::text_disguises(entry) {
             let gated = final_gate(&format!("Fix the shelf near the {hidden} door today"));
             assert_eq!(gated, "Fix the shelf near the door today", "{hidden:?}");
         }

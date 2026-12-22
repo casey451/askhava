@@ -4,16 +4,16 @@
 //! business when nothing is left; a no-license or agency-licensed job type stays and keeps it
 //! active; the email is queued once per class change and list date. Fake data only.
 
-use askhava_businesses::api::{
+use jiff::civil::Date;
+use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
     BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, LICENSE_CHANGE_KIND, LargestJob,
     Reapplied, business, checklist_offer, create, job_types, license_change_words, pause_self,
     pre_ticked, reapply_license, save_capability,
 };
-use askhava_catalog::api::{Catalog, parse};
-use askhava_licensing::api::ClassMap;
-use askhava_ops::api::Actor;
-use jiff::civil::Date;
-use jiff::{SignedDuration, Timestamp};
+use laftly_catalog::api::{Catalog, parse};
+use laftly_licensing::api::ClassMap;
+use laftly_ops::api::Actor;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -38,7 +38,7 @@ const WINDOWS: (&str, &str) = ("window_cleaning", "inside and outside windows");
 
 /// An active R-11 business with every electrical job type ticked, plus `extra` if given.
 async fn r11_business(db: &mut PgConnection, extra: Option<(&str, &str)>) -> Uuid {
-    askhava_catalog::api::load(db, &catalog())
+    laftly_catalog::api::load(db, &catalog())
         .await
         .expect("catalog stored");
     let id = create(db, false, now()).await.expect("business");
@@ -88,7 +88,7 @@ async fn notices(db: &mut PgConnection) -> Vec<serde_json::Value> {
 }
 
 /// TD-BIZ-30 (BIZ-050): a list adding R-37 emails an offer of plumbing job types and ticks none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_30_added_class_offers_and_ticks_nothing(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = r11_business(&mut db, None).await;
@@ -121,7 +121,7 @@ async fn td_biz_30_added_class_offers_and_ticks_nothing(pool: sqlx::PgPool) {
 
 /// TD-BIZ-30 (BIZ-050, D-393): a list removing R-11 removes the electrical job types at once,
 /// emails which and why, and pauses the business with the reason when nothing is left.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_30_removed_class_unticks_emails_and_pauses(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = r11_business(&mut db, None).await;
@@ -149,7 +149,7 @@ async fn td_biz_30_removed_class_unticks_emails_and_pauses(pool: sqlx::PgPool) {
 
 /// TD-BIZ-30 (BIZ-050, LIC-043): a no-license job type is kept, so the business stays active;
 /// a business that is not taking cards is not paused by the removal.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_30_no_license_job_type_keeps_the_business_active(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = r11_business(&mut db, Some(WINDOWS)).await;
@@ -202,7 +202,7 @@ fn td_biz_30_email_says_which_and_why_in_both_languages() {
 
 /// TD-BIZ-30 (BIZ-050, D-2595): a job type of an agency-licensed category (pest control), which no
 /// class covers, is kept when R-11 is dropped, so the business stays active.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_30_agency_licensed_job_type_is_kept(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = r11_business(&mut db, None).await;
@@ -222,7 +222,7 @@ async fn td_biz_30_agency_licensed_job_type_is_kept(pool: sqlx::PgPool) {
 
 /// TD-BIZ-30 (BIZ-050, R13, D-2596): re-running the same offer at a later time queues no second
 /// email and still ticks nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_30_offer_is_queued_once_on_a_later_rerun(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = r11_business(&mut db, None).await;
@@ -241,7 +241,7 @@ async fn td_biz_30_offer_is_queued_once_on_a_later_rerun(pool: sqlx::PgPool) {
 
 /// TD-BIZ-30 (BIZ-050, D-393, D-970): a self-paused business left with nothing is paused for
 /// the rule, which replaces its own pause.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_30_self_paused_business_is_paused_for_the_rule(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = r11_business(&mut db, None).await;
@@ -259,7 +259,7 @@ async fn td_biz_30_self_paused_business_is_paused_for_the_rule(pool: sqlx::PgPoo
 
 /// TD-BIZ-30 (BIZ-050): an unknown business is refused and queues nothing; a dropped class is
 /// named by the same reading as the license map, so a respelled kept class is not "dropped".
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_30_unknown_business_and_class_spelling(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let classes: (&[&str], &[&str]) = (&["R-11"], &[]);

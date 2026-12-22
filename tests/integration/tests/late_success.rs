@@ -9,14 +9,14 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
-use askhava_payments::api::{
+use laftly_payments::api::{
     LATE_KIND, LATE_SUCCESS_ALERT, LateSuccess, MoneyEventError, PickNow, late_success,
     run_charge_check, run_late_refund,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;
@@ -154,7 +154,7 @@ async fn tasks(pool: &PgPool) -> i64 {
 
 /// TD-FEE-12 (FEE-021): the job moved on before Stripe's success arrived; `picks` reports it
 /// three times and the task runs twice: one refund in Stripe and the ledger, one alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_12_late_success_is_refunded_once_and_alerted_once(pool: PgPool) {
     charged(&pool).await;
     assert_eq!(
@@ -185,7 +185,7 @@ async fn td_fee_12_late_success_is_refunded_once_and_alerted_once(pool: PgPool) 
 
 /// TD-FEE-12 (FEE-021, FEE-017): a success on a current pick is the normal payment, so nothing is
 /// queued or alerted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_12_current_pick_is_kept(pool: PgPool) {
     charged(&pool).await;
     assert_eq!(
@@ -199,7 +199,7 @@ async fn td_fee_12_current_pick_is_kept(pool: PgPool) {
 /// its attempt is undecided and a report finds nothing
 /// charged; the 30-minute check then records Stripe's success, and the next report is a late
 /// success even though `picks` still says `Payable`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_12_own_end_counts_once_the_check_records_the_success(pool: PgPool) {
     sent(&pool).await;
     sqlx::query("UPDATE payments.pick_intent SET ended_at = to_timestamp($2) WHERE pick_id = $1")
@@ -223,7 +223,7 @@ async fn td_fee_12_own_end_counts_once_the_check_records_the_success(pool: PgPoo
 
 /// TD-FEE-12 (FEE-021, FEE-026, FEE-027): a moved-on pick that already has a refund or a bank
 /// dispute queues nothing and alerts nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_12_refunded_or_disputed_pick_is_not_alerted_again(pool: PgPool) {
     charged(&pool).await;
     seed(
@@ -258,7 +258,7 @@ async fn td_fee_12_refunded_or_disputed_pick_is_not_alerted_again(pool: PgPool) 
 /// TD-FEE-12 (FEE-021, FEE-026, JOB-006; D-1547): a pick with no succeeded charge has nothing to
 /// refund and raises nothing; a malformed task fails with a fixed sentence, and a task for an
 /// uncharged pick is done without calling Stripe, not dead-lettered.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_12_nothing_charged_is_not_refunded(pool: PgPool) {
     let none = report(&pool, PickNow::MovedOn).await;
     assert_eq!(none, Err(MoneyEventError::NothingCharged));

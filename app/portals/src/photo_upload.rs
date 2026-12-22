@@ -15,8 +15,8 @@
 //! token and `no_store` (SEC-034).
 
 use askama::Template;
-use askhava_intake::api::{LEAVE_OUT_LINE, MAX_PHOTO_ASKS, NO_PHOTO_LINE};
-use askhava_privacy::api::PhotoTaken;
+use laftly_intake::api::{LEAVE_OUT_LINE, MAX_PHOTO_ASKS, NO_PHOTO_LINE};
+use laftly_privacy::api::PhotoTaken;
 use sqlx::types::Uuid;
 
 /// The page's path under her portal; `{job}` is the request number (T306 serves it).

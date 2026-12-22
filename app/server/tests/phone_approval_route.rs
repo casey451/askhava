@@ -11,18 +11,6 @@
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread::ThreadId;
 
-use askhava_businesses::api::{
-    Acting, Roles, SenderLink, TeamError, add_member, add_owner, change_phone_at, create,
-    link_phone, phone_standing, record_session_step_up, waiting_phones,
-};
-use askhava_core::api::SystemClock;
-use askhava_messaging::api::{OutboxError, sender_add, sender_business};
-use askhava_portals::api::{
-    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SignIn, SignInAddress, SignInMail, csrf_token,
-    current_session, ensure_pre_session, send_sign_in_link, signin_post,
-};
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, Method, Request, header};
@@ -30,12 +18,24 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    Acting, Roles, SenderLink, TeamError, add_member, add_owner, change_phone_at, create,
+    link_phone, phone_standing, record_session_step_up, waiting_phones,
+};
+use laftly_core::api::SystemClock;
+use laftly_messaging::api::{OutboxError, sender_add, sender_business};
+use laftly_portals::api::{
+    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SignIn, SignInAddress, SignInMail, csrf_token,
+    current_session, ensure_pre_session, send_sign_in_link, signin_post,
+};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_server::{Hooks, RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.example";
+const HOST: &str = "laftly.example";
 const PHONES: &str = "/b/phones";
 const APPROVE: &str = "/b/phones/approve";
 const REJECT: &str = "/b/phones/reject";
@@ -44,7 +44,7 @@ const CHANGED: &str = "A teammate changed this phone's number after you opened t
 /// A fake vault with fixed fake keys; every call builds the same keys.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x57), &key(0x67), &url).expect("vault")
 }
 
@@ -300,7 +300,7 @@ async fn send(w: &World, asked: (Method, &str), jar: &CookieJar, site: (Site, &s
 /// TD-SEC-65 (SEC-004, SEC-038): signed out, all three routes get the 4xx answer linking to
 /// `/b/sign-in`; a "Confirm and billing" member holding both roles gets the not-found answer;
 /// the owner with no recent step-up is sent to the step-up page; the phone stays waiting.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_65_signed_out_member_and_stale_owner_change_nothing(pool: PgPool) {
     let w = world(&pool, true).await;
     let line = linked(&w, w.team.member, "928-555-0160", 30).await;
@@ -334,7 +334,7 @@ async fn td_sec_65_signed_out_member_and_stale_owner_change_nothing(pool: PgPool
 /// TD-SEC-65 (BIZ-033, BIZ-038): the owner's page names the linking member's sign-in address,
 /// the last 4 digits and the linked time, never the whole number; Approve makes the number the
 /// business's; Don't approve deletes the phone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_65_the_owner_sees_approves_and_declines(pool: PgPool) {
     let w = world(&pool, true).await;
     let kept = linked(&w, w.team.member, "928-555-0161", 30).await;
@@ -372,7 +372,7 @@ async fn td_sec_65_the_owner_sees_approves_and_declines(pool: PgPool) {
 /// TD-SEC-65 (BIZ-033, D-3081): an Approve carrying the `number_set_at` from before a member's
 /// change changes nothing and shows the page again with the new digits and the changed-number
 /// line; once the new number is approved, the stale form is the not-found answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_65_a_changed_number_is_shown_again_not_approved(pool: PgPool) {
     let w = world(&pool, true).await;
     let line = linked(&w, w.team.member, "928-555-0163", 30).await;
@@ -405,7 +405,7 @@ async fn td_sec_65_a_changed_number_is_shown_again_not_approved(pool: PgPool) {
 
 /// TD-SEC-65 (SEC-019): another business's owner posting the line gets the not-found answer and
 /// the phone stays waiting.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_65_another_business_owner_gets_not_found(pool: PgPool) {
     let w = world(&pool, true).await;
     let line = linked(&w, w.team.member, "928-555-0165", 30).await;
@@ -424,7 +424,7 @@ async fn td_sec_65_another_business_owner_gets_not_found(pool: PgPool) {
 
 /// TD-SEC-65 (SEC-042, SEC-048): a cross-site `POST` (by `Sec-Fetch-Site` or `Origin`) or a wrong
 /// CSRF token is a 403 that changes nothing and is one security event each.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_65_cross_site_and_wrong_token_are_refused_and_logged(pool: PgPool) {
     let w = world(&pool, true).await;
     let line = linked(&w, w.team.member, "928-555-0166", 30).await;
@@ -450,7 +450,7 @@ async fn td_sec_65_cross_site_and_wrong_token_are_refused_and_logged(pool: PgPoo
 
 /// TD-SEC-65 (D-3744): without the vault, each waiting phone shows the one fixed line in place
 /// of the address, and the page is otherwise the same.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_65_without_a_vault_the_fixed_line_shows(pool: PgPool) {
     let w = world(&pool, false).await;
     linked(&w, w.team.member, "928-555-0167", 30).await;

@@ -28,21 +28,21 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_businesses::api::WEB_SOURCE;
-use askhava_core::api::Environment;
-use askhava_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
-use askhava_intake::api::{
-    ChatAdmit, ChatAnswer, ChatBrowser, ChatError, ChatIn, ChatPost, ChatSettings, Checked,
-    IntakeError, PagePhoto, PagePhotoAction, PagePhotoPost, PageReply, WebTurn, admit_chat,
-    chat_contact, chat_existing_text, chat_message, chat_opt_out, chat_web_open, request_source,
-    start_chat, web_chat_consent_text, web_chat_screen,
-};
 use axum::extract::{Query, Request, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{MethodRouter, get};
 use axum::{Extension, Form, Router};
 use jiff::Timestamp;
+use laftly_businesses::api::WEB_SOURCE;
+use laftly_core::api::Environment;
+use laftly_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
+use laftly_intake::api::{
+    ChatAdmit, ChatAnswer, ChatBrowser, ChatError, ChatIn, ChatPost, ChatSettings, Checked,
+    IntakeError, PagePhoto, PagePhotoAction, PagePhotoPost, PageReply, WebTurn, admit_chat,
+    chat_contact, chat_existing_text, chat_message, chat_opt_out, chat_web_open, request_source,
+    start_chat, web_chat_consent_text, web_chat_screen,
+};
 use rand::TryRng;
 use rand::rngs::SysRng;
 use secrecy::{ExposeSecret, SecretString};
@@ -100,7 +100,7 @@ pub struct ChatRead {
 }
 
 /// D-963, D-3144, D-3744: the code step, implemented by `server` over T103's `send_code` and
-/// `check_code` with the vault, Verify and `ASKHAVA_ID_SECRET`. A full number is never logged.
+/// `check_code` with the vault, Verify and `LAFTLY_ID_SECRET`. A full number is never logged.
 pub trait ChatKeys: Send + Sync + 'static {
     /// CON-025: Verify credentials and the public texting switch are independent.
     fn has_codes(&self) -> bool {
@@ -153,7 +153,7 @@ pub trait ChatKeys: Send + Sync + 'static {
         async { Ok(None) }
     }
 
-    /// `ASKHAVA_ID_SECRET`, for the text path's outbox keys (SEC-018).
+    /// `LAFTLY_ID_SECRET`, for the text path's outbox keys (SEC-018).
     fn secret(&self) -> &SecretString;
     /// INT-043, D-6458: verified page dispatch (fixture before T801, no legacy fallback).
     fn page_turn(
@@ -507,7 +507,7 @@ async fn photo_post<C: ChatKeys>(
             chat.render(turn, (Ask::Message, None), String::new()).await
         }
         Err(
-            ChatError::Intake(askhava_intake::api::IntakeError::UnknownRequest)
+            ChatError::Intake(laftly_intake::api::IntakeError::UnknownRequest)
             | ChatError::UnknownSession,
         ) => StatusCode::CONFLICT.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -1048,7 +1048,7 @@ impl<C: ChatKeys> Chat<C> {
             if let Some(keys) = &self.keys
                 && matches!(
                     template,
-                    SAFETY_TEMPLATE | askhava_intake::api::rules::UNDER_18_TEMPLATE
+                    SAFETY_TEMPLATE | laftly_intake::api::rules::UNDER_18_TEMPLATE
                 )
                 && chat_contact(db, &key).await?.is_some()
             {
@@ -1282,7 +1282,7 @@ impl<C: ChatKeys> Chat<C> {
             .pool
             .acquire()
             .await
-            .map_err(|_| askhava_intake::api::IntakeError::Database)?;
+            .map_err(|_| laftly_intake::api::IntakeError::Database)?;
         let Some(number) = keys.live_number(&mut db).await? else {
             return Ok(false);
         };
@@ -1339,7 +1339,7 @@ impl<C: ChatKeys> Chat<C> {
             .pool
             .acquire()
             .await
-            .map_err(|_| askhava_intake::api::IntakeError::Database)?;
+            .map_err(|_| laftly_intake::api::IntakeError::Database)?;
         let number = if ask != Ask::Live && chat_web_open(&mut db, &turn.key()).await? {
             None
         } else {
@@ -1428,7 +1428,7 @@ impl<C: ChatKeys> Chat<C> {
         let (language, line) = chat_existing_text(&mut db, &turn.key(), self.intake)
             .await
             .map_err(|_| IntakeError::Template)?;
-        Ok((askhava_intake::api::rules::language_code(language), line))
+        Ok((laftly_intake::api::rules::language_code(language), line))
     }
 }
 
@@ -1470,7 +1470,7 @@ fn fresh_id() -> Uuid {
 /// AI-026, D-492: whether the AI switch is on; a failed read hides the line, logged once.
 async fn ai_on(pool: &PgPool, env: Environment) -> bool {
     let read = match pool.acquire().await {
-        Ok(mut db) => askhava_intake::api::ai_on(&mut db, env).await.ok(),
+        Ok(mut db) => laftly_intake::api::ai_on(&mut db, env).await.ok(),
         Err(_) => None,
     };
     read.unwrap_or_else(|| {
@@ -1483,13 +1483,13 @@ async fn ai_on(pool: &PgPool, env: Environment) -> bool {
 mod tests {
     //! T489's route checks. Fake data only.
 
-    use askhava_businesses::api::register_source_code;
-    use askhava_core::api::Environment;
-    use askhava_intake::api::rules::Settings as IntakeSettings;
-    use askhava_intake::api::{ChatAnswer, ChatError, ChatIn, ChatSettings, Checked};
     use axum::body::{Body, to_bytes};
     use axum::http::{Request, StatusCode, header};
     use jiff::Timestamp;
+    use laftly_businesses::api::register_source_code;
+    use laftly_core::api::Environment;
+    use laftly_intake::api::rules::Settings as IntakeSettings;
+    use laftly_intake::api::{ChatAnswer, ChatError, ChatIn, ChatSettings, Checked};
     use secrecy::SecretString;
     use sqlx::PgPool;
     use sqlx::postgres::PgConnection;
@@ -1585,7 +1585,7 @@ mod tests {
     /// (dev, no records) and not with it `KeywordOnly` (live, no records); the English consent
     /// sits above the Spanish draft, both above the chat box, with no agree button; a registered
     /// `g` code in any case is carried as stored (INT-047, D-6342).
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn ai_line_follows_the_switch_and_consent_comes_first(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         let code = register_source_code(&mut db, Timestamp::now())
@@ -1616,7 +1616,7 @@ mod tests {
     /// CON-025, D-3744: without the part the number step sends and stores nothing (the code step,
     /// which alone puts the number in the vault and sends, is never called: [`NoCalls`] would panic)
     /// and says codes can't be sent, answering 200; a form with no session key is a 400.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn number_step_without_the_part_sends_and_stores_nothing(pool: PgPool) {
         let chat = "0123456789abcdef0123456789abcdef";
         let id = "6f1c2a1e-1b7a-4c51-9a8e-2a3d4c5b6a71";
@@ -1639,7 +1639,7 @@ mod tests {
 
     /// D-6342 (W06), D-6928, A11Y-030: an over-limit chat message or home carry is refused with
     /// the focused error and her first 1,000 characters back; a too-long one-line field is a 400.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn over_limit_words_are_refused_with_the_error(pool: PgPool) {
         let chat = "0123456789abcdef0123456789abcdef";
         let id = "6f1c2a1e-1b7a-4c51-9a8e-2a3d4c5b6a71";

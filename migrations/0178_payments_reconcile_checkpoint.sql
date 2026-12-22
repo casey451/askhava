@@ -12,6 +12,6 @@ CREATE TABLE payments.reconcile_checkpoint (
   run_started_at timestamptz NOT NULL
 );
 
-GRANT SELECT, INSERT ON payments.reconcile_checkpoint TO askhava_app;
-GRANT UPDATE (run_started_at) ON payments.reconcile_checkpoint TO askhava_app;
-REVOKE DELETE, TRUNCATE ON payments.reconcile_checkpoint FROM askhava_app;
+GRANT SELECT, INSERT ON payments.reconcile_checkpoint TO laftly_app;
+GRANT UPDATE (run_started_at) ON payments.reconcile_checkpoint TO laftly_app;
+REVOKE DELETE, TRUNCATE ON payments.reconcile_checkpoint FROM laftly_app;

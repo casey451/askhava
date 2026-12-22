@@ -12,8 +12,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use askhava_catalog::api::restricted_match;
-use askhava_core::api::{is_top_label, visible_text};
+use laftly_catalog::api::restricted_match;
+use laftly_core::api::{is_top_label, visible_text};
 use serde::Deserialize;
 use serde_json::Value;
 #[cfg(test)]
@@ -47,7 +47,7 @@ pub(crate) const NO_TRADE: &str = "none";
 /// The compiled-in catalog's enabled categories with their job types, in catalog order (LIC-003).
 #[cfg(test)]
 pub(crate) fn enabled_catalog() -> Vec<(String, Vec<String>)> {
-    let catalog = askhava_catalog::api::embedded().expect("the compiled-in catalog parses");
+    let catalog = laftly_catalog::api::embedded().expect("the compiled-in catalog parses");
     let on = catalog.categories.into_iter().filter(|c| c.enabled);
     on.map(|c| (c.id, c.job_types)).collect()
 }

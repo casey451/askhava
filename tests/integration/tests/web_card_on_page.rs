@@ -2,27 +2,27 @@
 //! D-5989, D-5995, D-5997, D-6037, D-6101, D-6146). Fake data only.
 //! Prepared verified page dispatch follows T864/T858/T875 drafts; never switches the served chat.
 //! The fixture acknowledges a successful server render; the served route remains T801-owned.
-use askhava_businesses::api::{
+use jiff::civil::date;
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::Claimed;
-use askhava_intake::api::rules::{NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE};
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::Claimed;
+use laftly_intake::api::rules::{NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE};
+use laftly_intake::api::{
     CARD_EDIT_TEMPLATE, CARD_SHOWN_TEMPLATE, CARD_TIMER_KIND, CARDS_APPROVED_KIND, CardIn,
     CardsOutKeys, ChatError, ChatIn, ChatSettings, Checked, CodeStep, PAGE_CARD_TIMER_KIND,
     PageReply, RawReply, TRADE_QUESTION_TEMPLATE, chat_contact, chat_message, check_code_replay,
     reshow_page_card, run_cards_approved_at, run_page_card_timer_at, safe_hold, send_code,
     show_built_card_for_page, start_chat, web_dispatch, web_dispatch_rendered,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
-use askhava_messaging::api::{Language, UpdateChannel, set_update_channel};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{UpdateAddress, mark_update_bounced, store_update_address};
-use askhava_quotes::api::{CardParts, NOT_UPDATE_TEXTS, Place, Shape, UPDATE_TEXTS, scan};
-use jiff::civil::date;
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
+use laftly_messaging::api::{Language, UpdateChannel, set_update_channel};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{UpdateAddress, mark_update_bounced, store_update_address};
+use laftly_quotes::api::{CardParts, NOT_UPDATE_TEXTS, Place, Shape, UPDATE_TEXTS, scan};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -41,12 +41,12 @@ const NOTICE: &str = "cards_out_web";
 fn at(minute: i64) -> Timestamp {
     az("2026-11-02T11:00:00-07:00") + SignedDuration::from_mins(minute)
 }
-use askhava_intake::api::TextIn;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_privacy::api::Vault;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_intake::api::TextIn;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -57,7 +57,7 @@ fn secret() -> SecretString {
 /// Fake vault keys matching the worker fixture.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0), &key(4), &url).expect("vault")
 }
 /// A fixed Arizona instant.
@@ -122,7 +122,7 @@ async fn setup(db: &mut PgConnection, businesses: &[(bool, (&str, &str))]) -> Ve
     for (n, (handyman, ticked)) in businesses.iter().enumerate() {
         ids.push(business(db, n, *handyman, *ticked).await);
     }
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
     ids
 }
 
@@ -333,7 +333,7 @@ async fn approvals(db: &mut PgConnection, p: Page) -> i64 {
         .expect("approvals")
 }
 /// An authorized web address results in the card, with no new SMS homeowner rows.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_card_follows_stored_address_without_outbox(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {
@@ -347,7 +347,7 @@ async fn page_card_follows_stored_address_without_outbox(
     assert_eq!(approvals(&mut db, p).await, 0);
 }
 /// D-6146: address-screen context precedes the general 911 screen; fake street with smoke token.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_address_smoke_word_is_not_a_911_hold(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {
@@ -362,7 +362,7 @@ async fn page_address_smoke_word_is_not_a_911_hold(
     assert_eq!(outbox(&mut db, p).await, base);
 }
 /// Keeping a card without ever rendering it does not start either timer or approve the card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_kept_card_never_rendered_has_no_timer(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {
@@ -406,7 +406,7 @@ async fn shown(db: &mut PgConnection, p: Page) -> Vec<(i64, String, jiff_sqlx::T
     rows
 }
 /// D-6101: same address POST after success re-shows the card; timer ID/due unchanged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_address_replay_keeps_original_timer(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {
@@ -424,7 +424,7 @@ async fn page_address_replay_keeps_original_timer(
     assert_eq!(outbox(&mut db, p).await, base);
 }
 /// SEND applies once to the shown revision without an SMS outbox.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_send_approves_shown_revision_once(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {
@@ -441,7 +441,7 @@ async fn page_send_approves_shown_revision_once(
 }
 /// INT-041, INT-043: page SEND on a two-job request asks the second job's first question in
 /// the same turn (as the SMS SEND path does), and SEND is never kept as that question's answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_send_asks_second_job_first_question(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {
@@ -469,7 +469,7 @@ async fn page_send_asks_second_job_first_question(
     assert_eq!(outbox(&mut db, p).await, base);
 }
 /// EDIT asks on page, stores no approval, and the changed card needs its own revision.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_edit_does_not_queue_ask_edit_text(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {
@@ -527,7 +527,7 @@ async fn approved(db: &mut PgConnection) -> (Page, i64) {
     (p, base)
 }
 /// Worker after browser response; repeat worker preserves count; authorized next turn displays once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cards_out_notice_is_durable_original_and_shown_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (p, base) = approved(&mut db).await;
@@ -561,7 +561,7 @@ async fn cards_out_notice_is_durable_original_and_shown_once(pool: PgPool) {
     assert_eq!(outbox(&mut db, p).await, base);
 }
 /// Wrong session cannot display or stamp the notice, while the correct session can.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cards_out_notice_requires_verified_current_session(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (p, base) = approved(&mut db).await;
@@ -587,7 +587,7 @@ async fn cards_out_notice_requires_verified_current_session(pool: PgPool) {
 }
 /// D-5848, TXT-032: a request that switched to texts before the worker gets the text path, so
 /// no page notice is written.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cards_out_sms_switch_writes_no_page_notice(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (p, _) = approved(&mut db).await;
@@ -655,27 +655,27 @@ async fn email_case(pool: PgPool, channel: UpdateChannel, bounced: bool, expecte
     assert_eq!(outbox(&mut db, p).await, base);
 }
 /// Email channel, not bounced.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cards_out_email_channel_snapshot(pool: PgPool) {
     email_case(pool, UpdateChannel::Email, false, true).await;
 }
 /// Both channel, not bounced.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cards_out_both_channel_snapshot(pool: PgPool) {
     email_case(pool, UpdateChannel::Both, false, true).await;
 }
 /// A bounced update address is not on file for this copy decision.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cards_out_bounced_email_snapshot(pool: PgPool) {
     email_case(pool, UpdateChannel::Email, true, false).await;
 }
 /// An address with Text channel does not qualify for email wording.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cards_out_text_channel_snapshot(pool: PgPool) {
     email_case(pool, UpdateChannel::Text, false, false).await;
 }
 /// Every page-added reply must lead with the INT-004 warning while page SAFE is pending.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_hold_warning_leads_added_replies(mut db: sqlx::pool::PoolConnection<sqlx::Postgres>) {
     setup(&mut db, &[DOOR, DOOR]).await;
     let p = open(&mut db).await;
@@ -707,7 +707,7 @@ fn cards_out_web_template_is_capped_and_passes_scan() {
     assert!(scan().expect("update scan").is_empty());
 }
 /// A failed render must roll back the stored address, show marker and timer together.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_failed_render_never_starts_timer(mut db: sqlx::pool::PoolConnection<sqlx::Postgres>) {
     setup(&mut db, &[DOOR, DOOR]).await;
     let p = open(&mut db).await;
@@ -727,7 +727,7 @@ async fn page_failed_render_never_starts_timer(mut db: sqlx::pool::PoolConnectio
             &secret(),
         ),
         Settings::default(),
-        |_| Err(askhava_intake::api::IntakeError::Template),
+        |_| Err(laftly_intake::api::IntakeError::Template),
     )
     .await;
     assert!(failed.is_err());
@@ -761,7 +761,7 @@ async fn page_timer_task(db: &mut PgConnection, p: Page) -> Claimed {
 }
 
 /// INT-041: a re-show never queues or resets a timer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_explicit_reshow_keeps_timer(mut db: sqlx::pool::PoolConnection<sqlx::Postgres>) {
     setup(&mut db, &[DOOR, DOOR]).await;
     let p = open(&mut db).await;
@@ -775,7 +775,7 @@ async fn page_explicit_reshow_keeps_timer(mut db: sqlx::pool::PoolConnection<sql
 }
 
 /// INT-041: the worker acts at the render deadline, not one second before it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_timer_boundary_and_retry(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     setup(&mut db, &[DOOR, DOOR]).await;
@@ -822,7 +822,7 @@ async fn page_timer_boundary_and_retry(pool: PgPool) {
 }
 
 /// INT-041: an old revision's timer cannot approve an edited card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_stale_timer_cannot_approve_edit(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     setup(&mut db, &[DOOR, DOOR]).await;
@@ -847,14 +847,14 @@ async fn page_stale_timer_cannot_approve_edit(pool: PgPool) {
 }
 
 /// INT-041, L-1921: a rendered page card cannot auto-send after the request closes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_timer_retires_after_request_close(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     setup(&mut db, &[DOOR, DOOR]).await;
     let p = open(&mut db).await;
     let original = shown(&mut db, p).await;
     let timer = page_timer_task(&mut db, p).await;
-    let closed = askhava_intake::api::close_from_page(&mut db, p.job, at(12)).await;
+    let closed = laftly_intake::api::close_from_page(&mut db, p.job, at(12)).await;
     assert_eq!(closed, Ok(true));
     run_page_card_timer_at(pool, timer, at(41))
         .await

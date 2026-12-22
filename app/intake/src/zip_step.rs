@@ -9,7 +9,7 @@
 //! included; its job then has no location and cards match by towns only) is stored on the
 //! property with that town ([`ZipStep::Stored`]); a ZIP in the reviewed Arizona centroid table that
 //! belongs to no service-area town closes the request through `routing::apply`'s out-of-area close
-//! ([`ZipStep::OutOfArea`]); any other reply (no ZIP, two ZIPs, a well-formed ZIP Ask Hava does not
+//! ([`ZipStep::OutOfArea`]); any other reply (no ZIP, two ZIPs, a well-formed ZIP Laftly does not
 //! know) is asked once more with `zip_again` ([`ZipStep::AskedAgain`]) and after that waited on
 //! ([`ZipStep::Waiting`]): nothing closes, INT-019's no-reply wait still applies.
 //!
@@ -23,9 +23,9 @@
 //! sender must be the request's homeowner contact; a refusal is [`IntakeError::UnknownRequest`]
 //! and nothing is kept (T893; D-6038, D-6039, D-6089).
 
-use askhava_catalog::api::{town_for_zip, zip_location};
-use askhava_core::api::brand;
-use askhava_messaging::api::Language;
+use laftly_catalog::api::{town_for_zip, zip_location};
+use laftly_core::api::brand;
+use laftly_messaging::api::Language;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -75,7 +75,7 @@ pub enum ZipPlace {
     },
     /// In the reviewed Arizona centroid table but in no service-area town (INT-022).
     OutOfArea,
-    /// Not a ZIP Ask Hava knows.
+    /// Not a ZIP Laftly knows.
     Unknown,
 }
 
@@ -114,7 +114,7 @@ pub fn read_zip(words: &str) -> Option<&str> {
 /// this cuts (`order::without_zip`, D-7601).
 #[must_use]
 pub(crate) fn strip_zip(words: &str) -> String {
-    let text = askhava_core::api::unify_text(words);
+    let text = laftly_core::api::unify_text(words);
     let tokens: Vec<&str> = text.split_whitespace().collect();
     let priced = |i: usize| i > 0 && tokens[i - 1].ends_with('$');
     let mut cut: Vec<bool> = (0..tokens.len())

@@ -1,4 +1,4 @@
-# askhava-licensing: who may receive a card on its licenses
+# laftly-licensing: who may receive a card on its licenses
 
 ## Purpose
 The layer-3 crate that decides, from a business's licenses alone, whether it may receive a job's card (`docs/architecture.md` section 3).

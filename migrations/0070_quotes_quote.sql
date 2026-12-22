@@ -46,5 +46,5 @@ CREATE INDEX quote_business_idx ON quotes.quote (business_id);
 
 -- A quote is edited (PICK-051) or confirmed (PICK-006) in place, never deleted: a withdrawal
 -- sets withdrawn_at.
-GRANT SELECT, INSERT, UPDATE ON quotes.quote TO askhava_app;
-REVOKE DELETE, TRUNCATE ON quotes.quote FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON quotes.quote TO laftly_app;
+REVOKE DELETE, TRUNCATE ON quotes.quote FROM laftly_app;
