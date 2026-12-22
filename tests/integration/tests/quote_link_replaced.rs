@@ -489,7 +489,7 @@ async fn a_failed_read_of_her_new_link_is_an_error_not_a_404(pool: PgPool) {
     let her = Browser::new(&pool, &old).await;
     her.choose(&pool, &old, WRONG).await;
     her.choose(&pool, &old, RIGHT).await;
-    sqlx::query!("ALTER TABLE jobs.quote_token RENAME COLUMN issued_to TO gone")
+    sqlx::query("ALTER TABLE jobs.quote_token RENAME COLUMN issued_to TO gone")
         .execute(&mut *db)
         .await
         .expect("break the read");
