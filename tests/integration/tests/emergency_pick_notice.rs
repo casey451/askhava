@@ -48,6 +48,8 @@ const POSTAL: &str = "PO Box 0000, Lake Havasu City, AZ 86403";
 const PICKED: &str = "2026-11-02T17:00:00Z";
 /// 10:02 a.m. Arizona: the worker sends the notice.
 const SENT: &str = "2026-11-02T17:02:00Z";
+/// 9:00 p.m. Arizona the same day: a night pick.
+const NIGHT: &str = "2026-11-03T04:00:00Z";
 const OWNER: Uuid = Uuid::from_u128(0x1477_0e01);
 
 fn ts(s: &str) -> Timestamp {
@@ -435,30 +437,58 @@ async fn statuses(pool: &PgPool, (job, pick): (Uuid, Uuid)) -> (&'static str, St
     (status, pick)
 }
 
-/// L-3350, L-3353, L-3356 (PICK-044, QH-005, D-7580): an emergency picked at 9 p.m., whose notice
-/// is held to 8 a.m., still waits then; the notice, sent by a late worker at 8:05 a.m., says
+/// Turns on after-hours emergencies and the owner's "Emergency emails at any hour" (BIZ-007,
+/// BIZ-037) at the one business.
+async fn ticked(pool: &PgPool) {
+    let on = "WITH b AS (UPDATE businesses.business SET after_hours = true) \
+              INSERT INTO businesses.emergency_switch (member_id, business_id, switch_on) \
+              SELECT id, business_id, true FROM businesses.team_member WHERE is_owner";
+    let done = sqlx::query(on).execute(pool).await.expect("switch");
+    assert_eq!(done.rows_affected(), 1);
+}
+
+/// An emergency picked at 9 p.m. ([`NIGHT`]) of a business that ticked after-hours when `night`,
+/// with its first notice run then and held to 8 a.m.: the worker, its clock, the job and pick.
+async fn picked_at_night(pool: &PgPool, night: bool) -> (Registry, Arc<ManualClock>, (Uuid, Uuid)) {
+    let clock = Arc::new(ManualClock::new(ts(NIGHT)));
+    let registry = registry(Arc::clone(&clock) as Arc<dyn Clock>);
+    let ids = made(pool, true, ts(NIGHT), &[PICK_MADE_KIND, TIMER_KIND]).await;
+    if night {
+        ticked(pool).await;
+    }
+    run_due(pool, &registry, &clock, NIGHT).await;
+    // `run_pick_notice` queues the notice at system time; here the worker's clock is that time.
+    sqlx::query("UPDATE core.task SET run_at = $1::timestamptz WHERE kind = $2")
+        .bind(NIGHT)
+        .bind(BUSINESS_NOTICE_KIND)
+        .execute(pool)
+        .await
+        .expect("due now");
+    run_due(pool, &registry, &clock, NIGHT).await;
+    let held = open_tasks(pool, BUSINESS_NOTICE_KIND).await;
+    assert_eq!(held, [ts("2026-11-03T15:00:00Z")], "held to 8 a.m.");
+    (registry, clock, ids)
+}
+
+/// L-3350 (PICK-044, BIZ-007, D-7580): a business that ticked after-hours emergencies keeps 60
+/// clock minutes from a 9 p.m. pick, so the job is back in Quotes ready at 10 p.m., not 9 a.m.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3350_a_ticked_business_does_not_hold_a_night_pick_until_morning(pool: PgPool) {
+    let (registry, clock, ids) = picked_at_night(&pool, true).await;
+    run_due(&pool, &registry, &clock, "2026-11-03T04:59:59Z").await;
+    let waits = ("awaiting_confirm", "awaiting_confirm".to_owned());
+    assert_eq!(statuses(&pool, ids).await, waits, "until 10 p.m.");
+    run_due(&pool, &registry, &clock, "2026-11-03T05:00:00Z").await;
+    assert_eq!(statuses(&pool, ids).await.0, "quotes_ready");
+}
+
+/// L-3350, L-3353, L-3356 (PICK-044, QH-005, D-7580): an emergency picked at 9 p.m. of a business
+/// without after-hours, whose notice is held to 8 a.m., still waits then; the notice, sent by a late worker at 8:05 a.m., says
 /// "Accept by 9:05 a.m.", and the pick ends at 9:05 a.m., not before.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn l3350_a_9_pm_emergency_pick_waits_for_its_morning_notice(pool: PgPool) {
-    let night = "2026-11-03T04:00:00Z";
-    let clock = Arc::new(ManualClock::new(ts(night)));
-    let registry = registry(Arc::clone(&clock) as Arc<dyn Clock>);
-    let ids = made(&pool, true, ts(night), &[PICK_MADE_KIND, TIMER_KIND]).await;
+    let (registry, clock, ids) = picked_at_night(&pool, false).await;
     let waits = ("awaiting_confirm", "awaiting_confirm".to_owned());
-    run_due(&pool, &registry, &clock, night).await;
-    // `run_pick_notice` queues the notice at system time; here the worker's clock is that time.
-    sqlx::query("UPDATE core.task SET run_at = $1::timestamptz WHERE kind = $2")
-        .bind(night)
-        .bind(BUSINESS_NOTICE_KIND)
-        .execute(&pool)
-        .await
-        .expect("due now");
-    run_due(&pool, &registry, &clock, night).await;
-    assert_eq!(
-        open_tasks(&pool, BUSINESS_NOTICE_KIND).await,
-        [ts("2026-11-03T15:00:00Z")],
-        "held to 8 a.m."
-    );
     run_due(&pool, &registry, &clock, "2026-11-03T14:59:59Z").await;
     assert_eq!(statuses(&pool, ids).await, waits, "waits all night");
     assert!(pick_emails(&pool).await.is_empty(), "nobody told yet");

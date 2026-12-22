@@ -295,7 +295,8 @@ pub async fn backup_choice(
 /// PICK-044, PICK-047: on an emergency job still in Awaiting confirm, restarts `jobs`' 60 clock
 /// minutes from `at`, so the backup is not lapsed on the ended pick's time before its notice goes;
 /// its window, as any pick's, then starts at that notice's send (`handlers::notice_sent`, D-7580),
-/// from 8 a.m. at the earliest for a move at night (`handlers::run_pick_notice`). A job just moved
+/// from 8 a.m. at the earliest for a move at night to a business that doesn't get emergency
+/// requests then (`handlers::run_pick_notice`). A job just moved
 /// from Quotes ready already counts from `at`.
 async fn own_window(tx: &mut PgConnection, job: Uuid, at: Timestamp) -> Result<(), PicksError> {
     let row = current(tx, job).await.map_err(|_| PicksError::Job)?;

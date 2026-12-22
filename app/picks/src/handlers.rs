@@ -12,8 +12,9 @@
 //! [`run_confirm_ends_at`] runs the lapse of a pick still waiting. A job chosen as an emergency
 //! has `jobs`' own 60 clock minutes (PICK-044), restarted at the send, and gets the same task at
 //! their end, so the lapse runs whichever of `jobs`' timer and the task comes first (`jobs` cannot
-//! call `picks`). An emergency picked between 8 p.m. and 8 a.m., whose notice `messaging` holds to
-//! 8 a.m., waits from 8 a.m. until that send (D-7580).
+//! call `picks`). An emergency picked between 8 p.m. and 8 a.m. of a business that doesn't get
+//! emergency requests at night, whose notice `messaging` holds to 8 a.m., waits from 8 a.m. until
+//! that send (D-7580).
 //!
 //! T491 (PICK-019, PICK-044, PICK-046, PICK-047, D-3750, D-3805): the lapse is the one `pick_ended`
 //! runs: `confirm_reminders::lapse` (the pick expires, then `backup_choice`; never paused, since a
@@ -37,9 +38,7 @@
 use askhava_businesses::api::{
     NoticePurpose, Roles, away_until, notice_addresses, notice_recipients,
 };
-use askhava_core::api::{
-    Claimed, Guarded, HandlerError, NewTask, add_business_minutes, enqueue, is_business_hours,
-};
+use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, add_business_minutes, enqueue};
 use askhava_jobs::api::{
     JobRow, JobStatus, current, entered_payment_pending_since, job_number, move_to, restart_timer,
     rules::timeout,
@@ -55,11 +54,12 @@ use sqlx::{Connection, PgConnection, PgPool};
 use crate::backup_choice::Backup;
 use crate::cant_take::cant_take_link;
 use crate::confirm::{
-    ConfirmSettings, HoldAsk, PICK_NOTICE_EMERGENCY_TEMPLATE, PICK_NOTICE_TEMPLATE, TimeRefusal,
-    WindowRules, confirm_by, hold, hold_allowed, window_start,
+    ConfirmSettings, HoldAsk, NightLine, PICK_NOTICE_EMERGENCY_TEMPLATE, PICK_NOTICE_TEMPLATE,
+    TimeRefusal, WindowRules, confirm_by, hold, hold_allowed, window_start,
 };
 use crate::confirm_reminders::{Extension, extend_once, lapse};
 use crate::connect::{PendingEnd, end_pending};
+use crate::emergency_emails::emergency_pick_plan;
 use crate::models::{self, PicksError};
 use crate::money_notices::BUSINESS_NOTICE_KIND;
 use crate::pick_ended::queue_backup_text;
@@ -87,7 +87,8 @@ pub(crate) fn id(payload: &Value, name: &str) -> Result<Uuid, HandlerError> {
 /// deadline [`notice_sent`] returns at the send, from the same settings (D-1503). `cant_take` is
 /// the pick's "Can't take it" page ([`cant_take_link`], PICK-050, D-3024). TXT-035, BIZ-037,
 /// D-6764: `texts` lists the approved phones [`pick_texts`] finds; `to` stays the email list.
-/// PICK-044, D-7580: an emergency picked at night waits from 8 a.m. ([`wait_for_morning`]).
+/// PICK-044, D-7580: an emergency picked at night of a business without after-hours waits from
+/// 8 a.m. ([`wait_for_morning`]).
 ///
 /// # Errors
 /// A fixed sentence for a malformed event or a failed statement; the queue tries again.
@@ -130,19 +131,22 @@ pub async fn run_pick_notice(
     tx.commit().await.map_err(|_| DB_FAILED)
 }
 
-/// PICK-044, QH-005, D-7580: `messaging` holds a first pick notice from 8 p.m. to 8 a.m., so an
-/// emergency pick made in those hours (its `picked_at`, a backup's too) has its job's 60 clock
-/// minutes start no earlier than the next 8 a.m.; [`notice_sent`] then restarts them at the real
-/// send. Does nothing for a pick made by day or no longer waiting, for a job that left Awaiting
-/// confirm, or on a repeat.
+/// PICK-044, BIZ-007, QH-005, D-7580: an emergency pick made between 8 p.m. and 8 a.m. (its
+/// `picked_at`, a backup's too) of a business that doesn't get emergency requests at night
+/// ([`NightLine::SeesAtEight`]) has its job's 60 clock minutes start no earlier than the next
+/// 8 a.m., when its held notice goes; [`notice_sent`] then restarts them at the real send. A
+/// business that gets them at night keeps 60 minutes from the pick. Does nothing for a pick made
+/// by day or no longer waiting, for a job that left Awaiting confirm, or on a repeat.
 async fn wait_for_morning(tx: &mut PgConnection, pick: Uuid) -> Result<(), PicksError> {
-    let Some((job, _)) = models::lock_waiting(tx, pick).await? else {
+    let Some((job, business)) = models::lock_waiting(tx, pick).await? else {
         return Ok(());
     };
     let picked = picked_at(tx, pick).await?;
+    let plan = emergency_pick_plan(tx, business, (&[], picked), WindowRules::default()).await?;
+    let (night, opens) = (plan.plan.night, plan.plan.send_at);
     let row = current(tx, job).await.map_err(|_| PicksError::Job)?;
-    let opens = add_business_minutes(picked, 0);
-    if is_business_hours(picked) || !awaits_confirm(row.status) || row.timer_from >= opens {
+    let waits = night == NightLine::SeesAtEight && awaits_confirm(row.status);
+    if !waits || row.timer_from >= opens {
         return Ok(());
     }
     restart_backstop(tx, job, opens).await
