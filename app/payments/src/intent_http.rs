@@ -313,15 +313,13 @@ mod tests {
     }
 
     fn wait_pid(path: &std::path::Path) -> u32 {
-        for _ in 0..50 {
-            if let Ok(text) = std::fs::read_to_string(path)
-                && let Ok(pid) = text.trim().parse()
-            {
-                return pid;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        panic!("stand-in startup test: child never wrote its pid");
+        (0..50)
+            .find_map(|_| {
+                std::thread::sleep(Duration::from_millis(20));
+                let text = std::fs::read_to_string(path).unwrap_or_default();
+                text.trim().parse().ok()
+            })
+            .expect("stand-in startup test: the child writes its pid")
     }
 
     fn pid_alive(pid: u32) -> bool {
@@ -391,11 +389,8 @@ mod tests {
             .1
             .trim_start_matches("http://")
             .trim_end_matches("/stripe");
-        assert!(
-            server.1.starts_with("http://127.0.0.1:") && server.1.ends_with("/stripe"),
-            "{}",
-            server.1
-        );
+        assert!(server.1.starts_with("http://127.0.0.1:"), "{}", server.1);
+        assert!(server.1.ends_with("/stripe"), "{}", server.1);
         TcpStream::connect(address).expect("ordinary stand-in accepts a connection");
     }
 }
