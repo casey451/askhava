@@ -212,7 +212,7 @@ async fn a_corrected_address_shuts_the_stranger_out_and_not_her(pool: PgPool) {
     }
     assert_eq!(stranger.get(&pool, &path(&old)).await.status, 404);
     let status = current(&mut db, job).await.expect("job").status;
-    assert_eq!(status, JobStatus::Open);
+    assert_eq!(status.code(), "open", "the job was not closed");
     let page = her.get(&pool, &path(&new)).await;
     assert_eq!(page.status, 200);
     assert!(page.body.contains(SENT), "{}", page.body);
