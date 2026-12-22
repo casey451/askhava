@@ -22,6 +22,10 @@ use base64::engine::general_purpose::STANDARD;
 use sqlx::PgPool;
 use tower::ServiceExt;
 
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const HOST: &str = "askhava.test";
 const PATH: &str = "/request";
 const PRE: &str = "__Host-askhava-pre";
@@ -183,6 +187,7 @@ async fn td_sec_74_eleven_clients_behind_one_edge_all_open(pool: PgPool) {
 /// with the new-request limit's answer, while another client behind the same edge still opens.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_74_one_clients_eleventh_request_is_refused(pool: PgPool) {
+    clear_of_the_hour().await;
     let w = world(&pool).await;
     let one = client(200);
     for n in 1..=10 {

@@ -38,6 +38,10 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const HOST: &str = "askhava.test";
 const GET_HELP: &str = "/b/help";
 const HELP: &str = "/help";
@@ -432,6 +436,7 @@ fn too_many(reply: &Reply) -> bool {
 /// listed; another /64 is still admitted.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_51_the_sixth_post_from_one_64_is_refused(pool: PgPool) {
+    clear_of_the_hour().await;
     let app = app(&pool);
     let jar = visitor(&app).await;
     for host in 1..=5 {
@@ -458,6 +463,7 @@ async fn td_sec_51_the_sixth_post_from_one_64_is_refused(pool: PgPool) {
 /// refused before anything opens, and the first refusal raises one High alert, once.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_51_the_201st_post_of_the_day_is_refused(pool: PgPool) {
+    clear_of_the_hour().await;
     let app = app(&pool);
     let now = Timestamp::now();
     for net in 1..=200 {
