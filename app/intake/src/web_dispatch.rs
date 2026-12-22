@@ -9,7 +9,7 @@ use crate::emergency::{Check, check};
 use crate::handlers::{PageReply, page_reply};
 use crate::models::{self, IntakeError};
 use crate::order_dispatch::{
-    PageCard, first_for_page, page_steps, photo_job_of, show_card_step_for_page,
+    PageCard, first_for_page, page_preview, page_steps, photo_job_of, show_card_step_for_page,
 };
 use crate::photos::{self, PHOTO_ANSWERED, PHOTO_ASK_TEMPLATE, PHOTO_REASKED, PHOTO_SHOWN};
 use crate::replies::RawReply;
@@ -1029,7 +1029,7 @@ async fn retry_page(
     settings: Settings,
 ) -> Result<Vec<PageReply>, IntakeError> {
     let mut sp = db.begin().await.map_err(|_| IntakeError::Database)?;
-    let again = page_steps(&mut sp, session, request, settings, true).await;
+    let again = page_preview(&mut sp, session, request, settings).await;
     sp.rollback().await.map_err(|_| IntakeError::Database)?;
     finish(db, (request.1, session), again?, settings).await
 }

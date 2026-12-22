@@ -554,21 +554,8 @@ pub fn second_opinion(readings: [Reading<'_>; 2], keywords: &KeywordReading) -> 
     if agreed && (keywords.trades.is_empty() || keywords.trades.contains(&first)) {
         return Opinion::Settled(first.to_owned());
     }
-    let mut options: Vec<String> = Vec::with_capacity(3);
-    let all = readings
-        .iter()
-        .map(|r| r.trade)
-        .chain(keywords.trades.iter().copied());
-    for trade in all {
-        if options.len() < 3 && !options.iter().any(|o| o == trade) {
-            options.push(trade.to_owned());
-        }
-    }
-    let fallback = match keywords.trades.as_slice() {
-        [only] => (*only).to_owned(),
-        _ => first.to_owned(),
-    };
-    Opinion::Ask(TradeQuestion { options, fallback })
+    let read = [first, readings[1].trade];
+    Opinion::Ask(TradeQuestion::offering(&read, &keywords.trades))
 }
 
 /// How one reply to the trade question reads (INT-012, INT-015).
@@ -600,6 +587,28 @@ fn not_sure(folded: &str) -> bool {
 }
 
 impl TradeQuestion {
+    /// INT-013, INT-015, D-103, D-104: the question over the trades `read` (first reading first)
+    /// and then the `keywords` trades, each once, up to three; its fallback is the keyword trade
+    /// when exactly one was read, else the first reading.
+    #[must_use]
+    pub fn offering<T: AsRef<str>>(read: &[&str], keywords: &[T]) -> Self {
+        let mut options: Vec<String> = Vec::with_capacity(3);
+        let named = keywords.iter().map(AsRef::as_ref);
+        for trade in read.iter().copied().chain(named) {
+            if options.len() < 3 && !options.iter().any(|o| o == trade) {
+                options.push(trade.to_owned());
+            }
+        }
+        let fallback = match keywords {
+            [only] => only.as_ref(),
+            _ => read.first().copied().unwrap_or_default(),
+        };
+        Self {
+            options,
+            fallback: fallback.to_owned(),
+        }
+    }
+
     /// Reads a reply (INT-012, D-103): a lone option number, the whole words of exactly one option
     /// (its trade's keywords or its label's non-generic words), or, naming no option, "Not sure";
     /// anything else is unusable.

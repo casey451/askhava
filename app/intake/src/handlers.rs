@@ -677,7 +677,7 @@ pub(crate) async fn list_question_again(
     }
     let mut point = db.begin().await.map_err(|_| IntakeError::Database)?;
     let replies =
-        crate::order_dispatch::page_steps(&mut point, session, (msg, id), settings, true).await;
+        crate::order_dispatch::page_preview(&mut point, session, (msg, id), settings).await;
     point.rollback().await.map_err(|_| IntakeError::Database)?;
     replies
 }

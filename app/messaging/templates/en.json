@@ -234,6 +234,11 @@
     "segments": 1,
     "text": "{brand_short}: What do you need done? A few words is enough."
   },
+  "trade_question": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: What kind of work is this mostly? Text the number or a few words."
+  },
   "quote_update": {
     "audience": "homeowner",
     "segments": 2,

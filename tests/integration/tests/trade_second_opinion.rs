@@ -1,0 +1,708 @@
+//! The second opinion on a keyword trade, and the numbered trade question.
+//! Requirements: INT-013, INT-015, INT-012, INT-040, INT-021, INT-032, INT-005, INT-049, INT-007,
+//! AI-011, AI-028, AI-029, TXT-003 (TD-INT-22). Decisions: D-7602, D-103, D-104, D-105.
+//!
+//! Through the real inbound-text route (`app/server/src/inbound_text.rs`, compiled in with
+//! `#[path]`) and the real AI client (`TurnClient`) against PostgreSQL, over an in-process
+//! transport that keeps each request body and answers as a case scripts. The page cases are in
+//! `trade_second_opinion_page.rs`. No business gets a card, count line or release for a trade
+//! before she answers. All data is fake.
+
+mod covering_handyman;
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use askhava_ai::api::{AiConfig, Endpoint, Fault, Reply, Transport};
+use askhava_core::api::{Clock, Environment, ManualClock};
+use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use askhava_intake::api::{
+    RawReply, SharedAi, TextIn, TurnClient, keyword_reading, receive_raw_reply,
+};
+use askhava_messaging::api::{
+    SpanishChange, SpanishRecords, spanish_template_versions, turn_spanish_on,
+};
+use askhava_privacy::api::Vault;
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use axum::{Extension, Router};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use covering_handyman::covering_handyman;
+use hmac::{Hmac, KeyInit, Mac};
+use inbound_text::{INBOUND_PATH, Webhooks, routes};
+use jiff::SignedDuration;
+use secrecy::SecretString;
+use serde_json::{Value, json};
+use sha1::Sha1;
+use sqlx::PgPool;
+use sqlx::types::Uuid;
+use tower::ServiceExt;
+
+/// The route under test, compiled into this test crate.
+#[path = r"../../../app/server/src/inbound_text.rs"]
+mod inbound_text;
+
+const BASE: &str = "https://hooks.example.test";
+const TOKEN: &str = "fake_twilio_auth_token";
+const HOME: &str = "+19285550145";
+const LAFTLY: &str = "+19285550100";
+const ID_SECRET: &str = "test-only-id-secret-not-a-real-key";
+const ZIP: &str = "86403";
+/// Reads as plumbing, a leak repair (license-boundary, D-105).
+const LEAK: &str = "the hall ceiling is leaking again";
+/// Two words that read as plumbing: it opens no job (INT-007).
+const SHORT: &str = "sink leaks";
+/// Reads as plumbing, then electrical.
+const TWO: &str = "the toilet runs and the outlet is dead";
+/// Reads as plumbing, then handyman; the covering business patches drywall.
+const TOILET_WALL: &str = "the toilet runs and the drywall needs a patch";
+/// Reads as plumbing and is on the 911 list.
+const GAS: &str = "I smell gas and the pipe is leaking";
+const HANDYMAN: Script = Script::Reads("handyman", 0.9, "drywall patch", 0.9);
+const PLUMBING: Script = Script::Reads("plumbing_repair", 0.9, "leak repair", 0.9);
+const STEM: &str = "Laftly: What kind of work is this mostly? Text the number or a few words.";
+
+/// How the transport answers.
+#[derive(Clone, Copy)]
+enum Script {
+    /// A reading: trade, its confidence, job type, its confidence.
+    Reads(&'static str, f64, &'static str, f64),
+    /// The connection fails.
+    Fails,
+    /// No answer within the reply budget (AI-023).
+    Silent,
+}
+
+/// The in-process transport: each request body, the script, and a pool on which a 911 hold starts
+/// while the first call is out (INT-005).
+struct Scripted {
+    bodies: Mutex<Vec<String>>,
+    script: Script,
+    hold: Mutex<Option<PgPool>>,
+}
+
+impl Transport for &'static Scripted {
+    async fn post(&self, _: Endpoint, _: &str, _: Uuid, body: &Value) -> Result<Reply, Fault> {
+        self.bodies.lock().expect("bodies").push(body.to_string());
+        let hold = self.hold.lock().expect("hold").take();
+        if let Some(pool) = hold {
+            hold_911(&pool).await;
+        }
+        let (trade, sure, job_type, job_sure) = match self.script {
+            Script::Reads(trade, sure, job_type, job_sure) => (trade, sure, job_type, job_sure),
+            Script::Fails => return Err(Fault::Connection),
+            Script::Silent => {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                return Err(Fault::Connection);
+            }
+        };
+        let fields = json!({"trade": trade, "trade_confidence": sure, "job_type": job_type,
+            "job_type_confidence": job_sure, "emergency": false, "urgent": false,
+            "language": "en", "major": false, "missing_info": []});
+        Ok(Reply {
+            body: json!({"id": "msg_fake01", "stop_reason": "end_turn",
+                "content": [{"type": "text", "text": fields.to_string()}]}),
+            request_id: Some("req_fake01".to_owned()),
+        })
+    }
+}
+
+/// A 911 text queued and not yet answered SAFE (INT-005).
+async fn hold_911(pool: &PgPool) {
+    sqlx::query(
+        "INSERT INTO intake.emergency_event (conversation_id, inbox_id, matched, text_queued_at, \
+         warned_by, created_at) SELECT id, gen_random_uuid(), 'gas', now(), 'text', now() FROM intake.conversation",
+    )
+    .execute(pool)
+    .await
+    .expect("911 hold");
+}
+
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
+}
+
+type App = (Arc<ManualClock>, Router);
+
+/// The route over `pool` with `ai` as its client (`None`: AI off) and its clock, the catalog and
+/// one covering handyman loaded.
+async fn route(pool: &PgPool, ai: Option<&'static Scripted>) -> App {
+    let mut db = pool.acquire().await.expect("db");
+    askhava_catalog::api::load_embedded(&mut db)
+        .await
+        .expect("catalog");
+    covering_handyman(&mut db).await;
+    let clock = Arc::new(ManualClock::new(
+        "2026-11-02T17:00:00Z".parse().expect("instant"),
+    ));
+    let router = routes(Arc::new(Webhooks {
+        pool: pool.clone(),
+        clock: clock.clone(),
+        public_base: BASE.to_owned(),
+        auth_token: SecretString::from(TOKEN),
+        id_secret: SecretString::from(ID_SECRET),
+        vault: vault(),
+        environment: Environment::Test,
+        intake: IntakeSettings::default(),
+    }));
+    let Some(transport) = ai else {
+        return (clock, router);
+    };
+    let config = AiConfig::from_pairs([]).expect("config");
+    let client = Arc::new(TurnClient::new(transport, config)) as SharedAi;
+    (clock, router.layer(Extension(client)))
+}
+
+/// Every request body so far; none may hold a ZIP (INT-049).
+fn bodies(ai: &Scripted) -> Vec<String> {
+    let bodies = ai.bodies.lock().expect("bodies").clone();
+    for body in &bodies {
+        assert!(!body.contains(ZIP), "the ZIP reached the AI: {body}");
+    }
+    bodies
+}
+
+/// POSTs inbound text `n` signed by the fake token, a minute after the last; the status.
+async fn text(app: &App, n: u32, words: &str) -> StatusCode {
+    post(app, n, words, &[]).await
+}
+
+/// [`text`] with the extra form fields `media`.
+async fn post(app: &App, n: u32, words: &str, media: &[(&'static str, &str)]) -> StatusCode {
+    app.0.advance(SignedDuration::from_mins(1));
+    let sid = format!("SM{n:032}");
+    let mut fields = vec![
+        ("MessageSid", sid.as_str()),
+        ("From", HOME),
+        ("To", LAFTLY),
+        ("Body", words),
+    ];
+    fields.extend_from_slice(media);
+    let encode = |v: &str| -> String {
+        v.bytes()
+            .map(|b| match b {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' => {
+                    (b as char).to_string()
+                }
+                _ => format!("%{b:02X}"),
+            })
+            .collect()
+    };
+    let body: Vec<String> = fields
+        .iter()
+        .map(|(n, v)| format!("{n}={}", encode(v)))
+        .collect();
+    fields.sort_unstable();
+    let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(TOKEN.as_bytes()).expect("key");
+    mac.update(format!("{BASE}{INBOUND_PATH}").as_bytes());
+    for (name, value) in fields {
+        mac.update(name.as_bytes());
+        mac.update(value.as_bytes());
+    }
+    let signature = STANDARD.encode(mac.finalize().into_bytes());
+    let request = Request::post(INBOUND_PATH)
+        .header("X-Twilio-Signature", signature)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(Body::from(body.join("&")))
+        .expect("request");
+    app.1
+        .clone()
+        .oneshot(request)
+        .await
+        .expect("answer")
+        .status()
+}
+
+/// Sends `words` as the texts 1, 2, ... in turn.
+async fn walk(app: &App, words: &[&str]) {
+    for (n, words) in (1..).zip(words) {
+        assert_eq!(text(app, n, words).await, StatusCode::OK, "{words}");
+    }
+}
+
+async fn count(pool: &PgPool, sql: &'static str) -> i64 {
+    sqlx::query_scalar(sql).fetch_one(pool).await.expect(sql)
+}
+
+async fn strings(pool: &PgPool, sql: &'static str) -> Vec<String> {
+    sqlx::query_scalar(sql).fetch_all(pool).await.expect(sql)
+}
+
+/// The bodies sent, turn by turn (one turn's share a time, so by words), of the texts after the ZIP question and consent.
+async fn sent(pool: &PgPool) -> Vec<String> {
+    strings(
+        pool,
+        "SELECT body FROM messaging.outbox WHERE template_id NOT IN ('consent', 'zip_question', \
+         'two_jobs') ORDER BY created_at, body",
+    )
+    .await
+}
+
+/// A transport answering as `script` says, kept for the test's life.
+fn scripted(script: Script) -> &'static Scripted {
+    Box::leak(Box::new(Scripted {
+        bodies: Mutex::new(Vec::new()),
+        script,
+        hold: Mutex::new(None),
+    }))
+}
+
+/// A route over `pool` with the AI answering as `script`, walked through `words`.
+async fn walked(pool: &PgPool, script: Script, words: &[&str]) -> (App, &'static Scripted) {
+    let ai = scripted(script);
+    let app = route(pool, Some(ai)).await;
+    walk(&app, words).await;
+    (app, ai)
+}
+
+const JOBS: &str = "SELECT count(*) FROM jobs.job";
+const LINKS: &str = "SELECT split_part(question_id, '.', 2) FROM intake.intake_answer \
+                     WHERE question_id LIKE 'job.%' ORDER BY answered_at, id";
+const TRADES: &str = "SELECT choice FROM intake.intake_answer WHERE question_id = 'trade_reading' \
+                      ORDER BY answered_at, id";
+const PAIRS: &str = "SELECT substr(question_id, 10) || ':' || choice FROM intake.intake_answer \
+                     WHERE question_id LIKE 'job_type.%' ORDER BY 1";
+const OPINION: &str = "SELECT choice FROM intake.intake_answer WHERE question_id = 'trade_opinion' \
+                       ORDER BY answered_at, choice";
+const HAND_OFFS: &str = "SELECT count(DISTINCT question_id) FROM intake.intake_answer \
+                         WHERE question_id LIKE 'ai_turn.%'";
+/// Everything that reaches a business, or says that something will.
+const OUT: &str = "SELECT (SELECT count(*) FROM intake.intake_answer WHERE question_id LIKE \
+                   'trade_check%' OR question_id LIKE 'card.%' OR question_id LIKE 'coverage_done%') \
+                   + (SELECT count(*) FROM core.task WHERE kind = 'intake.emergency_released') \
+                   + (SELECT count(*) FROM messaging.outbox WHERE template_id LIKE 'coverage%' \
+                   OR template_id = 'not_covered')";
+
+/// The trade question with `options` after its stem.
+fn question(options: &str) -> String {
+    format!("{STEM} {options}")
+}
+
+/// Every keyword text here still reads as the trades its case intends (D-7597).
+#[test]
+fn td_int_22_the_texts_read_as_intended() {
+    for (words, trades) in [
+        (LEAK, &["plumbing_repair"][..]),
+        (SHORT, &["plumbing_repair"]),
+        (GAS, &["plumbing_repair"]),
+        (TWO, &["plumbing_repair", "electrical"]),
+        (TOILET_WALL, &["plumbing_repair", "handyman"]),
+        ("tengo una tubería rota en el baño", &["plumbing_repair"]),
+    ] {
+        assert_eq!(keyword_reading(words).trades, trades, "{words}");
+    }
+}
+
+/// B1, B2 (INT-013, D-105, INT-009): a sure other trade gets the question alone, with nothing for a
+/// business; "1" moves the same job to that trade, the plumbing leak still a candidate, so "Which
+/// fits best?" follows, then the coverage line. No later reply is handed off (B13).
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_the_other_trade_is_asked_then_moves_the_job(pool: PgPool) {
+    let (app, ai) = walked(&pool, HANDYMAN, &[LEAK]).await;
+    let job = strings(&pool, "SELECT id::text FROM jobs.job").await;
+    assert_eq!(text(&app, 2, ZIP).await, StatusCode::OK);
+    assert_eq!(sent(&pool).await, [question("1) handyman 2) plumbing")]);
+    assert_eq!(count(&pool, OUT).await, 0, "nothing for a business yet");
+    assert_eq!(strings(&pool, LINKS).await, ["plumbing_repair"]);
+    assert_eq!(text(&app, 3, "1").await, StatusCode::OK);
+    assert_eq!(strings(&pool, "SELECT id::text FROM jobs.job").await, job);
+    assert_eq!(strings(&pool, LINKS).await, ["handyman"]);
+    assert_eq!(strings(&pool, TRADES).await, ["handyman"]);
+    assert_eq!(
+        strings(&pool, PAIRS).await,
+        ["handyman:drywall_patch", "plumbing_repair:leak_repair"]
+    );
+    let was = "SELECT choice FROM intake.intake_answer WHERE question_id = 'trade_was'";
+    assert_eq!(strings(&pool, was).await, ["plumbing_repair"]);
+    let texts = sent(&pool).await;
+    assert_eq!(
+        texts[1..],
+        [
+            "Laftly: Which fits best? Text the number or a few words. 1) drywall patch 2) leak repair"
+        ]
+    );
+    assert_eq!(text(&app, 4, "1").await, StatusCode::OK);
+    let texts = sent(&pool).await;
+    assert_eq!(
+        texts[2],
+        "Laftly: Got it. We'll send this to the 1 handyman business on Laftly."
+    );
+    assert_eq!(text(&app, 5, "2").await, StatusCode::OK);
+    assert_eq!(bodies(ai).len(), 1, "one reading");
+    assert!(bodies(ai)[0].contains(LEAK));
+    assert_eq!(count(&pool, HAND_OFFS).await, 1, "no later hand-off");
+    assert_eq!(strings(&pool, OPINION).await, ["asked", "chosen"]);
+    assert_eq!(count(&pool, JOBS).await, 1);
+}
+
+/// B3 (INT-012): "the plumbing one" keeps the keyword trade and re-trades nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_her_words_choose_the_keyword_trade(pool: PgPool) {
+    let words = [LEAK, ZIP, "the plumbing one"];
+    let (_, ai) = walked(&pool, HANDYMAN, &words).await;
+    assert_eq!(strings(&pool, OPINION).await, ["asked", "chosen"]);
+    assert_eq!(strings(&pool, TRADES).await, ["plumbing_repair"]);
+    assert_eq!(strings(&pool, PAIRS).await, ["plumbing_repair:leak_repair"]);
+    let texts = sent(&pool).await;
+    assert_eq!(texts.len(), 2);
+    assert!(texts[1].contains("plumbing"), "{}", texts[1]);
+    assert_eq!(bodies(ai).len(), 1);
+}
+
+/// B4 (INT-015, D-103): "both" gets the same question once more, "neither" the fallback, the one
+/// keyword trade; never a third asking.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_two_unusable_answers_keep_the_keyword_trade(pool: PgPool) {
+    let (app, _) = walked(&pool, HANDYMAN, &[LEAK, ZIP, "both"]).await;
+    let asked = question("1) handyman 2) plumbing");
+    assert_eq!(sent(&pool).await, [asked.clone(), asked]);
+    assert_eq!(count(&pool, OUT).await, 0, "still nothing for a business");
+    assert_eq!(text(&app, 4, "neither").await, StatusCode::OK);
+    assert_eq!(
+        strings(&pool, OPINION).await,
+        ["asked", "asked", "fallback"]
+    );
+    assert_eq!(strings(&pool, TRADES).await, ["plumbing_repair"]);
+    let texts = sent(&pool).await;
+    assert_eq!(texts.len(), 3, "no third question");
+    assert!(!texts[2].contains(STEM));
+}
+
+/// B5 (INT-015): "not sure", or "no sé", applies the fallback at once.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_not_sure_applies_the_fallback_at_once(pool: PgPool) {
+    drop(walked(&pool, HANDYMAN, &[LEAK, ZIP, "not sure"]).await);
+    assert_eq!(strings(&pool, OPINION).await, ["asked", "fallback"]);
+    assert_eq!(strings(&pool, TRADES).await, ["plumbing_repair"]);
+}
+
+/// B5 (INT-015): the Spanish "no sé".
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_no_se_applies_the_fallback_at_once(pool: PgPool) {
+    drop(walked(&pool, HANDYMAN, &[LEAK, ZIP, "no sé"]).await);
+    assert_eq!(strings(&pool, OPINION).await, ["asked", "fallback"]);
+}
+
+/// B6 (INT-040, D-7596): the AI reads the same trade and a job type her words did not name: no
+/// question of either kind, one stored pair.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_an_agreeing_reading_adds_its_job_type(pool: PgPool) {
+    let words = ["need a handyman out here soon", ZIP];
+    let (_, ai) = walked(&pool, HANDYMAN, &words).await;
+    assert_eq!(strings(&pool, OPINION).await, ["agreed"]);
+    assert_eq!(strings(&pool, PAIRS).await, ["handyman:drywall_patch"]);
+    let texts = sent(&pool).await;
+    assert!(texts[0].contains("1 handyman business"), "{texts:?}");
+    assert_eq!(bodies(ai).len(), 1);
+}
+
+/// The texts another homeowner gets for `words` with no AI turn at all (the step runs inline), the
+/// walk main had before D-7602.
+async fn inline(pool: &PgPool, clock: &ManualClock, words: &[&str]) -> Vec<String> {
+    let contact = Uuid::from_u128(0x7602);
+    let mut db = pool.acquire().await.expect("db");
+    for (n, words) in (1_u128..).zip(words) {
+        clock.advance(SignedDuration::from_mins(1));
+        let msg = TextIn {
+            inbox_id: Uuid::from_u128(0x7602_0000 + n),
+            contact,
+            inbound: Inbound {
+                words,
+                opt_out: false,
+                help: false,
+                emergency: false,
+                ai_spanish: None,
+            },
+            received_at: clock.now(),
+        };
+        let raw = SecretString::from((*words).to_owned());
+        let vault = vault();
+        let keys = RawReply {
+            raw: &raw,
+            vault: &vault,
+        };
+        let secret = SecretString::from(ID_SECRET);
+        receive_raw_reply(
+            &mut db,
+            &secret,
+            (&msg, keys),
+            (IntakeSettings::default(), &[]),
+        )
+        .await
+        .expect("reply");
+    }
+    theirs(
+        pool,
+        "recipient_id = '00000000-0000-0000-0000-000000007602'",
+    )
+    .await
+}
+
+/// The bodies queued to the one homeowner `who` names, turn by turn (one turn's share a time).
+async fn theirs(pool: &PgPool, who: &str) -> Vec<String> {
+    let sql = format!("SELECT body FROM messaging.outbox WHERE {who} ORDER BY created_at, body");
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .fetch_all(pool)
+        .await
+        .expect("bodies")
+}
+
+/// The whole walk is the same, text for text, as with no AI turn, and no question is asked.
+async fn same_as_inline(pool: PgPool, script: Option<Script>) {
+    let words = ["the drywall needs a patch badly", ZIP, "2"];
+    let ai = script.map(scripted);
+    let app = route(&pool, ai).await;
+    walk(&app, &words).await;
+    let hers = theirs(&pool, "true").await;
+    let plain = inline(&pool, &app.0, &words).await;
+    assert_eq!(hers, plain);
+    assert!(
+        hers.len() >= 4,
+        "consent, ZIP, coverage, how soon: {hers:?}"
+    );
+    assert_eq!(strings(&pool, OPINION).await, ["none", "none"]);
+}
+
+/// B7 (INT-021, INT-040): the AI reads no trade.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_no_trade_read_changes_nothing(pool: PgPool) {
+    same_as_inline(pool, Some(Script::Reads("none", 0.9, "leak repair", 0.9))).await;
+}
+
+/// B7 (INT-040): another trade read below 0.8.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_an_unsure_reading_changes_nothing(pool: PgPool) {
+    let unsure = Script::Reads("plumbing_repair", 0.79, "leak repair", 0.9);
+    same_as_inline(pool, Some(unsure)).await;
+}
+
+/// B7 (INT-021): the call fails.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_a_failed_call_changes_nothing(pool: PgPool) {
+    same_as_inline(pool, Some(Script::Fails)).await;
+}
+
+/// B7 (INT-021, AI-023): no answer in the reply budget.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_a_silent_ai_changes_nothing(pool: PgPool) {
+    same_as_inline(pool, Some(Script::Silent)).await;
+}
+
+/// B7 (INT-021, AI-008): no client, so AI is off.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_ai_off_changes_nothing(pool: PgPool) {
+    same_as_inline(pool, None).await;
+}
+
+/// B8 (D-104, INT-032): a third trade is offered before both keyword trades; choosing it replaces
+/// the first and keeps the second and its pair, and ALSO still opens the second.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_a_third_trade_replaces_the_first_of_two(pool: PgPool) {
+    let (app, _) = walked(&pool, HANDYMAN, &[TWO, ZIP]).await;
+    let asked = question("1) handyman 2) plumbing 3) electrical");
+    assert_eq!(sent(&pool).await, [asked]);
+    assert_eq!(text(&app, 3, "1").await, StatusCode::OK);
+    assert_eq!(strings(&pool, TRADES).await, ["handyman", "electrical"]);
+    let pairs = strings(&pool, PAIRS).await;
+    for kept in [
+        "handyman:drywall_patch",
+        "electrical:outlet_repair",
+        "plumbing_repair:toilet_repair",
+    ] {
+        assert!(pairs.iter().any(|p| p == kept), "{kept} in {pairs:?}");
+    }
+    assert_eq!(text(&app, 4, "also").await, StatusCode::OK);
+    assert_eq!(strings(&pool, LINKS).await, ["handyman", "electrical"]);
+}
+
+/// B8 (INT-032): the second keyword trade read by the AI and chosen changes places with the first, so
+/// ALSO still opens the other job `two_jobs` told her of.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_choosing_the_second_keyword_trade_swaps_them(pool: PgPool) {
+    let (app, _) = walked(&pool, HANDYMAN, &[TOILET_WALL, ZIP]).await;
+    assert_eq!(sent(&pool).await, [question("1) handyman 2) plumbing")]);
+    assert_eq!(text(&app, 3, "the drywall").await, StatusCode::OK);
+    assert_eq!(
+        strings(&pool, TRADES).await,
+        ["handyman", "plumbing_repair"]
+    );
+    assert_eq!(strings(&pool, LINKS).await, ["handyman"]);
+    assert_eq!(text(&app, 4, "also").await, StatusCode::OK);
+    assert_eq!(strings(&pool, LINKS).await, ["handyman", "plumbing_repair"]);
+}
+
+/// B8 (INT-015): with two keyword trades, the fallback is the AI's.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_two_keyword_trades_fall_back_to_the_ai(pool: PgPool) {
+    drop(walked(&pool, HANDYMAN, &[TWO, ZIP, "both", "both"]).await);
+    assert_eq!(
+        strings(&pool, OPINION).await,
+        ["asked", "asked", "fallback"]
+    );
+    assert_eq!(strings(&pool, TRADES).await, ["handyman", "electrical"]);
+}
+
+/// B8 (INT-032): an ALSO before the ZIP confirmed both trades: no call and no question.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_an_also_before_the_zip_takes_no_opinion(pool: PgPool) {
+    let (_, ai) = walked(&pool, HANDYMAN, &[TWO, "also", ZIP]).await;
+    assert!(bodies(ai).is_empty());
+    assert_eq!(strings(&pool, OPINION).await, ["none"]);
+    assert!(sent(&pool).await.iter().all(|t| !t.contains(STEM)));
+}
+
+/// B8 (INT-032): an ALSO while the question is open opens the second job and asks again, uncounted;
+/// choosing that same trade then changes nothing, since both trades are confirmed.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_an_also_during_the_question_confirms_both(pool: PgPool) {
+    let (app, _) = walked(&pool, HANDYMAN, &[TOILET_WALL, ZIP, "also"]).await;
+    let asked = question("1) handyman 2) plumbing");
+    assert_eq!(sent(&pool).await, [asked.clone(), asked]);
+    assert_eq!(strings(&pool, OPINION).await, ["asked"], "not counted");
+    assert_eq!(strings(&pool, LINKS).await, ["plumbing_repair", "handyman"]);
+    assert_eq!(text(&app, 4, "1").await, StatusCode::OK);
+    assert_eq!(
+        strings(&pool, TRADES).await,
+        ["plumbing_repair", "handyman"]
+    );
+    assert_eq!(count(&pool, JOBS).await, 2);
+}
+
+/// B9 (INT-005, INT-029): a 911 first text, SAFE and the ZIP, then the question; the job stays an
+/// emergency after "1", and nothing reached a business before it.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_an_emergency_waits_for_the_trade(pool: PgPool) {
+    let (app, ai) = walked(&pool, HANDYMAN, &[GAS, ZIP]).await;
+    assert!(bodies(ai).is_empty(), "nothing while SAFE is awaited");
+    assert_eq!(text(&app, 3, "SAFE").await, StatusCode::OK);
+    assert_eq!(text(&app, 4, ZIP).await, StatusCode::OK);
+    let asked = question("1) handyman 2) plumbing");
+    assert_eq!(sent(&pool).await.last(), Some(&asked));
+    assert_eq!(count(&pool, OUT).await, 0);
+    assert_eq!(text(&app, 5, "1").await, StatusCode::OK);
+    let flags = "SELECT count(*) FROM jobs.job WHERE emergency";
+    assert_eq!(count(&pool, flags).await, 1);
+    assert_eq!(strings(&pool, LINKS).await, ["handyman"]);
+}
+
+/// B10 (INT-005, D-7288): a 911 hold that starts while the reading is out: nothing goes during it;
+/// after SAFE the question goes once.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_a_hold_during_the_reading_asks_once_after_safe(pool: PgPool) {
+    let (app, ai) = walked(&pool, HANDYMAN, &[LEAK]).await;
+    *ai.hold.lock().expect("hold") = Some(pool.clone());
+    assert_eq!(text(&app, 2, ZIP).await, StatusCode::OK);
+    assert!(sent(&pool).await.is_empty(), "nothing during the hold");
+    assert_eq!(text(&app, 3, "SAFE").await, StatusCode::OK);
+    assert_eq!(sent(&pool).await, [question("1) handyman 2) plumbing")]);
+    assert_eq!(strings(&pool, OPINION).await, ["asked"]);
+    assert_eq!(count(&pool, OUT).await, 0);
+}
+
+/// B10 (INT-005, INT-021, D-7288): the same hold with an AI that agrees: after SAFE step 5 runs once and
+/// asks "How soon?" as it would have.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_a_hold_during_an_agreeing_reading_goes_on_after_safe(pool: PgPool) {
+    let (app, ai) = walked(&pool, HANDYMAN, &["the drywall needs a patch badly"]).await;
+    *ai.hold.lock().expect("hold") = Some(pool.clone());
+    assert_eq!(text(&app, 2, ZIP).await, StatusCode::OK);
+    assert!(sent(&pool).await.is_empty(), "nothing during the hold");
+    assert_eq!(text(&app, 3, "SAFE").await, StatusCode::OK);
+    let texts = sent(&pool).await;
+    assert_eq!(texts.len(), 2, "the coverage line and How soon: {texts:?}");
+    assert!(texts[0].contains("1 handyman business"), "{texts:?}");
+}
+
+/// B11 (INT-005, CON-009, JOB-002): HELP, a bare "cancel" and STOP while the question is open add no
+/// asking; an answer after HELP is still read as the first.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_commands_are_no_answer_to_the_question(pool: PgPool) {
+    let (app, _) = walked(&pool, HANDYMAN, &[LEAK, ZIP, "HELP"]).await;
+    assert_eq!(strings(&pool, OPINION).await, ["asked"]);
+    assert_eq!(count(&pool, OUT).await, 0);
+    assert_eq!(text(&app, 4, "STOP").await, StatusCode::OK);
+    assert_eq!(strings(&pool, OPINION).await, ["asked"]);
+    assert_eq!(count(&pool, OUT).await, 0);
+}
+
+/// B11 (JOB-002): CLOSE while the question is open is not an answer.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_close_is_no_answer_to_the_question(pool: PgPool) {
+    drop(walked(&pool, HANDYMAN, &[LEAK, ZIP, "CLOSE"]).await);
+    assert_eq!(strings(&pool, OPINION).await, ["asked"]);
+    assert_eq!(count(&pool, OUT).await, 0);
+}
+
+/// B12 (INT-007, D-5400): a two-word first text has no job until she answers; then one job, under
+/// the chosen trade, with her held words.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_a_short_text_opens_its_job_after_the_answer(pool: PgPool) {
+    let (app, ai) = walked(&pool, HANDYMAN, &[SHORT, ZIP]).await;
+    assert_eq!(sent(&pool).await, [question("1) handyman 2) plumbing")]);
+    assert!(bodies(ai)[0].contains(SHORT));
+    assert_eq!(count(&pool, JOBS).await, 0, "no job yet");
+    assert_eq!(text(&app, 3, "1").await, StatusCode::OK);
+    assert_eq!(count(&pool, JOBS).await, 1);
+    assert_eq!(strings(&pool, LINKS).await, ["handyman"]);
+    let kept = "SELECT d.words FROM quotes.job_description d \
+                JOIN intake.conversation c ON c.job_id = d.job_id";
+    assert_eq!(strings(&pool, kept).await, [SHORT]);
+}
+
+/// B14 (TXT-003, TXT-039): with the Spanish switch on, the draft Spanish stem and the same options.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_a_spanish_request_gets_the_spanish_question(pool: PgPool) {
+    let records = SpanishRecords {
+        reviewed_on: Some("2026-11-01".parse().expect("date")),
+        reviewer: "FAKE-D7602-REVIEWER".to_owned(),
+        reviewed: spanish_template_versions().expect("versions"),
+        note_on: Some("2026-11-01".parse().expect("date")),
+        note_reference: "FAKE-D7602-CAMPAIGN".to_owned(),
+        sample: "FAKE-D7602-SAMPLE Hola, recibimos su solicitud.".to_owned(),
+    };
+    let at = "2026-11-02T16:00:00Z".parse().expect("instant");
+    let mut db = pool.acquire().await.expect("db");
+    let on = turn_spanish_on(&mut db, Uuid::from_u128(0x7602), &records, at).await;
+    assert_eq!(on, Ok(SpanishChange::Changed));
+    drop(db);
+    drop(walked(&pool, HANDYMAN, &["tengo una tubería rota en el baño", ZIP]).await);
+    let asked = "Laftly: ¿Qué tipo de trabajo es principalmente? Mande el número o unas palabras. \
+                 1) handyman 2) plumbing";
+    assert_eq!(sent(&pool).await.last().map(String::as_str), Some(asked));
+}
+
+/// B6 (INT-040): the AI and her words agree on plumbing and its job type: no question, and the pair
+/// she named stands alone.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_the_same_reading_asks_nothing(pool: PgPool) {
+    drop(walked(&pool, PLUMBING, &[LEAK, ZIP]).await);
+    assert_eq!(strings(&pool, OPINION).await, ["agreed"]);
+    assert_eq!(strings(&pool, PAIRS).await, ["plumbing_repair:leak_repair"]);
+    assert!(sent(&pool).await.iter().all(|t| !t.contains(STEM)));
+}
+
+/// D-7602 (INT-044, INT-015): a picture whose caption names no option, sent while the question is
+/// open, is no answer: nothing is asked again or counted, and "1" is still read as the first.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_a_picture_is_no_answer_to_the_question(pool: PgPool) {
+    let (app, _) = walked(&pool, HANDYMAN, &[LEAK, ZIP]).await;
+    for (n, caption) in [(3, ""), (4, "here it is")] {
+        let sid = format!("SM{n:032}");
+        let media = format!("ME{n:032}");
+        let account = "0".repeat(32);
+        let url = format!(
+            "https://api.twilio.com/2010-04-01/Accounts/AC{account}/Messages/{sid}/Media/{media}"
+        );
+        let fields = [("NumMedia", "1"), ("MediaUrl0", url.as_str())];
+        assert_eq!(post(&app, n, caption, &fields).await, StatusCode::OK);
+        let marked =
+            "SELECT count(*) FROM intake.intake_answer WHERE question_id = 'photo_pending'";
+        assert_eq!(count(&pool, marked).await, i64::from(n) - 2, "a picture");
+        assert_eq!(strings(&pool, OPINION).await, ["asked"], "not counted");
+    }
+    assert_eq!(text(&app, 5, "1").await, StatusCode::OK);
+    assert_eq!(strings(&pool, OPINION).await, ["asked", "chosen"]);
+}
