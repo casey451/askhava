@@ -3,15 +3,16 @@
 //! The dispatcher (`order_dispatch`) runs inside the webhook's transaction, so it never awaits the
 //! AI. The inbound route wraps its transaction in [`handing_off`]; when a text reaches the step
 //! that reads the request (step 5's trade answer, the only step that makes an AI call as the
-//! code stands), [`hand_off`] writes an `ai_turn.<inbox>` marker (`waiting`), holds her scrubbed
-//! words under the inbox ID (`quotes.job_description`, purged at every turn, taken or not) and queues one
+//! code stands), [`hand_off`] writes an `ai_turn.<inbox>` marker (`waiting`), holds the scrubbed
+//! text to read under the inbox ID (`quotes.job_description`, purged at every turn, taken or not;
+//! her description and this reply, never a ZIP, INT-049, D-7601) and queues one
 //! [`AI_TURN_KIND`] backstop task for [`BACKSTOP_AFTER`] later, all in that transaction, and sends
 //! nothing. After the commit the route runs [`run_ai_turn`]: the reading through
 //! `service::read_message` (no connection held while the AI answers, AI-029; no call before the
 //! consent text and the area check, AI-028; the AI-008 switch, the AI-021 cap and the AI-023
 //! budget inside it), then, in a new transaction, `order_dispatch::ai_answer` takes the step: the
-//! reading's trade when it came back current, else the keyword reading (the AI-off path at once,
-//! INT-021). A process stopped between the commit and the turn loses nothing: the backstop
+//! reading's [`AiPick`] when it came back current with a trade it is sure of (INT-040, D-7596),
+//! else the keyword reading (the AI-off path at once, INT-021). A process stopped between the commit and the turn loses nothing: the backstop
 //! ([`run_ai_turn_at`]) runs the AI-off path, since the 3-second reply budget is long gone when it
 //! runs. The marker is claimed once (`taken`) under the homeowner lock, so the route and the
 //! backstop never both send; a newer hand-off in the same request supersedes an older one.
@@ -36,12 +37,12 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
-use askhava_ai::api::{AiConfig, Transport, open_trades};
+use askhava_ai::api::{AiConfig, IntakeReading, Transport, open_trades};
 use askhava_core::api::{
     Claimed, Environment, HandlerError, NewTask, Registry, enqueue as enqueue_task,
 };
 use askhava_messaging::api::{listing_key, still_unlisted};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, Vault, phone_digests, scrub};
+use askhava_privacy::api::{CommonWords, Known, NameMemory, REMOVED, Vault, phone_digests, scrub};
 use askhava_quotes::api::{description, purge_job_text};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -51,8 +52,10 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::handlers::PageReply;
+use crate::matching::KeywordReading;
 use crate::models::{self, IntakeError};
 use crate::order::keep_words;
+use crate::routing_confidence::HIGH_CONFIDENCE;
 use crate::rules::{Inbound, Settings};
 use crate::service::{MessageCall, MessageReading, Queued, TextIn, read_message};
 
@@ -157,13 +160,46 @@ impl HandOff {
     }
 }
 
+/// What an AI reading contributes to the step (AI-010, INT-040, D-7596): catalog names only, each
+/// kept only when its own confidence is at least [`HIGH_CONFIDENCE`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AiPick {
+    /// The category code the AI read.
+    pub trade: String,
+    /// The job type of `trade` it read, lower-case; `None` when it was not sure, which leaves
+    /// every job type of the trade open.
+    pub job_type: Option<String>,
+}
+
+impl AiPick {
+    /// INT-040: the pick in `reading`, or `None` when its trade confidence is low: the step then
+    /// runs on the AI-off path, as for no reading (INT-021).
+    fn of(reading: IntakeReading) -> Option<Self> {
+        (reading.trade_confidence >= HIGH_CONFIDENCE).then(|| Self {
+            trade: reading.trade,
+            job_type: (reading.job_type_confidence >= HIGH_CONFIDENCE).then_some(reading.job_type),
+        })
+    }
+
+    /// D-102, D-105, D-7596: the (trade, job type) pair this pick adds beside the pairs of the
+    /// `keywords` reading of the same reply: none when it was not sure of the job type or the
+    /// keywords already name a job type of that trade. It only adds, so a keyword
+    /// license-boundary pair always stays a candidate.
+    pub(crate) fn pair(&self, keywords: &KeywordReading) -> Option<(String, String)> {
+        let job_type = self.job_type.as_ref()?;
+        let mut named = keywords.job_types.iter().chain(&keywords.licensed_only);
+        let already = named.any(|(trade, _)| *trade == self.trade);
+        (!already).then(|| (self.trade.clone(), job_type.clone()))
+    }
+}
+
 /// What the current task is doing with the AI step.
 enum Turn {
     /// A turn's transaction: hand the step off, keeping the hand-off here; `true` for the web
     /// chat page's scope ([`page_handing_off`]), which hands off only the page sink's step.
     Hand(Mutex<Option<HandOff>>, bool),
-    /// The turn applying a reading: the trade it read, `None` on the AI-off path.
-    Read(Option<String>),
+    /// The turn applying a reading: what it read, `None` on the AI-off path.
+    Read(Option<AiPick>),
 }
 
 tokio::task_local! {
@@ -197,14 +233,19 @@ fn scoped<F: Future>(page: bool, work: F) -> impl Future<Output = (F::Output, Op
     })
 }
 
-/// The trade the AI read for the step being applied, if any (AI-010). No read happens here:
-/// `try_with` fails only outside an AI turn's scope, where no trade was read (D-7412).
-pub(crate) fn read_trade() -> Option<String> {
+/// What the AI read for the step being applied, if any (AI-010). No read happens here:
+/// `try_with` fails only outside an AI turn's scope, where nothing was read (D-7412).
+pub(crate) fn read_pick() -> Option<AiPick> {
     TURN.try_with(|turn| match turn {
-        Turn::Read(trade) => trade.clone(),
+        Turn::Read(pick) => pick.clone(),
         Turn::Hand(..) => None,
     })
     .unwrap_or_default()
+}
+
+/// Whether `text` holds a letter once the scrubber's [`REMOVED`] marks are taken out.
+pub(crate) fn has_letter(text: &str) -> bool {
+    text.replace(REMOVED, " ").chars().any(char::is_alphabetic)
 }
 
 fn marker(message: Uuid) -> String {
@@ -213,8 +254,10 @@ fn marker(message: Uuid) -> String {
 
 /// AI-029, PRIV-008, R11: inside [`handing_off`] (text, `session` `None`) or
 /// [`page_handing_off`] (page, `session` the chat session), hands `msg`'s reading step off as the
-/// module comment says and returns `true`; elsewhere, or in the other sink's scope, returns
-/// `false` and writes nothing.
+/// module comment says and returns `true`; elsewhere, in the other sink's scope, or when `text`
+/// has nothing to read (no letter outside the scrubber's mark), returns `false` and writes nothing.
+/// `text` is all the AI is given and what the step then reads as her words; the caller cuts any
+/// ZIP from it (`order::without_zip`; INT-049, AI-028, D-7601).
 ///
 /// # Errors
 ///
@@ -222,24 +265,18 @@ fn marker(message: Uuid) -> String {
 pub(crate) async fn hand_off(
     tx: &mut PgConnection,
     msg: &TextIn<'_>,
-    conversation: Uuid,
-    session: Option<Uuid>,
+    (conversation, session): (Uuid, Option<Uuid>),
+    text: &str,
 ) -> Result<bool, IntakeError> {
-    if !TURN
+    let ours = TURN
         .try_with(|t| matches!(t, Turn::Hand(_, page) if *page == session.is_some()))
-        .unwrap_or(false)
-    {
+        .unwrap_or(false);
+    if !ours || !has_letter(text) {
         return Ok(false);
     }
     let (message, at) = (msg.inbox_id, msg.received_at);
     models::insert_plain(tx, conversation, (&marker(message), WAITING), at).await?;
-    keep_words(
-        tx,
-        (conversation, message),
-        message,
-        (msg.inbound.words, at),
-    )
-    .await?;
+    keep_words(tx, (conversation, message), message, (text, at)).await?;
     let hand = HandOff {
         conversation,
         message,
@@ -395,14 +432,14 @@ async fn held_words(db: &mut PgConnection, message: Uuid) -> Result<String, Inta
     Ok(kept.map(|d| d.text()).unwrap_or_default())
 }
 
-/// AI-004, AI-028, AI-029, AI-023: the reading of the handed-off message; its trade when it came
-/// back for a step still current, else `None` (the AI-off path, INT-021). The words and the open
+/// AI-004, AI-028, AI-029, AI-023: the reading of the handed-off message; its [`AiPick`] when
+/// it came back sure of a trade for a step still current, else `None` (the AI-off path, INT-021). The words and the open
 /// trades are read on one short connection, released before the AI is awaited.
 async fn read(
     pool: &PgPool,
     (ai, environment): (&dyn AiReader, Environment),
     hand: &HandOff,
-) -> Result<Option<String>, IntakeError> {
+) -> Result<Option<AiPick>, IntakeError> {
     let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
     let words = held_words(&mut db, hand.message).await?;
     let open = open_trades(&mut db)
@@ -424,25 +461,25 @@ async fn read(
         open: &open,
     };
     Ok(match ai.read(pool, environment, &call).await? {
-        MessageReading::Current(reading) => Some(reading.trade),
+        MessageReading::Current(reading) => AiPick::of(reading),
         MessageReading::NotYet | MessageReading::AiOff(_) | MessageReading::Discarded => None,
     })
 }
 
-/// INT-043, INT-021, R11: takes the handed-off step in one transaction with `trade` (the AI's, or
+/// INT-043, INT-021, R11: takes the handed-off step in one transaction with `pick` (the AI's, or
 /// `None` for the AI-off path) and purges the held words on every outcome (PRIV-008, D-7274): taken,
 /// superseded, already taken, held by a 911 hold or refused; a later backstop then reads no words.
 async fn apply(
     pool: &PgPool,
     secret: &SecretString,
     hand: &HandOff,
-    (trade, settings): (Option<String>, Settings),
+    (pick, settings): (Option<AiPick>, Settings),
 ) -> Result<Vec<Queued>, IntakeError> {
     let mut tx = pool.begin().await.map_err(|_| IntakeError::Database)?;
     let words = held_words(&mut tx, hand.message).await?;
     let msg = hand.message_in(&words);
     let step = crate::order_dispatch::ai_answer(&mut tx, secret, &msg, hand.conversation, settings);
-    let texts = TURN.scope(Turn::Read(trade), step).await?;
+    let texts = TURN.scope(Turn::Read(pick), step).await?;
     purge_job_text(&mut tx, hand.message)
         .await
         .map_err(|_| IntakeError::Quotes)?;
@@ -451,7 +488,8 @@ async fn apply(
 }
 
 impl HandOff {
-    /// The handed-off message as the step reads it: her held `words`, no keyword flags.
+    /// The handed-off message as the step reads it: the held `words` (her description and this
+    /// reply), no keyword flags.
     fn message_in<'w>(&self, words: &'w str) -> TextIn<'w> {
         TextIn {
             inbox_id: self.message,
@@ -471,7 +509,7 @@ impl HandOff {
 /// AI-004, AI-021, AI-028, AI-029, AI-023 (D-7308): the reading of a page hand-off of chat
 /// `session`, awaited with no connection held: `read_message` with `web_chat: Some(session)`, so
 /// an unverified code and a request before its consent record and area check make no call; the
-/// trade when it came back current, else `None` (the AI-off path, INT-021). A hand-off that is
+/// pick when it came back current and sure, else `None` (the AI-off path, INT-021). A hand-off that is
 /// not this session's page hand-off reads nothing.
 ///
 /// # Errors
@@ -482,7 +520,7 @@ pub async fn read_page(
     (ai, environment): (&dyn AiReader, Environment),
     session: Uuid,
     hand: &HandOff,
-) -> Result<Option<String>, IntakeError> {
+) -> Result<Option<AiPick>, IntakeError> {
     if hand.session != Some(session) {
         return Ok(None);
     }
@@ -491,7 +529,7 @@ pub async fn read_page(
 
 /// INT-005, INT-021, INT-038, INT-043, PRIV-008, AI-029 (D-7308): applies a page hand-off of chat
 /// `session` on the caller's connection, after `web_chat::lock_chat_page` returned `Some` (this
-/// takes no chat lock), with `trade` from [`read_page`] (`None`: the fixed bank question). `None`
+/// takes no chat lock), with `pick` from [`read_page`] (`None`: the fixed bank question). `None`
 /// when nothing new is shown: a 911 text waits for SAFE, the session is age-stopped or opted out
 /// ([`page_stopped`]), the request is closed, or the marker is taken or superseded; else the page
 /// replies of the step. The held words are purged on every outcome.
@@ -503,7 +541,7 @@ pub async fn apply_page(
     tx: &mut PgConnection,
     (session, vault): (Uuid, &Vault),
     hand: &HandOff,
-    (trade, settings): (Option<String>, Settings),
+    (pick, settings): (Option<AiPick>, Settings),
 ) -> Result<Option<Vec<PageReply>>, IntakeError> {
     let words = held_words(tx, hand.message).await?;
     let replies = if hand.session == Some(session) {
@@ -515,7 +553,7 @@ pub async fn apply_page(
             hand.conversation,
             settings,
         );
-        TURN.scope(Turn::Read(trade), step).await?
+        TURN.scope(Turn::Read(pick), step).await?
     } else {
         None
     };
@@ -543,11 +581,11 @@ pub async fn run_ai_turn(
     if hand.session.is_some() {
         return Ok(Vec::new());
     }
-    let trade = match ai {
+    let pick = match ai {
         Some(ai) => read(pool, (ai, environment), &hand).await?,
         None => None,
     };
-    apply(pool, secret, &hand, (trade, settings)).await
+    apply(pool, secret, &hand, (pick, settings)).await
 }
 
 /// AI-029, INT-021, JOB-006 (D-2065): the [`AI_TURN_KIND`] backstop: the handed-off step on the

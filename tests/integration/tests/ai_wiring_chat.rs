@@ -177,7 +177,15 @@ async fn relay(State(r): State<Arc<Relay>>, head: HeaderMap, body: Bytes) -> (St
     ];
     let (status, answer) = exchange(r.upstream, "/anthropic/v1/messages", &pass, &body).await;
     let status = StatusCode::from_u16(status).expect("status");
-    (status, String::from_utf8_lossy(&answer).into_owned())
+    (status, unsure_job_type(&String::from_utf8_lossy(&answer)))
+}
+
+/// The stand-in's `answer` with its job type below the setting (INT-040, D-7596): a model sure of
+/// the trade only, so the page's next step is the one line "Which fits best?" and no business is
+/// needed. The sure job type is `ai_page_handoff.rs`'s case.
+fn unsure_job_type(answer: &str) -> String {
+    let sure = r#"job_type_confidence\": 0.8"#;
+    answer.replace(sure, r#"job_type_confidence\": 0.5"#)
 }
 
 async fn start_relay(stand_in: &StandIn) -> Arc<Relay> {
@@ -297,19 +305,12 @@ struct Kit {
     key: String,
 }
 
-/// The catalog with the stand-in's `handyman` job type open (fake data, AI-005).
+/// The reviewed catalog, whose names the stand-in answers with (AI-005, D-7596).
 async fn catalog(pool: &PgPool) {
     let mut db = pool.acquire().await.expect("db");
     askhava_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
-    sqlx::query(
-        "INSERT INTO catalog.job_type (category_id, name) \
-         SELECT id, 'handyman' FROM catalog.category WHERE code = 'handyman'",
-    )
-    .execute(&mut *db)
-    .await
-    .expect("job type");
 }
 
 /// The served chat over `pool` in `env` with the client's `budget`, its page opened.
@@ -529,6 +530,10 @@ async fn td_ai_25_a_verified_turn_reads_once_and_shows_the_next_question(pool: P
     for part in SENTINELS {
         assert!(!bodies.contains(part), "{part} reached the AI (AI-004)");
     }
+    assert!(
+        !bodies.contains("86403"),
+        "the ZIP reached the AI (INT-049)"
+    );
     k.say_as(id, ZIP_TURN).await;
     assert_eq!(k.relay.calls(), 1, "no second call for the same message ID");
     assert_eq!((k.count(HANDYMAN).await, k.count(TAKEN).await), (1, 1));

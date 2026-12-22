@@ -5,10 +5,12 @@
 //! Python stand-in AI (`stand_ins.server` on a port it picks), reached by base URL through a
 //! recording relay in this file that keeps each request body and `x-api-key` and can hold a call.
 //! The request is walked to step 5's trade answer (a first text, then the ZIP), the step that reads
-//! the request. The stand-in reads "paint" as `handyman` with job type `handyman`, which the test
-//! adds to the catalog so the reading is open (AI-005); the keyword rules name no trade for it, so
-//! an applied reading opens a `handyman` job and the AI-off path asks `trade_ask` (INT-021).
+//! the request. The stand-in reads "paint" as `handyman`, `drywall patch`; the keyword rules name no
+//! trade for it, so an applied reading opens a `handyman` job and the AI-off path asks `trade_ask`
+//! (INT-021). D-7596's cases answer the call with a scripted reading instead ([`Relay::script`]).
 //! All data is fake: the sentinels are fixed words (D-7285).
+
+mod covering_handyman;
 
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
@@ -29,6 +31,7 @@ use axum::routing::post;
 use axum::{Extension, Router};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use covering_handyman::covering_handyman;
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
 use jiff::SignedDuration;
@@ -55,6 +58,9 @@ const HOME: &str = "+19285550144";
 const LAFTLY: &str = "+19285550100";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key";
 const ZIP: &str = "86403";
+/// The ZIP reply with words naming no trade: the step that reads the request reads the words and
+/// never the ZIP (INT-049, D-7601).
+const ZIP_WORDS: &str = "86403 it is at the back";
 const NO_TRADE: &str = "hello there";
 const PAINT: &str = "please paint the wall";
 /// A Spanish first text naming no trade (fake).
@@ -136,6 +142,8 @@ struct Relay {
     keys: Mutex<Vec<String>>,
     hold: watch::Sender<bool>,
     calls: watch::Sender<usize>,
+    /// The reading the relay answers itself in place of the stand-in, once set (D-7596).
+    script: Mutex<Option<String>>,
 }
 
 impl Relay {
@@ -166,6 +174,9 @@ async fn relay(State(r): State<Arc<Relay>>, head: HeaderMap, body: Bytes) -> (St
     let mut hold = r.hold.subscribe();
     let released = hold.wait_for(|held| !*held).await.is_ok();
     assert!(released, "the hold ends");
+    if let Some(reading) = r.script.lock().expect("script").clone() {
+        return (StatusCode::OK, reading);
+    }
     let version = head.get("anthropic-version").and_then(|v| v.to_str().ok());
     let pass = [
         ("x-api-key", key.unwrap_or_default()),
@@ -188,6 +199,7 @@ async fn start_relay(stand_in: &StandIn) -> Arc<Relay> {
         keys: Mutex::new(Vec::new()),
         hold: watch::channel(false).0,
         calls: watch::channel(0).0,
+        script: Mutex::new(None),
     });
     let app = Router::new()
         .route("/anthropic/v1/messages", post(relay))
@@ -323,19 +335,14 @@ async fn text(app: &(Arc<ManualClock>, Router), n: u32, words: &str) -> StatusCo
         .status()
 }
 
-/// The catalog with the stand-in's `handyman` job type open (fake data, AI-005).
+/// The reviewed catalog, whose names the stand-in answers with, and a handyman who covers its
+/// "paint" reading, so the request stays open (AI-005, D-7596).
 async fn catalog(pool: &PgPool) {
     let mut db = pool.acquire().await.expect("db");
     askhava_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
-    sqlx::query(
-        "INSERT INTO catalog.job_type (category_id, name) \
-         SELECT id, 'handyman' FROM catalog.category WHERE code = 'handyman'",
-    )
-    .execute(&mut *db)
-    .await
-    .expect("job type");
+    covering_handyman(&mut db).await;
 }
 
 async fn scalar(pool: &PgPool, sql: &'static str) -> i64 {
@@ -373,12 +380,12 @@ async fn first_text(pool: &PgPool, app: &(Arc<ManualClock>, Router), relay: &Rel
     );
 }
 
-/// The first text, then the ZIP: step 5 reads the ZIP reply (one call) and, with no trade read,
-/// asks `trade_ask` once.
+/// The first text, then the bare ZIP: nothing is there to read (a ZIP never goes to the AI, INT-049,
+/// D-7601), so step 5 makes no call and asks `trade_ask` once.
 async fn to_trade_step(pool: &PgPool, app: &(Arc<ManualClock>, Router), relay: &Relay) {
     first_text(pool, app, relay).await;
     assert_eq!(text(app, 2, ZIP).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 1, "the ZIP reply is read once");
+    assert_eq!(relay.calls(), 0, "a bare ZIP is never read");
     assert_eq!(trade_asks(pool).await, 1, "the bank question once");
 }
 
@@ -424,7 +431,7 @@ async fn td_ai_24_one_call_per_reading_and_the_next_step_once(pool: PgPool) {
     to_trade_step(&pool, &app, &relay).await;
     let before = outbox(&pool).await;
     assert_eq!(text(&app, 3, PAINT).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 2, "one call for the reading");
+    assert_eq!(relay.calls(), 1, "one call for the reading");
     assert_eq!(
         handyman_jobs(&pool).await,
         1,
@@ -439,7 +446,7 @@ async fn td_ai_24_one_call_per_reading_and_the_next_step_once(pool: PgPool) {
     let after = outbox(&pool).await;
     app.0.advance(SignedDuration::from_mins(-1));
     assert_eq!(text(&app, 3, PAINT).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 2, "a repeated MessageSid makes no call");
+    assert_eq!(relay.calls(), 1, "a repeated MessageSid makes no call");
     assert_eq!(outbox(&pool).await, after, "and sends nothing");
     run_backstop(&pool).await;
     assert_eq!(
@@ -451,6 +458,138 @@ async fn td_ai_24_one_call_per_reading_and_the_next_step_once(pool: PgPool) {
         scalar(&pool, HELD).await,
         0,
         "held words purged at the turn"
+    );
+}
+
+/// A Messages API reply holding a schema-true reading at `trade` and `job_type` with the two
+/// confidences.
+fn reply_with((trade, job_type): (&str, &str), (trade_sure, job_sure): (f64, f64)) -> String {
+    let reading = serde_json::json!({
+        "trade": trade, "trade_confidence": trade_sure,
+        "job_type": job_type, "job_type_confidence": job_sure,
+        "emergency": false, "urgent": false, "language": "en", "major": false,
+        "missing_info": [],
+    });
+    let content = serde_json::json!([{"type": "text", "text": reading.to_string()}]);
+    serde_json::json!({"id": "msg_fake01", "type": "message", "role": "assistant",
+        "content": content, "stop_reason": "end_turn"})
+    .to_string()
+}
+
+/// Her `words` at the trade step answered by a scripted reading: the trade opened, if any,
+/// the job types stored (`trade=code`, sorted) and the trade questions sent in all (the walk to
+/// this step sends one).
+async fn scripted(
+    pool: &PgPool,
+    words: &str,
+    names: (&str, &str),
+    sure: (f64, f64),
+) -> (Vec<String>, Vec<String>, i64) {
+    let si = stand_in();
+    let relay = start_relay(&si).await;
+    let app = route(pool, Environment::Test, Some(client(pool, &relay).await));
+    to_trade_step(pool, &app, &relay).await;
+    *relay.script.lock().expect("script") = Some(reply_with(names, sure));
+    assert_eq!(text(&app, 3, words).await, StatusCode::OK);
+    assert_eq!(relay.calls(), 1, "one call for her answer");
+    let rows = |sql: &'static str| sqlx::query_scalar::<_, String>(sql).fetch_all(pool);
+    let trades = rows(
+        "SELECT DISTINCT choice FROM intake.intake_answer WHERE question_id = 'trade_reading'",
+    );
+    let pairs = rows(
+        "SELECT DISTINCT substr(question_id, 10) || '=' || choice FROM intake.intake_answer \
+         WHERE starts_with(question_id, 'job_type.') ORDER BY 1",
+    );
+    let (trades, pairs) = (trades.await.expect("trades"), pairs.await.expect("pairs"));
+    (trades, pairs, trade_asks(pool).await)
+}
+
+/// Whether the request's job type is marked not certain for the card (INT-040).
+const UNSURE: &str =
+    "SELECT count(*) FROM intake.intake_answer WHERE question_id LIKE 'fit_unsure.%'";
+/// Fake words no keyword rule names a trade for.
+const RAIN: &str = "water gets in at the top of the house in storms";
+
+/// INT-040, AI-005, D-7596: a reading sure of both names (0.8 is the setting, and counts) opens
+/// its trade's job with exactly its one job type, which is certain. The label "leak repair" is
+/// also plumbing's, and stays the roof's.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_sure_reading_stores_its_one_pair(pool: PgPool) {
+    let names = ("roof_repair", "leak repair");
+    let (trades, pairs, asks) = scripted(&pool, RAIN, names, (0.8, 0.8)).await;
+    assert_eq!(trades, ["roof_repair"]);
+    assert_eq!(pairs, ["roof_repair=leak_repair"]);
+    assert_eq!(asks, 1, "no bank question after a sure reading");
+    assert_eq!(scalar(&pool, UNSURE).await, 0, "the job type is certain");
+}
+
+/// INT-040, D-7596: a reading sure of the trade only opens the job with every job type of the
+/// trade, marked not certain, as before the job type was used.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn an_unsure_job_type_keeps_every_job_type(pool: PgPool) {
+    let names = ("pool_repair", "pool leak");
+    let words = "water level drops an inch every night out back";
+    let (trades, pairs, asks) = scripted(&pool, words, names, (0.9, 0.79)).await;
+    assert_eq!(trades, ["pool_repair"]);
+    let every = [
+        "pool_repair=equipment_replacement",
+        "pool_repair=filter_repair",
+        "pool_repair=pool_leak",
+        "pool_repair=pump_repair",
+    ];
+    assert_eq!(pairs, every);
+    assert_eq!(asks, 1);
+    assert_eq!(scalar(&pool, UNSURE).await, 1, "marked not certain");
+}
+
+/// INT-014, D-7596, D-7597: for a trade whose job types the rules list, a reading not sure of the
+/// job type asks "Which fits best?" and stores none until she answers.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn an_unsure_job_type_of_a_listed_trade_asks_which_fits(pool: PgPool) {
+    let names = ("roof_repair", "leak repair");
+    let (trades, pairs, asks) = scripted(&pool, RAIN, names, (0.9, 0.79)).await;
+    assert_eq!(trades, ["roof_repair"]);
+    assert!(pairs.is_empty(), "{pairs:?}");
+    assert_eq!(asks, 1, "the trade is known");
+    let fits = "SELECT count(*) FROM messaging.outbox WHERE template_id = 'which_fits'";
+    assert_eq!(scalar(&pool, fits).await, 1);
+}
+
+/// INT-040, INT-021, D-7596: a reading not sure of the trade is no reading: no job opens and the
+/// fixed bank question goes, however sure it was of the job type.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn an_unsure_trade_asks_the_bank_question(pool: PgPool) {
+    let names = ("roof_repair", "leak repair");
+    let (trades, pairs, asks) = scripted(&pool, RAIN, names, (0.79, 0.99)).await;
+    assert!(
+        trades.is_empty() && pairs.is_empty(),
+        "{trades:?} {pairs:?}"
+    );
+    assert_eq!(asks, 2, "the bank question on the AI-off path");
+}
+
+/// AI-005, INT-021, D-7596: `none` and a job type of another category are each discarded, so the
+/// fixed bank question goes, however sure the reading was.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_none_trade_asks_the_bank_question(pool: PgPool) {
+    let (trades, _, asks) = scripted(&pool, RAIN, ("none", "leak repair"), (1.0, 1.0)).await;
+    assert!(trades.is_empty(), "{trades:?}");
+    assert_eq!(asks, 2);
+    let discarded = "SELECT count(*) FROM ai.call_stat WHERE outcome = 'catalog'";
+    assert!(scalar(&pool, discarded).await >= 1, "discarded in code");
+}
+
+/// D-105, D-7596: a sure reading of an unlicensed trade never removes the licensed job type her
+/// words name: both stay candidates.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_reading_never_removes_a_license_boundary_pair(pool: PgPool) {
+    let words = "please paint the wall and fix the dead outlet";
+    let names = ("handyman", "drywall patch");
+    let (trades, pairs, _) = scripted(&pool, words, names, (0.95, 0.95)).await;
+    assert_eq!(trades, ["handyman"]);
+    assert_eq!(
+        pairs,
+        ["electrical=outlet_repair", "handyman=drywall_patch"]
     );
 }
 
@@ -472,7 +611,7 @@ async fn td_ai_24_a_held_call_holds_no_connection_and_times_out(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     let inbox = scalar(&pool, "SELECT count(*) FROM messaging.inbox").await;
@@ -504,7 +643,7 @@ async fn td_ai_24_overloaded_on_every_attempt_gives_the_bank_question(pool: PgPo
     let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
     to_trade_step(&pool, &app, &relay).await;
     assert_eq!(text(&app, 3, PAINT).await, StatusCode::OK);
-    assert!(relay.calls() >= 2, "the reading reached the stand-in");
+    assert!(relay.calls() >= 1, "the reading reached the stand-in");
     assert_eq!(handyman_jobs(&pool).await, 0);
     assert_eq!(
         trade_asks(&pool).await,
@@ -590,7 +729,7 @@ async fn td_ai_24_a_stopped_turn_is_asked_by_the_backstop(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     sent.abort();
@@ -615,7 +754,7 @@ async fn td_ai_24_a_911_hold_before_the_turn_queues_nothing(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     hold_911(&pool).await;
@@ -643,7 +782,7 @@ async fn td_ai_24_a_911_hold_before_the_backstop_queues_nothing(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     sent.abort();
@@ -692,7 +831,7 @@ async fn td_ai_24_hold_backstop_then_safe_asks_the_trade_once(pool: PgPool) {
     let relay = start_relay(&si).await;
     let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
     first_text(&pool, &app, &relay).await;
-    turn_during_hold(&pool, &app, &relay, (2, ZIP, 1)).await;
+    turn_during_hold(&pool, &app, &relay, (2, ZIP_WORDS, 1)).await;
     run_backstop(&pool).await;
     assert_eq!(trade_asks(&pool).await, 0, "nothing during the hold");
     assert_eq!(text(&app, 3, "SAFE").await, StatusCode::OK);
@@ -710,7 +849,7 @@ async fn td_ai_24_asked_once_hold_safe_then_backstop_asks_once(pool: PgPool) {
     let relay = start_relay(&si).await;
     let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
     to_trade_step(&pool, &app, &relay).await;
-    turn_during_hold(&pool, &app, &relay, (3, NO_TRADE, 2)).await;
+    turn_during_hold(&pool, &app, &relay, (3, NO_TRADE, 1)).await;
     assert_eq!(trade_asks(&pool).await, 1, "nothing during the hold");
     assert_eq!(text(&app, 4, "SAFE").await, StatusCode::OK);
     assert_eq!(trade_asks(&pool).await, 2, "one trade question after SAFE");
@@ -741,7 +880,7 @@ async fn td_ai_24_a_superseded_hand_off_keeps_no_words(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     sent.abort();
@@ -925,7 +1064,7 @@ async fn td_ai_25_a_text_turn_sends_and_logs_no_name_phone_or_key(pool: PgPool) 
     to_trade_step(&pool, &app, &relay).await;
     let words = format!("I am {NAME_FIRST} {NAME_LAST}, call {PHONE_SPOKEN}, {PAINT}");
     assert_eq!(text(&app, 3, &words).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 2, "the reading reached the stand-in");
+    assert_eq!(relay.calls(), 1, "the reading reached the stand-in");
     let bodies = relay.bodies.lock().expect("bodies").join("\n");
     let keys = relay.keys.lock().expect("keys").clone();
     let logged = log.text();

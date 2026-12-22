@@ -34,7 +34,7 @@ use askhava_businesses::api::{homeowner_texting_number, public_names};
 use askhava_core::api::{Clock, Environment, IdSecret, Settings, SystemClock};
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{
-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff, IntakeError,
+    AiPick, ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff, IntakeError,
     PagePhotoAction, PagePhotoPost, PageReply, PageRetry, PageUpload, RawReply, SharedAi, TextIn,
     WebTurn, apply_page, chat_contact, chat_raw_message, check_code, check_code_replay_pooled,
     hides_as_address, list_ask, lock_chat_page, name_address_open, open_request_jobs,
@@ -354,8 +354,8 @@ impl ChatKeys for ChatParts {
         let (Some(ai), Some(hand)) = (ai, hand) else {
             return Ok(Some(html));
         };
-        let trade = self.reading(pool, ai, session, &hand).await;
-        let applied = self.applied_page(pool, key, (session, &hand, trade), intake);
+        let pick = self.reading(pool, ai, session, &hand).await;
+        let applied = self.applied_page(pool, key, (session, &hand, pick), intake);
         page.replies.extend(applied.await?.unwrap_or_default());
         Ok(Some(render(&read.words, &page)?))
     }
@@ -385,7 +385,7 @@ impl ChatParts {
         ai: &SharedAi,
         session: Uuid,
         hand: &HandOff,
-    ) -> Option<String> {
+    ) -> Option<AiPick> {
         read_page(pool, (&**ai, self.environment), session, hand)
             .await
             .unwrap_or_else(|error| {
@@ -403,7 +403,7 @@ impl ChatParts {
         &self,
         pool: &PgPool,
         key: &SecretString,
-        (session, hand, trade): (Uuid, &HandOff, Option<String>),
+        (session, hand, pick): (Uuid, &HandOff, Option<AiPick>),
         intake: IntakeSettings,
     ) -> Result<Option<Vec<PageReply>>, ChatError> {
         let mut tx = pool.begin().await.map_err(|_| IntakeError::Database)?;
@@ -411,7 +411,7 @@ impl ChatParts {
             Some((locked, _, _)) if locked == session => {}
             _ => return Ok(None),
         }
-        let replies = apply_page(&mut tx, (session, self.vault()?), hand, (trade, intake)).await?;
+        let replies = apply_page(&mut tx, (session, self.vault()?), hand, (pick, intake)).await?;
         tx.commit().await.map_err(|_| IntakeError::Database)?;
         Ok(replies)
     }
