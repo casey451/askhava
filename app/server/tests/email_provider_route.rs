@@ -29,6 +29,10 @@ use secrecy::SecretString;
 use sqlx::PgPool;
 use tower::ServiceExt;
 
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const HOST: &str = "example.test";
 const SECRET: &str = "test-only-id-secret-not-a-real-key-0001";
 const API_KEY: &str = "re_fake_key_never_real_0001";
@@ -178,6 +182,7 @@ async fn ask(app: &Router, address: &str, n: u8) {
 
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn a_member_gets_one_sign_in_email_and_none_past_the_cap(pool: PgPool) {
+    clear_of_the_hour().await;
     let seen = Seen::default();
     let base = recorder(Arc::clone(&seen)).await;
     let extra = [
