@@ -11,7 +11,7 @@
 //! own trade and job-type codes, which map to no catalog job type yet, so it is not run here
 //! (D-1271). The 90% target is the report's; nothing here blocks on it.
 //! The share is the keyword path's, on rows the keyword rules were written beside: it is not the
-//! launch path's accuracy, which held-out text and the AI reading decide (DNUM3).
+//! launch path's accuracy, which held-out text and the AI reading decide (D-7597).
 
 use askhava_catalog::api::{QuestionBank, question_bank};
 use jiff::Timestamp;

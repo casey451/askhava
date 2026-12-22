@@ -1,5 +1,5 @@
 //! How well the keyword rules read a first message's trade, on golden and held-out text.
-//! Requirements: AI-011, INT-040, OPS-040. Decisions: DNUM1, DNUM3.
+//! Requirements: AI-011, INT-040, OPS-040. Decisions: D-7594, D-7597.
 //!
 //! Pure cases, fake text only. The golden rows are `docs/catalog/intake_golden.yaml`; the held-out
 //! openers (`data/openers_heldout.yaml`) are never edited or copied into a rule to pass.
@@ -230,7 +230,7 @@ fn job_type_lists_keep_the_first_rules_and_cover_the_new_trades() {
     }
 }
 
-/// D-105, DNUM3: every rule's pair is classified by the table as its rules are flagged.
+/// D-105, D-7597: every rule's pair is classified by the table as its rules are flagged.
 #[test]
 fn every_rule_pair_is_classified_by_the_table() {
     for (trade, job_type, boundary) in rule_table() {
@@ -245,7 +245,7 @@ fn every_rule_pair_is_classified_by_the_table() {
     assert_eq!(pair_kind("handyman", "leak repair"), PairKind::Unknown);
 }
 
-/// D-105, DNUM3: for the first rules and both licensed-only jobs the table agrees with reading
+/// D-105, D-7597: for the first rules and both licensed-only jobs the table agrees with reading
 /// the label back as text. "in-town move" never read back; it is a plain pair either way.
 #[test]
 fn the_table_agrees_with_the_old_read_back() {
@@ -293,7 +293,7 @@ fn a_chosen_shared_label_keeps_its_candidate_trade() {
     );
 }
 
-/// DNUM3: several rules naming one job type list it once.
+/// D-7597: several rules naming one job type list it once.
 #[test]
 fn a_job_type_is_listed_once() {
     let reading = keyword_reading("the roof leaks, there is a leak in my roof");
@@ -306,7 +306,7 @@ fn a_job_type_is_listed_once() {
     }
 }
 
-/// DNUM3: a near rule's word counts only within four words of a near word.
+/// D-7597: a near rule's word counts only within four words of a near word.
 #[test]
 fn a_near_word_counts_only_within_four_words() {
     let trades = |words| keyword_reading(words).trades;

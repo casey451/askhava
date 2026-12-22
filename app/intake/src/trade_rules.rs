@@ -1,5 +1,5 @@
 //! The keyword rules that carry every enabled trade, data only.
-//! Requirements: AI-011, INT-012, INT-014, CARD-001. Decisions: DNUM3.
+//! Requirements: AI-011, INT-012, INT-014, CARD-001. Decisions: D-7597.
 //!
 //! `matching` reads these after its own first rules. Content rules for any change here:
 //! 1. Phrases are folded (lower case, no accents or apostrophes, punctuation as spaces) and match

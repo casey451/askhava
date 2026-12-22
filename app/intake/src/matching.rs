@@ -18,7 +18,7 @@
 //!
 //! The rules are this file's and then `trade_rules`'. A near rule's word counts only where one of
 //! its near words stands within [`NEAR_WORDS`] words of it, and where it counts it is taken before
-//! a plain rule's same word (DNUM3).
+//! a plain rule's same word (D-7597).
 
 use crate::reply_words;
 use crate::rules::fold;
@@ -318,7 +318,7 @@ pub enum PairKind {
 }
 
 /// The kind of a stored pair, from the rule table rather than from reading its label as text,
-/// which a shared label ("leak repair") would give to another trade (D-105, DNUM3).
+/// which a shared label ("leak repair") would give to another trade (D-105, D-7597).
 #[must_use]
 pub fn pair_kind(trade: &str, job: &str) -> PairKind {
     if let Some(&pair) = LICENSED_ONLY.iter().find(|p| p.0 == trade && p.1 == job) {
