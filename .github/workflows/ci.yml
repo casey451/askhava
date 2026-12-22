@@ -596,7 +596,8 @@ jobs:
     name: "Coverage"
     runs-on: ubuntu-24.04
     # 60, not 40: D-4969 raised 25 to 40 and run 46691473251 still hit 40 under runner contention (D-6322, D-6327).
-    timeout-minutes: 60
+    # 90, not 60 (D-7604): green runs take 52 to 58 minutes, and one was cancelled at 60 with no test failed.
+    timeout-minutes: 90
     services:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c

@@ -75,11 +75,11 @@ def test_each_split_filter_names_a_test_that_exists() -> None:
         assert re.search(rf"\bfn \w*{re.escape(name)}\w*", sources), name
 
 
-def test_coverage_has_sixty_minutes_and_the_rust_jobs_print_their_phase_timings() -> None:
-    """D-4969, D-6327: Coverage hit 40 minutes under contention with every test passing, so its limit is 60; each
+def test_coverage_has_ninety_minutes_and_the_rust_jobs_print_their_phase_timings() -> None:
+    """D-4969, D-6327: Coverage hit 40 minutes, then 60 (D-7604), with every test passing, so its limit is 90; each
     Rust job prints its cache hit and runner shape, and Checks times its build, test compile and test run."""
     jobs = _ci()["jobs"]
-    assert jobs["coverage"]["timeout-minutes"] == 60
+    assert jobs["coverage"]["timeout-minutes"] == 90
     for name in ("checks", "lint", "coverage"):
         assert any('rust_cache_hit=%s' in run and "nproc" in run for run in _runs(jobs[name])), name
     for marker in ("CI_BUILD_SERVER_START", "CI_TEST_COMPILE_START", "CI_TEST_EXEC_START"):
