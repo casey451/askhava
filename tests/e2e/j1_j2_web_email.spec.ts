@@ -233,7 +233,13 @@ async function attempts(to: string): Promise<Attempt[]> {
   expect(Array.isArray(result.attempts)).toBe(true);
   return result.attempts;
 }
-/** D-6927 (e): issuing a quote link revokes the older one (`app/jobs/src/quote_token.rs:5`): her newest delivered link, read just before use. */
+/** Every delivered `/q/` link of this request, oldest first. */
+async function quoteLinks(j: Journey, email: string): Promise<string[]> {
+  const number = psql(`SELECT number FROM jobs.job_number WHERE job_id='${j.job}'`);
+  const sent = (await j.control.sentEmails({ to: email })).filter((m) => /\/q\/[0-9a-f]+/.test(m.text + m.html) && new RegExp(`(?:job|request) ${number}\\b`, "i").test(m.subject + m.text));
+  return sent.map((m) => pathFrom(m.text + " " + m.html, /\/q\/[0-9a-f]+/));
+}
+/** Her newest delivered link, once her queued emails for the job have arrived. */
 async function newestQuoteLink(j: Journey, email: string): Promise<string> {
   const pending = `SELECT count(*) FROM messaging.email_outbox WHERE status IN ('queued','sending') AND '${j.job}'=ANY(subject_ids)`;
   for (let round = 0; round < 20 && psql(pending) !== "0"; round += 1) {
@@ -241,22 +247,14 @@ async function newestQuoteLink(j: Journey, email: string): Promise<string> {
     await expect.poll(() => psql(`SELECT count(*) FROM core.task WHERE kind='messaging.email_due' AND done_at IS NULL AND dead_at IS NULL AND run_at <= '${now}'`), { timeout: 60_000 }).toBe("0");
   }
   expect(psql(pending), "her queued emails for this job are drained").toBe("0");
-  const number = psql(`SELECT number FROM jobs.job_number WHERE job_id='${j.job}'`);
-  const sent = (await j.control.sentEmails({ to: email })).filter((m) => /\/q\/[0-9a-f]+/.test(m.text + m.html) && new RegExp(`(?:job|request) ${number}\\b`, "i").test(m.subject + m.text));
-  const newest = sent.at(-1);
-  if (!newest) throw new Error("no delivered quote link");
-  return pathFrom(newest.text + " " + newest.html, /\/q\/[0-9a-f]+/);
+  const newest = (await quoteLinks(j, email)).at(-1);
+  if (newest === undefined) throw new Error("no delivered quote link");
+  return newest;
 }
-/** D-7094: a re-issue while the emails drain revokes the link just read (bare 404, SEC-037): re-read the newest, at most 4 times, each retry logged; a 404 never passes. */
+/** Her newest delivered link opens at the first try: a message sent meanwhile never kills it (D-7605). */
 async function openQuote(j: Journey, email: string): Promise<void> {
-  for (let tries = 1, dead = ""; ; tries += 1) {
-    if (dead) await expect.poll(() => newestQuoteLink(j, email), { timeout: 90_000, message: "a newer delivered quote link" }).not.toBe(dead);
-    j.path = await newestQuoteLink(j, email);
-    const status = (await j.page.goto(BASE + j.path))?.status();
-    if (status !== 404 || tries === 4) { expect(status, `quote link ${j.path}`).toBe(200); return; }
-    dead = j.path;
-    test.info().annotations.push({ type: "D-7094 retry", description: `${j.path} answered 404; re-reading the newest delivered link (${String(tries)})` });
-  }
+  j.path = await newestQuoteLink(j, email);
+  expect((await j.page.goto(BASE + j.path))?.status(), "her quote link").toBe(200);
 }
 /** PICK-029: a new email Verify start, wrong code refused, right code binds the actual pick. */
 async function emailPick(j: Journey, email: string, n: number): Promise<void> {
@@ -600,5 +598,8 @@ test("TD-TXT-15 J2 Verify identity, email signup and portal quote, email pick an
   await availability(j);
   await closingChecks(j);
   await zeroTexts(j, before, callsBefore);
+  // D-7605: her first delivered quote link still opens after every later message.
+  const oldest = String((await quoteLinks(j, "j2-web@example.invalid"))[0]);
+  expect((await page.request.get(BASE + oldest)).status(), "her first quote link").toBe(200);
   await scan();
 });

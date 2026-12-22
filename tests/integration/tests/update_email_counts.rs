@@ -545,8 +545,26 @@ async fn a_non_update_job_text_keeps_the_text_gates(pool: PgPool) {
     assert_eq!(rows, 0);
 }
 
-/// TXT-016, QH-007, L-1846. Hold her row until the worker has observed the
-/// bounced email and passed the text gates. Close before its final job check.
+/// Holds the vault read for a send that comes after the next one until advisory lock 1846 is free.
+async fn hold_the_second_vault_read(db: &mut PgConnection) {
+    sqlx::raw_sql(
+        "CREATE TABLE public.reads_before AS SELECT count(*) AS n FROM ops.audit_log \
+         WHERE action = 'vault_read.messaging.send'; \
+         CREATE FUNCTION public.hold_read() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN \
+         IF (SELECT count(*) FROM ops.audit_log WHERE action = NEW.action) \
+         > (SELECT n FROM public.reads_before) THEN PERFORM pg_advisory_xact_lock(1846); END IF; \
+         RETURN NEW; END $$; \
+         CREATE TRIGGER hold_read BEFORE INSERT ON ops.audit_log FOR EACH ROW \
+         WHEN (NEW.action = 'vault_read.messaging.send') EXECUTE FUNCTION public.hold_read()",
+    )
+    .execute(db)
+    .await
+    .expect("fixture: the hold");
+}
+
+/// TXT-016, QH-007, L-1846. The worker reads the vault once before its first transaction and,
+/// having seen the bounced email there, again for the text gates. Hold that second read, so the
+/// first transaction's locks and checks are behind it, and close before its final job check.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn bounced_first_quote_rechecks_status_after_the_vault_read(pool: PgPool) {
     let mut db = pool.acquire().await.expect("worker");
@@ -555,14 +573,16 @@ async fn bounced_first_quote_rechecks_status_after_the_vault_read(pool: PgPool) 
     let email = emails(&mut db, contact, "first_quote").await[0].0;
     bounce(&mut db, (contact, email), at(60)).await;
     quote(&mut db, job, 2).await;
+    hold_the_second_vault_read(&mut db).await;
     let mut closer = pool.begin().await.expect("close transaction");
-    let blocker: i32 = sqlx::query_scalar(
-        "SELECT pg_backend_pid() FROM intake.homeowner WHERE contact_id = $1 FOR UPDATE",
-    )
-    .bind(contact)
-    .fetch_one(&mut *closer)
-    .await
-    .expect("hold the request owner");
+    let blocker: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *closer)
+        .await
+        .expect("closer pid");
+    sqlx::query("SELECT pg_advisory_xact_lock(1846)")
+        .execute(&mut *closer)
+        .await
+        .expect("hold the second read");
     let worker =
         tokio::spawn(
             async move { quote_update_step(&mut db, &keys(), (job, false), at(HOUR)).await },
@@ -583,7 +603,7 @@ async fn bounced_first_quote_rechecks_status_after_the_vault_read(pool: PgPool) 
         }
     })
     .await
-    .expect("fallback reached the final homeowner lock");
+    .expect("the worker reached the text gate's vault read");
     let close = (JobStatus::QuotesReady, JobStatus::Closed);
     let moved = move_to(&mut closer, job, close, at(HOUR), Actor::System).await;
     assert!(moved.expect("close").applied().is_some());
@@ -609,6 +629,40 @@ async fn sender_blocked(closer: &mut PgConnection, sender: i32) {
         }
         tokio::task::yield_now().await;
     }
+}
+
+/// QH-007, D-7605: her request's lock comes first now, so this holds the job alone: a count update
+/// that meets a pending close waits for it and sends nothing.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_count_update_waits_for_a_concurrent_job_move(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("worker");
+    let (contact, _, job) = homeowner(&mut db, 14, UpdateChannel::Email).await;
+    first(&mut db, (contact, job), at(0)).await;
+    quote(&mut db, job, 2).await;
+    let worker = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("worker pid");
+    let mut closer = pool.begin().await.expect("close transaction");
+    let close = (JobStatus::QuotesReady, JobStatus::Closed);
+    let moved = move_to(&mut closer, job, close, at(4 * HOUR), Actor::System).await;
+    assert!(moved.expect("close").applied().is_some());
+    let keys = keys();
+    let step = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let update = quote_update_step(&mut db, &keys, (job, false), at(4 * HOUR));
+        tokio::pin!(update);
+        tokio::select! {
+            early = &mut update => panic!("update finished before the move committed: {early:?}"),
+            () = sender_blocked(&mut closer, worker) => {}
+        }
+        closer.commit().await.expect("commit close");
+        update.await
+    })
+    .await
+    .expect("the update observed the move")
+    .expect("step");
+    assert_eq!(step, QuoteUpdateStep::Skipped(JobTextSkip::MovedOn));
+    assert!(emails(&mut db, contact, "quote_update").await.is_empty());
 }
 
 /// L-1726: the email-only worker sees the old version until the pending

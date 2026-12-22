@@ -120,6 +120,59 @@ pub async fn store_web_chat_address(
     store(db, vault, (contact, Source::WebChat), address, now).await
 }
 
+/// TXT-018, SEC-037, D-7605: whether storing `address` now would replace a different update
+/// address of `contact`; `false` for a first entry or the same address again. The caller holds
+/// her homeowner lock (`intake::api::lock_homeowner_of`), so of two posts at once the second
+/// compares with what the first stored. The old address is compared here and never leaves; one this vault
+/// can't open counts as different.
+///
+/// # Errors
+/// [`VaultError::Database`].
+pub async fn replaces_update_address(
+    db: &mut PgConnection,
+    vault: &Vault,
+    contact: Uuid,
+    address: &UpdateAddress,
+) -> Result<bool, VaultError> {
+    let held = sqlx::query!(
+        "SELECT id, email FROM privacy.update_email WHERE contact_id = $1",
+        contact
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(db_err)?;
+    Ok(held.is_some_and(|h| {
+        !vault
+            .open_stated(h.id, &h.email)
+            .is_ok_and(|old| old.expose_secret() == address.0.expose_secret())
+    }))
+}
+
+/// PICK-018, SEC-037, D-7605: whether `store_shared_email` of `email` would replace a different
+/// address in `contact`'s vault `email` field; `false` when it is empty or the same in any letter
+/// case. The caller holds her homeowner lock. The old address is compared here and never leaves;
+/// one this vault can't open counts as different.
+///
+/// # Errors
+/// [`VaultError::Database`].
+pub async fn replaces_shared_email(
+    db: &mut PgConnection,
+    vault: &Vault,
+    contact: Uuid,
+    email: &SecretString,
+) -> Result<bool, VaultError> {
+    let held = sqlx::query_scalar!("SELECT email FROM privacy.contact WHERE id = $1", contact)
+        .fetch_optional(db)
+        .await
+        .map_err(db_err)?
+        .flatten();
+    let same = |old: SecretString| {
+        let new = email.expose_secret();
+        old.expose_secret().eq_ignore_ascii_case(new)
+    };
+    Ok(held.is_some_and(|old| !vault.open_email(contact, &old).is_ok_and(same)))
+}
+
 /// Where an update address was typed: the value of `privacy.update_email.source` (migration 0220).
 #[derive(Clone, Copy)]
 enum Source {

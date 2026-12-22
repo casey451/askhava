@@ -8,7 +8,7 @@
 //! goes (T840, D-5639, D-5640: her update channel `Email`, or `Both` with a failed text gate, is
 //! her update email alone through `messaging::api::queue_update_email`, now and with no text
 //! row; else it skips a job whose request has no `sms` consent record of its own (CON-021, D-5848) and a number
-//! `messaging::api::send_window` calls opted out (CON-028) or not textable), then, in one transaction, takes the job's row lock (`jobs::api::lock_for_quote_change`), so two
+//! `messaging::api::send_window` calls opted out (CON-028) or not textable), then, in one transaction, takes her request's lock and the job's row lock (`jobs::api::lock_for_quote_change`), so two
 //! events for one job never run side by side, and skips a job no longer Quotes ready: closed,
 //! cancelled or picked (QH-007; no update follows a pick, TXT-042).
 //!
@@ -126,6 +126,10 @@ pub async fn quote_update_step(
         Err(skip) => return Ok(QuoteUpdateStep::Skipped(skip)),
     };
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    // The told count's row needs her request after the job: take it first (D-7605's lock order).
+    if !models::lock_homeowner_request(&mut tx, her.conversation).await? {
+        return Ok(QuoteUpdateStep::Skipped(JobTextSkip::NoRequest));
+    }
     let status = lock_for_quote_change(&mut tx, job)
         .await
         .map_err(|_| IntakeError::Job)?;
@@ -363,7 +367,7 @@ async fn send(
 }
 
 /// TXT-017, TXT-032, SEC-037: the update's words for `quoted` in her language with her `/q/` link
-/// (a token issued in `tx`).
+/// (the job's live token, D-7605).
 async fn body(
     tx: &mut PgConnection,
     keys: &JobTextKeys,
