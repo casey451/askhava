@@ -6,7 +6,7 @@ Laftly is not live yet. This repository holds fake data only and no secrets.
 
 ## See it running
 
-You need Docker, Rust ([rustup](https://rustup.rs)), Node 22, Python 3 and `make`.
+You need Docker, Rust ([rustup](https://rustup.rs)), Node 26, Python 3 and `make`.
 
 ```bash
 make run
