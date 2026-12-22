@@ -440,7 +440,8 @@ async fn td_int_52_no_trade_gets_nothing_at_step_5(mut db: Db) {
 
 /// TD-INT-52 (INT-049, INT-016, INT-009, D-4441 (4)): a ZIP reply that also names a trade stores
 /// the property and opens the job through `open_job`, keyed with that property, with the
-/// coverage line; its words are never kept (INT-049).
+/// coverage line; its words are never kept (INT-049), only the first text's, held until then
+/// (D-7601).
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_52_a_zip_reply_naming_a_trade_opens_its_job(mut db: Db) {
     setup(&mut db).await;
@@ -454,7 +455,11 @@ async fn td_int_52_a_zip_reply_naming_a_trade_opens_its_job(mut db: Db) {
     let link = keyed_link(&mut db, id, "handyman").await;
     assert_eq!(strings(&mut db, LINKS, id).await, [link]);
     assert!(first_job(&mut db, id).await.is_some());
-    assert_eq!(count(&mut db, KEPT, id).await, 0, "no ZIP reply kept");
+    let kept = "SELECT words FROM quotes.job_description WHERE request_id = $1";
+    let kept = strings(&mut db, kept, id).await;
+    assert_eq!(kept, [NO_TRADE], "the first text only, no ZIP reply kept");
+    assert_eq!(count(&mut db, KEPT, id).await, 1);
+    assert!(!kept.iter().any(|w| w.contains(HOME_ZIP)), "no ZIP kept");
 }
 
 /// TD-INT-52 (INT-009, INT-007, D-4441 (a)): a later one-word trade answer ("plumbing") opens its

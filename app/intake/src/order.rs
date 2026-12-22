@@ -25,7 +25,7 @@ use askhava_ai::api::WriteSources;
 use askhava_catalog::api::question_bank;
 use askhava_jobs::api::{FactsError, Recorded as Facts, record_job_facts};
 use askhava_messaging::api::Language;
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use askhava_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
 use askhava_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, build_card, description, keep_card,
     keep_description,
@@ -47,6 +47,7 @@ use crate::routing::{Sink, ToOutbox, ToPage};
 use crate::rules::{Settings, wanted_language};
 use crate::service::{Answered, Queued, TextIn, answer_choice};
 use crate::summary_step::{Preview, Shown, card_digest, show_card};
+use crate::zip_step::strip_zip;
 
 /// TXT-041's fixed Spanish line, "Por ahora seguimos en inglés" (its Spanish stays on, D-492).
 pub const SPANISH_NOT_YET_TEMPLATE: &str = "spanish_not_yet";
@@ -181,15 +182,25 @@ pub async fn keep_words(
     message: Uuid,
     (words, at): (&str, Timestamp),
 ) -> Result<bool, IntakeError> {
+    keep_description(db, (request, job), message, &scrubbed(words), at)
+        .await
+        .map_err(|_| IntakeError::Quotes)
+}
+
+/// `words` through the scrubber with the default common words and no known name (AI-002).
+fn scrubbed(words: &str) -> ScrubbedText {
     let common = CommonWords::default();
     let known = Known {
         common: &common,
         vault_name: None,
     };
-    let scrubbed = scrub(words, &known, &mut NameMemory::default());
-    keep_description(db, (request, job), message, &scrubbed, at)
-        .await
-        .map_err(|_| IntakeError::Quotes)
+    scrub(words, &known, &mut NameMemory::default())
+}
+
+/// INT-049, AI-002, AI-028 (D-7601): `words` scrubbed, then with any ZIP cut, in that order: the
+/// scrubber finds a street by its house number and a phone by its digits, which the cut may take.
+pub(crate) fn without_zip(words: &str) -> String {
+    strip_zip(scrubbed(words).as_str())
 }
 
 /// INT-029, INT-039, D-2330: stores a trade-question answer and, when it is stored, `job`'s

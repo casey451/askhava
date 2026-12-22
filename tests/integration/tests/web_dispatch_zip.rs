@@ -432,7 +432,7 @@ async fn a_preexisting_trade_question_resumes_without_a_property_link(mut db: Db
 }
 
 /// Missing trade gets the question, a trade-only answer gets the job-type question (INT-040), then a
-/// count without retaining vague words.
+/// count; only her first description is kept, for the job (D-7601), never the ZIP or her answers.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn no_trade_read_gets_trade_ask_then_the_answer_reaches_the_count(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
@@ -445,7 +445,13 @@ async fn no_trade_read_gets_trade_ask_then_the_answer_reaches_the_count(mut db: 
         send(&mut db, x, "leak repair", 6).await,
         [COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE]
     );
-    assert_eq!(count(&mut db,"SELECT count(*) FROM quotes.job_description WHERE request_id=$1 AND words LIKE '%it is broken%'",x.request).await,0);
+    assert_eq!(count(&mut db,"SELECT count(*) FROM quotes.job_description WHERE request_id=$1 AND words LIKE '%it is broken%'",x.request).await,1);
+    assert_eq!(
+        count(&mut db, KEPT, x.request).await,
+        1,
+        "nothing else kept"
+    );
+    assert_eq!(count(&mut db,"SELECT count(*) FROM quotes.job_description WHERE request_id=$1 AND words LIKE '%86403%'",x.request).await,0);
     assert_eq!(outbox(&mut db).await, base);
 }
 /// Candidate choice precedes coverage.

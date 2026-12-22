@@ -15,21 +15,31 @@
 //! different licenses, so "Which fits best?" is asked and [`Candidates::fit_step`] reads its reply
 //! (INT-014, D-1003). [`two_trades`] and [`starts_second`] are INT-032's two-job detection and its
 //! ALSO / TAMBIÉN reply.
+//!
+//! The rules are this file's and then `trade_rules`'. A near rule's word counts only where one of
+//! its near words stands within [`NEAR_WORDS`] words of it, and where it counts it is taken before
+//! a plain rule's same word (D-7597).
 
 use crate::reply_words;
 use crate::rules::fold;
+use crate::trade_rules::TRADE_RULES;
+
+/// How many words away a near rule's near word may stand.
+const NEAR_WORDS: usize = 4;
 
 /// One keyword rule: a catalog category ID, the catalog job type it names (`None` for a word that
 /// names only the trade), its whole-word phrases (folded), and whether the job type sits behind a
-/// license (D-105: such job types stay candidates whatever trade is read or answered).
-struct Rule {
+/// license (D-105: such job types stay candidates whatever trade is read or answered). A near
+/// rule also lists the words one of which must stand near its phrase.
+pub(crate) struct Rule {
     trade: &'static str,
     job_type: Option<&'static str>,
     words: &'static [&'static str],
     boundary: bool,
+    near: &'static [&'static str],
 }
 
-const fn rule(
+pub(crate) const fn rule(
     trade: &'static str,
     job_type: Option<&'static str>,
     words: &'static [&'static str],
@@ -40,6 +50,21 @@ const fn rule(
         job_type,
         words,
         boundary,
+        near: &[],
+    }
+}
+
+/// A rule whose phrases count only with one of `near` within [`NEAR_WORDS`] words.
+pub(crate) const fn near_rule(
+    trade: &'static str,
+    job_type: Option<&'static str>,
+    words: &'static [&'static str],
+    near: &'static [&'static str],
+    boundary: bool,
+) -> Rule {
+    Rule {
+        near,
+        ..rule(trade, job_type, words, boundary)
     }
 }
 
@@ -49,7 +74,12 @@ const ELECTRICAL: &str = "electrical";
 const HANDYMAN: &str = "handyman";
 const POOL: &str = "pool_repair";
 
-/// The keyword rules; job type names are the catalog's (`docs/catalog/categories.yaml`).
+/// Every keyword rule: [`RULES`], then [`TRADE_RULES`].
+fn rules() -> impl Iterator<Item = &'static Rule> {
+    RULES.iter().chain(TRADE_RULES)
+}
+
+/// The first keyword rules; job type names are the catalog's (`docs/catalog/categories.yaml`).
 const RULES: &[Rule] = &[
     rule(PLUMBING, None, &["plumber", "plumbing"], false),
     rule(
@@ -261,6 +291,52 @@ const RULES: &[Rule] = &[
     rule("local_moving", None, &["mudanza dentro de arizona"], false),
 ];
 
+/// Every rule's trade, job type and license flag, for the recognition tests.
+#[cfg(test)]
+pub(crate) fn rule_table() -> impl Iterator<Item = (&'static str, Option<&'static str>, bool)> {
+    rules().map(|r| (r.trade, r.job_type, r.boundary))
+}
+
+/// [`rule_table`] for the first rules only, those in this file.
+#[cfg(test)]
+pub(crate) fn first_rule_table() -> impl Iterator<Item = (&'static str, Option<&'static str>, bool)>
+{
+    RULES.iter().map(|r| (r.trade, r.job_type, r.boundary))
+}
+
+/// What the rules say about a stored (trade, job type) pair, with the pair as the rules spell it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PairKind {
+    /// A licensed-only job type, kept whatever trade is read (D-1003).
+    LicensedOnly((&'static str, &'static str)),
+    /// A job type behind a license, kept whatever trade is read (D-105).
+    Boundary((&'static str, &'static str)),
+    /// A job type behind no license.
+    Plain((&'static str, &'static str)),
+    /// No rule names the pair.
+    Unknown,
+}
+
+/// The kind of a stored pair, from the rule table rather than from reading its label as text,
+/// which a shared label ("leak repair") would give to another trade (D-105, D-7597).
+#[must_use]
+pub fn pair_kind(trade: &str, job: &str) -> PairKind {
+    if let Some(&pair) = LICENSED_ONLY.iter().find(|p| p.0 == trade && p.1 == job) {
+        return PairKind::LicensedOnly(pair);
+    }
+    let mut found = PairKind::Unknown;
+    for r in rules().filter(|r| r.trade == trade) {
+        match r.job_type {
+            Some(named) if named == job && r.boundary => {
+                return PairKind::Boundary((r.trade, named));
+            }
+            Some(named) if named == job => found = PairKind::Plain((r.trade, named)),
+            _ => {}
+        }
+    }
+    found
+}
+
 /// Label words too generic to name one option ("just a small repair" must not pick appliance
 /// repair or roof repair, D-103).
 const GENERIC: &[&str] = &[
@@ -297,20 +373,35 @@ const LICENSED_ONLY: &[(&str, &str)] = &[
     (POOL, "gas pool heater"),
 ];
 
-/// The catalog job types the keyword rules know for `trade`, listed by "Which fits best?" (D-102).
+/// The job types "Which fits best?" lists for `trade` (D-102): those of the first rules; for a
+/// trade the first rules never name, those of `trade_rules`. A trade the first rules name keeps
+/// the list it had, an empty one included: its card then goes with every catalog type (D-5876).
 #[must_use]
 pub fn job_types_of(trade: &str) -> Vec<&'static str> {
-    RULES
+    let first = RULES.iter().any(|r| r.trade == trade);
+    let table = if first { RULES } else { TRADE_RULES };
+    let mut jobs = Vec::new();
+    for job in table
         .iter()
         .filter(|r| r.trade == trade)
         .filter_map(|r| r.job_type)
-        .collect()
+    {
+        push_new(&mut jobs, job);
+    }
+    jobs
+}
+
+/// Appends `item` unless the list holds it: several rules may name one job type.
+fn push_new<T: PartialEq>(list: &mut Vec<T>, item: T) {
+    if !list.contains(&item) {
+        list.push(item);
+    }
 }
 
 /// The labels a stored `job_type.<trade>` row may name, read back by folding each the same way
 /// (D-4618): [`job_types_of`] then the trade's licensed-only labels, so "water heater
 /// replacement" and "gas pool heater" survive read-back and CARD-001's license check still sees
-/// them (D-105, D-1003).
+/// them (D-105, D-1003). Any other label a rule names is a catalog job type, read from the catalog.
 #[must_use]
 pub fn stored_job_types_of(trade: &str) -> Vec<&'static str> {
     let licensed = LICENSED_ONLY.iter().filter(|(t, _)| *t == trade);
@@ -358,28 +449,58 @@ fn first_at(padded: &str, words: &[&str]) -> Option<usize> {
         .min()
 }
 
-/// Each rule's first whole-word match, longest phrase first: a matched phrase is blanked out, so
-/// a shorter phrase inside it ("heater" in "water heater") never matches there.
+/// Each rule's first whole-word match, longest phrase first and a near rule before a plain one of
+/// equal length: a matched phrase is blanked out, so a shorter phrase inside it ("heater" in
+/// "water heater") never matches there.
 fn rule_hits(words: &str) -> Vec<(usize, &'static Rule)> {
-    let mut working = format!(" {} ", fold(words));
-    let mut phrases: Vec<(&str, &'static Rule)> = RULES
-        .iter()
+    let original = format!(" {} ", fold(words));
+    let mut working = original.clone();
+    let mut phrases: Vec<(&str, &'static Rule)> = rules()
         .flat_map(|r| r.words.iter().map(move |w| (*w, r)))
         .collect();
-    phrases.sort_by_key(|(w, _)| std::cmp::Reverse(w.len()));
+    phrases.sort_by_key(|(w, r)| (std::cmp::Reverse(w.len()), r.near.is_empty()));
     let mut hits: Vec<(usize, &'static Rule)> = Vec::new();
     for (w, r) in phrases {
-        let needle = format!(" {w} ");
-        while let Some(at) = working.find(&needle) {
-            working.replace_range(at + 1..at + 1 + w.len(), &" ".repeat(w.len()));
-            match hits.iter_mut().find(|(_, h)| std::ptr::eq(*h, r)) {
-                Some(hit) => hit.0 = hit.0.min(at),
-                None => hits.push((at, r)),
-            }
+        let Some(first) = take_phrase(&mut working, &original, w, r.near) else {
+            continue;
+        };
+        match hits.iter_mut().find(|(_, h)| std::ptr::eq(*h, r)) {
+            Some(hit) => hit.0 = hit.0.min(first),
+            None => hits.push((first, r)),
         }
     }
     hits.sort_by_key(|(at, _)| *at);
     hits
+}
+
+/// Blanks in `working` every whole-word occurrence of `phrase` that counts, and returns where the
+/// first one stands. With `near` words, an occurrence counts only beside one of them.
+fn take_phrase(working: &mut String, original: &str, phrase: &str, near: &[&str]) -> Option<usize> {
+    let needle = format!(" {phrase} ");
+    let blank = " ".repeat(phrase.len());
+    let (mut from, mut first) = (0, None);
+    while let Some(found) = working[from..].find(&needle) {
+        let at = from + found;
+        if near.is_empty() || stands_near(original, at, near) {
+            working.replace_range(at + 1..=at + phrase.len(), &blank);
+            first = first.or(Some(at));
+        } else {
+            from = at + 1;
+        }
+    }
+    first
+}
+
+/// Whether one of `near` stands as whole words in `original` within [`NEAR_WORDS`] words of the
+/// space at byte `at`.
+fn stands_near(original: &str, at: usize, near: &[&str]) -> bool {
+    near.iter().any(|word| {
+        let needle = format!(" {word} ");
+        original.match_indices(' ').any(|(b, _)| {
+            original[b..].starts_with(&needle)
+                && original[at.min(b)..at.max(b)].matches(' ').count() <= NEAR_WORDS
+        })
+    })
 }
 
 /// The keyword second opinion on trade and job type (AI-011): whole words only, so "repair"
@@ -389,19 +510,16 @@ pub fn keyword_reading(words: &str) -> KeywordReading {
     let hits = rule_hits(words);
     let mut out = KeywordReading::default();
     for (_, r) in hits {
-        if !out.trades.contains(&r.trade) {
-            out.trades.push(r.trade);
-        }
+        push_new(&mut out.trades, r.trade);
         if let Some(job) = r.job_type {
-            out.job_types.push((r.trade, job));
+            push_new(&mut out.job_types, (r.trade, job));
             if r.boundary {
-                out.boundary.push((r.trade, job));
+                push_new(&mut out.boundary, (r.trade, job));
             }
-        } else if r.boundary {
-            let pair = LICENSED_ONLY.iter().find(|(t, _)| *t == r.trade);
-            if let Some(&pair) = pair.filter(|p| !out.licensed_only.contains(p)) {
-                out.licensed_only.push(pair);
-            }
+        } else if r.boundary
+            && let Some(&pair) = LICENSED_ONLY.iter().find(|(t, _)| *t == r.trade)
+        {
+            push_new(&mut out.licensed_only, pair);
         }
     }
     out
@@ -635,24 +753,36 @@ impl Candidates {
     }
 
     /// The candidates once the homeowner chose `job`: that job type alone, under the trade it
-    /// belongs to, so its licenses get the card (D-105, CARD-001). The trade is the candidate's,
-    /// else the keyword rule's, else the `<trade>_other` prefix; `None` (every candidate stays)
-    /// if none names it, so a choice never carries an empty trade.
+    /// belongs to, so its licenses get the card (D-105, CARD-001). The trade is the one that offered
+    /// the label, else the keyword rule's, else the `<trade>_other` prefix. `None` (every candidate
+    /// stays) if none names it or two trades offered the same label ("leak repair" of a roof and of
+    /// a sink, D-7597), so a choice never carries an empty or a guessed trade.
     fn chosen(&self, job: &str) -> Option<Candidates> {
-        let listed = self.job_types.iter().find(|(_, j)| j == job);
-        let trade = listed
-            .map(|(t, _)| t.as_str())
-            .or_else(|| {
-                RULES
-                    .iter()
-                    .find(|r| r.job_type == Some(job))
-                    .map(|r| r.trade)
-            })
-            .or_else(|| job.strip_suffix("_other"))?;
+        let trade = match self.offering(job).as_slice() {
+            [one] => *one,
+            [] => rules()
+                .find(|r| r.job_type == Some(job))
+                .map(|r| r.trade)
+                .or_else(|| job.strip_suffix("_other"))?,
+            _ => return None,
+        };
         Some(Candidates {
             job_types: vec![(trade.to_owned(), job.to_owned())],
             which_fits: None,
         })
+    }
+
+    /// The trades whose options held `job`: each candidate of that name, and a trade with no job
+    /// type named (`<trade>_other`), which offers its whole list.
+    fn offering(&self, job: &str) -> Vec<&str> {
+        let mut trades = Vec::new();
+        for (t, j) in &self.job_types {
+            let whole_list = j.strip_suffix("_other") == Some(t.as_str());
+            if j == job || (whole_list && job_types_of(t).contains(&job)) {
+                push_new(&mut trades, t.as_str());
+            }
+        }
+        trades
     }
 }
 

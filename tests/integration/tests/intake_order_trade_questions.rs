@@ -251,7 +251,7 @@ async fn td_int_53_which_fits_is_asked_at_most_twice(mut db: Db) {
 
 /// TD-INT-53 (INT-016, INT-015, INT-043, D-4441): a first text naming no trade gets `trade_ask`
 /// after the ZIP; a reply naming none is asked once more, then gets nothing; a later reply naming
-/// a trade still opens one job, keeps no words and gets the coverage line; never INT-017's reply.
+/// a trade still opens one job, keeps none of the replies' words and gets the coverage line; never INT-017's reply.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_53_no_trade_is_asked_twice_then_waits(mut db: Db) {
     setup(&mut db, &TWO_HANDYMEN).await;
@@ -272,7 +272,9 @@ async fn td_int_53_no_trade_is_asked_twice_then_waits(mut db: Db) {
     assert_eq!(got.first(), Some(&COUNT_MANY_TEMPLATE), "{got:?}");
     assert!(!got.contains(&NOT_COVERED_TEMPLATE));
     assert_eq!(count(&mut db, LINKS, id).await, 1, "one job");
-    assert_eq!(count(&mut db, KEPT, id).await, 0, "no reply kept as words");
+    assert_eq!(count(&mut db, KEPT, id).await, 1, "no reply kept as words");
+    let first = "SELECT count(*) FROM quotes.job_description WHERE request_id = $1 AND words = 'can you help me out today'";
+    assert_eq!(count(&mut db, first, id).await, 1, "only her first text");
 }
 
 /// TD-INT-53 (INT-014, INT-043, T691): START resends the open question (`ask_open_again`) and
